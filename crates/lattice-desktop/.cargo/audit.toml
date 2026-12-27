@@ -1,0 +1,14 @@
+# RUSTSEC-2026-0724 (zbus < 6.9.0 stops reading its D-Bus connection after a
+# message with an unknown header field) flags two versions in Cargo.lock:
+#
+# - zbus 5.19.0, Linux only, through `tauri-plugin-single-instance`, whose
+#   stable releases all require zbus 5. No fixed 5.x release exists. Lattice
+#   uses it on the user's own session bus, and only to bring the open window to
+#   the front on a second launch. `bootstrap::instance_lock` separately keeps
+#   two processes off one data directory.
+# - zbus 4.4.0, listed only as an optional dependency of `keyring`
+#   (`cargo tree --workspace --target all -i zbus@4.4.0` is empty).
+#
+# Drop this once the plugin releases with zbus 6.9 or later.
+[advisories]
+ignore = ["RUSTSEC-2026-0724"]
