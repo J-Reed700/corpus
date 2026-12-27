@@ -72,7 +72,8 @@ cargo run
 - The configured opaque bearer token maps to one server-configured tenant.
   Use an established identity provider and verified tenant claims before
   serving multiple independent users.
-- Conflict detection is currently base-version mismatch only.
+- Conflict detection is currently base-version mismatch only. An update or delete
+  must send the `base_version` it was made against; a create may leave it out.
 - Resolving a conflict with the local or a merged version writes that version
   to the document. It is refused with 409 if the document has changed since the
   conflict was recorded; pull the newer version and resolve again, passing its

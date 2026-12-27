@@ -4,13 +4,16 @@
 
 pub use super::pull_sync_memory::{
     reconcile_memory_page, reconcile_memory_page_tx, reconcile_scope_revocations,
+    reset_memory_cursor,
 };
-use super::spoke_store;
+use super::spoke_store::{self, MemoryForwarding};
 use crate::features::hub::scope::{now_utc_millis, sensitivity_rank};
+use crate::features::hub::spoke_client::is_same_hub;
 use lattice_core::shared::persistence::{Database, WriteTx};
 use lattice_hub::domain::{HubError, HubResult, Sensitivity, Trust};
 use sqlx::Row;
 use std::str::FromStr;
+use url::Url;
 
 /// Remote vault metadata carried inside a manifest page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +78,8 @@ pub struct PullSyncState {
     pub memories_deduped: u64,
     pub last_error: Option<String>,
     pub last_scope_fingerprint: Option<String>,
+    /// When the last sync finished; `None` while one is under way.
+    pub completed_at: Option<String>,
 }
 
 /// Counts produced by reconciling one memory recall page.
@@ -111,7 +116,7 @@ pub async fn load_sync_state(db: &Database) -> HubResult<PullSyncState> {
         "SELECT hub_url, hub_instance_id, state, doc_cursor, docs_complete, \
                 memory_cursor, memories_complete, disconnect_on_complete, \
                 docs_synced, docs_deduped, memories_synced, memories_deduped, \
-                last_error, last_scope_fingerprint \
+                last_error, last_scope_fingerprint, completed_at \
          FROM hub_pull_sync_state WHERE id = 1",
     )
     .fetch_optional(&mut *read)
@@ -137,6 +142,7 @@ pub async fn load_sync_state(db: &Database) -> HubResult<PullSyncState> {
             memories_deduped: 0,
             last_error: None,
             last_scope_fingerprint: None,
+            completed_at: None,
         });
     };
 
@@ -155,6 +161,7 @@ pub async fn load_sync_state(db: &Database) -> HubResult<PullSyncState> {
         memories_deduped: u64::try_from(row.get::<i64, _>("memories_deduped")).unwrap_or(0),
         last_error: row.get("last_error"),
         last_scope_fingerprint: row.get("last_scope_fingerprint"),
+        completed_at: row.get("completed_at"),
     })
 }
 
@@ -225,7 +232,7 @@ pub async fn begin_or_resume_sync(
                  disconnect_on_complete = 0, \
                  docs_synced = ?, docs_deduped = ?, \
                  memories_synced = ?, memories_deduped = ?, \
-                 last_error = NULL, updated_at = ? \
+                 last_error = NULL, updated_at = ?, completed_at = NULL \
              WHERE id = 1",
         )
         .bind(doc_cursor.as_deref())
@@ -256,6 +263,7 @@ pub async fn begin_or_resume_sync(
             memories_deduped,
             last_error: None,
             last_scope_fingerprint,
+            completed_at: None,
         }
     } else {
         sqlx::query(
@@ -293,6 +301,7 @@ pub async fn begin_or_resume_sync(
             memories_deduped: 0,
             last_error: None,
             last_scope_fingerprint: None,
+            completed_at: None,
         }
     };
 
@@ -691,30 +700,6 @@ async fn link_document_vaults_and_provenance_tx(
     Ok(primary_local_space)
 }
 
-/// Resets `memory_cursor` and `memories_complete` so the next memory sync
-/// phase performs a full resync (used when the hub rejects an expired cursor
-/// after tombstone retention advanced `min_retained_sync_seq`).
-pub async fn reset_memory_cursor(db: &Database) -> HubResult<()> {
-    let now = now_utc_millis();
-    let mut tx = db
-        .begin_write()
-        .await
-        .map_err(|err| HubError::Internal(format!("failed to begin write tx: {err}")))?;
-    sqlx::query(
-        "UPDATE hub_pull_sync_state \
-         SET memory_cursor = NULL, memories_complete = 0, updated_at = ? \
-         WHERE id = 1",
-    )
-    .bind(&now)
-    .execute(&mut *tx)
-    .await
-    .map_err(|err| HubError::Internal(format!("failed to reset memory sync cursor: {err}")))?;
-    tx.commit().await.map_err(|err| {
-        HubError::Internal(format!("failed to commit memory cursor reset: {err}"))
-    })?;
-    Ok(())
-}
-
 /// Persists the caller's latest visible scope fingerprint and, when
 /// `reset_cursors` is `true`, resets both incremental cursors and phase flags
 /// so newly visible older documents and memories are fetched in full.
@@ -848,14 +833,33 @@ pub(super) async fn resolve_unique_space_name_tx(
     }
 }
 
+/// How a pull sync that has copied everything ended.
+#[derive(Debug)]
+pub enum SyncCompletion {
+    Completed(Box<PullSyncState>),
+    /// Nothing was saved and the connection stays: the Hub has yet to hear of
+    /// changes made here.
+    ChangesNotSent(ChangesNotSent),
+}
+
+/// Memory changes that disconnecting now would keep from the Hub for good.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangesNotSent {
+    pub changes: usize,
+    /// All of them are still queued, so waiting may be all it takes.
+    pub all_queued: bool,
+}
+
 /// Atomically marks pull sync completed (only when BOTH `docs_complete` and
 /// `memories_complete` are true) and, when `disconnect_on_complete` is set,
 /// transitions `hub_spoke_settings` back to `role = 'hub', memory_forwarding = 'off'`
-/// inside **one** SQLite write transaction.
+/// with no credential, inside **one** SQLite write transaction. A connection the
+/// user has since pointed at another Hub is left alone, and so is one through
+/// which memory changes are still to be sent.
 pub async fn complete_sync_and_maybe_disconnect(
     db: &Database,
     disconnect_on_complete: bool,
-) -> HubResult<PullSyncState> {
+) -> HubResult<SyncCompletion> {
     let now = now_utc_millis();
     let mut tx = db
         .begin_write()
@@ -881,6 +885,30 @@ pub async fn complete_sync_and_maybe_disconnect(
         ));
     }
 
+    let synced_hub: Option<String> = row.get("hub_url");
+    let connection = spoke_store::load_spoke_settings_in(tx.reading())
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to load the saved hub: {err}")))?;
+    let still_connected = match (synced_hub.as_deref().map(Url::parse), &connection.hub_url) {
+        (Some(Ok(synced)), Some(connected)) => is_same_hub(connected, &synced),
+        _ => true,
+    };
+    let disconnecting = disconnect_on_complete && still_connected;
+    // With forwarding off, the user has chosen that the Hub does not hear.
+    if disconnecting && connection.memory_forwarding == MemoryForwarding::ProposeToHub {
+        if let Some(Ok(hub)) = connection.hub_url.as_deref().map(Url::parse) {
+            let undelivered = spoke_store::undelivered_forwards_in(&mut tx, &hub)
+                .await
+                .map_err(|err| HubError::Internal(err.to_string()))?;
+            if !undelivered.is_empty() {
+                return Ok(SyncCompletion::ChangesNotSent(ChangesNotSent {
+                    changes: undelivered.len(),
+                    all_queued: undelivered.iter().all(|forward| forward.is_queued),
+                }));
+            }
+        }
+    }
+
     sqlx::query(
         "UPDATE hub_pull_sync_state \
          SET state = 'completed', disconnect_on_complete = ?, last_error = NULL, \
@@ -894,10 +922,11 @@ pub async fn complete_sync_and_maybe_disconnect(
     .await
     .map_err(|err| HubError::Internal(format!("failed to mark pull sync completed: {err}")))?;
 
-    if disconnect_on_complete {
+    if disconnecting {
         sqlx::query(
             "UPDATE hub_spoke_settings \
-             SET role = 'hub', memory_forwarding = 'off', updated_at = ? \
+             SET role = 'hub', memory_forwarding = 'off', credential_ref = NULL, \
+                 updated_at = ? \
              WHERE id = 1",
         )
         .bind(&now)
@@ -910,8 +939,8 @@ pub async fn complete_sync_and_maybe_disconnect(
         .await
         .map_err(|err| HubError::Internal(format!("failed to commit sync completion tx: {err}")))?;
 
-    Ok(PullSyncState {
-        hub_url: row.get("hub_url"),
+    Ok(SyncCompletion::Completed(Box::new(PullSyncState {
+        hub_url: synced_hub,
         hub_instance_id: row.get("hub_instance_id"),
         state: "completed".to_owned(),
         doc_cursor: row.get("doc_cursor"),
@@ -925,7 +954,8 @@ pub async fn complete_sync_and_maybe_disconnect(
         memories_deduped: u64::try_from(row.get::<i64, _>("memories_deduped")).unwrap_or(0),
         last_error: None,
         last_scope_fingerprint: row.get("last_scope_fingerprint"),
-    })
+        completed_at: Some(now),
+    })))
 }
 
 /// Marks the active pull sync as `'failed'` while preserving cursors and

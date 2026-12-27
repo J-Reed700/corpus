@@ -19,9 +19,9 @@ use chrono::{SecondsFormat, Utc};
 use lattice_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
 use lattice_core::shared::persistence::Database;
 use lattice_hub::domain::{
-    AcceptedChange, ClientId, EvidenceRef, FactKind, FactScope, HubError, HubResult, InstanceId,
-    MemoryFact, MemoryId, OperationId, Proposal, ProposalId, ProposalPayload, ProposalState,
-    Provenance, QueueReceipt, RevisionAction, WithdrawReceipt,
+    AcceptedChange, ClientId, Denied, EvidenceRef, FactKind, FactScope, HubError, HubResult,
+    InstanceId, MemoryFact, MemoryId, OperationId, Proposal, ProposalId, ProposalPayload,
+    ProposalState, Provenance, QueueReceipt, RevisionAction, WithdrawReceipt,
 };
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 use std::collections::HashMap;
@@ -124,6 +124,64 @@ pub async fn enqueue_proposal(db: &Database, proposal: &Proposal) -> HubResult<Q
         .begin_write()
         .await
         .map_err(|err| HubError::Internal(format!("failed to begin write tx: {err}")))?;
+
+    // Reject proposals targeting any `restricted` (or unrecognized sensitivity) space.
+    let target_vault = match &proposal.payload {
+        ProposalPayload::Remember {
+            scope: FactScope::Space(vault),
+            ..
+        }
+        | ProposalPayload::Revise {
+            target_scope: FactScope::Space(vault),
+            ..
+        } => Some(vault),
+        _ => None,
+    };
+    if let Some(vault) = target_vault {
+        let sensitivity: Option<String> =
+            sqlx::query_scalar("SELECT sensitivity FROM conversation_spaces WHERE id = ?")
+                .bind(vault.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|err| {
+                    HubError::Internal(format!("failed to verify proposal target space: {err}"))
+                })?;
+        if let Some(ref sens) = sensitivity {
+            if !matches!(sens.as_str(), "public" | "personal" | "sensitive") {
+                return Err(HubError::Denied(Denied::ForbiddenVault(vault.clone())));
+            }
+        }
+    }
+    if let ProposalPayload::Revise {
+        target_memory_id, ..
+    } = &proposal.payload
+    {
+        let restricted_target: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 \
+             FROM conversation_memory_items i \
+             JOIN conversations c ON c.id = i.conversation_id \
+             LEFT JOIN conversation_spaces s_conv ON s_conv.id = c.space_id \
+             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
+             LEFT JOIN conversation_spaces s_scope ON s_scope.id = a.scope_key \
+             WHERE i.id = ? \
+               AND ( \
+                   (s_conv.id IS NOT NULL AND s_conv.sensitivity NOT IN ('public', 'personal', 'sensitive')) \
+                   OR (a.scope_key IS NOT NULL AND s_scope.id IS NOT NULL AND s_scope.sensitivity NOT IN ('public', 'personal', 'sensitive')) \
+               ) \
+             LIMIT 1",
+        )
+        .bind(target_memory_id.as_str())
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|err| {
+            HubError::Internal(format!(
+                "failed to verify revise proposal target sensitivity: {err}"
+            ))
+        })?;
+        if restricted_target.is_some() {
+            return Err(HubError::Denied(Denied::NoWriteAccess));
+        }
+    }
 
     // Check `hub_proposals` first so replaying an already-accepted proposal
     // (which also exists in `hub_memory_origins`) returns its idempotent
@@ -253,8 +311,7 @@ pub async fn apply_accepted_change(
         if existing.statement.trim() != change.statement.trim()
             || existing.kind != change.kind
             || existing.scope != change.scope
-            || existing.validity.valid_from != change.validity.valid_from
-            || existing.validity.valid_until != change.validity.valid_until
+            || !existing.validity.covers_same_period(&change.validity)
         {
             return Err(HubError::InvalidQuery(
                 "operation_id was already used with a different payload".into(),

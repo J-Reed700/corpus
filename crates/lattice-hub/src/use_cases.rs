@@ -258,8 +258,7 @@ impl ProposeMemory {
                 if existing_fact.statement.trim() != req.statement.trim()
                     || existing_fact.kind != req.kind
                     || existing_fact.scope != req.scope
-                    || existing_fact.validity.valid_from != req.validity.valid_from
-                    || existing_fact.validity.valid_until != req.validity.valid_until
+                    || !existing_fact.validity.covers_same_period(&req.validity)
                 {
                     return Err(HubError::InvalidQuery(
                         "operation_id was already used with a different payload".into(),

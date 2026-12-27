@@ -1,21 +1,17 @@
 //! Targeted unit tests for Memory Hub data integrity, sync_seq triggers,
-//! cross-path idempotency, pull-sync resilience, retention sweeps, and schema
-//! hygiene (`20261226000000_memory_hub_sync_and_fk_indexes.sql`).
+//! cross-path idempotency, pull-sync resilience, and schema hygiene
+//! (`20261226000000_foreign_key_indexes.sql`).
 
 use crate::features::hub::repository::{
-    audit_store, ledger_apply, memory_sync_repo, proposal_store, pull_sync_memory, pull_sync_store,
+    ledger_apply, proposal_store, pull_sync_memory, pull_sync_store,
 };
-use crate::features::hub::scope::encode_sync_seq_cursor;
 use chrono::Utc;
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_hub::domain::{
-    AcceptedChange, AuditEntry, AuditOutcome, Capability, CapabilitySet, ClientId, FactKind,
-    FactScope, Grant, GrantableSensitivity, HubError, InstanceId, MemorySyncQuery, OperationId,
-    Principal, Proposal, ProposalId, ProposalPayload, ProposalState, Provenance, Trust, Validity,
-    VaultId, VaultSelector,
+    AcceptedChange, ClientId, FactKind, FactScope, HubError, InstanceId, OperationId, Proposal,
+    ProposalId, ProposalPayload, ProposalState, Provenance, Trust, Validity, VaultId,
 };
-use lattice_hub::policy::{Policy, Recall};
 use sqlx::SqlitePool;
 
 async fn test_db() -> (Database, SqlitePool) {
@@ -241,7 +237,11 @@ async fn cross_path_idempotency_rejects_mismatched_replays_and_cross_path_duplic
         statement: "Auto-accepted fact".to_owned(),
         kind: FactKind::Decision,
         scope: FactScope::Space(VaultId::new("space_work").unwrap()),
-        validity: Validity::default(),
+        // Finer than the ledger keeps, as Python's `isoformat()` sends it.
+        validity: Validity {
+            valid_from: Some("2026-12-01T09:30:00.123456Z".parse().unwrap()),
+            ..Validity::default()
+        },
         evidence: Vec::new(),
         provenance: proposal.provenance.clone(),
     };
@@ -359,121 +359,4 @@ async fn pull_sync_degrades_bad_timestamps_and_bumps_memory_revision_on_metadata
     assert!(rev_after > rev_before);
     assert!(mem_rev_after > mem_rev_before);
     assert!(updated_after >= updated_before);
-}
-
-#[tokio::test]
-async fn retention_sweeps_prune_audit_and_tombstones_and_enforce_min_retained_sync_seq() {
-    let (db, pool) = test_db().await;
-    insert_space(&pool, "space_ret", "Retention", "public").await;
-
-    let caller = ClientId::new("spoke_1").unwrap();
-    let old_ts = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-    let new_ts = chrono::DateTime::parse_from_rfc3339("2026-12-20T00:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-
-    audit_store::insert_audit_batch(
-        &db,
-        &[
-            AuditEntry {
-                at: old_ts,
-                client_id: caller.clone(),
-                operation: "recall".to_owned(),
-                outcome: AuditOutcome::Ok,
-                result_ids: Vec::new(),
-                latency_ms: 5,
-            },
-            AuditEntry {
-                at: new_ts,
-                client_id: caller.clone(),
-                operation: "recall".to_owned(),
-                outcome: AuditOutcome::Ok,
-                result_ids: Vec::new(),
-                latency_ms: 5,
-            },
-        ],
-    )
-    .await
-    .unwrap();
-    let pruned_audit = audit_store::prune_audit_before(&db, "2026-06-01T00:00:00Z")
-        .await
-        .unwrap();
-    assert_eq!(pruned_audit, 1);
-
-    sqlx::query(
-        "INSERT INTO hub_memory_tombstones (item_id, scope_kind, scope_key, tombstoned_at) \
-         VALUES ('tomb_old', 'space', 'space_ret', '2026-01-01T00:00:00Z')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    let old_seq: i64 =
-        sqlx::query_scalar("SELECT sync_seq FROM hub_memory_tombstones WHERE item_id = 'tomb_old'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-
-    sqlx::query(
-        "INSERT INTO hub_memory_tombstones (item_id, scope_kind, scope_key, tombstoned_at) \
-         VALUES ('tomb_new', 'space', 'space_ret', '2026-12-20T00:00:00Z')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-
-    let pruned = memory_sync_repo::prune_memory_tombstones(&db, "2026-06-01T00:00:00Z")
-        .await
-        .unwrap();
-    assert_eq!(pruned.deleted, 1);
-    assert_eq!(pruned.min_retained_sync_seq, old_seq + 1);
-
-    let grant = Grant::builder()
-        .read_vaults(VaultSelector::All)
-        .read_ceiling(Some(GrantableSensitivity::PUBLIC))
-        .capabilities(CapabilitySet::single(Capability::Recall))
-        .build()
-        .unwrap();
-    let scope = Policy::new()
-        .permit::<Recall>(
-            &Principal::from_authenticated(caller.clone(), grant),
-            &VaultSelector::All,
-        )
-        .unwrap()
-        .scope()
-        .clone();
-    // A cursor sitting mid-way through `old_seq` (equal to the pruned max_seq)
-    // must also be rejected so tombstones sharing `old_seq` cannot be skipped.
-    let stale_cursor = encode_sync_seq_cursor(old_seq, "a").unwrap();
-    let stale_res = memory_sync_repo::list_memory_sync_entries(
-        &db,
-        &MemorySyncQuery {
-            cursor: Some(stale_cursor),
-            limit: 50,
-            vaults: VaultSelector::All,
-        },
-        &scope,
-        &caller,
-    )
-    .await;
-    assert!(matches!(stale_res, Err(HubError::InvalidCursor)));
-
-    let fresh_page = memory_sync_repo::list_memory_sync_entries(
-        &db,
-        &MemorySyncQuery {
-            cursor: None,
-            limit: 50,
-            vaults: VaultSelector::All,
-        },
-        &scope,
-        &caller,
-    )
-    .await
-    .unwrap();
-    assert_eq!(fresh_page.items.len(), 1);
-    assert_eq!(
-        fresh_page.items.first().map(|e| e.id.as_str()),
-        Some("tomb_new")
-    );
 }
