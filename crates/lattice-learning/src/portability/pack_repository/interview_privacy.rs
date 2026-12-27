@@ -49,38 +49,17 @@ pub(super) fn public_snapshot(raw: &str) -> Result<String> {
     }
 }
 
-pub(super) fn check_public_snapshot(raw: &str) -> Result<()> {
-    let value: Value = parse(raw.as_bytes())?;
-    if value
-        .get("interviewAnswers")
-        .is_some_and(|answers| !answers.is_null())
-        || value
-            .get("workspaceOwnerToken")
-            .is_some_and(|token| !token.is_null())
-        || value
-            .get("files")
-            .and_then(Value::as_array)
-            .is_some_and(|files| files.iter().any(private_file))
-    {
-        return Err(invalid(
-            "A pack cannot import hidden practical evaluators, reference solutions, owner tokens, or private interview answer guides inside an attempt snapshot.",
-        ));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
     #[test]
-    fn private_interview_standards_are_omitted_and_cannot_be_imported_in_snapshots() {
+    fn private_interview_standards_are_omitted_from_snapshots() {
         let raw = json!({"title":"Frozen interview","interviewPlan":{"companyName":"Acme"},
             "interviewAnswers":{"questions":[{"referenceAnswer":"PRIVATE_STANDARD"}]},
             "files":[{"path":INTERVIEW_ANSWERS_FILE_PATH,"content":"PRIVATE_STANDARD"},{"path":"notes.md","content":"Learner notes"}]
         }).to_string();
-        assert!(check_public_snapshot(&raw).is_err());
         let clean = public_snapshot(&raw).expect("sanitized snapshot");
         assert!(!clean.contains("PRIVATE_STANDARD"));
         assert!(!clean.contains(INTERVIEW_ANSWERS_FILE_PATH));
@@ -89,7 +68,6 @@ mod tests {
                 && clean.contains("Learner notes")
                 && clean.contains("interviewPlan")
         );
-        assert!(check_public_snapshot(&clean).is_ok());
         let unaffected = "{ \"title\": \"Existing simulation\", \"files\": [] }";
         assert_eq!(
             public_snapshot(unaffected).expect("public snapshot"),
@@ -98,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn hidden_evaluators_solutions_problem_spec_and_owner_tokens_are_stripped_and_rejected() {
+    fn hidden_evaluators_solutions_problem_spec_and_owner_tokens_are_stripped() {
         let raw = json!({
             "title": "Coding exercise",
             "workspaceOwnerToken": "secret-owner-token",
@@ -112,7 +90,6 @@ mod tests {
         })
         .to_string();
 
-        assert!(check_public_snapshot(&raw).is_err());
         let clean = public_snapshot(&raw).expect("sanitized coding snapshot");
         assert!(!clean.contains("secret-owner-token"));
         assert!(!clean.contains("workspaceOwnerToken"));
@@ -121,19 +98,28 @@ mod tests {
         assert!(!clean.contains("HIDDEN_TESTS_JSON"));
         assert!(!clean.contains(PROBLEM_FILE_PATH));
         assert!(clean.contains("solution.py") && clean.contains("Public prompt"));
-        assert!(check_public_snapshot(&clean).is_ok());
 
-        for rejected in [
-            json!({"workspaceOwnerToken": "tok", "files": []}),
-            json!({"files": [{"path": "checks.py", "role": "check", "content": "x"}]}),
-            json!({"files": [{"path": "sol.py", "role": "solution", "content": "x"}]}),
-            json!({"files": [{"path": "./problem/problem.json", "role": "reference", "content": "x"}]}),
-            json!({"files": [{"path": "problem\\problem.json", "role": "reference", "content": "x"}]}),
+        for (private, secret) in [
+            (json!({"workspaceOwnerToken": "tok", "files": []}), "tok"),
+            (
+                json!({"files": [{"path": "checks.py", "role": "check", "content": "x1"}]}),
+                "x1",
+            ),
+            (
+                json!({"files": [{"path": "sol.py", "role": "solution", "content": "x2"}]}),
+                "x2",
+            ),
+            (
+                json!({"files": [{"path": "./problem/problem.json", "role": "reference", "content": "x3"}]}),
+                "x3",
+            ),
+            (
+                json!({"files": [{"path": "problem\\problem.json", "role": "reference", "content": "x4"}]}),
+                "x4",
+            ),
         ] {
-            assert!(
-                check_public_snapshot(&rejected.to_string()).is_err(),
-                "expected rejection for {rejected}"
-            );
+            let clean = public_snapshot(&private.to_string()).expect("sanitized snapshot");
+            assert!(!clean.contains(secret), "{clean}");
         }
     }
 }

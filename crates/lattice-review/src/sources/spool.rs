@@ -2,18 +2,18 @@
 //!
 //! Small captures (`<= batch_bytes`) keep every blob in memory with no temp
 //! file created; larger folders spill completed batches to an anonymous
-//! unlinked temp file (`tempfile::tempfile()`) and replay them inside the
-//! caller's atomic SQLite write transaction (`create_review_with_spool` /
-//! `append_snapshot_with_spool`). That keeps peak RAM bounded regardless of
-//! total folder size while guaranteeing zero orphaned blobs on unchanged
-//! refreshes, conflicts, or crashes, and zero half-committed reviews missing
-//! their blobs.
+//! unlinked temp file (`tempfile::tempfile()`). `create_review_with_spool` and
+//! `append_snapshot_with_spool` replay them one short write transaction per
+//! batch, ahead of the transaction that saves the round, so neither peak RAM
+//! nor any hold of the write lock grows with the folder. An unchanged or stale
+//! refresh writes nothing, a refused round's versions are discarded, and a new
+//! review is not listed until its round is saved.
 
 use crate::kept::{KeptBlob, KeptTexts};
 use crate::repository;
 use crate::service::blocking;
 use lattice_core::domain::git_review::{BlobId, ReviewId};
-use lattice_core::shared::persistence::WriteTx;
+use lattice_core::shared::persistence::Database;
 use lattice_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -43,8 +43,7 @@ impl CapturedBlobs {
 }
 
 /// An anonymous unlinked temp file holding framed [`KeptBlob`] batches ready
-/// to be streamed into `git_review_kept_blobs` inside an atomic write
-/// transaction.
+/// to be streamed into `git_review_kept_blobs`.
 pub struct BlobSpoolFile {
     file: Option<std::fs::File>,
     batches: usize,
@@ -103,27 +102,37 @@ impl BlobSpoolFile {
         Ok(())
     }
 
-    /// Streams every spooled batch into `git_review_kept_blobs` inside the
-    /// caller's SQLite write transaction, dropping the temp file when finished.
-    pub async fn flush_into_tx(
+    /// Writes every spooled batch into `git_review_kept_blobs`, each in its
+    /// own short write transaction so that no hold of the write lock grows with
+    /// the folder, dropping the temp file when finished. `written` gets the id
+    /// of each version once it is committed, for the caller to discard if the
+    /// round that names it is not saved.
+    pub async fn flush_to_database(
         mut self,
-        tx: &mut WriteTx,
+        db: &Database,
         review_id: &ReviewId,
         now: i64,
+        written: &mut Vec<BlobId>,
     ) -> Result<()> {
-        if self.batches == 0 {
-            return Ok(());
-        }
         let Some(mut file) = self.file.take() else {
             return Ok(());
         };
-        file.seek(SeekFrom::Start(0)).map_err(|error| {
-            AppError::InternalError(format!("Failed to rewind folder blob spool: {error}"))
-        })?;
-        let mut reader = BufReader::new(file);
+        let mut reader = blocking(move || {
+            file.seek(SeekFrom::Start(0)).map_err(|error| {
+                AppError::InternalError(format!("Failed to rewind folder blob spool: {error}"))
+            })?;
+            Ok(BufReader::new(file))
+        })
+        .await?;
         for _ in 0..self.batches {
-            let batch = read_spool_batch(&mut reader)?;
-            repository::upsert_kept_blobs_in(tx, review_id, &batch, now).await?;
+            let (next, batch) = blocking(move || {
+                let batch = read_spool_batch(&mut reader)?;
+                Ok((reader, batch))
+            })
+            .await?;
+            reader = next;
+            repository::store_kept_blobs_batch(db, review_id, &batch, now).await?;
+            written.extend(batch.into_iter().map(|blob| blob.id));
         }
         Ok(())
     }

@@ -1967,6 +1967,12 @@ async fn still_repairable_filters_resolved_example_claims_and_matching_execution
         &[("ex-open", "print(1)", 0), ("ex-done", "print(2)", 0)],
     )
     .await?;
+    for (id, observation) in [("ex-open", "obs-open"), ("ex-done", "obs-done")] {
+        let run = ClaimEvent::CodeExample {
+            observation: observation.into(),
+        };
+        assert!(ledger.append(&ClaimId(id.into()), run).await?);
+    }
     ledger
         .append(
             &ClaimId("ex-done".into()),

@@ -871,6 +871,36 @@ fn css_string_newline_breakout_and_unsafe_preludes_are_dropped() {
     assert!(out.contains("clip-path: url(#mask)"), "{out}");
 }
 
+#[test]
+fn escaped_class_names_and_scroll_behaviour_keep_their_rules() {
+    let rules = [
+        r".md\:flex{display:flex}",
+        r".w-1\/2{width:50%}",
+        r".bg-\[url\(https\:\/\/x\)\]{color:red}",
+        "@supports (scroll-behavior: smooth){html{color:blue}}",
+    ];
+    let out = sanitize(&format!("<style>{}</style>", rules.concat()), &none());
+    for rule in rules {
+        assert!(out.contains(rule), "{rule} missing: {out}");
+    }
+}
+
+#[test]
+fn preludes_that_reach_outside_or_run_script_are_dropped() {
+    for prelude in [
+        r".a:not([x]) u\72l(https://evil.example/e.png)",
+        r#"@supports (background: url("https://evil.example/s.png"))"#,
+        "@supports (width: expression(alert(1)))",
+        r"@supports (width: e\78pression(alert(1)))",
+        "@supports (behavior: smooth)",
+    ] {
+        let html = format!("<style>{prelude}{{.x{{color:red}}}}.ok{{margin:0}}</style>");
+        let out = sanitize(&html, &none());
+        assert!(!out.contains(prelude), "{prelude} survived: {out}");
+        assert!(out.contains(".ok{margin:0}"), "{out}");
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires live network access"]
 async fn live_devblogs_capture_inlines_preload_stylesheets() {

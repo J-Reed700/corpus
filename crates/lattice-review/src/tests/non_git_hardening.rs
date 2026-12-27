@@ -842,3 +842,88 @@ async fn spooled_refresh_reanchors_discussions_and_batches_modified_and_deleted_
     assert!(diff.head.as_ref().and_then(|s| s.text.as_deref()).is_some());
     assert!(!diff.diff.changes.is_empty());
 }
+
+#[tokio::test]
+async fn a_spooled_round_that_is_not_saved_leaves_nothing_behind() {
+    let h = Harness::new().await;
+    let docs = Arc::new(TestDocuments::default());
+    let service = Arc::new(
+        GitReviewService::new(
+            h.database.clone(),
+            Arc::clone(&h.opener) as Arc<dyn GitOpenerPort>,
+            Arc::new(LcsDiff),
+        )
+        .with_kept_limits(KeptLimits {
+            review_bytes: 80,
+            folder_batch_bytes: 80,
+            ..KeptLimits::default()
+        })
+        .with_documents(Arc::clone(&docs) as Arc<dyn ReviewDocumentPort>),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let write = |round: &str| {
+        for idx in 1..=4 {
+            std::fs::write(
+                dir.path().join(format!("0{idx}_note.md")),
+                format!("{round} note {idx} with enough text to spill across spool batches.\n"),
+            )
+            .unwrap();
+        }
+    };
+    write("Initial");
+
+    // What a crash between a new review's batches and its round leaves.
+    sqlx::query(
+        "INSERT INTO git_reviews (id, root, title, comparison_json, created_at, updated_at)
+         VALUES ('unfinished', NULL, 'T', '{}', 1, 1)",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO git_review_kept_blobs (review_id, blob, text, size, kept_at)
+         VALUES ('unfinished', 'left', 'x', 1, 1)",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+
+    let created = service
+        .create_with_lens(
+            None,
+            ComparisonSpec::FolderBaseline {
+                root: dir.path().to_string_lossy().into_owned(),
+            },
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let review_id = ReviewId::parse(&created.id).unwrap();
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM git_reviews WHERE id = 'unfinished')
+              + (SELECT COUNT(*) FROM git_review_kept_blobs WHERE review_id = 'unfinished')",
+    )
+    .fetch_one(&h.pool)
+    .await
+    .unwrap();
+    assert_eq!(left, 0, "the next new review removes the unfinished one");
+
+    // The round itself fails once every batch is in.
+    sqlx::query(
+        "CREATE TRIGGER fail_round
+         BEFORE INSERT ON git_review_snapshots
+         BEGIN
+             SELECT RAISE(ABORT, 'simulated round failure');
+         END",
+    )
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    let kept = "SELECT blob FROM git_review_kept_blobs ORDER BY blob";
+    let before: Vec<String> = sqlx::query_scalar(kept).fetch_all(&h.pool).await.unwrap();
+    write("Updated");
+    service.refresh(&review_id).await.unwrap_err();
+    let after: Vec<String> = sqlx::query_scalar(kept).fetch_all(&h.pool).await.unwrap();
+    assert_eq!(after, before);
+}

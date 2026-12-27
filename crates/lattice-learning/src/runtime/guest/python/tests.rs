@@ -301,21 +301,61 @@ fn classify_execution_preserves_exit_codes_and_trap_diagnostics() {
 }
 
 #[test]
-fn launcher_imports_runpy_before_appending_work_to_sys_path() {
-    let import_runpy = PYTHON_LAUNCHER
-        .find("import runpy")
-        .expect("launcher imports runpy");
-    let add_work = PYTHON_LAUNCHER
-        .find("sys.path.append('/work')")
-        .expect("launcher appends /work after stdlib paths");
+fn launcher_preloads_every_harness_import_before_work_leads_sys_path() {
+    let (before, after) = PYTHON_LAUNCHER
+        .split_once("sys.path.insert(0, '/work')")
+        .expect("launcher puts /work first");
     assert!(
-        import_runpy < add_work,
-        "runpy must be imported before /work is appended to sys.path: {PYTHON_LAUNCHER}"
+        after.contains("runpy.run_path('/work/checks.py'"),
+        "{after}"
     );
-    assert!(
-        !PYTHON_LAUNCHER.contains("sys.path.insert(0, '/work')"),
-        "launcher must not prepend /work ahead of stdlib: {PYTHON_LAUNCHER}"
+    let preloaded: Vec<&str> = before
+        .split(';')
+        .find_map(|statement| statement.trim().strip_prefix("import runpy,"))
+        .expect("launcher preloads modules with runpy")
+        .split(',')
+        .map(str::trim)
+        .collect();
+    let harness = [
+        include_str!("../../../practice/coding/harness/checks.py"),
+        include_str!("../../../practice/coding/harness/lattice_check.py"),
+    ];
+    for line in harness.iter().flat_map(|script| script.lines()) {
+        let Some(module) = line
+            .strip_prefix("import ")
+            .or_else(|| line.strip_prefix("from "))
+            .and_then(|rest| rest.split_whitespace().next())
+        else {
+            continue;
+        };
+        // `sys` is imported by the launcher's first statement.
+        assert!(
+            module == "sys" || preloaded.contains(&module),
+            "the launcher does not preload {module}: {PYTHON_LAUNCHER}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn learner_modules_win_over_stdlib_modules_the_harness_does_not_use() -> Result<()> {
+    let mut input = spec(
+        "import queue, statistics\ndef answer():\n    return queue.mine() + statistics.mine()\n",
+        "import solution\nassert solution.answer() == 42, 'learner modules lost'\n",
     );
+    for name in ["queue.py", "statistics.py"] {
+        input.files.push(LearningLabFile {
+            path: name.into(),
+            content: "def mine():\n    return 21\n".into(),
+        });
+    }
+    let execution = execute_python_lab(&input, CancellationToken::new()).await?;
+    assert_eq!(
+        execution.status,
+        LearningLabRunStatus::Passed,
+        "{}",
+        execution.stderr
+    );
+    Ok(())
 }
 
 #[tokio::test]

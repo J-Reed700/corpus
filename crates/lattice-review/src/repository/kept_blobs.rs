@@ -1,11 +1,13 @@
 //! The text of versions git does not keep (design §8.1, §8.2).
 //!
 //! `keep_in` runs inside the unit of work that writes a round, so a round and
-//! the versions it kept land together or not at all. The rule for what a review
-//! drops when it holds too much is `kept::eviction_protecting`; this gathers what it needs
-//! to weigh (sizes, ages, which versions a discussion is anchored to and which
-//! a comparison of the latest round's files can use) and carries out its
-//! answer.
+//! the versions it kept land together or not at all. A large folder's versions
+//! are the exception: `store_batch` commits them just before, and
+//! `discard_unsaved` or a later round's `keep_in` drops any that no saved
+//! round names. The rule for what a review drops when it holds too much is
+//! `kept::eviction_protecting`; this gathers what it needs to weigh (sizes,
+//! ages, which versions a discussion is anchored to and which a comparison of
+//! the latest round's files can use) and carries out its answer.
 
 use super::records::comparison_from_json;
 use super::{bind_size, db_error, integer, text};
@@ -20,7 +22,7 @@ fn save_error(error: impl std::fmt::Display) -> AppError {
     AppError::Database(format!("Failed to keep a version of a file: {error}"))
 }
 
-pub async fn upsert_blobs_in(
+async fn upsert_blobs_in(
     tx: &mut WriteTx,
     review: &ReviewId,
     blobs: &[KeptBlob],
@@ -53,6 +55,54 @@ pub async fn upsert_blobs_in(
             .map_err(save_error)?;
     }
     Ok(())
+}
+
+/// Commits one batch of versions on their own, ahead of the round that names
+/// them.
+pub async fn store_batch(
+    db: &Database,
+    review: &ReviewId,
+    blobs: &[KeptBlob],
+    now: i64,
+) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    upsert_blobs_in(&mut tx, review, blobs, now).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+/// Drops those of `written` that no saved round of the review names.
+pub(super) async fn discard_unsaved(
+    db: &Database,
+    review: &ReviewId,
+    written: &[BlobId],
+) -> Result<()> {
+    if written.is_empty() {
+        return Ok(());
+    }
+    let written = serde_json::to_string(&written.iter().map(BlobId::as_str).collect::<Vec<_>>())
+        .map_err(|error| {
+            AppError::InternalError(format!("Could not list unsaved versions: {error}"))
+        })?;
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    sqlx::query(
+        "DELETE FROM git_review_kept_blobs
+         WHERE review_id = ?1 AND blob IN (SELECT value FROM json_each(?2))
+           AND blob NOT IN (
+             SELECT f.new_blob FROM git_review_files f
+             JOIN git_review_snapshots s ON s.id = f.snapshot_id
+             WHERE s.review_id = ?1 AND f.new_blob IS NOT NULL
+             UNION
+             SELECT f.old_blob FROM git_review_files f
+             JOIN git_review_snapshots s ON s.id = f.snapshot_id
+             WHERE s.review_id = ?1 AND f.old_blob IS NOT NULL
+           )",
+    )
+    .bind(review.as_str())
+    .bind(written)
+    .execute(&mut *tx)
+    .await
+    .map_err(save_error)?;
+    tx.commit().await.map_err(save_error)
 }
 
 /// Keeps `blobs` for the review and drops what its bound `cap` no longer has

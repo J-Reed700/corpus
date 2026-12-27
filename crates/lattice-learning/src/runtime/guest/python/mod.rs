@@ -42,12 +42,12 @@ const COMPILED_DIGEST_EXTENSION: &str = "sha256";
 /// the above, so the stale-artifact sweep keeps it.
 const COMPILE_LOCK_NAME: &str = "compile.lock";
 
-/// Trusted launcher executed by CPython inside WASI.
-/// Restricts `sys.path` to `/runtime/*` and imports `runpy` BEFORE appending
-/// `/work`, so stdlib modules (`/runtime/*`) always resolve ahead of
-/// learner-authored files (`/work/runpy.py`, `/work/json.py`, etc.) while
-/// learner modules (`import solution`) still load from `/work`.
-const PYTHON_LAUNCHER: &str = "import sys; sys.path[:] = [p for p in sys.path if p.startswith('/runtime/')]; import runpy; sys.path.append('/work'); runpy.run_path('/work/checks.py', run_name='__main__')";
+/// Trusted launcher executed by CPython inside WASI. With `sys.path` limited to
+/// `/runtime/*` it imports `runpy` and every standard module the harness imports,
+/// then puts `/work` first. A learner's `queue.py` or `statistics.py` therefore
+/// wins over the standard library, as it does where the learner wrote it, while
+/// a file named like a preloaded module cannot take the harness's place.
+const PYTHON_LAUNCHER: &str = "import sys; sys.path[:] = [p for p in sys.path if p.startswith('/runtime/')]; import runpy, ast, atexit, contextlib, copy, hashlib, io, json, os, time; sys.path.insert(0, '/work'); runpy.run_path('/work/checks.py', run_name='__main__')";
 
 #[derive(Debug, PartialEq, Eq)]
 enum ModuleExit {

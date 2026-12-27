@@ -15,6 +15,7 @@ mod files;
 mod guards;
 mod importers;
 mod interview_privacy;
+mod local_links;
 mod program_entry;
 mod provenance;
 mod records;
@@ -263,9 +264,9 @@ impl LearningPackRepository {
     }
 
     /// Re-read and re-check the previewed pack, then write it in one
-    /// transaction: a replacement is backed up and removed first, and the
-    /// notebook links, tangent chats and Verifier consent of the course it
-    /// replaces are carried over.
+    /// transaction: a replacement is backed up and removed first, and what this
+    /// computer holds for the course it replaces (`local_links`) is carried
+    /// over.
     pub async fn apply(
         &self,
         req: &ApplyLearningPackImportRequestDto,
@@ -311,10 +312,9 @@ impl LearningPackRepository {
         )
         .await?;
         let (program, ids) = Self::target_program(&mut tx, &decoded, &original, &preview).await?;
-        let mut local_links = None;
+        let mut saved_links = None;
         if replaces {
-            local_links =
-                Some(replacement::snapshot_local_links(&mut tx, &preview.target_id).await?);
+            saved_links = Some(local_links::snapshot(&mut tx, &preview.target_id).await?);
             replacement::delete_replaced_program(&mut tx, &preview.target_id).await?;
         }
         let scope = ImportScope {
@@ -325,9 +325,9 @@ impl LearningPackRepository {
             policy: preview.policy,
         };
         importers::run(&mut tx, &scope).await?;
-        if let Some(saved) = local_links {
+        if let Some(saved) = saved_links {
             // After the pack's memory record, so the notebook link is restored onto it.
-            replacement::restore_local_links(&mut tx, &program.summary.id, saved).await?;
+            local_links::restore(&mut tx, &program.summary.id, saved).await?;
         }
         records::record_import(
             &mut tx,
