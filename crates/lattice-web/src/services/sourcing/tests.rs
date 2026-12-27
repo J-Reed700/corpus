@@ -721,6 +721,11 @@ fn case_insensitive_quote_span_handles_utf8_case_fold_length_changes() {
     let (k_start, k_end) = super::service::find_case_insensitive_span(markdown, "kelvin").unwrap();
     assert_eq!(&markdown[k_start..k_end], "Kelvin");
 
+    for (text, quote) in [("Η ΟΔΟΣ εδώ", "οδος"), ("Η οδος εδώ", "ΟΔΟΣ")] {
+        let (start, end) = super::service::find_case_insensitive_span(text, quote).unwrap();
+        assert_eq!(text[start..end].to_lowercase(), "οδος");
+    }
+
     // End-to-end: `leads_from_markdown` selects the link in the quote's paragraph.
     let page = url::Url::parse("https://notes.example/article").unwrap();
     let leads = super::service::leads_from_markdown(

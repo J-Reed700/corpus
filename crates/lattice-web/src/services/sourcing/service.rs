@@ -420,15 +420,22 @@ pub(crate) fn leads_from_markdown(
     leads
 }
 
+/// `ch` in lower case, whatever its place in the word: `str::to_lowercase` turns
+/// a Greek `Σ` into `ς` at a word's end and into `σ` elsewhere.
+fn folded(ch: char) -> impl Iterator<Item = char> {
+    ch.to_lowercase()
+        .map(|lower| if lower == 'ς' { 'σ' } else { lower })
+}
+
 /// Finds the first case-insensitive occurrence of `needle` in `haystack` and
 /// returns its exact byte span `(start, end)` in `haystack`.
 ///
-/// Builds a parallel byte-index map from `haystack.to_lowercase()` back to
+/// Builds a parallel byte-index map from the [`folded`] haystack back to
 /// original UTF-8 character boundaries so case-folding expansions/contractions
 /// (such as `İ` U+0130 2→3 bytes or `K` U+212A 3→1 bytes) never skew offsets
 /// or land inside a multi-byte UTF-8 sequence.
 pub(super) fn find_case_insensitive_span(haystack: &str, needle: &str) -> Option<(usize, usize)> {
-    let lower_needle = needle.to_lowercase();
+    let lower_needle: String = needle.chars().flat_map(folded).collect();
     if lower_needle.is_empty() {
         return None;
     }
@@ -436,7 +443,7 @@ pub(super) fn find_case_insensitive_span(haystack: &str, needle: &str) -> Option
     let mut byte_to_orig: Vec<(usize, usize)> = Vec::with_capacity(haystack.len());
     for (orig_start, ch) in haystack.char_indices() {
         let orig_end = orig_start + ch.len_utf8();
-        for lower_ch in ch.to_lowercase() {
+        for lower_ch in folded(ch) {
             let mut buf = [0u8; 4];
             let encoded = lower_ch.encode_utf8(&mut buf);
             lower_haystack.push_str(encoded);
