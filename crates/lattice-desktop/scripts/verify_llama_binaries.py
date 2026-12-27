@@ -88,6 +88,7 @@ class LockError(ValueError):
 @dataclasses.dataclass(frozen=True)
 class Lock:
     llama_cpp_tag: str
+    llama_cpp_commit: str
     release: str
     repo: str
     macos_min: str
@@ -97,13 +98,21 @@ class Lock:
     sha256: Dict[str, str]
 
 
-LOCK_SCALAR_KEYS = ("llama_cpp_tag", "release", "repo", "macos_min", "glibc_max")
+LOCK_SCALAR_KEYS = (
+    "llama_cpp_tag",
+    "llama_cpp_commit",
+    "release",
+    "repo",
+    "macos_min",
+    "glibc_max",
+)
 LOCK_VERSION_KEYS = ("macos_min", "glibc_max")
 _DOTTED_VERSION_RE = re.compile(r"^\d+(\.\d+){0,2}$")
 # Lowercase only, matching build_support/sidecar_guard.rs: the hashes are
 # written by `sha256sum`/`shasum`, so any other case means the lock was edited
 # by hand and the two parsers would disagree about whether it is valid.
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+_GIT_COMMIT_HEX_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def parse_lock(path) -> Lock:
@@ -151,6 +160,11 @@ def parse_lock(path) -> Lock:
     missing = [key for key in LOCK_SCALAR_KEYS if key not in values]
     if missing:
         raise LockError(f"{path}: missing required key(s): {', '.join(missing)}")
+    if not _GIT_COMMIT_HEX_RE.match(values["llama_cpp_commit"]):
+        raise LockError(
+            f"{path}: llama_cpp_commit must be a lowercase 40-digit hex SHA, "
+            f"got {values['llama_cpp_commit']!r}"
+        )
     for key in LOCK_VERSION_KEYS:
         if not _DOTTED_VERSION_RE.match(values[key]):
             raise LockError(f"{path}: {key} must be a dotted version like 13.3, got {values[key]!r}")

@@ -13,15 +13,29 @@ RESOURCES="$ROOT/crates/lattice-desktop/resources/learning-python"
 BUILD="$(mktemp -d "$ROOT/.learning-python-build.XXXXXX")"
 trap 'rm -rf "$BUILD"' EXIT
 
-CPYTHON_VERSION=3.14.8
-CPYTHON_SHA256=a65b20a728f169f4e66ae143f40b1bd3d33c38d770251663f627c9767b79b210
-SDK_VERSION=24.0
-SDK_SHA256=aeae999396d5f5caa5ce419f52e83c35869d5fd21d40af80acba2c80f51b0b3a
-WASMTIME_VERSION=48.0.1
-WASMTIME_SHA256=88cc08b395fbfb960b99f355a81224af975679b8a5f4b74a51d59e5e34b20dcd
 PYTHON="${PYTHON:-python3}"
 
 "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else "Python 3.11 or newer is required")'
+
+read_lock() {
+  "$PYTHON" -c '
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+for key in sys.argv[2].split("."):
+    data = data[key]
+print(data)
+' "$ROOT/scripts/learning-python.lock.json" "$1"
+}
+
+CPYTHON_VERSION="$(read_lock python.version)"
+CPYTHON_URL="$(read_lock python.source)"
+CPYTHON_SHA256="$(read_lock python.sha256)"
+SDK_VERSION="$(read_lock wasiSdk.version)"
+SDK_URL="$(read_lock wasiSdk.source)"
+SDK_SHA256="$(read_lock wasiSdk.sha256)"
+WASMTIME_VERSION="$(read_lock wasmtimeBuildRunner.version)"
+WASMTIME_URL="$(read_lock wasmtimeBuildRunner.source)"
+WASMTIME_SHA256="$(read_lock wasmtimeBuildRunner.sha256)"
 
 fetch_checked() {
   local url="$1" expected="$2" file="$3" actual
@@ -33,11 +47,11 @@ fetch_checked() {
   fi
 }
 
-fetch_checked "https://www.python.org/ftp/python/$CPYTHON_VERSION/Python-$CPYTHON_VERSION.tgz" \
+fetch_checked "$CPYTHON_URL" \
   "$CPYTHON_SHA256" "$BUILD/Python-$CPYTHON_VERSION.tgz"
-fetch_checked "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-$SDK_VERSION-arm64-macos.tar.gz" \
+fetch_checked "$SDK_URL" \
   "$SDK_SHA256" "$BUILD/wasi-sdk-$SDK_VERSION-arm64-macos.tar.gz"
-fetch_checked "https://github.com/bytecodealliance/wasmtime/releases/download/v$WASMTIME_VERSION/wasmtime-v$WASMTIME_VERSION-aarch64-macos.tar.xz" \
+fetch_checked "$WASMTIME_URL" \
   "$WASMTIME_SHA256" "$BUILD/wasmtime-v$WASMTIME_VERSION-aarch64-macos.tar.xz"
 
 tar -xzf "$BUILD/Python-$CPYTHON_VERSION.tgz" -C "$BUILD"

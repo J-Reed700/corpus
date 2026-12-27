@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -30,9 +30,16 @@ function reported(audit) {
   return found;
 }
 
+function runNpm(args, options = {}) {
+  if (process.env.npm_execpath) {
+    return execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
+  }
+  return execFileSync("npm", args, options);
+}
+
 function publishedVersions(spec) {
   try {
-    return [JSON.parse(execSync(`npm view "${spec}" version --json`, { encoding: "utf8" }))].flat();
+    return [JSON.parse(runNpm(["view", spec, "version", "--json"], { encoding: "utf8" }))].flat();
   } catch (error) {
     if (JSON.parse(error.stdout || "{}").error?.code === "E404") return [];
     throw error;
@@ -100,7 +107,7 @@ function main() {
   const allowList = JSON.parse(readFileSync(allowPath, "utf8"));
   let output;
   try {
-    output = execSync("npm audit --json", { encoding: "utf8", maxBuffer: 1 << 28 });
+    output = runNpm(["audit", "--json"], { encoding: "utf8", maxBuffer: 1 << 28 });
   } catch (error) {
     output = error.stdout;
   }

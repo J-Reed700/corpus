@@ -14,6 +14,12 @@
     "source": "https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.1/wasmtime-v48.0.1-aarch64-macos.tar.xz",
     "sha256": "88cc08b395fbfb960b99f355a81224af975679b8a5f4b74a51d59e5e34b20dcd"
   },
+  "artifacts": {
+    "wasm": "python.wasm",
+    "wasmSha256": "e12fbffc5e38497f4950d066ba89aa09d9311a81c45faa95f644890909fcbcb8",
+    "stdlib": "lib/python314.zip",
+    "stdlibSha256": "844e2fb1914642c9f4977b5b00d7df476c435002aa6770114bcea7d16f197447"
+  },
   "limitations": [
     "The build script is pinned for macOS arm64; output is wasm32-wasip1 and runs on supported Wasmtime hosts.",
     "The CPython WASI configuration does not include zlib; the pure-Python standard-library archive uses ZIP_STORED."

@@ -37,14 +37,28 @@ def package(source: Path, resources: Path) -> None:
             info.external_attr = 0o100644 << 16
             archive.writestr(info, path.read_bytes())
 
+    lock_path = Path(__file__).resolve().parent / "learning-python.lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    python_version = lock["python"]["version"]
+
     manifest = {
-        "pythonVersion": "3.14.8",
+        "pythonVersion": python_version,
         "wasmSha256": sha256(wasm),
         "stdlibSha256": sha256(archive_path),
     }
     (resources / "runtime-manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
+    pinned = lock.get("artifacts") or {}
+    if (
+        pinned.get("wasmSha256") != manifest["wasmSha256"]
+        or pinned.get("stdlibSha256") != manifest["stdlibSha256"]
+    ):
+        print(
+            "NOTE: Update scripts/learning-python.lock.json artifacts.{wasmSha256,stdlibSha256} "
+            "(and PROVENANCE.json) to match the newly packaged digests:",
+            json.dumps(manifest, indent=2),
+        )
 
 
 if __name__ == "__main__":

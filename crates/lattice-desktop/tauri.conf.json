@@ -66,7 +66,7 @@
       "frameworks": [],
       "minimumSystemVersion": "13.3",
       "exceptionDomain": "",
-      "signingIdentity": "-",
+      "signingIdentity": null,
       "entitlements": "entitlements.plist"
     },
     "windows": {
@@ -80,6 +80,11 @@
       }
     },
     "linux": {
+      "deb": {
+        "recommends": [
+          "libvulkan1"
+        ]
+      },
       "appimage": {
         "bundleMediaFramework": true
       }

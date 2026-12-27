@@ -1,0 +1,52 @@
+# cargo-deny policy for the Lattice Rust workspace.
+# Keep source provenance strictly on crates.io, deny yanked/vulnerable crates,
+# and track any unpatchable upstream advisories explicitly with rationale.
+
+[graph]
+all-features = false
+no-default-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # Unpatchable upstream advisories tracked for future Tauri / transitive upgrades:
+    { id = "RUSTSEC-2026-0717", reason = "Transitive via tauri =2.11.1 -> tao 0.35.3; awaiting compatible upstream tao/tauri release." },
+    { id = "RUSTSEC-2024-0429", reason = "Transitive via Linux GTK3 bindings (glib 0.18.5) pulled in by tauri 2.11." },
+    { id = "RUSTSEC-2026-0097", reason = "Transitive rand 0.7.3 unsoundness advisory; no direct dependency in workspace." },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "Bzip2-1.0.6",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "NCSA",
+    "OpenSSL",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: update-homebrew-tap
+  cancel-in-progress: false
+
 jobs:
   update-cask:
     name: Update J-Reed700/homebrew-tap
@@ -35,22 +39,34 @@ jobs:
             echo "Skipping non-app release tag: $tag"
           fi
 
+      - name: Verify release is published
+        if: steps.tag.outputs.matched == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          meta="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName)"
+          is_draft="$(jq -r '.isDraft' <<<"$meta")"
+          is_pre="$(jq -r '.isPrerelease' <<<"$meta")"
+          if [[ "$is_draft" != "false" || "$is_pre" != "false" ]]; then
+            echo "::error::Refusing to update Homebrew tap for $TAG (isDraft=$is_draft, isPrerelease=$is_pre)."
+            exit 1
+          fi
+
       - name: Check tap token
-        id: token
         if: steps.tag.outputs.matched == 'true'
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          if [[ -n "$TAP_TOKEN" ]]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Set repository secret HOMEBREW_TAP_TOKEN (Contents write on J-Reed700/homebrew-tap) to auto-update the Homebrew cask on release."
+          if [[ -z "$TAP_TOKEN" ]]; then
+            echo "::error::Repository secret HOMEBREW_TAP_TOKEN (Contents write on J-Reed700/homebrew-tap) is not set; cannot update the Homebrew cask for $TAG."
+            exit 1
           fi
 
       - name: Download SHA256SUMS.txt
         id: checksum
-        if: steps.tag.outputs.matched == 'true' && steps.token.outputs.present == 'true'
+        if: steps.tag.outputs.matched == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
@@ -65,22 +81,47 @@ jobs:
           fi
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
 
+      - name: Checkout J-Reed700/homebrew-tap
+        if: steps.tag.outputs.matched == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: J-Reed700/homebrew-tap
+          ref: main
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
       - name: Update Casks/lattice.rb
-        if: steps.tag.outputs.matched == 'true' && steps.token.outputs.present == 'true'
+        if: steps.tag.outputs.matched == 'true'
+        working-directory: tap
         env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           VERSION: ${{ steps.tag.outputs.version }}
           REVISION: ${{ steps.tag.outputs.revision }}
           SHA256: ${{ steps.checksum.outputs.sha256 }}
         run: |
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/J-Reed700/homebrew-tap.git" tap
-          cd tap
           python3 - <<'PY'
-          import os, re
+          import os, re, sys
           path = "Casks/lattice.rb"
           text = open(path, encoding="utf-8").read()
-          version_val = f'{os.environ["VERSION"]},{os.environ["REVISION"]}'
+          m_ver = re.search(r'version "(\d+)\.(\d+)\.(\d+),(\d+)"', text)
+          m_sha = re.search(r'sha256 "([0-9a-f]{64})"', text)
+          assert m_ver and m_sha, "Could not parse existing version/sha256 from Casks/lattice.rb"
+          current = tuple(int(g) for g in m_ver.groups())
+          new_ver = tuple(int(x) for x in os.environ["VERSION"].split(".")) + (int(os.environ["REVISION"]),)
           sha_val = os.environ["SHA256"]
+          if new_ver < current:
+              print(f"::error::Refusing to downgrade Homebrew cask from {current} to {new_ver}", file=sys.stderr)
+              sys.exit(1)
+          if new_ver == current:
+              if m_sha.group(1) != sha_val:
+                  print(
+                      f"::error::Cask version {os.environ['VERSION']},{os.environ['REVISION']} already exists "
+                      f"with different sha256 ({m_sha.group(1)} != {sha_val})",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+              print(f"Cask is already at {os.environ['VERSION']},{os.environ['REVISION']} with matching checksum.")
+              sys.exit(0)
+          version_val = f'{os.environ["VERSION"]},{os.environ["REVISION"]}'
           text, n1 = re.subn(r'version "[^"]+"', f'version "{version_val}"', text, count=1)
           text, n2 = re.subn(r'sha256 "[0-9a-f]{64}"', f'sha256 "{sha_val}"', text, count=1)
           assert n1 == 1 and n2 == 1, f"Unexpected cask format: n1={n1}, n2={n2}"

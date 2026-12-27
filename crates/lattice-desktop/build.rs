@@ -1,5 +1,6 @@
 use std::env;
 use std::path::PathBuf;
+use std::process::Command;
 
 #[path = "build_support/main_thread_stack.rs"]
 mod main_thread_stack;
@@ -75,7 +76,66 @@ fn clear_plugin_manifests() -> bool {
     }
 }
 
+/// Embed release revision, short git commit SHA, and commit/build timestamp
+/// into the desktop binary for `get_version_info` and update comparisons.
+fn emit_build_metadata() {
+    println!("cargo::rerun-if-env-changed=LATTICE_BUILD_REVISION");
+    println!("cargo::rerun-if-env-changed=LATTICE_GIT_SHA");
+    println!("cargo::rerun-if-env-changed=GITHUB_SHA");
+    println!("cargo::rerun-if-env-changed=LATTICE_BUILD_DATE");
+
+    let revision = env::var("LATTICE_BUILD_REVISION")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or_default();
+    println!("cargo::rustc-env=LATTICE_BUILD_REVISION={revision}");
+
+    let raw_sha = env::var("LATTICE_GIT_SHA")
+        .ok()
+        .or_else(|| env::var("GITHUB_SHA").ok())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| git_output(&["rev-parse", "--short=12", "HEAD"]))
+        .unwrap_or_default();
+    let short_sha: String = raw_sha
+        .chars()
+        .filter(char::is_ascii_hexdigit)
+        .take(12)
+        .collect();
+    println!("cargo::rustc-env=LATTICE_GIT_SHA={short_sha}");
+
+    let build_date = env::var("LATTICE_BUILD_DATE")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| git_output(&["show", "-s", "--format=%cI", "HEAD"]))
+        .unwrap_or_default();
+    println!("cargo::rustc-env=LATTICE_BUILD_DATE={build_date}");
+}
+
+fn git_output(args: &[&str]) -> Option<String> {
+    let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")?;
+    let output = Command::new("git")
+        .current_dir(manifest_dir)
+        .args(args)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout).ok()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
 fn main() {
+    emit_build_metadata();
+
     // An instrumented binary must never use the shipping identity or its data.
     // Keep the WebDriver endpoint opt-in and confined to test-only bundles.
     if env::var_os("CARGO_FEATURE_DESKTOP_E2E").is_some() {

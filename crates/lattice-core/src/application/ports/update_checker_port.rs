@@ -13,4 +13,12 @@ pub struct UpdateInfoData {
 pub trait UpdateCheckerPort: Send + Sync {
     async fn check_for_updates(&self) -> Result<UpdateInfoData, AppError>;
     fn get_current_version(&self) -> String;
+
+    fn get_build_date(&self) -> Option<String> {
+        None
+    }
+
+    fn get_commit_hash(&self) -> Option<String> {
+        None
+    }
 }

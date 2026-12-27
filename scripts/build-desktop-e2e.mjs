@@ -40,12 +40,17 @@ const env = { ...process.env };
 env.CARGO_TARGET_DIR = path.resolve(root, process.env.CARGO_TARGET_DIR || 'target/desktop-e2e');
 const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH') || 'PATH';
 env[pathKey] = `${path.join(root, 'node_modules', '.bin')}${path.delimiter}${env[pathKey] || ''}`;
+// Ad-hoc sign isolated macOS compatibility test bundles when no Developer ID
+// identity is provided so hardened-runtime entitlements (Wasmtime + mic) and
+// `codesign --verify` are exercised without hardcoding `signingIdentity: "-"`.
+if (platform === 'darwin' && !env.APPLE_SIGNING_IDENTITY) {
+  env.APPLE_SIGNING_IDENTITY = '-';
+}
 // Limit local debug build disk use; CI can select the normal release profile.
 if (!release) {
   env.CARGO_PROFILE_DEV_DEBUG = '0';
   env.CARGO_PROFILE_DEV_SPLIT_DEBUGINFO = 'off';
   env.CARGO_PROFILE_DEV_INCREMENTAL = 'false';
-  if (platform === 'darwin' && process.arch === 'x64') env.LATTICE_ALLOW_UNPINNED_SIDECAR = '1';
 }
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: root, env, stdio: 'inherit' });
