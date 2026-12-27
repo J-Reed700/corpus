@@ -44,26 +44,37 @@ pub const TRANSCRIPTION_IDLE_TTL: Duration = Duration::from_secs(300);
 /// each step takes as long as its slowest thread, and a busy machine has one.
 const INFERENCE_THREADS: usize = 4;
 
-/// Recommended environment variables for launchers or child processes running
-/// Candle whisper inference.
+/// Has candle load q8 weights as floats on x86, where its q8 kernels are scalar
+/// unless the build itself enables AVX2.
 ///
-/// Candle reads `CANDLE_NUM_THREADS` (to bound its internal elementwise pool)
-/// and `CANDLE_DEQUANTIZE_ALL` (on `x86_64` without AVX2, where scalar q8
-/// kernels are much slower than f32) exclusively from process environment
-/// variables. Mutating the process environment at runtime via
-/// `std::env::set_var` is undefined behavior once threads exist (and `unsafe`
-/// in Rust Edition 2024), so Lattice does not call `set_var` in production;
-/// `WhisperTranscriptionService` already isolates its own Rayon work to
-/// [`INFERENCE_THREADS`], and callers that spawn a dedicated process can apply
-/// these variables before `exec`.
-pub fn recommended_candle_env() -> Vec<(&'static str, &'static str)> {
+/// # Safety
+///
+/// Sets a process-wide variable, so call it first thing in `main`, while the
+/// process has no other thread that could read the environment.
+#[allow(unsafe_code)]
+pub unsafe fn prefer_float_weights() {
     #[cfg(all(target_arch = "x86_64", not(target_feature = "avx2")))]
-    {
-        vec![("CANDLE_NUM_THREADS", "4"), ("CANDLE_DEQUANTIZE_ALL", "1")]
+    // SAFETY: the caller guarantees that no other thread is running.
+    unsafe {
+        std::env::set_var("CANDLE_DEQUANTIZE_ALL", "1");
     }
-    #[cfg(not(all(target_arch = "x86_64", not(target_feature = "avx2"))))]
-    {
-        vec![("CANDLE_NUM_THREADS", "4")]
+}
+
+/// Holds candle's elementwise work to [`INFERENCE_THREADS`]. That work runs on a
+/// pool of candle's own, whichever rayon pool the caller is in, sized once from
+/// this variable and otherwise from the machine.
+///
+/// # Safety
+///
+/// Sets a process-wide variable, so call it first thing in `main`, while the
+/// process has no other thread that could read the environment.
+#[allow(unsafe_code)]
+pub unsafe fn limit_candle_threads() {
+    if std::env::var_os("CANDLE_NUM_THREADS").is_none() {
+        // SAFETY: the caller guarantees that no other thread is running.
+        unsafe {
+            std::env::set_var("CANDLE_NUM_THREADS", INFERENCE_THREADS.to_string());
+        }
     }
 }
 

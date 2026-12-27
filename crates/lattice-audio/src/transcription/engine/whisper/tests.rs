@@ -5,9 +5,10 @@ use candle_transformers::models::whisper;
 use lattice_core::domain::models::downloaded::DownloadedModel;
 use lattice_core::shared::error::Result as AppResult;
 
-// Candle environment recommendations are tested in `tests/candle_float_weights.rs`
-// (x86 non-AVX2 only) and `tests/candle_threads.rs` without mutating process-wide
-// environment variables.
+// `prefer_float_weights()` and `limit_candle_threads()` set process-wide
+// environment variables, so each is tested in an integration binary of its own
+// (`tests/candle_float_weights.rs`, x86 only, and `tests/candle_threads.rs`),
+// never in a unit test under the multi-threaded harness.
 
 #[test]
 fn only_one_idle_unload_timer_can_be_active() {
