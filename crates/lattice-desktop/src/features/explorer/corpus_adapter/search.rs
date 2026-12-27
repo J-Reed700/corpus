@@ -265,7 +265,7 @@ impl ExplorerCorpusAdapter {
         let mut fts_offset = start_fts_offset;
         let mut collected = 0usize;
         let mut next_unseen_offset: Option<u32> = None;
-        let batch_size = u32::try_from(needed.saturating_add(1).max(64))
+        let mut batch_size = u32::try_from(needed.saturating_add(1).max(64))
             .unwrap_or(MAX_PAGE_SIZE)
             .clamp(1, MAX_PAGE_SIZE);
 
@@ -327,6 +327,9 @@ impl ExplorerCorpusAdapter {
                 break;
             };
             fts_offset = advanced;
+            // Everything read so far was already shown. Reading more at a time
+            // keeps a page deep in the results from taking hundreds of queries.
+            batch_size = batch_size.saturating_mul(2).min(MAX_PAGE_SIZE);
         }
 
         let next_cursor = next_unseen_offset.map(|off| format!("hf:{snapshot_id}:{off}"));

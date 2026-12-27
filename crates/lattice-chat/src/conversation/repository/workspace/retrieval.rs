@@ -27,6 +27,13 @@ type SectionNeighbourRow = (
     bool,
 );
 
+/// Headings read per document for the retrieval planner's catalog. Every
+/// question pays to read that prompt, inside the utility model's context window,
+/// and a document whose full list does not fit is cut back to a compact row with
+/// far fewer. So a list is long enough to show how a book is laid out, and is
+/// not its whole index.
+const CATALOG_HEADINGS: i64 = 24;
+
 fn doc_sort_key(
     d: &lattice_core::application::contracts::search::CorpusDocument,
 ) -> (&str, u32, &str) {
@@ -53,10 +60,8 @@ impl ConversationRepository {
         }
         let scope = serde_json::to_string(allowed_ids)?;
         let mut read = self.db.begin_read().await?;
-        // Keep each document's distinct section headings in one row. Returning
-        // a row per heading adds thousands of SQLx row decodes to a large
-        // catalog, while avoiding any arbitrary heading cap that would silently
-        // drop later sections of long documents.
+        // Keep each document's bounded headings in one row. Returning a row
+        // per heading adds thousands of SQLx row decodes to a large catalog.
         let rows: Vec<(String, String, String, Option<String>, String)> = sqlx::query_as(
             "SELECT d.id,d.file_name,
                 COALESCE((SELECT substr(c.content,1,600) FROM text_chunks c
@@ -65,11 +70,12 @@ impl ConversationRepository {
                 (SELECT json_group_array(section) FROM (
                     SELECT section FROM text_chunks
                     WHERE document_id=d.id AND section IS NOT NULL
-                    GROUP BY section ORDER BY MIN(chunk_index),section
+                    GROUP BY section ORDER BY MIN(chunk_index),section LIMIT ?
                 ))
              FROM documents d WHERE d.id IN (SELECT value FROM json_each(?))
              ORDER BY d.file_name,d.id",
         )
+        .bind(CATALOG_HEADINGS)
         .bind(&scope)
         .fetch_all(&mut *read)
         .await?;
