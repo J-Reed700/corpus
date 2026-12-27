@@ -6263,19 +6263,19 @@ mine: boolean; status: CaseStatus; args: string[] | null; expected: string | nul
  */
 export type CaseStatus = "passed" | "failed" |
 /**
- * The call raised.
+ * The check itself raised.
  */
 "error" |
 /**
- * The case had no expected value; the call finished.
+ * The case asked for no verdict; the check finished.
  */
 "ran" |
 /**
- * The run stopped while this case was running.
+ * The check stopped while this case was running.
  */
 "timed_out" |
 /**
- * The run stopped before this case started.
+ * The check stopped before this case started.
  */
 "not_run"
 /**
