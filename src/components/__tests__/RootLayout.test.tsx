@@ -80,6 +80,7 @@ describe('RootLayout', () => {
     ['6', '/explorer'],
     ['7', '/studio'],
     ['8', '/review'],
+    ['9', '/memory'],
     ['i', '/ingest'],
     [',', '/settings'],
   ])('goes where Ctrl+%s points', (key, path) => {
@@ -271,5 +272,23 @@ describe('RootLayout', () => {
     expect(command?.label).toBe('Edit mode');
     act(() => command?.run());
     expect(useEditMode.getState().on).toBe(false);
+  });
+
+  it('does not hijack Mod+I inside a contenteditable editor for /ingest navigation', () => {
+    renderAt('/journals');
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    const paragraph = document.createElement('p');
+    editor.appendChild(paragraph);
+    document.body.appendChild(editor);
+
+    try {
+      act(() => {
+        fireEvent.keyDown(paragraph, { key: 'i', ctrlKey: true, bubbles: true });
+      });
+      expect(location()).toBe('/journals');
+    } finally {
+      editor.remove();
+    }
   });
 });

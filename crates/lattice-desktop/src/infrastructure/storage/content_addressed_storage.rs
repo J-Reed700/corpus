@@ -20,6 +20,7 @@ use lattice_core::application::ports::content_addressed_storage_port::{
 };
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::fs::owned_folder::OwnedFolder;
+use lattice_core::shared::fs::PortableFileName;
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -200,13 +201,12 @@ impl ContentAddressedStorage {
         &self,
         source_path: &Path,
         hash: &str,
-        filename: &str,
+        filename: &PortableFileName,
     ) -> Result<(PathBuf, bool)> {
         let hash_dir = self.hash_directory(hash);
+        let library_path = hash_dir.join(filename.as_str());
 
         if hash_dir.exists() {
-            let library_path = hash_dir.join(filename);
-
             if library_path.exists() {
                 tracing::info!(
                     %hash,
@@ -249,7 +249,6 @@ impl ContentAddressedStorage {
             AppError::FileStorage(format!("Failed to create hash directory: {}", e))
         })?;
 
-        let library_path = hash_dir.join(filename);
         // Copy to a unique staging file, then atomically rename it into place.
         // `fs::copy` clones instantly on APFS and keeps the source's privacy
         // bits, but also a read-only bit, which must go before the fsync open.
@@ -299,19 +298,11 @@ impl ContentAddressedStorage {
     }
 
     async fn place_in_library(&self, source_path: &Path, hash: &str) -> Result<(PathBuf, bool)> {
-        let filename = Self::extract_filename(source_path)?;
+        // Rewritten rather than replaced: the copy's extension picks its extractor.
+        let raw_filename = Self::extract_filename(source_path)?;
+        let filename = PortableFileName::cleaned(&raw_filename, &format!("{hash}.bin"));
         self.place_in_library_named(source_path, hash, &filename)
             .await
-    }
-
-    fn is_safe_single_segment_filename(filename: &str) -> bool {
-        !filename.is_empty()
-            && filename.trim() == filename
-            && filename != "."
-            && filename != ".."
-            && filename.len() <= 255
-            && !filename.contains(['/', '\\'])
-            && !filename.chars().any(char::is_control)
     }
 
     /// Total size of every file under `dir`.
@@ -397,11 +388,11 @@ impl ContentAddressedStoragePort for ContentAddressedStorage {
                 "Invalid SHA-256 blob hash: {expected_hash}"
             )));
         }
-        if !Self::is_safe_single_segment_filename(filename) {
-            return Err(AppError::InvalidInput(format!(
+        let filename = PortableFileName::parse(filename).ok_or_else(|| {
+            AppError::InvalidInput(format!(
                 "Invalid single-segment filename for CAS adoption: {filename:?}"
-            )));
-        }
+            ))
+        })?;
         let actual_hash = self.compute_file_hash(source_path).await?;
         if actual_hash != expected_hash {
             return Err(AppError::InvalidInput(format!(
@@ -413,7 +404,7 @@ impl ContentAddressedStoragePort for ContentAddressedStorage {
         let _guard = lock.lock().await;
         let lease = self.leases.acquire(expected_hash);
         let (path, created) = self
-            .place_in_library_named(source_path, expected_hash, filename)
+            .place_in_library_named(source_path, expected_hash, &filename)
             .await?;
 
         Ok(ImportedBlob {

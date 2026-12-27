@@ -10,7 +10,8 @@ use lattice_core::application::services::model_contract::test_support::taint::{h
 use lattice_core::domain::learning::acceptance::{Outcome, Reading, StandardPolicy, Step};
 use lattice_core::domain::learning::claim_review::{
     Actor, Check, CheckResult, Checker, ClaimEvent, ClaimId, ClaimLedgerEntry, ClaimLocation,
-    ClaimState, Class, ClassifiedBy, EvidenceFingerprint, RepairOutcome, UnitKind, VerdictKind,
+    ClaimState, Class, ClassifiedBy, EventProvenance, EvidenceFingerprint, RepairOutcome, UnitKind,
+    UserAction, VerdictKind,
 };
 use std::sync::Mutex;
 
@@ -1954,5 +1955,79 @@ async fn bundling_other_failed_claims_into_one_entry_is_refused_and_reasked_sepa
         "{:?}",
         messages(&sent[2])
     );
+    Ok(())
+}
+
+/// `ledger`'s `claims` once the user has removed the sentence of `removed`.
+fn removed_by_user(ledger: &ClaimLedger, claims: &[&str], removed: &str) -> ClaimLedger {
+    let entries = claims.iter().map(|id| {
+        let mut entry = ledger.entry(&ClaimId((*id).to_owned())).unwrap().clone();
+        if *id == removed {
+            let user = EventProvenance {
+                actor: Actor::User,
+                at: 1,
+                job_id: None,
+                app_version: "test".into(),
+                checker_model: None,
+            };
+            let removal = ClaimEvent::UserAction {
+                action: UserAction::Remove,
+                note: None,
+            };
+            entry.append(user, removal).unwrap();
+        }
+        entry
+    });
+    ClaimLedger::holding(entries.collect())
+}
+
+#[tokio::test]
+async fn still_repairable_filters_resolved_example_claims_and_matching_executions() -> Result<()> {
+    let body = "```python\nprint(1)\n```\n\n```python\nprint(2)\n```";
+    let llm = recording(vec![]);
+    let mut ledger = failed_ledger(
+        &llm,
+        body,
+        &[("ex-open", "print(1)", 0), ("ex-done", "print(2)", 0)],
+    )
+    .await?;
+    for (id, observation) in [("ex-open", "obs-open"), ("ex-done", "obs-done")] {
+        let run = ClaimEvent::CodeExample {
+            observation: observation.into(),
+        };
+        assert!(ledger.append(&ClaimId(id.into()), run).await?);
+    }
+    let ledger = removed_by_user(&ledger, &["ex-open", "ex-done"], "ex-done");
+    let context = json!({
+        "failedClaims": [],
+        "exampleClaims": [
+            {"unit": 0, "claimId": "ex-open"},
+            {"unit": 0, "claimId": "ex-done"}
+        ],
+        "executions": [
+            {"id": "obs-open", "unit": 0},
+            {"id": "obs-done", "unit": 0}
+        ]
+    });
+
+    let remaining =
+        super::super::repair_work::still_repairable(&ledger, &StandardPolicy::new(), context)
+            .expect("one unresolved example claim remains");
+    assert_eq!(
+        remaining["exampleClaims"],
+        json!([{"unit": 0, "claimId": "ex-open"}])
+    );
+    assert_eq!(
+        remaining["executions"],
+        json!([{"id": "obs-open", "unit": 0}])
+    );
+
+    let ledger = removed_by_user(&ledger, &["ex-open", "ex-done"], "ex-open");
+    assert!(super::super::repair_work::still_repairable(
+        &ledger,
+        &StandardPolicy::new(),
+        remaining
+    )
+    .is_none());
     Ok(())
 }

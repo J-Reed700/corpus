@@ -202,3 +202,74 @@ async fn a_pack_rewritten_after_preview_is_not_applied() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn a_previous_versions_pack_imports_without_the_private_content_of_its_snapshots(
+) -> Result<()> {
+    let pool = pool().await?;
+    let db = Database::new(pool.clone());
+    let dir = tempfile::tempdir().expect("pack workspace");
+    let packs = super::packs(&db, dir.path());
+    let program = fixture();
+    LearningRepository::new(db.clone()).create(&program).await?;
+    let activity_id = id();
+    sqlx::query("INSERT INTO learning_practical_activities(id,program_id,lesson_id,kind,title,brief,status,practice_mode,allowed_aids_json,outcome_ids_json,source_version_ids_json,rubric_json,runtime_kind,generator_model,revision,created_at,updated_at) VALUES(?,?,?,'exercise','Two Sum','Solve two sum','ready','practice','[]','[]','[]','[]','none','test-model',1,1,1)")
+        .bind(&activity_id)
+        .bind(&program.summary.id)
+        .bind(&program.modules[0].lessons[0].id)
+        .execute(&pool)
+        .await?;
+    sqlx::query("INSERT INTO learning_practical_runs(id,program_id,activity_id,activity_revision,activity_snapshot_json,operation_id,payload_hash,status,learner_files_json,created_at,completed_at) VALUES(?,?,?,1,'{}',?,'hash','passed','[]',2,3)")
+        .bind(id())
+        .bind(&program.summary.id)
+        .bind(&activity_id)
+        .bind(id())
+        .execute(&pool)
+        .await?;
+    let exported = packs
+        .export(&super::move_request(&program.summary.id))
+        .await?;
+    let path = exported.exports[0].destination_path.clone();
+
+    // The previous exporter left these inside attempt snapshots.
+    let snapshot = serde_json::json!({
+        "title": "Two Sum",
+        "workspaceOwnerToken": "owner-token-from-elsewhere",
+        "files": [
+            {"path": "solution.py", "role": "starter", "content": "def solve(): pass"},
+            {"path": "checks.py", "role": "check", "content": "HIDDEN_CHECK_SUITE"}
+        ]
+    })
+    .to_string();
+    let decoded = crate::pack::decode_learning_pack(&std::fs::read(&path).expect("read pack"))?;
+    let older = super::repack(&decoded, |input| {
+        let entry = input
+            .entries
+            .iter_mut()
+            .find(|entry| entry.path == crate::pack::sections::PRACTICAL_ENTRY)
+            .expect("practical entry");
+        let mut practical: serde_json::Value =
+            serde_json::from_slice(&entry.bytes).expect("practical entry parses");
+        practical["runSnapshots"][0]["activitySnapshot"] = snapshot.clone().into();
+        entry.bytes = serde_json::to_vec(&practical).expect("practical entry encodes");
+    })?;
+    std::fs::write(&path, older).expect("write older pack");
+
+    let previewed = preview(&packs, &path).await?;
+    assert!(previewed.can_apply);
+    packs.apply(&apply_request(&previewed)).await?;
+
+    let runs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM learning_practical_runs WHERE instr(activity_snapshot_json,'def solve')>0",
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(runs, 1, "the imported run keeps its public files");
+    let leaked: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM learning_practical_runs WHERE instr(activity_snapshot_json,'HIDDEN_CHECK_SUITE')>0 OR instr(activity_snapshot_json,'owner-token-from-elsewhere')>0",
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(leaked, 0);
+    Ok(())
+}

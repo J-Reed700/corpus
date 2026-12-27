@@ -162,7 +162,6 @@ impl IndexFileUseCase {
                 existing,
                 requested_context,
                 for_chat_attachment,
-                created_alias.is_some(),
             )
             .await;
 
@@ -266,25 +265,23 @@ impl IndexFileUseCase {
             lattice_core::domain::value_objects::source_context::SourceContext,
         >,
         for_chat_attachment: bool,
-        preserve_source_filename: bool,
     ) -> Result<(Document, Vec<EmbeddingWithVector>)> {
         // Heavy work (extraction + embeddings) - NO TRANSACTION
         let raw_metadata = FileMetadataFactory::from_path(library_path)?;
-        let metadata = if preserve_source_filename {
-            let display_name = source_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(str::to_owned)
-                .unwrap_or_else(|| raw_metadata.file_name().to_owned());
-            FileMetadata::new(
-                display_name,
-                raw_metadata.mime_type().to_owned(),
-                raw_metadata.size_bytes(),
-                raw_metadata.modified_at(),
-            )?
-        } else {
-            raw_metadata
-        };
+        // The library copy's name may be a sibling alias or rewritten to be
+        // portable; the document keeps the name of the file being imported.
+        let display_name = source_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| raw_metadata.file_name())
+            .to_owned();
+        let metadata = FileMetadata::new(
+            display_name,
+            raw_metadata.mime_type().to_owned(),
+            raw_metadata.size_bytes(),
+            raw_metadata.modified_at(),
+        )?;
         let checksum = Checksum::new(library_hash.to_owned())?;
         // The file can change between the hash that found `existing` and the copy.
         let existing = if existing

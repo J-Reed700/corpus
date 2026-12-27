@@ -180,6 +180,7 @@ function restoreResult(overrides: Partial<RestoreArchiveResult> = {}): RestoreAr
     reembedRequired: true,
     vaultRestoredTo: null,
     filesRestored: 42,
+    vaultError: null,
     ...overrides,
   };
 }
@@ -543,6 +544,23 @@ describe('BackupSection', () => {
       mockCreateArchiveNow.mockResolvedValueOnce({ ok: true, data: { path: '/x', createdAt: '2026-09-16T12:00:00.000Z', size: 0, durationMs: 1 } });
       await user.click(await offDeviceBackUp());
       await waitFor(() => expect(useToastStore.getState().toasts[0].message).toBe('One encrypted file.'));
+    });
+
+    it('warns instead of claiming success when the vault folder was not restored', async () => {
+      const user = userEvent.setup();
+      mockRestoreArchive.mockResolvedValueOnce({
+        ok: true,
+        data: restoreResult({ vaultError: 'Writing the folder failed: permission denied.' }),
+      });
+      renderSection();
+      await user.click(await screen.findByRole('button', { name: 'Restore from file' }));
+      await waitFor(() =>
+        expect(toastTitles()).toContain('Database restored, but not the vault folder'),
+      );
+      expect(toastTitles()).not.toContain('Backup restored');
+      expect(useToastStore.getState().toasts[0].type).toBe('warning');
+      expect(useToastStore.getState().toasts[0].message).toContain('permission denied');
+      expect(screen.getByText('Writing the folder failed: permission denied.')).toBeInTheDocument();
     });
 
     it('does nothing when the file picker is cancelled', async () => {

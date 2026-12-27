@@ -34,7 +34,7 @@ use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::WriteTx;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sqlx::SqliteConnection;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// What one export reads: the whole course and the user's choices.
 pub(super) struct ExportScope<'a> {
@@ -125,6 +125,9 @@ pub(super) const SECTION_ROWS: &[&dyn SectionRows] = &[
 pub(super) struct CheckedPack {
     pub(super) warnings: Vec<String>,
     pub(super) claims: Vec<IdClaim>,
+    /// Each practical exercise the pack carries, at its revision: the only
+    /// ones a lab draft on this computer can return to after a replace.
+    pub(super) incoming_exercises: HashSet<(String, i64)>,
 }
 
 /// Run every section's checks and read its claims.
@@ -135,11 +138,17 @@ pub(super) fn check(
     let mut checked = CheckedPack {
         warnings: Vec::new(),
         claims: Vec::new(),
+        incoming_exercises: HashSet::new(),
     };
     for rows in SECTION_ROWS {
         checked.warnings.extend(rows.check(pack, program)?);
         checked.claims.extend(rows.claims(pack, program)?);
     }
+    checked.incoming_exercises = practical_section(pack)?
+        .iter()
+        .flat_map(|snapshot| &snapshot.activities)
+        .map(|activity| (activity.id.clone(), activity.revision))
+        .collect();
     Ok(checked)
 }
 
@@ -180,6 +189,28 @@ pub(super) struct PracticalPackSnapshot {
     pub(super) simulations: Vec<serde_json::Value>,
     pub(super) simulation_turns: Vec<serde_json::Value>,
     pub(super) run_snapshots: Vec<serde_json::Value>,
+}
+
+/// The practical section as it may be written here. Earlier exports left
+/// evaluator files and workspace owner tokens inside attempt snapshots, and
+/// the importers store snapshot text as they are given it, so it is cleaned on
+/// the way in.
+fn practical_section(pack: &DecodedLearningPack) -> Result<Option<PracticalPackSnapshot>> {
+    let Some(mut snapshot) = decode::<PracticalPackSnapshot>(pack, PRACTICAL_ENTRY)? else {
+        return Ok(None);
+    };
+    for attempt in snapshot
+        .simulations
+        .iter_mut()
+        .chain(&mut snapshot.run_snapshots)
+    {
+        let public =
+            super::interview_privacy::public_snapshot(value_str(attempt, "activitySnapshot")?)?;
+        if let Some(fields) = attempt.as_object_mut() {
+            fields.insert("activitySnapshot".into(), serde_json::Value::String(public));
+        }
+    }
+    Ok(Some(snapshot))
 }
 
 struct LessonStates;
@@ -362,16 +393,16 @@ impl SectionRows for Practical {
         pack: &DecodedLearningPack,
         _program: &LearningProgramDto,
     ) -> Result<Vec<String>> {
-        let Some(snapshot) = decode::<PracticalPackSnapshot>(pack, PRACTICAL_ENTRY)? else {
+        let Some(snapshot) = practical_section(pack)? else {
             return Ok(Vec::new());
         };
         for activity in &snapshot.activities {
             if activity.files.iter().any(|file| {
                 file.path == crate::practical_generation::INTERVIEW_PLAN_FILE_PATH
-                    || file.path == crate::practice::interview_answers::INTERVIEW_ANSWERS_FILE_PATH
+                    || super::interview_privacy::is_private_snapshot_path(&file.path)
             }) {
                 return Err(invalid(
-                    "A pack cannot replace internal interview metadata with a public file.",
+                    "A pack cannot replace internal interview or evaluator metadata with a public file.",
                 ));
             }
             if let Some(plan) = &activity.interview_plan {
@@ -385,12 +416,6 @@ impl SectionRows for Practical {
                     ));
                 }
             }
-        }
-        for attempt in snapshot.simulations.iter().chain(&snapshot.run_snapshots) {
-            super::interview_privacy::check_public_snapshot(value_str(
-                attempt,
-                "activitySnapshot",
-            )?)?;
         }
         let executable = snapshot
             .activities
@@ -477,8 +502,7 @@ impl SectionRows for Practical {
         Ok(())
     }
     async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()> {
-        let Some(mut snapshot) = decode::<PracticalPackSnapshot>(scope.pack, PRACTICAL_ENTRY)?
-        else {
+        let Some(mut snapshot) = practical_section(scope.pack)? else {
             return Ok(());
         };
         let program_id = &scope.program.summary.id;

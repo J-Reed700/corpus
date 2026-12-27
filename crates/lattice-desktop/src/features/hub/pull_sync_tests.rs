@@ -206,14 +206,21 @@ async fn insert_memory(
     .unwrap();
 }
 
-async fn register_client(database: &Database, name: &str, grant: &Grant) -> (ClientId, String) {
+pub(super) async fn register_client(
+    database: &Database,
+    name: &str,
+    grant: &Grant,
+) -> (ClientId, String) {
     let created = grant_store::create_client(database, name, grant)
         .await
         .unwrap();
     (created.id, created.token)
 }
 
-fn build_pull_hub(database: Database, instance_id: InstanceId) -> (Hub, BatchedAuditLog) {
+pub(super) fn build_pull_hub(
+    database: Database,
+    instance_id: InstanceId,
+) -> (Hub, BatchedAuditLog) {
     let audit = BatchedAuditLog::start(database.clone());
     let manifest: Arc<dyn DocumentManifest> = Arc::new(SqlDocumentManifest::new(
         database.clone(),
@@ -581,12 +588,14 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
     });
 
     let (spoke_db, _spoke_pool) = db().await;
+    let temp = tempfile::tempdir().unwrap();
+    let token_file = crate::features::hub::spoke_token::write_new(temp.path(), &token).unwrap();
     spoke_store::save_spoke_settings(
         &spoke_db,
         &spoke_store::SpokeSettings {
             role: spoke_store::SpokeRole::Spoke,
             hub_url: Some(format!("http://{addr}")),
-            credential_ref: None,
+            credential_ref: Some(token_file.display().to_string()),
             memory_forwarding: spoke_store::MemoryForwarding::ProposeToHub,
             allow_insecure_http: false,
         },
@@ -594,7 +603,6 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
     .await
     .unwrap();
 
-    let temp = tempfile::tempdir().unwrap();
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
         as Arc<dyn ContentAddressedStoragePort>;
     let jobs = JobRuntime::with_poll_interval(spoke_db.clone(), Duration::from_millis(50));
@@ -609,23 +617,45 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
         .await
         .unwrap();
 
-    let payload = serde_json::to_value(PullSyncJobPayload {
-        hub_url: None,
-        disconnect: true,
-    })
-    .unwrap();
-    let rec = jobs
-        .submit(&NewJob {
-            kind: reg.kind,
-            subject_id: Some("pull-sync".into()),
-            operation_id: "hub.pull_sync:test".into(),
-            payload_hash: sha256_hex(payload.to_string().as_bytes()),
-            requested: payload,
-            progress_total: 1,
-            message: "Pulling hub data".into(),
+    let submit = |operation: &'static str, hub_url: Option<String>| {
+        let payload = serde_json::to_value(PullSyncJobPayload {
+            hub_url,
+            disconnect: true,
         })
-        .await
         .unwrap();
+        let (jobs, kind) = (Arc::clone(&jobs), reg.kind.clone());
+        async move {
+            jobs.submit(&NewJob {
+                kind,
+                subject_id: Some("pull-sync".into()),
+                operation_id: operation.into(),
+                payload_hash: sha256_hex(payload.to_string().as_bytes()),
+                requested: payload,
+                progress_total: 1,
+                message: "Pulling hub data".into(),
+            })
+            .await
+            .unwrap()
+        }
+    };
+
+    // Queued for a Hub that is no longer the saved one: this Hub's token stays
+    // home, and this connection is not the one the user asked to end.
+    let stale = submit("stale", Some("http://127.0.0.1:1".into())).await;
+    let mut refused = false;
+    for _ in 0..100 {
+        if jobs.store().get(&stale.id).await.unwrap().status == JobStatus::Failed {
+            refused = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(refused, "a sync queued for another Hub must fail");
+    let settings = spoke_store::load_spoke_settings(&spoke_db).await.unwrap();
+    assert_eq!(settings.role, spoke_store::SpokeRole::Spoke);
+    assert!(token_file.exists());
+
+    let rec = submit("current", Some(format!("http://{addr}/"))).await;
 
     let mut finished = false;
     for _ in 0..100 {
@@ -647,6 +677,11 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
     assert_eq!(
         settings.memory_forwarding,
         spoke_store::MemoryForwarding::Off
+    );
+    assert_eq!(settings.credential_ref, None);
+    assert!(
+        !token_file.exists(),
+        "a disconnected Hub's token is removed"
     );
 
     jobs.close();
@@ -781,8 +816,9 @@ async fn resumed_disconnect_repulls_documents_and_memories_added_after_failure()
     audit.shutdown().await;
 }
 
-/// One damaged row must cost only itself: the rest of the page still arrives,
-/// and the machine does not disconnect from the only place that holds the row.
+/// One damaged row or missing file must cost only itself: the rest of the page
+/// still arrives, and the machine does not disconnect from the only place that
+/// holds it.
 #[tokio::test]
 async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnecting() {
     let temp = tempfile::tempdir().unwrap();
@@ -793,6 +829,7 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
     let day = "2026-12-01T00:00:00Z";
     for (id, name) in [
         ("doc_1", "bad.txt"),
+        ("doc_4", "lost.txt"),
         ("doc_2", "good.txt"),
         ("doc_3", "forged.txt"),
     ] {
@@ -829,6 +866,8 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
     ] {
         sqlx::query(damage).execute(&hub_pool).await.unwrap();
     }
+
+    std::fs::remove_file(hub_files.join("doc_4_lost.txt")).unwrap();
 
     let grant = Grant::spoke_sync(
         VaultSelector::all(),
@@ -873,7 +912,7 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
         .await
         .unwrap_err()
         .to_string();
-    assert!(refused.contains("3 damaged item(s)"), "{refused}");
+    assert!(refused.contains("could not send 4 item(s)"), "{refused}");
 
     let documents: Vec<String> = sqlx::query_scalar("SELECT file_name FROM documents")
         .fetch_all(&spoke_pool)
@@ -890,10 +929,23 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
 
     // Staying connected, the same hub is an ordinary successful sync.
     let state = service
-        .run_pull_sync(hub_url, Zeroizing::new(token), false)
+        .run_pull_sync(hub_url.clone(), Zeroizing::new(token.clone()), false)
         .await
         .unwrap();
     assert_eq!(state.state, "completed");
+
+    // The missing file arrives with the first pull after the hub has it again.
+    std::fs::write(hub_files.join("doc_4_lost.txt"), "lost.txt").unwrap();
+    service
+        .run_pull_sync(hub_url, Zeroizing::new(token), false)
+        .await
+        .unwrap();
+    let documents: Vec<String> =
+        sqlx::query_scalar("SELECT file_name FROM documents ORDER BY file_name")
+            .fetch_all(&spoke_pool)
+            .await
+            .unwrap();
+    assert_eq!(documents, ["good.txt", "lost.txt"]);
 
     server.abort();
     audit.shutdown().await;

@@ -16,12 +16,14 @@
 
 use crate::features::hub::ingestor::AdoptedDocumentIndexer;
 use crate::features::hub::repository::pull_sync_store::{
-    self, CommitPulledDocumentParams, PullSyncState, RemoteManifestDoc,
+    self, ChangesNotSent, CommitPulledDocumentParams, PullSyncState, RemoteManifestDoc,
+    SyncCompletion,
 };
-use crate::features::hub::repository::spoke_store;
+use crate::features::hub::repository::spoke_store::{self, SpokeRole};
 use crate::features::hub::spoke_client::{
-    RemoteMemorySyncScopeSummary, SpokeError, SpokeHttpClient,
+    is_same_hub, RemoteMemorySyncScopeSummary, SpokeError, SpokeHttpClient,
 };
+use crate::features::hub::spoke_token;
 use crate::features::hub::uplink::SpokeTokenProvider;
 use crate::infrastructure::storage::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
@@ -32,8 +34,8 @@ use lattice_core::shared::runtime::jobs::{
     JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, RecoveryPolicy,
 };
 use lattice_hub::domain::{
-    ContentDigest, HubError, HubResult, DEFAULT_MANIFEST_LIMIT, DEFAULT_MAX_BLOB_BYTES,
-    DEFAULT_MEMORY_SYNC_LIMIT,
+    ContentDigest, HubError, HubResult, ImportFilename, DEFAULT_MANIFEST_LIMIT,
+    DEFAULT_MAX_BLOB_BYTES, DEFAULT_MEMORY_SYNC_LIMIT,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -53,7 +55,8 @@ pub const HUB_PULL_SYNC_JOB_KIND: &str = "hub.pull_sync";
 /// Payload persisted in the `jobs` table for a durable `hub.pull_sync` job.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PullSyncJobPayload {
-    /// Optional explicit hub URL (falls back to `hub_spoke_settings.hub_url`).
+    /// The Hub that was saved when the job was queued. The job does not run
+    /// against any other.
     pub hub_url: Option<String>,
     /// When `true`, atomically switches `role = 'hub', memory_forwarding = 'off'`
     /// only after both documents and memories complete.
@@ -65,6 +68,7 @@ pub struct PullSyncJobPayload {
 pub struct HubPullSyncService {
     database: Database,
     content_storage: Arc<dyn ContentAddressedStoragePort>,
+    data_dir: PathBuf,
     pull_tmp_dir: PathBuf,
     max_blob_bytes: u64,
     allow_insecure_http: bool,
@@ -80,6 +84,7 @@ impl HubPullSyncService {
         Self {
             database,
             content_storage,
+            data_dir: data_dir.to_path_buf(),
             pull_tmp_dir: data_dir.join(PULL_TMP_DIR_NAME),
             max_blob_bytes: DEFAULT_MAX_BLOB_BYTES,
             allow_insecure_http: false,
@@ -133,8 +138,16 @@ impl HubPullSyncService {
         .await?;
 
         let result = self.run_loops(&client, state, disconnect_on_complete).await;
-        if let Err(ref err) = result {
-            let _ = pull_sync_store::mark_sync_failed(&self.database, &err.to_string()).await;
+        match &result {
+            Err(err) => {
+                let _ = pull_sync_store::mark_sync_failed(&self.database, &err.to_string()).await;
+            }
+            Ok(_) if disconnect_on_complete => {
+                if let Err(error) = spoke_token::clean_up(&self.database, &self.data_dir).await {
+                    tracing::warn!(%error, "Could not remove the token of a disconnected Hub");
+                }
+            }
+            Ok(_) => {}
         }
         result
     }
@@ -150,6 +163,7 @@ impl HubPullSyncService {
 
         let omitted = loop {
             let mut omitted: u64 = 0;
+            let mut unsent: u64 = 0;
             // Capture the caller's scope snapshot BEFORE Phase 1 runs so any
             // grant change before OR during this sync pass resets cursors cleanly
             // instead of silently saving an end-of-pass fingerprint.
@@ -221,10 +235,15 @@ impl HubPullSyncService {
                 let mut synced_delta: u64 = 0;
                 let mut deduped_delta: u64 = 0;
                 for doc in page.items {
-                    if self.reconcile_document(client, doc).await? {
-                        synced_delta = synced_delta.saturating_add(1);
-                    } else {
-                        deduped_delta = deduped_delta.saturating_add(1);
+                    match self.reconcile_document(client, doc).await {
+                        Ok(true) => synced_delta = synced_delta.saturating_add(1),
+                        Ok(false) => deduped_delta = deduped_delta.saturating_add(1),
+                        // The hub lists the document but cannot send its file: it is
+                        // gone from disk, or in a folder the hub may no longer read.
+                        Err(PullSyncError::Spoke(SpokeError::NotFound(_))) => {
+                            unsent = unsent.saturating_add(1);
+                        }
+                        Err(err) => return Err(err),
                     }
                 }
 
@@ -232,7 +251,9 @@ impl HubPullSyncService {
                 let cursor_to_save = page.next_cursor.as_deref().or(page.watermark.as_deref());
                 pull_sync_store::save_doc_progress(
                     &self.database,
-                    cursor_to_save,
+                    // The saved cursor stays in front of an unsent document, so the
+                    // next pull asks for it again.
+                    cursor_to_save.filter(|_| unsent == 0),
                     complete,
                     synced_delta,
                     deduped_delta,
@@ -322,26 +343,32 @@ impl HubPullSyncService {
                 &end_scope_summary,
             )
             .await?;
-            break omitted;
+            break omitted.saturating_add(unsent);
         };
 
         // A disconnecting pass reads the feeds from the start, so `omitted` is
-        // every damaged row in scope. Disconnecting would leave them behind for
-        // good, on a machine that believes it has everything.
+        // every item in scope that the hub could not send. Disconnecting would
+        // leave them behind for good, on a machine that believes it has everything.
         if omitted > 0 {
             if disconnect_on_complete {
                 return Err(PullSyncError::Incomplete { omitted });
             }
             tracing::warn!(
                 omitted,
-                "The hub passed over damaged rows in this pull sync"
+                "The hub could not send some items in this pull sync"
             );
         }
 
         // Phase 3: atomic completion + optional safe disconnect.
-        pull_sync_store::complete_sync_and_maybe_disconnect(&self.database, disconnect_on_complete)
-            .await
-            .map_err(PullSyncError::from)
+        match pull_sync_store::complete_sync_and_maybe_disconnect(
+            &self.database,
+            disconnect_on_complete,
+        )
+        .await?
+        {
+            SyncCompletion::Completed(state) => Ok(*state),
+            SyncCompletion::ChangesNotSent(changes) => Err(PullSyncError::ChangesNotSent(changes)),
+        }
     }
 
     /// Reconciles one manifest document. Returns `true` when newly downloaded
@@ -349,11 +376,13 @@ impl HubPullSyncService {
     async fn reconcile_document(
         &self,
         client: &SpokeHttpClient,
-        doc: RemoteManifestDoc,
+        mut doc: RemoteManifestDoc,
     ) -> std::result::Result<bool, PullSyncError> {
         let digest = ContentDigest::from_str(&doc.sha256)
             .map_err(|err| HubError::InvalidQuery(format!("invalid manifest sha256: {err}")))?;
         let hex = digest.to_hex();
+        // This name reaches the filesystem and `documents.file_name`.
+        doc.filename = ImportFilename::cleaned(&doc.filename, &format!("{hex}.bin")).into_inner();
 
         if let Some((local_id, needs_indexing, primary_local_space)) =
             pull_sync_store::reconcile_existing_document_by_sha(&self.database, &doc).await?
@@ -484,14 +513,33 @@ impl JobHandler for HubPullSyncJobHandler {
         })?;
 
         let settings = spoke_store::load_spoke_settings(&self.database).await?;
-        let Some(hub_url_raw) = payload.hub_url.as_deref().or(settings.hub_url.as_deref()) else {
-            return Ok(JobOutcome::Failed {
-                code: "hub_url_missing".to_owned(),
-                message: "No hub URL configured for pull sync".to_owned(),
-            });
+        let refused = |code: &str, message: &str| {
+            Ok(JobOutcome::Failed {
+                code: code.to_owned(),
+                message: message.to_owned(),
+            })
+        };
+        let (SpokeRole::Spoke, Some(hub_url_raw)) = (settings.role, settings.hub_url.as_deref())
+        else {
+            return refused(
+                "hub_not_connected",
+                "This Lattice is not connected to a Hub",
+            );
         };
         let hub_url = Url::parse(hub_url_raw)
             .map_err(|err| AppError::InvalidInput(format!("Invalid hub URL: {err}")))?;
+        // The token below is the current Hub's, and so is the consent to sync or
+        // disconnect, which was given for the one saved when the job was queued.
+        if payload
+            .hub_url
+            .as_deref()
+            .is_some_and(|queued_for| !is_same_hub(queued_for, &hub_url))
+        {
+            return refused(
+                "hub_changed",
+                "The Hub address changed after this sync was queued. Start the sync again.",
+            );
+        }
         let token = self
             .tokens
             .resolve(settings.credential_ref.as_deref())
@@ -531,10 +579,13 @@ impl JobHandler for HubPullSyncJobHandler {
 enum PullSyncError {
     Spoke(SpokeError),
     Hub(HubError),
-    /// The hub could not read some rows, so this machine must stay connected.
+    /// The hub could not send some items, so this machine must stay connected.
     Incomplete {
         omitted: u64,
     },
+    /// The hub has not heard of memory changes made here, and would never hear
+    /// of them once this machine has disconnected.
+    ChangesNotSent(ChangesNotSent),
 }
 
 impl From<HubError> for PullSyncError {
@@ -550,8 +601,15 @@ impl std::fmt::Display for PullSyncError {
             Self::Hub(err) => write!(f, "{err}"),
             Self::Incomplete { omitted } => write!(
                 f,
-                "Still connected to the hub: it holds {omitted} damaged item(s) that could not be \
-                 copied here. Everything else was copied. The hub's log names the damaged items."
+                "Still connected to the hub: it could not send {omitted} item(s), because they are \
+                 damaged or it cannot read their files. Everything else was copied. The hub's log \
+                 names them."
+            ),
+            Self::ChangesNotSent(ChangesNotSent { changes, .. }) => write!(
+                f,
+                "Still connected to the Hub: it has not received {changes} memory change(s) made \
+                 here. Everything on it was copied. Try again once the Hub has them, or choose Hub \
+                 mode to disconnect without sending them."
             ),
         }
     }
@@ -572,7 +630,9 @@ impl PullSyncError {
             }
             Self::Spoke(other) => HubError::Internal(other.to_string()),
             Self::Hub(err) => err,
-            incomplete @ Self::Incomplete { .. } => HubError::Internal(incomplete.to_string()),
+            unfinished @ (Self::Incomplete { .. } | Self::ChangesNotSent(_)) => {
+                HubError::Internal(unfinished.to_string())
+            }
         }
     }
 
@@ -587,9 +647,7 @@ impl PullSyncError {
             Self::Spoke(SpokeError::Forbidden(msg)) => {
                 AppError::PermissionDenied(format!("hub denied pull sync (403): {msg}"))
             }
-            Self::Spoke(err) if err.is_transient() => {
-                AppError::ServiceNotAvailable(err.to_string())
-            }
+            Self::Spoke(err) if err.is_transient() => err.into(),
             Self::Spoke(err) => AppError::InvalidData(err.to_string()),
             Self::Hub(HubError::Denied(denied)) => AppError::PermissionDenied(denied.to_string()),
             Self::Hub(
@@ -600,7 +658,13 @@ impl PullSyncError {
                 | HubError::FeatureDisabled),
             ) => AppError::InvalidData(err.to_string()),
             Self::Hub(err) => AppError::ServiceNotAvailable(err.to_string()),
-            incomplete @ Self::Incomplete { .. } => AppError::InvalidData(incomplete.to_string()),
+            // They may arrive in a moment, and then the job can finish.
+            Self::ChangesNotSent(ref unsent) if unsent.all_queued => {
+                AppError::ServiceNotAvailable(self.to_string())
+            }
+            unfinished @ (Self::Incomplete { .. } | Self::ChangesNotSent(_)) => {
+                AppError::InvalidData(unfinished.to_string())
+            }
         }
     }
 }
