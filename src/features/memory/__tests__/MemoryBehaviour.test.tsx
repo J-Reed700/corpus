@@ -525,7 +525,7 @@ describe('changing memories', () => {
         memory({ id: 'a', label: 'First', forgotten: true }),
         memory({ id: 'b', label: 'Second', forgotten: true }),
       ]),
-      memoryBulkCommand: ok({ updatedCount: 1, skippedIds: ['b'] }),
+      memoryBulkCommand: ok({ updatedCount: 1, restoredUnusedCount: 1, skippedIds: ['b'] }),
     });
     fireEvent.click(await screen.findByRole('button', { name: /Archived & forgotten/ }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select memory First' }));
@@ -534,7 +534,21 @@ describe('changing memories', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Restore' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Restored 1 memory', {
-      message: expect.stringMatching(/replaced by a correction or removed on the Hub/),
+      message: expect.stringMatching(/no chat uses it until .*replaced by a correction or removed on the Hub/),
+    }));
+  });
+
+  it('says when a restored memory is left for no chat to use', async () => {
+    renderWorkspace({
+      memoryListCatalog: catalogOf([memory({ id: 'a', label: 'First', forgotten: true })]),
+      memoryApplyCommand: ok({ itemId: 'a', restoredUnused: true }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Archived & forgotten/ }));
+    await screen.findByText('First');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Memory restored', {
+      message: expect.stringMatching(/no chat uses it until/),
     }));
   });
 });

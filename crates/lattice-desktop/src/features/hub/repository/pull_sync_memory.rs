@@ -55,8 +55,9 @@ struct PulledMemoryMeta<'a> {
     tombstoned_by_hub: bool,
     /// The Hub no longer offers this memory, whoever forgot the local copy.
     withdrawn_by_hub: bool,
-    /// This device asked the Hub to forget the memory; cleared once the Hub
-    /// publishes a newer active revision or a different terminal state.
+    /// This device asked the Hub to forget the memory and the Hub has not
+    /// answered yet. Only the Hub forgetting it, or no longer sharing it with
+    /// this device, ends that.
     forget_requested_here: bool,
     origin: &'a str,
     remote_scope_kind: &'a str,
@@ -229,7 +230,7 @@ pub async fn reconcile_memory_page_tx(
 
         let existing_link = sqlx::query(
             "SELECT local_memory_id, last_remote_updated_at, tombstoned_by_hub, \
-                    forget_requested_here, origin \
+                    withdrawn_by_hub, forget_requested_here, origin \
              FROM hub_pulled_memories \
              WHERE hub_instance_id = ? AND remote_memory_id = ?",
         )
@@ -244,6 +245,9 @@ pub async fn reconcile_memory_page_tx(
         let forget_requested_here = existing_link
             .as_ref()
             .is_some_and(|row| row.get::<i64, _>("forget_requested_here") != 0);
+        let already_withdrawn = existing_link
+            .as_ref()
+            .is_some_and(|row| row.get::<i64, _>("withdrawn_by_hub") != 0);
         let (linked_local_id, prev_remote_updated_at, prev_tombstoned_by_hub, origin) =
             match existing_link {
                 Some(row) => {
@@ -297,7 +301,12 @@ pub async fn reconcile_memory_page_tx(
             "forgotten" | "resolved" | "superseded"
         ) {
             if let Some(local_id) = linked_local_id {
-                let forgotten_for_us = entry.status == "forgotten" && forget_requested_here;
+                // The Hub's answer to this device's own request, or the same
+                // answer read again. Any later one is the Hub's own doing.
+                let read_before =
+                    prev_remote_updated_at.as_deref() == Some(entry.updated_at.as_str());
+                let forgotten_for_us = entry.status == "forgotten"
+                    && (forget_requested_here || (read_before && !already_withdrawn));
                 apply_terminal_status_tx(
                     tx,
                     &entry.status,
@@ -310,7 +319,7 @@ pub async fn reconcile_memory_page_tx(
                         withdrawn_by_hub: entry.status == "forgotten"
                             && origin != "spoke_forwarded"
                             && !forgotten_for_us,
-                        forget_requested_here: forgotten_for_us,
+                        forget_requested_here: forget_requested_here && entry.status != "forgotten",
                         origin: &origin,
                         remote_scope_kind,
                         remote_vault_id,
@@ -426,13 +435,6 @@ pub async fn reconcile_memory_page_tx(
                 continue;
             }
 
-            // Clear `forget_requested_here` once the Hub publishes a newer active
-            // revision (e.g. restored or edited on the Hub) so a later Hub
-            // withdrawal is never ignored. Keep it while the Hub is still at the
-            // exact same active revision (our forget proposal may still be pending).
-            let keep_forget_request = forget_requested_here
-                && prev_remote_updated_at.as_deref() == Some(entry.updated_at.as_str());
-
             let locally_overridden =
                 state_raw == "superseded" || (forgotten != 0 && !prev_tombstoned_by_hub);
             let unchanged_on_hub = prev_remote_updated_at.as_deref()
@@ -451,7 +453,7 @@ pub async fn reconcile_memory_page_tx(
                         last_remote_updated_at: &entry.updated_at,
                         tombstoned_by_hub: prev_tombstoned_by_hub,
                         withdrawn_by_hub: false,
-                        forget_requested_here: keep_forget_request,
+                        forget_requested_here,
                         origin: &origin,
                         remote_scope_kind,
                         remote_vault_id,
@@ -473,7 +475,7 @@ pub async fn reconcile_memory_page_tx(
                         last_remote_updated_at: &entry.updated_at,
                         tombstoned_by_hub: false,
                         withdrawn_by_hub: false,
-                        forget_requested_here: keep_forget_request,
+                        forget_requested_here,
                         origin: &origin,
                         remote_scope_kind,
                         remote_vault_id,
@@ -540,7 +542,7 @@ pub async fn reconcile_memory_page_tx(
                     last_remote_updated_at: &entry.updated_at,
                     tombstoned_by_hub: false,
                     withdrawn_by_hub: false,
-                    forget_requested_here: false,
+                    forget_requested_here,
                     origin: &origin,
                     remote_scope_kind,
                     remote_vault_id,

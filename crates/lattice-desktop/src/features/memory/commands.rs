@@ -109,7 +109,10 @@ pub async fn memory_create_impl(
     )
     .await?;
     hub.on_memory_committed(&item_id).await;
-    Ok(MemoryMutationResultDto { item_id })
+    Ok(MemoryMutationResultDto {
+        item_id,
+        restored_unused: false,
+    })
 }
 
 pub async fn memory_apply_command_impl(
@@ -154,7 +157,10 @@ pub async fn memory_apply_command_impl(
         }
     };
 
-    let item_id = memory_page::apply_global_command(db, &cmd).await?;
+    let memory_page::MemoryCommandOutcome {
+        item_id,
+        restored_unused,
+    } = memory_page::apply_global_command(db, &cmd).await?;
     match &cmd {
         KnowledgeCommand::Correct {
             memory_id, text, ..
@@ -178,7 +184,10 @@ pub async fn memory_apply_command_impl(
         // Scope, dates and restores stay on this device, as they do in a chat.
         _ => {}
     }
-    Ok(MemoryMutationResultDto { item_id })
+    Ok(MemoryMutationResultDto {
+        item_id,
+        restored_unused,
+    })
 }
 
 pub async fn memory_bulk_command_impl(
@@ -222,6 +231,7 @@ pub async fn memory_bulk_command_impl(
         MemoryBulkAction::Restore | MemoryBulkAction::SetScope { .. } => None,
     };
     let mut updated_count: u32 = 0;
+    let mut restored_unused_count: u32 = 0;
     let mut skipped_ids = Vec::new();
     let mut failure = None;
     for (index, batch) in ids.chunks(MEMORY_BULK_TX_BATCH_SIZE).enumerate() {
@@ -242,10 +252,12 @@ pub async fn memory_bulk_command_impl(
         }
         updated_count = updated_count
             .saturating_add(u32::try_from(outcome.updated_ids.len()).unwrap_or(u32::MAX));
+        restored_unused_count = restored_unused_count.saturating_add(outcome.restored_unused);
         skipped_ids.extend(outcome.skipped_ids);
     }
     Ok(MemoryBulkCommandResultDto {
         updated_count,
+        restored_unused_count,
         skipped_ids,
         failure,
     })

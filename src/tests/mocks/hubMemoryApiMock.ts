@@ -179,15 +179,15 @@ export function createHubMemoryAPIMock() {
     memoryGetDetail: vi.fn().mockResolvedValue({ ok: false, error: 'Not found' }),
     memoryCreate: vi.fn().mockResolvedValue({
       ok: true,
-      data: { itemId: 'mem_mock' },
+      data: { itemId: 'mem_mock', restoredUnused: false },
     }),
     memoryApplyCommand: vi.fn().mockResolvedValue({
       ok: true,
-      data: { itemId: 'mem_mock' },
+      data: { itemId: 'mem_mock', restoredUnused: false },
     }),
     memoryBulkCommand: vi.fn().mockResolvedValue({
       ok: true,
-      data: { updatedCount: 0, skippedIds: [], failure: null },
+      data: { updatedCount: 0, restoredUnusedCount: 0, skippedIds: [], failure: null },
     }),
   };
 }

@@ -75,8 +75,7 @@ impl SpokeTokenProvider for EnvOrFileTokenProvider {
                     .map_err(|err| {
                         tracing::error!(%err, "Spoke token file reader task failed");
                         AppError::InvalidState(
-                            "Could not read the saved Hub token. Re-enter it in Memory Hub settings."
-                                .into(),
+                            "The Hub token file could not be read. Enter the token again.".into(),
                         )
                     })?;
             }
@@ -104,21 +103,20 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
     let file = std::fs::File::open(path).map_err(|err| {
         tracing::warn!(path = %path.display(), %err, "Failed to open Hub token file");
         AppError::InvalidState(
-            "Saved Hub token file could not be opened. Re-enter the token in Memory Hub settings."
+            "The Hub token file could not be opened. Check that it is there and that you may read it, or enter the token again."
                 .into(),
         )
     })?;
     let meta = file.metadata().map_err(|err| {
         tracing::warn!(path = %path.display(), %err, "Failed to stat Hub token file");
         AppError::InvalidState(
-            "Saved Hub token file could not be read. Re-enter the token in Memory Hub settings."
-                .into(),
+            "The Hub token file could not be read. Enter the token again.".into(),
         )
     })?;
     if !meta.is_file() {
         tracing::warn!(path = %path.display(), "Hub token path is not a regular file");
         return Err(AppError::InvalidInput(
-            "Saved Hub token file is not a regular file.".into(),
+            "The Hub token file is not a regular file.".into(),
         ));
     }
     if meta.len() > MAX_TOKEN_FILE_BYTES {
@@ -128,7 +126,7 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
             "Hub token file exceeds maximum size"
         );
         return Err(AppError::InvalidInput(format!(
-            "Saved Hub token file exceeds maximum size of {MAX_TOKEN_FILE_BYTES} bytes."
+            "The Hub token file is larger than {MAX_TOKEN_FILE_BYTES} bytes, so it is not a token."
         )));
     }
     #[cfg(unix)]
@@ -142,7 +140,7 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
                 "Hub token file grants group or other permissions"
             );
             return Err(AppError::PermissionDenied(format!(
-                "Saved Hub token file must not grant group or other permissions (found {mode:04o})."
+                "The Hub token file must be readable by its owner only (its mode is {mode:04o})."
             )));
         }
     }
@@ -154,14 +152,13 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
         .map_err(|err| {
             tracing::warn!(path = %path.display(), %err, "Failed to read Hub token file");
             AppError::InvalidState(
-                "Saved Hub token file could not be read. Re-enter the token in Memory Hub settings."
-                    .into(),
+                "The Hub token file could not be read. Enter the token again.".into(),
             )
         })?;
     if raw.len() as u64 > MAX_TOKEN_FILE_BYTES {
         tracing::warn!(path = %path.display(), "Hub token file grew beyond maximum size");
         return Err(AppError::InvalidInput(format!(
-            "Saved Hub token file exceeds maximum size of {MAX_TOKEN_FILE_BYTES} bytes."
+            "The Hub token file is larger than {MAX_TOKEN_FILE_BYTES} bytes, so it is not a token."
         )));
     }
 
@@ -171,7 +168,7 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
     if trimmed_len == 0 {
         tracing::warn!(path = %path.display(), "Hub token file is empty");
         return Err(AppError::InvalidInput(
-            "Saved Hub token file is empty. Re-enter the token in Memory Hub settings.".into(),
+            "The Hub token file is empty. Enter the token again.".into(),
         ));
     }
     raw.truncate(leading.saturating_add(trimmed_len));

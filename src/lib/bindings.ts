@@ -11707,6 +11707,11 @@ export type MemoryBulkCommandRequestDto = {
 action: string; memoryIds: string[]; scope: string | null; spaceId: string | null }
 export type MemoryBulkCommandResultDto = { updatedCount: number;
 /**
+ * How many of those a restore brought back for no chat to use, until the
+ * user says where they apply.
+ */
+restoredUnusedCount: number;
+/**
  * Memories the action no longer applied to.
  */
 skippedIds: string[];
@@ -11774,7 +11779,12 @@ export type MemoryMutationResultDto = {
 /**
  * The replacement's id after a correction, otherwise the memory's own.
  */
-itemId: string }
+itemId: string;
+/**
+ * A restore brought the memory back for no chat to use, until the user says
+ * where it applies.
+ */
+restoredUnused: boolean }
 export type MemoryRevisionDto = { id: string; label: string; state: string; learnedAt: string; supersededBy: string | null }
 export type MemorySpaceCountDto = { spaceId: string; spaceName: string; sensitivity: string; activeCount: number }
 export type MemorySummaryCountsDto = { active: number; personal: number; needsVerification: number; expiringSoon: number; archived: number; bySpace: MemorySpaceCountDto[] }

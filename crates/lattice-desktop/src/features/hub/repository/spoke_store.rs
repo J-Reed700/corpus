@@ -291,38 +291,6 @@ pub async fn set_uplink_space_enabled(db: &Database, space_id: &str, enabled: bo
     set_uplink_space_mapping(db, space_id, enabled, None).await
 }
 
-/// Atomically enables or disables automatic hub uplink for `space_id`, refusing
-/// to enable it when the space is `Restricted` inside the same SQLite write
-/// transaction (preventing TOCTOU against concurrent sensitivity raises).
-pub async fn set_uplink_space_enabled_checked(
-    db: &Database,
-    space_id: &str,
-    enabled: bool,
-) -> Result<()> {
-    let now = Utc::now().to_rfc3339();
-    let mut tx = db.begin_write().await?;
-    if enabled && is_restricted_space_in(&mut tx, space_id).await? {
-        return Err(AppError::InvalidInput(
-            "Nothing from a Restricted space is sent to a Hub. Lower its sensitivity first.".into(),
-        ));
-    }
-    sqlx::query(
-        "INSERT INTO hub_uplink_spaces (space_id, enabled, remote_vault_id, updated_at) \
-         VALUES (?, ?, NULL, ?) \
-         ON CONFLICT(space_id) DO UPDATE SET \
-            enabled = excluded.enabled, \
-            updated_at = excluded.updated_at",
-    )
-    .bind(space_id)
-    .bind(i64::from(enabled))
-    .bind(&now)
-    .execute(&mut *tx)
-    .await
-    .map_err(|err| AppError::Database(format!("Failed to update hub uplink space: {err}")))?;
-    tx.commit().await?;
-    Ok(())
-}
-
 /// Enables or disables automatic hub uplink for a space and optionally sets
 /// its remote Memory Hub vault ID mapping.
 ///
@@ -354,9 +322,10 @@ pub async fn set_uplink_space_mapping(
             )));
         };
         if !matches!(sensitivity.as_str(), "public" | "personal" | "sensitive") {
-            return Err(AppError::PermissionDenied(format!(
-                "Restricted space '{space_id}' cannot be enabled for Memory Hub uplink"
-            )));
+            return Err(AppError::InvalidInput(
+                "Nothing from a Restricted space is sent to a Hub. Lower its sensitivity first."
+                    .into(),
+            ));
         }
     }
     sqlx::query(
@@ -694,9 +663,9 @@ pub async fn lookup_remote_memory_id(
 /// that the Hub's answer is not mistaken for the Hub withdrawing the memory.
 /// Does nothing for a memory that was not pulled.
 ///
-/// Pull sync clears the mark once the Hub publishes a newer active revision (or
-/// another terminal status / scope revocation), so future Hub withdrawals still
-/// take effect.
+/// The mark lasts until the Hub forgets the memory or stops sharing it with this
+/// device. An edit on the Hub in between does not answer the request, so it
+/// leaves the mark.
 pub async fn record_forget_requested_here(
     db: &Database,
     local_memory_id: &str,
@@ -724,6 +693,14 @@ fn restricted_space_sql() -> String {
         sensitivity_rank_sql(SensitivityAlias::Space),
         sensitivity_rank(Sensitivity::Restricted)
     )
+}
+
+/// Whether `space_id` is a Restricted space. False when there is no such space.
+pub async fn is_restricted_space(db: &Database, space_id: &str) -> Result<bool> {
+    let mut read = db.begin_read().await?;
+    let restricted = is_restricted_space_in(&mut read, space_id).await?;
+    read.commit().await?;
+    Ok(restricted)
 }
 
 async fn is_restricted_space_in(conn: &mut SqliteConnection, space_id: &str) -> Result<bool> {

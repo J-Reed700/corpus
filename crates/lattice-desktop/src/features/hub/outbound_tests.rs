@@ -605,6 +605,33 @@ async fn forget_requested_here_resets_after_hub_restores_so_later_withdrawal_tak
     }
 }
 
+/// The Hub's owner may edit a memory before answering the request to forget it.
+/// The answer is still the one this device asked for, and reading it twice does
+/// not turn it into a withdrawal.
+#[tokio::test]
+async fn a_forget_asked_for_here_outlasts_an_edit_on_the_hub() {
+    let (db, pool, _jobs) = connected_device().await;
+    let forgotten = pull(&db, &pool, "r_edited").await;
+    let restored = pull(&db, &pool, "r_edited_restored").await;
+    let both = [(&forgotten, "r_edited"), (&restored, "r_edited_restored")];
+    for (local, remote) in both {
+        forget(&db, local).await;
+        spoke_store::record_forget_requested_here(&db, local, remote)
+            .await
+            .unwrap();
+    }
+    restore(&db, &restored).await.unwrap();
+
+    for (_, remote) in both {
+        sync(&db, remote, "active", "2026-12-03T00:00:00.000Z").await;
+        sync(&db, remote, "forgotten", "2026-12-04T00:00:00.000Z").await;
+        sync(&db, remote, "forgotten", "2026-12-04T00:00:00.000Z").await;
+    }
+    assert!(is_active(&pool, &restored).await);
+    restore(&db, &forgotten).await.unwrap();
+    assert!(is_active(&pool, &forgotten).await);
+}
+
 #[tokio::test]
 async fn the_hub_is_asked_to_forget_only_what_is_still_forgotten() {
     let (db, pool, jobs) = connected_device().await;

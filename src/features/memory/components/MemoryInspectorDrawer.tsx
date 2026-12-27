@@ -26,6 +26,7 @@ import {
 } from '@/features/memory/api/queries';
 import { useCoveringPanel } from '@/features/memory/hooks/useCoveringPanel';
 import { MemoryStatusBadges } from '@/features/memory/shared/MemoryStatusBadges';
+import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
 import type { MemoryCatalogItemDto, MemorySpaceCountDto } from '@/lib/bindings';
 import {
   formatBlockReason,
@@ -77,7 +78,7 @@ export function MemoryInspectorDrawer({
   ) => {
     if (!item) return;
     try {
-      await applyCommand.mutateAsync({
+      const { restoredUnused } = await applyCommand.mutateAsync({
         action,
         memoryId: item.id,
         text: null,
@@ -86,7 +87,11 @@ export function MemoryInspectorDrawer({
         validFrom: null,
         validUntil: null,
       });
-      if (successText) toast.success(successText);
+      if (successText && restoredUnused) {
+        toast.success(successText, { message: restoredUnusedNote(1) });
+      } else if (successText) {
+        toast.success(successText);
+      }
     } catch (error) {
       toast.error('Could not update memory', {
         message: error instanceof Error ? error.message : String(error),

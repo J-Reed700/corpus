@@ -619,14 +619,21 @@ impl PullSyncError {
     /// Returns a sanitized error message safe to persist in
     /// `hub_pull_sync_state.last_error` and display in the webview (stripping
     /// raw SQLite schema details and local filesystem paths).
+    ///
+    /// `HubError::Internal` is this device failing to read or save what was
+    /// copied, in its database or in a file, so the message names neither.
     fn user_facing_message(&self) -> String {
         match self {
             Self::Hub(hub_err @ HubError::Internal(_)) => {
                 match crate::features::hub::commands::map_hub_err(hub_err.clone()) {
                     AppError::DatabaseBusy(_) => {
-                        "Database busy while saving synced data. Please try again.".to_owned()
+                        "Lattice was busy with other work and could not save what it copied. \
+                         Please try again."
+                            .to_owned()
                     }
-                    _ => "Database error while saving synced data. Please try again.".to_owned(),
+                    _ => "Could not save what was copied on this device. Check that its disk has \
+                          free space, then try again."
+                        .to_owned(),
                 }
             }
             Self::Hub(hub_err) => {
@@ -748,7 +755,7 @@ mod tests {
             "failed to query hub_pulled_memories: no such table: hub_pulled_memories".into(),
         ))
         .user_facing_message();
-        assert!(db_msg.starts_with("Database error"), "got: {db_msg}");
+        assert!(db_msg.starts_with("Could not save"), "got: {db_msg}");
         assert!(
             !db_msg.contains("hub_pulled_memories") && !db_msg.contains("no such table"),
             "schema detail leaked: {db_msg}"
@@ -758,7 +765,7 @@ mod tests {
             "failed to begin write tx: database is locked".into(),
         ))
         .user_facing_message();
-        assert!(busy_msg.starts_with("Database busy"), "got: {busy_msg}");
+        assert!(busy_msg.starts_with("Lattice was busy"), "got: {busy_msg}");
         assert!(!busy_msg.contains("write tx"));
 
         let io_msg = PullSyncError::Spoke(SpokeError::Io(

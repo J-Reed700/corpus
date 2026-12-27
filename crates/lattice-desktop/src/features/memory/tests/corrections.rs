@@ -340,12 +340,28 @@ async fn restoring_forgotten_correction_after_moving_chat_stays_private_even_at_
     assert_eq!(snapshot, (None, None, None));
 
     // Restoring after the move keeps the memory private (`conversation`), never
-    // exposing it to `sp_b` or any client granted `Only([sp_b])`.
-    apply(&db, "restore", &corrected).await.unwrap();
+    // exposing it to `sp_b` or any client granted `Only([sp_b])`. No chat uses it
+    // then, so the answer says so.
+    let restored = commands::memory_apply_command_impl(
+        &db,
+        &NoopHubSpokeTrigger,
+        command("restore", &corrected),
+    )
+    .await
+    .unwrap();
+    assert!(restored.restored_unused);
     assert_eq!(
         audience(&db, &corrected).await,
         shared_with("conversation", None)
     );
+
+    // One that comes back as it was is not counted.
+    insert_chat(&pool, "chat_y", "sp_a").await;
+    learn(&pool, "kept", "chat_y", "user_fact", "Drinks tea").await;
+    apply(&db, "forget", &corrected).await.unwrap();
+    apply(&db, "forget", "kept").await.unwrap();
+    let both = bulk(&db, &NoopHubSpokeTrigger, "restore", &[&corrected, "kept"]).await;
+    assert_eq!((both.updated_count, both.restored_unused_count), (2, 1));
 }
 
 #[tokio::test]
