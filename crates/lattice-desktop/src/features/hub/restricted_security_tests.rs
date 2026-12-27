@@ -3,7 +3,7 @@
 
 use crate::features::hub::repository::{
     ingest_repo::{self, AdoptDocumentParams},
-    ledger_apply, proposal_store, spoke_store, staging_store,
+    ledger_apply, proposal_store, pull_sync_store, spoke_store, staging_store,
 };
 use chrono::Utc;
 use lattice_core::domain::knowledge_command::KnowledgeCommand;
@@ -361,4 +361,55 @@ async fn a_restricted_space_is_neither_enabled_nor_mapped_for_uplink() {
     spoke_store::set_uplink_space_mapping(&database, "sp_restricted", false, None)
         .await
         .unwrap();
+}
+
+/// Restricted keeps a space's contents from leaving this device. Memories the
+/// user's own Hub sends for it still arrive, and the rest of their page with them.
+#[tokio::test]
+async fn a_pull_adds_memories_to_a_space_restricted_on_this_device() {
+    let (database, pool) = db().await;
+    insert_space(&pool, "sp_restricted", "Secrets", "restricted").await;
+    let entry = |id: &str, scope_kind: &str, vault_id: Option<&str>| {
+        pull_sync_store::RemoteMemorySyncEntry {
+            id: id.into(),
+            statement: format!("Statement of {id}"),
+            kind: "user_fact".into(),
+            scope_kind: scope_kind.into(),
+            vault_id: vault_id.map(str::to_owned),
+            status: "active".into(),
+            valid_from: None,
+            valid_until: None,
+            verified_at: None,
+            origin_operation_id: None,
+            created_at: "2026-12-01T00:00:00.000Z".into(),
+            updated_at: "2026-12-10T00:00:00.000Z".into(),
+        }
+    };
+
+    let counts = pull_sync_store::reconcile_memory_page(
+        &database,
+        "hub-1",
+        &[
+            entry("hub_m_1", "space", Some("sp_restricted")),
+            entry("hub_m_2", "personal", None),
+        ],
+        None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(counts.synced, 2);
+
+    let (label, sensitivity): (String, String) = sqlx::query_as(
+        "SELECT i.label, s.sensitivity \
+         FROM conversation_memory_items i \
+         JOIN conversation_memory_attributes a ON a.item_id = i.id \
+         JOIN conversation_spaces s ON s.id = a.scope_key \
+         WHERE s.id = 'sp_restricted'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(label, "Statement of hub_m_1");
+    assert_eq!(sensitivity, "restricted");
 }

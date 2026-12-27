@@ -79,6 +79,7 @@ impl BlobReader for CasBlobReader {
         };
 
         let path = PathBuf::from(file_path);
+        let shown_path = path.display().to_string();
         let data_dir = self.data_dir.clone();
         let content_storage = self.content_storage.clone();
         let file_access = self.file_access.clone();
@@ -158,7 +159,14 @@ impl BlobReader for CasBlobReader {
             Ok((file, meta.len()))
         })
         .await
-        .map_err(|err| HubError::Internal(format!("blob open task failed: {err}")))??;
+        .map_err(|err| HubError::Internal(format!("blob open task failed: {err}")))?
+        .inspect_err(|error| {
+            tracing::warn!(
+                path = %shown_path,
+                %error,
+                "The hub could not send a document's file"
+            );
+        })?;
 
         let file = tokio::fs::File::from_std(std_file);
 

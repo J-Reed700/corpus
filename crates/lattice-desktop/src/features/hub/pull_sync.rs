@@ -163,6 +163,7 @@ impl HubPullSyncService {
 
         let omitted = loop {
             let mut omitted: u64 = 0;
+            let mut unsent: u64 = 0;
             // Capture the caller's scope snapshot BEFORE Phase 1 runs so any
             // grant change before OR during this sync pass resets cursors cleanly
             // instead of silently saving an end-of-pass fingerprint.
@@ -234,10 +235,15 @@ impl HubPullSyncService {
                 let mut synced_delta: u64 = 0;
                 let mut deduped_delta: u64 = 0;
                 for doc in page.items {
-                    if self.reconcile_document(client, doc).await? {
-                        synced_delta = synced_delta.saturating_add(1);
-                    } else {
-                        deduped_delta = deduped_delta.saturating_add(1);
+                    match self.reconcile_document(client, doc).await {
+                        Ok(true) => synced_delta = synced_delta.saturating_add(1),
+                        Ok(false) => deduped_delta = deduped_delta.saturating_add(1),
+                        // The hub lists the document but cannot send its file: it is
+                        // gone from disk, or in a folder the hub may no longer read.
+                        Err(PullSyncError::Spoke(SpokeError::NotFound(_))) => {
+                            unsent = unsent.saturating_add(1);
+                        }
+                        Err(err) => return Err(err),
                     }
                 }
 
@@ -245,7 +251,9 @@ impl HubPullSyncService {
                 let cursor_to_save = page.next_cursor.as_deref().or(page.watermark.as_deref());
                 pull_sync_store::save_doc_progress(
                     &self.database,
-                    cursor_to_save,
+                    // The saved cursor stays in front of an unsent document, so the
+                    // next pull asks for it again.
+                    cursor_to_save.filter(|_| unsent == 0),
                     complete,
                     synced_delta,
                     deduped_delta,
@@ -335,19 +343,19 @@ impl HubPullSyncService {
                 &end_scope_summary,
             )
             .await?;
-            break omitted;
+            break omitted.saturating_add(unsent);
         };
 
         // A disconnecting pass reads the feeds from the start, so `omitted` is
-        // every damaged row in scope. Disconnecting would leave them behind for
-        // good, on a machine that believes it has everything.
+        // every item in scope that the hub could not send. Disconnecting would
+        // leave them behind for good, on a machine that believes it has everything.
         if omitted > 0 {
             if disconnect_on_complete {
                 return Err(PullSyncError::Incomplete { omitted });
             }
             tracing::warn!(
                 omitted,
-                "The hub passed over damaged rows in this pull sync"
+                "The hub could not send some items in this pull sync"
             );
         }
 
@@ -571,7 +579,7 @@ impl JobHandler for HubPullSyncJobHandler {
 enum PullSyncError {
     Spoke(SpokeError),
     Hub(HubError),
-    /// The hub could not read some rows, so this machine must stay connected.
+    /// The hub could not send some items, so this machine must stay connected.
     Incomplete {
         omitted: u64,
     },
@@ -593,8 +601,9 @@ impl std::fmt::Display for PullSyncError {
             Self::Hub(err) => write!(f, "{err}"),
             Self::Incomplete { omitted } => write!(
                 f,
-                "Still connected to the hub: it holds {omitted} damaged item(s) that could not be \
-                 copied here. Everything else was copied. The hub's log names the damaged items."
+                "Still connected to the hub: it could not send {omitted} item(s), because they are \
+                 damaged or it cannot read their files. Everything else was copied. The hub's log \
+                 names them."
             ),
             Self::ChangesNotSent(ChangesNotSent { changes, .. }) => write!(
                 f,
