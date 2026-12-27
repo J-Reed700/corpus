@@ -63,7 +63,7 @@ interface PageProps {
 function Page({ id, boundary: Boundary, children }: PageProps) {
   const content = <Suspense fallback={<PageLoading />}>{children}</Suspense>;
   return (
-    <div key={id} className="h-full min-h-0 animate-in fade-in-0 duration-150 motion-reduce:animate-none">
+    <div key={id} className="route-enter h-full min-h-0">
       {Boundary ? <Boundary>{content}</Boundary> : content}
     </div>
   );
