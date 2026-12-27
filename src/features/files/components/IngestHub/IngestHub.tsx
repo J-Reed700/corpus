@@ -163,7 +163,7 @@ export const IngestHub: FC<IngestHubProps> = ({
                     'bulk-url',
                     results.failed === 0,
                     results.successful,
-                    results.failed > 0 ? `${results.failed} URLs` : undefined
+                    results.failed > 0 ? `${results.failed} ${results.failed === 1 ? 'URL' : 'URLs'}` : undefined
                   )
                 }
               />
@@ -177,7 +177,7 @@ export const IngestHub: FC<IngestHubProps> = ({
                     'files',
                     results.failed === 0,
                     results.successful,
-                    results.failed > 0 ? `${results.failed} files` : undefined
+                    results.failed > 0 ? `${results.failed} ${results.failed === 1 ? 'file' : 'files'}` : undefined
                   )
                 }
               />

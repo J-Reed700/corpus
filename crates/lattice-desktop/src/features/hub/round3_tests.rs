@@ -32,12 +32,14 @@ use axum::Router;
 use lattice_core::application::ports::{
     ContentAddressedStoragePort, HubSpokeTriggerPort, MemoryRevisionForwardKind,
 };
+use lattice_core::shared::fs::PortableFileName;
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::runtime::jobs::JobRuntime;
 use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_hub::domain::{
-    Capability, CapabilitySet, ContentDigest, Grant, GrantableSensitivity, HubResult, InstanceId,
-    Passage, PassageQuery, SearchPage, Sensitivity, VaultId, VaultSelector,
+    Capability, CapabilitySet, ContentDigest, Grant, GrantableSensitivity, HubResult,
+    ImportFilename, InstanceId, Passage, PassageQuery, SearchPage, Sensitivity, VaultId,
+    VaultSelector,
 };
 use lattice_hub::policy::EffectiveScope;
 use lattice_hub::ports::{
@@ -2030,4 +2032,60 @@ async fn deleting_item_or_conv_after_sensitivity_raise_preserves_tombstone_for_p
 
     server.abort();
     audit.shutdown().await;
+}
+
+/// The hub and the library each state what a file may be called, because
+/// `lattice-hub` depends on no other crate. A name one accepts and the other
+/// refuses would strand a document between them.
+#[test]
+fn the_hub_and_the_library_accept_the_same_file_names() {
+    let long = "é".repeat(200);
+    let names = [
+        "report-2026.pdf",
+        ".gitignore",
+        "my.notes.v2.pdf",
+        "COM10.txt",
+        "",
+        "   ",
+        " lead.pdf",
+        "trail.pdf ",
+        ".",
+        "..",
+        "...",
+        "trail.",
+        "notes. .",
+        "../secret.pdf",
+        "dir/file.pdf",
+        "dir\\file.pdf",
+        "a\0b.pdf",
+        "line\nbreak.pdf",
+        "C:evil.dll",
+        "bad<>\"|?*.txt",
+        "Rust: The Book",
+        "CON",
+        "con.py",
+        "CON .txt",
+        "lpt9",
+        &long,
+        &format!("{long}.markdown"),
+        &format!("Mr. {}", "word ".repeat(80)),
+        &format!("CON{}x.txt", " ".repeat(300)),
+        &format!("a.{}", "b".repeat(300)),
+    ];
+    for name in names {
+        assert_eq!(
+            PortableFileName::parse(name).is_some(),
+            ImportFilename::new(name).is_ok(),
+            "accepting {name:?}"
+        );
+        for fallback in ["fallback.bin", ".."] {
+            let cleaned = PortableFileName::cleaned(name, fallback);
+            assert_eq!(
+                cleaned.as_str(),
+                ImportFilename::cleaned(name, fallback).as_str(),
+                "cleaning {name:?}"
+            );
+            assert_eq!(PortableFileName::parse(cleaned.as_str()), Some(cleaned));
+        }
+    }
 }

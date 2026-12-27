@@ -242,11 +242,14 @@ export function useBatchFileImportSession({
   const handleStartImport = useCallback(async () => {
     if (!canImport) return;
 
+    const retryableFiles = files.filter((file) => isRetryableStatus(file.status) && !file.jobId);
+    const filePaths = retryableFiles.map((file) => file.path);
+    // Files can be added while the submit is in flight; only these belong to it.
+    const submittedPaths = new Set(filePaths);
+
     try {
       setIsImporting(true);
       const collectionIdForRun = selectedCollectionId;
-      const retryableFiles = files.filter((file) => isRetryableStatus(file.status) && !file.jobId);
-      const filePaths = retryableFiles.map((file) => file.path);
       const result = sourceGroup
         ? await startBatchImport(filePaths, selectedSpaceId || undefined, { sourceGroup })
         : await startBatchImport(filePaths, selectedSpaceId || undefined);
@@ -265,7 +268,7 @@ export function useBatchFileImportSession({
 
         setFiles((prev) =>
           prev.map((f) =>
-            isRetryableStatus(f.status) && !f.jobId
+            submittedPaths.has(f.path) && isRetryableStatus(f.status) && !f.jobId
               ? { ...f, jobId: result.data, status: 'queued' as const, errorMessage: undefined }
               : f,
           ),
@@ -286,7 +289,7 @@ export function useBatchFileImportSession({
       setIsImporting(false);
       setFiles((prev) =>
         prev.map((f) =>
-          f.jobId || f.status === 'success'
+          !submittedPaths.has(f.path) || f.jobId || f.status === 'success'
             ? f
             : { ...f, status: 'error' as const, errorMessage: errorMsg },
         ),

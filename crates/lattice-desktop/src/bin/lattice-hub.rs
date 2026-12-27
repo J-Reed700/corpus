@@ -311,16 +311,15 @@ async fn run_uplink(args: UplinkArgs) -> Result<(), String> {
                 args.file.display()
             )
         })?;
-    let filename = ImportFilename::new(filename_str).map_err(|err| err.to_string())?;
+    let digest = SpokeHttpClient::hash_file(&args.file)
+        .await
+        .map_err(|err| err.to_string())?;
+    let filename = ImportFilename::cleaned(filename_str, &format!("{}.bin", digest.to_hex()));
     let mut meta = ImportMeta::new(filename);
     if let Some(vault_raw) = args.vault {
         let vault = VaultId::new(vault_raw).map_err(|err| err.to_string())?;
         meta = meta.with_target_vault(vault);
     }
-
-    let digest = SpokeHttpClient::hash_file(&args.file)
-        .await
-        .map_err(|err| err.to_string())?;
     let outcome = client
         .uplink_file(&args.file, &digest, &meta)
         .await

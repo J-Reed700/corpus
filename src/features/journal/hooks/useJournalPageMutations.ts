@@ -19,6 +19,8 @@ export interface UseJournalPageMutationsOptions {
   pagesRef: MutableRefObject<WorkspaceNote[]>;
   dirtyRef: MutableRefObject<boolean>;
   selectionSeqRef: MutableRefObject<number>;
+  /** Pages deleted here, which a save still on its way must not bring back. */
+  deletedIdsRef: MutableRefObject<Set<string>>;
   setActiveNote: (note: WorkspaceNote | null) => void;
   setLoadError: (error: string | null) => void;
   setSaveError: (error: string | null) => void;
@@ -30,6 +32,7 @@ export interface UseJournalPageMutationsOptions {
   openPage: (note: WorkspaceNote) => void;
   updateNote: (updater: (note: WorkspaceNote) => WorkspaceNote) => void;
   saveNow: (sourceSpaceId?: string | null) => Promise<boolean>;
+  cancelAutosave: () => void;
   drainSaves: () => Promise<void>;
 }
 
@@ -45,6 +48,7 @@ export function useJournalPageMutations({
   pagesRef,
   dirtyRef,
   selectionSeqRef,
+  deletedIdsRef,
   setActiveNote,
   setLoadError,
   setSaveError,
@@ -53,6 +57,7 @@ export function useJournalPageMutations({
   openPage,
   updateNote,
   saveNow,
+  cancelAutosave,
   drainSaves,
 }: UseJournalPageMutationsOptions) {
   const api = useApi();
@@ -170,6 +175,8 @@ export function useJournalPageMutations({
       const wasOpen = noteRef.current?.id === noteId;
       if (wasOpen) {
         selectionSeqRef.current += 1;
+        // Only the open page has a pending autosave; deleting another keeps it.
+        cancelAutosave();
       }
       // Drain any in-flight save before deleting so an older write cannot
       // resolve after deletion and re-insert the deleted page into cache.
@@ -179,6 +186,7 @@ export function useJournalPageMutations({
         setSaveError(result.error);
         return false;
       }
+      deletedIdsRef.current.add(noteId);
       let remaining: WorkspaceNote[] = [];
       setPagesForSpace(targetSpaceId, (current) => {
         remaining = current.filter((page) => page.id !== noteId);
@@ -204,7 +212,9 @@ export function useJournalPageMutations({
     [
       activeNoteSpaceIdRef,
       api,
+      cancelAutosave,
       currentSpaceIdRef,
+      deletedIdsRef,
       dirtyRef,
       drainSaves,
       journalSpaceId,
@@ -224,12 +234,14 @@ export function useJournalPageMutations({
     if (!current) return false;
     const targetSpaceId = activeNoteSpaceIdRef.current ?? journalSpaceId;
     selectionSeqRef.current += 1;
+    cancelAutosave();
     await drainSaves();
     const result = await api.deleteWorkspaceNote(current.id);
     if (!result.ok) {
       setSaveError(result.error);
       return false;
     }
+    deletedIdsRef.current.add(current.id);
     if (noteRef.current?.id === current.id) {
       dirtyRef.current = false;
       setHasPendingChanges(false);
@@ -247,6 +259,8 @@ export function useJournalPageMutations({
   }, [
     activeNoteSpaceIdRef,
     api,
+    cancelAutosave,
+    deletedIdsRef,
     dirtyRef,
     drainSaves,
     journalSpaceId,

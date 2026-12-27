@@ -52,6 +52,35 @@ export interface UseJournalNoteResult {
 const DEBOUNCE_MS = 450;
 
 /**
+ * Deduplicates concurrent empty-journal bootstrap creations per API instance
+ * and space ID (e.g. React StrictMode double-mount or rapid prop updates).
+ */
+const bootstrapCreatesByApi = new WeakMap<object, Map<string, Promise<WorkspaceNote>>>();
+
+function getOrCreateBootstrapNote(
+  api: ReturnType<typeof useApi>,
+  journalSpaceId: string,
+): Promise<WorkspaceNote> {
+  let bySpace = bootstrapCreatesByApi.get(api);
+  if (!bySpace) {
+    bySpace = new Map();
+    bootstrapCreatesByApi.set(api, bySpace);
+  }
+  const existing = bySpace.get(journalSpaceId);
+  if (existing) return existing;
+  const created = api
+    .createWorkspaceNote(UNTITLED_PAGE, journalSpaceId)
+    .then(unwrapApiResult)
+    .finally(() => {
+      if (bySpace.get(journalSpaceId) === created) {
+        bySpace.delete(journalSpaceId);
+      }
+    });
+  bySpace.set(journalSpaceId, created);
+  return created;
+}
+
+/**
  * Owns the per-journal notebook WorkspaceNote lifecycle: fresh load after any
  * settling unmount flush, debounced autosave via `useNoteAutosave`, and page
  * mutations.
@@ -82,6 +111,7 @@ export function useJournalNote(options: {
   const dirtyRef = useRef<boolean>(false);
   const appliedRequestRef = useRef<string | null>(null);
   const selectionSeqRef = useRef<number>(0);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
 
   const persistQueue = useRef(createNoteSaveQueue(api));
   const queryClient = useQueryClient();
@@ -129,7 +159,7 @@ export function useJournalNote(options: {
 
   const persistActiveNote = useCallback(async (): Promise<boolean> => {
     const snapshot = noteRef.current;
-    if (!snapshot || !dirtyRef.current) return true;
+    if (!snapshot || !dirtyRef.current || deletedIdsRef.current.has(snapshot.id)) return true;
     // Capture the source space before awaiting so a space switch cannot write
     // this note into the newly selected space's cache.
     const targetSpaceId =
@@ -148,14 +178,16 @@ export function useJournalNote(options: {
         noteRef.current = saved;
       }
       // Keep the sidebar's page list honest: a save moves the page to the top of
-      // "most recently updated" and may have renamed it.
-      setPagesForSpace(targetSpaceId, (current) =>
-        sortPages(
-          current.some((page) => page.id === saved.id)
-            ? current.map((page) => (page.id === saved.id ? saved : page))
-            : [...current, saved],
-        ),
-      );
+      // "most recently updated" and may have renamed it, unless it was deleted.
+      if (!deletedIdsRef.current.has(saved.id)) {
+        setPagesForSpace(targetSpaceId, (current) =>
+          sortPages(
+            current.some((page) => page.id === saved.id)
+              ? current.map((page) => (page.id === saved.id ? saved : page))
+              : [...current, saved],
+          ),
+        );
+      }
       await queryClient.invalidateQueries({
         queryKey: WORKSPACE_NOTES_QUERY_KEY,
       });
@@ -174,7 +206,10 @@ export function useJournalNote(options: {
 
   const autosave = useNoteAutosave({
     delayMs: DEBOUNCE_MS,
-    hasUnsavedChanges: () => dirtyRef.current && noteRef.current !== null,
+    hasUnsavedChanges: () => {
+      const note = noteRef.current;
+      return dirtyRef.current && note !== null && !deletedIdsRef.current.has(note.id);
+    },
     onSave: persistActiveNote,
     registerGlobalFlush: true,
     flushOnHideAndUnload: true,
@@ -288,9 +323,7 @@ export function useJournalNote(options: {
       }
 
       if (!target) {
-        target = unwrapApiResult(
-          await api.createWorkspaceNote(UNTITLED_PAGE, journalSpaceId),
-        );
+        target = await getOrCreateBootstrapNote(api, journalSpaceId);
         await queryClient.invalidateQueries({
           queryKey: WORKSPACE_NOTES_QUERY_KEY,
         });
@@ -345,6 +378,7 @@ export function useJournalNote(options: {
     pagesRef,
     dirtyRef,
     selectionSeqRef,
+    deletedIdsRef,
     setActiveNote,
     setLoadError,
     setSaveError,
@@ -353,6 +387,7 @@ export function useJournalNote(options: {
     openPage,
     updateNote,
     saveNow,
+    cancelAutosave: autosave.cancelTimer,
     drainSaves: autosave.drain,
   });
 

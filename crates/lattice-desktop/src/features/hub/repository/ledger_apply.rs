@@ -4,6 +4,7 @@
 //!
 //! Used by both `accept_proposal` (atomic proposal -> ledger commit in one
 //! write transaction) and `SqlMemoryWriter::apply` (auto-accepted space facts).
+//! Pull sync adds the Hub's memories through [`remember_pulled_memory_tx`].
 //!
 //! Embedding parity: like `ConversationRepository::change_knowledge`, this
 //! writer intentionally does **not** write `conversation_memory_vectors`
@@ -12,11 +13,11 @@
 //! persistence pipeline).
 
 use crate::infrastructure::persistence::memory_ledger::{self, CorrectParams, RememberParams};
-use lattice_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeScope};
+use lattice_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
 use lattice_core::shared::constants::MAX_CHAT_MESSAGE_CHARS;
 use lattice_core::shared::error::AppError;
 use lattice_core::shared::persistence::WriteTx;
-use lattice_hub::domain::{HubError, HubResult};
+use lattice_hub::domain::{Denied, HubError, HubResult, VaultId};
 use sqlx::Row;
 
 /// Space ID used to anchor `Personal`-scoped inbox notes (seeded in init schema).
@@ -34,8 +35,18 @@ fn map_app_err(err: AppError) -> HubError {
     }
 }
 
-/// Applies a typed [`KnowledgeCommand`] against `conversation_memory_items`
-/// inside the caller's active SQLite write transaction.
+/// A memory to add to the ledger.
+pub(super) struct NewMemory<'a> {
+    pub text: &'a str,
+    pub kind: KnowledgeKind,
+    pub scope: &'a KnowledgeScope,
+    pub valid_from: Option<&'a str>,
+    pub valid_until: Option<&'a str>,
+}
+
+/// Applies a Hub client's typed [`KnowledgeCommand`] against
+/// `conversation_memory_items` inside the caller's active SQLite write
+/// transaction. Restricted spaces, and the memories in them, are refused.
 ///
 /// When `event_operation_id` is supplied on [`KnowledgeCommand::Remember`], the
 /// call is idempotent on `(inbox_conversation_id, event_operation_id)` via
@@ -57,40 +68,22 @@ pub async fn apply_knowledge_command_tx(
             valid_from,
             valid_until,
         } => {
-            let trimmed = validate_statement_text(text)?;
-            let (norm_from, norm_until) =
-                normalize_validity_bounds(valid_from.as_deref(), valid_until.as_deref())?;
-            let (space_id, scope_kind, scope_key) = match scope {
-                KnowledgeScope::Space(vault_id) => {
-                    ensure_space_exists_tx(tx, vault_id).await?;
-                    (vault_id.as_str(), "space", Some(vault_id.as_str()))
-                }
-                KnowledgeScope::Personal => (GENERAL_SPACE_ID, "personal", None),
-                KnowledgeScope::Conversation | KnowledgeScope::Pool => {
-                    return Err(HubError::InvalidQuery(
-                        "hub remember requires personal or space scope".into(),
-                    ));
-                }
-            };
-            let conv_id = ensure_inbox_conversation_tx(tx, space_id, now).await?;
-            memory_ledger::remember_memory_tx(
+            if let KnowledgeScope::Space(space_id) = scope {
+                ensure_space_open_to_clients_tx(tx, space_id).await?;
+            }
+            remember_tx(
                 tx,
-                RememberParams {
-                    conv_id: &conv_id,
-                    text: trimmed,
-                    kind: kind.as_str(),
-                    scope_kind: Some(scope_kind),
-                    scope_key,
-                    valid_from: norm_from.as_deref(),
-                    valid_until: norm_until.as_deref(),
-                    verified_at: None,
-                    now,
-                    operation: "hub_remember",
-                    event_operation_id,
+                &NewMemory {
+                    text,
+                    kind: *kind,
+                    scope,
+                    valid_from: valid_from.as_deref(),
+                    valid_until: valid_until.as_deref(),
                 },
+                now,
+                event_operation_id,
             )
             .await
-            .map_err(map_app_err)
         }
         KnowledgeCommand::Correct {
             memory_id,
@@ -101,19 +94,7 @@ pub async fn apply_knowledge_command_tx(
             let trimmed = validate_statement_text(text)?;
             let (norm_from, norm_until) =
                 normalize_validity_bounds(valid_from.as_deref(), valid_until.as_deref())?;
-            let conv_id: Option<String> = sqlx::query_scalar(
-                "SELECT i.conversation_id \
-                 FROM conversation_memory_items i \
-                 LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-                 WHERE i.id = ? AND i.state = 'active' AND COALESCE(a.forgotten, 0) = 0",
-            )
-            .bind(memory_id)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|err| HubError::Internal(format!("failed to load target memory: {err}")))?;
-            let Some(conv_id) = conv_id else {
-                return Err(HubError::NotFound);
-            };
+            let conv_id = load_mutable_memory_conv_tx(tx, memory_id).await?;
             memory_ledger::correct_memory_tx(
                 tx,
                 CorrectParams {
@@ -136,38 +117,14 @@ pub async fn apply_knowledge_command_tx(
             .map_err(map_app_err)
         }
         KnowledgeCommand::Forget { memory_id } => {
-            let conv_id: Option<String> = sqlx::query_scalar(
-                "SELECT i.conversation_id \
-                 FROM conversation_memory_items i \
-                 LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-                 WHERE i.id = ? AND i.state = 'active' AND COALESCE(a.forgotten, 0) = 0",
-            )
-            .bind(memory_id)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|err| HubError::Internal(format!("failed to load target memory: {err}")))?;
-            let Some(conv_id) = conv_id else {
-                return Err(HubError::NotFound);
-            };
+            let conv_id = load_mutable_memory_conv_tx(tx, memory_id).await?;
             memory_ledger::forget_memory_tx(tx, memory_id, &[&conv_id], now, "hub_forget", None)
                 .await
                 .map_err(map_app_err)?;
             Ok(memory_id.clone())
         }
         KnowledgeCommand::Verify { memory_id } => {
-            let conv_id: Option<String> = sqlx::query_scalar(
-                "SELECT i.conversation_id \
-                 FROM conversation_memory_items i \
-                 LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-                 WHERE i.id = ? AND i.state = 'active' AND COALESCE(a.forgotten, 0) = 0",
-            )
-            .bind(memory_id)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|err| HubError::Internal(format!("failed to load target memory: {err}")))?;
-            let Some(conv_id) = conv_id else {
-                return Err(HubError::NotFound);
-            };
+            let conv_id = load_mutable_memory_conv_tx(tx, memory_id).await?;
             memory_ledger::verify_memory_tx(tx, memory_id, &[&conv_id], now, "hub_verify", None)
                 .await
                 .map_err(map_app_err)?;
@@ -209,6 +166,59 @@ pub(super) fn normalize_validity_bounds(
     ))
 }
 
+/// Records a memory this device pulled from its Hub.
+///
+/// A Restricted space takes it, unlike a client's command: Restricted keeps what
+/// is in the space from leaving this device, not the user's own memories from
+/// arriving. A refusal would also roll back the whole page, so every later pull
+/// would stop at the same memory.
+pub(super) async fn remember_pulled_memory_tx(
+    tx: &mut WriteTx,
+    memory: &NewMemory<'_>,
+    now: &str,
+    event_operation_id: &str,
+) -> HubResult<String> {
+    remember_tx(tx, memory, now, Some(event_operation_id)).await
+}
+
+async fn remember_tx(
+    tx: &mut WriteTx,
+    memory: &NewMemory<'_>,
+    now: &str,
+    event_operation_id: Option<&str>,
+) -> HubResult<String> {
+    let trimmed = validate_statement_text(memory.text)?;
+    let (norm_from, norm_until) = normalize_validity_bounds(memory.valid_from, memory.valid_until)?;
+    let (space_id, scope_kind, scope_key) = match memory.scope {
+        KnowledgeScope::Space(space_id) => (space_id.as_str(), "space", Some(space_id.as_str())),
+        KnowledgeScope::Personal => (GENERAL_SPACE_ID, "personal", None),
+        KnowledgeScope::Conversation | KnowledgeScope::Pool => {
+            return Err(HubError::InvalidQuery(
+                "hub remember requires personal or space scope".into(),
+            ));
+        }
+    };
+    let conv_id = ensure_inbox_conversation_tx(tx, space_id, now).await?;
+    memory_ledger::remember_memory_tx(
+        tx,
+        RememberParams {
+            conv_id: &conv_id,
+            text: trimmed,
+            kind: memory.kind.as_str(),
+            scope_kind: Some(scope_kind),
+            scope_key,
+            valid_from: norm_from.as_deref(),
+            valid_until: norm_until.as_deref(),
+            verified_at: None,
+            now,
+            operation: "hub_remember",
+            event_operation_id,
+        },
+    )
+    .await
+    .map_err(map_app_err)
+}
+
 fn validate_statement_text(raw: &str) -> HubResult<&str> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -226,16 +236,56 @@ fn validate_statement_text(raw: &str) -> HubResult<&str> {
     Ok(trimmed)
 }
 
-async fn ensure_space_exists_tx(tx: &mut WriteTx, space_id: &str) -> HubResult<()> {
-    let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM conversation_spaces WHERE id = ?")
-        .bind(space_id)
-        .fetch_optional(&mut **tx)
-        .await
-        .map_err(|err| HubError::Internal(format!("failed to verify space: {err}")))?;
-    if exists.is_none() {
+async fn load_mutable_memory_conv_tx(tx: &mut WriteTx, memory_id: &str) -> HubResult<String> {
+    let row = sqlx::query(
+        "SELECT i.conversation_id, \
+                s_conv.sensitivity AS conv_sensitivity, \
+                s_scope.sensitivity AS scope_sensitivity \
+         FROM conversation_memory_items i \
+         JOIN conversations c ON c.id = i.conversation_id \
+         LEFT JOIN conversation_spaces s_conv ON s_conv.id = c.space_id \
+         LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
+         LEFT JOIN conversation_spaces s_scope ON s_scope.id = a.scope_key \
+         WHERE i.id = ? AND i.state = 'active' AND COALESCE(a.forgotten, 0) = 0",
+    )
+    .bind(memory_id)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|err| HubError::Internal(format!("failed to load target memory: {err}")))?;
+    let Some(row) = row else {
+        return Err(HubError::NotFound);
+    };
+    let conv_sens: Option<String> = row.get("conv_sensitivity");
+    let scope_sens: Option<String> = row.get("scope_sensitivity");
+    if conv_sens
+        .as_deref()
+        .is_some_and(|s| !matches!(s, "public" | "personal" | "sensitive"))
+        || scope_sens
+            .as_deref()
+            .is_some_and(|s| !matches!(s, "public" | "personal" | "sensitive"))
+    {
+        return Err(HubError::Denied(Denied::NoWriteAccess));
+    }
+    Ok(row.get("conversation_id"))
+}
+
+async fn ensure_space_open_to_clients_tx(tx: &mut WriteTx, space_id: &str) -> HubResult<()> {
+    let sensitivity: Option<String> =
+        sqlx::query_scalar("SELECT sensitivity FROM conversation_spaces WHERE id = ?")
+            .bind(space_id)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|err| HubError::Internal(format!("failed to verify space: {err}")))?;
+    let Some(sensitivity) = sensitivity else {
         return Err(HubError::InvalidQuery(format!(
             "target space does not exist: {space_id}"
         )));
+    };
+    if !matches!(sensitivity.as_str(), "public" | "personal" | "sensitive") {
+        let denied = VaultId::new(space_id.to_owned())
+            .map(Denied::ForbiddenVault)
+            .unwrap_or(Denied::NoWriteAccess);
+        return Err(HubError::Denied(denied));
     }
     Ok(())
 }

@@ -85,6 +85,7 @@ export function BackupSection() {
     (state) => state.restoredFromArchive,
   );
   const restoreFailed = useRestoreLockoutStore((state) => state.restoreFailed);
+  const vaultError = useRestoreLockoutStore((state) => state.vaultError);
   const markRestored = useRestoreLockoutStore(
     (state) => state.markDatabaseRestoredRestartRequired,
   );
@@ -143,11 +144,18 @@ export function BackupSection() {
               setSecretPrompt(false);
               setSecret('');
               setSecretError(null);
-              markRestored(true);
-              toast.success('Backup restored', {
-                message: 'Quit and reopen Lattice.',
-                duration: 10000,
-              });
+              markRestored(true, false, result.vaultError);
+              if (result.vaultError) {
+                toast.warning('Database restored, but not the vault folder', {
+                  message: `${result.vaultError} Quit and reopen Lattice.`,
+                  duration: 10000,
+                });
+              } else {
+                toast.success('Backup restored', {
+                  message: 'Quit and reopen Lattice.',
+                  duration: 10000,
+                });
+              }
               break;
             case 'needs_secret':
               setSecretError(null);
@@ -291,13 +299,20 @@ export function BackupSection() {
       <SettingsSection title="Backups">
         <div className="border-b border-border-subtle py-3">
           <p className="text-sm text-text-primary">
-            {restoreFailed ? 'Restore failed.' : 'Backup restored.'}
+            {restoreFailed
+              ? 'Restore failed.'
+              : vaultError
+                ? 'Database restored, but not the vault folder.'
+                : 'Backup restored.'}
           </p>
           <p className="mt-0.5 text-sm text-text-secondary">
             {restoreFailed
               ? 'The restore closed the library connection before it finished. Quit Lattice and open it again to reconnect.'
               : 'Quit Lattice and open it again to use the restored library.'}
           </p>
+          {vaultError && !restoreFailed ? (
+            <p className="mt-0.5 text-sm text-text-secondary">{vaultError}</p>
+          ) : null}
           {restoredFromArchive && !restoreFailed ? (
             <p className="mt-0.5 text-sm text-text-secondary">
               Search indexes rebuild on the next launch, so search will be incomplete until that

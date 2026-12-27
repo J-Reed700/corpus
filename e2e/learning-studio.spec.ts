@@ -2560,10 +2560,10 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     await alreadyHere.getByRole("button", { name: "Replace the copy on this computer" }).click();
     await expect(alreadyHere).toBeHidden();
     await portability.getByRole("button", { name: "Apply these changes" }).click();
-    const confirm = portability.getByRole("dialog", { name: "Apply the reviewed import?" });
+    const confirm = page.getByRole("dialog", { name: "Apply the reviewed import?" });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("“Replace the copy on this computer”");
-    await expect(confirm.getByRole("button", { name: "Confirm import" })).toBeFocused();
+    await expect(confirm.getByRole("button", { name: "Keep reviewing" })).toBeFocused();
     await confirm.getByRole("button", { name: "Confirm import" }).click();
     await expect(portability.getByText("Dry run · applied")).toBeVisible();
     await expect(portability.getByText("“Reasoning from field observations” is ready on this computer.")).toBeVisible();
