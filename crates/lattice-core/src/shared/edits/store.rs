@@ -9,7 +9,7 @@ use super::types::{
     ContentAddress, ContentEditOutcome, ContentEditQuery, ContentRef, EditOp, EditOrigin,
 };
 use crate::shared::error::Result;
-use crate::shared::persistence::WriteTx;
+use crate::shared::persistence::{Database, WriteTx};
 
 #[derive(Debug, Clone)]
 pub(super) struct StoredEditRow {
@@ -250,4 +250,285 @@ pub(super) async fn query_edits(
     builder.push(" ORDER BY created_at DESC, seq DESC, rowid DESC");
     let rows = builder.build().fetch_all(connection).await?;
     rows.iter().map(parse_row).collect()
+}
+
+struct PruneCandidate {
+    id: String,
+    kind: String,
+    content_key: String,
+    reverts_edit_id: Option<String>,
+    settled: bool,
+    created_at: i64,
+}
+
+/// Computes which rows in one entity's `seq ASC` edit history may be pruned
+/// without disturbing the latest edit, any unsettled/recent edit, or any
+/// revert pair connected to a kept edit.
+fn select_entity_prunable_ids(group: &[PruneCandidate], cutoff_ms: i64) -> Vec<String> {
+    if group.len() < 2 {
+        return Vec::new();
+    }
+    let mut keep = vec![false; group.len()];
+    if let Some(last) = keep.last_mut() {
+        *last = true;
+    }
+    let mut id_to_idx: HashMap<&str, usize> = HashMap::with_capacity(group.len());
+    for (idx, row) in group.iter().enumerate() {
+        id_to_idx.insert(row.id.as_str(), idx);
+        if !row.settled || row.created_at >= cutoff_ms {
+            if let Some(flag) = keep.get_mut(idx) {
+                *flag = true;
+            }
+        }
+    }
+
+    // Keep connected revert pairs intact so `standing_edits` never misreads
+    // an orphaned half of a revert pair.
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (idx, row) in group.iter().enumerate() {
+            let Some(target_idx) = row
+                .reverts_edit_id
+                .as_deref()
+                .and_then(|id| id_to_idx.get(id))
+                .copied()
+            else {
+                continue;
+            };
+            let row_kept = keep.get(idx).copied().unwrap_or(true);
+            let target_kept = keep.get(target_idx).copied().unwrap_or(true);
+            if row_kept && !target_kept {
+                if let Some(flag) = keep.get_mut(target_idx) {
+                    *flag = true;
+                    changed = true;
+                }
+            } else if target_kept && !row_kept {
+                if let Some(flag) = keep.get_mut(idx) {
+                    *flag = true;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    group
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, row)| {
+            if !keep.get(idx).copied().unwrap_or(true) {
+                Some(row.id.clone())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// Deletes one bounded batch of settled `content_edits` older than `cutoff_ms`
+/// (and their cascaded `content_edit_receipts`), while always preserving each
+/// entity's latest edit, unsettled/recent edits, and any revert pair linked to
+/// a preserved edit.
+pub(crate) async fn prune_settled_batch(
+    db: &Database,
+    cutoff_ms: i64,
+    batch_size: i64,
+) -> Result<u64> {
+    if batch_size <= 0 {
+        return Ok(0);
+    }
+    let entity_limit = batch_size.clamp(1, 64);
+
+    let mut read = db.begin_read().await?;
+    let rows = sqlx::query(
+        "SELECT id, kind, content_key, reverts_edit_id, \
+                CASE WHEN outcome_json IS NOT NULL THEN 1 ELSE 0 END AS settled, \
+                created_at \
+         FROM content_edits \
+         WHERE (kind, content_key) IN (\
+             SELECT DISTINCT e.kind, e.content_key \
+             FROM content_edits e \
+             WHERE e.outcome_json IS NOT NULL \
+               AND e.created_at < ? \
+               AND EXISTS (\
+                   SELECT 1 FROM content_edits newer \
+                   WHERE newer.kind = e.kind \
+                     AND newer.content_key = e.content_key \
+                     AND newer.seq > e.seq\
+               ) \
+               AND NOT EXISTS (\
+                   SELECT 1 FROM content_edits rev \
+                   WHERE rev.reverts_edit_id = e.id \
+                     AND (\
+                         rev.outcome_json IS NULL \
+                         OR rev.created_at >= ? \
+                         OR NOT EXISTS (\
+                             SELECT 1 FROM content_edits n2 \
+                             WHERE n2.kind = rev.kind \
+                               AND n2.content_key = rev.content_key \
+                               AND n2.seq > rev.seq\
+                         )\
+                     )\
+               ) \
+             LIMIT ?\
+         ) \
+         ORDER BY kind ASC, content_key ASC, seq ASC",
+    )
+    .bind(cutoff_ms)
+    .bind(cutoff_ms)
+    .bind(entity_limit)
+    .fetch_all(&mut *read)
+    .await?;
+    read.commit().await?;
+
+    if rows.is_empty() {
+        return Ok(0);
+    }
+
+    let candidates: Vec<PruneCandidate> = rows
+        .into_iter()
+        .map(|row| PruneCandidate {
+            id: row.get("id"),
+            kind: row.get("kind"),
+            content_key: row.get("content_key"),
+            reverts_edit_id: row.get("reverts_edit_id"),
+            settled: row.get::<i64, _>("settled") != 0,
+            created_at: row.get("created_at"),
+        })
+        .collect();
+
+    let max_rows = usize::try_from(batch_size).unwrap_or(usize::MAX);
+    let mut to_delete: Vec<String> = Vec::new();
+    let mut start = 0usize;
+    while start < candidates.len() {
+        let Some(first) = candidates.get(start) else {
+            break;
+        };
+        let mut end = start + 1;
+        while let Some(next) = candidates.get(end) {
+            if next.kind == first.kind && next.content_key == first.content_key {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        if let Some(group) = candidates.get(start..end) {
+            let entity_ids = select_entity_prunable_ids(group, cutoff_ms);
+            if !entity_ids.is_empty() {
+                if !to_delete.is_empty()
+                    && to_delete.len().saturating_add(entity_ids.len()) > max_rows
+                {
+                    break;
+                }
+                to_delete.extend(entity_ids);
+            }
+        }
+        start = end;
+    }
+
+    if to_delete.is_empty() {
+        return Ok(0);
+    }
+
+    let ids_json = serde_json::to_string(&to_delete)?;
+    let mut tx = db.begin_write().await?;
+    let deleted =
+        sqlx::query("DELETE FROM content_edits WHERE id IN (SELECT value FROM json_each(?))")
+            .bind(ids_json)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+    tx.commit().await?;
+    Ok(deleted)
+}
+
+#[cfg(test)]
+mod prune_tests {
+    use super::*;
+
+    async fn insert_raw_edit(
+        db: &Database,
+        id: &str,
+        key: &str,
+        seq: i64,
+        reverts_edit_id: Option<&str>,
+        settled: bool,
+        created_at: i64,
+    ) {
+        let mut tx = db.begin_write().await.unwrap();
+        let outcome = if settled { Some("{}") } else { None };
+        sqlx::query(
+            "INSERT INTO content_edits (id, kind, content_key, scope_feature, scope_container, seq, \
+             origin_json, target_json, ops_json, inverse_json, before_revision, after_revision, \
+             reverts_edit_id, request_sha256, outcome_json, app_version, created_at) \
+             VALUES (?, 'lesson', ?, 'learning', 'course-1', ?, '\"user\"', NULL, '[]', '[]', \
+             'rev-a', 'rev-b', ?, 'sha', ?, '1.0.0', ?)",
+        )
+        .bind(id)
+        .bind(key)
+        .bind(seq)
+        .bind(reverts_edit_id)
+        .bind(outcome)
+        .bind(created_at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO content_edit_receipts (edit_id, reactor, receipt_json) VALUES (?, 'claims', '{}')",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn prune_settled_batch_preserves_latest_unsettled_recent_and_active_revert_chains() {
+        let pool = crate::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let db = Database::new(pool.clone());
+
+        let cutoff = 1_000_000;
+        // Entity A: old settled e1, old revert e2 of e1, fresh e3 -> e1 + e2 both prunable, e3 kept.
+        insert_raw_edit(&db, "a1", "doc-a", 1, None, true, 100).await;
+        insert_raw_edit(&db, "a2", "doc-a", 2, Some("a1"), true, 200).await;
+        insert_raw_edit(&db, "a3", "doc-a", 3, None, true, cutoff + 50).await;
+
+        // Entity B: old settled b1 reverted by fresh b2 -> both kept.
+        insert_raw_edit(&db, "b1", "doc-b", 1, None, true, 100).await;
+        insert_raw_edit(&db, "b2", "doc-b", 2, Some("b1"), true, cutoff + 10).await;
+
+        // Entity C: single old edit c1 -> latest edit must be kept.
+        insert_raw_edit(&db, "c1", "doc-c", 1, None, true, 100).await;
+
+        // Entity D: old unsettled d1 + old settled d2 -> d1 unsettled, d2 latest -> both kept.
+        insert_raw_edit(&db, "d1", "doc-d", 1, None, false, 100).await;
+        insert_raw_edit(&db, "d2", "doc-d", 2, None, true, 200).await;
+
+        let deleted = prune_settled_batch(&db, cutoff, 100).await.unwrap();
+        assert_eq!(deleted, 2);
+
+        let remaining: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM content_edits ORDER BY id ASC")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(remaining, vec!["a3", "b1", "b2", "c1", "d1", "d2"]);
+
+        // Cascaded receipts for a1 and a2 are also removed.
+        let receipts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM content_edit_receipts")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(receipts, 6);
+
+        // Second pass finds nothing else to prune.
+        assert_eq!(prune_settled_batch(&db, cutoff, 100).await.unwrap(), 0);
+    }
 }

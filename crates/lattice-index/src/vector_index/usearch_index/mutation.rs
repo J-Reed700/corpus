@@ -1,5 +1,5 @@
 //! Inserting vectors, growing capacity and rebuilding the index in batches.
-use super::{USearchVectorIndex, VectorMeta, INITIAL_INDEX_CAPACITY};
+use super::{KeyEntry, USearchVectorIndex, INITIAL_INDEX_CAPACITY};
 use lattice_core::application::ports::VectorSearchPort;
 use lattice_core::shared::error::{AppError, Result};
 use std::sync::atomic::Ordering;
@@ -138,7 +138,7 @@ impl USearchVectorIndex {
         let mut state = self.state.write();
 
         // Check for duplicate (atomic with insert — no TOCTOU race)
-        if state.id_to_key.contains_key(&id) {
+        if state.id_to_key.contains_key(id.as_str()) {
             if allow_existing {
                 return Ok(());
             }
@@ -170,34 +170,29 @@ impl USearchVectorIndex {
             AppError::InternalError(format!("Failed to add embedding to USearch: {}", e))
         })?;
 
-        state.id_to_key.insert(id.clone(), key);
-        state.key_to_id.insert(key, id.clone());
+        let id_arc: Arc<str> = Arc::from(id.as_str());
+        state.id_to_key.insert(Arc::clone(&id_arc), key);
 
         if let (Some(_content), Some(chunk_id), Some(doc_id)) = (content, chunk_id, document_id) {
             let doc_id = state.intern_document_id(&doc_id);
-            state.key_to_document.insert(key, Arc::clone(&doc_id));
             state
                 .document_to_keys
                 .entry(Arc::clone(&doc_id))
                 .or_default()
                 .insert(key);
-            state.metadata.insert(
-                id,
-                VectorMeta {
-                    chunk_id,
-                    document_id: doc_id,
-                },
-            );
+            state
+                .entries
+                .insert(key, KeyEntry::with_meta(id_arc, chunk_id, doc_id));
         } else {
             // Legacy bare-vector callers identify the document with the vector
             // id. Keep their scope lookup indexed as well.
             let doc_id = state.intern_document_id(&id);
-            state.key_to_document.insert(key, Arc::clone(&doc_id));
             state
                 .document_to_keys
-                .entry(doc_id)
+                .entry(Arc::clone(&doc_id))
                 .or_default()
                 .insert(key);
+            state.entries.insert(key, KeyEntry::bare(id_arc, doc_id));
         }
 
         Ok(())

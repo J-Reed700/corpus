@@ -317,6 +317,18 @@ impl Container {
             super::modules::CoreModule::new(database.clone(), data_dir.clone(), background).await?,
         );
 
+        // Reclaim RAM/VRAM from idle local LLMs and embedding servers after
+        // inactivity instead of holding gigabytes for the lifetime of the app.
+        // Both reapers are event-driven and incur zero wakeups when nothing is loaded.
+        llm_instances.spawn_idle_reaper(
+            crate::features::llm::instances::DEFAULT_LLM_IDLE_TTL,
+            core.background(),
+        );
+        embedding_runtime.spawn_idle_reaper(
+            crate::features::embedding::runtime::DEFAULT_EMBEDDING_IDLE_TTL,
+            core.background(),
+        );
+
         tracing::debug!("CoreModule initialized");
 
         let git_review = super::modules::review::git_review_service(

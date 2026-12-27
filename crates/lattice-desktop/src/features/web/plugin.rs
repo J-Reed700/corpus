@@ -184,9 +184,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     .jobs()
                     .register_all(vec![container.web_page_snapshots().job_kind()]),
             );
-            // The finders the user configured (keys, SearXNG, contact,
-            // switches) replace the keyless defaults before the first search.
-            tauri::async_runtime::block_on(container.reload_source_finders());
+            // Load configured source finders (which query the OS keyring for
+            // each KeyService) asynchronously post-boot so startup never blocks
+            // window display on sequential keychain IPCs.
+            let bg_container = container.clone();
+            let _ = container.core.background().spawn(async move {
+                bg_container.reload_source_finders().await;
+            });
             // The scheme handler resolves the service from managed state (not the container).
             app.manage(container.web_page_snapshots());
             app.manage(container.chat_images_service());

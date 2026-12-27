@@ -35,6 +35,8 @@ mod persistence;
 mod ports;
 mod search;
 
+pub use persistence::gc_superseded_vector_indexes;
+
 /// Capacity reserved the first time a vector is inserted into an empty index.
 ///
 /// Deliberately modest: `ensure_capacity` doubles from here, so a large corpus
@@ -71,22 +73,61 @@ pub enum SavePolicy {
     Coalesced,
 }
 
-fn serialize_arc_str<S>(value: &Arc<str>, serializer: S) -> std::result::Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    serializer.serialize_str(value)
+/// Compact chunk-id storage inside [`KeyEntry`] so the common `emb_<chunk_id>`
+/// convention allocates zero extra strings per chunk.
+#[derive(Clone, Debug)]
+enum KeyMeta {
+    /// Standard convention: `id == format!("emb_{chunk_id}")`.
+    EmbPrefixed,
+    /// `chunk_id == id`.
+    SameAsId,
+    /// Distinct `chunk_id` that does not match `id` or `emb_<chunk_id>`.
+    Custom(Box<str>),
 }
 
-/// Metadata stored alongside each vector for search result enrichment.
+/// Consolidated per-vector metadata keyed by USearch `u64` key.
 ///
-/// Search identity and scope metadata only. Candidate text is fetched from
-/// SQLite after ranking so corpus text is never retained in the vector index.
-#[derive(Clone, Debug, serde::Serialize)]
-struct VectorMeta {
-    chunk_id: String,
-    #[serde(serialize_with = "serialize_arc_str")]
-    document_id: Arc<str>,
+/// Replaces separate `key_to_id`, `key_to_document`, and `metadata` maps,
+/// sharing a single interned `Arc<str>` for the vector ID with `id_to_key`
+/// and a single interned `Arc<str>` per document across all of its chunks.
+#[derive(Clone, Debug)]
+struct KeyEntry {
+    id: Arc<str>,
+    document_id: Option<Arc<str>>,
+    meta: Option<KeyMeta>,
+}
+
+impl KeyEntry {
+    fn with_meta(id: Arc<str>, chunk_id: String, document_id: Arc<str>) -> Self {
+        let meta = if id.strip_prefix("emb_") == Some(chunk_id.as_str()) {
+            KeyMeta::EmbPrefixed
+        } else if id.as_ref() == chunk_id.as_str() {
+            KeyMeta::SameAsId
+        } else {
+            KeyMeta::Custom(chunk_id.into_boxed_str())
+        };
+        Self {
+            id,
+            document_id: Some(document_id),
+            meta: Some(meta),
+        }
+    }
+
+    fn bare(id: Arc<str>, document_id: Arc<str>) -> Self {
+        Self {
+            id,
+            document_id: Some(document_id),
+            meta: None,
+        }
+    }
+
+    fn meta_chunk_id(&self) -> Option<&str> {
+        match self.meta.as_ref()? {
+            KeyMeta::EmbPrefixed => self.id.strip_prefix("emb_"),
+            KeyMeta::SameAsId => Some(self.id.as_ref()),
+            KeyMeta::Custom(custom) => Some(custom.as_ref()),
+        }
+    }
 }
 
 /// Whether the in-memory index has changes the file on disk does not.
@@ -128,18 +169,13 @@ pub struct DirtyFor {
 /// Consolidated mutable state protected by a single `RwLock`.
 ///
 /// Keeping both key maps and metadata under one lock prevents:
-/// - Desynchronization between id_to_key and key_to_id
-/// - TOCTOU races in add_internal (duplicate check → insert is atomic)
+/// - Desynchronization between `id_to_key` and `entries`
+/// - TOCTOU races in `add_internal` (duplicate check → insert is atomic)
 struct KeyState {
-    /// Forward map: string ID → u64 key
-    id_to_key: HashMap<String, u64>,
-    /// Reverse map: u64 key → string ID
-    key_to_id: HashMap<u64, String>,
-    /// Direct map: u64 key → interned document ID for O(1) scoped HNSW filtering
-    /// without per-query scope-set allocation or chained string-map lookups.
-    key_to_document: HashMap<u64, Arc<str>>,
-    /// Metadata map: string ID → chunk metadata
-    metadata: HashMap<String, VectorMeta>,
+    /// Forward map: interned string ID → u64 key (shares `Arc<str>` with `entries`).
+    id_to_key: HashMap<Arc<str>, u64>,
+    /// Unified reverse + scope + chunk metadata map: u64 key → [`KeyEntry`].
+    entries: HashMap<u64, KeyEntry>,
     /// Reverse scope index so a narrow document filter can visit just its keys.
     document_to_keys: HashMap<Arc<str>, HashSet<u64>>,
 }
@@ -203,6 +239,9 @@ pub struct USearchVectorIndex {
     save_policy: SavePolicy,
     /// Tracks whether a save is owed, and how long the index has been quiet.
     dirty: Mutex<DirtyState>,
+    /// Wakes coalesced persistence workers when a mutation marks the index dirty
+    /// so idle indexes incur zero polling wakeups.
+    dirty_notify: Arc<tokio::sync::Notify>,
 }
 
 /// Where a file is staged before it replaces its final name.
@@ -357,9 +396,7 @@ impl USearchVectorIndex {
             index,
             state: RwLock::new(KeyState {
                 id_to_key: HashMap::new(),
-                key_to_id: HashMap::new(),
-                key_to_document: HashMap::new(),
-                metadata: HashMap::new(),
+                entries: HashMap::new(),
                 document_to_keys: HashMap::new(),
             }),
             next_key: AtomicU64::new(1),
@@ -375,6 +412,7 @@ impl USearchVectorIndex {
             persistence: Mutex::new(()),
             save_policy: SavePolicy::Immediate,
             dirty: Mutex::new(DirtyState::default()),
+            dirty_notify: Arc::new(tokio::sync::Notify::new()),
         })
     }
 
@@ -420,10 +458,16 @@ impl USearchVectorIndex {
         })
     }
 
+    /// Notification handle signaled whenever the index becomes dirty.
+    pub fn dirty_notify(&self) -> Arc<tokio::sync::Notify> {
+        Arc::clone(&self.dirty_notify)
+    }
+
     /// Record that the in-memory index moved ahead of the file, and persist it
     /// now if that is this index's policy.
     fn note_mutation(&self) -> Result<()> {
         self.dirty.lock().mark();
+        self.dirty_notify.notify_one();
         match self.save_policy {
             SavePolicy::Immediate => self.save_to_disk(),
             SavePolicy::Coalesced => Ok(()),

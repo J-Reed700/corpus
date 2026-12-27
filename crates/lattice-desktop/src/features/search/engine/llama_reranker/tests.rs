@@ -299,6 +299,35 @@ async fn serving_from_another_gguf_starts_the_next_server_from_it() {
     assert_eq!(second.launches.lock()[0].gguf, other);
 }
 
+#[tokio::test]
+async fn idle_reaper_unloads_unused_reranker_server_and_skips_in_flight() {
+    let server = rerank_server().await;
+    let (_dir, gguf) = gguf();
+    let starter = FakeStarter::at(&server.uri());
+    let reranker = LlamaReranker::new(&gguf, starter.clone()).expect("loopback client");
+
+    reranker.rerank("which", documents(), 3).await.unwrap();
+    assert_eq!(starter.starts(), 1);
+    assert!(reranker.server.lock().await.is_some());
+
+    // Busy server (in_flight > 0) must not be evicted even with zero TTL.
+    let running = reranker.server.lock().await.as_ref().cloned().unwrap();
+    let in_flight = running.request();
+    assert!(!reranker.reap_if_idle(Duration::ZERO).await);
+    assert!(reranker.server.lock().await.is_some());
+    drop(in_flight);
+    drop(running);
+
+    // Freshly idle server is retained under a 60s TTL, and evicted once past TTL.
+    assert!(!reranker.reap_if_idle(Duration::from_secs(60)).await);
+    assert!(reranker.reap_if_idle(Duration::ZERO).await);
+    assert!(reranker.server.lock().await.is_none());
+
+    // Next rerank transparently restarts the server.
+    reranker.rerank("which", documents(), 3).await.unwrap();
+    assert_eq!(starter.starts(), 2);
+}
+
 /// The query takes at most a quarter of the window and each passage what
 /// the query and the prompt leave, at a token a character.
 #[test]

@@ -13,7 +13,13 @@ use lattice_core::shared::runtime::background::BackgroundTasks;
 use lattice_index::vector_index::{USearchVectorIndex, VectorIndexCompression};
 use lattice_store::embedding::{generation, prepare};
 use parking_lot::RwLock;
-use std::{collections::HashSet, path::PathBuf, sync::Arc};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+pub use lattice_index::vector_index::gc_superseded_vector_indexes;
 
 /// The name every file of one vector space shares: the embedding identity,
 /// plus the compression layout when there is one, because a compression switch
@@ -30,16 +36,29 @@ pub fn generation_name(identity: Option<&str>, compression: &VectorIndexCompress
     }
 }
 
-struct BoundIndex {
-    identity: String,
+struct IndexSlot {
+    identity: Option<String>,
     index: Arc<USearchVectorIndex>,
     persistence: Option<Arc<IndexPersistence>>,
     persistence_task: Option<tokio::task::JoinHandle<()>>,
+    /// True once the on-disk/rebuilt index for `identity` has been installed.
+    ready: bool,
+}
+
+impl Drop for IndexSlot {
+    fn drop(&mut self) {
+        if let Some(persistence) = &self.persistence {
+            persistence.stop();
+        }
+    }
 }
 
 pub struct RuntimeVectorIndex {
-    initial: Arc<USearchVectorIndex>,
-    bound: RwLock<Option<BoundIndex>>,
+    /// Single active index slot. Replacing this on startup promotion or model
+    /// hot-rebind drops the previous `Arc<USearchVectorIndex>` so its HNSW
+    /// graph and key maps are reclaimed instead of leaking for the process
+    /// lifetime.
+    slot: RwLock<IndexSlot>,
     rebind_lock: tokio::sync::Mutex<()>,
     path: PathBuf,
     compression: VectorIndexCompression,
@@ -59,15 +78,47 @@ impl RuntimeVectorIndex {
         database: Database,
         background: Arc<BackgroundTasks>,
     ) -> Self {
-        let bound = identity.map(|identity| BoundIndex {
-            identity,
-            index: Arc::clone(&initial),
-            persistence,
-            persistence_task: None,
-        });
+        let ready = identity.is_some();
         Self {
-            initial,
-            bound: RwLock::new(bound),
+            slot: RwLock::new(IndexSlot {
+                identity,
+                index: initial,
+                persistence,
+                persistence_task: None,
+                ready,
+            }),
+            rebind_lock: tokio::sync::Mutex::new(()),
+            path,
+            compression,
+            database,
+            background,
+        }
+    }
+
+    /// Create a deferred runtime handle backed by a lightweight empty
+    /// placeholder index so application boot returns immediately with lexical
+    /// (BM25) search ready while the persisted HNSW graph loads in a
+    /// background task.
+    ///
+    /// `identity` is populated immediately so callers that inspect the active
+    /// embedding identity during setup (e.g., summary tier registration) see
+    /// the configured vector space without waiting on disk I/O.
+    pub fn new_deferred(
+        placeholder: Arc<USearchVectorIndex>,
+        identity: Option<String>,
+        path: PathBuf,
+        compression: VectorIndexCompression,
+        database: Database,
+        background: Arc<BackgroundTasks>,
+    ) -> Self {
+        Self {
+            slot: RwLock::new(IndexSlot {
+                identity,
+                index: placeholder,
+                persistence: None,
+                persistence_task: None,
+                ready: false,
+            }),
             rebind_lock: tokio::sync::Mutex::new(()),
             path,
             compression,
@@ -77,27 +128,189 @@ impl RuntimeVectorIndex {
     }
 
     pub fn identity(&self) -> Option<String> {
-        self.bound
-            .read()
-            .as_ref()
-            .map(|bound| bound.identity.clone())
+        self.slot.read().identity.clone()
     }
 
-    /// Writes the index and its manifest. `None` until a model is bound.
+    /// Whether the persisted/rebuilt vector index has been loaded and promoted
+    /// into this runtime handle.
+    pub fn is_ready(&self) -> bool {
+        self.slot.read().ready
+    }
+
+    /// Writes the index and its manifest. `None` until a model is bound and ready.
     /// Shutdown flushes through it so coalesced saves are not lost.
     pub fn persistence(&self) -> Option<Arc<IndexPersistence>> {
-        self.bound
-            .read()
-            .as_ref()
-            .and_then(|bound| bound.persistence.clone())
+        self.slot.read().persistence.clone()
     }
 
     pub fn current(&self) -> Arc<USearchVectorIndex> {
-        self.bound
-            .read()
-            .as_ref()
-            .map(|bound| Arc::clone(&bound.index))
-            .unwrap_or_else(|| Arc::clone(&self.initial))
+        Arc::clone(&self.slot.read().index)
+    }
+
+    /// Load, verify, and promote the startup vector generation off the boot
+    /// critical path.
+    ///
+    /// Serialized with [`Self::bind_first`] via `rebind_lock` so an early
+    /// model load or switch never double-loads or gets overwritten by a stale
+    /// startup task. Returns `Ok(None)` if another bind already promoted the
+    /// index or switched models; returns `Ok(Some(vector_count))` on promotion.
+    pub async fn load_startup_generation(
+        &self,
+        identity: String,
+        dimension: usize,
+        index_path: PathBuf,
+    ) -> Result<Option<usize>> {
+        let _rebind = self.rebind_lock.lock().await;
+        {
+            let guard = self.slot.read();
+            if guard.ready || guard.identity.as_deref() != Some(identity.as_str()) {
+                return Ok(None);
+            }
+        }
+
+        let generation = generation_name(Some(&identity), &self.compression);
+        let compression = self.compression.clone();
+        let open_path = index_path.clone();
+        let index = tokio::task::spawn_blocking(move || {
+            let _check = lattice_index::vector_index::ensure_index_layout_match(
+                &open_path,
+                dimension,
+                &compression,
+            )?;
+            let index = USearchVectorIndex::open_or_create_with_compression(
+                dimension,
+                open_path,
+                compression,
+            )
+            .map_err(|e| {
+                AppError::InternalError(format!("Failed to initialize USearch index: {}", e))
+            })?
+            .with_coalesced_saves();
+            Ok::<_, AppError>(Arc::new(index))
+        })
+        .await
+        .map_err(|e| AppError::InternalError(format!("Vector index open task failed: {e}")))??;
+
+        let pool = &self.database;
+        let restore = |cursor: String| {
+            let database = pool.clone();
+            let identity = identity.clone();
+            async move { generation::restore_page(&database, &identity, dimension, &cursor, 128).await }
+        };
+        super::persistence::open_or_rebuild_streaming(
+            &index,
+            pool,
+            &index_path,
+            &identity,
+            &generation,
+            dimension,
+            restore,
+        )
+        .await?;
+
+        let persistence = Arc::new(IndexPersistence::new(
+            Arc::clone(&index),
+            pool.clone(),
+            identity.clone(),
+            generation.clone(),
+            dimension,
+            index_path.clone(),
+        ));
+        let persistence_task = self
+            .background
+            .spawn(Arc::clone(&persistence).run(self.background.token()));
+
+        let previous = {
+            let mut guard = self.slot.write();
+            std::mem::replace(
+                &mut *guard,
+                IndexSlot {
+                    identity: Some(identity.clone()),
+                    index: Arc::clone(&index),
+                    persistence: Some(persistence),
+                    persistence_task,
+                    ready: true,
+                },
+            )
+        };
+        let placeholder_dirty = previous.index.is_dirty();
+        drop(previous);
+
+        // If an indexing write published into the temporary placeholder while
+        // disk open was in flight, re-sync against SQLite once so no committed
+        // vector is dropped during the transition.
+        if placeholder_dirty {
+            let resync = |cursor: String| {
+                let database = pool.clone();
+                let identity = identity.clone();
+                async move {
+                    generation::restore_page(&database, &identity, dimension, &cursor, 128).await
+                }
+            };
+            super::persistence::open_or_rebuild_streaming(
+                &index,
+                pool,
+                &index_path,
+                &identity,
+                &generation,
+                dimension,
+                resync,
+            )
+            .await?;
+        }
+
+        tracing::info!(
+            size = index.count(),
+            path = %index_path.display(),
+            compression = ?self.compression,
+            stored_bytes_per_vector = self.compression.bytes_per_vector(dimension),
+            "USearch vector index promoted (hybrid search ready)"
+        );
+
+        Ok(Some(index.count()))
+    }
+
+    /// Re-sync the currently loaded generation after background embedding
+    /// backfill completes. Returns `Ok(None)` if the active model switched
+    /// while backfill was running.
+    pub async fn refresh_loaded_generation(
+        &self,
+        identity: &str,
+        dimension: usize,
+        index_path: &Path,
+    ) -> Result<Option<usize>> {
+        let _rebind = self.rebind_lock.lock().await;
+        let index = {
+            let guard = self.slot.read();
+            if !guard.ready
+                || guard.identity.as_deref() != Some(identity)
+                || guard.index.dimension() != dimension
+            {
+                return Ok(None);
+            }
+            Arc::clone(&guard.index)
+        };
+
+        let generation = generation_name(Some(identity), &self.compression);
+        let pool = &self.database;
+        let identity_owned = identity.to_string();
+        let restore = |cursor: String| {
+            let database = pool.clone();
+            let identity = identity_owned.clone();
+            async move { generation::restore_page(&database, &identity, dimension, &cursor, 128).await }
+        };
+        super::persistence::open_or_rebuild_streaming(
+            &index,
+            pool,
+            index_path,
+            identity,
+            &generation,
+            dimension,
+            restore,
+        )
+        .await?;
+
+        Ok(Some(index.count()))
     }
 
     /// Called inside the embedding loader's single-flight operation, before it
@@ -109,11 +322,12 @@ impl RuntimeVectorIndex {
         let identity = model.model_identity();
         let dimension = model.dimension();
         {
-            let guard = self.bound.read();
-            if let Some(current) = guard.as_ref() {
-                if current.identity == identity && current.index.dimension() == dimension {
-                    return Ok(());
-                }
+            let guard = self.slot.read();
+            if guard.ready
+                && guard.identity.as_deref() == Some(identity.as_str())
+                && guard.index.dimension() == dimension
+            {
+                return Ok(());
             }
         }
 
@@ -176,31 +390,35 @@ impl RuntimeVectorIndex {
             .spawn(Arc::clone(&persistence).run(self.background.token()));
 
         let previous = {
-            let mut guard = self.bound.write();
-            guard.replace(BoundIndex {
-                identity,
-                index,
-                persistence: Some(persistence),
-                persistence_task,
-            })
+            let mut guard = self.slot.write();
+            std::mem::replace(
+                &mut *guard,
+                IndexSlot {
+                    identity: Some(identity),
+                    index,
+                    persistence: Some(persistence),
+                    persistence_task,
+                    ready: true,
+                },
+            )
         };
 
-        if let Some(previous) = previous {
-            if let Some(old_persistence) = previous.persistence {
-                old_persistence.stop();
-                if let Err(error) = old_persistence.flush_if_dirty().await {
-                    tracing::warn!(
-                        %error,
-                        identity = %previous.identity,
-                        "Failed to flush superseded vector index during hot-rebind"
-                    );
-                }
-                drop(old_persistence);
+        let mut previous = previous;
+        if let Some(old_persistence) = previous.persistence.take() {
+            old_persistence.stop();
+            if let Err(error) = old_persistence.flush_if_dirty().await {
+                tracing::warn!(
+                    %error,
+                    identity = previous.identity.as_deref().unwrap_or("<unconfigured>"),
+                    "Failed to flush superseded vector index during hot-rebind"
+                );
             }
-            if let Some(task) = previous.persistence_task {
-                let _ = task.await;
-            }
+            drop(old_persistence);
         }
+        if let Some(task) = previous.persistence_task.take() {
+            let _ = task.await;
+        }
+        drop(previous);
         Ok(())
     }
 }

@@ -271,3 +271,127 @@ async fn first_bind_opens_the_index_as_startup_would() {
     assert!(path.exists());
     assert!(manifest_path_for(&path).exists());
 }
+
+#[tokio::test]
+async fn hot_rebind_drops_startup_index_without_leaking_arc() {
+    let pool = database().await;
+    let dir = tempfile::tempdir().unwrap();
+    let initial = Arc::new(USearchVectorIndex::new(384, None).unwrap());
+    let weak_initial = Arc::downgrade(&initial);
+    let runtime = Arc::new(RuntimeVectorIndex::new(
+        initial,
+        None,
+        dir.path().join("usearch-unconfigured.usearch"),
+        VectorIndexCompression::None,
+        None,
+        Database::new(pool),
+        Arc::default(),
+    ));
+    assert_eq!(weak_initial.strong_count(), 1);
+
+    runtime.bind_first(&Model("sha256:first", 2)).await.unwrap();
+    assert_eq!(
+        weak_initial.strong_count(),
+        0,
+        "startup index must be dropped on first bind, not retained for process lifetime"
+    );
+
+    let first_weak = Arc::downgrade(&runtime.current());
+    // Held by IndexSlot + its active IndexPersistence worker until hot-rebind.
+    assert_eq!(first_weak.strong_count(), 2);
+    runtime
+        .bind_first(&Model("sha256:second", 4))
+        .await
+        .unwrap();
+    assert_eq!(
+        first_weak.strong_count(),
+        0,
+        "previous bound index must be dropped on hot-rebind"
+    );
+}
+
+#[tokio::test]
+async fn deferred_startup_boots_immediately_and_promotes_on_load() {
+    use lattice_core::shared::hash::sha256_hex;
+    use lattice_core::shared::persistence::embedding_encoding;
+
+    let pool = database().await;
+    let dir = tempfile::tempdir().unwrap();
+    sqlx::query("INSERT INTO text_chunks (id, content, document_id) VALUES ('c1', 'alpha', 'd1')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO embedding_generation_vectors (model_identity, chunk_id, content_hash, embedding, dimension) VALUES ('sha256:boot', 'c1', ?, ?, 2)",
+    )
+    .bind(sha256_hex("alpha"))
+    .bind(embedding_encoding::encode_embedding(&[1.0, 0.0]))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let placeholder = Arc::new(USearchVectorIndex::new(2, None).unwrap());
+    let weak_placeholder = Arc::downgrade(&placeholder);
+    let index_path = dir.path().join("usearch-sha256-boot.usearch");
+    let runtime = Arc::new(RuntimeVectorIndex::new_deferred(
+        placeholder,
+        Some("sha256:boot".into()),
+        index_path.clone(),
+        VectorIndexCompression::None,
+        Database::new(pool),
+        Arc::default(),
+    ));
+
+    // Before background load: identity is visible immediately, index is empty and not yet ready.
+    assert_eq!(runtime.identity().as_deref(), Some("sha256:boot"));
+    assert!(!runtime.is_ready());
+    assert_eq!(runtime.count(), 0);
+
+    let loaded = runtime
+        .load_startup_generation("sha256:boot".into(), 2, index_path)
+        .await
+        .unwrap();
+    assert_eq!(loaded, Some(1));
+    assert!(runtime.is_ready());
+    assert_eq!(runtime.count(), 1);
+    assert_eq!(
+        weak_placeholder.strong_count(),
+        0,
+        "deferred placeholder must be dropped once promoted"
+    );
+}
+
+#[test]
+fn gc_superseded_vector_indexes_removes_old_generations_and_preserves_active() {
+    let dir = tempfile::tempdir().unwrap();
+    let keep = [
+        "usearch-active.usearch",
+        "usearch-active.keymap.json",
+        "usearch-active.usearch.manifest.json",
+        "unrelated.db",
+    ];
+    let stale = [
+        "usearch-old.usearch",
+        "usearch-old.keymap.json",
+        "usearch-old.usearch.manifest.json",
+        "usearch-old.usearch.dim",
+        "usearch-old.usearch.vectors",
+    ];
+    for name in keep.iter().chain(stale.iter()) {
+        std::fs::write(dir.path().join(name), b"data").unwrap();
+    }
+
+    let removed = gc_superseded_vector_indexes(
+        dir.path(),
+        "usearch-",
+        "usearch-active",
+        std::time::Duration::ZERO,
+    );
+    assert_eq!(removed, stale.len());
+    for name in keep {
+        assert!(dir.path().join(name).exists(), "should preserve {name}");
+    }
+    for name in stale {
+        assert!(!dir.path().join(name).exists(), "should remove {name}");
+    }
+}

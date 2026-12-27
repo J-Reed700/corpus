@@ -10,8 +10,6 @@ use lattice_core::shared::persistence::Database;
 use crate::features::search::engine::bm25::BM25Search;
 use crate::features::search::engine::llama_reranker::{LlamaReranker, RerankServerStarter};
 use crate::features::search::engine::text_search::SqliteTextSearch;
-use crate::features::search::engine::vector_search::persistence::open_or_rebuild_streaming;
-use crate::features::search::engine::vector_search::IndexPersistence;
 use crate::features::search::enrichment_service::SearchEnrichmentService;
 use crate::features::search::trait_def::SearchEnrichmentServiceTrait;
 use crate::features::search::use_cases::{HybridSearchUseCase, SemanticSearchUseCase};
@@ -112,119 +110,152 @@ pub async fn build_with_compression(
         .or_else(|| crate::infrastructure::vector_index::read_dimension(&usearch_index_path))
         .unwrap_or(DEFAULT_EMBEDDING_DIM);
 
-    // Compare the persisted vector layout against the requested one. If the
-    // dimension or the compression configuration differs, wipe the index
-    // (USearch can't reshape at runtime) so the new configuration can start
-    // from an empty index. The wipe is logged inside the helper. Loading the
-    // index reads it from disk, so both steps run off the runtime thread.
-    let open_path = usearch_index_path.clone();
-    let open_compression = compression.clone();
-    let usearch_index = tokio::task::spawn_blocking(move || {
-        let _check = crate::infrastructure::vector_index::ensure_index_layout_match(
-            &open_path,
-            dimension,
-            &open_compression,
-        )?;
-        // USearch: single index that implements both VectorSearchPort and SearchServiceTrait.
-        USearchVectorIndex::open_or_create_with_compression(dimension, open_path, open_compression)
+    // Boot immediately with a lightweight empty in-memory placeholder behind
+    // `RuntimeVectorIndex` so lexical/BM25 search and the UI window become
+    // ready without waiting on HNSW disk I/O, manifest verification, or
+    // embedding backfill. The supervised background task below promotes the
+    // handle to full hybrid search as soon as the persisted graph is verified.
+    let placeholder = Arc::new(
+        USearchVectorIndex::with_compression(dimension, None, compression.clone())
             .map_err(|e| {
-                AppError::InternalError(format!("Failed to initialize USearch index: {}", e))
-            })
-    })
-    .await
-    .map_err(|e| AppError::InternalError(format!("Vector index open task failed: {e}")))??;
-    // Indexing publishes into this index a document at a time; saving the
-    // whole corpus after each one is what made indexing a folder quadratic.
-    let usearch_index = Arc::new(usearch_index.with_coalesced_saves());
-
-    // SQLite stays authoritative; the manifest establishes agreement with it
-    // without reading every vector back. A rebuild still recovers from a crash
-    // between an SQLite commit and a save.
-    let mut coverage: Option<(usize, usize)> = None;
-    let mut index_persistence: Option<Arc<IndexPersistence>> = None;
-    if let Some(identity) = &identity {
-        let restore = |cursor: String| {
-            let database = database.clone();
-            let identity = identity.clone();
-            async move {
-                crate::infrastructure::persistence::repositories::embedding::generation::restore_page(
-                    &database, &identity, dimension, &cursor, 128,
-                )
-                .await
-            }
-        };
-        open_or_rebuild_streaming(
-            &usearch_index,
-            &database,
-            &usearch_index_path,
-            identity,
-            &generation,
-            dimension,
-            restore,
-        )
-        .await?;
-
-        let total: i64 =
-            crate::infrastructure::persistence::repositories::embedding::generation::count_chunks_with_content(
-                &database,
-            )
-            .await?;
-        if usearch_index.count() < total as usize {
-            // `identity` is only set for a local model with a recorded
-            // artifact identity, so the loader is always present here.
-            if let Some(open_model) = backfill_model {
-                let model = open_model().await?;
-                lattice_store::embedding::prepare::prepare(&database, model.as_ref()).await?;
-                // The backfill moved SQLite, so this pass always rebuilds.
-                open_or_rebuild_streaming(
-                    &usearch_index,
-                    &database,
-                    &usearch_index_path,
-                    identity,
-                    &generation,
-                    dimension,
-                    restore,
-                )
-                .await?;
-            }
-        }
-        coverage = Some((usearch_index.count(), usize::try_from(total).unwrap_or(0)));
-
-        let persistence = Arc::new(IndexPersistence::new(
-            Arc::clone(&usearch_index),
-            database.clone(),
-            identity.clone(),
-            generation.clone(),
-            dimension,
-            usearch_index_path.clone(),
-        ));
-        background.spawn(Arc::clone(&persistence).run(background.token()));
-        index_persistence = Some(persistence);
-    }
-
-    if let Some(marker) = reembed_marker.as_deref().filter(|m| m.exists()) {
-        settle_reembed_marker(marker, coverage);
-    }
-
-    tracing::info!(
-        size = usearch_index.count(),
-        path = %usearch_index_path.display(),
-        compression = ?compression,
-        stored_bytes_per_vector = compression.bytes_per_vector(dimension),
-        "USearch vector index ready"
+                AppError::InternalError(format!("Failed to initialize USearch placeholder: {}", e))
+            })?
+            .with_coalesced_saves(),
     );
 
     let runtime_index = Arc::new(
-        super::engine::vector_search::runtime_index::RuntimeVectorIndex::new(
-            usearch_index,
-            identity,
-            usearch_index_path,
+        super::engine::vector_search::runtime_index::RuntimeVectorIndex::new_deferred(
+            placeholder,
+            identity.clone(),
+            usearch_index_path.clone(),
             compression,
-            index_persistence,
             database.clone(),
-            background,
+            Arc::clone(&background),
         ),
     );
+
+    if let Some(startup_identity) = identity {
+        let bg_runtime = Arc::clone(&runtime_index);
+        let bg_db = database.clone();
+        let bg_path = usearch_index_path.clone();
+        let bg_marker = reembed_marker.clone();
+        let bg_cancel = background.token();
+        let bg_generation = generation.clone();
+        background.spawn(async move {
+            if bg_cancel.is_cancelled() {
+                return;
+            }
+            let loaded_count = match bg_runtime
+                .load_startup_generation(startup_identity.clone(), dimension, bg_path.clone())
+                .await
+            {
+                Ok(Some(count)) => count,
+                Ok(None) => return,
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        path = %bg_path.display(),
+                        "Background vector index startup failed; lexical/BM25 search remains available"
+                    );
+                    return;
+                }
+            };
+
+            // Reclaim superseded generation artifacts once the active
+            // generation has been loaded and verified on disk.
+            if let Some(data_dir) = bg_path.parent() {
+                let active_stem = format!("usearch-{bg_generation}");
+                let data_dir = data_dir.to_path_buf();
+                let _ = tokio::task::spawn_blocking(move || {
+                    super::engine::vector_search::runtime_index::gc_superseded_vector_indexes(
+                        &data_dir,
+                        "usearch-",
+                        &active_stem,
+                        std::time::Duration::from_secs(24 * 60 * 60),
+                    )
+                })
+                .await;
+            }
+
+            if bg_cancel.is_cancelled() {
+                return;
+            }
+
+            let mut final_count = loaded_count;
+            let total: i64 = match crate::infrastructure::persistence::repositories::embedding::generation::count_chunks_with_content(&bg_db).await {
+                Ok(total) => total,
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "Could not count chunks for post-boot vector backfill check"
+                    );
+                    return;
+                }
+            };
+            let total_usize = usize::try_from(total).unwrap_or(0);
+
+            if loaded_count < total_usize {
+                if let Some(open_model) = backfill_model {
+                    tracing::info!(
+                        present = loaded_count,
+                        total = total_usize,
+                        "Starting post-boot embedding backfill for missing chunks"
+                    );
+                    match open_model().await {
+                        Ok(model) => {
+                            if bg_cancel.is_cancelled() {
+                                return;
+                            }
+                            match lattice_store::embedding::prepare::prepare(&bg_db, model.as_ref())
+                                .await
+                            {
+                                Ok(_) => {
+                                    if bg_cancel.is_cancelled() {
+                                        return;
+                                    }
+                                    match bg_runtime
+                                        .refresh_loaded_generation(
+                                            &startup_identity,
+                                            dimension,
+                                            &bg_path,
+                                        )
+                                        .await
+                                    {
+                                        Ok(Some(updated)) => final_count = updated,
+                                        Ok(None) => return,
+                                        Err(error) => {
+                                            tracing::warn!(
+                                                %error,
+                                                "Failed to refresh vector index after post-boot backfill"
+                                            );
+                                        }
+                                    }
+                                }
+                                Err(error) => {
+                                    tracing::warn!(
+                                        %error,
+                                        "Post-boot embedding backfill failed; existing vector and BM25 search remain available"
+                                    );
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                %error,
+                                "Could not start embedding model for post-boot backfill; startup unaffected"
+                            );
+                        }
+                    }
+                }
+            }
+
+            if let Some(marker) = bg_marker.as_deref().filter(|m| m.exists()) {
+                settle_reembed_marker(marker, Some((final_count, total_usize)));
+            }
+        });
+    } else if let Some(marker) = reembed_marker.as_deref().filter(|m| m.exists()) {
+        settle_reembed_marker(marker, None);
+    }
     let vector_search = runtime_index.clone() as Arc<dyn VectorSearchPort>;
     let search_service = runtime_index.clone() as Arc<dyn SearchServiceTrait>;
 
@@ -239,6 +270,10 @@ pub async fn build_with_compression(
         crate::features::search::reranker_setup::reranker_gguf_path(&models_path),
         rerank_starter,
     )?);
+    reranker.spawn_idle_reaper(
+        crate::features::search::engine::llama_reranker::DEFAULT_RERANKER_IDLE_TTL,
+        &background,
+    );
 
     let dynamic_embedding = embedding;
     let chunk_repository = Arc::new(

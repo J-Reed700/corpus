@@ -12,11 +12,12 @@ mod launch;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::runtime::background::BackgroundTasks;
 
 use super::reranker::{RerankResult, Reranker};
 use crate::infrastructure::llama_server::RunningLlamaServer;
@@ -24,6 +25,10 @@ use client::Failure;
 use lattice_core::shared::error::WithCauses;
 
 pub use launch::{RerankLaunch, RerankServerStarter, RERANK_SLOTS, RERANK_WINDOW_TOKENS};
+
+/// Default idle window after which an unused reranker `llama-server` (~0.5–1.5 GB)
+/// is unloaded so idle sessions do not retain it in RAM/VRAM.
+pub const DEFAULT_RERANKER_IDLE_TTL: Duration = Duration::from_secs(5 * 60);
 
 /// How long after a server fails to start search waits before trying again.
 const START_RETRY_DELAY: Duration = Duration::from_secs(5 * 60);
@@ -49,6 +54,9 @@ pub struct LlamaReranker {
     /// The server answering now. Held across a start, so concurrent searches
     /// start one server between them.
     server: tokio::sync::Mutex<Option<Arc<RunningLlamaServer>>>,
+    /// Wakes the idle reaper when a server starts so idle periods without a
+    /// running server incur zero timer wakeups.
+    started_notify: Arc<tokio::sync::Notify>,
     /// No request is tried before this: a start failed, or one ran out of
     /// time.
     resting_until: parking_lot::Mutex<Option<Instant>>,
@@ -82,6 +90,7 @@ impl LlamaReranker {
             }),
             http,
             server: tokio::sync::Mutex::new(None),
+            started_notify: Arc::new(tokio::sync::Notify::new()),
             resting_until: parking_lot::Mutex::new(None),
             request_timeout: REQUEST_TIMEOUT,
             told_missing: AtomicBool::new(false),
@@ -113,6 +122,87 @@ impl LlamaReranker {
         *self.server.lock().await = None;
     }
 
+    /// Evict the cached reranker server if no request is in flight and it has
+    /// been idle for at least `idle_ttl`. Returns `true` when an idle server
+    /// was unloaded.
+    pub async fn reap_if_idle(&self, idle_ttl: Duration) -> bool {
+        let evicted = {
+            let mut guard = self.server.lock().await;
+            let should_evict = guard
+                .as_ref()
+                .is_some_and(|server| server.in_flight() == 0 && server.idle_for() >= idle_ttl);
+            if should_evict {
+                guard.take()
+            } else {
+                None
+            }
+        };
+        if let Some(dropped) = evicted {
+            drop(dropped);
+            tracing::info!(
+                idle_secs = idle_ttl.as_secs(),
+                "reranking.server.evicted_idle"
+            );
+            return true;
+        }
+        false
+    }
+
+    /// Spawn an event-driven background reaper that stops the reranker server
+    /// after `idle_ttl` of inactivity. Incurs zero timer wakeups while no
+    /// reranker server is running.
+    pub fn spawn_idle_reaper(self: &Arc<Self>, idle_ttl: Duration, background: &BackgroundTasks) {
+        let weak: Weak<Self> = Arc::downgrade(self);
+        let notify = Arc::clone(&self.started_notify);
+        let cancel = background.token();
+        let _ = background.spawn(async move {
+            loop {
+                let notified = notify.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+
+                let Some(reranker) = weak.upgrade() else {
+                    break;
+                };
+                let next_wait = {
+                    let guard = reranker.server.lock().await;
+                    guard.as_ref().map(|server| {
+                        if server.in_flight() > 0 {
+                            idle_ttl
+                        } else {
+                            idle_ttl.saturating_sub(server.idle_for())
+                        }
+                    })
+                };
+                drop(reranker);
+
+                match next_wait {
+                    None => {
+                        tokio::select! {
+                            biased;
+                            _ = cancel.cancelled() => break,
+                            _ = notified => {}
+                        }
+                    }
+                    Some(delay) => {
+                        let sleep_for = delay.max(Duration::from_secs(1));
+                        tokio::select! {
+                            biased;
+                            _ = cancel.cancelled() => break,
+                            _ = notified => {}
+                            _ = tokio::time::sleep(sleep_for) => {
+                                let Some(reranker) = weak.upgrade() else {
+                                    break;
+                                };
+                                let _ = reranker.reap_if_idle(idle_ttl).await;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     /// The GGUF it serves.
     pub fn gguf(&self) -> PathBuf {
         self.serving.read().gguf.clone()
@@ -139,6 +229,7 @@ impl LlamaReranker {
                     "reranking.server.started"
                 );
                 *current = Some(Arc::clone(&server));
+                self.started_notify.notify_one();
                 Ok(server)
             }
             Err(error) => {

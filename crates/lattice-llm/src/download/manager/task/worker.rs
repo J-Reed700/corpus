@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{mpsc, watch, RwLock};
+use tokio::sync::{mpsc, watch, Notify, RwLock};
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
@@ -30,6 +30,7 @@ pub(super) struct TransferWorker {
     pub(super) event_tx: mpsc::Sender<DownloadEvent>,
     pub(super) shutdown: CancellationToken,
     pub(super) active_downloads: Arc<RwLock<HashMap<String, ActiveDownload>>>,
+    pub(super) queue_notify: Arc<Notify>,
     pub(super) auth_tokens: Arc<RwLock<HashMap<String, String>>>,
     pub(super) file_cleanup: Arc<FileCleanupService>,
     pub(super) id: String,
@@ -378,5 +379,6 @@ impl TransferWorker {
     async fn release(&self) {
         self.active_downloads.write().await.remove(&self.id);
         self.auth_tokens.write().await.remove(&self.id);
+        self.queue_notify.notify_one();
     }
 }

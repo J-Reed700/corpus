@@ -20,8 +20,8 @@ use lattice_core::shared::error::Result;
 use lattice_core::shared::persistence::Database;
 use lattice_index::vector_index::USearchVectorIndex;
 
-/// How often the flusher looks at the index.
-const FLUSH_TICK: Duration = Duration::from_secs(5);
+/// Backoff after a failed background flush so an I/O error never busy-spins.
+const FLUSH_ERROR_BACKOFF: Duration = Duration::from_secs(5);
 /// Quiet time after the last mutation that counts as "the run has finished".
 const QUIET_PERIOD: Duration = Duration::from_secs(30);
 /// A bulk import of tens of thousands of files never goes quiet for half an
@@ -88,12 +88,26 @@ where
     let stamp = read_source_stamp(db, identity, dimension).await?;
     let config = index.index_config();
 
-    let mut mismatch = match read_manifest_async(index_path).await {
+    let manifest = read_manifest_async(index_path).await;
+    let membership_verified = manifest.as_ref().is_some_and(|m| m.membership_verified);
+    let mut mismatch = match manifest {
         Some(manifest) => manifest.mismatch(generation, &config, index.count(), &stamp),
         None => Some(ManifestMismatch::Missing),
     };
 
     if mismatch.is_none() {
+        if membership_verified {
+            let vectors = index.count();
+            tracing::info!(
+                vectors,
+                took_ms = started.elapsed().as_millis(),
+                "Vector index reused via verified manifest (skipped full-corpus key scan)"
+            );
+            return Ok(StartupPath::Reused {
+                vectors,
+                hydrated: vectors,
+            });
+        }
         let hydrated = hydrate_content(index, db, identity, dimension).await?;
         if hydrated == index.count() {
             let path = StartupPath::Reused {
@@ -130,9 +144,12 @@ where
     // The stamp was read before the rebuild started, so anything written to
     // SQLite while it ran leaves the manifest looking stale — a wasted rebuild
     // next launch, never a wrong index.
+    let verified = read_source_stamp(db, identity, dimension).await? == stamp
+        && stamp.row_count == added as u64;
     write_manifest_async(
         index_path,
-        IndexManifest::new(generation.to_string(), config, added, stamp),
+        IndexManifest::new(generation.to_string(), config, added, stamp)
+            .with_membership_verified(verified),
     )
     .await?;
 
@@ -166,11 +183,25 @@ where
     let started = Instant::now();
     let stamp = read_source_stamp(db, identity, dimension).await?;
     let config = index.index_config();
-    let mut mismatch = match read_manifest_async(index_path).await {
+    let manifest = read_manifest_async(index_path).await;
+    let membership_verified = manifest.as_ref().is_some_and(|m| m.membership_verified);
+    let mut mismatch = match manifest {
         Some(manifest) => manifest.mismatch(generation, &config, index.count(), &stamp),
         None => Some(ManifestMismatch::Missing),
     };
     if mismatch.is_none() {
+        if membership_verified {
+            let vectors = index.count();
+            tracing::info!(
+                vectors,
+                took_ms = started.elapsed().as_millis(),
+                "Vector index reused via verified manifest (skipped full-corpus key scan)"
+            );
+            return Ok(StartupPath::Reused {
+                vectors,
+                hydrated: vectors,
+            });
+        }
         let hydrated = hydrate_content(index, db, identity, dimension).await?;
         if hydrated == index.count() {
             return Ok(StartupPath::Reused {
@@ -225,7 +256,8 @@ where
         })??;
     write_manifest_async(
         index_path,
-        IndexManifest::new(generation.to_string(), config, added, stamp),
+        IndexManifest::new(generation.to_string(), config, added, stamp)
+            .with_membership_verified(stamp.row_count == added as u64),
     )
     .await?;
     tracing::info!(vectors = added, reason = %reason, took_ms = started.elapsed().as_millis(), "Vector index rebuilt from SQLite in bounded batches");
@@ -336,13 +368,28 @@ impl IndexPersistence {
                 AppError::InternalError(format!("Vector index save task failed: {e}"))
             })??;
 
+        let membership_verified = if stamp.row_count == vectors as u64 {
+            if vectors == 0 {
+                true
+            } else {
+                let matched =
+                    hydrate_content(&self.index, &self.db, &self.identity, self.dimension).await?;
+                matched == vectors
+                    && read_source_stamp(&self.db, &self.identity, self.dimension).await? == stamp
+            }
+        } else {
+            false
+        };
+
         write_manifest_async(
             &self.index_path,
-            IndexManifest::new(self.generation.clone(), config, vectors, stamp),
+            IndexManifest::new(self.generation.clone(), config, vectors, stamp)
+                .with_membership_verified(membership_verified),
         )
         .await?;
         tracing::info!(
             vectors,
+            membership_verified,
             took_ms = started.elapsed().as_millis(),
             "Vector index written to disk"
         );
@@ -365,29 +412,62 @@ impl IndexPersistence {
 
     /// Watch the index for the lifetime of the process.
     ///
-    /// There is no hook into "the folder finished indexing" on purpose: single
-    /// files, folders, the batch import queue, re-indexing and deletion all
-    /// end in different places, and a quiet period recognises every one of
-    /// them without a flush call in five other features.
+    /// Event-driven via the index's `dirty_notify`: incurs zero timer wakeups
+    /// while clean, and sleeps until the exact debounce (`QUIET_PERIOD`) or
+    /// checkpoint (`CHECKPOINT_INTERVAL`) deadline while dirty.
     ///
-    /// Shutdown (`cancel`) stops ticks, waits for any active save, then
+    /// Shutdown (`cancel`) stops waiting, waits for any active save, then
     /// performs the final flush before closing SQLite. Never cancel an active
     /// blocking save.
     pub async fn run(self: Arc<Self>, cancel: tokio_util::sync::CancellationToken) {
+        let dirty_notify = self.index.dirty_notify();
         loop {
-            tokio::select! {
-                biased;
-                _ = cancel.cancelled() => break,
-                _ = self.stop.cancelled() => break,
-                _ = tokio::time::sleep(FLUSH_TICK) => {}
-            }
             // A scope that is never closed, as in standalone containers, must
             // not leave this worker as the only owner keeping an index alive.
             if Arc::strong_count(&self) == 1 {
                 break;
             }
+            let notified = dirty_notify.notified();
+            tokio::pin!(notified);
+            // Arm before reading `dirty_for` so a concurrent mutation cannot
+            // land between the check and the sleep.
+            notified.as_mut().enable();
+
+            let Some(dirty) = self.index.dirty_for() else {
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => break,
+                    _ = self.stop.cancelled() => break,
+                    _ = notified => continue,
+                }
+            };
+
+            let quiet_remaining = QUIET_PERIOD.saturating_sub(dirty.since_last_mutation);
+            let checkpoint_remaining =
+                CHECKPOINT_INTERVAL.saturating_sub(dirty.since_first_mutation);
+            let wait = quiet_remaining.min(checkpoint_remaining);
+
+            if !wait.is_zero() {
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => break,
+                    _ = self.stop.cancelled() => break,
+                    _ = notified => continue,
+                    _ = tokio::time::sleep(wait) => {}
+                }
+            }
+
+            if Arc::strong_count(&self) == 1 {
+                break;
+            }
             if let Err(e) = self.flush_if_due().await {
                 tracing::warn!(error = %e, "Could not persist the vector index");
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => break,
+                    _ = self.stop.cancelled() => break,
+                    _ = tokio::time::sleep(FLUSH_ERROR_BACKOFF) => {}
+                }
             }
         }
     }

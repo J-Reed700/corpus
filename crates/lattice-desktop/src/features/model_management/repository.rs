@@ -5,6 +5,24 @@ use lattice_core::shared::error::AppError;
 use lattice_core::shared::persistence::Database;
 
 pub async fn initialize_cache_schema(db: &Database) -> Result<(), AppError> {
+    // Fast read-only check so steady-state startups skip opening a write
+    // transaction for idempotent DDL when the cache table and index already exist.
+    {
+        let mut read = db.begin_read().await?;
+        let existing: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master \
+             WHERE (type = 'table' AND name = 'model_catalog_cache') \
+                OR (type = 'index' AND name = 'idx_model_catalog_cache_expires')",
+        )
+        .fetch_one(&mut *read)
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to check cache schema: {}", e)))?;
+        read.commit().await?;
+        if existing >= 2 {
+            return Ok(());
+        }
+    }
+
     let mut tx = db.begin_write().await?;
     sqlx::query(
         r#"
@@ -91,6 +109,37 @@ pub async fn delete_expired(db: &Database, now: i64) -> Result<u64, AppError> {
     .execute(&mut *tx)
     .await
     .map_err(|e| AppError::Database(format!("Failed to clear expired cache: {}", e)))?;
+    tx.commit().await?;
+    Ok(result.rows_affected())
+}
+
+/// Delete one bounded batch of expired entries OR entries written under a
+/// superseded cache-key version prefix (e.g. `v1:`..`v5:`).
+pub async fn delete_expired_or_superseded_batch(
+    db: &Database,
+    now: i64,
+    active_version_prefix: &str,
+    batch_size: i64,
+) -> Result<u64, AppError> {
+    if batch_size <= 0 {
+        return Ok(0);
+    }
+    let pattern = format!("{active_version_prefix}:%");
+    let mut tx = db.begin_write().await?;
+    let result = sqlx::query(
+        "DELETE FROM model_catalog_cache \
+         WHERE rowid IN (\
+             SELECT rowid FROM model_catalog_cache \
+             WHERE expires_at <= ? OR query NOT LIKE ? \
+             LIMIT ?\
+         )",
+    )
+    .bind(now)
+    .bind(pattern)
+    .bind(batch_size)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| AppError::Database(format!("Failed to prune model catalog cache: {}", e)))?;
     tx.commit().await?;
     Ok(result.rows_affected())
 }

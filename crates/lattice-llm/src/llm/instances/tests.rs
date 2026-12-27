@@ -1558,3 +1558,49 @@ fn loaded_llm_gpu_bytes_respects_dedicated_gpu_and_slot_buffers() {
         resident_bytes_of(&path, 8_192, ServerBuffers::chat(false).for_dedicated_gpu())
     );
 }
+
+#[tokio::test]
+async fn idle_reaper_evicts_unpinned_models_and_preserves_pinned_holders() {
+    let dir = tempfile::tempdir().unwrap();
+    let local_idle = local_model(&dir, "idle-chat", 1);
+    let local_busy = local_model(&dir, "busy-chat", 1);
+    let instances = LlmInstances::new();
+    let unloaded_idle = Arc::new(AtomicBool::new(false));
+    let unloaded_busy = Arc::new(AtomicBool::new(false));
+
+    let acquired_idle = acquire_local(
+        &instances,
+        &FakeBudget::always(fits()),
+        &local_idle,
+        None,
+        &unloaded_idle,
+    )
+    .await
+    .unwrap();
+    drop(acquired_idle);
+
+    let acquired_busy = acquire_local(
+        &instances,
+        &FakeBudget::always(fits()),
+        &local_busy,
+        Some(Holder {
+            role: ModelRole::Chat,
+            work: "active-turn".into(),
+        }),
+        &unloaded_busy,
+    )
+    .await
+    .unwrap();
+    let _pinned = acquired_busy.into_port();
+
+    // Fresh idle model stays under a long TTL.
+    assert_eq!(instances.reap_idle(Duration::from_secs(600)).await, 0);
+    assert!(!unloaded_idle.load(Ordering::SeqCst));
+
+    // With zero TTL, the unpinned model is evicted while the pinned model stays alive.
+    assert_eq!(instances.reap_idle(Duration::ZERO).await, 1);
+    assert!(unloaded_idle.load(Ordering::SeqCst));
+    assert!(!unloaded_busy.load(Ordering::SeqCst));
+    assert_eq!(instances.snapshot().len(), 1);
+    assert_eq!(instances.snapshot()[0].name, "busy-chat");
+}

@@ -134,6 +134,15 @@ enum Entry {
     },
 }
 
+/// In-memory estimate of the cache directory's entry count and total bytes so
+/// steady-state writes within budget avoid a full `read_dir` + `stat` scan on
+/// every single page fetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CacheUsage {
+    entries: usize,
+    bytes: u64,
+}
+
 /// What the cache reads the time from. Production passes `Utc::now`; the tests
 /// hand over a fixed instant, so expiry is exercised without sleeping.
 type Clock = Box<dyn Fn() -> DateTime<Utc> + Send + Sync>;
@@ -143,6 +152,10 @@ pub(crate) struct PageCache {
     now: Clock,
     /// How long an archive lookup is trusted (`SourcingPolicy`).
     archive_lookup_ttl: Duration,
+    /// Lazily initialized on first write/sweep; refreshed on every prune.
+    usage: parking_lot::Mutex<Option<CacheUsage>>,
+    #[cfg(test)]
+    sweep_count: std::sync::atomic::AtomicUsize,
 }
 
 impl PageCache {
@@ -158,6 +171,9 @@ impl PageCache {
             dir,
             now: Box::new(now),
             archive_lookup_ttl: SourcingPolicy::default().archive_lookup_ttl,
+            usage: parking_lot::Mutex::new(None),
+            #[cfg(test)]
+            sweep_count: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -179,7 +195,7 @@ impl PageCache {
             }
         };
         if now.signed_duration_since(stamp).num_seconds() > ttl {
-            remove_quietly(&path).await;
+            self.remove_tracked(&path).await;
             return None;
         }
 
@@ -224,7 +240,7 @@ impl PageCache {
             return None;
         };
         if !cache_policy::is_fresh(looked_at, (self.now)(), self.archive_lookup_ttl) {
-            remove_quietly(&path).await;
+            self.remove_tracked(&path).await;
             return None;
         }
         Some(found.map_or(CachedLookup::NothingArchived, CachedLookup::Found))
@@ -308,34 +324,79 @@ impl PageCache {
             warn!(%error, "Could not create the page cache directory; not caching");
             return;
         }
+        let previous_len = tokio::fs::metadata(&path).await.ok().map(|meta| meta.len());
         if let Err(error) = tokio::fs::write(&path, &encoded).await {
             warn!(url, %error, "Could not write a page cache entry");
             return;
         }
-        self.prune(&path).await;
+        let new_len = encoded.len() as u64;
+        let needs_prune = {
+            let mut guard = self.usage.lock();
+            match guard.as_mut() {
+                None => true,
+                Some(usage) => {
+                    match previous_len {
+                        Some(old_len) => {
+                            usage.bytes =
+                                usage.bytes.saturating_sub(old_len).saturating_add(new_len);
+                        }
+                        None => {
+                            usage.entries = usage.entries.saturating_add(1);
+                            usage.bytes = usage.bytes.saturating_add(new_len);
+                        }
+                    }
+                    usage.entries > BOUNDS.entries || usage.bytes > BOUNDS.bytes
+                }
+            }
+        };
+        if needs_prune {
+            self.prune(&path).await;
+        }
     }
 
-    /// Brings the directory back under [`MAX_ENTRIES`] by deleting the oldest
-    /// entries, sparing `just_written` (timestamps are too coarse when a wave of
-    /// fetches lands together). One blocking sweep that never fails a fetch.
+    async fn remove_tracked(&self, path: &Path) {
+        let removed_len = tokio::fs::metadata(path).await.ok().map(|meta| meta.len());
+        if remove_quietly(path).await {
+            let mut guard = self.usage.lock();
+            if let Some(usage) = guard.as_mut() {
+                usage.entries = usage.entries.saturating_sub(1);
+                if let Some(len) = removed_len {
+                    usage.bytes = usage.bytes.saturating_sub(len);
+                }
+            }
+        }
+    }
+
+    /// Brings the directory back under [`MAX_ENTRIES`] and [`MAX_BYTES`] by
+    /// deleting the oldest entries, sparing `just_written` (timestamps are too
+    /// coarse when a wave of fetches lands together), and refreshes the
+    /// in-memory usage tracker. One blocking sweep that never fails a fetch.
     async fn prune(&self, just_written: &Path) {
+        #[cfg(test)]
+        self.sweep_count
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = self.dir.clone();
         let just_written = just_written.to_path_buf();
-        let swept = tokio::task::spawn_blocking(move || sweep(&dir, &just_written, BOUNDS)).await;
-        if let Err(error) = swept {
-            debug!(%error, "The page cache prune did not run");
+        match tokio::task::spawn_blocking(move || sweep(&dir, &just_written, BOUNDS)).await {
+            Ok(Some(usage)) => {
+                *self.usage.lock() = Some(usage);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                debug!(%error, "The page cache prune did not run");
+            }
         }
     }
 }
 
 /// Delete the oldest entries in `dir` until it holds at most `bounds.entries`
-/// entries and `bounds.bytes` bytes.
-fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) {
+/// entries and `bounds.bytes` bytes, returning the post-sweep directory usage.
+fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) -> Option<CacheUsage> {
     let listing = match std::fs::read_dir(dir) {
         Ok(listing) => listing,
         Err(error) => {
             debug!(%error, "Could not list the page cache; skipping the prune");
-            return;
+            return None;
         }
     };
 
@@ -359,7 +420,10 @@ fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) {
         ages.push((modified, size, path));
     }
     if count <= bounds.entries && bytes <= bounds.bytes {
-        return;
+        return Some(CacheUsage {
+            entries: count,
+            bytes,
+        });
     }
     ages.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.2.cmp(&right.2)));
     for (_, size, path) in ages {
@@ -373,12 +437,20 @@ fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) {
         count -= 1;
         bytes = bytes.saturating_sub(size);
     }
+    Some(CacheUsage {
+        entries: count,
+        bytes,
+    })
 }
 
-async fn remove_quietly(path: &Path) {
-    if let Err(error) = tokio::fs::remove_file(path).await {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            debug!(path = %path.display(), %error, "Could not drop a page cache entry");
+async fn remove_quietly(path: &Path) -> bool {
+    match tokio::fs::remove_file(path).await {
+        Ok(()) => true,
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                debug!(path = %path.display(), %error, "Could not drop a page cache entry");
+            }
+            false
         }
     }
 }

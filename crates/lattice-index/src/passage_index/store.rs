@@ -396,19 +396,25 @@ async fn connect_pool(dir: &Path) -> Result<Database> {
         .create_if_missing(true)
         .busy_timeout(Duration::from_secs(5))
         .pragma("journal_mode", "WAL")
-        .pragma("synchronous", "NORMAL");
-    // Open the single-connection writer pool first so `journal_mode = WAL` is
-    // established without racing concurrent reader connections.
+        .pragma("synchronous", "NORMAL")
+        .pragma("temp_store", "MEMORY")
+        .pragma("journal_size_limit", "67108864")
+        .pragma("cache_size", "-4000");
+    // Open the single-connection writer pool first so `journal_mode = WAL` and
+    // `auto_vacuum = INCREMENTAL` are established without racing readers.
+    let writer_options = options.clone().pragma("auto_vacuum", "INCREMENTAL");
     let writer_pool = SqlitePoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(5))
-        .connect_with(options.clone())
+        .idle_timeout(Duration::from_secs(120))
+        .connect_with(writer_options)
         .await
         .map_err(db_error("open passages.db"))?;
     let reader_options = options.pragma("query_only", "ON");
     let reader_pool = SqlitePoolOptions::new()
         .max_connections(4)
         .acquire_timeout(Duration::from_secs(5))
+        .idle_timeout(Duration::from_secs(120))
         .connect_lazy_with(reader_options);
     if let Err(error) = reader_pool.acquire().await {
         reader_pool.close().await;
@@ -535,6 +541,9 @@ impl PassageStore {
     }
 
     pub async fn close(&self) {
+        if !self.dir.as_os_str().is_empty() {
+            let _ = self.db.wal_checkpoint_truncate().await;
+        }
         self.db.close().await;
     }
 

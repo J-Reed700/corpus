@@ -29,9 +29,22 @@ pub fn latest_embedded_migration_version() -> Option<i64> {
 /// checksums that differ from the embedded ones only in line endings are
 /// reconciled first. It is all one write unit: a start that fails changes nothing.
 pub async fn run_migrations(db: &Database) -> Result<()> {
+    let _ = run_migrations_reporting(db).await?;
+    Ok(())
+}
+
+/// Same as [`run_migrations`], returning `true` if a migration write pass ran
+/// and `false` when the database was already up to date (skipping the write
+/// transaction and redundant `PRAGMA optimize` on steady-state startups).
+pub async fn run_migrations_reporting(db: &Database) -> Result<bool> {
     tracing::info!("Starting database migrations...");
 
     let migrator = embedded_migrator();
+    if migrations_up_to_date(db, &migrator).await? {
+        tracing::info!("All migrations completed successfully");
+        return Ok(false);
+    }
+
     let mut tx = db.begin_write().await?;
     let reconciled = reconcile_line_endings(&mut tx, &migrator).await?;
     migrator
@@ -55,7 +68,52 @@ pub async fn run_migrations(db: &Database) -> Result<()> {
         );
     }
     tracing::info!("All migrations completed successfully");
-    Ok(())
+    Ok(true)
+}
+
+/// Fast read-only check for steady-state launches: returns `true` only when
+/// `_sqlx_migrations` exists and contains the exact set of embedded non-down
+/// migrations with `success = 1` and byte-identical checksums. Any missing,
+/// extra, failed, or checksum-differing row returns `false` so the full
+/// transactional reconciliation + `sqlx::migrate` path runs.
+async fn migrations_up_to_date(db: &Database, migrator: &Migrator) -> Result<bool> {
+    let mut read = db.begin_read().await?;
+    let has_table: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
+    )
+    .fetch_one(&mut *read)
+    .await?;
+    if has_table == 0 {
+        read.commit().await?;
+        return Ok(false);
+    }
+
+    let rows: Vec<(i64, Vec<u8>, bool)> =
+        sqlx::query_as("SELECT version, checksum, success FROM _sqlx_migrations")
+            .fetch_all(&mut *read)
+            .await?;
+    read.commit().await?;
+
+    let mut stored: HashMap<i64, (Vec<u8>, bool)> = HashMap::with_capacity(rows.len());
+    for (version, checksum, success) in rows {
+        stored.insert(version, (checksum, success));
+    }
+
+    let mut expected_count = 0usize;
+    for migration in migrator
+        .iter()
+        .filter(|migration| !migration.migration_type.is_down_migration())
+    {
+        expected_count += 1;
+        let Some((checksum, success)) = stored.get(&migration.version) else {
+            return Ok(false);
+        };
+        if !*success || checksum.as_slice() != &*migration.checksum {
+            return Ok(false);
+        }
+    }
+
+    Ok(stored.len() == expected_count)
 }
 
 /// Rewrites the stored checksum of an applied migration to the embedded one when it is the
