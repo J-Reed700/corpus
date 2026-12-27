@@ -796,3 +796,35 @@ async fn fetch_bytes_bounded_https_rejects_http_before_sending_and_strips_cross_
         "refused redirect hop was contacted"
     );
 }
+
+#[tokio::test]
+async fn a_redirect_to_an_unescaped_address_is_followed() {
+    use reqwest::header::{HeaderMap, HeaderValue};
+    use wiremock::matchers::path;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    let unescaped = HeaderValue::from_bytes("/größe.png".as_bytes()).unwrap();
+    Mock::given(path("/go"))
+        .respond_with(ResponseTemplate::new(302).insert_header("location", unescaped))
+        .mount(&server)
+        .await;
+    Mock::given(path("/gr%C3%B6%C3%9Fe.png"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"picture".to_vec()))
+        .mount(&server)
+        .await;
+
+    let body = bounded::fetch_bytes_bounded_with(
+        &build_hop_client(Duration::from_secs(5)).unwrap(),
+        &SitePacer::with_interval(Duration::ZERO),
+        &format!("{}/go", server.uri()),
+        HeaderMap::new(),
+        1024,
+        None,
+        false,
+        |_| async { Ok(()) },
+    )
+    .await
+    .unwrap();
+    assert_eq!(body.bytes, b"picture");
+}

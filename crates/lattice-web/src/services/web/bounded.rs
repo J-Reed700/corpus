@@ -126,7 +126,8 @@ where
                             "too many redirects (over {MAX_REDIRECTS})"
                         )));
                     }
-                    let location = raw_location.to_str().map_err(|_| {
+                    // Many sites send the address unescaped, which `to_str` refuses.
+                    let location = std::str::from_utf8(raw_location.as_bytes()).map_err(|_| {
                         BoundedFetchError::Network("invalid redirect Location header".into())
                     })?;
                     let next = resolve_redirect_hop(&current, location, https_only)?;
