@@ -113,8 +113,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fail deliberately while -reds bypass mode is active
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          echo "::error::Branch '${{ github.head_ref }}' is running in draft -reds mode, which skips required lint, audit, build, and smoke checks. Mark the PR ready for review (or rename the branch) so the full CI suite runs."
+          echo "::error::Branch '$HEAD_REF' is running in draft -reds mode, which skips required lint, audit, build, and smoke checks. Mark the PR ready for review (or rename the branch) so the full CI suite runs."
           exit 1
 
   rust-lint:
@@ -669,6 +671,24 @@ jobs:
       - name: Desktop advisories
         working-directory: crates/lattice-desktop
         run: cargo audit --deny yanked --file ../../Cargo.lock
+      - name: Install cargo-deny through the GitHub API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DENY_VERSION: 0.22.3
+        run: |
+          asset="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4 5; do
+            gh release download "$DENY_VERSION" --repo EmbarkStudios/cargo-deny --pattern "$asset" --clobber && break
+            [ "$attempt" -lt 5 ] || exit 1
+            sleep 15
+          done
+          echo "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  $asset" | sha256sum --check
+          tar -xzf "$asset" --strip-components=1 -C "$(dirname "$(command -v cargo)")" "cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl/cargo-deny"
+          cargo deny --version
+      - name: Licenses, registries and version requirements
+        run: cargo deny --locked check bans licenses sources
 
   frontend:
     name: frontend checks (type-check, lint, build)
@@ -725,7 +745,8 @@ jobs:
   frontend-tests:
     name: frontend tests (${{ matrix.shard }}/3)
     needs: changes
-    if: ${{ needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true' }}
+    # Rust changes too: some of these tests read files under crates/.
+    if: ${{ needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

@@ -43,8 +43,9 @@ impl ParsedReleaseVersion {
             Ordering::Less => false,
             Ordering::Equal => match (current.revision, self.revision) {
                 (Some(cur), Some(lat)) => lat > cur,
-                (None, Some(_)) => true,
-                (_, None) => false,
+                // A build without a revision was made from source and may well
+                // be newer than any release of the same version.
+                (None, _) | (_, None) => false,
             },
         }
     }
@@ -340,7 +341,7 @@ mod tests {
         assert!(!adapter.is_newer_version("1.0.0-r19", "app/v1.0.0-r19"));
         assert!(adapter.is_newer_version("app/v1.0.0-r19", "app/v1.1.0-r1"));
         assert!(!adapter.is_newer_version("app/v1.1.0-r1", "app/v1.0.0-r99"));
-        assert!(adapter.is_newer_version("1.0.0", "app/v1.0.0-r19"));
+        assert!(!adapter.is_newer_version("1.0.0", "app/v1.0.0-r19"));
         assert!(adapter.is_newer_version("1.0.0", "app/v1.1.0-r1"));
         assert!(!adapter.is_newer_version("1.0.0-r19", "v1.0.0"));
 

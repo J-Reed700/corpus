@@ -1,20 +1,11 @@
-# cargo-deny policy for the Lattice Rust workspace.
-# Keep source provenance strictly on crates.io, deny yanked/vulnerable crates,
-# and track any unpatchable upstream advisories explicitly with rationale.
+# cargo-deny policy for the Lattice Rust workspace: which licenses, registries
+# and version requirements its dependencies may have. The `dependency-audit` CI
+# job runs it. Advisories and yanked versions are cargo-audit's there, so that
+# exceptions are kept in one place, `crates/lattice-desktop/.cargo/audit.toml`.
 
 [graph]
 all-features = false
 no-default-features = false
-
-[advisories]
-version = 2
-yanked = "deny"
-ignore = [
-    # Unpatchable upstream advisories tracked for future Tauri / transitive upgrades:
-    { id = "RUSTSEC-2026-0717", reason = "Transitive via tauri =2.11.1 -> tao 0.35.3; awaiting compatible upstream tao/tauri release." },
-    { id = "RUSTSEC-2024-0429", reason = "Transitive via Linux GTK3 bindings (glib 0.18.5) pulled in by tauri 2.11." },
-    { id = "RUSTSEC-2026-0097", reason = "Transitive rand 0.7.3 unsoundness advisory; no direct dependency in workspace." },
-]
 
 [licenses]
 version = 2
@@ -26,23 +17,24 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "BSL-1.0",
-    "Bzip2-1.0.6",
+    "bzip2-1.0.6",
     "CC0-1.0",
     "CDLA-Permissive-2.0",
     "ISC",
     "MIT",
     "MIT-0",
     "MPL-2.0",
-    "NCSA",
-    "OpenSSL",
     "Unicode-3.0",
-    "Unicode-DFS-2016",
+    "UPL-1.0",
     "Zlib",
 ]
 
 [bans]
-multiple-versions = "warn"
+# Decided by what upstream crates require, not by this workspace.
+multiple-versions = "allow"
 wildcards = "deny"
+# The workspace's own crates name each other by path, without a version.
+allow-wildcard-paths = true
 highlight = "all"
 
 [sources]
