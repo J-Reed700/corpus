@@ -1532,6 +1532,78 @@ async fn exact_identifiers_are_case_sensitive_and_survive_a_truncated_lexical_qu
 }
 
 #[tokio::test]
+async fn memory_messages_holding_batches_across_union_chunks_and_isolates_messages() {
+    let pool = create_test_pool().await;
+    setup_schema(&pool).await;
+    let conversation_id = seed_memory_thread(&pool).await;
+    sqlx::query(
+        "INSERT INTO conversations (id, title, space_id, created_at, updated_at) \
+         VALUES ('conv-other', 'deploy approval notes', 'space_general', \
+                 '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    seed_message(
+        &pool,
+        "conv-other",
+        "other1",
+        "user",
+        "Do not deploy until I approve.",
+        10,
+        "2026-09-01T10:00:00Z",
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO conversation_message_bookmarks (id, conversation_id, message_id, title, note) \
+         VALUES ('bk1', ?, 'mm2', 'deploy', 'a note mentioning deploy')",
+    )
+    .bind(&conversation_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let repo = ConversationRepository::new(Database::new(pool.clone()));
+
+    let empty = repo
+        .memory_messages_holding(&conversation_id, &[])
+        .await
+        .unwrap();
+    assert_eq!(empty.messages, 4);
+    assert!(empty.holders.is_empty());
+
+    // Span more than one `UNION ALL` batch (32 terms per batch).
+    let mut terms = vec![
+        "deploy".to_string(),
+        "budget".to_string(),
+        "Memory".to_string(),
+    ];
+    for idx in 3..32 {
+        terms.push(format!("unmatchedterm{idx:02}"));
+    }
+    terms.push("importer".to_string());
+    terms.push("approve".to_string());
+    terms.push("understood".to_string());
+
+    let held = repo
+        .memory_messages_holding(&conversation_id, &terms)
+        .await
+        .unwrap();
+    assert_eq!(held.messages, 4);
+    assert_eq!(held.holders.len(), 35);
+    assert_eq!(held.holders[0], vec!["mm1".to_string()]);
+    assert_eq!(held.holders[1], vec!["mm3".to_string()]);
+    assert!(
+        held.holders[2].is_empty(),
+        "conversation titles must not match message-only FTS lookups"
+    );
+    assert!(held.holders[3..32].iter().all(Vec::is_empty));
+    assert_eq!(held.holders[32], vec!["mm3".to_string()]);
+    assert_eq!(held.holders[33], vec!["mm1".to_string()]);
+    assert_eq!(held.holders[34], vec!["mm2".to_string()]);
+}
+
+#[tokio::test]
 async fn an_unsupported_stored_schema_blocks_use_until_rebuilt() {
     let pool = create_test_pool().await;
     setup_schema(&pool).await;
