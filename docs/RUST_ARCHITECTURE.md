@@ -18,7 +18,7 @@ Sixteen Tauri-free library, engine, adapter, and transport crates sit alongside
 | `lattice-audio` | On-device Whisper and Kokoro speech engines on Candle | `lattice-core` |
 | `lattice-backup` | Local SQLite backups, encrypted `.lattice-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `lattice-core`, `lattice-store` |
 | `lattice-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `lattice-core`, `lattice-index`, `lattice-store` |
-| `lattice-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `lattice-core`, `lattice-index` |
+| `lattice-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `lattice-core`, `lattice-index`, `lattice-store` |
 | `lattice-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `lattice-core`, `lattice-store` |
 | `lattice-learning` | Learning Studio engine (curriculum, lessons, practice, labs, Recall, portability) | `lattice-core`, `lattice-index`, `lattice-store` |
 | `lattice-llm` | LLM clients, scheduler, `llama-server` sidecar management, embeddings, and model downloads (`tauri-utils` only for `current_exe()`) | `lattice-core` |
