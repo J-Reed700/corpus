@@ -24,11 +24,13 @@ use lattice_core::shared::persistence::WriteTx;
 use lattice_core::shared::runtime::jobs::{JobStore, NewJob};
 use std::collections::HashSet;
 
-type BatchState<'a> = (
-    i64,
-    &'a HashSet<String>,
-    &'a mut Vec<(String, PreparationRequest)>,
-);
+/// What a new job is checked against. Read once for all the jobs of a request.
+struct OpenCourse {
+    content_revision: i64,
+    preparable: HashSet<String>,
+    /// Unfinished preparations by job ID, including those this request adds.
+    active: Vec<(String, PreparationRequest)>,
+}
 
 impl LearningCurriculumRepository {
     /// Explicit lesson preparation may resume an existing retry chain. Concurrent
@@ -317,8 +319,6 @@ impl LearningCurriculumRepository {
 
     /// Admits one single-lesson job per lesson, in the order given, inside the
     /// caller's transaction. `operation_of` names each lesson's operation.
-    /// Hoists program revision check, preparable check, and active preparation
-    /// scan once per batch instead of repeating them per lesson inside `WriteTx`.
     async fn admit_lessons(
         tx: &mut WriteTx,
         program_id: &str,
@@ -326,18 +326,7 @@ impl LearningCurriculumRepository {
         expected_revision: i64,
         operation_of: impl Fn(&str) -> String,
     ) -> Result<Vec<String>> {
-        if lessons.is_empty() {
-            return Ok(Vec::new());
-        }
-        let content_revision = check_program_open(tx, program_id, expected_revision).await?;
-        let preparable = preparable_in(tx, program_id, lessons).await?;
-        let mut active: Vec<(String, PreparationRequest)> =
-            Self::unfinished_preparations(tx, program_id, content_revision)
-                .await?
-                .into_iter()
-                .rev()
-                .map(|(job, req)| (job.id, req))
-                .collect();
+        let mut course = None;
         let mut ids = Vec::with_capacity(lessons.len());
         for lesson in lessons {
             let single = StartLearningGenerationJobRequestDto {
@@ -355,14 +344,7 @@ impl LearningCurriculumRepository {
                 .to_json()?,
                 progress_total: 1,
             };
-            ids.push(
-                Self::admit_job_with_state(
-                    tx,
-                    &single,
-                    Some((content_revision, &preparable, &mut active)),
-                )
-                .await?,
-            );
+            ids.push(Self::admit_job_of(tx, &single, Some(lessons), &mut course).await?);
         }
         Ok(ids)
     }
@@ -385,13 +367,36 @@ impl LearningCurriculumRepository {
         tx: &mut WriteTx,
         request: &StartLearningGenerationJobRequestDto,
     ) -> Result<String> {
-        Self::admit_job_with_state(tx, request, None).await
+        Self::admit_job_of(tx, request, None, &mut None).await
     }
 
-    async fn admit_job_with_state(
+    async fn open_course(
+        tx: &mut WriteTx,
+        program_id: &str,
+        expected_revision: i64,
+        lessons: &[String],
+    ) -> Result<OpenCourse> {
+        let content_revision = check_program_open(tx, program_id, expected_revision).await?;
+        Ok(OpenCourse {
+            content_revision,
+            preparable: preparable_in(tx, program_id, lessons).await?,
+            active: Self::unfinished_preparations(tx, program_id, content_revision)
+                .await?
+                .into_iter()
+                .rev()
+                .map(|(job, named)| (job.id, named))
+                .collect(),
+        })
+    }
+
+    /// Admits one job of a request for the lessons in `batch`, or for its own
+    /// lesson alone. `course` is read when the first new job needs it: a repeated
+    /// operation answers with its job even if the course has changed since.
+    async fn admit_job_of(
         tx: &mut WriteTx,
         request: &StartLearningGenerationJobRequestDto,
-        batch: Option<BatchState<'_>>,
+        batch: Option<&[String]>,
+        course: &mut Option<OpenCourse>,
     ) -> Result<String> {
         validate_operation_id(&request.operation_id)?;
         if request.progress_total != 1 {
@@ -434,42 +439,24 @@ impl LearningCurriculumRepository {
         if let Some(id) = operation.replay::<String>(tx).await? {
             return Ok(id);
         }
-        let mut owned_active;
-        let (content_revision, active): (i64, &mut Vec<(String, PreparationRequest)>) = match batch
-        {
-            Some((content_revision, preparable, active)) => {
-                if !lesson_ids.iter().all(|id| preparable.contains(id)) {
-                    return Err(AppError::InvalidInput(
-                        "Select an unfinished outline lesson.".into(),
-                    ));
-                }
-                (content_revision, active)
-            }
+        let course = match course {
+            Some(course) => course,
             None => {
-                let content_revision =
-                    check_program_open(tx, &request.program_id, request.expected_revision).await?;
-                if preparable_in(tx, &request.program_id, &lesson_ids)
-                    .await?
-                    .len()
-                    != lesson_ids.len()
-                {
-                    return Err(AppError::InvalidInput(
-                        "Select an unfinished outline lesson.".into(),
-                    ));
-                }
-                owned_active =
-                    Self::unfinished_preparations(tx, &request.program_id, content_revision)
-                        .await?
-                        .into_iter()
-                        .rev()
-                        .map(|(job, req)| (job.id, req))
-                        .collect();
-                (content_revision, &mut owned_active)
+                let lessons = batch.unwrap_or(&lesson_ids);
+                course.insert(
+                    Self::open_course(tx, &request.program_id, request.expected_revision, lessons)
+                        .await?,
+                )
             }
         };
+        if !lesson_ids.iter().all(|id| course.preparable.contains(id)) {
+            return Err(AppError::InvalidInput(
+                "Select an unfinished outline lesson.".into(),
+            ));
+        }
         // A new UI revision or operation ID must not create duplicate work for
         // a lesson already queued against the same teaching inputs.
-        for (existing_id, named) in active.iter() {
+        for (existing_id, named) in &course.active {
             if !named.lesson_ids.iter().any(|id| lesson_ids.contains(id)) {
                 continue;
             }
@@ -501,9 +488,9 @@ impl LearningCurriculumRepository {
         .await?;
         if admitted.created {
             sqlx::query("INSERT INTO learning_jobs(job_id,program_id,base_revision_number,content_revision) VALUES(?,?,?,?)")
-                .bind(&admitted.id).bind(&request.program_id).bind(request.expected_revision).bind(content_revision)
+                .bind(&admitted.id).bind(&request.program_id).bind(request.expected_revision).bind(course.content_revision)
                 .execute(&mut **tx).await?;
-            active.push((admitted.id.clone(), parsed));
+            course.active.push((admitted.id.clone(), parsed));
         }
         operation.record(tx, &admitted.id).await?;
         Ok(admitted.id)
