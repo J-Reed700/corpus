@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { CitationHoverCard, type CitationHover } from '@/features/reading/components/CitationHoverCard';
+import { type CitationHover, CitationHoverCard } from '@/features/reading';
 import type { CompareCellDto, CompareRowDto, CompareTableDto } from '@/types/api/compare';
 import type { SourceWithMetadata } from '@/types/conversation';
 

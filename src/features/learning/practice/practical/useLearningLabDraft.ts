@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { isConflict, newId, unwrap } from '@/lib/api';
+import { isConflict, newId, unwrap } from '@/lib/apiResult';
 import type { LearningLabFile, LearningPracticalDraftDto, SaveLearningPracticalDraftRequestDto } from '@/lib/bindings';
 import { registerPendingSave } from '@/lib/pendingSaves';
 

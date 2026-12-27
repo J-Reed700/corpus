@@ -24,10 +24,7 @@ import { Archive, Download, Upload } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Button, SettingsRow, SettingsSection } from '@/components/ui';
 import { useRestoreLockoutStore } from '@/features/backup/restoreLockoutStore';
-import {
-  isIndexingActive,
-  useIndexingStatusQuery,
-} from '@/features/files/hooks/useIndexingStatusQuery';
+import { isIndexingActive, useIndexingStatusQuery } from '@/features/files';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { toast } from '@/stores/toastStore';

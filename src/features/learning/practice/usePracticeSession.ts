@@ -15,7 +15,7 @@ import {
   useStartLearningPracticeSession,
   useSubmitLearningPracticeAttempt,
 } from '@/features/learning/practice/useLearningPractice';
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import type {
   LearningLessonDto,
   LearningPracticeHintLevel,

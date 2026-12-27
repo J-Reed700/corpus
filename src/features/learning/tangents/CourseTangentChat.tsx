@@ -6,13 +6,15 @@ import { ArrowLeft, ExternalLink, GitBranch, Pencil, Trash2, X } from 'lucide-re
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IconButton } from '@/components/ui/IconButton';
 import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
-import { useRenameConversation } from '@/features/chat';
-import { ChatPanel } from '@/features/chat/components/ChatPanel';
-import { TangentConversation } from '@/features/chat/components/tangents/TangentConversation';
-import { TangentExpandButton } from '@/features/chat/components/tangents/TangentDock';
-import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
+import {
+  ChatPanel,
+  conversationUiStore,
+  TangentConversation,
+  TangentExpandButton,
+  useRenameConversation,
+} from '@/features/chat';
 import { invalidateLearningTangents } from '@/features/learning/api/learningInvalidation';
-import { CitationVisibilityToggle } from '@/features/reading/components/CitationVisibilityToggle';
+import { CitationVisibilityToggle } from '@/features/reading';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import type { LearningTangentDto } from '@/lib/bindings';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

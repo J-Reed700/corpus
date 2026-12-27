@@ -5,7 +5,7 @@ import { useInRouterContext, useSearchParams } from 'react-router';
 
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { fetchCorpusShape } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
+import { fetchCorpusShape } from '@/features/corpus-shape';
 import { BatchFileImport } from '@/features/files/components/Ingest/BatchFileImport';
 import { BatchUrlImport } from '@/features/files/components/Ingest/BatchUrlImport';
 import { ImportHistory } from '@/features/files/components/Ingest/ImportHistory';

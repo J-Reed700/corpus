@@ -24,13 +24,16 @@ import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions
 import { useComposer } from '@/features/chat/hooks/useComposer';
 import { useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
 import { useThreadScroll } from '@/features/chat/hooks/useThreadScroll';
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
-import { useCloudModelCatalogs } from '@/features/model/hooks/useCloudModels';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { degradedReasonFor, useLoadedModels } from '@/features/model/hooks/useLoadedModels';
-import { selectIsChatWarming, useModelWarmupStore } from '@/features/model/stores/modelWarmupStore';
-import { useOpenSpaces } from '@/features/spaces/components/SpacePickerPopover';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import {
+  degradedReasonFor,
+  selectIsChatWarming,
+  useActiveModels,
+  useCloudModelCatalogs,
+  useDownloadedModels,
+  useLoadedModels,
+  useModelWarmupStore,
+} from '@/features/model';
+import { GENERAL_SPACE_ID, useOpenSpaces } from '@/features/spaces';
 import type { ChatModelChoice } from '@/lib/bindings';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';

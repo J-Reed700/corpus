@@ -29,8 +29,8 @@ import {
 } from '@/features/files/hooks/useLibraryDocumentActions';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { fromCorpusEntry, fromDocumentMetadata } from '@/features/reading/model/sourceAdapter';
+import { fromCorpusEntry, fromDocumentMetadata } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { toast } from '@/stores/toastStore';
 import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';

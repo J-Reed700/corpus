@@ -52,6 +52,60 @@ const FEATURE_LAYER_ZONES = FEATURE_LAYERS.flatMap((layer, index) => layer.map((
     'Move what both need to src/shared, take it as props, or combine the two in src/pages.',
 })));
 
+// Features whose public entrypoints are locked in by import/no-restricted-paths.
+// Secondary entrypoints keep heavy chunks (PDF/Tiptap viewers, CodeMirror, lazy
+// route screens) isolated from lightweight shell/store consumers.
+const BARREL_ENFORCED_FEATURES = [
+  'activity',
+  'chat',
+  'corpus-shape',
+  'explorer',
+  'file-edit',
+  'files',
+  'journal',
+  'learning',
+  'model',
+  'reading',
+  'search',
+  'spaces',
+  'speech',
+  'voice',
+];
+
+const EXTRA_PUBLIC_ENTRIES = {
+  chat: ['./shell.ts', './components/tangents/tangents.css'],
+  'file-edit': ['./components/FileEditDialogs.tsx', './components/WindowCloseGuard.tsx'],
+  files: ['./pages.ts', './shell.ts'],
+  journal: ['./shell.ts', './components/QuickCaptureDialog.tsx', './synthesis/SynthesisProgress.tsx'],
+  learning: ['./shell.ts'],
+  model: ['./shell.ts'],
+  reading: [
+    './viewers.ts',
+    './components/viewers/DocxViewer.tsx',
+    './components/viewers/PDFViewer.tsx',
+  ],
+  search: ['./shell.ts'],
+};
+
+const BARREL_TARGET_EXCLUDES = {
+  // Owned outside this refactor slice; remove once memory adopts @/features/chat.
+  chat: new Set(['memory']),
+};
+
+const FEATURE_PUBLIC_SURFACE_ZONES = BARREL_ENFORCED_FEATURES.map((feature) => ({
+  target: [
+    ...featureFolders
+      .filter((other) => other !== feature && !BARREL_TARGET_EXCLUDES[feature]?.has(other))
+      .map((other) => `./src/features/${other}`),
+    './src/components',
+    './src/pages',
+    './src/hooks',
+  ],
+  from: `./src/features/${feature}`,
+  except: ['./index.ts', './index.tsx', ...(EXTRA_PUBLIC_ENTRIES[feature] ?? [])],
+  message: `Import ${feature} from its public barrel (@/features/${feature}) only.`,
+}));
+
 // How a feature is reached, and what the code below the features may import.
 const IMPORT_ZONES = [
   {
@@ -160,13 +214,65 @@ const VIEW_BACKEND_IMPORTS = [
 ];
 
 const VIEW_NATIVE_MESSAGE =
-  'Views reach native plugins and asset URLs through a hook or shared helper, not @tauri-apps directly.';
+  'Views reach native plugins, windows and asset URLs through a hook or shared helper, not @tauri-apps directly.';
 const VIEW_NATIVE_SELECTORS = [
   { selector: 'ImportDeclaration[source.value=/^@tauri-apps\\u002Fplugin-/]', message: VIEW_NATIVE_MESSAGE },
   { selector: 'ImportExpression[source.value=/^@tauri-apps\\u002Fplugin-/]', message: VIEW_NATIVE_MESSAGE },
+  { selector: "ImportDeclaration[source.value='@tauri-apps/api/window']", message: VIEW_NATIVE_MESSAGE },
+  { selector: "ImportExpression[source.value='@tauri-apps/api/window']", message: VIEW_NATIVE_MESSAGE },
   {
     selector: "ImportDeclaration[source.value='@tauri-apps/api/core'] ImportSpecifier[imported.name='convertFileSrc']",
     message: VIEW_NATIVE_MESSAGE,
+  },
+];
+
+// Design system color guard: views must use semantic design tokens from
+// src/index.css instead of raw Tailwind palette shades so dark mode stays intact.
+const DESIGN_SYSTEM_COLOR_SELECTORS = [
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/bg-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    message:
+      'Hardcoded background color detected. Use semantic design tokens from src/index.css (e.g. bg-surface, bg-accent-muted, bg-success-muted).',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/text-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    message:
+      'Hardcoded text color detected. Use semantic design tokens from src/index.css (e.g. text-text-primary, text-accent, text-danger-fg).',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/border-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    message:
+      'Hardcoded border color detected. Use semantic design tokens from src/index.css (e.g. border-border-subtle, border-accent, border-danger).',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/ring-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
+    message:
+      'Hardcoded ring color detected. Use semantic design tokens from src/index.css (e.g. ring-ring, ring-accent).',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/from-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
+    message:
+      'Hardcoded gradient color detected. Use semantic design tokens from src/index.css.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] Literal[value=/to-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
+    message:
+      'Hardcoded gradient color detected. Use semantic design tokens from src/index.css.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/bg-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    message:
+      'Hardcoded background color in template literal detected. Use semantic design tokens from src/index.css.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/text-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    message:
+      'Hardcoded text color in template literal detected. Use semantic design tokens from src/index.css.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/border-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    message:
+      'Hardcoded border color in template literal detected. Use semantic design tokens from src/index.css.',
   },
 ];
 
@@ -239,11 +345,9 @@ const VIEW_BACKEND_ALLOWLIST = ratchet('VIEW_BACKEND_ALLOWLIST', [], (text) => v
 // View files that imported a Tauri plugin or convertFileSrc when the rule
 // arrived. Do not add to this list: wrap the native call in a hook or shared
 // helper, then delete the file's entry.
-const VIEW_NATIVE_ALLOWLIST = ratchet('VIEW_NATIVE_ALLOWLIST', [
-  'src/features/explorer/components/ExplorerPage.tsx',
-  'src/features/files/components/Ingest/ImportHistory.tsx',
-], (text) =>
+const VIEW_NATIVE_ALLOWLIST = ratchet('VIEW_NATIVE_ALLOWLIST', [], (text) =>
   /\bfrom\s+['"]@tauri-apps\/plugin-|\bimport\(\s*['"]@tauri-apps\/plugin-/.test(text) ||
+  /\bfrom\s+['"]@tauri-apps\/api\/window['"]|\bimport\(\s*['"]@tauri-apps\/api\/window['"]/.test(text) ||
   /import\s*\{[^}]*\bconvertFileSrc\b[^}]*\}\s*from\s*['"]@tauri-apps\/api\/core['"]/.test(text));
 
 // Source files over the line limit when the rule arrived. Do not add to this
@@ -403,7 +507,10 @@ export default [
       'import/no-unresolved': 'error',
       // Keep cycle detection on the application's graph, outside node_modules.
       'import/no-cycle': ['error', { ignoreExternal: true }],
-      'import/no-restricted-paths': ['error', { zones: [...FEATURE_LAYER_ZONES, ...IMPORT_ZONES] }],
+      'import/no-restricted-paths': [
+        'error',
+        { zones: [...FEATURE_LAYER_ZONES, ...IMPORT_ZONES, ...FEATURE_PUBLIC_SURFACE_ZONES] },
+      ],
       'import/no-self-import': 'error',
       'import/no-duplicates': 'error',
       'import/first': 'error',
@@ -443,83 +550,7 @@ export default [
       // ===================================
       // Design System Enforcement Rules
       // ===================================
-      // Disabled. The design tokens are the CSS variables in src/index.css
-      // (exposed to Tailwind as --color-*); re-enable once views use only those.
-      /*
-      'no-restricted-syntax': [
-        'error',
-        // Background colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/bg-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
-          message:
-            'Hardcoded background color detected. Use CSS variables instead: bg-[var(--*)].\n' +
-            'Example: bg-blue-600 → bg-[var(--accent-primary)]\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Text colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/text-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
-          message:
-            'Hardcoded text color detected. Use CSS variables instead: text-[var(--*)].\n' +
-            'Example: text-gray-900 → text-[var(--text-primary)]\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Border colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/border-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
-          message:
-            'Hardcoded border color detected. Use CSS variables instead: border-[var(--*)].\n' +
-            'Example: border-gray-200 → border-[var(--border-color)]\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Ring colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/ring-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
-          message:
-            'Hardcoded ring color detected. Use CSS variables instead: ring-[var(--*)].\n' +
-            'Example: ring-blue-500 → ring-[var(--accent-primary)]\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Gradient from colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/from-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
-          message:
-            'Hardcoded gradient color detected. Use CSS variable gradients or .gradient-* classes.\n' +
-            'Example: Use .gradient-brand class or define gradient in src/index.css\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Gradient to colors
-        {
-          selector: 'JSXAttribute[name.name="className"] Literal[value=/to-(blue|red|green|yellow|purple|pink|indigo|gray)-\\d+/]',
-          message:
-            'Hardcoded gradient color detected. Use CSS variable gradients or .gradient-* classes.\n' +
-            'Example: Use .gradient-brand class or define gradient in src/index.css\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Template literal background colors
-        {
-          selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/bg-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
-          message:
-            'Hardcoded background color in template literal detected. Use CSS variables instead.\n' +
-            'Example: `bg-${active ? "blue-600" : "gray-200"}` → `bg-[var(${active ? "--accent-primary" : "--bg-secondary"})]`\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Template literal text colors
-        {
-          selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/text-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
-          message:
-            'Hardcoded text color in template literal detected. Use CSS variables instead.\n' +
-            'See the tokens in src/index.css.',
-        },
-        // Template literal border colors
-        {
-          selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/border-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
-          message:
-            'Hardcoded border color in template literal detected. Use CSS variables instead.\n' +
-            'See the tokens in src/index.css.',
-        },
-      ],
-      */
+      'no-restricted-syntax': ['error', ...DESIGN_SYSTEM_COLOR_SELECTORS],
     },
   },
 
@@ -539,7 +570,7 @@ export default [
   // Type-only imports are fine. VIEW_BACKEND_ALLOWLIST holds the files that
   // predate the rule.
   {
-    files: ['src/components/**/*.{ts,tsx}', 'src/features/*/components/**/*.{ts,tsx}'],
+    files: ['src/components/**/*.{ts,tsx}', 'src/features/*/components/**/*.{ts,tsx}', 'src/features/learning/**/*.tsx'],
     ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.stories.{ts,tsx}', ...VIEW_BACKEND_ALLOWLIST],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{
@@ -557,7 +588,7 @@ export default [
     files: ['src/components/**/*.{ts,tsx}', 'src/features/*/components/**/*.{ts,tsx}', 'src/features/learning/**/*.tsx'],
     ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.stories.{ts,tsx}', ...VIEW_NATIVE_ALLOWLIST],
     rules: {
-      'no-restricted-syntax': ['error', ...VIEW_NATIVE_SELECTORS],
+      'no-restricted-syntax': ['error', ...DESIGN_SYSTEM_COLOR_SELECTORS, ...VIEW_NATIVE_SELECTORS],
     },
   },
 
@@ -568,14 +599,19 @@ export default [
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**', 'src/tests/**', '**/*.stories.{ts,tsx}', ...GLOBAL_CHAT_MODEL_OWNERS],
     rules: {
-      'no-restricted-syntax': ['error', ...GLOBAL_CHAT_MODEL_SELECTORS],
+      'no-restricted-syntax': ['error', ...DESIGN_SYSTEM_COLOR_SELECTORS, ...GLOBAL_CHAT_MODEL_SELECTORS],
     },
   },
   {
     files: ['src/components/**/*.{ts,tsx}', 'src/features/*/components/**/*.{ts,tsx}', 'src/features/learning/**/*.tsx'],
     ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.stories.{ts,tsx}', ...GLOBAL_CHAT_MODEL_OWNERS, ...VIEW_NATIVE_ALLOWLIST],
     rules: {
-      'no-restricted-syntax': ['error', ...VIEW_NATIVE_SELECTORS, ...GLOBAL_CHAT_MODEL_SELECTORS],
+      'no-restricted-syntax': [
+        'error',
+        ...DESIGN_SYSTEM_COLOR_SELECTORS,
+        ...VIEW_NATIVE_SELECTORS,
+        ...GLOBAL_CHAT_MODEL_SELECTORS,
+      ],
     },
   },
 
@@ -586,7 +622,12 @@ export default [
     files: ['src/features/git-review/**/*.{ts,tsx}'],
     ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', FORGE_LABELS_FILE],
     rules: {
-      'no-restricted-syntax': ['error', ...GLOBAL_CHAT_MODEL_SELECTORS, ...FORGE_NAME_SELECTORS],
+      'no-restricted-syntax': [
+        'error',
+        ...DESIGN_SYSTEM_COLOR_SELECTORS,
+        ...GLOBAL_CHAT_MODEL_SELECTORS,
+        ...FORGE_NAME_SELECTORS,
+      ],
     },
   },
   {
@@ -595,6 +636,7 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
+        ...DESIGN_SYSTEM_COLOR_SELECTORS,
         ...VIEW_NATIVE_SELECTORS,
         ...GLOBAL_CHAT_MODEL_SELECTORS,
         ...FORGE_NAME_SELECTORS,

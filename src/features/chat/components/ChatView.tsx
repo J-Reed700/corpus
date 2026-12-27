@@ -12,11 +12,11 @@ import { ConversationSpotlight } from '@/features/chat/components/ConversationSp
 import type { CreateFlashcardsAction } from '@/features/chat/components/sidebar/ConversationList';
 import { fetchDocumentFileName, useLinkDocumentToSpaceMutation } from '@/features/chat/hooks/useDocumentLinkRequest';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { ReaderPane } from '@/features/reading/components/ReaderPane';
-import { useReaderRoom } from '@/features/reading/hooks/useReaderRoom';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
-import { useStopSpeechOnChange } from '@/features/speech/hooks/useSpeech';
+import { useDownloadedModels } from '@/features/model';
+import { useReaderRoom } from '@/features/reading';
+import { ReaderPane } from '@/features/reading/viewers';
+import { GENERAL_SPACE_ID } from '@/features/spaces';
+import { useStopSpeechOnChange } from '@/features/speech';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

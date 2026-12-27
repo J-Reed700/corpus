@@ -14,9 +14,9 @@ import { SectionFooter } from '@/features/learning/lessons/SectionFooter';
 import { UnverifiedStatements, unverifiedStatements } from '@/features/learning/lessons/UnverifiedStatements';
 import { SourceLine } from '@/features/learning/sources/SourceLine';
 import { SectionTangentBar, StudyTangentSelection } from '@/features/learning/tangents/StudyTangentSelection';
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import { ListenButton } from '@/features/speech/components/ListenButton';
+import { useCitationDisplayStore } from '@/features/reading';
+import { MarkdownViewer } from '@/features/reading/viewers';
+import { ListenButton } from '@/features/speech';
 import type {
   LearningBlockDto,
   LearningBlockKind,

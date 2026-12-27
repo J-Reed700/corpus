@@ -10,7 +10,7 @@ import { formatBytes } from '@/utils/formatters';
 import { imageMimeType, type ExplorerBinaryPreviewKind, type ExplorerTextPreviewKind } from '../model/previewKind';
 
 const MarkdownViewer = lazy(() =>
-  import('@/features/reading/components/viewers/MarkdownViewer').then((module) => ({
+  import('@/features/reading/viewers').then((module) => ({
     default: module.MarkdownViewer,
   })),
 );

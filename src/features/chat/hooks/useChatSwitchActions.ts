@@ -1,10 +1,8 @@
 import { useCallback } from 'react';
 
 import type { useComposer } from '@/features/chat/hooks/useComposer';
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
-import { useCloudModelCatalogs } from '@/features/model/hooks/useCloudModels';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { useActiveModels, useCloudModelCatalogs, useDownloadedModels } from '@/features/model';
+import { GENERAL_SPACE_ID } from '@/features/spaces';
 import type { ChatModelChoice } from '@/lib/bindings';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';

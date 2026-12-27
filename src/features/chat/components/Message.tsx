@@ -23,12 +23,14 @@ import { useRevealStreamingRef } from '@/features/chat/hooks/useRevealStreamingR
 import { useChatFigures } from '@/features/chat/images/useChatFigures';
 import { openInFolder, revealInFolder } from '@/features/chat/model/folderThreadHost';
 import { isReviewHostingRoot, revealInReview, revealOnDiskInReview } from '@/features/chat/model/reviewThreadHost';
-import { attachAnchoredOccurrences } from '@/features/reading/citations';
-import { CitationHoverCard } from '@/features/reading/components/CitationHoverCard';
-import { CitationSourcesRow } from '@/features/reading/components/CitationSourcesRow';
-import { SourceCitations } from '@/features/reading/components/SourceCitations';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import {
+  attachAnchoredOccurrences,
+  CitationHoverCard,
+  CitationSourcesRow,
+  SourceCitations,
+  useCitationDisplayStore,
+  useReaderStore,
+} from '@/features/reading';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';

@@ -26,9 +26,13 @@ import {
 } from '@/components/ui';
 import type { useNewSpaceForm } from '@/features/chat/components/sidebar/useNewSpaceForm';
 import { SpaceSensitivityControl } from '@/features/hub';
-import { SpaceGlyph } from '@/features/spaces/components/SpaceGlyph';
-import type { useSpaceEditor } from '@/features/spaces/hooks/useSpaceEditor';
-import { GENERAL_SPACE_ID, normalizeHexColor, openSpacesInOrder } from '@/features/spaces/model/spaces';
+import {
+  GENERAL_SPACE_ID,
+  normalizeHexColor,
+  openSpacesInOrder,
+  SpaceGlyph,
+  type useSpaceEditor,
+} from '@/features/spaces';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { handleAsyncEvent } from '@/utils/promiseHandlers';
 

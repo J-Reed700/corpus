@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import { Button, Input, SearchableSelect, SettingsRow, SettingsSection } from '@/components/ui';
-import { useCloudModels } from '@/features/model/hooks/useCloudModels';
+import { useCloudModels } from '@/features/model';
 import type { CloudProvider } from '@/lib/bindings';
 import { useCloudApiKeyMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';

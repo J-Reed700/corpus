@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { RecommendationCardBody } from '@/features/model/components/RecommendationCardBody';
+import { RecommendationCardBody } from '@/features/model';
 import type { RecommendationDto } from '@/lib/bindings';
 import type { ModelRecommendation } from '@/types/modelCatalog';
 import { VISION_CAPABILITY } from '@/utils/visionGeometry';

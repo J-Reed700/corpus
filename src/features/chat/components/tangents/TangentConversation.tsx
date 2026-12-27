@@ -10,7 +10,7 @@ import { deriveMessageMetadata } from '@/features/chat/controller/messageMetadat
 import { reconcilePersistedMessages } from '@/features/chat/controller/optimisticMessages';
 import { useTurnEnds } from '@/features/chat/hooks/useTurnEnds';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useStopSpeechOnChange } from '@/features/speech/hooks/useSpeech';
+import { useStopSpeechOnChange } from '@/features/speech';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { ConversationSnapshotProvider, useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState, RegenerateOptions } from '@/shared/conversations/conversationsStore.types';

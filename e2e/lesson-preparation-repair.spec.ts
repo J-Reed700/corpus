@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { installLearningStudioBackend } from './helpers/learningStudioBackend';
 
-test('Completed checking gives way to visible repair progress: the status line names it, Details shows the step', async ({ page, browserName }) => {
+test('Completed checking gives way to visible repair progress: the status line names it, Details shows the step', async ({ page, browserName }, testInfo) => {
   await installLearningStudioBackend(page);
   await page.goto('/studio');
   await expect(page.getByRole('button', { name: /Reasoning from field observations/ })).toBeVisible();
@@ -44,11 +44,11 @@ test('Completed checking gives way to visible repair progress: the status line n
   await expect(panel.getByRole('progressbar')).toHaveCount(0);
   await expect(panel.getByText('Still to check')).toHaveCount(0);
   await panel.scrollIntoViewIfNeeded();
-  await panel.screenshot({ path: `e2e-results/lesson-repair-progress-${browserName}.png` });
+  await panel.screenshot({ path: testInfo.outputPath(`lesson-repair-progress-${browserName}.png`) });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel.getByText(/Correcting affected section 4 of 9/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await panel.screenshot({ path: `e2e-results/lesson-repair-progress-narrow-${browserName}.png` });
+  await panel.screenshot({ path: testInfo.outputPath(`lesson-repair-progress-narrow-${browserName}.png`) });
   await panel.getByRole('button', { name: 'Details' }).click();
   await expect(panel.getByText('Waiting for model output')).toHaveCount(0);
   await expect(panel.getByRole('status')).toContainText('Fact checks & repairs');

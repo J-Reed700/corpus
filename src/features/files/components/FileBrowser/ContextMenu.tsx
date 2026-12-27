@@ -43,7 +43,7 @@ import {
   useDocumentSpaceMembershipsQuery,
   useLibraryDocumentActions,
 } from '@/features/files/hooks/useLibraryDocumentActions';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
+import { useSpacesQuery } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { describeError } from '@/lib/errorHandling';
 import { toast } from '@/stores/toastStore';

@@ -12,10 +12,14 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { Skeleton } from '@/components/Skeleton';
 import { useApi } from '@/contexts/ApiContext';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { useDownloadActions } from '@/features/model/hooks/useDownloads';
-import { summarizeModelDownloads, useDownloadState, type ModelDownloadSummary } from '@/features/model/hooks/useDownloadState';
-import { useShownFits } from '@/features/model/hooks/useModelFits';
+import {
+  type ModelDownloadSummary,
+  summarizeModelDownloads,
+  useDownloadActions,
+  useDownloadedModels,
+  useDownloadState,
+  useShownFits,
+} from '@/features/model';
 import { startModelDownload } from '@/features/settings/hooks/startModelDownload';
 import { useHuggingFaceTokenStatusQuery } from '@/features/settings/hooks/useHuggingFaceTokenQuery';
 import { useToastStore } from '@/stores/toastStore';

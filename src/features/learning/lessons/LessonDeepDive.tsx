@@ -6,7 +6,7 @@ import { PlainError } from '@/components/PlainError';
 import { Button } from '@/components/ui/button';
 import { useSectionDeepDive } from '@/features/learning/lessons/LessonDeepDiveScope';
 import { SourceLine } from '@/features/learning/sources/SourceLine';
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
+import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LearningDeepDiveDto, LearningSourceDto } from '@/lib/bindings';
 
 /** Asks for a deep dive centred on what the learner names. */

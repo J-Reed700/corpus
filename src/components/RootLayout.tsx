@@ -3,14 +3,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Pencil, PenLine } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
+import { useDeepResearchJobs } from '@/features/chat/shell';
+import { useJournalSyntheses, useSynthesisPanel } from '@/features/journal/shell';
+import { useStopSpeechOnChange } from '@/features/speech';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 
 import { useRestoreLockoutStore } from '../features/backup/restoreLockoutStore';
-import { useDeepResearchJobs } from '../features/chat/hooks/useDeepResearchJobs';
-import { useJournalSyntheses } from '../features/journal/synthesis/api';
-import { useSynthesisPanel } from '../features/journal/synthesis/synthesisPanel';
 import { CommandPalette } from '../features/palette/components/CommandPalette';
-import { useStopSpeechOnChange } from '../features/speech/hooks/useSpeech';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useRegisterPaletteCommands } from '../shared/commands/useRegisterPaletteCommands';
 import { useEditMode } from '../shared/edits/editMode';
@@ -25,12 +24,13 @@ const ContentEditor = lazy(async () => ({
   default: (await import('../shared/edits/ContentEditor')).ContentEditor,
 }));
 
-// The file editor's questions need CodeMirror, which the first screen does not: they load beside it.
+// Import leaf modules directly rather than the `file-edit` barrel so CodeMirror
+// (`editingExtension`) never enters the cold-boot bundle.
 const FileEditDialogs = lazy(async () => ({
-  default: (await import('../features/file-edit')).FileEditDialogs,
+  default: (await import('../features/file-edit/components/FileEditDialogs')).FileEditDialogs,
 }));
 const WindowCloseGuard = lazy(async () => ({
-  default: (await import('../features/file-edit')).WindowCloseGuard,
+  default: (await import('../features/file-edit/components/WindowCloseGuard')).WindowCloseGuard,
 }));
 
 const QuickCaptureDialog = lazy(async () => ({

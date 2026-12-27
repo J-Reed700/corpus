@@ -7,7 +7,7 @@ import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/fea
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
 import DualCodingToolbar from '@/features/learning/canvas/DualCodingToolbar';
 import { useCreateLearningCanvas, useCreateLearningCanvasSnapshot, useLearningCanvas, useRestoreLearningCanvasSnapshot, useSaveLearningCanvas } from '@/features/learning/canvas/useLearningCanvas';
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 import type { JsonValue, LearningCanvasDto, LearningCanvasSnapshotDto, LearningLessonDto } from '@/lib/bindings';
 import { registerPendingSave } from '@/lib/pendingSaves';
 
@@ -313,6 +313,7 @@ export default function CanvasPanel({
             lessonTitle={effectiveLessonTitle}
             lessonObjective={lesson?.objective}
             lessonBlocks={lessonBlocks}
+            theme={theme}
             onApplyTemplate={(sceneJson, outline, elementCount) => {
               handleSceneChange({ sceneJson, outline, elementCount });
               setSurfaceVersion((v) => v + 1);

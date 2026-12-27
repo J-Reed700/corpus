@@ -20,9 +20,10 @@ const mocks = vi.hoisted(() => ({
   openedSessions: [] as string[],
 }));
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api', () => ({ default: {}, VaultAPI: {} }));
+vi.mock('@/lib/apiResult', () => {
   let count = 0;
-  return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, default: {}, VaultAPI: {} };
+  return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, isConflict: () => false };
 });
 vi.mock('@/shared/ipc/transport', () => ({
   apiCall: (command: string) => {

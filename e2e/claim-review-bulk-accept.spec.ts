@@ -13,7 +13,7 @@ const STATEMENTS = [
   'The river froze over in early December.',
 ];
 
-test('Accepting one source for all its statements verifies those it states, keeps the rest, and undoes in one step', async ({ page, browserName }) => {
+test('Accepting one source for all its statements verifies those it states, keeps the rest, and undoes in one step', async ({ page, browserName }, testInfo) => {
   await installLearningStudioBackend(page);
   await page.goto('/studio');
   await expect(page.getByRole('button', { name: /Reasoning from field observations/ })).toBeVisible();
@@ -33,7 +33,7 @@ test('Accepting one source for all its statements verifies those it states, keep
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/5 statements rest on this source in this course/)).toBeVisible();
   await expect(dialog.getByRole('radio', { name: /a reliable identified source/ })).toBeChecked();
-  await page.screenshot({ path: `e2e-results/claim-review-bulk-dialog-${browserName}.png` });
+  await page.screenshot({ path: testInfo.outputPath(`claim-review-bulk-dialog-${browserName}.png`) });
   await dialog.getByRole('button', { name: 'Accept for 5 statements' }).click();
 
   await expect(page.getByText(/Trusted County Farmers’ Almanac, 1890 for this course: 4 statements verified, 1 still needs you\./)).toBeVisible();

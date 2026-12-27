@@ -9,57 +9,21 @@ import {
   workspaceNotesQueryOptions,
 } from '@/features/journal/api/queries';
 import { isConflict } from '@/lib/apiResult';
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { awaitPendingNoteFlushes, useNoteAutosave } from '@/shared/notes/useNoteAutosave';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 import { unwrapApiResult } from '@/types/api/result';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
 
-function nowIso(): string {
-  return new Date().toISOString();
-}
+import {
+  defaultJournalTitle,
+  nowIso,
+  rememberedJournalPageId,
+  rememberNoteId,
+  sortPages,
+  UNTITLED_PAGE,
+} from './journalNoteStorage';
+import { useJournalPageMutations } from './useJournalPageMutations';
 
-/** Title given to a journal's first page by earlier builds; shown as untitled. */
-export function defaultJournalTitle(spaceName: string): string {
-  return `Journal · ${spaceName}`;
-}
-
-function storageKeyFor(spaceId: string): string {
-  return `journal.noteBySpace.${spaceId}`;
-}
-
-/**
- * Which page this journal was last on. A remembered selection is a UI
- * preference, not state the backend reads, so localStorage is the right home.
- */
-export function rememberedJournalPageId(spaceId: string): string | null {
-  try {
-    return localStorage.getItem(storageKeyFor(spaceId))?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-function rememberNoteId(spaceId: string, noteId: string): void {
-  try {
-    localStorage.setItem(storageKeyFor(spaceId), noteId);
-  } catch {
-    // Ignore localStorage failures in constrained environments.
-  }
-}
-
-function timestamp(value: string): number {
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-/** Most recently updated first, with a total tie-break so it never reshuffles. */
-function sortPages(notes: WorkspaceNote[]): WorkspaceNote[] {
-  return [...notes].sort((a, b) => {
-    const delta = timestamp(b.updatedAt) - timestamp(a.updatedAt);
-    if (delta !== 0) return delta;
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-  });
-}
+export { defaultJournalTitle, rememberedJournalPageId, UNTITLED_PAGE };
 
 export interface UseJournalNoteResult {
   activeNote: WorkspaceNote | null;
@@ -87,12 +51,10 @@ export interface UseJournalNoteResult {
 
 const DEBOUNCE_MS = 450;
 
-/** What a page is called until its writer names it. */
-export const UNTITLED_PAGE = 'Untitled page';
-
 /**
- * Owns the per-journal notebook WorkspaceNote lifecycle: load, debounced
- * autosave, flush on unload.
+ * Owns the per-journal notebook WorkspaceNote lifecycle: fresh load after any
+ * settling unmount flush, debounced autosave via `useNoteAutosave`, and page
+ * mutations.
  */
 export function useJournalNote(options: {
   journalSpaceId: string | null;
@@ -115,13 +77,12 @@ export function useJournalNote(options: {
   const activeNoteSpaceIdRef = useRef<string | null>(null);
   const currentSpaceIdRef = useRef<string | null>(journalSpaceId);
   currentSpaceIdRef.current = journalSpaceId;
+  const saveTargetSpaceOverrideRef = useRef<string | null | undefined>(undefined);
   const pagesRef = useRef<WorkspaceNote[]>([]);
-  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyRef = useRef<boolean>(false);
   const appliedRequestRef = useRef<string | null>(null);
   const selectionSeqRef = useRef<number>(0);
 
-  const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const persistQueue = useRef(createNoteSaveQueue(api));
   const queryClient = useQueryClient();
   const pagesQuery = useQuery({
@@ -133,6 +94,7 @@ export function useJournalNote(options: {
     [pagesQuery.data],
   );
   pagesRef.current = pages;
+
   const setPagesForSpace = useCallback(
     (
       targetSpaceId: string | null | undefined,
@@ -165,121 +127,92 @@ export function useJournalNote(options: {
     }
   }, [journalSpaceId, pages]);
 
-  const clearPersistTimer = useCallback(() => {
-    if (persistTimerRef.current) {
-      clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = null;
-    }
-  }, []);
-
-  const drainSaveQueue = useCallback(async (): Promise<void> => {
-    let pending = saveQueueRef.current;
-    await pending;
-    while (saveQueueRef.current !== pending) {
-      pending = saveQueueRef.current;
-      await pending;
-    }
-  }, []);
-
-  const persistNote = useCallback(
-    async (note: WorkspaceNote, sourceSpaceId?: string | null): Promise<boolean> => {
-      // Capture the source space before enqueueing so a space switch cannot
-      // write this note into the newly selected space's cache.
-      const targetSpaceId =
-        sourceSpaceId !== undefined
-          ? sourceSpaceId
-          : (activeNoteSpaceIdRef.current ?? note.journalId ?? currentSpaceIdRef.current);
-      const write = async (): Promise<boolean> => {
-        const saved = await persistQueue.current(note);
-        const result = { data: saved };
-        // A response acknowledges only the snapshot sent. Typing while IPC is
-        // pending must remain dirty and must never be replaced by that response.
-        if (noteRef.current === note) {
-          setSaveError(null);
-          dirtyRef.current = false;
-          setHasPendingChanges(false);
-          setActiveNote(result.data);
-          noteRef.current = result.data;
-        }
-        // Keep the sidebar's page list honest: a save moves the page to the top of
-        // "most recently updated" and may have renamed it.
-        setPagesForSpace(targetSpaceId, (current) =>
-          sortPages(
-            current.some((page) => page.id === result.data.id)
-              ? current.map((page) =>
-                  page.id === result.data.id ? result.data : page,
-                )
-              : [...current, result.data],
-          ),
-        );
-        await queryClient.invalidateQueries({
-          queryKey: WORKSPACE_NOTES_QUERY_KEY,
-        });
-        return true;
-      };
-      // Serialize writes so an older request cannot land after a newer one.
-      const queued = saveQueueRef.current
-        .then(write, write)
-        .catch((error: unknown) => {
-          setSaveError(
-            isConflict(error)
-              ? 'This page changed outside this editor. Your unsaved draft is preserved — copy or reload before saving.'
-              : error instanceof Error
-                ? error.message
-                : 'Could not save this page.',
-          );
-          return false;
-        });
-      saveQueueRef.current = queued;
-      return queued;
-    },
-    [queryClient, setPagesForSpace],
-  );
-
-  const saveNow = useCallback(async (sourceSpaceId?: string | null): Promise<boolean> => {
-    if (!dirtyRef.current || !noteRef.current) return true;
+  const persistActiveNote = useCallback(async (): Promise<boolean> => {
+    const snapshot = noteRef.current;
+    if (!snapshot || !dirtyRef.current) return true;
+    // Capture the source space before awaiting so a space switch cannot write
+    // this note into the newly selected space's cache.
     const targetSpaceId =
-      sourceSpaceId !== undefined
-        ? sourceSpaceId
-        : (activeNoteSpaceIdRef.current ?? noteRef.current.journalId ?? currentSpaceIdRef.current);
-    setIsSavingNow(true);
-    clearPersistTimer();
+      saveTargetSpaceOverrideRef.current !== undefined
+        ? saveTargetSpaceOverrideRef.current
+        : (activeNoteSpaceIdRef.current ?? snapshot.journalId ?? currentSpaceIdRef.current);
     try {
-      while (dirtyRef.current && noteRef.current) {
-        if (!(await persistNote(noteRef.current, targetSpaceId))) return false;
+      const saved = await persistQueue.current(snapshot);
+      // A response acknowledges only the snapshot sent. Typing while IPC is
+      // pending must remain dirty and must never be replaced by that response.
+      if (noteRef.current === snapshot) {
+        setSaveError(null);
+        dirtyRef.current = false;
+        setHasPendingChanges(false);
+        setActiveNote(saved);
+        noteRef.current = saved;
       }
+      // Keep the sidebar's page list honest: a save moves the page to the top of
+      // "most recently updated" and may have renamed it.
+      setPagesForSpace(targetSpaceId, (current) =>
+        sortPages(
+          current.some((page) => page.id === saved.id)
+            ? current.map((page) => (page.id === saved.id ? saved : page))
+            : [...current, saved],
+        ),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: WORKSPACE_NOTES_QUERY_KEY,
+      });
       return true;
-    } finally {
-      clearPersistTimer();
-      setIsSavingNow(false);
+    } catch (error: unknown) {
+      setSaveError(
+        isConflict(error)
+          ? 'This page changed outside this editor. Your unsaved draft is preserved — copy or reload before saving.'
+          : error instanceof Error
+            ? error.message
+            : 'Could not save this page.',
+      );
+      return false;
     }
-  }, [clearPersistTimer, persistNote]);
+  }, [queryClient, setPagesForSpace]);
 
-  useEffect(() => registerPendingSave(() => saveNow()), [saveNow]);
+  const autosave = useNoteAutosave({
+    delayMs: DEBOUNCE_MS,
+    hasUnsavedChanges: () => dirtyRef.current && noteRef.current !== null,
+    onSave: persistActiveNote,
+    registerGlobalFlush: true,
+    flushOnHideAndUnload: true,
+    flushOnUnmount: true,
+    trackCrossMount: true,
+  });
+
+  const saveNow = useCallback(
+    async (sourceSpaceId?: string | null): Promise<boolean> => {
+      if (!dirtyRef.current || !noteRef.current) return true;
+      setIsSavingNow(true);
+      const previousOverride = saveTargetSpaceOverrideRef.current;
+      if (sourceSpaceId !== undefined) {
+        saveTargetSpaceOverrideRef.current = sourceSpaceId;
+      }
+      try {
+        return await autosave.flush();
+      } finally {
+        saveTargetSpaceOverrideRef.current = previousOverride;
+        setIsSavingNow(false);
+      }
+    },
+    [autosave],
+  );
 
   const updateNote = useCallback(
     (updater: (note: WorkspaceNote) => WorkspaceNote) => {
       const current = noteRef.current;
       if (!current) return;
-      const noteSpaceId = activeNoteSpaceIdRef.current ?? current.journalId ?? currentSpaceIdRef.current;
       const updated = { ...updater(current), updatedAt: nowIso() };
       noteRef.current = updated;
       setActiveNote(updated);
 
       dirtyRef.current = true;
       setHasPendingChanges(true);
-
-      if (persistTimerRef.current) {
-        clearTimeout(persistTimerRef.current);
-      }
-      persistTimerRef.current = setTimeout(handleAsyncEvent(async () => {
-        persistTimerRef.current = null;
-        const latest = noteRef.current;
-        if (!latest || activeNoteSpaceIdRef.current !== noteSpaceId) return;
-        await persistNote(latest, noteSpaceId);
-      }), DEBOUNCE_MS);
+      autosave.schedule();
     },
-    [persistNote],
+    [autosave],
   );
 
   useEffect(() => {
@@ -312,10 +245,17 @@ export function useJournalNote(options: {
       setIsLoadingNote(true);
       setLoadError(null);
 
+      // Await any unmount/navigation flush from a previous editor instance
+      // before fetching fresh (`staleTime: 0`) so reopening `/journals` never
+      // hydrates a pre-flush revision.
+      await awaitPendingNoteFlushes();
+      if (cancelled) return;
+
       const allPages = sortPages(
-        await queryClient.fetchQuery(
-          workspaceNotesQueryOptions(journalSpaceId, api),
-        ),
+        await queryClient.fetchQuery({
+          ...workspaceNotesQueryOptions(journalSpaceId, api),
+          staleTime: 0,
+        }),
       );
       if (cancelled) return;
 
@@ -381,64 +321,12 @@ export function useJournalNote(options: {
     };
   }, [journalSpaceId, journalName, requestedNoteId, saveNow, queryClient, api]);
 
-  useEffect(() => {
-    const flush = () => {
-      if (dirtyRef.current && noteRef.current) {
-        void persistNote(noteRef.current, activeNoteSpaceIdRef.current);
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
-    };
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!dirtyRef.current) return;
-      event.preventDefault();
-      event.returnValue = '';
-      flush();
-    };
-    window.addEventListener('beforeunload', beforeUnload);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('beforeunload', beforeUnload);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [persistNote]);
-
-  useEffect(
-    () => () => {
-      if (dirtyRef.current && noteRef.current) {
-        void persistNote(noteRef.current, activeNoteSpaceIdRef.current);
-      }
-      clearPersistTimer();
-    },
-    [clearPersistTimer, persistNote],
-  );
-
-  const refreshPages = useCallback(async (): Promise<WorkspaceNote[]> => {
-    if (!journalSpaceId) return pagesRef.current;
-    try {
-      return sortPages(
-        await queryClient.fetchQuery({
-          ...workspaceNotesQueryOptions(journalSpaceId, api),
-          staleTime: 0,
-        }),
-      );
-    } catch (error) {
-      setLoadError(
-        error instanceof Error
-          ? error.message
-          : 'Could not refresh this journal.',
-      );
-      return pagesRef.current;
-    }
-  }, [api, journalSpaceId, queryClient]);
-
   /** Makes `note` the page being edited, remembering it for this journal. */
   const openPage = useCallback(
     (note: WorkspaceNote) => {
       selectionSeqRef.current += 1;
       if (journalSpaceId) rememberNoteId(journalSpaceId, note.id);
-      clearPersistTimer();
+      autosave.cancelTimer();
       setActiveNote(note);
       noteRef.current = note;
       activeNoteSpaceIdRef.current = journalSpaceId;
@@ -446,164 +334,27 @@ export function useJournalNote(options: {
       setHasPendingChanges(false);
       setSaveError(null);
     },
-    [clearPersistTimer, journalSpaceId],
+    [autosave, journalSpaceId],
   );
 
-  const selectPage = useCallback(
-    async (noteId: string): Promise<void> => {
-      if (noteRef.current?.id === noteId) return;
-      const requestSeq = ++selectionSeqRef.current;
-      // Leaving a page must not drop its unsaved edits.
-      if (!(await saveNow())) return;
-      if (selectionSeqRef.current !== requestSeq) return;
-      // The page may have been written since it was listed (a synthesis, a
-      // capture), so read it fresh rather than trusting the cached copy.
-      const fresh = await refreshPages();
-      if (selectionSeqRef.current !== requestSeq) return;
-      const target = fresh.find((page) => page.id === noteId) ?? null;
-      if (!target) {
-        setSaveError('That page is no longer here.');
-        return;
-      }
-      if (!(await saveNow())) return;
-      if (selectionSeqRef.current !== requestSeq) return;
-      openPage(target);
-    },
-    [openPage, refreshPages, saveNow],
-  );
-
-  const createPage = useCallback(
-    async (title: string): Promise<WorkspaceNote | null> => {
-      const targetSpaceId = journalSpaceId;
-      if (!(await saveNow(targetSpaceId))) return null;
-      const created = await api.createWorkspaceNote(
-        title,
-        targetSpaceId ?? undefined,
-      );
-      if (!created.ok) {
-        setSaveError(created.error);
-        return null;
-      }
-      setPagesForSpace(targetSpaceId, (current) =>
-        sortPages([...current, created.data]),
-      );
-      if (!(await saveNow(targetSpaceId))) return null;
-      if (currentSpaceIdRef.current === targetSpaceId) {
-        openPage(created.data);
-      }
-      await queryClient.invalidateQueries({
-        queryKey: WORKSPACE_NOTES_QUERY_KEY,
-      });
-      return created.data;
-    },
-    [saveNow, api, journalSpaceId, setPagesForSpace, openPage, queryClient],
-  );
-
-  const renamePage = useCallback(
-    async (noteId: string, title: string): Promise<boolean> => {
-      const targetSpaceId = journalSpaceId;
-      const next = title.trim() || UNTITLED_PAGE;
-      if (noteRef.current?.id === noteId) {
-        if (noteRef.current.title === next) return true;
-        updateNote((note) => ({ ...note, title: next }));
-        return saveNow(targetSpaceId);
-      }
-      const page = pagesRef.current.find(
-        (candidate) => candidate.id === noteId,
-      );
-      if (!page) return false;
-      if (page.title === next) return true;
-      const result = await api.updateWorkspaceNote({
-        ...page,
-        title: next,
-      });
-      if (!result.ok) {
-        setSaveError(result.error);
-        return false;
-      }
-      setPagesForSpace(targetSpaceId, (current) =>
-        sortPages(
-          current.map((candidate) =>
-            candidate.id === noteId ? result.data : candidate,
-          ),
-        ),
-      );
-      await queryClient.invalidateQueries({
-        queryKey: WORKSPACE_NOTES_QUERY_KEY,
-      });
-      return true;
-    },
-    [api, journalSpaceId, setPagesForSpace, queryClient, updateNote, saveNow],
-  );
-
-  const deletePage = useCallback(
-    async (noteId: string): Promise<boolean> => {
-      const targetSpaceId = journalSpaceId;
-      const wasOpen = noteRef.current?.id === noteId;
-      if (wasOpen) {
-        selectionSeqRef.current += 1;
-        clearPersistTimer();
-      }
-      // Drain any in-flight save before deleting so an older write cannot
-      // resolve after deletion and re-insert the deleted page into cache.
-      await drainSaveQueue();
-      const result = await api.deleteWorkspaceNote(noteId);
-      if (!result.ok) {
-        setSaveError(result.error);
-        return false;
-      }
-      let remaining: WorkspaceNote[] = [];
-      setPagesForSpace(targetSpaceId, (current) => {
-        remaining = current.filter((page) => page.id !== noteId);
-        return remaining;
-      });
-      if (wasOpen && currentSpaceIdRef.current === targetSpaceId) {
-        dirtyRef.current = false;
-        setHasPendingChanges(false);
-        const next = remaining[0] ?? null;
-        if (next) {
-          openPage(next);
-        } else {
-          setActiveNote(null);
-          noteRef.current = null;
-          activeNoteSpaceIdRef.current = null;
-        }
-      }
-      await queryClient.invalidateQueries({
-        queryKey: WORKSPACE_NOTES_QUERY_KEY,
-      });
-      return true;
-    },
-    [api, clearPersistTimer, drainSaveQueue, journalSpaceId, openPage, queryClient, setPagesForSpace],
-  );
-
-  const deleteActiveNote = useCallback(async (): Promise<boolean> => {
-    const current = noteRef.current;
-    if (!current) return false;
-    const targetSpaceId = activeNoteSpaceIdRef.current ?? journalSpaceId;
-    selectionSeqRef.current += 1;
-    clearPersistTimer();
-    await drainSaveQueue();
-    const result = await api.deleteWorkspaceNote(current.id);
-    if (!result.ok) {
-      setSaveError(result.error);
-      return false;
-    }
-    if (noteRef.current?.id === current.id) {
-      dirtyRef.current = false;
-      setHasPendingChanges(false);
-      setActiveNote(null);
-      noteRef.current = null;
-      activeNoteSpaceIdRef.current = null;
-    }
-    setPagesForSpace(targetSpaceId, (items) =>
-      items.filter((page) => page.id !== current.id),
-    );
-    await queryClient.invalidateQueries({
-      queryKey: WORKSPACE_NOTES_QUERY_KEY,
-    });
-    return true;
-  }, [api, clearPersistTimer, drainSaveQueue, journalSpaceId, queryClient, setPagesForSpace]);
+  const mutations = useJournalPageMutations({
+    journalSpaceId,
+    noteRef,
+    activeNoteSpaceIdRef,
+    currentSpaceIdRef,
+    pagesRef,
+    dirtyRef,
+    selectionSeqRef,
+    setActiveNote,
+    setLoadError,
+    setSaveError,
+    setHasPendingChanges,
+    setPagesForSpace,
+    openPage,
+    updateNote,
+    saveNow,
+    drainSaves: autosave.drain,
+  });
 
   return {
     activeNote,
@@ -615,11 +366,6 @@ export function useJournalNote(options: {
     isSavingNow,
     updateNote,
     saveNow,
-    deleteActiveNote,
-    selectPage,
-    createPage,
-    renamePage,
-    deletePage,
-    refreshPages,
+    ...mutations,
   };
 }

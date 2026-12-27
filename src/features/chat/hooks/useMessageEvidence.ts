@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 
 import { provenanceLabel, sourceProvenance } from '@/features/chat/model/sourceProvenance';
-import { useCitationInteractions } from '@/features/reading/hooks/useCitationInteractions';
-import { usePassageReferenceIds } from '@/features/reading/hooks/usePassageReferencesQuery';
+import { useCitationInteractions, usePassageReferenceIds } from '@/features/reading';
 import type { LinesDto, RevisionTargetDto } from '@/lib/bindings';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';

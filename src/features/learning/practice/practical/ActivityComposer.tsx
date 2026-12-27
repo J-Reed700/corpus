@@ -3,7 +3,7 @@ import { useRef, useState, type RefObject } from "react";
 import { LoaderCircle, Plus } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import type {
   GenerateLearningPracticalActivityRequestDto,
   LearningBuiltinRuntimeCapability,

@@ -119,11 +119,11 @@ test('Lesson preparation explains verification and research across navigation an
   await expect(panel.getByText(/No new output or completed step/)).toBeVisible();
   await panel.getByText('Recent activity', { exact: true }).click();
   await panel.getByRole('status').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `e2e-results/lesson-preparation-desktop-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-desktop-${browserName}.png`) });
   const desktopViewport = page.viewportSize()!;
   await page.setViewportSize({ width: desktopViewport.width, height: 1600 });
   await panel.getByRole('status').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `e2e-results/lesson-preparation-expanded-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-expanded-${browserName}.png`) });
   await page.setViewportSize(desktopViewport);
   await panel.getByRole('button', { name: 'Details' }).click();
   // Collapsed keeps the bar and Pause; the details leave the page.
@@ -145,15 +145,15 @@ test('Lesson preparation explains verification and research across navigation an
   await panel.getByRole('button', { name: 'Pause lesson preparation' }).scrollIntoViewIfNeeded();
   await expect(panel.getByRole('button', { name: 'Pause lesson preparation' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: `e2e-results/lesson-preparation-narrow-bottom-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-narrow-bottom-${browserName}.png`) });
   await panel.getByRole('status').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `e2e-results/lesson-preparation-narrow-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-narrow-${browserName}.png`) });
   await panel.getByRole('button', { name: 'Details' }).click();
   await panel.getByRole('button', { name: 'Pause lesson preparation' }).click();
   await expect(panel.getByRole('status')).toContainText('Lesson preparation paused');
   await expect(panel.getByRole('button', { name: 'Resume lesson preparation' })).toBeVisible();
   await expect(panel.getByRole('alert')).toHaveCount(0);
-  await page.screenshot({ path: `e2e-results/lesson-preparation-paused-narrow-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-paused-narrow-${browserName}.png`) });
   await openStudioSection(page, 'Sources');
   await openStudioSection(page, 'Lessons');
   await expect(panel.getByRole('status')).toContainText('Lesson preparation paused');
@@ -162,7 +162,7 @@ test('Lesson preparation explains verification and research across navigation an
   await expect(panel.getByText(/stays paused until you choose Resume, even after reopening/)).toBeVisible();
   await page.setViewportSize(desktopViewport);
   await panel.getByRole('status').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `e2e-results/lesson-preparation-paused-desktop-${browserName}.png` });
+  await page.screenshot({ path: test.info().outputPath(`lesson-preparation-paused-desktop-${browserName}.png`) });
   await panel.getByRole('button', { name: 'Resume lesson preparation' }).click();
   await expect(panel.getByRole('status')).toContainText('Preparing');
   await expect(panel.getByText('Retry queued')).toBeVisible();
@@ -195,7 +195,7 @@ test("Study activity remains interactive across tabs and handles a slow referenc
   await activity.getByText('Task details').click();
   await expect(activity.getByText(/not live completion indicators/)).toBeVisible();
   await expect(activity.getByRole('progressbar')).toHaveCount(0);
-  await page.screenshot({ path: `e2e-results/study-activity-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`study-activity-${browserName}.png`), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await activity.getByRole('button', { name: 'Open task', exact: true }).click();
@@ -203,7 +203,7 @@ test("Study activity remains interactive across tabs and handles a slow referenc
   await page.evaluate(() => (window as unknown as { __STUDY_ACTIVITY_TEST__: { fail: () => void } }).__STUDY_ACTIVITY_TEST__.fail());
   await expect(activity.getByText('The reference website did not respond.')).toBeVisible();
   await expect(activity.getByText(/Took/)).toBeVisible();
-  await page.screenshot({ path: `e2e-results/study-activity-narrow-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`study-activity-narrow-${browserName}.png`), fullPage: true });
   await activity.getByRole('button', { name: 'Return to task to retry' }).click();
   await page.getByRole('button', { name: 'Check for changes', exact: true }).click();
   await expect(activity.getByText('Waiting for the result')).toBeVisible();
@@ -224,14 +224,14 @@ test("Learning Studio saved draft findings can be repaired at desktop and narrow
   await expect(review.getByText("Saved draft · 1 unresolved finding")).toBeVisible();
   await expect(review.getByText("This unsupported statement is retained for review.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start this course" })).toBeDisabled();
-  await page.screenshot({ path: `e2e-results/learning-draft-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`learning-draft-${browserName}.png`), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(review.getByRole("button", { name: "Repair remaining issues" })).toBeVisible();
   const description = await review.getByText("Completed corrections are saved. One finding remains unresolved.").boundingBox();
   const repairButton = await review.getByRole("button", { name: "Repair remaining issues" }).boundingBox();
   expect(repairButton!.y).toBeGreaterThan(description!.y + description!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: `e2e-results/learning-draft-narrow-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`learning-draft-narrow-${browserName}.png`), fullPage: true });
   await review.getByRole("button", { name: "Repair remaining issues" }).click();
   await expect(review.getByText("Outline checks passed", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start this course" })).toBeEnabled();
@@ -254,7 +254,7 @@ test("Learning Studio citations trace saved evidence and support clean reading a
   await expect(reader.locator("mark.source-reader-passage")).toHaveText(excerptSentinel);
   await page.keyboard.press("Escape");
   await expect(reader).toBeHidden();
-  await page.screenshot({ path: `e2e-results/learning-reference-mvp-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`learning-reference-mvp-${browserName}.png`), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(evidence.getByText(/14 statements verified against sources/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -266,7 +266,7 @@ test("Learning Studio citations trace saved evidence and support clean reading a
   const narrowReader = page.getByRole('dialog', { name: 'Public field notes' });
   await expect(narrowReader.locator('mark.source-reader-passage')).toHaveText(excerptSentinel);
   await expect(chip).toHaveClass(/is-lit/);
-  await page.screenshot({ path: `e2e-results/learning-citations-narrow-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`learning-citations-narrow-${browserName}.png`), fullPage: true });
   await page.keyboard.press('Escape');
   await expect(narrowReader).toHaveCount(0);
   await chip.hover();
@@ -285,7 +285,7 @@ test("Learning Studio citations trace saved evidence and support clean reading a
   await expect(section.getByText('Sources', { exact: true })).toHaveCount(0);
   await expect(section).toContainText('A comparison begins by naming the measure and the period under observation.');
   await expect(page.getByText('View citation', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: `e2e-results/learning-clean-reading-narrow-${browserName}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath(`learning-clean-reading-narrow-${browserName}.png`), fullPage: true });
 
   await page.reload();
   await page.getByRole('button', { name: /Reasoning from field observations/ }).click();
@@ -420,10 +420,7 @@ async function runLearningStudioJourney(
   await notes.fill(
     "Field note: compare the same measure over a stated observation period.",
   );
-  // Leaving the workspace immediately flushes this edit before changing routes.
-  // Leave by keyboard: a click first waits on animation frames to see the
-  // button hold still, and CI WebKit can lag long enough that the 750 ms
-  // autosave starts first and the note is written twice.
+  // Leaving the workspace flushes this edit once, cancelling any pending debounce timer.
   await page.getByRole("button", { name: "All programs", exact: true }).press("Enter");
   await expect(
     page.getByRole("heading", { name: "Your programs", exact: true }),
@@ -1744,10 +1741,22 @@ async function runSourceLibraryJourney(
     )
     .toBeGreaterThan(workspaceReadsBeforeConflictReload);
   await expect(reopened.getByRole("alert")).toHaveCount(0);
-  await page.waitForTimeout(100);
-  await reopened
-    .getByLabel("Freshness policy", { exact: true })
-    .selectOption("before_use");
+  const reloadedRevision = await page.evaluate((sourceId) => {
+    const state = (
+      window as unknown as {
+        __LATTICE_LEARNING_STATE__: {
+          sourceWorkspace: {
+            sources: Array<{ id: string; revision: number }>;
+          };
+        };
+      }
+    ).__LATTICE_LEARNING_STATE__;
+    return state.sourceWorkspace.sources.find((item) => item.id === sourceId)?.revision;
+  }, addedSourceId);
+  const policySelect = reopened.getByLabel("Freshness policy", { exact: true });
+  await expect(policySelect).toHaveAttribute("data-revision", String(reloadedRevision));
+  await expect(policySelect).toBeEnabled();
+  await policySelect.selectOption("before_use");
   await expect(
     reopened.getByLabel("Freshness policy", { exact: true }),
   ).toHaveValue("before_use");
@@ -2405,7 +2414,12 @@ test("Learning Practice Workbench remains accessible without overflow at 390px",
   await runPracticeWorkbenchJourney(page, 390, 844);
 });
 
-async function runExtendedStudioJourney(page: Page, width: number, height: number) {
+async function withStudioWorkflow(
+  page: Page,
+  width: number,
+  height: number,
+  run: (workspace: Locator) => Promise<void>,
+) {
   await page.setViewportSize({ width, height });
   await installLearningStudioBackend(page);
   const pageErrors: Error[] = [];
@@ -2419,167 +2433,16 @@ async function runExtendedStudioJourney(page: Page, width: number, height: numbe
   const external = watchExternalHttpRequests(page, origin);
   const workspace = page.getByRole("navigation", { name: "Module workspace" });
 
-  await openStudioSection(page, "Quizzes");
-  const quizzes = page.getByTestId("quizzes-overview");
-  await expect(quizzes.getByRole("heading", { name: "Check what stuck, whenever you like" })).toBeVisible();
-  const moduleTest = quizzes.locator("#quiz-module-module-observation");
-  await expect(moduleTest.getByText("Questions not prepared yet", { exact: true })).toBeVisible();
-  await moduleTest.getByRole("button", { name: "Prepare test", exact: true }).click();
-  await expect(moduleTest.getByRole("button", { name: /Start test/ })).toBeVisible();
-  await expect(moduleTest.getByText(/Covers 1 of 1 lesson in this module/)).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-
-  await openStudioSection(page, "Plan");
-  const plan = page.getByTestId("learning-plan-panel");
-  await expect(plan.getByRole("heading", { name: "Revise with the work in view" })).toBeVisible();
-  await expect(plan.getByText("Required lesson count")).toBeVisible();
-  await plan.getByRole("button", { name: "Edit", exact: true }).first().click();
-  const lessonDialog = page.getByRole("dialog", { name: /^Lesson:/ });
-  await lessonDialog.getByLabel("Title", { exact: true }).fill("Compare field measurements");
-  await lessonDialog.getByLabel("Objective", { exact: true }).fill("Record a measure and the period used to observe it.");
-  await lessonDialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(lessonDialog).toHaveCount(0);
-  await expect(plan.getByText("Accepted revision 2", { exact: true })).toBeVisible();
-  await plan.getByRole("button", { name: /^Plan actions for / }).first().click();
-  await page.getByRole("menuitem", { name: "Challenge prereq", exact: true }).click();
-  await plan.getByRole("button", { name: "Preview changes", exact: true }).click();
-  await expect(plan.getByRole("heading", { name: "Review before accepting" })).toBeVisible();
-  await expect(plan.getByText("Challenge the prerequisite for Compare field measurements.", { exact: true })).toBeVisible();
-  await plan.getByRole("button", { name: "Discard draft", exact: true }).click();
-  await expect(plan.getByText("No pending revision", { exact: true })).toBeVisible();
-  expect(pageErrors.map((error) => error.message)).toEqual([]);
-  const curriculum = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { planWorkspace: { acceptedRevision: { revisionNumber: number; modules: Array<{ lessons: Array<{ title: string; objective: string }> }> }; draftRevision: unknown } } }).__LATTICE_LEARNING_STATE__;
-    return { title: state.planWorkspace.acceptedRevision.modules[0].lessons[0].title, objective: state.planWorkspace.acceptedRevision.modules[0].lessons[0].objective, draft: state.planWorkspace.draftRevision };
-  });
-  expect(curriculum).toEqual({ title: "Compare field measurements", objective: "Record a measure and the period used to observe it.", draft: null });
-
-  await openStudioSection(page, "Lessons");
-  await expect(page.getByRole("button", { name: /^Compare field measurements/ })).toBeVisible();
-
-  await openStudioSection(page, "Code & simulations");
-  const labs = page.getByTestId("practical-workbench-panel");
-  await expect(labs.getByRole("heading", { name: "Work through a real brief" })).toBeVisible();
-  await expect(labs.getByRole("heading", { name: "This device cannot run this activity right now" })).toBeVisible();
-  await expect(labs.getByText("Docker is not installed in this test environment.", { exact: false }).first()).toBeVisible();
-  const runLocally = labs.getByRole("button", { name: "Run locally", exact: true });
-  await expect(runLocally).toBeDisabled();
-  await expect(labs.getByRole("region", { name: "Run output" })).toHaveCount(0);
-
-  await openStudioSection(page, "Import & export");
-  const portability = page.getByTestId("learning-portability-workspace");
-  await expect(portability.getByRole("heading", { name: "Move this course to another computer" })).toBeVisible();
-  await expect(portability.getByText("1 lesson note stays on this computer.")).toBeVisible();
-  await portability.getByRole("button", { name: "Save to…" }).click();
-  await expect(portability.getByText(/Course file saved to \/Downloads\/.+\.lattice-learning/)).toBeVisible();
-  const saved = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
-    return state.packMutationCalls.find((item) => item.command === "save_learning_pack_as")?.request;
-  });
-  expect(saved).toMatchObject({ options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
-  expect(saved).not.toHaveProperty("fileName");
-  // Moving the course back: the file is this course, so a move finds it already here.
-  await portability.getByRole("button", { name: "Choose a course file…" }).click();
-  const preview = portability.getByRole("heading", { name: "Reasoning from field observations", exact: true });
-  await expect(preview).toBeVisible();
-  await expect(portability.getByText("Dry run · pending")).toBeVisible();
-  const alreadyHere = portability.getByRole("group", { name: "This course is already on this computer (Reasoning from field observations)" });
-  await expect(alreadyHere).toBeVisible();
-  const privacy = portability.getByRole("region", { name: "Pack privacy manifest" });
-  await expect(privacy).toContainText("Answer keys included");
-  await expect(privacy).toContainText("Hidden evaluators included");
-  await expect(privacy).toContainText("Learner evidence included");
-  await expect(privacy).toContainText("Practical artifacts included");
-  await expect(privacy).toContainText("Full source bodies included");
-  await expect(privacy).toContainText("Source redistribution confirmed");
-  await expect(privacy).toContainText("hosted runtime secrets");
-  await expect(portability.getByRole("button", { name: "Apply these changes" })).toHaveCount(0);
-  await portability.getByRole("button", { name: "Cancel preview" }).click();
-  const cancelled = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string }>; portabilityWorkspace: { imports: unknown[]; importPreviews: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
-    return { cancelCalls: state.packMutationCalls.filter((item) => item.command === "cancel_learning_pack_import_preview").length, importCount: state.portabilityWorkspace.imports.length, status: state.portabilityWorkspace.importPreviews[0]?.status };
-  });
-  expect(cancelled).toMatchObject({ cancelCalls: 1, importCount: 0, status: "cancelled" });
-
-  await portability.getByRole("button", { name: "Choose a course file…" }).click();
-  await alreadyHere.getByRole("button", { name: "Replace the copy on this computer" }).click();
-  await expect(alreadyHere).toBeHidden();
-  await portability.getByRole("button", { name: "Apply these changes" }).click();
-  const confirm = portability.getByRole("dialog", { name: "Apply the reviewed import?" });
-  await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText("“Replace the copy on this computer”");
-  await expect(confirm.getByRole("button", { name: "Confirm import" })).toBeFocused();
-  await confirm.getByRole("button", { name: "Confirm import" }).click();
-  await expect(portability.getByText("Dry run · applied")).toBeVisible();
-  await expect(portability.getByText("“Reasoning from field observations” is ready on this computer.")).toBeVisible();
-  const movedBack = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }>; portabilityWorkspace: { imports: Array<{ importedProgramId: string }> } } }).__LATTICE_LEARNING_STATE__;
-    const previews = state.packMutationCalls.filter((item) => item.command === "preview_learning_pack_import").map((item) => item.request);
-    const applied = state.packMutationCalls.find((item) => item.command === "apply_learning_pack_import")?.request;
-    return {
-      policies: previews.map((item) => item.conflictPolicy),
-      cancelCalls: state.packMutationCalls.filter((item) => item.command === "cancel_learning_pack_import_preview").length,
-      appliedReplacePreview: applied?.previewId === previews.at(-1)?.previewId,
-      importedProgramId: state.portabilityWorkspace.imports[0]?.importedProgramId,
-    };
-  });
-  expect(movedBack).toEqual({ policies: ["merge_safe", "merge_safe", "replace_after_backup"], cancelCalls: 2, appliedReplacePreview: true, importedProgramId: "program-learning-1" });
-
-  await workspace.getByRole("tab", { name: "Sources", exact: true }).click();
-  await page.getByRole("group", { name: "Sources view" }).getByRole("button", { name: "Reconnect quotes & versions", exact: true }).click();
-  const sources = page.getByTestId("source-maintenance");
-  await expect(sources.getByRole("heading", { name: "Reconnect quotes and saved versions" })).toBeVisible();
-  await sources.getByRole("button", { name: "Remove source" }).click();
-  await sources.getByLabel("Reason for removal").fill("Retaining historical citations");
-  await sources.getByRole("button", { name: "Confirm removal" }).click();
-  await expect(sources.getByText("Historical tombstone")).toBeVisible();
-  await expect(sources.getByText(/Retaining historical citations/)).toBeVisible();
-  await sources.getByLabel("Saved version").selectOption("source-version-field-notes-1");
-  await sources.getByRole("button", { name: "Re-import selected version" }).click();
-  await expect(sources.getByRole("status")).toContainText("was restored as the active source version");
-
-  await workspace.getByRole("tab", { name: "Recall", exact: true }).click();
-  await page.getByRole("group", { name: "Recall view" }).getByRole("button", { name: "Versioned cards & schedules", exact: true }).click();
-  const recall = page.getByTestId("learning-recall-evolution");
-  await expect(recall.getByRole("heading", { name: "Cards that can evolve" })).toBeVisible();
-  await expect(recall.getByText(/scheduler choice is recorded per card/)).toBeVisible();
-  await recall.getByRole("button", { name: "Edit text", exact: true }).first().click();
-  const cardDialog = page.getByRole("dialog", { name: /^Card:/ });
-  await cardDialog.getByLabel("Question", { exact: true }).fill("Which measure and period should be recorded?");
-  await cardDialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(cardDialog).toHaveCount(0);
-  await expect(recall.getByText("Which measure and period should be recorded?").first()).toBeVisible();
-  await recall.getByRole("button", { name: "I don't know yet: show me", exact: true }).first().click();
-  await recall.getByRole("button", { name: "good", exact: true }).first().click();
-  await expect(recall.getByRole("status")).toContainText("Review saved to this card’s schedule.");
-  await recall.getByRole("button", { name: "Mark as duplicate", exact: true }).click();
-  await expect(recall.getByRole("status")).toContainText("Duplicate suggestion confirmed.");
-  const recallState = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { recallV2Workspace: { cards: Array<{ id: string; contentRevision: number; content: { prompt: string }; scheduler: { reviewCount: number }; versions: unknown[]; reviewHistory: unknown[] }>; duplicates: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
-    const card = state.recallV2Workspace.cards.find((item) => item.id === "recall-card-e2e");
-    return { revision: card?.contentRevision, prompt: card?.content.prompt, versionCount: card?.versions.length, scheduler: card?.scheduler, reviewCount: card?.reviewHistory.length, duplicate: state.recallV2Workspace.duplicates[0]?.status };
-  });
-  expect(recallState).toMatchObject({ revision: 2, prompt: "Which measure and period should be recorded?", versionCount: 2, scheduler: { reviewCount: 1 }, reviewCount: 1, duplicate: "confirmed" });
-
-  // Export every course from the programs list: one is saved, one is still being prepared.
-  await page.getByRole("button", { name: "All programs", exact: true }).click();
-  await page.getByRole("button", { name: "Export all courses…" }).click();
-  const exportAll = page.getByTestId("export-all-courses");
-  await expect(exportAll.getByRole("heading", { name: "Export all courses" })).toBeVisible();
-  await exportAll.getByRole("button", { name: "Choose folder and export" }).click();
-  await expect(exportAll.getByRole("status")).toHaveText("Exported 1 of 2 courses to /Downloads/Lattice courses.");
-  await expect(exportAll.getByRole("list", { name: "Exported courses" })).toContainText("Reasoning from field observations");
-  const notExported = exportAll.getByRole("list", { name: "Courses that could not be exported" });
-  await expect(notExported).toContainText("Statistics draft");
-  await expect(notExported).toContainText("This course is still being prepared.");
-  const exportAllRequest = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
-    return state.packMutationCalls.find((item) => item.command === "export_all_learning_packs")?.request;
-  });
-  expect(exportAllRequest).toMatchObject({ operationId: expect.any(String), options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
+  await run(workspace);
 
   if (width === 390) {
-    const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth);
+    const overflow = await page.evaluate(
+      () =>
+        Math.max(
+          document.documentElement.scrollWidth,
+          document.body.scrollWidth,
+        ) - window.innerWidth,
+    );
     expect(overflow).toBeLessThanOrEqual(1);
   }
   expect(external.externalRequests).toEqual([]);
@@ -2589,15 +2452,214 @@ async function runExtendedStudioJourney(page: Page, width: number, height: numbe
   await expectNoUnsupportedIpc(page);
 }
 
-test("Learning Studio assessment, curriculum, runtime-unavailable lab, source, recall, and pack workflows on desktop", async ({ page }) => {
-  // The longest journey here: 40-50 s on an ordinary CI runner in WebKit, so the
-  // default 60 s leaves a slow runner no room to finish it.
-  test.slow();
-  await runExtendedStudioJourney(page, 1440, 1000);
+async function runAssessmentAndPlanWorkflow(page: Page, width: number, height: number) {
+  await withStudioWorkflow(page, width, height, async () => {
+    await openStudioSection(page, "Quizzes");
+    const quizzes = page.getByTestId("quizzes-overview");
+    await expect(quizzes.getByRole("heading", { name: "Check what stuck, whenever you like" })).toBeVisible();
+    const moduleTest = quizzes.locator("#quiz-module-module-observation");
+    await expect(moduleTest.getByText("Questions not prepared yet", { exact: true })).toBeVisible();
+    await moduleTest.getByRole("button", { name: "Prepare test", exact: true }).click();
+    await expect(moduleTest.getByRole("button", { name: /Start test/ })).toBeVisible();
+    await expect(moduleTest.getByText(/Covers 1 of 1 lesson in this module/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await openStudioSection(page, "Plan");
+    const plan = page.getByTestId("learning-plan-panel");
+    await expect(plan.getByRole("heading", { name: "Revise with the work in view" })).toBeVisible();
+    await expect(plan.getByText("Required lesson count")).toBeVisible();
+    await plan.getByRole("button", { name: "Edit", exact: true }).first().click();
+    const lessonDialog = page.getByRole("dialog", { name: /^Lesson:/ });
+    await lessonDialog.getByLabel("Title", { exact: true }).fill("Compare field measurements");
+    await lessonDialog.getByLabel("Objective", { exact: true }).fill("Record a measure and the period used to observe it.");
+    await lessonDialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(lessonDialog).toHaveCount(0);
+    await expect(plan.getByText("Accepted revision 2", { exact: true })).toBeVisible();
+    await plan.getByRole("button", { name: /^Plan actions for / }).first().click();
+    await page.getByRole("menuitem", { name: "Challenge prereq", exact: true }).click();
+    await plan.getByRole("button", { name: "Preview changes", exact: true }).click();
+    await expect(plan.getByRole("heading", { name: "Review before accepting" })).toBeVisible();
+    await expect(plan.getByText("Challenge the prerequisite for Compare field measurements.", { exact: true })).toBeVisible();
+    await plan.getByRole("button", { name: "Discard draft", exact: true }).click();
+    await expect(plan.getByText("No pending revision", { exact: true })).toBeVisible();
+    const curriculum = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { planWorkspace: { acceptedRevision: { revisionNumber: number; modules: Array<{ lessons: Array<{ title: string; objective: string }> }> }; draftRevision: unknown } } }).__LATTICE_LEARNING_STATE__;
+      return { title: state.planWorkspace.acceptedRevision.modules[0].lessons[0].title, objective: state.planWorkspace.acceptedRevision.modules[0].lessons[0].objective, draft: state.planWorkspace.draftRevision };
+    });
+    expect(curriculum).toEqual({ title: "Compare field measurements", objective: "Record a measure and the period used to observe it.", draft: null });
+
+    await openStudioSection(page, "Lessons");
+    await expect(page.getByRole("button", { name: /^Compare field measurements/ })).toBeVisible();
+  });
+}
+
+async function runRuntimeUnavailableAndSourceMaintenanceWorkflow(page: Page, width: number, height: number) {
+  await withStudioWorkflow(page, width, height, async (workspace) => {
+    await openStudioSection(page, "Code & simulations");
+    const labs = page.getByTestId("practical-workbench-panel");
+    await expect(labs.getByRole("heading", { name: "Work through a real brief" })).toBeVisible();
+    await expect(labs.getByRole("heading", { name: "This device cannot run this activity right now" })).toBeVisible();
+    await expect(labs.getByText("Docker is not installed in this test environment.", { exact: false }).first()).toBeVisible();
+    const runLocally = labs.getByRole("button", { name: "Run locally", exact: true });
+    await expect(runLocally).toBeDisabled();
+    await expect(labs.getByRole("region", { name: "Run output" })).toHaveCount(0);
+
+    await workspace.getByRole("tab", { name: "Sources", exact: true }).click();
+    await page.getByRole("group", { name: "Sources view" }).getByRole("button", { name: "Reconnect quotes & versions", exact: true }).click();
+    const sources = page.getByTestId("source-maintenance");
+    await expect(sources.getByRole("heading", { name: "Reconnect quotes and saved versions" })).toBeVisible();
+    await sources.getByRole("button", { name: "Remove source" }).click();
+    await sources.getByLabel("Reason for removal").fill("Retaining historical citations");
+    await sources.getByRole("button", { name: "Confirm removal" }).click();
+    await expect(sources.getByText("Historical tombstone")).toBeVisible();
+    await expect(sources.getByText(/Retaining historical citations/)).toBeVisible();
+    await sources.getByLabel("Saved version").selectOption("source-version-field-notes-1");
+    await sources.getByRole("button", { name: "Re-import selected version" }).click();
+    await expect(sources.getByRole("status")).toContainText("was restored as the active source version");
+  });
+}
+
+async function runPortabilityAndExportAllWorkflow(page: Page, width: number, height: number) {
+  await withStudioWorkflow(page, width, height, async () => {
+    await openStudioSection(page, "Import & export");
+    const portability = page.getByTestId("learning-portability-workspace");
+    await expect(portability.getByRole("heading", { name: "Move this course to another computer" })).toBeVisible();
+    await expect(portability.getByText("1 lesson note stays on this computer.")).toBeVisible();
+    await portability.getByRole("button", { name: "Save to…" }).click();
+    await expect(portability.getByText(/Course file saved to \/Downloads\/.+\.lattice-learning/)).toBeVisible();
+    const saved = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
+      return state.packMutationCalls.find((item) => item.command === "save_learning_pack_as")?.request;
+    });
+    expect(saved).toMatchObject({ options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
+    expect(saved).not.toHaveProperty("fileName");
+    // Moving the course back: the file is this course, so a move finds it already here.
+    await portability.getByRole("button", { name: "Choose a course file…" }).click();
+    const preview = portability.getByRole("heading", { name: "Reasoning from field observations", exact: true });
+    await expect(preview).toBeVisible();
+    await expect(portability.getByText("Dry run · pending")).toBeVisible();
+    const alreadyHere = portability.getByRole("group", { name: "This course is already on this computer (Reasoning from field observations)" });
+    await expect(alreadyHere).toBeVisible();
+    const privacy = portability.getByRole("region", { name: "Pack privacy manifest" });
+    await expect(privacy).toContainText("Answer keys included");
+    await expect(privacy).toContainText("Hidden evaluators included");
+    await expect(privacy).toContainText("Learner evidence included");
+    await expect(privacy).toContainText("Practical artifacts included");
+    await expect(privacy).toContainText("Full source bodies included");
+    await expect(privacy).toContainText("Source redistribution confirmed");
+    await expect(privacy).toContainText("hosted runtime secrets");
+    await expect(portability.getByRole("button", { name: "Apply these changes" })).toHaveCount(0);
+    await portability.getByRole("button", { name: "Cancel preview" }).click();
+    const cancelled = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string }>; portabilityWorkspace: { imports: unknown[]; importPreviews: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
+      return { cancelCalls: state.packMutationCalls.filter((item) => item.command === "cancel_learning_pack_import_preview").length, importCount: state.portabilityWorkspace.imports.length, status: state.portabilityWorkspace.importPreviews[0]?.status };
+    });
+    expect(cancelled).toMatchObject({ cancelCalls: 1, importCount: 0, status: "cancelled" });
+
+    await portability.getByRole("button", { name: "Choose a course file…" }).click();
+    await alreadyHere.getByRole("button", { name: "Replace the copy on this computer" }).click();
+    await expect(alreadyHere).toBeHidden();
+    await portability.getByRole("button", { name: "Apply these changes" }).click();
+    const confirm = portability.getByRole("dialog", { name: "Apply the reviewed import?" });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText("“Replace the copy on this computer”");
+    await expect(confirm.getByRole("button", { name: "Confirm import" })).toBeFocused();
+    await confirm.getByRole("button", { name: "Confirm import" }).click();
+    await expect(portability.getByText("Dry run · applied")).toBeVisible();
+    await expect(portability.getByText("“Reasoning from field observations” is ready on this computer.")).toBeVisible();
+    const movedBack = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }>; portabilityWorkspace: { imports: Array<{ importedProgramId: string }> } } }).__LATTICE_LEARNING_STATE__;
+      const previews = state.packMutationCalls.filter((item) => item.command === "preview_learning_pack_import").map((item) => item.request);
+      const applied = state.packMutationCalls.find((item) => item.command === "apply_learning_pack_import")?.request;
+      return {
+        policies: previews.map((item) => item.conflictPolicy),
+        cancelCalls: state.packMutationCalls.filter((item) => item.command === "cancel_learning_pack_import_preview").length,
+        appliedReplacePreview: applied?.previewId === previews.at(-1)?.previewId,
+        importedProgramId: state.portabilityWorkspace.imports[0]?.importedProgramId,
+      };
+    });
+    expect(movedBack).toEqual({ policies: ["merge_safe", "merge_safe", "replace_after_backup"], cancelCalls: 2, appliedReplacePreview: true, importedProgramId: "program-learning-1" });
+
+    // Export every course from the programs list: one is saved, one is still being prepared.
+    await page.getByRole("button", { name: "All programs", exact: true }).click();
+    await page.getByRole("button", { name: "Export all courses…" }).click();
+    const exportAll = page.getByTestId("export-all-courses");
+    await expect(exportAll.getByRole("heading", { name: "Export all courses" })).toBeVisible();
+    await exportAll.getByRole("button", { name: "Choose folder and export" }).click();
+    await expect(exportAll.getByRole("status")).toHaveText("Exported 1 of 2 courses to /Downloads/Lattice courses.");
+    await expect(exportAll.getByRole("list", { name: "Exported courses" })).toContainText("Reasoning from field observations");
+    const notExported = exportAll.getByRole("list", { name: "Courses that could not be exported" });
+    await expect(notExported).toContainText("Statistics draft");
+    await expect(notExported).toContainText("This course is still being prepared.");
+    const exportAllRequest = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
+      return state.packMutationCalls.find((item) => item.command === "export_all_learning_packs")?.request;
+    });
+    expect(exportAllRequest).toMatchObject({ operationId: expect.any(String), options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
+  });
+}
+
+async function runRecallEvolutionWorkflow(page: Page, width: number, height: number) {
+  await withStudioWorkflow(page, width, height, async (workspace) => {
+    await workspace.getByRole("tab", { name: "Recall", exact: true }).click();
+    await page.getByRole("group", { name: "Recall view" }).getByRole("button", { name: "Versioned cards & schedules", exact: true }).click();
+    const recall = page.getByTestId("learning-recall-evolution");
+    await expect(recall.getByRole("heading", { name: "Cards that can evolve" })).toBeVisible();
+    await expect(recall.getByText(/scheduler choice is recorded per card/)).toBeVisible();
+    await recall.getByRole("button", { name: "Edit text", exact: true }).first().click();
+    const cardDialog = page.getByRole("dialog", { name: /^Card:/ });
+    await cardDialog.getByLabel("Question", { exact: true }).fill("Which measure and period should be recorded?");
+    await cardDialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(cardDialog).toHaveCount(0);
+    await expect(recall.getByText("Which measure and period should be recorded?").first()).toBeVisible();
+    await recall.getByRole("button", { name: "I don't know yet: show me", exact: true }).first().click();
+    await recall.getByRole("button", { name: "good", exact: true }).first().click();
+    await expect(recall.getByRole("status")).toContainText("Review saved to this card’s schedule.");
+    await recall.getByRole("button", { name: "Mark as duplicate", exact: true }).click();
+    await expect(recall.getByRole("status")).toContainText("Duplicate suggestion confirmed.");
+    const recallState = await page.evaluate(() => {
+      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { recallV2Workspace: { cards: Array<{ id: string; contentRevision: number; content: { prompt: string }; scheduler: { reviewCount: number }; versions: unknown[]; reviewHistory: unknown[] }>; duplicates: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
+      const card = state.recallV2Workspace.cards.find((item) => item.id === "recall-card-e2e");
+      return { revision: card?.contentRevision, prompt: card?.content.prompt, versionCount: card?.versions.length, scheduler: card?.scheduler, reviewCount: card?.reviewHistory.length, duplicate: state.recallV2Workspace.duplicates[0]?.status };
+    });
+    expect(recallState).toMatchObject({ revision: 2, prompt: "Which measure and period should be recorded?", versionCount: 2, scheduler: { reviewCount: 1 }, reviewCount: 1, duplicate: "confirmed" });
+  });
+}
+
+test("Learning Studio assessment and curriculum plan workflows on desktop", async ({ page }) => {
+  await runAssessmentAndPlanWorkflow(page, 1440, 1000);
 });
 
-test("Learning Studio assessment, curriculum, runtime-unavailable lab, recall, source, and pack workflows fit 390px", async ({ page }) => {
-  await runExtendedStudioJourney(page, 390, 844);
+test("Learning Studio assessment and curriculum plan workflows fit 390px", async ({ page }) => {
+  test.slow();
+  await runAssessmentAndPlanWorkflow(page, 390, 844);
+});
+
+test("Learning Studio runtime-unavailable lab and source maintenance workflows on desktop", async ({ page }) => {
+  await runRuntimeUnavailableAndSourceMaintenanceWorkflow(page, 1440, 1000);
+});
+
+test("Learning Studio runtime-unavailable lab and source maintenance workflows fit 390px", async ({ page }) => {
+  test.slow();
+  await runRuntimeUnavailableAndSourceMaintenanceWorkflow(page, 390, 844);
+});
+
+test("Learning Studio pack import, conflict replace, and export-all workflows on desktop", async ({ page }) => {
+  await runPortabilityAndExportAllWorkflow(page, 1440, 1000);
+});
+
+test("Learning Studio pack import, conflict replace, and export-all workflows fit 390px", async ({ page }) => {
+  test.slow();
+  await runPortabilityAndExportAllWorkflow(page, 390, 844);
+});
+
+test("Learning Studio recall evolution workflows on desktop", async ({ page }) => {
+  await runRecallEvolutionWorkflow(page, 1440, 1000);
+});
+
+test("Learning Studio recall evolution workflows fit 390px", async ({ page }) => {
+  test.slow();
+  await runRecallEvolutionWorkflow(page, 390, 844);
 });
 
 test("built-in practice remains available without Docker and C# setup becomes ready after refresh", async ({ page }) => {
@@ -2833,7 +2895,7 @@ test("topic-only course builder exposes depth, optional Spaces, and a complete s
   await page.getByRole("radio", { name: /Deep dive/ }).check();
   await expect(page.getByText("6–10 modules · 24–60 lessons")).toBeVisible();
   await page.getByRole("heading", { name: "What would you like to learn?" }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "e2e-results/study-course-builder.png", fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("study-course-builder.png"), fullPage: true });
   await page.getByRole("button", { name: "Add optional materials" }).click();
   await expect(page.getByLabel("Document Space")).toHaveValue("space_general");
   await expect(page.getByText("No indexed documents in this Space.", { exact: false })).toBeVisible();
@@ -2882,12 +2944,12 @@ test("course generation shows real stages and permits cancellation without losin
   await expect(panel.getByRole("status")).toHaveText("Revising the course outline");
   await expect(panel.getByText(/12,480 characters received/)).toBeVisible();
   await panel.scrollIntoViewIfNeeded();
-  if (browserName === "chromium") await page.screenshot({ path: "e2e-results/learning-outline-progress-desktop.png" });
+  if (browserName === "chromium") await page.screenshot({ path: test.info().outputPath("learning-outline-progress-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await panel.scrollIntoViewIfNeeded();
   await expect(panel.getByRole("button", { name: "Cancel generation" })).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  if (browserName === "chromium") await page.screenshot({ path: "e2e-results/learning-outline-progress-mobile.png" });
+  if (browserName === "chromium") await page.screenshot({ path: test.info().outputPath("learning-outline-progress-mobile.png") });
   await panel.getByRole("button", { name: "Cancel generation" }).click();
   await expect(page.getByRole("alert")).toContainText("generation cancelled");
   await expect(page.getByLabel("Your goal")).toHaveValue("Learn Rust ownership and build a small command-line tool");

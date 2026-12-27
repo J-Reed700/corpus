@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 import { getErrorMessage } from '@/lib/errorUtils';
 
 /**

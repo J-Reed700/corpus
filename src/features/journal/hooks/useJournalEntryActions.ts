@@ -4,7 +4,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { GENERAL_SPACE_ID } from '@/features/spaces';
 import type { AppNavigate } from '@/hooks/useAppNavigate';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

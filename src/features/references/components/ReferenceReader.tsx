@@ -3,9 +3,7 @@ import { useMemo } from 'react';
 import { Bookmark } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState/EmptyState';
-import { attachAnchoredOccurrences } from '@/features/reading/citations';
-import { SourceCitations } from '@/features/reading/components/SourceCitations';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { attachAnchoredOccurrences, SourceCitations, useCitationDisplayStore } from '@/features/reading';
 import { ReferenceActionRail } from '@/features/references/components/ReferenceActionRail';
 import { ReferenceAnnotationStrip } from '@/features/references/components/ReferenceAnnotationStrip';
 import { ReferenceBody } from '@/features/references/components/ReferenceBody';

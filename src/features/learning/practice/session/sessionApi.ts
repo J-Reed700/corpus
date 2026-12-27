@@ -1,4 +1,4 @@
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/lib/apiResult';
 import type * as Wire from '@/lib/bindings';
 import { apiCall, type CommandArgList, type CommandName } from '@/shared/ipc/transport';
 

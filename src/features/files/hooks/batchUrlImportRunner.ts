@@ -1,4 +1,4 @@
-import { fetchCorpusShape } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
+import { fetchCorpusShape } from '@/features/corpus-shape';
 import { composeIngestSummary } from '@/features/files/components/IngestHub/ingestSummary';
 import {
   type BatchImportItem,

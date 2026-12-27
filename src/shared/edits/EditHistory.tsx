@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { toast } from '@/stores/toastStore';
 

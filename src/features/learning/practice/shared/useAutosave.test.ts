@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 
 import { saveStatusOf, useAutosave } from './useAutosave';
 
-vi.mock('@/lib/api', () => ({ isConflict: vi.fn(() => false) }));
+vi.mock('@/lib/apiResult', () => ({ isConflict: vi.fn(() => false) }));
 
 const DELAY = 300;
 

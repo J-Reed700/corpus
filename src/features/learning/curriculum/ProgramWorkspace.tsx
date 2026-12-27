@@ -46,8 +46,7 @@ import { useSavedSourceReader } from '@/features/learning/sources/useSavedSource
 import { ProgramTangents } from '@/features/learning/tangents/ProgramTangents';
 import { TutorPanel } from '@/features/learning/tutor/TutorPanel';
 import { useRepairLearningOutline } from '@/features/learning/workspace/useLearningStudio';
-import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { useCitationDisplayStore, useReaderClosesWithOwner } from '@/features/reading';
 import { useEffectiveTheme } from '@/hooks/useApplyTheme';
 import type { LearningLessonDto, LearningModuleDto, LearningOutlineCitationDto, LearningProgramDto } from '@/lib/bindings';
 import type { StudyDestination } from '@/lib/studyActivity';

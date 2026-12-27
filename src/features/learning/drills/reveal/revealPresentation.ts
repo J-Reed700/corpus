@@ -1,4 +1,4 @@
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import type { ExplorerLineRange } from '@/features/explorer';
 import { joinList } from '@/features/learning/drills/reveal/revealCopy';
 import { SEVERITIES } from '@/features/learning/drills/severity';
 import type {

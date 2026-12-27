@@ -8,8 +8,7 @@ import {
   learningSourceVersionQuery,
   useLearningSourceWorkspace,
 } from '@/features/learning/sources/useLearningSources';
-import { fromLearningSourceVersion } from '@/features/reading/model/sourceAdapter';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import { fromLearningSourceVersion, useReaderStore } from '@/features/reading';
 import type { LearningSourceLibraryItemDto, LearningSourceWorkspaceDto, SupportDto } from '@/lib/bindings';
 import { learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
 import { toast } from '@/stores/toastStore';

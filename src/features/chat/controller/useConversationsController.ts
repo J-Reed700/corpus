@@ -4,7 +4,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { spacesQueryOptions } from '@/features/spaces/api/queries';
+import { spacesQueryOptions } from '@/features/spaces';
 import { conversationKeys, type ConversationListParams } from '@/shared/conversations/conversationKeys';
 import type {
   ConversationsState,

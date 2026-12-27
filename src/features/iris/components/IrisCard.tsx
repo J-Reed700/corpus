@@ -1,12 +1,13 @@
-import { canOpenActivity, useOpenActivity } from '@/features/activity/hooks/useOpenActivity';
 import {
   activitySummary,
+  canOpenActivity,
   formatProgress,
   formatTimeLeft,
   progressPercent,
   STATE_WORDS,
   stateLine,
-} from '@/features/activity/model/activityFormat';
+  useOpenActivity,
+} from '@/features/activity';
 import type { ActivityEntryDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
 

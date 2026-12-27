@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import type * as Wire from '@/lib/bindings';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { apiCall } from '@/shared/ipc/transport';

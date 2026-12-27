@@ -1,4 +1,4 @@
-import type { DownloadPhase } from '@/features/model/utils/downloadPhase';
+import type { DownloadPhase } from '@/features/model';
 import type { RerankerStatusDto } from '@/lib/bindings';
 import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
 

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Bookmark,
   BookOpenCheck,
@@ -22,10 +21,9 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
-import { IndexingStatusRail } from '@/features/files/components/IndexingStatus/IndexingStatusRail';
+import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
-import { DownloadsDrawerOnDemand } from '@/features/model/components/Downloads/DownloadsDrawerOnDemand';
-import { HeaderDownloadsIndicator } from '@/features/model/components/Downloads/HeaderDownloadsIndicator';
+import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
@@ -119,7 +117,6 @@ interface NavButtonProps {
 }
 
 function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
-  const reduceMotion = useReducedMotion();
   return (
     <Tooltip delayDuration={500}>
       <TooltipTrigger asChild>
@@ -135,13 +132,10 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
             isActive ? 'text-text-primary' : 'text-text-tertiary hover:text-text-primary',
           )}
         >
-          {/* One pill, shared by every item: it travels to the route you pick. */}
           {isActive ? (
-            <motion.span
-              layoutId="rail-active"
+            <span
               aria-hidden="true"
-              transition={reduceMotion ? { duration: 0 } : { type: 'spring', visualDuration: 0.18, bounce: 0 }}
-              className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay"
+              className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle transition-colors duration-fast dark:bg-surface-overlay"
             />
           ) : (
             <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
@@ -310,9 +304,7 @@ export function Layout() {
 
       {/* The page: one lit sheet set into the chrome. */}
       <div className="relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-bg shadow-sheet">
-        <AnimatePresence mode="wait" initial={false}>
-          <Outlet key={location.pathname} />
-        </AnimatePresence>
+        <Outlet />
       </div>
 
       {/* Downloads UI. The single IPC listener lives in App.tsx; this only reads the store. */}

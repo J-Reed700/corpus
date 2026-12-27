@@ -26,7 +26,7 @@ import { ProposalList } from '@/features/learning/practice/workbench/ProposalLis
 import { ResponseEditor } from '@/features/learning/practice/workbench/ResponseEditor';
 import { TutorConversation } from '@/features/learning/practice/workbench/TutorConversation';
 import { useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { useCitationDisplayStore } from '@/features/reading';
 import type {
   LearningLessonDto,
   LearningPracticeTaskKind,

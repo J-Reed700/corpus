@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import { useApi } from '@/contexts/ApiContext';
-import { newId, unwrap } from '@/lib/api';
+import { newId, unwrap } from '@/lib/apiResult';
 import type {
   LearningContainerEngine,
   LearningBuiltinRuntimeCapability,

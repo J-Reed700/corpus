@@ -13,15 +13,16 @@ import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { useDownloadActions } from '@/features/model/hooks/useDownloads';
 import {
+  fitLabel,
+  fitUsage,
   type ModelDownloadSummary,
   summarizeModelDownloads,
+  useDownloadActions,
+  useDownloadedModels,
   useDownloadState,
-} from '@/features/model/hooks/useDownloadState';
-import { useShownFits } from '@/features/model/hooks/useModelFits';
-import { fitLabel, fitUsage } from '@/features/model/utils/fitText';
+  useShownFits,
+} from '@/features/model';
 import { startModelDownload } from '@/features/settings/hooks/startModelDownload';
 import { useHuggingFaceTokenStatusQuery } from '@/features/settings/hooks/useHuggingFaceTokenQuery';
 import { getErrorMessage } from '@/lib/errorUtils';

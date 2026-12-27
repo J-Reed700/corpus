@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 import { getErrorMessage } from '@/lib/errorUtils';
 
 /** How long typing must pause before a change is saved. */

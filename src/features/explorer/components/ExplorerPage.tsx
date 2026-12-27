@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { open } from '@tauri-apps/plugin-dialog';
 import { useSearchParams } from 'react-router';
 
 import { SplitHandle } from '@/components/ui/SplitHandle';
@@ -18,16 +17,11 @@ import {
 } from '@/features/explorer/api/queries';
 import { flushPendingEdit, useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { confirmLeaving, dirtyPaths, registerEditorFlush } from '@/features/file-edit';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { READER_FOCUSED_CHAT_WIDTH, ReaderPane } from '@/features/reading/components/ReaderPane';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import {
-  READER_MAX_WIDTH,
-  READER_MIN_CHAT_WIDTH,
-  READER_MIN_WIDTH,
-  useReaderStore,
-} from '@/features/reading/stores/readerStore';
+import { useDownloadedModels } from '@/features/model';
+import { useDockedSplitLayout } from '@/features/reading';
+import { ReaderPane } from '@/features/reading/viewers';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
+import { openNativeDialog } from '@/shared/runtime/nativeDialogs';
 import { toast } from '@/stores/toastStore';
 
 import { ExplorerChat } from './ExplorerChat';
@@ -295,48 +289,50 @@ export function ExplorerPage() {
   };
 
   const chooseFolder = async (defaultPath?: string) => {
-    const picked = await open({ directory: true, multiple: false, defaultPath });
+    const picked = await openNativeDialog({ directory: true, multiple: false, defaultPath });
     if (typeof picked === 'string') await openRoot(picked);
   };
 
   const [readerFocused, setReaderFocused] = useState(false);
-  const readerSession = useReaderStore((state) => state.session);
-  const readerWidth = useReaderStore((state) => state.width);
-  const showCitations = useCitationDisplayStore((state) => state.visible);
-  const readerOpen = Boolean(
-    readerSession?.citations[readerSession.index] &&
-      (!readerSession.citing || showCitations)
-  );
 
   // Each column yields before the file view does; the view keeps VIEWER_MIN.
-  // A hidden tree takes no room, so the chat can have what it would have had.
+  // At 800px window minWidth (rowWidth ~732px), shrink tree/chat floors
+  // gracefully so tree + viewer + chat never overflow the row or crush <main>.
   const room = Math.max(0, rowWidth - VIEWER_MIN);
-  const treeFloor = treeHidden ? 0 : TREE_MIN;
-  const baseChat = rowWidth ? Math.min(chatWidth, Math.max(CHAT_MIN, room - treeFloor)) : chatWidth;
-  const tree = treeHidden ? 0 : rowWidth ? Math.min(treeWidth, Math.max(TREE_MIN, room - baseChat)) : treeWidth;
-  const readerAvailableWidth = chatExpanded ? rowWidth : Math.max(0, rowWidth - tree - VIEWER_MIN);
-  const readerCanDock = readerOpen && readerAvailableWidth >= READER_MIN_CHAT_WIDTH + READER_MIN_WIDTH;
-  const dockedReaderWidth = readerCanDock
-    ? Math.min(
-        readerWidth,
-        Math.max(
-          READER_MIN_WIDTH,
-          Math.min(READER_MAX_WIDTH, rowWidth * 0.6, readerAvailableWidth - READER_MIN_CHAT_WIDTH)
-        )
-      )
-    : 0;
-  const activeReaderWidth = readerCanDock && readerFocused
-    ? Math.max(dockedReaderWidth, readerAvailableWidth - READER_FOCUSED_CHAT_WIDTH)
-    : dockedReaderWidth;
-  const dockedChatFloor = readerCanDock && readerFocused
-    ? Math.min(CHAT_MIN, READER_FOCUSED_CHAT_WIDTH)
-    : CHAT_MIN;
-  // When the third-pane reader docks (and especially when expanded/focused),
-  // yield chat width so tree + viewer (>= VIEWER_MIN) + chat + reader never
-  // crush ExplorerFileView.
-  const chat = rowWidth
-    ? Math.min(baseChat, readerCanDock ? Math.max(dockedChatFloor, readerAvailableWidth - activeReaderWidth) : baseChat)
+  const treeFloor = treeHidden
+    ? 0
+    : rowWidth > 0 && room < TREE_MIN + CHAT_MIN
+      ? Math.min(TREE_MIN, Math.max(120, Math.floor(room * (TREE_MIN / (TREE_MIN + CHAT_MIN)))))
+      : TREE_MIN;
+  const chatFloorForTree =
+    rowWidth > 0 && !treeHidden && room < TREE_MIN + CHAT_MIN
+      ? Math.min(CHAT_MIN, Math.max(220, room - treeFloor))
+      : CHAT_MIN;
+  const provisionalChat = rowWidth
+    ? Math.min(chatWidth, Math.max(chatFloorForTree, room - treeFloor))
     : chatWidth;
+  const tree = treeHidden
+    ? 0
+    : rowWidth
+      ? Math.min(treeWidth, Math.max(treeFloor, room - provisionalChat))
+      : treeWidth;
+
+  const {
+    readerAvailableWidth,
+    activeReaderWidth,
+    chatMin: effectiveChatMin,
+    chatMax: effectiveChatMax,
+    chatPx: chat,
+  } = useDockedSplitLayout({
+    rowWidth,
+    primaryMinWidth: tree + VIEWER_MIN,
+    chatMinWidth: chatFloorForTree,
+    chatWidth,
+    chatOpen: true,
+    chatExpanded,
+    readerFocused,
+  });
+  const treeMax = Math.max(treeFloor, room - chat - activeReaderWidth);
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 bg-bg">
@@ -375,8 +371,8 @@ export function ExplorerPage() {
                 <SplitHandle
                   label="Resize folder tree"
                   width={tree}
-                  min={TREE_MIN}
-                  max={Math.max(TREE_MIN, room - chat)}
+                  min={treeFloor}
+                  max={treeMax}
                   side={1}
                   onResize={setTreeWidth}
                   onReset={() => setTreeWidth(TREE_DEFAULT)}
@@ -391,8 +387,8 @@ export function ExplorerPage() {
             <SplitHandle
               label="Resize chat"
               width={chat}
-              min={CHAT_MIN}
-              max={Math.max(CHAT_MIN, room - tree)}
+              min={effectiveChatMin}
+              max={effectiveChatMax}
               side={-1}
               onResize={setChatWidth}
               onReset={() => setChatWidth(CHAT_DEFAULT)}

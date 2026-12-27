@@ -16,7 +16,7 @@ import {
   SidebarSearch,
   TooltipProvider,
 } from '@/components/ui';
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
+import { useActiveModels } from '@/features/model';
 import type { ModelRef } from '@/lib/bindings';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { LLMSettings } from '@/types/api/settings';
