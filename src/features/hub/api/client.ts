@@ -80,6 +80,11 @@ export const hubApi = {
   ): Promise<ApiResult<Wire.HubSensitivityImpactDto>> =>
     apiCall('hub_preview_sensitivity_change', { spaceId, nextSensitivity }),
 
+  previewDefaultSensitivityChange: (
+    nextSensitivity: string,
+  ): Promise<ApiResult<Wire.HubSensitivityImpactDto>> =>
+    apiCall('hub_preview_default_sensitivity_change', { nextSensitivity }),
+
   /** Refused, with nothing changed, if a client not named here would gain access. */
   setSpaceSensitivity: (
     spaceId: string,
@@ -88,8 +93,12 @@ export const hubApi = {
   ): Promise<ApiResult<Wire.HubSensitivityImpactDto>> =>
     apiCall('hub_set_space_sensitivity', { spaceId, sensitivity, confirmedGainingClientIds }),
 
-  setDefaultVaultSensitivity: (sensitivity: string): Promise<ApiResult<null>> =>
-    apiCall('hub_set_default_vault_sensitivity', { sensitivity }),
+  /** Refused, with nothing changed, if a client not named here would gain access to unfiled documents. */
+  setDefaultVaultSensitivity: (
+    sensitivity: string,
+    confirmedGainingClientIds: string[],
+  ): Promise<ApiResult<Wire.HubSensitivityImpactDto>> =>
+    apiCall('hub_set_default_vault_sensitivity', { sensitivity, confirmedGainingClientIds }),
 
   setUplinkSpace: (spaceId: string, enabled: boolean): Promise<ApiResult<null>> =>
     apiCall('hub_set_uplink_space', { spaceId, enabled }),
@@ -174,6 +183,7 @@ export const hubVaultClient = {
   hubPreviewMemoryAccess: hubApi.previewMemoryAccess,
   hubListVaults: hubApi.listVaults,
   hubPreviewSensitivityChange: hubApi.previewSensitivityChange,
+  hubPreviewDefaultSensitivityChange: hubApi.previewDefaultSensitivityChange,
   hubSetSpaceSensitivity: hubApi.setSpaceSensitivity,
   hubSetDefaultVaultSensitivity: hubApi.setDefaultVaultSensitivity,
   hubSetUplinkSpace: hubApi.setUplinkSpace,

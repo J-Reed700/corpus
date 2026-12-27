@@ -48,7 +48,7 @@ pub async fn hub_preview_sensitivity_change_impl(
     let change = sensitivity::preview_sensitivity_change(db, &vault_id, next)
         .await
         .map_err(map_hub_err)?;
-    Ok(impact_dto(&vault_id, change))
+    Ok(impact_dto(vault_id.as_str(), change))
 }
 
 /// Sets a space's sensitivity. Refuses, changing nothing, when a client missing
@@ -66,12 +66,49 @@ pub async fn hub_set_space_sensitivity_impl(
             .await
             .map_err(map_hub_err)?;
     match outcome {
-        SensitivityChangeOutcome::Applied(change) => Ok(impact_dto(&vault_id, change)),
+        SensitivityChangeOutcome::Applied(change) => Ok(impact_dto(vault_id.as_str(), change)),
         SensitivityChangeOutcome::Unconfirmed(clients) => {
             let names: Vec<&str> = clients.iter().map(|client| client.name.as_str()).collect();
             Err(AppError::InvalidInput(format!(
                 "Nothing was changed, because this would also give access to {}. \
                  Choose the sensitivity again to review who can read this space.",
+                names.join(", ")
+            )))
+        }
+    }
+}
+
+pub async fn hub_preview_default_sensitivity_change_impl(
+    db: &Database,
+    next_sensitivity: String,
+) -> Result<HubSensitivityImpactDto> {
+    let next = parse_sensitivity(&next_sensitivity)?;
+    let change = sensitivity::preview_default_sensitivity_change(db, next)
+        .await
+        .map_err(map_hub_err)?;
+    Ok(impact_dto("", change))
+}
+
+/// Sets the sensitivity applied to unfiled documents. Refuses, changing
+/// nothing, when an active client missing from `confirmed_gaining_client_ids`
+/// would gain read access.
+pub async fn hub_set_default_vault_sensitivity_impl(
+    db: &Database,
+    sensitivity: String,
+    confirmed_gaining_client_ids: Vec<String>,
+) -> Result<HubSensitivityImpactDto> {
+    let parsed = parse_sensitivity(&sensitivity)?;
+    let outcome =
+        sensitivity::set_default_vault_sensitivity(db, parsed, &confirmed_gaining_client_ids)
+            .await
+            .map_err(map_hub_err)?;
+    match outcome {
+        SensitivityChangeOutcome::Applied(change) => Ok(impact_dto("", change)),
+        SensitivityChangeOutcome::Unconfirmed(clients) => {
+            let names: Vec<&str> = clients.iter().map(|client| client.name.as_str()).collect();
+            Err(AppError::InvalidInput(format!(
+                "Nothing was changed, because this would also give access to {}. \
+                 Choose the sensitivity again to review who can read unfiled documents.",
                 names.join(", ")
             )))
         }
@@ -88,7 +125,7 @@ fn parse_sensitivity(raw: &str) -> Result<Sensitivity> {
         .map_err(|e| AppError::InvalidInput(format!("Invalid sensitivity '{raw}': {e}")))
 }
 
-fn impact_dto(vault_id: &VaultId, change: SensitivityChange) -> HubSensitivityImpactDto {
+fn impact_dto(space_id: &str, change: SensitivityChange) -> HubSensitivityImpactDto {
     let refs = |clients: Vec<ClientRef>| {
         clients
             .into_iter()
@@ -99,22 +136,12 @@ fn impact_dto(vault_id: &VaultId, change: SensitivityChange) -> HubSensitivityIm
             .collect()
     };
     HubSensitivityImpactDto {
-        space_id: vault_id.as_str().to_owned(),
+        space_id: space_id.to_owned(),
         current_sensitivity: change.current.as_str().to_owned(),
         next_sensitivity: change.next.as_str().to_owned(),
         gaining_read: refs(change.impact.gaining_read),
         losing_read: refs(change.impact.losing_read),
     }
-}
-
-pub async fn hub_set_default_vault_sensitivity_impl(
-    db: &Database,
-    sensitivity: String,
-) -> Result<()> {
-    let parsed = parse_sensitivity(&sensitivity)?;
-    control_store::set_default_vault_sensitivity(db, parsed)
-        .await
-        .map_err(map_hub_err)
 }
 
 pub async fn hub_set_uplink_space_impl(
@@ -126,10 +153,5 @@ pub async fn hub_set_uplink_space_impl(
     if trimmed.is_empty() {
         return Err(AppError::InvalidInput("Space ID is required".into()));
     }
-    if enabled && spoke_store::is_restricted_space(db, trimmed).await? {
-        return Err(AppError::InvalidInput(
-            "Nothing from a Restricted space is sent to a Hub. Lower its sensitivity first.".into(),
-        ));
-    }
-    spoke_store::set_uplink_space_enabled(db, trimmed, enabled).await
+    spoke_store::set_uplink_space_enabled_checked(db, trimmed, enabled).await
 }

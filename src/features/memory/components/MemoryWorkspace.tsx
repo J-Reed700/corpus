@@ -29,7 +29,7 @@ import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { MemoryCatalogItemDto, MemoryCatalogRequestDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
-import { ALL_MEMORY_KINDS, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
+import { ALL_MEMORY_KINDS, isMemoryReplaced, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
 import { toast } from '@/stores/toastStore';
 
 import { MemoryComposerDialog } from './MemoryComposerDialog';
@@ -111,7 +111,7 @@ export function MemoryWorkspace() {
     .filter((item) => item.state === 'active' && !item.forgotten)
     .map((item) => item.id);
   const restorableIds = selected
-    .filter((item) => item.forgotten && !item.supersededBy)
+    .filter((item) => item.forgotten && !isMemoryReplaced(item))
     .map((item) => item.id);
   const bulkLabel = (action: string, ids: string[]) =>
     ids.length === selected.length ? action : `${action} ${ids.length}`;
@@ -147,7 +147,7 @@ export function MemoryWorkspace() {
               ? 'Expiring soon'
               : view.kind === 'archived'
                 ? 'Archived & forgotten'
-                : view.spaceName;
+                : (spaces.find((s) => s.spaceId === view.spaceId)?.spaceName ?? view.spaceName);
 
   const selectView = (next: MemorySidebarView) => {
     setView(next);
@@ -500,7 +500,11 @@ export function MemoryWorkspace() {
                 </Button>
               )}
               {heldIds.length === 0 && restorableIds.length === 0 && (
-                <span className="text-xs text-text-muted">Replaced memories can’t be changed.</span>
+                <span className="text-xs text-text-muted">
+                  {selected.every(isMemoryReplaced)
+                    ? 'Replaced memories can’t be changed.'
+                    : 'These archived memories can’t be changed.'}
+                </span>
               )}
               <button
                 type="button"

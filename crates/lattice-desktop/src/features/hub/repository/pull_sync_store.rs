@@ -835,7 +835,11 @@ pub(super) async fn resolve_unique_space_name_tx(
 /// How a pull sync that has copied everything ended.
 #[derive(Debug)]
 pub enum SyncCompletion {
-    Completed(Box<PullSyncState>),
+    Completed {
+        state: Box<PullSyncState>,
+        /// Saved spoke token file cleared by disconnecting, if any.
+        disconnected_credential_ref: Option<String>,
+    },
     /// Nothing was saved and the connection stays: the Hub has yet to hear of
     /// changes made here.
     ChangesNotSent(ChangesNotSent),
@@ -934,27 +938,36 @@ pub async fn complete_sync_and_maybe_disconnect(
         .map_err(|err| HubError::Internal(format!("failed to disconnect spoke mode: {err}")))?;
     }
 
+    let disconnected_credential_ref = if disconnecting {
+        connection.credential_ref
+    } else {
+        None
+    };
+
     tx.commit()
         .await
         .map_err(|err| HubError::Internal(format!("failed to commit sync completion tx: {err}")))?;
 
-    Ok(SyncCompletion::Completed(Box::new(PullSyncState {
-        hub_url: synced_hub,
-        hub_instance_id: row.get("hub_instance_id"),
-        state: "completed".to_owned(),
-        doc_cursor: row.get("doc_cursor"),
-        docs_complete: true,
-        memory_cursor: row.get("memory_cursor"),
-        memories_complete: true,
-        disconnect_on_complete,
-        docs_synced: u64::try_from(row.get::<i64, _>("docs_synced")).unwrap_or(0),
-        docs_deduped: u64::try_from(row.get::<i64, _>("docs_deduped")).unwrap_or(0),
-        memories_synced: u64::try_from(row.get::<i64, _>("memories_synced")).unwrap_or(0),
-        memories_deduped: u64::try_from(row.get::<i64, _>("memories_deduped")).unwrap_or(0),
-        last_error: None,
-        last_scope_fingerprint: row.get("last_scope_fingerprint"),
-        completed_at: Some(now),
-    })))
+    Ok(SyncCompletion::Completed {
+        state: Box::new(PullSyncState {
+            hub_url: synced_hub,
+            hub_instance_id: row.get("hub_instance_id"),
+            state: "completed".to_owned(),
+            doc_cursor: row.get("doc_cursor"),
+            docs_complete: true,
+            memory_cursor: row.get("memory_cursor"),
+            memories_complete: true,
+            disconnect_on_complete,
+            docs_synced: u64::try_from(row.get::<i64, _>("docs_synced")).unwrap_or(0),
+            docs_deduped: u64::try_from(row.get::<i64, _>("docs_deduped")).unwrap_or(0),
+            memories_synced: u64::try_from(row.get::<i64, _>("memories_synced")).unwrap_or(0),
+            memories_deduped: u64::try_from(row.get::<i64, _>("memories_deduped")).unwrap_or(0),
+            last_error: None,
+            last_scope_fingerprint: row.get("last_scope_fingerprint"),
+            completed_at: Some(now),
+        }),
+        disconnected_credential_ref,
+    })
 }
 
 /// Marks the active pull sync as `'failed'` while preserving cursors and

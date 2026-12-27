@@ -86,15 +86,29 @@ pub async fn hub_reject_proposal_impl(
 /// non-untrusted evidence. Untrusted or external-client proposals are never
 /// bulk-accepted.
 pub async fn hub_accept_owner_proposals_impl(db: &Database) -> Result<HubBulkAcceptProposalsDto> {
+    let (dto, _) = hub_accept_owner_proposals_with_ids(db).await?;
+    Ok(dto)
+}
+
+/// Bulk-accepts pending owner proposals and returns both the summary counts and
+/// the newly accepted memory IDs so the plugin layer can schedule semantic
+/// indexing for them.
+pub(crate) async fn hub_accept_owner_proposals_with_ids(
+    db: &Database,
+) -> Result<(HubBulkAcceptProposalsDto, Vec<String>)> {
     let ids = control_store::list_owner_pending_proposal_ids(db)
         .await
         .map_err(map_hub_err)?;
     let mut accepted_count: u32 = 0;
     let mut skipped_count: u32 = 0;
+    let mut accepted_memory_ids = Vec::new();
     for id in ids {
         match proposal_store::accept_proposal(db, &id).await {
             Ok(decision) if !decision.already_decided => {
                 accepted_count = accepted_count.saturating_add(1);
+                if let Some(memory_id) = decision.memory_id {
+                    accepted_memory_ids.push(memory_id);
+                }
             }
             Ok(_) => {
                 skipped_count = skipped_count.saturating_add(1);
@@ -105,10 +119,13 @@ pub async fn hub_accept_owner_proposals_impl(db: &Database) -> Result<HubBulkAcc
             }
         }
     }
-    Ok(HubBulkAcceptProposalsDto {
-        accepted_count,
-        skipped_count,
-    })
+    Ok((
+        HubBulkAcceptProposalsDto {
+            accepted_count,
+            skipped_count,
+        },
+        accepted_memory_ids,
+    ))
 }
 
 #[cfg(test)]

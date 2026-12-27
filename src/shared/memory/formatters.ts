@@ -148,16 +148,31 @@ export function isPrivateScope(scope: string): boolean {
   return scope === 'conversation' || scope === 'folder' || scope === 'course';
 }
 
+/** Whether a memory has been replaced by a newer revision (locally or on a Hub). */
+export function isMemoryReplaced(
+  item: Pick<MemoryCatalogItemDto, 'state' | 'supersededBy'>,
+): boolean {
+  return Boolean(item.supersededBy) || item.state === 'superseded';
+}
+
+export type MemoryStatusLabel = 'Replaced' | 'Resolved' | 'Forgotten' | 'Scheduled' | 'Expired';
+
 /**
- * Why a memory might not be in use although it is listed: its dates, or a
- * correction that replaced it.
+ * Why a memory might not be in use although it is listed: its lifecycle state
+ * (`Replaced`, `Forgotten`, `Resolved`), or its validity dates.
  */
 export function memoryStatusLabels(
-  item: Pick<MemoryCatalogItemDto, 'validFrom' | 'validUntil' | 'supersededBy'>,
+  item: Pick<MemoryCatalogItemDto, 'state' | 'forgotten' | 'validFrom' | 'validUntil' | 'supersededBy'>,
   now: number = Date.now(),
-): Array<'Replaced' | 'Scheduled' | 'Expired'> {
-  const labels: Array<'Replaced' | 'Scheduled' | 'Expired'> = [];
-  if (item.supersededBy) labels.push('Replaced');
+): MemoryStatusLabel[] {
+  const labels: MemoryStatusLabel[] = [];
+  if (isMemoryReplaced(item)) {
+    labels.push('Replaced');
+  } else if (item.forgotten) {
+    labels.push('Forgotten');
+  } else if (item.state === 'resolved') {
+    labels.push('Resolved');
+  }
   if (item.validFrom && Date.parse(item.validFrom) > now) labels.push('Scheduled');
   if (item.validUntil && Date.parse(item.validUntil) <= now) labels.push('Expired');
   return labels;

@@ -499,20 +499,7 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
         if let Some(controller) =
             app_handle.try_state::<crate::features::hub::runtime_host::HubHostController>()
         {
-            if let Ok(host_cfg) =
-                crate::features::hub::repository::control_store::load_host_settings(
-                    container.database(),
-                )
-                .await
-            {
-                if host_cfg.enabled && host_cfg.auto_start {
-                    if let Err(error) =
-                        crate::features::hub::di::start_in_app_host(&container, &controller).await
-                    {
-                        tracing::warn!(%error, "Failed to auto-start in-app Memory Hub host");
-                    }
-                }
-            }
+            crate::features::hub::di::maybe_auto_start_in_app_host(&container, &controller).await;
         }
     } else {
         tracing::warn!("prewarm: Container missing from Tauri state immediately after manage()");

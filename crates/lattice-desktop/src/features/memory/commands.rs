@@ -229,7 +229,7 @@ pub async fn memory_bulk_command_impl(
             Ok(outcome) => outcome,
             Err(error) if index == 0 => return Err(error),
             Err(error) => {
-                failure = Some(sanitized_bulk_failure(error));
+                failure = Some(ApiError::sanitized_reason(error));
                 break;
             }
         };
@@ -249,17 +249,6 @@ pub async fn memory_bulk_command_impl(
         skipped_ids,
         failure,
     })
-}
-
-fn sanitized_bulk_failure(error: AppError) -> String {
-    let api = ApiError::from(error);
-    let Some(detail) = api.details.as_deref().map(str::trim) else {
-        return api.message;
-    };
-    if detail.is_empty() || api.message.contains(detail) {
-        return api.message;
-    }
-    format!("{}: {detail}", api.message)
 }
 
 fn parse_target_scope(

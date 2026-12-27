@@ -259,6 +259,20 @@ export async function installTauriMock(page: Page) {
     hub_pending_proposal_count: () => 0,
     hub_list_clients: () => [],
     hub_list_vaults: () => ({ defaultVaultSensitivity: 'personal', vaults: [] }),
+    hub_preview_default_sensitivity_change: () => ({
+      spaceId: '',
+      currentSensitivity: 'personal',
+      nextSensitivity: 'personal',
+      gainingRead: [],
+      losingRead: [],
+    }),
+    hub_set_default_vault_sensitivity: () => ({
+      spaceId: '',
+      currentSensitivity: 'personal',
+      nextSensitivity: 'personal',
+      gainingRead: [],
+      losingRead: [],
+    }),
     hub_get_host_status: () => ({
       state: 'stopped',
       boundAddr: null,
@@ -270,6 +284,7 @@ export async function installTauriMock(page: Page) {
       allowHosts: [],
       allowOrigins: [],
       defaultVaultSensitivity: 'personal',
+      mcpEndpoint: 'http://127.0.0.1:7420/mcp',
     }),
     hub_get_spoke_status: () => ({
       role: 'hub',

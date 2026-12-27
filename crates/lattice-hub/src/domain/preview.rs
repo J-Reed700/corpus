@@ -320,6 +320,32 @@ impl Policy {
         }
         impact
     }
+
+    /// Computes which active clients gain or lose read access to unfiled
+    /// documents if `default_vault_sensitivity` changes from `current` to `next`.
+    pub fn evaluate_default_sensitivity_change_impact(
+        &self,
+        current: Sensitivity,
+        next: Sensitivity,
+        clients: &[(ClientId, String, Grant)],
+    ) -> SensitivityChangeImpact {
+        let mut impact = SensitivityChangeImpact::default();
+        for (id, name, grant) in clients {
+            let before = self.evaluate_unfiled_access(grant, current).is_ok();
+            let after = self.evaluate_unfiled_access(grant, next).is_ok();
+            let client = || ClientRef {
+                id: id.clone(),
+                name: name.clone(),
+            };
+            if !before && after {
+                impact.gaining_read.push(client());
+            }
+            if before && !after {
+                impact.losing_read.push(client());
+            }
+        }
+        impact
+    }
 }
 
 /// Whether `grant` reads each part of a space whose sensitivity is
@@ -756,5 +782,63 @@ mod tests {
         let revise = CapabilitySet::single(Capability::Revise);
         assert!(!can_write(revise));
         assert!(can_write(revise.with(Capability::Recall)));
+    }
+
+    #[test]
+    fn default_sensitivity_change_impact_only_reports_document_readers_with_all_vaults() {
+        let policy = Policy::new();
+        let only_space = Grant::new(
+            VaultSelector::only(BTreeSet::from([VaultId::new("sp_work").unwrap()])),
+            Some(GrantableSensitivity::SENSITIVE),
+            true,
+            VaultSelector::none(),
+            CapabilitySet::single(Capability::Search),
+            false,
+        )
+        .unwrap();
+        let recall_only = Grant::new(
+            VaultSelector::all(),
+            Some(GrantableSensitivity::SENSITIVE),
+            true,
+            VaultSelector::none(),
+            CapabilitySet::single(Capability::Recall),
+            false,
+        )
+        .unwrap();
+        let clients = [
+            client("c_owner", "Owner", Grant::owner_default()),
+            client("c_builder", "Builder", Grant::builder_default()),
+            client("c_sync", "Sync Spoke", sync_spoke()),
+            client(
+                "c_writer",
+                "Write-only Spoke",
+                Grant::spoke_write_only(VaultSelector::all()),
+            ),
+            client("c_only", "Single Space", only_space),
+            client("c_recall", "Recall Only", recall_only),
+        ];
+
+        let lowered = policy.evaluate_default_sensitivity_change_impact(
+            Sensitivity::Restricted,
+            Sensitivity::Personal,
+            &clients,
+        );
+        assert_eq!(gaining(&lowered), ["c_owner", "c_builder", "c_sync"]);
+        assert!(lowered.losing_read.is_empty());
+
+        let raised = policy.evaluate_default_sensitivity_change_impact(
+            Sensitivity::Personal,
+            Sensitivity::Sensitive,
+            &clients,
+        );
+        assert!(raised.gaining_read.is_empty());
+        assert_eq!(
+            raised
+                .losing_read
+                .iter()
+                .map(|c| c.id.as_str())
+                .collect::<Vec<_>>(),
+            ["c_builder"]
+        );
     }
 }

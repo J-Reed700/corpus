@@ -26,6 +26,7 @@ const defaultHostStatus = () => ({
   allowHosts: [] as string[],
   allowOrigins: [] as string[],
   defaultVaultSensitivity: 'personal' as const,
+  mcpEndpoint: 'http://127.0.0.1:7420/mcp',
 });
 
 const defaultSpokeStatus = () => ({
@@ -92,6 +93,16 @@ export function createHubMemoryAPIMock() {
         losingRead: [],
       },
     }),
+    hubPreviewDefaultSensitivityChange: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        spaceId: '',
+        currentSensitivity: 'personal',
+        nextSensitivity: 'personal',
+        gainingRead: [],
+        losingRead: [],
+      },
+    }),
     hubSetSpaceSensitivity: vi.fn().mockResolvedValue({
       ok: true,
       data: {
@@ -102,7 +113,16 @@ export function createHubMemoryAPIMock() {
         losingRead: [],
       },
     }),
-    hubSetDefaultVaultSensitivity: vi.fn().mockResolvedValue({ ok: true, data: null }),
+    hubSetDefaultVaultSensitivity: vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        spaceId: '',
+        currentSensitivity: 'personal',
+        nextSensitivity: 'sensitive',
+        gainingRead: [],
+        losingRead: [],
+      },
+    }),
     hubSetUplinkSpace: vi.fn().mockResolvedValue({ ok: true, data: null }),
     hubGetHostStatus: vi.fn().mockResolvedValue({ ok: true, data: defaultHostStatus() }),
     hubSaveHostConfig: vi.fn().mockResolvedValue({ ok: true, data: defaultHostStatus() }),
