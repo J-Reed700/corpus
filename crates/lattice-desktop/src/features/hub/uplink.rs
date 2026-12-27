@@ -282,8 +282,8 @@ impl JobHandler for HubUplinkJobHandler {
                 .await
                 .map_err(AppError::from)?,
         };
-        let filename = ImportFilename::new(&doc.file_name)
-            .map_err(|err| AppError::InvalidInput(format!("Invalid filename for uplink: {err}")))?;
+        // A saved web page's `file_name` is its title, often not a legal filename.
+        let filename = ImportFilename::cleaned(&doc.file_name, &format!("{}.bin", sha256.to_hex()));
         let mut meta = ImportMeta::new(filename);
         if let Some(mime) = doc.mime_type {
             meta = meta.with_mime_type(mime);
@@ -292,6 +292,13 @@ impl JobHandler for HubUplinkJobHandler {
             meta = meta.with_source_url(url);
         }
         if let Some(vault_raw) = payload.target_vault {
+            if spoke_store::is_restricted_space(&self.database, &vault_raw).await? {
+                return Ok(JobOutcome::Failed {
+                    code: "restricted_space".to_owned(),
+                    message: "Restricted spaces cannot be used as Memory Hub uplink targets"
+                        .to_owned(),
+                });
+            }
             let mapped = spoke_store::resolve_remote_vault_id(&self.database, &vault_raw).await?;
             let vault = VaultId::new(mapped)
                 .map_err(|err| AppError::InvalidInput(format!("Invalid target vault: {err}")))?;

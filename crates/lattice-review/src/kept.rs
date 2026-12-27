@@ -8,7 +8,8 @@
 //! its column, read to review it or comment on it, stays the round's when the
 //! file is edited meanwhile (an agent's loop does). So each round keeps the
 //! text of what it read from the index and from disk, in Lattice's own
-//! database (`git_review_kept_blobs`), in the same unit of work as the round.
+//! database (`git_review_kept_blobs`), in the same unit of work as the round
+//! (a large folder's in batches just before it, see `sources::spool`).
 //!
 //! A kept version is exactly the version the round recorded: the blob id is
 //! its key, and what a blob id names never changes, so there is nothing to
@@ -58,10 +59,9 @@ pub const REVIEW_MAX_BYTES: u64 = 32 * 1024 * 1024;
 /// reading working-tree versions to keep, matching the round's line-stats budget.
 pub const READ_BUDGET: Duration = Duration::from_secs(2);
 
-/// Physical RAM and SQLite write-transaction batch buffer for streaming
-/// non-Git folder text blobs (4 MiB). Keeps peak memory and per-transaction
-/// WAL growth bounded regardless of total folder size without imposing an
-/// arbitrary cap on total baseline or active blobs.
+/// The batch of non-Git folder text held in memory and, once a folder spills,
+/// committed in one write transaction (4 MiB). Neither peak memory nor a hold
+/// of the write lock grows with the folder, and there is no cap on the total.
 pub const FOLDER_BATCH_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The bounds on what is kept. A value, so a test can make the room small.

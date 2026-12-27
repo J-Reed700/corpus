@@ -53,6 +53,9 @@ pub enum RestoreOutcome {
         reembed_required: bool,
         vault_restored_to: Option<PathBuf>,
         files_restored: u64,
+        /// Why the database was restored but the vault folder was not, in
+        /// words safe to show.
+        vault_error: Option<String>,
     },
     /// No usable key on this device and no secret supplied. The UI prompts
     /// for a passphrase or the recovery code and calls again.
@@ -61,6 +64,16 @@ pub enum RestoreOutcome {
     /// provider is the difference between "try again later" and "open Finder
     /// and click the little cloud".
     NotHydrated(String),
+}
+
+fn vault_failure_reason(error: &ArchiveError) -> String {
+    let cause = match error {
+        // A filesystem error names no record or path, and says what to fix.
+        ArchiveError::Io(cause) => format!("Writing the folder failed: {cause}."),
+        // Anything else may quote database text, so it stays in the log.
+        _ => "The log has the details.".to_string(),
+    };
+    format!("{cause} The notes are still in the backup file.")
 }
 
 /// Restores from an archive file. One instance per app, built in the backup DI.
@@ -138,9 +151,9 @@ impl ArchiveRestorer {
         let (header, _aad) = read_header_from(source)?;
 
         // 3. A key already on this device beats asking the user for anything.
-        let (master, from_secret) = match self.key_store.load()? {
-            Some(key) if crypto::kcv_matches(&header.envelope, &key)? => (key, false),
-            _ => match secret {
+        let (master, from_secret) = match self.stored_key(&header.envelope) {
+            Some(key) => (key, false),
+            None => match secret {
                 // WrongSecret propagates: "that is not the right passphrase"
                 // is a different message from "needs a secret".
                 Some(secret) => {
@@ -169,8 +182,8 @@ impl ArchiveRestorer {
 
         let outcome = outcome?;
 
-        // 4. The secret worked and this device had nothing: adopt the key so
-        //    scheduled backups can resume without another prompt.
+        // 4. The secret was needed: make sure this device can still back up, so
+        //    scheduled backups resume without another prompt.
         if from_secret {
             if let Err(e) = self.adopt_key(&master, &header.envelope).await {
                 warn!(error = %e, "restore succeeded but the backup key could not be saved on this device");
@@ -178,6 +191,15 @@ impl ArchiveRestorer {
         }
 
         Ok(outcome)
+    }
+
+    /// This device's key for `envelope`, or none when it cannot be read: the
+    /// passphrase and the recovery code are the way back from exactly that.
+    fn stored_key(&self, envelope: &format::KeyEnvelope) -> Option<MasterKey> {
+        self.key_store.key_for(envelope).unwrap_or_else(|error| {
+            warn!(%error, "could not read this device's backup key");
+            None
+        })
     }
 
     async fn restore_from_scratch(
@@ -248,17 +270,33 @@ impl ArchiveRestorer {
             .await;
         self.swap_database(&extracted.db_path).await?;
         self.mark_owner_restore_pending().await;
+        self.mark_reembed_required().await;
 
-        let vault_restored_to = self.restore_vault(extracted.vault_dir.as_deref()).await?;
+        // The database is already swapped, so a vault failure is reported with
+        // the result instead of stopping the steps that follow.
+        let (vault_restored_to, vault_error) = match self
+            .restore_vault(extracted.vault_dir.as_deref())
+            .await
+        {
+            Ok(placed) => (placed, None),
+            Err(error) => {
+                warn!(
+                    %error,
+                    "database restore succeeded, but restoring the vault folder failed; \
+                     continuing post-restore steps so re-embedding and key adoption still complete"
+                );
+                (None, Some(vault_failure_reason(&error)))
+            }
+        };
         self.restore_settings_file(extracted.settings_file.as_deref())
             .await;
-        self.mark_reembed_required().await;
 
         Ok(RestoreOutcome::Restored {
             restart_required: true,
             reembed_required: true,
             vault_restored_to,
             files_restored,
+            vault_error,
         })
     }
 
@@ -536,8 +574,9 @@ impl ArchiveRestorer {
         let Some(target) =
             lattice_core::shared::fs::roots::resolve_vault_root(&settings.vault.vault_path)
         else {
-            warn!("no vault path could be resolved; leaving the restored vault unplaced");
-            return Ok(None);
+            return Err(ArchiveError::Other(
+                "no vault folder location could be resolved".to_string(),
+            ));
         };
 
         let source = vault_dir.to_path_buf();
@@ -583,7 +622,7 @@ impl ArchiveRestorer {
     async fn mark_reembed_required(&self) {
         let marker = self.app_data_dir.join(REEMBED_MARKER);
         let body = chrono::Utc::now().to_rfc3339();
-        match tokio::fs::write(&marker, body.as_bytes()).await {
+        match write_marker_atomic(&marker, body.as_bytes()).await {
             Ok(()) => info!(path = %marker.display(), "flagged the corpus for re-embedding"),
             Err(e) => warn!(error = %e, "could not write the re-embed marker"),
         }
@@ -602,7 +641,7 @@ impl ArchiveRestorer {
             return;
         };
         let body = chrono::Utc::now().to_rfc3339();
-        match tokio::fs::write(&marker, body.as_bytes()).await {
+        match write_marker_atomic(&marker, body.as_bytes()).await {
             Ok(()) => {
                 debug!(path = %marker.display(), "marked library_owner for post-restore adoption")
             }
@@ -610,29 +649,116 @@ impl ArchiveRestorer {
         }
     }
 
-    /// After a secret-based restore on a new machine, keep the key and make
-    /// sure an `archive-config.json` exists so scheduled archives can resume
-    /// once the user picks a destination.
+    /// After a secret-based restore, leave this device with a key and a config
+    /// envelope that match, without silently changing which recovery words
+    /// open its future backups.
     async fn adopt_key(
         &self,
         master: &MasterKey,
         envelope: &format::KeyEnvelope,
     ) -> Result<(), ArchiveError> {
-        self.key_store.store(master)?;
-
-        if ArchiveConfig::load(&self.app_data_dir).await?.is_some() {
-            return Ok(());
+        let existing_config = ArchiveConfig::load(&self.app_data_dir).await?;
+        if let Some(config) = &existing_config {
+            // The archive had a secret of its own; a device whose backups
+            // already work keeps its key and words.
+            if self.stored_key(&config.envelope).is_some() {
+                info!("kept this device's own backup key");
+                return Ok(());
+            }
+            // Only the key is missing. The envelope here may be newer than the
+            // archive's, and adopting that one would undo a rotation.
+            if crypto::kcv_matches(&config.envelope, master)? {
+                self.key_store.store(master)?;
+                info!("restored this device's backup key from the archive");
+                return Ok(());
+            }
         }
-        let config = ArchiveConfig {
-            envelope: envelope.clone(),
-            // The source machine's destination folder does not exist here.
-            destination: None,
-            ..ArchiveConfig::default()
+
+        let next_config = match existing_config.clone() {
+            Some(mut config) => {
+                config.envelope = envelope.clone();
+                // These are not the words the user confirmed here.
+                config.recovery_confirmed_at = None;
+                config
+            }
+            None => ArchiveConfig {
+                envelope: envelope.clone(),
+                // The source machine's destination folder does not exist here.
+                destination: None,
+                ..ArchiveConfig::default()
+            },
         };
-        config.save(&self.app_data_dir).await?;
+
+        // Atomically persist the matching envelope BEFORE replacing the key in
+        // `key_store`, and roll back `archive-config.json` if storing the key
+        // fails, so the stored key and config envelope never diverge.
+        next_config.save(&self.app_data_dir).await?;
+        if let Err(err) = self.key_store.store(master) {
+            match existing_config {
+                Some(prev) => {
+                    if let Err(rb_err) = prev.save(&self.app_data_dir).await {
+                        warn!(
+                            error = %rb_err,
+                            "could not roll back archive-config.json after key store failure"
+                        );
+                    }
+                }
+                None => {
+                    let _ = tokio::fs::remove_file(ArchiveConfig::path(&self.app_data_dir)).await;
+                }
+            }
+            return Err(err);
+        }
+
         info!("adopted the backup key from the restored archive");
         Ok(())
     }
+}
+
+/// Writes a restore marker atomically via a unique temp file + `sync_all` +
+/// rename so a crash mid-write cannot leave an empty or torn marker file.
+async fn write_marker_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt as _;
+
+    let parent = path.parent().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "marker path has no parent directory",
+        )
+    })?;
+    tokio::fs::create_dir_all(parent).await?;
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "marker".to_string());
+    let tmp_path = parent.join(format!(".{file_name}.{}.tmp", uuid::Uuid::new_v4()));
+
+    let write_res: std::io::Result<()> = async {
+        let mut options = tokio::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut file = options.open(&tmp_path).await?;
+        file.write_all(bytes).await?;
+        file.sync_all().await?;
+        Ok(())
+    }
+    .await;
+
+    if let Err(err) = write_res {
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(err);
+    }
+
+    if let Err(err) = tokio::fs::rename(&tmp_path, path).await {
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(err);
+    }
+    #[cfg(unix)]
+    if let Ok(dir) = tokio::fs::File::open(parent).await {
+        let _ = dir.sync_all().await;
+    }
+    Ok(())
 }
 
 /// `placeholder::wait_for_hydration` takes a `&mut dyn FnMut` progress sink,
@@ -650,7 +776,7 @@ async fn wait_for_hydration_off_thread(source: &Path) -> Result<(), ArchiveError
             .enable_time()
             .build()
             .map_err(ArchiveError::Io)?;
-        runtime.block_on(async {
+        let result = runtime.block_on(async {
             let mut progress = |elapsed: Duration| {
                 debug!(
                     seconds = elapsed.as_secs(),
@@ -658,7 +784,13 @@ async fn wait_for_hydration_off_thread(source: &Path) -> Result<(), ArchiveError
                 );
             };
             placeholder::wait_for_hydration(&source, HYDRATION_TIMEOUT, &mut progress).await
-        })
+        });
+        // `placeholder::spawn_hydration_nudge` detaches a blocking `File::read`
+        // on the OS File Provider / CldFlt driver that may remain blocked after
+        // timeout. Shut down the runtime in the background so timeout returns
+        // promptly instead of hanging forever in `Runtime::drop`.
+        runtime.shutdown_background();
+        result
     })
     .await
     .map_err(|e| ArchiveError::Other(format!("hydration wait task failed: {e}")))?

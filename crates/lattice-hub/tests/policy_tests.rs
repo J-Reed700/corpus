@@ -736,12 +736,36 @@ fn import_filename_rejects_traversal_separators_control_blank_and_oversize() {
         "trail.pdf ",
         ".",
         "..",
+        "...",
+        "trail.",
         "../secret.pdf",
         "dir/file.pdf",
         "dir\\file.pdf",
         "a\0b.pdf",
         "line\nbreak.pdf",
         "tab\there.pdf",
+        "C:evil.dll",
+        "D:foo",
+        "file:ads",
+        "file:stream:$DATA",
+        "bad<name.txt",
+        "bad>name.txt",
+        "bad\"name.txt",
+        "bad|name.txt",
+        "bad?name.txt",
+        "bad*name.txt",
+        "CON",
+        "con",
+        "CON.txt",
+        "CON .txt",
+        "PRN.pdf",
+        "AUX.log",
+        "NUL",
+        "nul.md",
+        "COM1",
+        "com9.txt",
+        "LPT1.bin",
+        "lpt9",
     ] {
         assert!(
             ImportFilename::new(bad).is_err(),
@@ -749,8 +773,65 @@ fn import_filename_rejects_traversal_separators_control_blank_and_oversize() {
         );
     }
 
+    for good in [".gitignore", "COM10.txt", "console.txt", "my.notes.v2.pdf"] {
+        assert_eq!(ImportFilename::new(good).unwrap().as_str(), good);
+    }
+
     assert!(ImportFilename::new("a".repeat(MAX_FILENAME_BYTES + 1)).is_err());
     assert!(serde_json::from_str::<ImportFilename>("\"../escape\"").is_err());
+    assert!(serde_json::from_str::<ImportFilename>("\"C:evil.dll\"").is_err());
+}
+
+#[test]
+fn cleaned_import_filenames_are_always_accepted() {
+    for (raw, expected) in [
+        ("report-2026.pdf", "report-2026.pdf"),
+        (".gitignore", ".gitignore"),
+        ("Why async?", "Why async_"),
+        ("Rust: The Book", "Rust_ The Book"),
+        ("TCP/IP", "TCP_IP"),
+        ("../escape.pdf", ".._escape.pdf"),
+        ("dir\\file.pdf", "dir_file.pdf"),
+        ("C:evil.dll", "C_evil.dll"),
+        ("file:ads", "file_ads"),
+        ("bad<>\"|*.txt", "bad_____.txt"),
+        (" line\nbreak\0.pdf\t", "line_break_.pdf"),
+        ("notes. .", "notes"),
+        ("con.py", "_con.py"),
+        ("CON .txt", "_CON .txt"),
+        ("NUL", "_NUL"),
+        ("", "fallback.bin"),
+        ("   ", "fallback.bin"),
+        ("..", "fallback.bin"),
+        ("...", "fallback.bin"),
+    ] {
+        let name = ImportFilename::cleaned(raw, "fallback.bin");
+        assert_eq!(name.as_str(), expected, "cleaning {raw:?}");
+        assert_eq!(ImportFilename::new(name.as_str()), Ok(name));
+    }
+    assert_eq!(ImportFilename::cleaned("..", "").as_str(), "_");
+}
+
+#[test]
+fn cleaned_import_filenames_are_cut_on_a_char_boundary_keeping_the_extension() {
+    let long = format!("{}.markdown", "é".repeat(MAX_FILENAME_BYTES));
+    let title = format!("Mr. {}", "word ".repeat(MAX_FILENAME_BYTES));
+    let device_after_cut = format!("CON{}x.txt", " ".repeat(MAX_FILENAME_BYTES));
+    let all_extension = format!("a.{}", "b".repeat(MAX_FILENAME_BYTES));
+
+    for raw in [&long, &title, &device_after_cut, &all_extension] {
+        let name = ImportFilename::cleaned(raw, "fallback.bin");
+        assert_eq!(ImportFilename::new(name.as_str()), Ok(name.clone()));
+    }
+    assert!(ImportFilename::cleaned(&long, "fallback.bin")
+        .as_str()
+        .ends_with("é.markdown"));
+    assert!(ImportFilename::cleaned(&title, "fallback.bin")
+        .as_str()
+        .starts_with("Mr. word word"));
+    assert!(ImportFilename::cleaned(&device_after_cut, "fallback.bin")
+        .as_str()
+        .starts_with("_CON"));
 }
 
 fn sample_evidence() -> EvidenceRef {

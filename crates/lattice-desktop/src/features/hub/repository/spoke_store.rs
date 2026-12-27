@@ -325,6 +325,11 @@ pub async fn set_uplink_space_enabled_checked(
 
 /// Enables or disables automatic hub uplink for a space and optionally sets
 /// its remote Memory Hub vault ID mapping.
+///
+/// Rejects enabling or mapping any space with `restricted` (or unrecognized)
+/// sensitivity; disabling an existing row (`enabled == false` and
+/// `remote_vault_id.is_none()`) remains permitted so previously-enabled spaces
+/// upgraded to `restricted` can always be turned off.
 pub async fn set_uplink_space_mapping(
     db: &Database,
     space_id: &str,
@@ -334,6 +339,26 @@ pub async fn set_uplink_space_mapping(
     let now = Utc::now().to_rfc3339();
     let trimmed_remote = remote_vault_id.map(str::trim).filter(|s| !s.is_empty());
     let mut tx = db.begin_write().await?;
+    if enabled || trimmed_remote.is_some() {
+        let sensitivity: Option<String> =
+            sqlx::query_scalar("SELECT sensitivity FROM conversation_spaces WHERE id = ?")
+                .bind(space_id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|err| {
+                    AppError::Database(format!("Failed to check space sensitivity: {err}"))
+                })?;
+        let Some(sensitivity) = sensitivity else {
+            return Err(AppError::NotFound(format!(
+                "Space '{space_id}' does not exist"
+            )));
+        };
+        if !matches!(sensitivity.as_str(), "public" | "personal" | "sensitive") {
+            return Err(AppError::PermissionDenied(format!(
+                "Restricted space '{space_id}' cannot be enabled for Memory Hub uplink"
+            )));
+        }
+    }
     sqlx::query(
         "INSERT INTO hub_uplink_spaces (space_id, enabled, remote_vault_id, updated_at) \
          VALUES (?, ?, ?, ?) \

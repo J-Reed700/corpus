@@ -340,6 +340,7 @@ export function createVaultAPIMock() {
         reembedRequired: false,
         vaultRestoredTo: null,
         filesRestored: 0,
+        vaultError: null,
       },
     }),
 
