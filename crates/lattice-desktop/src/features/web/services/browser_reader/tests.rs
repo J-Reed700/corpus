@@ -33,6 +33,7 @@ fn only_the_public_web_is_reachable() {
         "http://0.0.0.0/",
         "http://printer.local/",
         "http://router/",
+        "https://user:pass@93.184.216.34/",
     ] {
         assert!(!allowed(blocked), "{blocked} should be refused");
     }
@@ -268,4 +269,14 @@ fn windows_given_no_arguments_give_the_reader_none() {
     let windows = [tauri::utils::config::WindowConfig::default()];
     assert_eq!(shared_browser_args(&windows), None);
     assert_eq!(shared_browser_args(&[]), None);
+}
+
+#[test]
+fn subresource_guard_script_covers_fetch_xhr_ws_eventsource_beacon_and_popups() {
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("window.fetch"));
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("XMLHttpRequest.prototype.open"));
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("window.WebSocket"));
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("window.EventSource"));
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("navigator.sendBeacon"));
+    assert!(SUBRESOURCE_GUARD_SCRIPT.contains("window.open = () => null"));
 }

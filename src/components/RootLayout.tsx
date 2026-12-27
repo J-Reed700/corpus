@@ -64,6 +64,7 @@ export function RootLayout() {
     (state) => state.isDatabaseRestoredRestartRequired,
   );
   const restoreFailed = useRestoreLockoutStore((state) => state.restoreFailed);
+  const vaultError = useRestoreLockoutStore((state) => state.vaultError);
   const lockoutRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isDatabaseRestoredRestartRequired) return;
@@ -168,8 +169,9 @@ export function RootLayout() {
       { id: 'navigation.explorer', keys: 'Mod+6', description: 'Explorer', category: 'navigation' as const, handler: () => navigate('/explorer'), global: true },
       { id: 'navigation.studio', keys: 'Mod+7', description: 'Studio', category: 'navigation' as const, handler: () => navigate('/studio'), global: true },
       { id: 'navigation.review', keys: 'Mod+8', description: 'Review', category: 'navigation' as const, handler: () => navigate('/review'), global: true },
+      { id: 'navigation.memory', keys: 'Mod+9', description: 'Memory', category: 'navigation' as const, handler: () => navigate('/memory'), global: true },
       { id: 'global.editMode', keys: 'Mod+Shift+E', description: 'Edit mode', category: 'global' as const, handler: toggleEditMode, global: true },
-      { id: 'navigation.import', keys: 'Mod+I', description: 'Import', category: 'navigation' as const, handler: () => navigate('/ingest'), global: true },
+      { id: 'navigation.import', keys: 'Mod+I', description: 'Import', category: 'navigation' as const, handler: () => navigate('/ingest') },
     ],
     [location.pathname, navigate, openCapture, toggleEditMode],
   );
@@ -258,7 +260,9 @@ export function RootLayout() {
             <p id="restore-lockout-desc" className="mt-2 text-sm text-text-secondary">
               {restoreFailed
                 ? 'Restore failed after closing the library connection. Quit Lattice and open it again to reconnect.'
-                : 'Backup restored. Quit Lattice and open it again to use the restored library.'}
+                : vaultError
+                  ? `The database was restored, but the vault folder was not. ${vaultError} Quit Lattice and open it again to use the restored library.`
+                  : 'Backup restored. Quit Lattice and open it again to use the restored library.'}
             </p>
           </div>
         </div>

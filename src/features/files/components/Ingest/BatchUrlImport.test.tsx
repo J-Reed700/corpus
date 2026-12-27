@@ -279,7 +279,7 @@ it('keeps polling across unmount/remount, preserves live progress, and fires toa
   expect(cancelBatchJob).not.toHaveBeenCalled();
   expect(onImportComplete).not.toHaveBeenCalled();
   expect(useToastStore.getState().toasts).toEqual([
-    expect.objectContaining({ type: 'error', title: "Couldn't import 1 URLs" }),
+    expect.objectContaining({ type: 'error', title: "Couldn't import 1 URL" }),
   ]);
 
   show();
