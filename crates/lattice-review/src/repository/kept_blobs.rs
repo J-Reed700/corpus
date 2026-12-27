@@ -71,11 +71,7 @@ pub async fn store_batch(
 }
 
 /// Drops those of `written` that no saved round of the review names.
-pub(super) async fn discard_unsaved(
-    db: &Database,
-    review: &ReviewId,
-    written: &[BlobId],
-) -> Result<()> {
+pub async fn discard_unsaved(db: &Database, review: &ReviewId, written: &[BlobId]) -> Result<()> {
     if written.is_empty() {
         return Ok(());
     }

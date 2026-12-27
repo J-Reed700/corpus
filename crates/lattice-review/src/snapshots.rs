@@ -104,7 +104,7 @@ impl GitReviewService {
             blobs: &kept,
             review_bytes: self.kept_limits.review_bytes,
         };
-        repository::create_review(&self.database, &review, &snapshot, &captured.files, &keep)
+        self.save_new_review(&review, &snapshot, &captured.files, &keep, None)
             .await?;
         self.review_dto(&review.id, StalenessDto::FRESH).await
     }
@@ -153,15 +153,8 @@ impl GitReviewService {
             blobs: &inline_blobs,
             review_bytes: self.kept_limits.review_bytes,
         };
-        repository::create_review_with_spool(
-            &self.database,
-            &review,
-            &snapshot,
-            &captured.files,
-            &keep,
-            spooled_blobs,
-        )
-        .await?;
+        self.save_new_review(&review, &snapshot, &captured.files, &keep, spooled_blobs)
+            .await?;
         self.review_dto(&review.id, StalenessDto::FRESH).await
     }
 
@@ -467,8 +460,7 @@ impl GitReviewService {
             blobs: &inline_blobs,
             review_bytes: self.kept_limits.review_bytes,
         };
-        repository::append_snapshot_with_spool(
-            &self.database,
+        self.save_round(
             &SnapshotAppend {
                 review: &review.id,
                 snapshot: &snapshot,

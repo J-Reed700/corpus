@@ -627,7 +627,7 @@ async fn unchanged_refresh_and_conflict_past_batch_buffer_write_zero_orphaned_bl
         .await
         .unwrap();
 
-    // 2. A conflicting append_snapshot_with_spool with spilled batches must leave zero orphaned blobs.
+    // 2. A conflicting round with spilled batches must leave zero orphaned blobs.
     for idx in 1..=4 {
         std::fs::write(
             dir.path().join(format!("0{idx}_note.md")),
@@ -673,24 +673,24 @@ async fn unchanged_refresh_and_conflict_past_batch_buffer_write_zero_orphaned_bl
         blobs: &inline_blobs,
         review_bytes: 80,
     };
-    let err = repository::append_snapshot_with_spool(
-        &h.database,
-        &SnapshotAppend {
-            review: &review_id,
-            snapshot: &stale_snapshot,
-            files: &captured.files,
-            comparison: None,
-            root: None,
-            title: None,
-            anchors: &[],
-            discussions_read: &[],
-            keep: &keep,
-            now: 2_000,
-        },
-        spooled_blobs,
-    )
-    .await
-    .unwrap_err();
+    let err = streaming_service
+        .save_round(
+            &SnapshotAppend {
+                review: &review_id,
+                snapshot: &stale_snapshot,
+                files: &captured.files,
+                comparison: None,
+                root: None,
+                title: None,
+                anchors: &[],
+                discussions_read: &[],
+                keep: &keep,
+                now: 2_000,
+            },
+            spooled_blobs,
+        )
+        .await
+        .unwrap_err();
     assert!(
         matches!(err, AppError::Conflict(_)),
         "expected Conflict for stale sequence, got: {err:?}"

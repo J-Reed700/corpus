@@ -2,8 +2,8 @@
 //!
 //! Small captures (`<= batch_bytes`) keep every blob in memory with no temp
 //! file created; larger folders spill completed batches to an anonymous
-//! unlinked temp file (`tempfile::tempfile()`). `create_review_with_spool` and
-//! `append_snapshot_with_spool` replay them one short write transaction per
+//! unlinked temp file (`tempfile::tempfile()`). `save_new_review` and
+//! `save_round` (`spooled`) replay them one short write transaction per
 //! batch, ahead of the transaction that saves the round, so neither peak RAM
 //! nor any hold of the write lock grows with the folder. An unchanged or stale
 //! refresh writes nothing, a refused round's versions are discarded, and a new

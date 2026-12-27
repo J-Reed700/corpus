@@ -6,7 +6,6 @@ use crate::errors::{file_not_in_round, review_not_found};
 use crate::kept::Keep;
 use crate::repository::records::{comparison_to_json, lens_to_json};
 use crate::repository::{bind_size, db_error, discussions, kept_blobs};
-use crate::sources::BlobSpoolFile;
 use lattice_core::domain::git_review::{
     CommitId, ComparisonSpec, FileChange, GeneratedReason, RepoPath, ReviewId, ReviewState,
     SnapshotId,
@@ -15,7 +14,6 @@ use lattice_core::shared::persistence::{Database, WriteTx};
 use lattice_core::shared::{AppError, Result};
 use serde::Serialize;
 use std::collections::HashMap;
-use tokio::sync::Mutex;
 
 fn save_error(error: impl std::fmt::Display) -> AppError {
     AppError::Database(format!("Failed to save the review: {error}"))
@@ -30,61 +28,33 @@ pub async fn create_review(
     files: &[FileChange],
     keep: &Keep<'_>,
 ) -> Result<()> {
-    create_review_with_spool(db, review, snapshot, files, keep, None).await
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    insert_review_in(&mut tx, review).await?;
+    insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
+    tx.commit().await.map_err(save_error)
 }
 
-/// Held across a spooled write, whose versions are committed batch by batch
-/// before the round that names them. Two must not interleave, or one
-/// discarding its versions could take the other's. It also tells a new review
-/// still being written, which has no round yet, from one a crash left behind.
-/// Nothing waits for this while holding the database write lock.
-static SPOOLED_WRITE: Mutex<()> = Mutex::const_new(());
+/// Writes a review without a round, for versions to be kept under before
+/// [`save_first_round`]. Listing joins on a round, so it stays unlisted until
+/// then.
+pub async fn create_unlisted_review(db: &Database, review: &ReviewRecord) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    insert_review_in(&mut tx, review).await?;
+    tx.commit().await.map_err(save_error)
+}
 
-/// Writes a review, its first round, that round's files and every version it
-/// keeps. The review is listed only once its round is saved, and all of it is
-/// removed if any step fails.
-pub async fn create_review_with_spool(
+/// Writes the first round of a review [`create_unlisted_review`] wrote, that
+/// round's files and the versions of them still to be kept.
+pub async fn save_first_round(
     db: &Database,
     review: &ReviewRecord,
     snapshot: &SnapshotRecord,
     files: &[FileChange],
     keep: &Keep<'_>,
-    spool: Option<BlobSpoolFile>,
 ) -> Result<()> {
-    let Some(spool) = spool else {
-        let mut tx = db.begin_write().await.map_err(save_error)?;
-        // Free only while no spooled write is running.
-        if SPOOLED_WRITE.try_lock().is_ok() {
-            remove_unfinished_reviews_in(&mut tx).await?;
-        }
-        insert_review_in(&mut tx, review).await?;
-        insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
-        return tx.commit().await.map_err(save_error);
-    };
-
-    let _writing = SPOOLED_WRITE.lock().await;
-    // The versions need the review's row. Listing joins on a round, so it
-    // stays unlisted until the last step.
     let mut tx = db.begin_write().await.map_err(save_error)?;
-    remove_unfinished_reviews_in(&mut tx).await?;
-    insert_review_in(&mut tx, review).await?;
-    tx.commit().await.map_err(save_error)?;
-
-    let saved: Result<()> = async {
-        spool
-            .flush_to_database(db, &review.id, review.created_at, &mut Vec::new())
-            .await?;
-        let mut tx = db.begin_write().await.map_err(save_error)?;
-        insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
-        tx.commit().await.map_err(save_error)
-    }
-    .await;
-    if saved.is_err() {
-        if let Err(error) = delete_review(db, &review.id).await {
-            tracing::warn!(%error, "Could not remove a review that was not fully saved");
-        }
-    }
-    saved
+    insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
+    tx.commit().await.map_err(save_error)
 }
 
 async fn insert_first_round_in(
@@ -107,18 +77,19 @@ async fn insert_first_round_in(
     .await
 }
 
-/// Removes reviews that have no round, with the versions kept for them. Call
-/// it only holding `SPOOLED_WRITE`, or having just seen it free.
-async fn remove_unfinished_reviews_in(tx: &mut WriteTx) -> Result<()> {
+/// Removes reviews that have no round, with the versions kept for them. The
+/// caller makes sure none is still being written.
+pub async fn remove_unfinished_reviews(db: &Database) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
     sqlx::query(
         "DELETE FROM git_reviews
          WHERE NOT EXISTS (SELECT 1 FROM git_review_snapshots s
                            WHERE s.review_id = git_reviews.id)",
     )
-    .execute(&mut **tx)
+    .execute(&mut *tx)
     .await
-    .map(|_| ())
-    .map_err(save_error)
+    .map_err(save_error)?;
+    tx.commit().await.map_err(save_error)
 }
 
 /// Appends a round: the snapshot and its files, the new anchor of every
@@ -129,51 +100,6 @@ async fn remove_unfinished_reviews_in(tx: &mut WriteTx) -> Result<()> {
 /// leaves a round whose discussions are still anchored to the one before, nor
 /// a round without the versions it read.
 pub async fn append_snapshot(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
-    append_snapshot_with_spool(db, append, None).await
-}
-
-/// Appends a round whose overflow versions were spooled. A stale round is
-/// refused before anything is written; otherwise the spooled batches are
-/// committed one by one and the round itself in one unit of work, which checks
-/// for conflicts again. If that is refused or fails, the versions written for
-/// it that no saved round names are discarded.
-pub async fn append_snapshot_with_spool(
-    db: &Database,
-    append: &SnapshotAppend<'_>,
-    spool: Option<BlobSpoolFile>,
-) -> Result<()> {
-    let Some(spool) = spool else {
-        return write_round(db, append).await;
-    };
-    let _writing = SPOOLED_WRITE.lock().await;
-    let mut check = db.begin_write().await.map_err(save_error)?;
-    ensure_appendable_in(&mut check, append).await?;
-    check.commit().await.map_err(save_error)?;
-
-    let mut written = Vec::new();
-    let saved: Result<()> = async {
-        spool
-            .flush_to_database(db, append.review, append.now, &mut written)
-            .await?;
-        write_round(db, append).await
-    }
-    .await;
-    if saved.is_err() {
-        if let Err(error) = kept_blobs::discard_unsaved(db, append.review, &written).await {
-            tracing::warn!(%error, "Could not discard the versions of a round that was not saved");
-        }
-    }
-    saved
-}
-
-/// Refuses a round when the review moved on since it was read.
-async fn ensure_appendable_in(tx: &mut WriteTx, append: &SnapshotAppend<'_>) -> Result<()> {
-    ensure_next_round_in(tx, append.review, append.snapshot.sequence).await?;
-    discussions::ensure_unchanged_in(tx, append.review, append.discussions_read).await
-}
-
-/// The round in one unit of work, its conflict checks before any write.
-async fn write_round(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
     let mut tx = db.begin_write().await.map_err(save_error)?;
     ensure_appendable_in(&mut tx, append).await?;
     insert_snapshot_in(&mut tx, append.snapshot).await?;
@@ -200,6 +126,19 @@ async fn write_round(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
     )
     .await?;
     tx.commit().await.map_err(save_error)
+}
+
+/// Refuses a round when the review moved on since it was read, before
+/// anything is written for it. [`append_snapshot`] checks again.
+pub async fn ensure_appendable(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    ensure_appendable_in(&mut tx, append).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+async fn ensure_appendable_in(tx: &mut WriteTx, append: &SnapshotAppend<'_>) -> Result<()> {
+    ensure_next_round_in(tx, append.review, append.snapshot.sequence).await?;
+    discussions::ensure_unchanged_in(tx, append.review, append.discussions_read).await
 }
 
 pub(in crate::repository) async fn insert_review_in(
