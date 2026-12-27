@@ -421,14 +421,17 @@ async fn archive_round_trip_restores_database() {
             .exists(),
         "the corpus must be flagged for re-embedding"
     );
-    assert!(
-        target_key_store.load().unwrap().is_some(),
-        "the unwrapped key should be adopted so backups can resume"
-    );
     let adopted = ArchiveConfig::load(&target_app_data)
         .await
         .unwrap()
         .expect("a config should exist after a secret-based restore");
+    assert!(
+        target_key_store
+            .key_for(&adopted.envelope)
+            .unwrap()
+            .is_some(),
+        "the unwrapped key should be adopted so backups can resume"
+    );
     assert!(adopted.is_configured());
     assert!(
         adopted.destination.is_none(),

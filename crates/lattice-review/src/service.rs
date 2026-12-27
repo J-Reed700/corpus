@@ -99,6 +99,9 @@ pub struct GitReviewService {
     pub(super) watches: Watches,
     /// What a round keeps of the files git does not hold (`kept`).
     pub(super) kept_limits: KeptLimits,
+    /// Held while versions are saved ahead of the round that names them
+    /// (`spooled`).
+    pub(super) spooled_write: tokio::sync::Mutex<()>,
     /// The background pass of "Review with AI" (`pass`), once the app has
     /// handed the service its job runtime and a model.
     pub(super) pass: PassSlot,
@@ -129,6 +132,7 @@ impl GitReviewService {
             events: RwLock::new(Arc::new(NoEvents)),
             watches: Watches::default(),
             kept_limits: KeptLimits::default(),
+            spooled_write: tokio::sync::Mutex::new(()),
             pass: PassSlot::default(),
             forge: RwLock::new(None),
             documents: RwLock::new(None),

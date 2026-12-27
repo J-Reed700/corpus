@@ -42,6 +42,24 @@ impl Sql<'_> {
         }
         self.statements.push(serde_json::json!({"file":self.file,"line":lit.span().start().line,"sql":sql,"fragment":self.fragment}));
     }
+    /// `batch_insert!(tx, "INSERT INTO t(a,b) ", ..)` pushes its rows after
+    /// the prefix, so the prefix is completed here: a wrong table or column
+    /// still fails to prepare.
+    fn batch_insert(&mut self, tokens: proc_macro2::TokenStream) {
+        let mut argument = 0;
+        for token in tokens {
+            match &token {
+                proc_macro2::TokenTree::Punct(punct) if punct.as_char() == ',' => argument += 1,
+                proc_macro2::TokenTree::Literal(lit) if argument == 1 => {
+                    if let Ok(prefix) = syn::parse_str::<syn::LitStr>(&lit.to_string()) {
+                        let sql = complete_insert(&prefix.value()).unwrap_or(prefix.value());
+                        self.literal(&syn::LitStr::new(&sql, lit.span()));
+                    }
+                }
+                _ => self.tokens(std::iter::once(token).collect()),
+            }
+        }
+    }
     fn tokens(&mut self, tokens: proc_macro2::TokenStream) {
         for token in tokens {
             match token {
@@ -81,7 +99,16 @@ impl<'ast> Visit<'ast> for Sql<'_> {
         self.literal(lit);
     }
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        self.tokens(mac.tokens.clone());
+        let batched = mac
+            .path
+            .segments
+            .last()
+            .is_some_and(|s| s.ident == "batch_insert");
+        if batched {
+            self.batch_insert(mac.tokens.clone());
+        } else {
+            self.tokens(mac.tokens.clone());
+        }
     }
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         let old = self.fragment;
@@ -91,6 +118,14 @@ impl<'ast> Visit<'ast> for Sql<'_> {
         visit::visit_expr_call(self, call);
         self.fragment = old;
     }
+}
+/// `INSERT INTO t(a,b) ` as `INSERT INTO t(a,b) VALUES(NULL,NULL)`; `None`
+/// for a prefix that does not end with its column list.
+fn complete_insert(prefix: &str) -> Option<String> {
+    let prefix = prefix.trim_end();
+    let (_, columns) = prefix.strip_suffix(')')?.split_once('(')?;
+    let values = vec!["NULL"; columns.split(',').count()].join(",");
+    Some(format!("{prefix} VALUES({values})"))
 }
 fn scan(path: &Path, rows: &mut Vec<serde_json::Value>) -> Result<(), Box<dyn std::error::Error>> {
     if path.is_dir() {
@@ -172,5 +207,54 @@ mod tests {
         assert_eq!(rows[1]["sql"], "SELECT id FROM text_chunks");
         assert_eq!(rows[2]["fragment"], true);
         assert_eq!(rows[3]["sql"], "SELECT {COLUMNS} FROM documents");
+    }
+
+    fn statements(source: &str) -> Vec<serde_json::Value> {
+        let ast = syn::parse_file(source).unwrap();
+        let mut rows = Vec::new();
+        Sql {
+            file: "fixture.rs",
+            statements: &mut rows,
+            fragment: false,
+        }
+        .visit_file(&ast);
+        rows
+    }
+
+    #[test]
+    fn a_batch_insert_prefix_is_completed_with_one_value_per_column() {
+        let rows = statements(
+            r#"
+            async fn insert() {
+                batch_insert!(tx, "INSERT INTO documents(id,file_name) ", 2, &rows, |b, row| {
+                    b.push_bind(&row.id).push_bind(&row.name);
+                });
+            }
+        "#,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0]["sql"],
+            "INSERT INTO documents(id,file_name) VALUES(NULL,NULL)"
+        );
+        assert_eq!(rows[0]["fragment"], false);
+        assert_eq!(rows[0]["line"], 3);
+    }
+
+    #[test]
+    fn a_batch_insert_with_a_wrong_column_is_still_prepared() {
+        let rows = statements(
+            r#"
+            async fn insert() {
+                batch_insert!(tx, "INSERT INTO documents(id,name,size) ", 3, &rows, |b, row| {});
+            }
+        "#,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0]["sql"],
+            "INSERT INTO documents(id,name,size) VALUES(NULL,NULL,NULL)"
+        );
+        assert_eq!(rows[0]["fragment"], false);
     }
 }
