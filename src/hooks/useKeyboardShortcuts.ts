@@ -28,6 +28,8 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 
+import { coveringModal } from '@/lib/modalDialog';
+
 import { matchesShortcut} from '../config/shortcuts';
 import {
   type KeyboardShortcutRegistration,
@@ -137,21 +139,6 @@ function getEffectiveShortcut(
   return customShortcuts[id] || defaultKeys;
 }
 
-function hasOpenDialog(): boolean {
-  const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
-  for (const dialog of dialogs) {
-    if (
-      dialog instanceof HTMLElement &&
-      !dialog.hasAttribute('hidden') &&
-      dialog.getAttribute('aria-hidden') !== 'true' &&
-      dialog.getAttribute('data-state') !== 'closed'
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Main hook for registering keyboard shortcuts
  */
@@ -237,7 +224,7 @@ export function useKeyboardShortcuts(
       // Runtime type guard instead of type cast
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
-      const dialogOpen = hasOpenDialog();
+      const dialogOpen = coveringModal() !== null;
       const isContentEditable =
         target.isContentEditable || Boolean(target.closest('[contenteditable="true"]'));
       const isInput = target.tagName === 'INPUT' ||

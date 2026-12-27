@@ -376,6 +376,16 @@ describe('FileBrowser', () => {
       await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith('Failed to open file', { message: 'no app' }));
     });
 
+    it('still reports a file that did not open after another one was opened', async () => {
+      let answer!: (result: { ok: false; error: string }) => void;
+      h.openDocumentFile.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      render(<FileBrowser />);
+      await open(doc('map', { filePath: '/library/map.xyz', fileType: 'xyz' }));
+      await open(doc('note', { filePath: '/library/note.md' }));
+      answer({ ok: false, error: 'no app' });
+      await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith('Failed to open file', { message: 'no app' }));
+    });
+
     it('discards a stale async resolveDocumentPath result after a newer file is opened', async () => {
       let resolveFirst!: (path: string | null) => void;
       h.resolveDocumentPath.mockImplementationOnce(

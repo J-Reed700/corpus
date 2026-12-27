@@ -296,8 +296,8 @@ export function FileBrowser() {
       return;
     }
 
+    // Said even when another file was opened meanwhile: this one still didn't open.
     const openById = await openDocumentFile(doc.id, api);
-    if (openTokenRef.current !== token) return;
     if (!openById.ok) {
       toast.error('Failed to open file', { message: openById.error });
     }

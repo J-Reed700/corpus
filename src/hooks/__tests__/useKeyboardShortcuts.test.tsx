@@ -4,8 +4,10 @@
  * Purpose: Demonstrate shortcut registration and execution
  */
 
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { render, renderHook, act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 import { isMacOS, matchesShortcut } from '../../config/shortcuts';
 import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
@@ -387,6 +389,7 @@ describe('useKeyboardShortcuts', () => {
 
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
     document.body.appendChild(dialog);
 
     try {
@@ -402,6 +405,29 @@ describe('useKeyboardShortcuts', () => {
     } finally {
       dialog.remove();
     }
+  });
+
+  it('keeps shortcuts working beside a popover, an inline confirmation and the reading pane', () => {
+    const handler = vi.fn();
+    renderHook(() =>
+      useKeyboardShortcuts([
+        { id: 'test.beside', keys: 'Mod+2', description: 'Go', category: 'global', handler, global: true },
+      ]),
+    );
+    const view = render(
+      <>
+        <div role="dialog" data-state="open">Model picker</div>
+        <div role="alertdialog" aria-label="Delete this comment?" />
+        <Dialog open modal={false}>
+          <DialogContent aria-describedby={undefined}><DialogTitle>Reading pane</DialogTitle></DialogContent>
+        </Dialog>
+      </>,
+    );
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', ...modKey, bubbles: true, cancelable: true }));
+    });
+    expect(handler).toHaveBeenCalledTimes(1);
+    view.unmount();
   });
 
   it('does not trigger non-global shortcuts inside a contenteditable subtree', () => {

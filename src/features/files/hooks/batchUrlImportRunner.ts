@@ -176,7 +176,7 @@ function notifyCompletionOnce(
   }
 
   if (results.failed > 0) {
-    toast.error(`Couldn't import ${results.failed} URLs`);
+    toast.error(`Couldn't import ${results.failed} ${results.failed === 1 ? 'URL' : 'URLs'}`);
     return;
   }
 
@@ -328,7 +328,8 @@ function startPollingJob(
             ? 'cancelled'
             : normalizedStatus === 'interrupted'
               ? 'interrupted'
-              : normalizedStatus === 'failed'
+              // The backend also calls a job failed when some of its URLs were.
+              : normalizedStatus === 'failed' && !reachedExpectedCount
                 ? 'failed'
                 : 'completed';
         const isAbnormalTerminal = outcome !== 'completed';

@@ -516,4 +516,39 @@ describe('batchUrlImportRunner (real runner)', () => {
     expect(toasts[0]?.type).toBe(toastType);
     expect(toasts.some((item) => item.type === 'success')).toBe(false);
   });
+
+  it('says how many URLs failed when a job the backend calls failed imported the rest', async () => {
+    const api = createFakeApi({
+      startBatchUrlImport: vi.fn(async () => ({ ok: true as const, data: 'job-partial' })),
+      getBatchJobStatus: vi.fn(async () => ({
+        ok: true as const,
+        data: makeStatus({
+          id: 'job-partial',
+          jobId: 'job-partial',
+          status: 'failed',
+          totalItems: 2,
+          total_items: 2,
+          completedItems: 1,
+          completed_items: 1,
+          failedItems: 1,
+          failed_items: 1,
+          items: [
+            { itemId: '1', target: 'https://example.org/a', status: 'completed', documentId: 'doc-a' },
+            { itemId: '2', target: 'https://example.org/b', status: 'failed', documentId: null, errorMessage: 'Not found' },
+          ],
+        }),
+      })),
+    });
+    setBatchUrlText('https://example.org/a\nhttps://example.org/b', api);
+    await vi.advanceTimersByTimeAsync(500);
+    await Promise.resolve();
+
+    await startBatchUrlImportRun(api);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const state = useBatchUrlImportStore.getState();
+    expect(state.runError).toBeNull();
+    expect(state.items.map((item) => [item.status, item.error])).toEqual([['success', undefined], ['error', 'Not found']]);
+    expect(useToastStore.getState().toasts.map((item) => item.title)).toEqual(["Couldn't import 1 URL"]);
+  });
 });

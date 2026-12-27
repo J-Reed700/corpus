@@ -19,6 +19,7 @@ import {
 } from '@/features/learning/recall/flashcards/retrieval';
 import { useReviewFlashcard } from '@/features/learning/recall/flashcards/useFlashcards';
 import type { StudyCardDto, StudyRating } from '@/lib/bindings';
+import { coveringModal } from '@/lib/modalDialog';
 import { cn } from '@/lib/utils';
 
 
@@ -154,6 +155,8 @@ export function FlashcardSession({ cards, mode, title, onClose, targetAt }: { ca
 
   // Number keys: 1-3 say how sure you are, then 1-4 rate the recall. Typing in the answer box is left alone.
   const keys = useRef<(key: string) => void>(() => undefined);
+  // An interview drill shows the session inside a dialog of its own.
+  const sessionRef = useRef<HTMLDivElement>(null);
   keys.current = (key: string) => {
     if (!card || review.isPending) return;
     const index = Number(key) - 1;
@@ -163,10 +166,7 @@ export function FlashcardSession({ cards, mode, title, onClose, targetAt }: { ca
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      const openDialog = document.querySelector(
-        '[role="dialog"]:not([hidden]):not([aria-hidden="true"]):not([data-state="closed"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"]):not([data-state="closed"])',
-      );
-      if (openDialog) return;
+      if (coveringModal(sessionRef.current)) return;
       const target = event.target;
       const typing = target instanceof Element
         ? target.closest('textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"])')
@@ -189,7 +189,7 @@ export function FlashcardSession({ cards, mode, title, onClose, targetAt }: { ca
   const confidentMiss = result?.rating === 'again' && confidence === 'sure';
   return <>
     <PageHeader title={mode === 'quiz' ? 'Practice quiz' : 'Flashcards'} meta={`${Math.min(position, total)} of ${total} · ${title}${attemptNumber > 0 ? ' · relearning' : ''}`} actions={<Button variant="ghost" disabled={review.isPending} onClick={() => queue.attempts.length ? setEnded(true) : onClose()}>End session</Button>} />
-    <div className="mb-8 h-1 overflow-hidden rounded-full bg-surface-raised" role="progressbar" aria-label="Session progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}><div className="h-full bg-accent transition-all duration-fast" style={{ width: `${done / total * 100}%` }} /></div>
+    <div ref={sessionRef} className="mb-8 h-1 overflow-hidden rounded-full bg-surface-raised" role="progressbar" aria-label="Session progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}><div className="h-full bg-accent transition-all duration-fast" style={{ width: `${done / total * 100}%` }} /></div>
     {attemptNumber > 0 && !revealed && <p className="mb-4 text-xs text-text-muted">Back again: you missed this earlier in the session. Answer it from memory once more.</p>}
     {(revealed || seconds > 0) && <p className="mb-4 text-xs text-text-muted">{card.topic}</p>}
     <div role="heading" aria-level={2} className="font-serif text-2xl leading-relaxed text-text-primary"><CardText text={card.question} /></div>
