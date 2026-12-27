@@ -72,7 +72,8 @@ export function DualCodingToolbar({
       source: 'Lattice Learning Studio',
       elements: [...elements],
       appState: {
-        viewBackgroundColor: resolvedTheme === 'dark' ? '#1c1a18' : '#ffffff',
+        // Excalidraw inverts the canvas in dark mode, so a dark colour here would come out light.
+        viewBackgroundColor: '#ffffff',
         theme: resolvedTheme,
       },
       files: {},

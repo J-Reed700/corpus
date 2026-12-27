@@ -180,6 +180,23 @@ describe('DualCodingToolbar component', () => {
     expect(screen.getByText(/Applied Concept Map to canvas/)).toBeVisible();
   });
 
+  it('keeps a white canvas in dark mode, where Excalidraw inverts it', async () => {
+    const user = userEvent.setup();
+    render(
+      <DualCodingToolbar
+        lessonTitle="Cellular Bioenergetics"
+        lessonBlocks={sampleBlocks}
+        theme="dark"
+        onApplyTemplate={onApplyTemplate}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Concept Map/ }));
+
+    const [sceneJson] = onApplyTemplate.mock.calls[0] as [string, string[], number];
+    expect(parseCanvasScene(sceneJson).appState.viewBackgroundColor).toBe('#ffffff');
+  });
+
   it('toggles side-by-side reference drawer and displays lesson text and objective', async () => {
     const user = userEvent.setup();
     render(

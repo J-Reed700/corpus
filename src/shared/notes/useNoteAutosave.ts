@@ -49,18 +49,19 @@ export interface UseNoteAutosaveOptions {
 }
 
 export interface UseNoteAutosaveHandle {
-  /** Resets the debounce timer to fire `delayMs` from now. */
+  /** Resets the debounce timer to run one save `delayMs` from now. */
   schedule: () => void;
   /** Cancels any pending debounce timer without touching in-flight saves. */
   cancelTimer: () => void;
   /**
-   * Cancels any pending debounce timer, coalesces with any in-flight save, and
-   * persists until `hasUnsavedChanges()` is false or `onSave()` returns false.
+   * Cancels any pending debounce timer, waits out any in-flight save, and
+   * persists until `hasUnsavedChanges()` is false or a save it asked for fails.
+   * An earlier save's failure does not stop it from trying what is unsaved now.
    */
   flush: () => Promise<boolean>;
   /**
-   * Cancels any pending debounce timer and awaits any in-flight save without
-   * starting a new save (used before deleting a note).
+   * Awaits any in-flight save without starting a new one. It leaves the timer
+   * alone: call `cancelTimer` first to stop a pending save (before a delete).
    */
   drain: () => Promise<void>;
 }
@@ -71,6 +72,7 @@ export interface UseNoteAutosaveHandle {
  *    before persisting so the timer cannot fire a duplicate write afterward.
  * 2. Saves never overlap: concurrent triggers coalesce onto the in-flight save
  *    and only issue a follow-up write if newer edits arrived while it ran.
+ * 3. A debounce saves once, so typing on does not turn into back-to-back saves.
  */
 export function useNoteAutosave({
   delayMs,
@@ -86,8 +88,11 @@ export function useNoteAutosave({
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
+  // Moves on every cancel, so a timer that fired and is still waiting stands down.
+  const timerEpochRef = useRef(0);
 
   const cancelTimer = useCallback(() => {
+    timerEpochRef.current += 1;
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -118,10 +123,9 @@ export function useNoteAutosave({
 
   const flush = useCallback(async (): Promise<boolean> => {
     cancelTimer();
-    if (inFlightRef.current !== null) {
-      const priorOk = await inFlightRef.current;
-      if (!priorOk) return false;
-    }
+    // The running save may hold older text. Whether or not it lands, what is
+    // still unsaved afterwards gets an attempt of its own.
+    if (inFlightRef.current !== null) await inFlightRef.current;
     while (callbacksRef.current.hasUnsavedChanges()) {
       cancelTimer();
       const ok = await runSavePass();
@@ -131,21 +135,27 @@ export function useNoteAutosave({
     return true;
   }, [cancelTimer, runSavePass]);
 
+  const saveAfterPause = useCallback(async (): Promise<void> => {
+    const epoch = timerEpochRef.current;
+    if (inFlightRef.current !== null) await inFlightRef.current;
+    // A newer edit, a flush or a cancel while waiting owns what is unsaved now.
+    if (epoch !== timerEpochRef.current) return;
+    if (callbacksRef.current.hasUnsavedChanges()) await runSavePass();
+  }, [runSavePass]);
+
   const schedule = useCallback(() => {
     cancelTimer();
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      void flush();
+      void saveAfterPause();
     }, delayMs);
-  }, [cancelTimer, delayMs, flush]);
+  }, [cancelTimer, delayMs, saveAfterPause]);
 
   const drain = useCallback(async (): Promise<void> => {
-    cancelTimer();
     while (inFlightRef.current !== null) {
-      const pending = inFlightRef.current;
-      await pending;
+      await inFlightRef.current;
     }
-  }, [cancelTimer]);
+  }, []);
 
   useEffect(() => {
     if (!registerGlobalFlush) return;

@@ -128,6 +128,94 @@ describe('useNoteAutosave', () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
+  /** An editor whose first save stays open until the test settles it. */
+  function renderEditor({ laterSavesLand = true } = {}) {
+    const editor = { text: 'first', saved: '' };
+    const sent: string[] = [];
+    const firstSave = deferred<boolean>();
+    const onSave = vi.fn(() => {
+      const snapshot = editor.text;
+      sent.push(snapshot);
+      const outcome = sent.length === 1 ? firstSave.promise : Promise.resolve(laterSavesLand);
+      return outcome.then((ok) => {
+        if (ok) editor.saved = snapshot;
+        return ok;
+      });
+    });
+    const { result } = renderHook(() =>
+      useNoteAutosave({
+        delayMs: 450,
+        hasUnsavedChanges: () => editor.text !== editor.saved,
+        onSave,
+      }),
+    );
+    act(() => result.current.schedule());
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    return { editor, sent, firstSave, result };
+  }
+
+  it('waits for the next pause instead of saving back to back while typing goes on', async () => {
+    const { editor, sent, firstSave, result } = renderEditor();
+
+    act(() => {
+      editor.text = 'second';
+      result.current.schedule();
+    });
+    await act(async () => {
+      firstSave.resolve(true);
+      await vi.advanceTimersByTimeAsync(449);
+    });
+    expect(sent).toEqual(['first']);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(sent).toEqual(['first', 'second']);
+  });
+
+  it.each([true, false])(
+    'saves text whose pause ended during a save once that save settles (landed: %s)',
+    async (landed) => {
+      const { editor, sent, firstSave, result } = renderEditor();
+
+      await act(async () => {
+        editor.text = 'second';
+        result.current.schedule();
+        await vi.advanceTimersByTimeAsync(450);
+      });
+      expect(sent).toEqual(['first']);
+
+      await act(async () => {
+        firstSave.resolve(landed);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(sent).toEqual(['first', 'second']);
+    },
+  );
+
+  it.each([true, false])(
+    'flushes the newest text once after the save in flight fails (newest lands: %s)',
+    async (newestLands) => {
+      const { editor, sent, firstSave, result } = renderEditor({ laterSavesLand: newestLands });
+
+      let flushed!: Promise<boolean>;
+      act(() => {
+        editor.text = 'second';
+        flushed = result.current.flush();
+      });
+      await act(async () => {
+        firstSave.resolve(false);
+        expect(await flushed).toBe(newestLands);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(sent).toEqual(['first', 'second']);
+    },
+  );
+
   it('tracks unmount flushes so a remounting consumer can await them before fetching', async () => {
     let dirty = true;
     const pending = deferred<boolean>();

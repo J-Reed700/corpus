@@ -123,9 +123,9 @@ export default defineConfig({
           if (['react', 'react-dom', 'zustand'].includes(packageName)) return 'react-vendor';
           if (packageName === '@tanstack/react-query') return 'query-vendor';
           if (packageName === 'react-router') return 'router-vendor';
-          // PDF.js and framer-motion are loaded only from lazy routes/dialogs.
-          // Keeping them unassigned avoids creating shared manual chunks that
-          // Rolldown can hoist shared runtime dependencies into on cold boot.
+          // PDF.js (lazy viewers only) and framer-motion (also the side rail) stay
+          // unassigned: Rolldown can hoist shared runtime dependencies into a
+          // shared manual chunk and load it on cold boot.
           if (packageName === '@tiptap/pm' || packageName.startsWith('prosemirror-')) return 'tiptap-pm';
           if (packageName.startsWith('@tiptap/extension-') || packageName === 'tiptap-markdown') {
             return 'tiptap-extensions';
