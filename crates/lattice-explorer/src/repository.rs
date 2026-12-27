@@ -1,9 +1,9 @@
 //! What Explorer keeps in `lattice.db`: `conversations.explorer_root`, and
 //! the folders list in `explorer_folders`.
 
-use lattice_store::memory_page::corrections_follow_chats_tx;
 use lattice_core::shared::persistence::{Database, WriteTx};
 use lattice_core::shared::{AppError, Result};
+use lattice_store::memory_page::corrections_follow_chats_tx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;
 
