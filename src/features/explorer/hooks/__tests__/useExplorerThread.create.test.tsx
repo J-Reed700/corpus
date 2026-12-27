@@ -59,8 +59,8 @@ describe('useExplorerThread', () => {
   it('starts a dated thread in General for a folder with none, binds it and shows it without clobbering /chat', async () => {
     mocks.api.listConversationsExplorer.mockResolvedValueOnce(list(thread('elsewhere', '2026-10-01T00:00:00Z', '/other')));
     mocks.api.listConversationsExplorer.mockResolvedValue(list(thread('fresh', '2026-10-24T09:05:00Z')));
-    mocks.store.createConversation.mockImplementation(async (title: string) => {
-      conversationUiStore.setState({ activeConversationId: 'fresh' });
+    mocks.store.createConversation.mockImplementation(async (title: string, _space: string, options?: { activate?: boolean }) => {
+      if (options?.activate !== false) conversationUiStore.setState({ activeConversationId: 'fresh' });
       client.setQueryData(conversationKeys.detail('fresh'), { id: 'fresh', title, updatedAt: '2026-10-24T09:05:00Z', explorerRoot: null });
       return 'fresh';
     });
