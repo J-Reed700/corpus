@@ -174,17 +174,17 @@ impl WebIngestionService {
     /// Security-hardening flags shared by every `yt-dlp` invocation:
     /// - `--ignore-config`: ignore user/system config files that could re-enable
     ///   unsafe extractors, proxies, or `--exec` hooks
-    /// - `--proto https,http`: block `file://`, `ftp://`, `rtsp://`, `data://`,
-    ///   and other local/non-HTTP protocols (CWE-918)
     /// - `--no-playlist`: prevent arbitrary playlist expansion
     /// - `--no-exec`: explicitly forbid post-processing command execution
     /// - `--proxy ""`: bypass `HTTP_PROXY`/`HTTPS_PROXY` env vars so proxies
     ///   cannot pivot requests into private networks
+    ///
+    /// yt-dlp has no option that limits protocols, and exits on one it does not
+    /// know. It refuses `file://` by itself unless given `--enable-file-urls`,
+    /// and `validate_url_resolved` admits only http and https before it runs.
     fn yt_dlp_security_args() -> &'static [&'static str] {
         &[
             "--ignore-config",
-            "--proto",
-            "https,http",
             "--no-playlist",
             "--no-exec",
             "--proxy",
@@ -545,11 +545,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn yt_dlp_security_args_restrict_protocols_and_disable_proxy_and_config() {
+    fn yt_dlp_security_args_disable_proxy_config_and_playlists() {
         let args = WebIngestionService::yt_dlp_security_args();
-        assert!(args
-            .windows(2)
-            .any(|pair| pair == ["--proto", "https,http"]));
         assert!(args.windows(2).any(|pair| pair == ["--proxy", ""]));
         assert!(args.contains(&"--ignore-config"));
         assert!(args.contains(&"--no-playlist"));
