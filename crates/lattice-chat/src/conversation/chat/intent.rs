@@ -86,7 +86,11 @@ impl TurnIntent {
     /// believe must not steer the turn, and a standalone question stands only
     /// for a believed follow-up. The confidence stays on the record for logging.
     fn settled(mut self, confidence_threshold: f32) -> Self {
-        self.confidence = self.confidence.clamp(0.0, 1.0);
+        self.confidence = if self.confidence.is_finite() {
+            self.confidence.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         if self.confidence < confidence_threshold {
             self.needs_knowledge_base = false;
             self.needs_web = false;
@@ -401,9 +405,10 @@ fn render_intent_prompt(template: &str, input: &IntentInput) -> String {
     } else {
         input.recent_context.join("\n")
     };
-    template
-        .replace("{message}", input.message.trim())
-        .replace("{context}", &context)
+    lattice_core::shared::text::render_template_placeholders(
+        template,
+        &[("{message}", input.message.trim()), ("{context}", &context)],
+    )
 }
 
 fn render_unified_triage_prompt(
@@ -411,8 +416,19 @@ fn render_unified_triage_prompt(
     input: &IntentInput,
     recent_document_title: &str,
 ) -> String {
-    render_intent_prompt(template, input)
-        .replace("{recent_document_title}", recent_document_title.trim())
+    let context = if input.recent_context.is_empty() {
+        "(no prior turns)".to_string()
+    } else {
+        input.recent_context.join("\n")
+    };
+    lattice_core::shared::text::render_template_placeholders(
+        template,
+        &[
+            ("{message}", input.message.trim()),
+            ("{context}", &context),
+            ("{recent_document_title}", recent_document_title.trim()),
+        ],
+    )
 }
 
 fn unified_triage_fallback() -> UnifiedTurnTriage {

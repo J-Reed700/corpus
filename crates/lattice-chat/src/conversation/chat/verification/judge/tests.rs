@@ -40,14 +40,41 @@ fn logprobs_name_the_verdict_and_its_probability() {
     // Normalised over the three labels: 0.7 / 0.95.
     assert!((p - 0.7 / 0.95).abs() < 1e-4, "{p}");
 
-    // Split spellings of one label add up.
+    // Split spellings of one label add up (using disambiguated prefixes).
     let (verdict, _) = verdict_from_logprobs(&[
-        ("un".into(), (0.3f32).ln()),
         ("uns".into(), (0.3f32).ln()),
+        ("unsup".into(), (0.3f32).ln()),
         ("supported".into(), (0.4f32).ln()),
     ])
     .unwrap();
     assert_eq!(verdict, ClaimVerdict::Unsupported);
+}
+
+#[test]
+fn ambiguous_short_prefixes_and_low_raw_mass_do_not_produce_logprob_verdicts() {
+    for bogus in [
+        "Su",
+        "Sure",
+        "Con",
+        "Consistent",
+        "Considering",
+        "Un",
+        "Under",
+        "Unfortunately",
+        "unsure",
+    ] {
+        assert!(
+            verdict_from_logprobs(&[(bogus.into(), (0.95f32).ln())]).is_none(),
+            "ambiguous token {bogus:?} must not match a verdict label"
+        );
+    }
+    // Single stray label token with low raw probability mass must not renormalize to 1.0.
+    assert!(verdict_from_logprobs(&[
+        ("uns".into(), (0.08f32).ln()),
+        ("The".into(), (0.07f32).ln()),
+        ("A".into(), (0.06f32).ln()),
+    ])
+    .is_none());
 }
 
 #[test]
@@ -452,8 +479,8 @@ async fn the_verdict_carries_its_probability_and_a_quote_from_the_page() {
     let Some(ClaimJudgment::Judged(outcome)) = judgments.get(&0) else {
         panic!("judged: {judgments:?}");
     };
-    // The logprobs outrank the reply text, which said "supported".
     assert_eq!(outcome.verdict, ClaimVerdict::Contradicted);
+    assert!(!outcome.uncertain);
     assert!((outcome.confidence.unwrap() - 0.8).abs() < 1e-4);
     assert!(outcome
         .quote
@@ -775,6 +802,55 @@ fn a_long_best_sentence_is_quoted_whole() {
     let evidence = found(evidence_for(&claims[0], &sources, WIDE));
 
     assert_eq!(evidence.quote.as_deref(), Some(sentence.as_str()));
+}
+
+/// Regression for eval pair `cp-082`: English claim contradicted by a Spanish
+/// verbatim quote sharing zero English stems must remain `Contradicted`.
+#[test]
+fn cross_lingual_contradiction_with_verbatim_quote_stands_in_founded() {
+    let claim =
+        "The late-delivery penalty also applies when the delay is caused by a port closure.";
+    let spanish_quote =
+        "La penalización no se aplica cuando el retraso se debe a un cierre del puerto.";
+    let outcome = JudgeOutcome {
+        verdict: ClaimVerdict::Contradicted,
+        quote: Some(spanish_quote.into()),
+        reason: Some("The contract states the penalty does not apply on port closure.".into()),
+        confidence: Some(0.96),
+        uncertain: false,
+    };
+    let checked = founded(claim, ClaimJudgment::Judged(outcome));
+    let ClaimJudgment::Judged(kept) = checked else {
+        panic!("expected judged outcome, got {checked:?}");
+    };
+    assert_eq!(kept.verdict, ClaimVerdict::Contradicted);
+    assert_eq!(kept.quote.as_deref(), Some(spanish_quote));
+}
+
+#[test]
+fn tally_ranks_confident_contradiction_above_low_confidence_support_and_keeps_it_past_unusable() {
+    let mut tally = Tally::default();
+    tally.record(ClaimJudgment::Judged(JudgeOutcome {
+        verdict: ClaimVerdict::Supported,
+        quote: Some("Weak match.".into()),
+        reason: Some("Uncertain.".into()),
+        confidence: Some(0.55),
+        uncertain: true,
+    }));
+    tally.record(ClaimJudgment::Judged(JudgeOutcome {
+        verdict: ClaimVerdict::Contradicted,
+        quote: Some("The passage explicitly rules this out.".into()),
+        reason: Some("Direct conflict.".into()),
+        confidence: Some(0.99),
+        uncertain: false,
+    }));
+    // A subsequent unusable part must not erase the confirmed contradiction.
+    tally.record(ClaimJudgment::Unusable);
+    let ClaimJudgment::Judged(winner) = tally.finish() else {
+        panic!("expected confirmed contradiction to survive");
+    };
+    assert_eq!(winner.verdict, ClaimVerdict::Contradicted);
+    assert_eq!(winner.confidence, Some(0.99));
 }
 
 mod session_talk {

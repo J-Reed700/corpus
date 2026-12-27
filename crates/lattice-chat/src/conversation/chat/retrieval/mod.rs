@@ -280,7 +280,7 @@ impl RetrievalPlan {
         validated_message: &str,
         search_flags: SearchFlags,
     ) -> Self {
-        let mut route_action = router_decision.action.clone();
+        let mut route_action = router_decision.action;
         if search_flags.web_planned() {
             route_action = RouterAction::NewSearch;
         }
@@ -304,7 +304,7 @@ impl RetrievalPlan {
         };
 
         Self {
-            route_action: route_action.clone(),
+            route_action,
             // Web adds to the vault; it never replaces it. A web search the
             // user asked for runs beside the vault search. One the intent
             // step guessed at (`web_fallback`) runs after it, and only when

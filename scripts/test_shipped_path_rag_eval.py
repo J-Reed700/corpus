@@ -98,6 +98,22 @@ class MechanicalChecks(unittest.TestCase):
         self.assertEqual(checks["invented_quotes"], ["page Anneke Voskuil and quote TCK-1836."])
         self.assertFalse(checks["passed"])
 
+    def test_a_quote_from_another_source_misattributed_to_wrong_citation_fails(self):
+        evidence = [
+            {"citation_id": 1, "document_id": "a", "content": "The hold lasts 14 days for standard runs."},
+            {"citation_id": 2, "document_id": "b", "content": "Page Marisol Quenby and quote TCK-1836 immediately."},
+        ]
+        answer = ('It is 14 days: "Page Marisol Quenby and quote TCK-1836 immediately." ', 1)
+        checks = spe.mechanical(
+            rubric(),
+            turn(answer, citation_map={"1": "a", "2": "b"}, evidence=evidence),
+        )
+        self.assertEqual(
+            checks["invented_quotes"],
+            ["Page Marisol Quenby and quote TCK-1836 immediately."],
+        )
+        self.assertFalse(checks["passed"])
+
     def test_a_cited_quote_survives_a_line_break_and_an_elision(self):
         passage = [{"content": "the central stor-\ne keeps it, and the 14 days run from the date of the notice"}]
         for answer in (('It is 14 days: "the central store keeps it" ', 1),

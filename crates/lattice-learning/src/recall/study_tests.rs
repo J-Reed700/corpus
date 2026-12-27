@@ -1385,3 +1385,60 @@ async fn a_deck_whose_questions_leave_no_room_for_a_passage_is_refused_unsent() 
     assert!(error.contains("Try fewer cards"), "{error}");
     assert!(llm.calls.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn a_distractor_repeating_the_claim_triggers_a_repair_turn() {
+    let claims = vec![reaction_claim(0, 1)];
+    let answer = claims[0].answer.clone();
+    let model = ScriptedModel::new().on_request::<ConversationCards>(move |sent, nth| {
+        let entries: Vec<_> = claim_ids(sent)
+            .iter()
+            .map(|id| {
+                let distractors = if nth == 0 {
+                    [answer.as_str(), "B", "C", "D"]
+                } else {
+                    ["Wrong A", "Wrong B", "Wrong C", "Wrong D"]
+                };
+                card_entry(id, "When is equilibrium reached?", &distractors)
+            })
+            .collect();
+        reply(json!({ "entries": entries }))
+    });
+    let cards = super::study_generation::generate_from_conversation(&model, &claims, "deck", 10)
+        .await
+        .unwrap();
+    assert_eq!(cards.len(), 1);
+    assert_eq!(model.sent().len(), 2);
+}
+
+#[tokio::test]
+async fn study_deck_distinguishes_identical_passages_by_position() {
+    let first = source();
+    let mut second = source();
+    second.file_name = "second.pdf".into();
+    second.document_id = uuid::Uuid::new_v4().to_string();
+    let model = ScriptedModel::new().on_request::<StudyDeck>(|sent, _| {
+        let handles = passage_handles(sent);
+        assert_eq!(handles.len(), 2);
+        assert_ne!(
+            handles[0][1], handles[1][1],
+            "identical passages must receive distinct sentence handles"
+        );
+        reply(json!({"items": [deck_item(
+            "What should be studied before selecting a procedure?",
+            "The stated conditions",
+            &[handles[1][1].clone()]
+        )]}))
+    });
+    let cards = super::study_generation::generate(
+        &model,
+        &reaction_deck(String::new()),
+        &[first, second],
+        "deck",
+        10,
+    )
+    .await
+    .unwrap();
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].source.file_name, "second.pdf");
+}

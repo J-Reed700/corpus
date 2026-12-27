@@ -69,7 +69,14 @@ fn stream_drop_reports_completion_after_early_return() {
 
 #[test]
 fn an_answer_stopped_at_the_output_limit_is_kept_not_failed() {
-    for reason in ["length", "max_tokens", "incomplete"] {
+    for reason in [
+        "length",
+        "max_tokens",
+        "MAX_TOKENS",
+        "max_output_tokens",
+        "incomplete",
+        "model_context_window_exceeded",
+    ] {
         assert!(answer_was_cut_short(reason, "half an answer", false).unwrap());
         // Nothing written, or a tool call cut mid-arguments: nothing to keep.
         assert!(answer_was_cut_short(reason, "  ", false).is_err());
@@ -77,6 +84,8 @@ fn an_answer_stopped_at_the_output_limit_is_kept_not_failed() {
     }
     assert!(answer_was_cut_short("failed", "", false).is_err());
     assert!(!answer_was_cut_short("stop", "done", false).unwrap());
+    assert!(!answer_was_cut_short("content_filter", "partial", false).unwrap());
+    assert!(!answer_was_cut_short("SAFETY", "partial", false).unwrap());
     assert!(!answer_was_cut_short("tool_calls", "", true).unwrap());
 }
 

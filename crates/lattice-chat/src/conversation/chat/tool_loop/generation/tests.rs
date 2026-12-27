@@ -56,7 +56,7 @@ async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_ret
         captured.lock().unwrap().push(event);
         Ok(())
     });
-    let emitter = StreamEmitter::new(
+    let mut emitter = StreamEmitter::new(
         &sink,
         "conversation",
         "request",
@@ -77,13 +77,30 @@ async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_ret
     )
     .await
     .unwrap();
-    let shown: String = events
-        .lock()
-        .unwrap()
-        .iter()
-        .filter_map(|event| event.content.clone())
-        .collect();
-    assert_eq!(shown, "Hello all it takes.");
+    let captured_events = events.lock().unwrap().clone();
+    assert!(
+        captured_events
+            .iter()
+            .any(|event| event.status.as_deref() == Some("retry_reset")),
+        "mid-stream retry must emit a retry_reset event: {captured_events:?}"
+    );
+    // Replaying the stream with retry_reset clears attempt 1's partial text so
+    // only attempt 2's reply appears (never "Hello all it takes." or "<tool_c").
+    let mut replayed = String::new();
+    for event in &captured_events {
+        if event.status.as_deref() == Some("retry_reset") {
+            replayed.clear();
+        }
+        if let Some(content) = event.content.as_deref() {
+            replayed.push_str(content);
+        }
+    }
+    assert_eq!(replayed, "all it takes.");
+    assert_eq!(
+        emitter.finish_cancelled().as_deref(),
+        Some("all it takes."),
+        "emitter.written must not retain attempt 1 partial text across retry"
+    );
 }
 
 #[test]

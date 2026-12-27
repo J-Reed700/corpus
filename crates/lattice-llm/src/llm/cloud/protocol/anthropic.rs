@@ -596,5 +596,8 @@ fn messages(input: &[CompletionInput]) -> Result<(Vec<String>, Vec<Value>)> {
             }
         }
     }
-    Ok((system, messages))
+    Ok((
+        system,
+        crate::llm::openai_chat::normalize_conversation_roles(messages),
+    ))
 }

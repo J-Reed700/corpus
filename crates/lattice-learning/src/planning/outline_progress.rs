@@ -225,6 +225,18 @@ impl OutlineProgress {
             .saturating_add(text.chars().count().min(u32::MAX as usize) as u32);
     }
 
+    /// Resets streamed character progress when the model adapter retries an
+    /// attempt from scratch, matching `lesson_progress::model_retry`.
+    pub fn model_retry(&self, attempt: usize) {
+        tracing::info!(operation_id = %self.id, attempt, "Retrying outline model request");
+        {
+            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            state.characters = 0;
+            state.since = Instant::now();
+        }
+        self.emit();
+    }
+
     pub fn snapshot(&self) -> LearningOutlineProgressDto {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         LearningOutlineProgressDto {

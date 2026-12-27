@@ -462,15 +462,20 @@ async fn send_step(
         Ok(())
     };
     // Partial structured output is not published or parsed. The adapter can
-    // discard it and retry a broken connection, while the progress counter
-    // resets for the replacement response.
+    // discard it and retry a broken connection, while the active progress
+    // counter resets for the replacement response.
     let retry = |attempt: usize| {
-        lesson_progress::model_retry(attempt);
+        if let Some(progress) = progress {
+            progress.model_retry(attempt);
+        }
+        if lesson_progress {
+            lesson_progress::model_retry(attempt);
+        }
         Ok(())
     };
     let streaming = Streaming {
         on_text: &receive,
-        on_retry: if lesson_progress { Some(&retry) } else { None },
+        on_retry: Some(&retry),
     };
     // A slow model is not a failed model: no learning call has an
     // elapsed-time deadline (see `model_call`).

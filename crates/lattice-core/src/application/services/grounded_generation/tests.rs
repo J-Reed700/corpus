@@ -1,7 +1,8 @@
 use super::*;
-use crate::application::ports::llm_port::CompletionRequest;
-use crate::application::ports::llm_port::CompletionResponse;
-use crate::application::ports::llm_port::InferencePriority;
+use crate::application::ports::llm_port::{
+    CompletionRequest, CompletionResponse, InferencePriority, TEMPLATE_TOKENS_FOR_ANSWER,
+    TEMPLATE_TOKENS_PER_MESSAGE,
+};
 use crate::application::services::model_contract::ask::Says;
 use crate::application::services::model_contract::legacy;
 use async_trait::async_trait;

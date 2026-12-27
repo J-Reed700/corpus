@@ -303,8 +303,22 @@ fn a_finish_reason_names_how_the_reply_ended() {
         assert_eq!(Finish::of(reason), Finish::Complete, "{reason:?}");
     }
     assert_eq!(Finish::of("refusal"), Finish::Declined);
-    assert_eq!(Finish::of("content_filter"), Finish::Filtered);
-    for reason in ["length", "MAX_TOKENS", "max_output_tokens", "incomplete"] {
+    for reason in [
+        "content_filter",
+        "SAFETY",
+        "RECITATION",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+    ] {
+        assert_eq!(Finish::of(reason), Finish::Filtered, "{reason}");
+    }
+    for reason in [
+        "length",
+        "MAX_TOKENS",
+        "max_output_tokens",
+        "incomplete",
+        "model_context_window_exceeded",
+    ] {
         assert_eq!(Finish::of(reason), Finish::CutOff, "{reason}");
     }
 }

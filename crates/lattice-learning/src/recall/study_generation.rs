@@ -211,7 +211,11 @@ impl Answered for ConversationCards {
         Ok(says)
     }
 
-    fn accept(_input: &ClaimCards, card: &ClaimCard) -> std::result::Result<(), Refusal> {
+    fn accept_for(
+        input: &ClaimCards,
+        of: &Picked<Claim>,
+        card: &ClaimCard,
+    ) -> std::result::Result<(), Refusal> {
         for (text, field) in [
             (&card.question, "question"),
             (&card.explanation, "explanation"),
@@ -223,7 +227,12 @@ impl Answered for ConversationCards {
                 )));
             }
         }
-        choices_refusal(None, &card.distractors).map_or(Ok(()), Err)
+        let answer = input
+            .claims
+            .iter()
+            .find(|claim| claim.at == of.reference)
+            .map(|claim| claim.answer.0.as_str());
+        choices_refusal(answer, &card.distractors).map_or(Ok(()), Err)
     }
 }
 
@@ -423,8 +432,12 @@ impl Answered for StudyDeck {
         showing.asks(&STATEMENTS, 1..=input.count.0);
         showing.asks(&DISTRACTORS, DISTRACTORS_PER_CARD..=DISTRACTORS_PER_CARD);
         let mut passages = Vec::new();
-        for passage in input.passages.iter() {
-            let units = Units::of(&passage.text.0, Grain::Sentence);
+        for (index, passage) in input.passages.iter().enumerate() {
+            let units = Units::of_at(
+                &passage.text.0,
+                Grain::Sentence,
+                &format!("passage-{index}"),
+            );
             let shown = units.shown(showing)?;
             passages.push(json!({"document": passage.document, "text": units.rows(&shown)}));
         }
@@ -481,7 +494,8 @@ fn cited(texts: &[&str], cites: &[Picked<Unit>]) -> std::result::Result<(usize, 
     }
     let passages: Vec<Units> = texts
         .iter()
-        .map(|text| Units::of(text, Grain::Sentence))
+        .enumerate()
+        .map(|(index, text)| Units::of_at(text, Grain::Sentence, &format!("passage-{index}")))
         .collect();
     let mut place: Option<usize> = None;
     let mut words: Vec<String> = Vec::new();

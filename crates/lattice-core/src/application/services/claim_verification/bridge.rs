@@ -12,6 +12,7 @@
 //! sentence under a handle; a part is the claim's own words and names the
 //! sentences that state, entail or contradict it.
 use super::*;
+use crate::application::services::evidence_retrieval::extract_normalized_tokens;
 use crate::application::services::grounded_generation::{self, CallOptions};
 use crate::application::services::model_contract::ask::{
     self, Alone, Followup, Refusal, Says, Sent, Settled,
@@ -25,6 +26,7 @@ use crate::application::services::model_contract::shown::{
 };
 #[cfg(any(test, feature = "test-support"))]
 use crate::application::services::model_contract::test_support::RenderAnswer;
+use crate::shared::text::has_digit;
 use crate::shared::text::segmentation::flowed_sentences;
 
 /// The part-wise judge's instructions: the replay's text (`BRIDGE_SYSTEM` of
@@ -344,8 +346,65 @@ impl ask::Answered for ClaimParts {
                 }
             }
         }
+        let missing = missing_claim_coverage(&input.statement.0, &read.parts);
+        if !missing.is_empty() {
+            return Err(Refusal(format!(
+                "Your parts omitted substantive words of the claim ({}). Cover every factual part of the claim in parts.",
+                missing.join(", ")
+            )));
+        }
         Ok(())
     }
+}
+
+/// Checks that `parts` cover every digit-bearing token and at least 70% of the
+/// normalized content tokens in `statement`. Returns the omitted tokens when
+/// coverage is insufficient so the model can repair its decomposition.
+fn missing_claim_coverage(statement: &str, parts: &[ReadPart]) -> Vec<String> {
+    let mut covered_tokens = std::collections::HashSet::new();
+    let mut covered_digits = std::collections::HashSet::new();
+    for part in parts {
+        covered_tokens.extend(extract_normalized_tokens(&part.words));
+        for word in part
+            .words
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty() && has_digit(word))
+        {
+            covered_digits.insert(word.to_ascii_lowercase());
+        }
+    }
+
+    let mut missing_digits: Vec<String> = statement
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty() && has_digit(word))
+        .filter(|word| !covered_digits.contains(&word.to_ascii_lowercase()))
+        .map(str::to_owned)
+        .collect();
+    missing_digits.sort();
+    missing_digits.dedup();
+    if !missing_digits.is_empty() {
+        return missing_digits;
+    }
+
+    let statement_tokens = extract_normalized_tokens(statement);
+    if statement_tokens.is_empty() {
+        return Vec::new();
+    }
+    let covered_count = statement_tokens.intersection(&covered_tokens).count();
+    let enough = if statement_tokens.len() <= 2 {
+        covered_count == statement_tokens.len()
+    } else {
+        covered_count.saturating_mul(10) >= statement_tokens.len().saturating_mul(7)
+    };
+    if enough {
+        return Vec::new();
+    }
+    let mut missing: Vec<String> = statement_tokens
+        .difference(&covered_tokens)
+        .cloned()
+        .collect();
+    missing.sort();
+    missing
 }
 
 /// Sends each request as [`ask::Plain`] does and adds up the output tokens of every reply.
@@ -371,15 +430,16 @@ impl ask::Transport for Counting {
 }
 
 impl BridgeOutcome {
-    /// The outcome with each part the judge called common that
+    /// The outcome with each part the judge called common or own that
     /// `names_a_specific` says holds a specific counted as the specific it
     /// is: the bridge cannot smuggle a figure, a quotation or an attribution
-    /// in as common knowledge (claim classes design §3.3). Also the texts of
-    /// the parts it changed.
+    /// in as common knowledge or the lesson's own (claim classes design §3.3).
+    /// Also the texts of the parts it changed.
     pub fn guarded(mut self, names_a_specific: impl Fn(&str) -> bool) -> (Self, Vec<String>) {
         let mut changed = Vec::new();
         for part in &mut self.parts {
-            if part.kind == PartKind::Common && names_a_specific(&part.part) {
+            if matches!(part.kind, PartKind::Common | PartKind::Own) && names_a_specific(&part.part)
+            {
                 part.kind = PartKind::SpecificMissing;
                 changed.push(part.part.clone());
             }

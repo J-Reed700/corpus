@@ -1956,3 +1956,65 @@ async fn bundling_other_failed_claims_into_one_entry_is_refused_and_reasked_sepa
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn neighbor_section_context_scales_with_window_and_yields_to_evidence() -> Result<()> {
+    use lattice_core::application::services::model_contract::ask::Answered;
+
+    let long_neighbor = "Neighboring explanation detail about kiln damping. ".repeat(120);
+    assert!(
+        long_neighbor.chars().count() > 5_000,
+        "fixture must exceed old 800/3,600 char limits"
+    );
+    let far_practice = "Far guided practice exercise note. ".repeat(40);
+    let candidate = json!({
+        "blocks": [
+            {"kind": "explanation", "title": "Neighbor", "body": long_neighbor, "citations": []},
+            {"kind": "worked_example", "title": "Target", "body": FIRST_OLD, "citations": []},
+            {"kind": "guided_practice", "title": "Far", "body": far_practice, "citations": []}
+        ],
+        "questions": []
+    });
+    let llm = recording(Vec::new());
+    let ledger = rewriting(&llm, FIRST_OLD, &[("c1", FIRST_OLD)]).await?;
+    let context = json!({
+        "requirements": {},
+        "candidate": candidate,
+        "failedClaims": [{
+            "unit": 1usize,
+            "claimId": "c1",
+            "statement": FIRST_OLD,
+            "sentence": FIRST_OLD,
+            "evidence": ["ev-1"]
+        }],
+        "evidence": [passage_row("ev-1", "Clay loses water below red heat.")],
+        "executions": [],
+        "repairHistory": []
+    });
+    let input = section_input(
+        &llm,
+        &ledger,
+        (&context, &candidate),
+        (1, "/blocks/1"),
+        (&Default::default(), false, 1_000),
+    )?;
+
+    // Wide room preserves the full 5,000+ char neighbor context without arbitrary char caps.
+    let wide = SectionRepair::within(&input, 20_000).unwrap();
+    assert_eq!(wide.sections.0[0]["context"], long_neighbor.trim());
+    assert!(wide.sections.0[1].get("context").is_none());
+    assert_eq!(wide.sections.0[2]["context"], far_practice.trim());
+
+    // Zero room strips context bodies cleanly so skeleton stays minimal.
+    let bare = SectionRepair::within(&input, 0).unwrap();
+    assert!(bare.sections.0.iter().all(|s| s.get("context").is_none()));
+
+    // Tight room reserves evidence first and fits only what remains into neighbor context.
+    let evidence_cost = input.passages.cost_of(0);
+    let tight = SectionRepair::within(&input, evidence_cost + 60).unwrap();
+    assert_eq!(tight.items.len(), 1);
+    let trimmed = tight.sections.0[0]["context"].as_str().unwrap_or_default();
+    assert!(!trimmed.is_empty() && trimmed.len() < long_neighbor.len());
+    assert!(tight.sections.0[2].get("context").is_none());
+    Ok(())
+}

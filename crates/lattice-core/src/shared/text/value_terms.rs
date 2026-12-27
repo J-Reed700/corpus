@@ -46,6 +46,26 @@ pub const MONTH_MARKERS: &[&str] = &[
     " december ",
 ];
 
+/// Conditional, modal, and temporal qualifiers whose omission turns a bounded
+/// or qualified passage statement into an unconditional claim. Checked when
+/// comparing a near-verbatim claim against the passage sentence it copies.
+pub const QUALIFIER_MARKERS: &[&str] = &[
+    " unless ",
+    " rarely ",
+    " seldom ",
+    " might ",
+    " may ",
+    " could ",
+    " possibly ",
+    " previously ",
+    " formerly ",
+    " deprecated ",
+    " optional ",
+    " conditionally ",
+    " until ",
+    " except ",
+];
+
 /// `text` lowercased between single spaces, with punctuation flattened to
 /// spaces so " not " matches "did not." as well.
 pub fn padded_lowercase(text: &str) -> String {

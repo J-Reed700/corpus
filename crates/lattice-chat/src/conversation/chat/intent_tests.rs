@@ -277,6 +277,32 @@ async fn out_of_range_confidence_is_clamped() {
     assert!(intent.needs_knowledge_base);
 }
 
+#[test]
+fn intent_and_triage_renderers_do_not_expand_placeholders_inside_user_message_or_context() {
+    let input = IntentInput {
+        message: "Explain {context} and {recent_document_title}".into(),
+        recent_context: vec!["prior secret turn mentioning {recent_document_title}".into()],
+    };
+    let rendered = render_intent_prompt("History:\n{context}\nMsg:\n{message}", &input);
+    assert!(rendered.contains("Msg:\nExplain {context} and {recent_document_title}"));
+    assert_eq!(
+        rendered.matches("prior secret turn").count(),
+        1,
+        "user message literal {{context}} must not re-expand conversation history: {rendered}"
+    );
+
+    let triage = render_unified_triage_prompt(
+        "Doc: {recent_document_title}\nHistory:\n{context}\nMsg:\n{message}",
+        &input,
+        "Confidential.pdf",
+    );
+    assert_eq!(
+        triage.matches("Confidential.pdf").count(),
+        1,
+        "literal {{recent_document_title}} inside user message or history must stay literal: {triage}"
+    );
+}
+
 /// The history is what the classifier's window gives it: newest turns whole
 /// and the rest counted.
 #[test]

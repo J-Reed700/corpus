@@ -33,16 +33,11 @@ impl ClaimChecker<'_> {
     }
 
     /// Whether a durable located check of `claim` against `passages` fits the
-    /// window: the request as it is sent, with [`ANSWER_ROOM_TOKENS`] left for
-    /// an answer that may take the whole room the prompt leaves.
+    /// window: the request as it is sent, with [`ANSWER_ROOM_TOKENS`] reserved
+    /// by [`ClaimCheck::says`] alongside template framing and safety margin.
     pub fn located_fits(&self, claim: &str, passages: &[String]) -> bool {
         let (input, call) = self.single_check(claim, &located(passages), Some(passages), None);
         ask::room::<ClaimCheck>(self.llm, &input, &call).is_ok_and(|room| room > 0)
-            && self
-                .llm
-                .max_context_tokens()
-                .saturating_sub(self.located_prompt_tokens(claim, passages))
-                >= ANSWER_ROOM_TOKENS
     }
 
     /// The estimated tokens of a durable located check of `claim` against

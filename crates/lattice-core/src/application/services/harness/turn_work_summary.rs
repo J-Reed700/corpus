@@ -9,6 +9,7 @@
 //! turn's context.
 
 use super::loop_guard::ToolOutcome;
+use crate::application::ports::llm_port::{chars_within_tokens, DEFAULT_CHARS_PER_TOKEN};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -16,17 +17,14 @@ use serde_json::Value;
 /// messages.
 pub const WORK_SUMMARY_METADATA_KEY: &str = "workSummary";
 
-/// Maximum rendered characters for one replayed continuation summary (~300
-/// tokens at 4 chars/token — under 8% of the smallest 4,096-token context
-/// window, so replaying working state never starves the continuation turn).
-const MAX_RENDERED_CHARS: usize = 1_200;
+/// Default minimum rendered character budget for the smallest usable context
+/// window (4,096 tokens: ~8% of window ≈ 300 tokens ≈ 1,200 chars). Larger
+/// windows scale proportionally via [`TurnWorkSummary::render_for_context_window`].
+const MIN_RENDERED_CHARS: usize = 1_200;
 
-/// Retention windows per category sized to fit comfortably within
-/// [`MAX_RENDERED_CHARS`] while keeping the **newest** actions that a
-/// `"continue"` turn needs most urgently.
-const MAX_INSPECTED_ITEMS: usize = 24;
-const MAX_QUERIES: usize = 12;
-const MAX_FAILED_ATTEMPTS: usize = 10;
+/// Fraction of the active model's context window allocated to replaying the
+/// prior turn's structured tool-work summary on a continuation turn.
+const WORK_SUMMARY_WINDOW_SHARE: f64 = 0.08;
 
 /// One failed tool attempt recorded so a follow-up `"continue"` turn avoids
 /// repeating the same dead end.
@@ -70,8 +68,11 @@ impl TurnWorkSummary {
         self.stop_reason = Some(reason.into());
     }
 
-    /// Record one tool call's target, query, or failure outcome, retaining the
-    /// **newest** entries when a category reaches its retention window.
+    /// Record one tool call's target, query, or failure outcome.
+    ///
+    /// Full deduplicated structured state is retained in metadata (newest at
+    /// the tail); rendering fits the summary to the active model's context
+    /// window via [`Self::render_for_context_window`].
     pub fn record_call(
         &mut self,
         tool: &str,
@@ -95,7 +96,7 @@ impl TurnWorkSummary {
                 },
                 reason,
             };
-            push_newest_unique(&mut self.failed, attempt, MAX_FAILED_ATTEMPTS);
+            push_newest_unique(&mut self.failed, attempt);
             return;
         }
 
@@ -107,15 +108,11 @@ impl TurnWorkSummary {
             .filter(|q| !q.is_empty())
         {
             let entry = format!("{tool}: {}", truncate_one_line(query, 80));
-            push_newest_unique(&mut self.queries, entry, MAX_QUERIES);
+            push_newest_unique(&mut self.queries, entry);
         }
 
         if !target.is_empty() {
-            push_newest_unique(
-                &mut self.inspected,
-                format!("{tool}({target})"),
-                MAX_INSPECTED_ITEMS,
-            );
+            push_newest_unique(&mut self.inspected, format!("{tool}({target})"));
         }
     }
 
@@ -127,9 +124,36 @@ impl TurnWorkSummary {
         (!summary.is_empty()).then_some(summary)
     }
 
-    /// Render a compact, deterministic working-state block for replaying into
-    /// a continuation turn (e.g. when the user replies `"continue"`).
+    /// Render a deterministic working-state block for replaying into a
+    /// continuation turn using the minimum baseline window budget.
     pub fn render_for_continuation(&self) -> Option<String> {
+        self.render_within_chars(MIN_RENDERED_CHARS)
+    }
+
+    /// Render a deterministic working-state block sized proportionally to the
+    /// active model's context window (`context_tokens` at `chars_per_token`).
+    pub fn render_for_context_window(
+        &self,
+        context_tokens: usize,
+        chars_per_token: f64,
+    ) -> Option<String> {
+        let token_budget = ((context_tokens as f64) * WORK_SUMMARY_WINDOW_SHARE).floor() as usize;
+        let char_budget = chars_within_tokens(
+            token_budget,
+            if chars_per_token.is_finite() && chars_per_token > 0.0 {
+                chars_per_token
+            } else {
+                DEFAULT_CHARS_PER_TOKEN
+            },
+        )
+        .max(MIN_RENDERED_CHARS);
+        self.render_within_chars(char_budget)
+    }
+
+    /// Render the working-state block within `max_chars`, prioritizing the
+    /// newest entries in each category when trimming is required so recent
+    /// actions are never evicted before older ones.
+    pub fn render_within_chars(&self, max_chars: usize) -> Option<String> {
         if self.is_empty() {
             return None;
         }
@@ -138,35 +162,90 @@ impl TurnWorkSummary {
         if let Some(reason) = self.stop_reason.as_deref() {
             lines.push(format!("- Stopped early: {reason}"));
         }
-        if !self.inspected.is_empty() {
-            lines.push(format!("- Inspected: {}", self.inspected.join("; ")));
-        }
-        if !self.queries.is_empty() {
-            lines.push(format!("- Queries run: {}", self.queries.join("; ")));
-        }
-        if !self.failed.is_empty() {
-            let formatted: Vec<String> = self
-                .failed
+        let header_chars: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
+        let remaining = max_chars.saturating_sub(header_chars);
+
+        let failed_strings: Vec<String> = self
+            .failed
+            .iter()
+            .map(|f| format!("{}({}) -> {}", f.tool, f.target, f.reason))
+            .collect();
+        let categories: Vec<(&str, &[String])> = [
+            ("- Inspected: ", self.inspected.as_slice()),
+            ("- Queries run: ", self.queries.as_slice()),
+            ("- Failed attempts: ", failed_strings.as_slice()),
+        ]
+        .into_iter()
+        .filter(|(_, items)| !items.is_empty())
+        .collect();
+
+        if !categories.is_empty() {
+            // Check if the full unclipped summary already fits within `max_chars`.
+            let full_lines: Vec<String> = categories
                 .iter()
-                .map(|f| format!("{}({}) -> {}", f.tool, f.target, f.reason))
+                .map(|(prefix, items)| format!("{prefix}{}", items.join("; ")))
                 .collect();
-            lines.push(format!("- Failed attempts: {}", formatted.join("; ")));
+            let full_chars: usize = full_lines.iter().map(|l| l.chars().count() + 1).sum();
+            if full_chars <= remaining {
+                lines.extend(full_lines);
+            } else {
+                // Pack newest-first per category inside its fair share of `remaining`.
+                let per_category = remaining / categories.len();
+                for (prefix, items) in categories {
+                    let budget = per_category.saturating_sub(prefix.chars().count() + 1);
+                    let packed = pack_newest_entries(items, budget);
+                    if !packed.is_empty() {
+                        lines.push(format!("{prefix}{packed}"));
+                    }
+                }
+            }
         }
         let joined = lines.join("\n");
-        Some(truncate_chars(&joined, MAX_RENDERED_CHARS))
+        Some(truncate_chars(&joined, max_chars))
     }
 }
 
 /// Insert `item` at the newest (tail) position, deduplicating any earlier
-/// occurrence and evicting the oldest (head) entry when exceeding `max_len`.
-fn push_newest_unique<T: PartialEq>(list: &mut Vec<T>, item: T, max_len: usize) {
+/// occurrence without discarding older entries from structured state.
+fn push_newest_unique<T: PartialEq>(list: &mut Vec<T>, item: T) {
     if let Some(existing) = list.iter().position(|entry| *entry == item) {
         list.remove(existing);
     }
     list.push(item);
-    if list.len() > max_len {
-        let overflow = list.len() - max_len;
-        list.drain(..overflow);
+}
+
+/// Joins the newest entries from `items` (tail-first, rendered in chronological
+/// order) that fit within `char_budget`, prefixing an omission count if older
+/// entries did not fit.
+fn pack_newest_entries(items: &[String], char_budget: usize) -> String {
+    if items.is_empty() || char_budget == 0 {
+        return String::new();
+    }
+    let mut kept_rev: Vec<&str> = Vec::new();
+    let mut used = 0usize;
+    // Reserve small room for a "(+N earlier) " note when truncating older items.
+    let reserve_for_note = 20usize;
+    for item in items.iter().rev() {
+        let sep = if kept_rev.is_empty() { 0 } else { 2 };
+        let cost = item.chars().count() + sep;
+        let limit = if kept_rev.len() + 1 < items.len() {
+            char_budget.saturating_sub(reserve_for_note)
+        } else {
+            char_budget
+        };
+        if !kept_rev.is_empty() && used + cost > limit {
+            break;
+        }
+        kept_rev.push(item.as_str());
+        used += cost;
+    }
+    kept_rev.reverse();
+    let omitted = items.len().saturating_sub(kept_rev.len());
+    let joined = kept_rev.join("; ");
+    if omitted > 0 {
+        truncate_chars(&format!("(+{omitted} earlier); {joined}"), char_budget)
+    } else {
+        truncate_chars(&joined, char_budget)
     }
 }
 
@@ -288,30 +367,35 @@ mod tests {
     }
 
     #[test]
-    fn keeps_newest_entries_and_evicts_oldest_when_over_retention_window() {
+    fn retains_full_state_and_scales_rendered_continuation_to_model_window() {
         let mut summary = TurnWorkSummary::new();
-        for idx in 0..(MAX_INSPECTED_ITEMS + 5) {
+        for idx in 0..60 {
             summary.record_call(
                 "read_file",
-                &json!({"path": format!("src/file_{idx}.rs")}),
+                &json!({"path": format!("src/deep/module/file_{idx}.rs")}),
                 ToolOutcome::Progress,
                 None,
             );
         }
-        assert_eq!(summary.inspected.len(), MAX_INSPECTED_ITEMS);
+        // Full structured state is preserved without arbitrary item caps.
+        assert_eq!(summary.inspected.len(), 60);
+        assert!(summary.inspected.first().unwrap().contains("file_0.rs"));
+        assert!(summary.inspected.last().unwrap().contains("file_59.rs"));
+
+        // A small 4k window keeps the newest entries within its compact budget.
+        let small = summary.render_for_context_window(4_096, 4.0).unwrap();
+        assert!(small.chars().count() <= MIN_RENDERED_CHARS + 1);
+        assert!(small.contains("file_59.rs"), "newest entry kept: {small}");
+
+        // A 128k window renders all 60 inspected files without dropping early ones.
+        let large = summary.render_for_context_window(131_072, 4.0).unwrap();
         assert!(
-            !summary
-                .inspected
-                .iter()
-                .any(|item| item.contains("file_0.rs")),
-            "oldest entry must be evicted"
+            large.contains("file_0.rs"),
+            "128k window keeps oldest: {large}"
         );
         assert!(
-            summary
-                .inspected
-                .last()
-                .is_some_and(|item| item.contains(&format!("file_{}.rs", MAX_INSPECTED_ITEMS + 4))),
-            "newest entry must be retained"
+            large.contains("file_59.rs"),
+            "128k window keeps newest: {large}"
         );
     }
 

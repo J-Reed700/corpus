@@ -71,7 +71,8 @@ use reading::{
     strip_wrapping_quotes, without_field_emphasis,
 };
 pub use reading::{
-    parse_judge_explanation, parse_verdict_word, verdict_from_logprobs, JudgeExplanation,
+    label_of_token, parse_judge_explanation, parse_verdict_word, verdict_from_logprobs,
+    JudgeExplanation, MIN_LABEL_PROBABILITY_MASS,
 };
 
 /// Judgments and the output tokens the model spent writing them, across
@@ -378,8 +379,10 @@ impl Asked for ClaimCheck {
     fn says(input: &CheckInput, _showing: &mut Showing<'_>) -> Result<Says> {
         let mut says = Says::new(input.render.system.clone(), input.render.prompt.clone());
         if input.render.strict {
+            // Reserve the durable answer room during prompt budgeting while
+            // letting generation use any unused input headroom in the window.
             says.output_fills_window = true;
-            says.output_tokens = 1;
+            says.output_tokens = ANSWER_ROOM_TOKENS;
         } else {
             says.output_tokens = usize::try_from(input.render.max_output_tokens).unwrap_or(0);
         }
@@ -657,13 +660,20 @@ fn parse_claim_reply(
         return read_reasoned(text, passages);
     }
     let text = without_field_emphasis(text);
-    let written = parse_verdict_word(&text);
-    let decided = logprobs
-        .and_then(verdict_from_logprobs)
-        .map(|(verdict, p)| (verdict, Some(p)))
-        .or_else(|| written.map(|verdict| (verdict, None)));
-    let Some((verdict, confidence)) = decided else {
+    let Some(written_verdict) = parse_verdict_word(&text) else {
         return Err(unreadable("the reply holds no verdict"));
+    };
+    let (mut verdict, confidence, uncertain) = match logprobs.and_then(verdict_from_logprobs) {
+        Some((lp_verdict, p)) if lp_verdict == written_verdict => {
+            (written_verdict, Some(p), p < MIN_VERDICT_CONFIDENCE)
+        }
+        Some((_, p)) => {
+            // First-token logprobs disagreed with the written verdict word.
+            // Never silently override the written text; keep the written
+            // verdict and mark the outcome uncertain so callers withhold it.
+            (written_verdict, Some(p), true)
+        }
+        None => (written_verdict, None, false),
     };
     let evidence = ClaimEvidence {
         text: render.evidence_text.clone(),
@@ -672,21 +682,34 @@ fn parse_claim_reply(
     let mut explanation = parse_judge_explanation(&text, &evidence, verdict);
     if let Some(passages) = locations {
         explanation.quote = located_quote(&text, passages);
+        explanation.quote_invented = false;
+    }
+    if verdict == ClaimVerdict::Contradicted && explanation.reason.is_none() {
+        return Err(unreadable("a contradiction needs a factual explanation"));
+    }
+    // Never certify a `Supported` verdict whose judge-supplied quote does not
+    // exist in the passage by silently substituting a lexical fallback sentence.
+    if verdict == ClaimVerdict::Supported && explanation.quote_invented {
+        verdict = ClaimVerdict::Unsupported;
+        explanation.quote = None;
+        explanation.reason = Some(
+            "The checker cited a source quote that does not appear in the passage.".to_string(),
+        );
     }
     let cites = matches!(
         verdict,
         ClaimVerdict::Supported | ClaimVerdict::Contradicted
     );
-    if verdict == ClaimVerdict::Contradicted && explanation.reason.is_none() {
-        return Err(unreadable("a contradiction needs a factual explanation"));
-    }
     // The quote is what the verdict rests on. An unsupported claim rests on
     // nothing, and showing the nearest sentence beside it would read as
-    // though it did.
+    // though it did. An invented quote is likewise never replaced with a
+    // lexical fallback.
     let quote = if cites {
-        explanation
-            .quote
-            .or_else(|| render.chat_policy.then(|| evidence.quote.clone()).flatten())
+        explanation.quote.or_else(|| {
+            (!explanation.quote_invented && render.chat_policy)
+                .then(|| evidence.quote.clone())
+                .flatten()
+        })
     } else {
         None
     };
@@ -695,7 +718,7 @@ fn parse_claim_reply(
         quote,
         reason: explanation.reason,
         confidence,
-        uncertain: false,
+        uncertain,
     })
 }
 

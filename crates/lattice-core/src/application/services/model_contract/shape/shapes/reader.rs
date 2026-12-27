@@ -450,8 +450,13 @@ pub(in crate::application::services::model_contract::shape) fn read_lead<W: Voca
     let word = lead
         .get(..word_end)
         .unwrap_or_default()
-        .trim_end_matches(['.', ':', ',']);
-    let Some((_, verdict)) = W::WORDS.iter().find(|(candidate, _)| *candidate == word) else {
+        .trim_matches(|c: char| matches!(c, '*' | '_' | '`'))
+        .trim_end_matches(['.', ':', ','])
+        .trim_matches(|c: char| matches!(c, '*' | '_' | '`'));
+    let Some((_, verdict)) = W::WORDS
+        .iter()
+        .find(|(candidate, _)| candidate.eq_ignore_ascii_case(word))
+    else {
         return Settled::Unanswered(Why::NotRead);
     };
     let after_word = text

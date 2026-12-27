@@ -278,7 +278,12 @@ fn consecutive_turns_past_the_window_share_every_message_up_to_the_newest_answer
             Some(25),
             "the window opens where the summary ends"
         );
-        assert!(text_of(plan)[1].1.starts_with("[generated summary"));
+        // The first non-system message is the user turn (never assistant-first),
+        // and the generated summary sits in the final user turn's data section.
+        assert_eq!(text_of(plan)[1].0, "user");
+        assert!(text_of(plan)[1].1.starts_with("Turn 25:"));
+        let (_, last) = last_message(plan);
+        assert!(last.starts_with("[generated summary"));
         assert!(plan.summary_refold.is_none(), "{:?}", plan.summary_refold);
     }
     // There was room to reach further back. Without the anchor the window
@@ -401,7 +406,8 @@ fn the_summary_returns_when_the_window_no_longer_reaches_the_first_message() {
             .any(|(_, content)| content.starts_with("Turn 1:")),
         "the window should have left the first turn out"
     );
-    assert_eq!(rendered[1].0, "assistant");
-    assert!(rendered[1].1.starts_with("[generated summary"));
+    let (role, last) = rendered.last().expect("final user message");
+    assert_eq!(role, "user");
+    assert!(last.starts_with("[generated summary"));
     assert!(plan.accounting.summary > 0);
 }

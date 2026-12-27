@@ -20,7 +20,7 @@ use crate::conversation::chat::turn::{ResearchJournal, ResearchRound};
 use crate::conversation::chat::turn_record::{StepGuard, TurnRecorder, TurnStepKind};
 use crate::conversation::chat::RetrievalTraceDto;
 use lattice_core::application::contracts::sources::SourceDto;
-use lattice_core::application::ports::llm_port::{CompletionInput, ThinkingMode};
+use lattice_core::application::ports::llm_port::{CompletionInput, Finish, ThinkingMode};
 use lattice_core::application::ports::{LLMPort, ToolDefinition};
 use lattice_core::application::services::harness::observation_masking::ObservationMasker;
 use lattice_core::application::services::model_contract::conversation::Conversation;
@@ -98,6 +98,9 @@ impl<'a> LoopRun<'a> {
                 continue;
             };
             let Some(Generation { response, step }) = self.unless_empty(round)? else {
+                if let Some(last_round) = ending.answer_only {
+                    final_round::take_back(&mut self.conversation, last_round);
+                }
                 continue;
             };
             let reply = reply::settle(
@@ -416,15 +419,17 @@ impl<'a> LoopRun<'a> {
             return Ok(Some(round));
         }
         if self.asked_again_for_nothing {
-            return Err(if round.response.finish_reason == "refusal" {
-                AppError::ModelRejected(
-                    "The model's safety filter stopped this answer twice. That can be a \
-                     mistake, so rewording the question or choosing another model may help."
-                        .into(),
-                )
-            } else {
-                AppError::InvalidState("Model returned no answer or tool calls".into())
-            });
+            return Err(
+                if matches!(round.response.finish(), Finish::Declined | Finish::Filtered) {
+                    AppError::ModelRejected(
+                        "The model's safety filter stopped this answer twice. That can be a \
+                         mistake, so rewording the question or choosing another model may help."
+                            .into(),
+                    )
+                } else {
+                    AppError::InvalidState("Model returned no answer or tool calls".into())
+                },
+            );
         }
         self.asked_again_for_nothing = true;
         tracing::warn!(

@@ -70,6 +70,15 @@ pub const TEMPLATE_TOKENS_PER_MESSAGE: usize = 8;
 /// to spare.
 pub const TEMPLATE_TOKENS_FOR_ANSWER: usize = 16;
 
+/// Unified template framing overhead in tokens for a request with
+/// `message_count` messages: per-message role/boundary framing plus the
+/// assistant reply-opening header.
+pub const fn message_framing_tokens(message_count: usize) -> usize {
+    TEMPLATE_TOKENS_PER_MESSAGE
+        .saturating_mul(message_count)
+        .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER)
+}
+
 /// Tokens in `chars` characters at `chars_per_token`, rounded up.
 pub fn tokens_for_chars(chars: usize, chars_per_token: f64) -> usize {
     if chars == 0 {
@@ -682,19 +691,43 @@ pub enum Finish {
     Filtered,
 }
 
-/// Fragments of a finish reason that mean the reply stopped at its output limit.
-const CUT_OFF_MARKERS: [&str; 4] = ["length", "max_tokens", "max_output_tokens", "incomplete"];
+/// Fragments of a finish reason that mean the reply stopped at its output or
+/// context limit (OpenAI/llama.cpp `length`/`incomplete`/`max_output_tokens`,
+/// Anthropic `max_tokens`/`model_context_window_exceeded`, Gemini `MAX_TOKENS`).
+const CUT_OFF_MARKERS: [&str; 5] = [
+    "length",
+    "max_tokens",
+    "max_output_tokens",
+    "incomplete",
+    "model_context_window_exceeded",
+];
+
+/// Fragments of a finish reason that mean a safety/policy filter blocked the
+/// reply (OpenAI `content_filter`, Gemini `SAFETY`/`RECITATION`/
+/// `PROHIBITED_CONTENT`/`BLOCKLIST`/`SPII`/`IMAGE_SAFETY`).
+const FILTERED_MARKERS: [&str; 7] = [
+    "content_filter",
+    "safety",
+    "recitation",
+    "prohibited_content",
+    "blocklist",
+    "spii",
+    "image_safety",
+];
 
 impl Finish {
     /// What a provider's finish reason says, compared without case.
     pub fn of(reason: &str) -> Self {
-        let reason = reason.to_ascii_lowercase();
-        if CUT_OFF_MARKERS.iter().any(|marker| reason.contains(marker)) {
-            Self::CutOff
-        } else if reason.contains("content_filter") {
+        let reason = reason.trim().to_ascii_lowercase();
+        if FILTERED_MARKERS
+            .iter()
+            .any(|marker| reason.contains(marker))
+        {
             Self::Filtered
-        } else if reason == "refusal" {
+        } else if reason == "refusal" || reason.contains("refusal") {
             Self::Declined
+        } else if CUT_OFF_MARKERS.iter().any(|marker| reason.contains(marker)) {
+            Self::CutOff
         } else {
             Self::Complete
         }

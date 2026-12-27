@@ -55,6 +55,11 @@ pub struct CompletionRequest {
     /// Whether the model thinks before answering. Off unless the caller asks:
     /// see [`ThinkingMode`] for why tool rounds never think.
     pub thinking: ThinkingMode,
+    /// Optional per-request RNG seed forwarded to backends that support it
+    /// (such as llama.cpp) to vary stochastic samples when the server runs
+    /// with a fixed default seed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u32>,
     /// Caps generated tokens for this request, overriding the model's own
     /// ceiling when it is lower. A model that thinks first spends its thinking
     /// out of the same ceiling, so there the model's ceiling alone applies.
@@ -114,6 +119,7 @@ impl CompletionRequest {
             sampling: None,
             non_thinking_sampling: None,
             thinking: ThinkingMode::default(),
+            seed: None,
             max_output_tokens: None,
             stop: Vec::new(),
             time_budget: None,
@@ -306,6 +312,7 @@ impl GroundedRequest {
             schema: self.schema.clone(),
             reasoning_effort: call.reasoning_effort,
             thinking: call.thinking,
+            seed: call.seed,
             want_logprobs: call.want_logprobs,
             max_output_tokens,
             ..CompletionRequest::empty()

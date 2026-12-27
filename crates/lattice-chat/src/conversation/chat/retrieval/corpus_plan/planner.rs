@@ -231,6 +231,9 @@ async fn plan_with(
         documents: prompt.documents,
     };
     let call = CallOptions {
+        sampling: Some(
+            lattice_core::application::ports::llm_port::SamplingOverride::deterministic(),
+        ),
         priority: lattice_core::application::ports::llm_port::InferencePriority::Interactive,
         // A stop press takes the plan out of the backend's queue.
         cancel: Some(cancel.clone()),

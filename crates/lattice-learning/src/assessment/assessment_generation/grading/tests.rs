@@ -148,7 +148,12 @@ fn short(id: &str) -> ShortAnswer {
 }
 
 fn judged(shows: &Shows, verdict: &str, words: &[String], response: &str) -> Value {
-    json!({"of": shows.item, "yourWords": words, "whatWasMissing": "",
+    let missing = if verdict == "not_equivalent" {
+        "Did not match the accepted closing year."
+    } else {
+        ""
+    };
+    json!({"of": shows.item, "yourWords": words, "whatWasMissing": missing,
         "fullCreditIncludes": "The mill closed in 1887.", "verdict": verdict,
         "summary": "Same year.", "responseToNote": response})
 }
@@ -204,15 +209,38 @@ async fn a_grade_is_filled_from_the_apps_own_words() -> Result<()> {
 }
 
 #[tokio::test]
-async fn a_source_quote_runs_from_the_first_cited_sentence_to_the_last() -> Result<()> {
+async fn non_adjacent_cited_sentences_join_with_ellipsis_without_pulling_in_middle_sentence(
+) -> Result<()> {
     let model = answering::<GradeWritten>(|shows| {
         let all = marks(shows, "met", &[], &[shows.source(2), shows.source(0)]);
         Some(entry(shows, all, ""))
     });
     let graded = grade_written(&model, &[written("q1", None)]).await?;
+    let expected =
+        "A kiln fires bowls once the damper is shut. […] Tide tables are revised each spring.";
     for criterion in &graded[0].item.criteria {
-        assert_eq!(criterion.source_quote.as_deref(), Some(REFERENCE));
+        assert_eq!(criterion.source_quote.as_deref(), Some(expected));
+        assert!(
+            crate::grade_rationale::verbatim(REFERENCE, expected),
+            "ellipsized non-adjacent quote must still pass verbatim verification"
+        );
         assert!(criterion.your_words.is_empty());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn contiguous_cited_sentences_merge_verbatim_without_ellipsis() -> Result<()> {
+    let model = answering::<GradeWritten>(|shows| {
+        let all = marks(shows, "met", &[], &[shows.source(1), shows.source(0)]);
+        Some(entry(shows, all, ""))
+    });
+    let graded = grade_written(&model, &[written("q1", None)]).await?;
+    let expected =
+        "A kiln fires bowls once the damper is shut. The glaze sets after the kiln cools.";
+    for criterion in &graded[0].item.criteria {
+        assert_eq!(criterion.source_quote.as_deref(), Some(expected));
+        assert!(crate::grade_rationale::verbatim(REFERENCE, expected));
     }
     Ok(())
 }
@@ -684,5 +712,67 @@ async fn prompt_snapshot_judge_short() -> Result<()> {
     noted.learner_note = Some("I meant the same thing.".into());
     judge_short_answers(&model, &[short("a"), noted]).await?;
     model.assert_snapshot::<JudgeShort>();
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_missed_written_criterion_without_what_was_missing_triggers_repair() -> Result<()> {
+    let model = ScriptedModel::new().on_request::<GradeWritten>(|sent, nth| {
+        let entries: Vec<Value> = shown(sent)
+            .iter()
+            .map(|shows| {
+                let criteria: Vec<Value> = shows
+                    .criteria
+                    .iter()
+                    .map(|criterion| {
+                        json!({
+                            "of": criterion,
+                            "yourWords": [],
+                            "whatWasMissing": if nth == 0 { "" } else { "Did not explain the damper." },
+                            "fullCreditIncludes": "The damper keeps the heat in.",
+                            "sourceQuote": [],
+                            "verdict": "missed"
+                        })
+                    })
+                    .collect();
+                entry(shows, criteria, "")
+            })
+            .collect();
+        reply(json!({ "entries": entries }).to_string())
+    });
+    let graded = grade_written(&model, &[written("q1", None)]).await?;
+    assert_eq!(graded.len(), 1);
+    assert_eq!(model.sent().len(), 2);
+    assert!(model.sent()[1].prompt().contains("whatWasMissing"));
+    assert_eq!(
+        graded[0].item.criteria[0].what_was_missing,
+        "Did not explain the damper."
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_not_equivalent_short_answer_without_what_was_missing_triggers_repair() -> Result<()> {
+    let model = ScriptedModel::new().on_request::<JudgeShort>(|sent, nth| {
+        let entries: Vec<Value> = shown(sent)
+            .iter()
+            .map(|shows| {
+                let mut item = judged(shows, "not_equivalent", &[], "");
+                if nth == 0 {
+                    item["whatWasMissing"] = json!("   ");
+                }
+                item
+            })
+            .collect();
+        reply(json!({ "entries": entries }).to_string())
+    });
+    let graded = judge_short_answers(&model, &[short("a")]).await?;
+    assert_eq!(graded.len(), 1);
+    assert_eq!(model.sent().len(), 2);
+    assert!(model.sent()[1].prompt().contains("whatWasMissing"));
+    assert!(!graded[0].item.criteria[0]
+        .what_was_missing
+        .trim()
+        .is_empty());
     Ok(())
 }

@@ -704,11 +704,16 @@ async fn the_last_round_keeps_the_tools_and_forbids_calling_them() {
         earlier.as_array().unwrap()[..]
     );
     assert!(last_text(&requests[1]).ends_with(OUT_OF_ROUNDS_INSTRUCTION));
-    // Said at the end of the last result, not as a message of its own.
+    // Sent as a dedicated trailing user message, never injected inside an untrusted ToolResult.
     assert!(matches!(
         requests[1].input().last(),
-        Some(CompletionInput::ToolResult { .. })
+        Some(CompletionInput::Message { role, content })
+            if role == "user" && content == OUT_OF_ROUNDS_INSTRUCTION
     ));
+    assert!(requests[1].input().iter().all(|item| match item {
+        CompletionInput::ToolResult { output, .. } => !output.contains(OUT_OF_ROUNDS_INSTRUCTION),
+        _ => true,
+    }));
     // Thinking is off unless the user turns it on.
     assert!(requests
         .iter()

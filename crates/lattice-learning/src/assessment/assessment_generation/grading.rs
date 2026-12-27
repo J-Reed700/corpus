@@ -328,7 +328,26 @@ impl Answered for GradeWritten {
             .iter()
             .find(|item| item.item_id == of.reference)
             .is_some_and(|item| item.note.is_some());
-        unanswered_note(noted, &graded.response_to_note)
+        unanswered_note(noted, &graded.response_to_note)?;
+        let mut lost_points = false;
+        for (criterion, mark) in &graded.criteria {
+            if mark.verdict != GraderVerdict::Met {
+                lost_points = true;
+                if mark.what_was_missing.trim().is_empty() {
+                    return Err(Refusal(format!(
+                        "State what was missing or wrong in whatWasMissing for criterion {} whenever points are lost.",
+                        criterion.handle.written()
+                    )));
+                }
+            }
+        }
+        if lost_points && graded.summary.trim().is_empty() {
+            return Err(Refusal(
+                "Write a brief summary explaining what the answer got right and what cost points."
+                    .into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -435,7 +454,22 @@ impl Answered for JudgeShort {
             .iter()
             .find(|item| item.item_id == of.reference)
             .is_some_and(|item| item.note.is_some());
-        unanswered_note(noted, &judged.response_to_note)
+        unanswered_note(noted, &judged.response_to_note)?;
+        if judged.verdict != Equivalence::Equivalent {
+            if judged.what_was_missing.trim().is_empty() {
+                return Err(Refusal(
+                    "State what is different or missing in whatWasMissing when verdict is not_equivalent."
+                        .into(),
+                ));
+            }
+            if judged.summary.trim().is_empty() {
+                return Err(Refusal(
+                    "Write a brief summary explaining why the short answer is not equivalent."
+                        .into(),
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -450,11 +484,39 @@ fn words_of(text: &str, cited: &[Picked<AnswerSentence>]) -> Vec<String> {
         .collect()
 }
 
-/// The text of `reference` from the first of the cited sentences to the last.
+/// The text of the cited sentences of `reference`, in order; contiguous
+/// sentences stay verbatim and non-adjacent spans are joined with `" […] "`
+/// rather than pulling in uncited sentences between them.
 fn quote_of(reference: &str, cited: &[Picked<SourceSentence>]) -> Option<String> {
-    let start = cited.iter().map(|picked| picked.reference.0).min()?;
-    let end = cited.iter().map(|picked| picked.reference.1).max()?;
-    reference.get(start..end).map(str::to_owned)
+    let mut spans: Vec<(usize, usize)> = cited
+        .iter()
+        .map(|picked| picked.reference)
+        .filter(|&(start, end)| start < end && reference.get(start..end).is_some())
+        .collect();
+    if spans.is_empty() {
+        return None;
+    }
+    spans.sort_unstable();
+    spans.dedup();
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
+    for (start, end) in spans {
+        if let Some(last) = merged.last_mut() {
+            if start <= last.1
+                || reference
+                    .get(last.1..start)
+                    .is_some_and(|gap| gap.trim().is_empty())
+            {
+                last.1 = last.1.max(end);
+                continue;
+            }
+        }
+        merged.push((start, end));
+    }
+    let parts: Vec<&str> = merged
+        .into_iter()
+        .filter_map(|(start, end)| reference.get(start..end))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" […] "))
 }
 
 /// Grade written answers against their rubrics. Items the grader left

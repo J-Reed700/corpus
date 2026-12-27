@@ -13,7 +13,7 @@ use lattice_core::application::ports::llm_port::chars_within_tokens;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::context_assembler::{
     BudgetAllocation, ContextAssembler, ContextPlan, ContextRequest, InlineEvidence, ModelCapacity,
-    RankedEvidence, TokenAccounting, TokenCounter,
+    RankedEvidence, TokenAccounting, TokenCounter, MESSAGE_FRAMING_TOKENS,
 };
 use lattice_core::domain::conversation::memory::{MemorySnapshot, SourceMessage};
 use lattice_core::shared::error::{AppError, Result};
@@ -21,10 +21,9 @@ use lattice_core::shared::error::{AppError, Result};
 use super::history_tools::{self, HistoryToolBudget, HistoryToolScope, RecallRequest};
 use super::replay::Replay;
 
-/// Framing the assembler adds to every recent message beyond its words; a
-/// candidate's cost is never below it, so it also bounds how many candidates
-/// a pool can be worth reading.
-const RECENT_MESSAGE_FRAMING_TOKENS: usize = 4;
+/// Framing the assembler adds to every recent message beyond its words; unified
+/// with `ContextAssembler::MESSAGE_FRAMING_TOKENS`.
+const RECENT_MESSAGE_FRAMING_TOKENS: usize = MESSAGE_FRAMING_TOKENS;
 
 /// Static share of the model's context window (1/8) reserved for fitting a
 /// code-tangent quotation in message #1. Derived solely from
@@ -122,6 +121,7 @@ pub async fn build_memory_plan(
             current_input,
             inline_evidence: None,
             tool_schema_tokens,
+            tool_schemas_exact: false,
             document_evidence,
             replay: None,
         },
@@ -142,6 +142,9 @@ pub struct TurnPrompt<'a> {
     pub inline_evidence: Option<InlineEvidence<'a>>,
     /// The room the tool schemas take, which ride along with every round.
     pub tool_schema_tokens: usize,
+    /// True when `tool_schema_tokens` was already measured by the backend's
+    /// exact tokenizer so replanning does not double-scale it.
+    pub tool_schemas_exact: bool,
     pub document_evidence: Vec<RankedEvidence>,
     /// Reads the old `[n]` of past answers saved before references; `None` when
     /// the conversation has none to read.
@@ -168,6 +171,7 @@ pub async fn build_memory_plan_for_query(
         current_input,
         inline_evidence,
         tool_schema_tokens,
+        tool_schemas_exact,
         document_evidence,
         replay,
     } = prompt;
@@ -309,9 +313,32 @@ pub async fn build_memory_plan_for_query(
         capacity,
     };
     let plan = assembler.assemble_with_memory(&request, prepared.as_ref())?;
-    let mut plan = settle_exact_count(llm, plan, tool_schema_tokens, |counter| {
-        ContextAssembler::new(counter).assemble_with_memory(&request, prepared.as_ref())
-    })
+    let mut plan = settle_exact_count(
+        llm,
+        plan,
+        tool_schema_tokens,
+        !tool_schemas_exact,
+        |counter, scaled_tool_tokens| {
+            let scaled_request = ContextRequest {
+                conversation_id: request.conversation_id,
+                system_policy: request.system_policy,
+                current_input: request.current_input,
+                inline_evidence: request.inline_evidence,
+                tool_schema_tokens: scaled_tool_tokens,
+                snapshot: request.snapshot,
+                recent: request.recent,
+                recent_reaches_start: request.recent_reaches_start,
+                processed_through_sequence: request.processed_through_sequence,
+                recalled: request.recalled.clone(),
+                retrieval: request.retrieval.clone(),
+                recall_status: request.recall_status,
+                document_evidence: request.document_evidence.clone(),
+                today: request.today,
+                capacity: request.capacity.clone(),
+            };
+            ContextAssembler::new(counter).assemble_with_memory(&scaled_request, prepared.as_ref())
+        },
+    )
     .await?;
 
     // The assembler reports what it dropped; it cannot report what it never saw.
@@ -334,7 +361,8 @@ async fn settle_exact_count(
     llm: &Arc<dyn LLMPort>,
     plan: ContextPlan,
     tool_schema_tokens: usize,
-    replan: impl Fn(TokenCounter) -> Result<ContextPlan>,
+    scale_tool_schemas: bool,
+    replan: impl Fn(TokenCounter, usize) -> Result<ContextPlan>,
 ) -> Result<ContextPlan> {
     if !llm.counts_tokens_exactly() {
         return Ok(plan);
@@ -359,18 +387,25 @@ async fn settle_exact_count(
     }
 
     let scale = exact as f64 / estimated.max(1) as f64;
+    let scaled_tool_tokens = if scale_tool_schemas {
+        (tool_schema_tokens as f64 * scale).ceil() as usize
+    } else {
+        tool_schema_tokens
+    };
     tracing::info!(
         estimated,
         exact,
+        tool_schema_tokens,
+        scaled_tool_tokens,
         "The estimate read low and the plan did not fit; planning again at the measured ratio"
     );
     let scaled: TokenCounter = {
         let llm = Arc::clone(llm);
         Arc::new(move |text: &str| (llm.count_tokens(text) as f64 * scale).ceil() as usize)
     };
-    let mut replanned = replan(scaled)?;
+    let mut replanned = replan(scaled, scaled_tool_tokens)?;
     match measure(&replanned).await {
-        (Ok(exact), _) => replanned.settle_exact_count(exact, tool_schema_tokens),
+        (Ok(exact), _) => replanned.settle_exact_count(exact, scaled_tool_tokens),
         (Err(error), _) => {
             tracing::warn!(%error, "Exact token count unavailable for the re-plan");
         }

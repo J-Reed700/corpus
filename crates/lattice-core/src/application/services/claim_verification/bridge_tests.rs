@@ -565,22 +565,22 @@ fn the_part_wise_judge_is_told_what_the_lesson_s_own_figures_are() {
 
 /// The judgment a scripted model's reply with `parts` comes to, however
 /// many times it is asked.
-async fn judgment_of(parts: Value) -> Answered<ClassJudgment<BridgeOutcome>> {
+async fn judgment_of(statement: &str, parts: Value) -> Answered<ClassJudgment<BridgeOutcome>> {
     let llm = Scripted::new(vec![reply(parts.clone()), reply(parts)]);
     checker(&llm, CheckPolicy::Bridge)
-        .check_bridge(
-            "Quillet is a lexer. A lexer turns characters into tokens. 12 of 48 is 25%.",
-            &passages(),
-        )
+        .check_bridge(statement, &passages())
         .await
 }
 
 #[tokio::test]
 async fn a_part_that_is_the_lesson_s_own_figure_stands_beside_a_stated_one() {
-    let answered = judgment_of(json!([
-        stated("Quillet is a lexer."),
-        unplaced("12 of 48 is 25%", "own")
-    ]))
+    let answered = judgment_of(
+        "Quillet is a lexer. 12 of 48 is 25%.",
+        json!([
+            stated("Quillet is a lexer."),
+            unplaced("12 of 48 is 25%", "own")
+        ]),
+    )
     .await;
     assert!(
         matches!(answered.judgments, ClassJudgment::Judged(_)),
@@ -588,42 +588,109 @@ async fn a_part_that_is_the_lesson_s_own_figure_stands_beside_a_stated_one() {
         answered.judgments
     );
     let read = judged(answered);
-    let (guarded, changed) = read.guarded(names_a_figure);
+    // A caller-supplied guard that blocks unverified external figures (digits)
+    // catches `PartKind::Own` as well as `PartKind::Common`.
+    let (blocked, changed) = read.clone().guarded(names_a_figure);
+    assert_eq!(changed, vec!["12 of 48 is 25%".to_owned()]);
+    assert_eq!(blocked.outcome(), Outcome::Unproven);
+
+    // When the caller's guard permits the lesson's own figures (e.g. hypothetical
+    // scenario or givens), the `Own` part stands beside the stated one.
+    let (permitted, changed) = read.guarded(|_| false);
     assert!(changed.is_empty());
-    assert_eq!(guarded.outcome(), Outcome::Stands);
+    assert_eq!(permitted.outcome(), Outcome::Stands);
 }
 
 #[tokio::test]
 async fn parts_that_are_all_common_or_the_lesson_s_own_are_all_common() {
-    let answered = judgment_of(json!([
-        unplaced("A lexer turns characters into tokens.", "common"),
-        unplaced("12 of 48 is 25%", "own")
-    ]))
+    let answered = judgment_of(
+        "A lexer turns characters into tokens. 12 of 48 is 25%.",
+        json!([
+            unplaced("A lexer turns characters into tokens.", "common"),
+            unplaced("12 of 48 is 25%", "own")
+        ]),
+    )
     .await;
     assert!(
         matches!(answered.judgments, ClassJudgment::Judged(_)),
         "{:?}",
         answered.judgments
     );
-    let (guarded, changed) = judged(answered).guarded(names_a_figure);
+    let (guarded, changed) = judged(answered).guarded(|_| false);
     assert!(changed.is_empty());
     assert_eq!(guarded.outcome(), Outcome::AllCommon);
 }
 
 #[tokio::test]
 async fn the_passages_ground_a_statement_with_a_part_of_the_lesson_s_own() {
-    let answered = judgment_of(json!([
-        stated("Quillet is a lexer."),
-        unplaced("12 of 48 is 25%", "own")
-    ]))
+    let answered = judgment_of(
+        "Quillet is a lexer. 12 of 48 is 25%.",
+        json!([
+            stated("Quillet is a lexer."),
+            unplaced("12 of 48 is 25%", "own")
+        ]),
+    )
     .await;
     assert!(
         matches!(answered.judgments, ClassJudgment::Judged(_)),
         "{:?}",
         answered.judgments
     );
-    let (guarded, _) = judged(answered).guarded(names_a_figure);
+    let (guarded, _) = judged(answered).guarded(|_| false);
     assert_eq!(guarded.ground_outcome(), Outcome::Stands);
+}
+
+#[tokio::test]
+async fn omitting_a_substantive_clause_or_figure_from_parts_is_refused_and_repaired() {
+    let statement = "Tesseract is an OCR engine written by Microsoft in 2019.";
+    let llm = Scripted::new(vec![
+        reply(json!([stated("Tesseract is an OCR engine")])),
+        reply(json!([
+            stated("Tesseract is an OCR engine"),
+            unplaced("written by Microsoft in 2019", "specific_missing"),
+        ])),
+    ]);
+    let answered = checker(&llm, CheckPolicy::Bridge)
+        .check_bridge(statement, &passages())
+        .await;
+    let read = judged(answered);
+    assert_eq!(read.outcome(), Outcome::Unproven);
+    assert_eq!(llm.sent().len(), 2);
+    assert!(
+        conversation(&llm.sent()[1]).contains("2019"),
+        "{}",
+        conversation(&llm.sent()[1])
+    );
+
+    // An omitted non-numeric clause is also refused.
+    let no_digits = "Quillet is a lexer that supports streaming Unicode parsing without buffers.";
+    let llm = Scripted::new(vec![
+        reply(json!([stated("Quillet is a lexer")])),
+        reply(json!([
+            stated("Quillet is a lexer"),
+            unplaced(
+                "supports streaming Unicode parsing without buffers",
+                "specific_missing"
+            ),
+        ])),
+    ]);
+    let answered = checker(&llm, CheckPolicy::Bridge)
+        .check_bridge(no_digits, &passages())
+        .await;
+    assert_eq!(judged(answered).outcome(), Outcome::Unproven);
+    assert_eq!(llm.sent().len(), 2);
+}
+
+#[test]
+fn an_own_part_carrying_an_external_specific_is_downgraded_by_guard() {
+    let parts = vec![
+        part("Quillet is a lexer.", PartKind::Stated),
+        part("It shipped in 1999.", PartKind::Own),
+    ];
+    let (guarded, changed) = outcome(parts).guarded(names_a_figure);
+    assert_eq!(changed, vec!["It shipped in 1999.".to_owned()]);
+    assert_eq!(guarded.parts[1].kind, PartKind::SpecificMissing);
+    assert_eq!(guarded.outcome(), Outcome::Unproven);
 }
 
 /// The page of `words` words, as one passage.

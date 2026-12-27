@@ -567,15 +567,18 @@ impl ConversationRepository {
             }
             offset += PROMPT_PAGE as i64;
         }
-        // Prompt context-window budget: inject at most the top 32 highest-ranked
-        // cross-chat memory items into extraction prompts, decoupled from
-        // `MAX_OPERATIONS_PER_RESPONSE` so large extraction responses do not bloat
-        // every prompt with hundreds of unrelated-chat memories.
-        const MAX_SHARED_PROMPT_ITEMS: usize = 32;
+        // Return all relevant cross-chat memories sorted highest-ranked first
+        // without an arbitrary item count cap; callers pack into their active
+        // model's token budget (`CompactionJob::shared_items`).
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-        ranked.truncate(MAX_SHARED_PROMPT_ITEMS);
+        let rank_of: std::collections::HashMap<String, usize> = ranked
+            .iter()
+            .enumerate()
+            .map(|(index, (_, id))| (id.clone(), index))
+            .collect();
         let ids: Vec<String> = ranked.into_iter().map(|(_, id)| id).collect();
-        let items = Self::memory_items_by_id_on(&mut tx, &ids).await?;
+        let mut items = Self::memory_items_by_id_on(&mut tx, &ids).await?;
+        items.sort_by_key(|item| rank_of.get(item.id.as_str()).copied().unwrap_or(usize::MAX));
         tx.commit().await?;
         Ok(items)
     }

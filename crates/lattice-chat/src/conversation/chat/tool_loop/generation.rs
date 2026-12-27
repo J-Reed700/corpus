@@ -10,7 +10,7 @@ use super::written_calls::{run_written_calls, WrittenCalls};
 use super::{answer_was_cut_short, StreamEmitter, CUT_SHORT_NOTE, DECLINED_NOTE};
 use crate::conversation::chat::cancellation::cancelled_error;
 use crate::conversation::chat::turn_record::{StepGuard, TurnRecorder, TurnStepKind};
-use lattice_core::application::ports::llm_port::CompletionResponse;
+use lattice_core::application::ports::llm_port::{CompletionResponse, Finish};
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::model_contract::conversation::Conversation;
 use lattice_core::shared::error::Result;
@@ -83,10 +83,11 @@ pub(super) async fn generate<'r>(
             }
             Ok(())
         };
-        // A provider-level retry is its own step, so the answer bubble keeps its text;
-        // a half marker the failed attempt left is text, and the retry starts a new round.
+        // A provider-level retry discards the previous attempt's partial draft
+        // (`LLMPort::complete_with_retry_progress` reset contract): clear the
+        // emitter buffer and notify the stream consumer to reset its bubble.
         let on_retry = |attempt: usize| {
-            emitter.flush()?;
+            emitter.reset_retry()?;
             *filter.lock().unwrap_or_else(PoisonError::into_inner) =
                 LeakedCallFilter::new(written_calls);
             if let Ok(mut progress) = reasoning_progress.lock() {
@@ -168,7 +169,9 @@ pub(super) async fn generate<'r>(
         emitter.content(CUT_SHORT_NOTE)?;
         response.text.push_str(CUT_SHORT_NOTE);
     }
-    if response.finish_reason == "refusal" && !response.text.trim().is_empty() {
+    if matches!(response.finish(), Finish::Declined | Finish::Filtered)
+        && !response.text.trim().is_empty()
+    {
         emitter.content(DECLINED_NOTE)?;
         response.text.push_str(DECLINED_NOTE);
     }

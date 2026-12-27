@@ -2043,7 +2043,7 @@ fn the_tutor_s_prompt_and_tool_schemas_are_pinned() {
     let digest = Sha256::digest(format!("{}\u{0}{schemas}", templates.join("\u{0}")));
     assert_eq!(
         format!("{digest:x}"),
-        "ab8f53804317a35ae5bf6d53e52884906b14e1242628e75fc4fbcb2402773c59"
+        "d07cdcd4eae794fa2da522ea9ae2a24ded058ba0401a8073fbbf604499874480"
     );
 }
 

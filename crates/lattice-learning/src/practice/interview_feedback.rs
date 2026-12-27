@@ -309,9 +309,21 @@ fn task(
         rubric.push(entry);
     }
     let mut turns = Vec::new();
-    for turn in material.turns.iter().collect::<Vec<_>>().into_iter().rev() {
+    for (offset, turn) in material
+        .turns
+        .iter()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .enumerate()
+    {
         let content = if scoring && turn.learner {
-            let units = Units::of(&turn.content.0, Grain::Sentence);
+            let turn_index = material.earlier.0 + offset;
+            let units = Units::of_at(
+                &turn.content.0,
+                Grain::Sentence,
+                &format!("turn-{turn_index}"),
+            );
             let shown = units.shown(showing)?;
             units.rows(&shown)
         } else {
@@ -739,8 +751,15 @@ impl ClosingEvidence {
         let units: Vec<Units> = session
             .turns
             .iter()
-            .filter(|turn| turn.speaker == LearningSimulationSpeaker::Learner)
-            .map(|turn| Units::of(&turn.content, Grain::Sentence))
+            .enumerate()
+            .filter(|(_, turn)| turn.speaker == LearningSimulationSpeaker::Learner)
+            .map(|(turn_index, turn)| {
+                Units::of_at(
+                    &turn.content,
+                    Grain::Sentence,
+                    &format!("turn-{turn_index}"),
+                )
+            })
             .collect();
         let mut rows = Vec::new();
         for (criterion, verdict) in &judged {

@@ -89,12 +89,12 @@ fn final_overflow_eviction_reports_source_sequences_and_keeps_user_prefixes_out_
             role: "system".into(),
             content: "Policy.".into(),
         },
-        summary: None,
         recent: recent
             .iter()
             .map(|message| (message.sequence, render::render_recent(message)))
             .collect(),
         last: render::FinalUserMessage::new(QUESTION, day()),
+        evidence_blocks: Vec::new(),
         inline: None,
     };
     let total_input = builder.measure(&layout, 0);

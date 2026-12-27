@@ -63,7 +63,8 @@ pub(crate) fn chat_messages(input: &[CompletionInput]) -> Result<Vec<Value>> {
         }
         calls_join_last = joins;
     }
-    coalesce_system_messages(messages)
+    let messages = coalesce_system_messages(messages)?;
+    Ok(crate::llm::openai_chat::normalize_conversation_roles_for_chat_completions(messages))
 }
 
 /// The server's chat template may allow only one system message at index zero.

@@ -4,8 +4,8 @@
 
 use super::tool_schema_text;
 use lattice_core::application::ports::llm_port::{
-    chars_within_tokens, CompletionInput, CompletionRequest, DEFAULT_CHARS_PER_TOKEN,
-    TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
+    chars_within_tokens, message_framing_tokens, CompletionInput, CompletionRequest,
+    DEFAULT_CHARS_PER_TOKEN,
 };
 use lattice_core::application::ports::LLMPort;
 pub(super) use lattice_core::application::services::harness::observation_masking::shed_newest_results;
@@ -137,8 +137,7 @@ pub(super) async fn prompt_tokens(llm: &dyn LLMPort, request: &CompletionRequest
         .collect::<Vec<_>>()
         .join("\n");
     tokens(llm, &text).await
-        + TEMPLATE_TOKENS_PER_MESSAGE * request.input().len()
-        + TEMPLATE_TOKENS_FOR_ANSWER
+        + message_framing_tokens(request.input().len())
         + request.image_tokens()
 }
 
@@ -160,7 +159,9 @@ async fn tokens(llm: &dyn LLMPort, text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lattice_core::application::ports::llm_port::CompletionResponse;
+    use lattice_core::application::ports::llm_port::{
+        CompletionResponse, TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
+    };
     use lattice_core::application::ports::ToolDefinition;
     use lattice_core::application::services::model_contract::conversation::Conversation;
     use lattice_core::application::services::model_contract::shape::Schema;

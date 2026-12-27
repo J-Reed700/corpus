@@ -713,3 +713,53 @@ fn ellipsis_keeps_one_sentence_and_unicode_bullets_inherit_lead_in_citations() {
     assert_eq!(sentences[2].0, "is required.");
     assert_eq!(sentences[2].1, vec![1]);
 }
+
+#[test]
+fn cjk_sentence_terminators_split_sentences_and_skip_questions() {
+    let sentences =
+        split_sentences("第一条规定适用于延迟。第二条在港口关闭时不适用！是否仍然收费？");
+    assert_eq!(
+        sentences,
+        vec![
+            "第一条规定适用于延迟。",
+            "第二条在港口关闭时不适用！",
+            "是否仍然收费？",
+        ]
+    );
+    assert!(!is_claim_candidate(
+        "这是一个非常长的中文问题吗，用来验证全角问号被跳过？"
+    ));
+}
+
+#[test]
+fn dropped_qualifiers_non_ascii_wording_and_first_word_names_escalate_to_judge() {
+    // Dropped conditional/modal/temporal qualifiers must escalate.
+    assert!(drops_a_marker(
+        "The cache flushes pending entries on shutdown.",
+        "The cache rarely flushes pending entries on shutdown."
+    ));
+    assert!(drops_a_marker(
+        "The service accepts legacy tokens.",
+        "The service previously accepts legacy tokens."
+    ));
+    assert!(drops_a_marker(
+        "The rollout window belongs to the Tarrow group.",
+        "The rollout window belongs to the Tarrow group unless swapped."
+    ));
+
+    // Dropped sentence-initial proper noun must escalate.
+    assert!(drops_a_marker(
+        "owns the pager for ingest-fanout",
+        "Alice owns the pager for ingest-fanout."
+    ));
+
+    // Non-ASCII wording (e.g., Spanish) never skips the LLM judge.
+    let spanish_passage =
+        "La penalización no se aplica cuando el retraso se debe a un cierre del puerto.";
+    let claims = lexical_pass(
+        "La penalización se aplica cuando el retraso se debe a un cierre del puerto [s1].",
+        &[source(spanish_passage)],
+    );
+    assert!(!claims.is_empty());
+    assert!(needs_judge(&claims[0]));
+}

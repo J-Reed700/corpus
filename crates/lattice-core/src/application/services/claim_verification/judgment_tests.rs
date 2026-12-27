@@ -139,3 +139,80 @@ async fn a_cancelled_judge_call_fails_the_check() {
     .await;
     assert!(matches!(judgment, ClaimJudgment::Failed(_)), "{judgment:?}");
 }
+
+#[tokio::test]
+async fn logprob_text_disagreement_marks_outcome_uncertain_without_overriding_text() {
+    let llm = Scripted::new(vec![Reply::WithLogprobs(
+        "supported\nReason: The passage says so.\nSource quote: Rust has a borrow checker.".into(),
+        vec![
+            ("contr".into(), (0.85f32).ln()),
+            ("supp".into(), (0.15f32).ln()),
+        ],
+    )]);
+    let judgment = checker(&llm, CheckPolicy::Chat)
+        .check("Rust has a borrow checker.", &evidence())
+        .await;
+    let ClaimJudgment::Judged(outcome) = judgment else {
+        panic!("expected judged outcome, got {judgment:?}");
+    };
+    assert_eq!(outcome.verdict, ClaimVerdict::Supported);
+    assert!(
+        outcome.uncertain,
+        "disagreement must mark outcome uncertain"
+    );
+}
+
+#[tokio::test]
+async fn invented_quote_downgrades_chat_supported_verdict_instead_of_substituting_lexical_quote() {
+    let llm = Scripted::new(vec![Reply::Text(
+        "supported\nReason: The passage says so.\nSource quote: This fabricated sentence is nowhere in the passage."
+            .into(),
+    )]);
+    let ev = ClaimEvidence {
+        text: "Rust has a borrow checker.".into(),
+        quote: Some("Rust has a borrow checker.".into()),
+    };
+    let judgment = checker(&llm, CheckPolicy::Chat)
+        .check("Rust has a borrow checker.", &ev)
+        .await;
+    let ClaimJudgment::Judged(outcome) = judgment else {
+        panic!("expected judged outcome, got {judgment:?}");
+    };
+    assert_eq!(outcome.verdict, ClaimVerdict::Unsupported);
+    assert_eq!(outcome.quote, None);
+}
+
+#[tokio::test]
+async fn strict_claim_check_reserves_answer_room_and_refuses_oversized_prompt() {
+    let llm = Scripted::new(vec![]);
+    let strict =
+        ClaimChecker::for_policy(&llm, SamplingOverride::deterministic(), CheckPolicy::Strict);
+    let room = strict.evidence_room_tokens("Rust has a borrow checker.");
+    // Window is 8_192; reserving ANSWER_ROOM_TOKENS (1_200) + margin + prompts
+    // must keep evidence room well below window - ANSWER_ROOM_TOKENS.
+    assert!(
+        room < llm.max_context_tokens() - ANSWER_ROOM_TOKENS,
+        "strict evidence room {room} must reserve ANSWER_ROOM_TOKENS ({ANSWER_ROOM_TOKENS})"
+    );
+    // A prompt that fills the window past ANSWER_ROOM_TOKENS must fail with
+    // PromptExceedsWindow rather than being sent with 1 output token left.
+    let huge_passage = "word ".repeat(room + ANSWER_ROOM_TOKENS);
+    let err = strict
+        .check_passages_or_size_refusal("Rust has a borrow checker.", &[huge_passage])
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, AppError::PromptExceedsWindow { .. }),
+        "expected PromptExceedsWindow, got {err:?}"
+    );
+    assert!(llm.sent().is_empty());
+}
+
+#[test]
+fn reasoned_parser_allows_lowercase_reason_in_prose_and_trailing_punctuation_on_passage() {
+    let passages = vec!["The mill closed in 1887.".to_string()];
+    let reply = "Reason: The passage states the reason: low water flow halted the mill in 1887.\nSource passage: [passage-0].\nVerdict: supported.";
+    let outcome = reading::read_reasoned(reply, &passages).unwrap();
+    assert_eq!(outcome.verdict, ClaimVerdict::Supported);
+    assert_eq!(outcome.quote.as_deref(), Some("The mill closed in 1887."));
+}

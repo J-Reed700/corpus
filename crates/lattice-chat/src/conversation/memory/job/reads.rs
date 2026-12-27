@@ -12,9 +12,16 @@ use super::super::verify::EvidenceText;
 use super::super::CompactionError;
 use super::{CompactionJob, RangeRead, Refold};
 
+/// Share of the extraction model's context window allocated to cross-chat
+/// shared memory items, keeping highest-ranked items first without any fixed
+/// item-count ceiling.
+const SHARED_MEMORY_WINDOW_SHARE: f64 = 0.10;
+
 impl CompactionJob {
-    /// What the pool holds that bears on what the user said in this window. A
-    /// failed read costs only a correction reaching across chats this time.
+    /// What the pool holds that bears on what the user said in this window,
+    /// packed into a token budget proportional to the extraction model's
+    /// context window (most relevant first). A failed read costs only a
+    /// correction reaching across chats this time.
     pub(super) async fn shared_items(
         &self,
         conversation_id: &str,
@@ -25,7 +32,7 @@ impl CompactionJob {
             .filter(|message| message.role == SourceRole::User)
             .map(|message| message.content.as_str())
             .collect();
-        match self
+        let items = match self
             .memory
             .shared_items(conversation_id, &said.join("\n"))
             .await
@@ -33,9 +40,25 @@ impl CompactionJob {
             Ok(items) => items,
             Err(error) => {
                 warn!(conversation_id, %error, "Could not read this chat's shared memory");
-                Vec::new()
+                return Vec::new();
             }
+        };
+        let budget = ((self.utility_llm.max_context_tokens() as f64) * SHARED_MEMORY_WINDOW_SHARE)
+            .floor() as usize;
+        if budget == 0 {
+            return Vec::new();
         }
+        let mut used = 0usize;
+        let mut kept = Vec::new();
+        for item in items {
+            let cost = self.utility_llm.count_tokens(&item.label).max(1);
+            if !kept.is_empty() && used.saturating_add(cost) > budget {
+                break;
+            }
+            used = used.saturating_add(cost);
+            kept.push(item);
+        }
+        kept
     }
 
     /// Page the unprocessed range up to this attempt's work cap.

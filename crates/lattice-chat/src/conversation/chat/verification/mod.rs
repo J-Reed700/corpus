@@ -433,20 +433,23 @@ impl GroundingVerifier {
                 ClaimJudgment::Judged(outcome) => {
                     assessment.confidence = outcome.confidence;
                     assessment.method = VerificationMethod::Judge;
-                    if outcome
-                        .confidence
-                        .is_some_and(|confidence| confidence < MIN_VERDICT_CONFIDENCE)
+                    if outcome.uncertain
+                        || outcome
+                            .confidence
+                            .is_some_and(|confidence| confidence < MIN_VERDICT_CONFIDENCE)
                     {
-                        let confidence = outcome.confidence.unwrap_or_default();
                         assessment.mark_unverified(UnverifiedReason::LowConfidence);
                         // `mark_unverified` keeps the lexical method for
                         // failed calls; this one did run, it simply did not
                         // earn the right to present a red/green finding.
                         assessment.method = VerificationMethod::Judge;
-                        assessment.reason = Some(format!(
-                            "The checker was only {:.0}% sure, so this sentence was not marked as a finding.",
-                            confidence * 100.0
-                        ));
+                        assessment.reason = Some(match outcome.confidence {
+                            Some(confidence) if confidence < MIN_VERDICT_CONFIDENCE => format!(
+                                "The checker was only {:.0}% sure, so this sentence was not marked as a finding.",
+                                confidence * 100.0
+                            ),
+                            _ => "The checker's first-token probabilities disagreed with its written verdict, so this sentence was not marked as a finding.".into(),
+                        });
                         continue;
                     }
                     assessment.verdict = outcome.verdict;
