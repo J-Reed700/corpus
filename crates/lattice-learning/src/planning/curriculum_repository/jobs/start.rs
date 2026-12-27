@@ -24,6 +24,14 @@ use lattice_core::shared::persistence::WriteTx;
 use lattice_core::shared::runtime::jobs::{JobStore, NewJob};
 use std::collections::HashSet;
 
+/// What a new job is checked against. Read once for all the jobs of a request.
+struct OpenCourse {
+    content_revision: i64,
+    preparable: HashSet<String>,
+    /// Unfinished preparations by job ID, including those this request adds.
+    active: Vec<(String, PreparationRequest)>,
+}
+
 impl LearningCurriculumRepository {
     /// Explicit lesson preparation may resume an existing retry chain. Concurrent
     /// clicks share one stable retry operation and only one worker can claim it.
@@ -51,8 +59,19 @@ impl LearningCurriculumRepository {
         expected_revision: i64,
         job: LearningGenerationJob,
     ) -> Result<LearningGenerationJob> {
+        let mut jobs = Self::jobs_on(tx, program_id).await?;
+        Self::retry_replayed_job_if_stopped_with(tx, program_id, expected_revision, job, &mut jobs)
+            .await
+    }
+
+    async fn retry_replayed_job_if_stopped_with(
+        tx: &mut WriteTx,
+        program_id: &str,
+        expected_revision: i64,
+        job: LearningGenerationJob,
+        jobs: &mut Vec<LearningGenerationJob>,
+    ) -> Result<LearningGenerationJob> {
         let mut job = job;
-        let jobs = Self::jobs_on(tx, program_id).await?;
         let mut visited = std::collections::HashSet::new();
         while let Some(child) = jobs
             .iter()
@@ -83,6 +102,7 @@ impl LearningCurriculumRepository {
             };
             let id = Self::job_action_on(tx, &retry, JobAction::Retry).await?;
             job = Self::job_on(tx, &id).await?;
+            jobs.push(job.clone());
         }
         Ok(job)
     }
@@ -153,16 +173,27 @@ impl LearningCurriculumRepository {
         )
         .await?;
         let mut jobs = Vec::with_capacity(ids.len());
-        for id in &ids {
-            let job = Self::job_on(&mut tx, id).await?;
-            let job = Self::retry_replayed_job_if_stopped(
-                &mut tx,
-                &request.program_id,
-                request.expected_revision,
-                job,
-            )
-            .await?;
-            jobs.push(job);
+        if !ids.is_empty() {
+            let mut program_jobs = Self::jobs_on(&mut tx, &request.program_id).await?;
+            for id in &ids {
+                let job = program_jobs
+                    .iter()
+                    .find(|candidate| candidate.id == *id)
+                    .cloned();
+                let job = match job {
+                    Some(existing) => existing,
+                    None => Self::job_on(&mut tx, id).await?,
+                };
+                let job = Self::retry_replayed_job_if_stopped_with(
+                    &mut tx,
+                    &request.program_id,
+                    request.expected_revision,
+                    job,
+                    &mut program_jobs,
+                )
+                .await?;
+                jobs.push(job);
+            }
         }
         tx.commit().await?;
         Ok(jobs)
@@ -259,13 +290,28 @@ impl LearningCurriculumRepository {
             format!("{operation_id}:{lesson}")
         })
         .await?;
-        let mut jobs = Vec::new();
-        for id in &ids {
-            let job = Self::job_on(&mut tx, id).await?;
-            let job =
-                Self::retry_replayed_job_if_stopped(&mut tx, program_id, expected_revision, job)
-                    .await?;
-            jobs.push(job);
+        let mut jobs = Vec::with_capacity(ids.len());
+        if !ids.is_empty() {
+            let mut program_jobs = Self::jobs_on(&mut tx, program_id).await?;
+            for id in &ids {
+                let job = program_jobs
+                    .iter()
+                    .find(|candidate| candidate.id == *id)
+                    .cloned();
+                let job = match job {
+                    Some(existing) => existing,
+                    None => Self::job_on(&mut tx, id).await?,
+                };
+                let job = Self::retry_replayed_job_if_stopped_with(
+                    &mut tx,
+                    program_id,
+                    expected_revision,
+                    job,
+                    &mut program_jobs,
+                )
+                .await?;
+                jobs.push(job);
+            }
         }
         tx.commit().await?;
         Ok(jobs)
@@ -280,7 +326,8 @@ impl LearningCurriculumRepository {
         expected_revision: i64,
         operation_of: impl Fn(&str) -> String,
     ) -> Result<Vec<String>> {
-        let mut ids = Vec::new();
+        let mut course = None;
+        let mut ids = Vec::with_capacity(lessons.len());
         for lesson in lessons {
             let single = StartLearningGenerationJobRequestDto {
                 operation_id: stable_job_operation_id(
@@ -297,7 +344,7 @@ impl LearningCurriculumRepository {
                 .to_json()?,
                 progress_total: 1,
             };
-            ids.push(Self::admit_job(tx, &single).await?);
+            ids.push(Self::admit_job_of(tx, &single, Some(lessons), &mut course).await?);
         }
         Ok(ids)
     }
@@ -319,6 +366,37 @@ impl LearningCurriculumRepository {
     async fn admit_job(
         tx: &mut WriteTx,
         request: &StartLearningGenerationJobRequestDto,
+    ) -> Result<String> {
+        Self::admit_job_of(tx, request, None, &mut None).await
+    }
+
+    async fn open_course(
+        tx: &mut WriteTx,
+        program_id: &str,
+        expected_revision: i64,
+        lessons: &[String],
+    ) -> Result<OpenCourse> {
+        let content_revision = check_program_open(tx, program_id, expected_revision).await?;
+        Ok(OpenCourse {
+            content_revision,
+            preparable: preparable_in(tx, program_id, lessons).await?,
+            active: Self::unfinished_preparations(tx, program_id, content_revision)
+                .await?
+                .into_iter()
+                .rev()
+                .map(|(job, named)| (job.id, named))
+                .collect(),
+        })
+    }
+
+    /// Admits one job of a request for the lessons in `batch`, or for its own
+    /// lesson alone. `course` is read when the first new job needs it: a repeated
+    /// operation answers with its job even if the course has changed since.
+    async fn admit_job_of(
+        tx: &mut WriteTx,
+        request: &StartLearningGenerationJobRequestDto,
+        batch: Option<&[String]>,
+        course: &mut Option<OpenCourse>,
     ) -> Result<String> {
         validate_operation_id(&request.operation_id)?;
         if request.progress_total != 1 {
@@ -361,33 +439,34 @@ impl LearningCurriculumRepository {
         if let Some(id) = operation.replay::<String>(tx).await? {
             return Ok(id);
         }
-        let content_revision =
-            check_program_open(tx, &request.program_id, request.expected_revision).await?;
-        if preparable_in(tx, &request.program_id, &lesson_ids)
-            .await?
-            .len()
-            != lesson_ids.len()
-        {
+        let course = match course {
+            Some(course) => course,
+            None => {
+                let lessons = batch.unwrap_or(&lesson_ids);
+                course.insert(
+                    Self::open_course(tx, &request.program_id, request.expected_revision, lessons)
+                        .await?,
+                )
+            }
+        };
+        if !lesson_ids.iter().all(|id| course.preparable.contains(id)) {
             return Err(AppError::InvalidInput(
                 "Select an unfinished outline lesson.".into(),
             ));
         }
         // A new UI revision or operation ID must not create duplicate work for
         // a lesson already queued against the same teaching inputs.
-        let mut active =
-            Self::unfinished_preparations(tx, &request.program_id, content_revision).await?;
-        active.reverse();
-        for (existing, named) in active {
+        for (existing_id, named) in &course.active {
             if !named.lesson_ids.iter().any(|id| lesson_ids.contains(id)) {
                 continue;
             }
-            if named != parsed {
+            if *named != parsed {
                 return Err(AppError::InvalidState(
                     "A selected lesson already has preparation in progress. Let that job finish or cancel it before starting an overlapping batch.".into(),
                 ));
             }
-            operation.record(tx, &existing.id).await?;
-            return Ok(existing.id);
+            operation.record(tx, existing_id).await?;
+            return Ok(existing_id.clone());
         }
         let rank = match lesson_ids.first() {
             Some(lesson) => lesson_rank_in(tx, lesson).await?,
@@ -409,8 +488,9 @@ impl LearningCurriculumRepository {
         .await?;
         if admitted.created {
             sqlx::query("INSERT INTO learning_jobs(job_id,program_id,base_revision_number,content_revision) VALUES(?,?,?,?)")
-                .bind(&admitted.id).bind(&request.program_id).bind(request.expected_revision).bind(content_revision)
+                .bind(&admitted.id).bind(&request.program_id).bind(request.expected_revision).bind(course.content_revision)
                 .execute(&mut **tx).await?;
+            course.active.push((admitted.id.clone(), parsed));
         }
         operation.record(tx, &admitted.id).await?;
         Ok(admitted.id)

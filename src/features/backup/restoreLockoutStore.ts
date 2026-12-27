@@ -10,7 +10,13 @@ interface RestoreLockoutState {
   isDatabaseRestoredRestartRequired: boolean;
   restoredFromArchive: boolean;
   restoreFailed: boolean;
-  markDatabaseRestoredRestartRequired: (fromArchive?: boolean, restoreFailed?: boolean) => void;
+  /** Why the vault folder was left behind by a restore that otherwise worked. */
+  vaultError: string | null;
+  markDatabaseRestoredRestartRequired: (
+    fromArchive?: boolean,
+    restoreFailed?: boolean,
+    vaultError?: string | null,
+  ) => void;
   resetRestoreLockout: () => void;
 }
 
@@ -18,16 +24,23 @@ export const useRestoreLockoutStore = create<RestoreLockoutState>((set) => ({
   isDatabaseRestoredRestartRequired: false,
   restoredFromArchive: false,
   restoreFailed: false,
-  markDatabaseRestoredRestartRequired: (fromArchive = false, restoreFailed = false) =>
+  vaultError: null,
+  markDatabaseRestoredRestartRequired: (
+    fromArchive = false,
+    restoreFailed = false,
+    vaultError = null,
+  ) =>
     set((state) => ({
       isDatabaseRestoredRestartRequired: true,
       restoredFromArchive: state.restoredFromArchive || fromArchive,
       restoreFailed: state.restoreFailed || restoreFailed,
+      vaultError: vaultError ?? state.vaultError,
     })),
   resetRestoreLockout: () =>
     set({
       isDatabaseRestoredRestartRequired: false,
       restoredFromArchive: false,
       restoreFailed: false,
+      vaultError: null,
     }),
 }));
