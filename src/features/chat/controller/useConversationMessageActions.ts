@@ -103,6 +103,8 @@ export function useConversationMessageActions({
       ]);
     } finally {
       unregisterLifecycle();
+      // Ask again for whatever the refetch cancelled above was bringing.
+      if (!cancelled) void queryClient.invalidateQueries({ queryKey: key });
     }
   }, [api, invalidateLists, lifecycle, queryClient]);
 

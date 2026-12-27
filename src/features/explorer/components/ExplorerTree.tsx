@@ -160,9 +160,12 @@ export function ExplorerTree({ root }: ExplorerTreeProps) {
     overscan: 12,
   });
 
-  // Keep the focused row on screen as the keyboard moves it.
+  // Keep the focused row on screen as the keyboard moves it. Its index also
+  // changes when rows above it come and go, which must not move the reader.
+  const scrolledToPath = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusedPath || focusedIndex < 0) return;
+    if (!focusedPath || focusedIndex < 0 || scrolledToPath.current === focusedPath) return;
+    scrolledToPath.current = focusedPath;
     virtualizer.scrollToIndex(focusedIndex, { align: 'auto' });
   }, [focusedIndex, focusedPath, virtualizer]);
 

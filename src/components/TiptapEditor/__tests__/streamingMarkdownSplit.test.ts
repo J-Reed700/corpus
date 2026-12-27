@@ -83,4 +83,20 @@ describe('splitStreamingMarkdown', () => {
       tail: '```md\n    ```\n\nStill inside fence',
     });
   });
+
+  it('never takes back a finished block as the answer arrives one character at a time', () => {
+    const answer = [
+      'Intro.', '1. First', '2. Second', '10) Tenth', '- Dash', '* Star', '+ Plus',
+      '3. With code:', '   ```ts\n   const a = 1;\n\n   const b = 2;\n   ```', '4. Last',
+      'After the list.', '[docs]: https://example.com', '100 apples.', '**Bold** end.',
+    ].join('\n\n');
+    let before: string[] = [];
+    for (let end = 1; end <= answer.length; end += 1) {
+      const { settled } = splitStreamingMarkdown(answer.slice(0, end));
+      expect(settled.slice(0, before.length)).toEqual(before);
+      before = settled;
+    }
+    expect(before).toHaveLength(3);
+    expect(before[0]).toMatch(/^Intro\.[^]*const b = 2;\n {3}```\n\n4\. Last$/);
+  });
 });

@@ -3,6 +3,12 @@ const FENCE_CLOSE_REGEX = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const MATH_FENCE_REGEX = /^\s*\$\$\s*$/;
 const BLANK_LINE_REGEX = /^\s*$/;
 const CONTINUATION_LINE_REGEX = /^(?:(?: {2,}|\t)|\s{0,3}(?:(?:[-*+]|\d+[.)])\s|>|\[[^\]]+\]:)|\s*\|)/;
+/**
+ * A last line that may still turn into a list item or a link definition: `2`
+ * and `2.` are paragraphs until the space after them arrives.
+ */
+const UNFINISHED_CONTINUATION_REGEX = /^ {0,3}(?:[-*+]|\d+[.)]?|\[[^\]]*\]?)$/;
+const LIST_ITEM_REGEX = /^ {0,3}(?:[-*+]|\d+[.)])\s/;
 
 export interface StreamingMarkdownBlocks {
   /** Completed top-level Markdown blocks whose content will not change as more tokens arrive. */
@@ -79,7 +85,13 @@ export function splitStreamingMarkdown(content: string): StreamingMarkdownBlocks
 
       if (nextIdx < lines.length) {
         const nextLine = lines[nextIdx]!;
-        if (matchFenceOpen(nextLine) !== null || !CONTINUATION_LINE_REGEX.test(nextLine)) {
+        const mayStillContinue = nextIdx === lines.length - 1 && UNFINISHED_CONTINUATION_REGEX.test(nextLine);
+        // An indented fence belongs to the list item above it, and starts a
+        // block of its own under anything else.
+        const continues = CONTINUATION_LINE_REGEX.test(nextLine)
+          && (matchFenceOpen(nextLine) === null
+            || lines.slice(blockStart, i).some((blockLine) => LIST_ITEM_REGEX.test(blockLine)));
+        if (!mayStillContinue && !continues) {
           const block = lines.slice(blockStart, i).join('\n');
           if (block.trim().length > 0) {
             settled.push(block);
