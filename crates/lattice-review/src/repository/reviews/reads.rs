@@ -100,8 +100,8 @@ pub async fn review_summary(db: &Database, id: &ReviewId) -> Result<Option<Revie
     Ok(summaries.into_iter().next())
 }
 
-/// Every review has a first round the moment it exists, so the join drops
-/// none.
+/// The join leaves out a review with no round: one still being written, or
+/// left by a crash.
 async fn summaries_in(
     conn: &mut SqliteConnection,
     root: Option<&str>,

@@ -18,6 +18,8 @@ use tracing::{error, info, warn};
 #[derive(Default)]
 struct SchedulerState {
     shutdown_tx: Option<oneshot::Sender<()>>,
+    /// The latest ticker. Kept after a stop, since it may still be finishing a
+    /// backup that the next ticker has to wait for.
     handle: Option<JoinHandle<()>>,
 }
 
@@ -55,11 +57,7 @@ impl BackupScheduler {
         if let Some(shutdown) = state.shutdown_tx.take() {
             let _ = shutdown.send(());
         }
-        if let Some(handle) = state.handle.take() {
-            if let Err(err) = handle.await {
-                warn!(error = %err, "Previous backup scheduler task exited abnormally");
-            }
-        }
+        let previous = state.handle.take();
 
         let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
         let create_backup_use_case = self.create_backup_use_case.clone();
@@ -68,6 +66,14 @@ impl BackupScheduler {
         let cancel = self.background.token();
 
         let handle = self.background.spawn(async move {
+            // A backup that is already running is left to finish, so two never
+            // overlap. The wait is here and not in `start`, or changing a
+            // setting would hang until that backup is done.
+            if let Some(previous) = previous {
+                if let Err(err) = previous.await {
+                    warn!(error = %err, "Previous backup scheduler task exited abnormally");
+                }
+            }
             let mut ticker = tokio::time::interval(interval);
             let mut consecutive_failures: u32 = 0;
             let mut archive_failures: u32 = 0;
@@ -166,16 +172,12 @@ impl BackupScheduler {
         Ok(())
     }
 
+    /// Stops further backups. One that is already running finishes on its own.
     pub async fn stop(&self) -> Result<()> {
         let mut state = self.state.lock().await;
 
         if let Some(shutdown) = state.shutdown_tx.take() {
             let _ = shutdown.send(());
-        }
-        if let Some(handle) = state.handle.take() {
-            if let Err(err) = handle.await {
-                warn!(error = %err, "Backup scheduler task exited abnormally while stopping");
-            }
         }
 
         Ok(())

@@ -404,8 +404,8 @@ async fn call_import(
 
     let blob = ContentDigest::from_hex(&args.sha256)
         .map_err(|err| (INVALID_PARAMS, format!("invalid sha256: {err}")))?;
-    let filename = ImportFilename::new(args.filename)
-        .map_err(|err| (INVALID_PARAMS, format!("invalid filename: {err}")))?;
+    // Cleaned, not refused: spokes send document titles, and older ones send them raw.
+    let filename = ImportFilename::cleaned(&args.filename, &format!("{}.bin", blob.to_hex()));
 
     let mut meta = ImportMeta::new(filename);
     if let Some(mime_type) = args.mime_type.filter(|s| !s.trim().is_empty()) {

@@ -485,3 +485,76 @@ async fn lease_existing_by_hash_blocks_removal_until_lease_drops() {
         .was_removed());
     assert!(!leased_path.exists());
 }
+
+#[tokio::test]
+async fn import_file_named_rejects_windows_prefix_ads_and_reserved_names() {
+    let temp_dir = TempDir::new().unwrap();
+    let library_root = temp_dir.path().join("library");
+    let source_file = write_source(temp_dir.path(), "payload.bin", "payload bytes").await;
+    let storage = ContentAddressedStorage::with_root(library_root.clone());
+    let expected_hash = compute_file_sha256_async(&source_file).await.unwrap();
+
+    for unsafe_name in [
+        "C:evil.dll",
+        "D:drive.txt",
+        "file:ads",
+        "CON.txt",
+        "con",
+        "NUL.pdf",
+        "PRN",
+        "AUX.log",
+        "COM1",
+        "LPT9.bin",
+        "CON .txt",
+        "trailing.",
+        "...",
+        "bad<char.txt",
+        "bad>char.txt",
+        "bad\"char.txt",
+        "bad|char.txt",
+        "bad?char.txt",
+        "bad*char.txt",
+        "../escape.txt",
+    ] {
+        let result = storage
+            .import_file_named(&source_file, &expected_hash, unsafe_name)
+            .await;
+        assert!(
+            matches!(result, Err(AppError::InvalidInput(_))),
+            "expected import_file_named to reject {unsafe_name:?}, got {result:?}"
+        );
+    }
+
+    // Valid cross-platform filename succeeds and lands strictly under hash_dir.
+    let imported = storage
+        .import_file_named(&source_file, &expected_hash, "report-2026.pdf")
+        .await
+        .unwrap();
+    assert_eq!(
+        imported.path.parent(),
+        Some(library_root.join(&expected_hash).as_path())
+    );
+    assert_eq!(imported.path.file_name().unwrap(), "report-2026.pdf");
+}
+
+// Unix only: these names cannot be created on Windows in the first place.
+#[cfg(unix)]
+#[tokio::test]
+async fn import_file_rewrites_unportable_names_and_keeps_the_extension() {
+    let temp_dir = TempDir::new().unwrap();
+    let storage = ContentAddressedStorage::with_root(temp_dir.path().join("library"));
+
+    for (index, (name, expected)) in [
+        ("aux.md", "_aux.md"),
+        ("con.py", "_con.py"),
+        ("nul.txt", "_nul.txt"),
+        ("Rust: The Book.md", "Rust_ The Book.md"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = write_source(temp_dir.path(), name, &format!("content {index}")).await;
+        let imported = storage.import_file(&source).await.unwrap();
+        assert_eq!(imported.path.file_name().unwrap(), expected);
+    }
+}

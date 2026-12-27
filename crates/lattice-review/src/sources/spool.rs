@@ -1,16 +1,15 @@
 //! Bounded-memory batch sink for streaming non-Git kept blobs.
 //!
-//! - For an existing review (`refresh` / `set_comparison`), each batch that
-//!   reaches `batch_bytes` is flushed directly to `git_review_kept_blobs` via
-//!   [`repository::store_kept_blobs_batch`] in its own short write transaction.
-//! - For a brand-new review (`create_non_git`), the `git_reviews` row does not
-//!   exist yet (and `git_review_kept_blobs.review_id` enforces a foreign key).
-//!   Small reviews (`<= batch_bytes`) stay in memory and commit in one atomic
-//!   `create_review` transaction; larger folders spill completed batches to an
-//!   anonymous unlinked temp file (`tempfile::tempfile()`) and replay them in
-//!   bounded `store_kept_blobs_batch` transactions once the review row exists.
+//! Small captures (`<= batch_bytes`) keep every blob in memory with no temp
+//! file created; larger folders spill completed batches to an anonymous
+//! unlinked temp file (`tempfile::tempfile()`). `save_new_review` and
+//! `save_round` (`spooled`) replay them one short write transaction per
+//! batch, ahead of the transaction that saves the round, so neither peak RAM
+//! nor any hold of the write lock grows with the folder. An unchanged or stale
+//! refresh writes nothing, a refused round's versions are discarded, and a new
+//! review is not listed until its round is saved.
 
-use crate::kept::KeptBlob;
+use crate::kept::{KeptBlob, KeptTexts};
 use crate::repository;
 use crate::service::blocking;
 use lattice_core::domain::git_review::{BlobId, ReviewId};
@@ -24,8 +23,8 @@ pub struct CapturedBlobs {
     /// Blobs still held in memory (at most one batch; for small reviews, every
     /// blob lives here with no temp file ever created).
     pub inline: Vec<KeptBlob>,
-    /// Overflow batches spilled during `create_non_git` when total extracted
-    /// text exceeded `batch_bytes`.
+    /// Overflow batches spilled during capture when total extracted text
+    /// exceeded `batch_bytes`.
     spool: Option<BlobSpoolFile>,
 }
 
@@ -44,23 +43,80 @@ impl CapturedBlobs {
 }
 
 /// An anonymous unlinked temp file holding framed [`KeptBlob`] batches ready
-/// to be streamed into `git_review_kept_blobs` in bounded transactions.
+/// to be streamed into `git_review_kept_blobs`.
 pub struct BlobSpoolFile {
-    file: std::fs::File,
+    file: Option<std::fs::File>,
     batches: usize,
 }
 
 impl BlobSpoolFile {
-    /// Streams every spooled batch into `git_review_kept_blobs` in bounded
-    /// SQLite write transactions, dropping the temp file when finished.
+    /// Scans spooled batches one at a time and populates `into` with any blobs
+    /// in `wanted` that are not already present in `into`. Keeps peak memory
+    /// bounded to one batch plus the matched discussion blobs.
+    pub async fn load_matching(
+        &mut self,
+        wanted: &HashSet<BlobId>,
+        into: &mut KeptTexts,
+    ) -> Result<()> {
+        if self.batches == 0 || wanted.is_empty() {
+            return Ok(());
+        }
+        let mut missing: HashSet<BlobId> = wanted
+            .iter()
+            .filter(|id| into.text(id).is_none())
+            .cloned()
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let Some(mut file) = self.file.take() else {
+            return Err(AppError::InternalError(
+                "Folder blob spool file was already consumed.".to_owned(),
+            ));
+        };
+        let batches = self.batches;
+        let (file, matched) = blocking(move || {
+            file.seek(SeekFrom::Start(0)).map_err(|error| {
+                AppError::InternalError(format!("Failed to rewind folder blob spool: {error}"))
+            })?;
+            let mut reader = BufReader::new(file);
+            let mut matched = Vec::new();
+            for _ in 0..batches {
+                let batch = read_spool_batch(&mut reader)?;
+                for blob in batch {
+                    if missing.remove(&blob.id) {
+                        matched.push(blob);
+                    }
+                }
+                if missing.is_empty() {
+                    break;
+                }
+            }
+            Ok((reader.into_inner(), matched))
+        })
+        .await?;
+        self.file = Some(file);
+        for blob in matched {
+            into.insert(blob.id, blob.text);
+        }
+        Ok(())
+    }
+
+    /// Writes every spooled batch into `git_review_kept_blobs`, each in its
+    /// own short write transaction so that no hold of the write lock grows with
+    /// the folder, dropping the temp file when finished. `written` gets the id
+    /// of each version once it is committed, for the caller to discard if the
+    /// round that names it is not saved.
     pub async fn flush_to_database(
-        self,
+        mut self,
         db: &Database,
         review_id: &ReviewId,
         now: i64,
+        written: &mut Vec<BlobId>,
     ) -> Result<()> {
-        let mut file = self.file;
-        let batches = self.batches;
+        let Some(mut file) = self.file.take() else {
+            return Ok(());
+        };
         let mut reader = blocking(move || {
             file.seek(SeekFrom::Start(0)).map_err(|error| {
                 AppError::InternalError(format!("Failed to rewind folder blob spool: {error}"))
@@ -68,75 +124,52 @@ impl BlobSpoolFile {
             Ok(BufReader::new(file))
         })
         .await?;
-
-        for _ in 0..batches {
-            let (next_reader, batch) = blocking(move || {
+        for _ in 0..self.batches {
+            let (next, batch) = blocking(move || {
                 let batch = read_spool_batch(&mut reader)?;
                 Ok((reader, batch))
             })
             .await?;
-            reader = next_reader;
+            reader = next;
             repository::store_kept_blobs_batch(db, review_id, &batch, now).await?;
+            written.extend(batch.into_iter().map(|blob| blob.id));
         }
         Ok(())
     }
 }
 
-enum BlobSinkTarget<'a> {
-    Database {
-        db: &'a Database,
-        review_id: &'a ReviewId,
-        now: i64,
-    },
-    Spool {
-        file: Option<std::fs::File>,
-        batches: usize,
-    },
-}
-
-/// Streaming sink that bounds in-memory kept-blob buffering to `batch_bytes`.
-pub struct BlobSink<'a> {
+/// Streaming sink that bounds in-memory kept-blob buffering to `batch_bytes`
+/// by spilling completed batches to an anonymous unlinked temp file until
+/// commit time.
+pub struct BlobSink {
     batch_bytes: u64,
     pending: Vec<KeptBlob>,
     pending_bytes: u64,
     seen: HashSet<BlobId>,
-    target: BlobSinkTarget<'a>,
+    file: Option<std::fs::File>,
+    batches: usize,
 }
 
-impl<'a> BlobSink<'a> {
-    /// Creates a sink for a brand-new review whose `git_reviews` row has not
-    /// been inserted yet.
-    pub fn for_new_review(batch_bytes: u64) -> Self {
+impl BlobSink {
+    /// Creates a sink that keeps at most one `batch_bytes` buffer in memory
+    /// and spills overflow batches to an anonymous temp file.
+    pub fn new(batch_bytes: u64) -> Self {
         Self {
             batch_bytes: batch_bytes.max(1),
             pending: Vec::new(),
             pending_bytes: 0,
             seen: HashSet::new(),
-            target: BlobSinkTarget::Spool {
-                file: None,
-                batches: 0,
-            },
+            file: None,
+            batches: 0,
         }
     }
 
-    /// Creates a sink for an existing review (`refresh` / `set_comparison`)
-    /// that flushes completed batches directly to `git_review_kept_blobs`.
-    pub fn for_existing_review(
-        db: &'a Database,
-        review_id: &'a ReviewId,
-        now: i64,
-        batch_bytes: u64,
-    ) -> Self {
-        Self {
-            batch_bytes: batch_bytes.max(1),
-            pending: Vec::new(),
-            pending_bytes: 0,
-            seen: HashSet::new(),
-            target: BlobSinkTarget::Database { db, review_id, now },
-        }
+    /// Returns the physical memory batch budget configured for this sink.
+    pub(super) fn batch_bytes(&self) -> u64 {
+        self.batch_bytes
     }
 
-    /// Records a unique text blob, flushing completed batches whenever the
+    /// Records a unique text blob, spilling completed batches whenever the
     /// physical batch buffer reaches `batch_bytes`.
     pub(super) async fn push(&mut self, id: BlobId, text: String) -> Result<()> {
         if !self.seen.insert(id.clone()) {
@@ -160,39 +193,32 @@ impl<'a> BlobSink<'a> {
         }
         let batch = std::mem::take(&mut self.pending);
         self.pending_bytes = 0;
-        match &mut self.target {
-            BlobSinkTarget::Database { db, review_id, now } => {
-                repository::store_kept_blobs_batch(db, review_id, &batch, *now).await
-            }
-            BlobSinkTarget::Spool { file, batches } => {
-                let existing = file.take();
-                let updated = blocking(move || {
-                    let mut handle = match existing {
-                        Some(handle) => handle,
-                        None => tempfile::tempfile().map_err(|error| {
-                            AppError::InternalError(format!(
-                                "Failed to open temporary spool for folder blobs: {error}"
-                            ))
-                        })?,
-                    };
-                    write_spool_batch(&mut handle, &batch)?;
-                    Ok(handle)
-                })
-                .await?;
-                *file = Some(updated);
-                *batches = batches.saturating_add(1);
-                Ok(())
-            }
-        }
+        let existing = self.file.take();
+        let updated = blocking(move || {
+            let mut handle = match existing {
+                Some(handle) => handle,
+                None => tempfile::tempfile().map_err(|error| {
+                    AppError::InternalError(format!(
+                        "Failed to open temporary spool for folder blobs: {error}"
+                    ))
+                })?,
+            };
+            write_spool_batch(&mut handle, &batch)?;
+            Ok(handle)
+        })
+        .await?;
+        self.file = Some(updated);
+        self.batches = self.batches.saturating_add(1);
+        Ok(())
     }
 
     /// Returns the remaining in-memory tail and any spilled batch file.
     pub(super) fn finish(self) -> CapturedBlobs {
-        let spool = match self.target {
-            BlobSinkTarget::Spool {
+        let spool = match self.file {
+            Some(file) if self.batches > 0 => Some(BlobSpoolFile {
                 file: Some(file),
-                batches,
-            } if batches > 0 => Some(BlobSpoolFile { file, batches }),
+                batches: self.batches,
+            }),
             _ => None,
         };
         CapturedBlobs {

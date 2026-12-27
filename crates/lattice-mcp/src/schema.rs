@@ -71,7 +71,7 @@ pub struct RecallParams {
 pub struct ImportArgs {
     /// 64-character lowercase SHA-256 hex digest of a blob previously uploaded via `PUT /v1/blobs/{sha256}`.
     pub sha256: String,
-    /// Original safe single-segment filename (no path separators or traversal segments).
+    /// Original filename or title. Path separators and other non-portable characters are replaced.
     pub filename: String,
     /// Optional MIME media type (e.g. `application/pdf`).
     #[serde(default)]

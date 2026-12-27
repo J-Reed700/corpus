@@ -66,10 +66,11 @@ struct CircuitBreakerState {
 
 /// RAII permit tracking an in-flight call under [`CircuitBreaker`].
 ///
-/// If the caller's future is cancelled/dropped mid-flight (for example, by an
-/// outer wall-clock timeout budget), dropping an unsettled permit releases any
-/// `HalfOpen` probe slot and records a failure so repeated timeouts still trip
-/// the breaker.
+/// A call dropped before it finished says nothing about the backend: most often
+/// the person pressed Stop, or a caller's own time budget ran out. Dropping an
+/// unsettled permit therefore only frees the `HalfOpen` probe slot. A backend
+/// that has gone silent is caught by the call's own timeout, which returns an
+/// error.
 struct CallPermit<'a> {
     breaker: &'a CircuitBreaker,
     is_half_open_probe: bool,
@@ -96,7 +97,7 @@ impl CallPermit<'_> {
 impl Drop for CallPermit<'_> {
     fn drop(&mut self) {
         if !self.settled {
-            self.breaker.finish_failure(self.is_half_open_probe);
+            self.breaker.finish_ignored(self.is_half_open_probe);
         }
     }
 }
@@ -136,9 +137,8 @@ impl CircuitBreaker {
     /// responses) should return `false` so deterministic user errors never
     /// trip the circuit breaker and block healthy requests.
     ///
-    /// Dropping the returned future before `f` completes counts as a failure
-    /// and releases any `HalfOpen` probe slot so outer timeouts still trip the
-    /// breaker.
+    /// Dropping the returned future before `f` completes counts as neither a
+    /// success nor a failure, and frees any `HalfOpen` probe slot.
     ///
     /// # Errors
     ///
@@ -600,22 +600,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_cancelled_or_timed_out_call_counts_as_failure() {
-        let config = CircuitBreakerConfig {
-            failure_threshold: 2,
-            timeout: Duration::from_secs(60),
+    async fn a_dropped_call_is_not_a_failure_and_frees_the_recovery_probe() {
+        let cb = CircuitBreaker::new(CircuitBreakerConfig {
+            failure_threshold: 1,
+            timeout: Duration::ZERO,
             success_threshold: 1,
-        };
-        let cb = CircuitBreaker::new(config);
-
-        for _ in 0..2 {
-            let timed_out = tokio::time::timeout(
+        });
+        let stop_a_call = || async {
+            let stopped = tokio::time::timeout(
                 Duration::from_millis(20),
                 cb.call(std::future::pending::<Result<(), String>>()),
             )
             .await;
-            assert!(timed_out.is_err());
-        }
+            assert!(stopped.is_err());
+        };
+
+        stop_a_call().await;
+        assert_eq!(cb.state(), CircuitState::Closed);
+        assert_eq!(cb.failure_count(), 0);
+
+        let _ = cb.call(async { Err::<(), _>("error") }).await;
         assert_eq!(cb.state(), CircuitState::Open);
+        stop_a_call().await;
+        assert_eq!(cb.state(), CircuitState::HalfOpen);
+        assert!(cb.call(async { Ok::<_, String>(()) }).await.is_ok());
+        assert_eq!(cb.state(), CircuitState::Closed);
     }
 }
