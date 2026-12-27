@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
-import { format, startOfDay } from 'date-fns';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { Calendar, X } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 
@@ -33,6 +33,7 @@ export interface DatePickerProps {
   maxDate?: Date;
   className?: string;
   dateFormat?: string;
+  /** Names the trigger when there is more than one date to choose. */
   'aria-label'?: string;
 }
 
@@ -48,6 +49,17 @@ export function DatePicker({
   'aria-label': ariaLabel = 'Choose date',
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const valueId = useId();
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Start on the day the arrow keys move from, not on the month arrows. This
+  // runs once a surrounding dialog has let go of focus.
+  const focusDay = (event: Event) => {
+    const day = contentRef.current?.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]');
+    if (!day) return;
+    event.preventDefault();
+    day.focus();
+  };
 
   const handleSelect = (date: Date | undefined) => {
     onSelect(date);
@@ -59,21 +71,21 @@ export function DatePicker({
     onSelect(undefined);
   };
 
-  const today = startOfDay(new Date());
-  const isTodayDisabled =
-    (minDate !== undefined && today < startOfDay(minDate)) ||
-    (maxDate !== undefined && today > startOfDay(maxDate));
-
   const handleToday = () => {
-    if (isTodayDisabled) return;
     onSelect(new Date());
     setIsOpen(false);
   };
 
+  const todayIsAllowed =
+    !(minDate && differenceInCalendarDays(new Date(), minDate) < 0) &&
+    !(maxDate && differenceInCalendarDays(new Date(), maxDate) > 0);
+
   const displayValue = selected ? format(selected, dateFormat) : placeholder;
+  // With nothing chosen, do not open on a month that is wholly before the range.
+  const openOn = selected ?? (minDate && minDate > new Date() ? minDate : undefined);
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen && !disabled} onOpenChange={setIsOpen}>
       <div className={`relative inline-block ${className}`}>
         {/* Input trigger */}
         <div className="relative flex w-full items-center">
@@ -107,10 +119,11 @@ export function DatePicker({
                 duration-fast
               `}
               aria-label={ariaLabel}
+              aria-describedby={valueId}
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Calendar className="h-4 w-4 shrink-0 text-text-secondary" strokeWidth={1.75} />
-                <span className={`truncate ${selected ? 'text-text-primary' : 'text-text-secondary'}`}>
+                <span id={valueId} className={`truncate ${selected ? 'text-text-primary' : 'text-text-secondary'}`}>
                   {displayValue}
                 </span>
               </span>
@@ -129,15 +142,18 @@ export function DatePicker({
         </div>
 
         <PopoverContent
+          ref={contentRef}
+          onOpenAutoFocus={focusDay}
           align="start"
           sideOffset={8}
           collisionPadding={8}
-          className="w-auto border border-border-subtle p-3"
+          className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto border border-border-subtle p-3"
           aria-label="Date picker calendar"
         >
           <DayPicker
             mode="single"
             selected={selected}
+            defaultMonth={openOn}
             onSelect={handleSelect}
             disabled={[
               minDate ? { before: minDate } : false,
@@ -179,9 +195,11 @@ export function DatePicker({
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
             <button
               type="button"
-              disabled={isTodayDisabled}
               onClick={handleToday}
+              disabled={!todayIsAllowed}
               className="
+                disabled:pointer-events-none
+                disabled:opacity-50
                 rounded
                 px-3
                 py-1.5
@@ -195,10 +213,6 @@ export function DatePicker({
                 focus:outline-hidden
                 focus-visible:ring-2
                 focus-visible:ring-ring
-                disabled:opacity-40
-                disabled:cursor-not-allowed
-                disabled:hover:bg-transparent
-                disabled:hover:text-accent
               "
             >
               Today
