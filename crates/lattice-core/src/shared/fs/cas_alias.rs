@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use tokio::fs;
 
 /// POSIX `NAME_MAX` filesystem limit for a single path component.
-const MAX_FILENAME_BYTES: usize = 255;
+pub(super) const MAX_FILENAME_BYTES: usize = 255;
 
 /// Upper bound on the sanitized discriminator prefix so the original filename
 /// and extension still have ample room within [`MAX_FILENAME_BYTES`].
