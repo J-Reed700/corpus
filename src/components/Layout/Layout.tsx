@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bookmark,
   BookOpenCheck,
@@ -118,6 +119,7 @@ interface NavButtonProps {
 }
 
 function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
+  const reduceMotion = useReducedMotion();
   return (
     <Tooltip delayDuration={500}>
       <TooltipTrigger asChild>
@@ -133,10 +135,13 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
             isActive ? 'text-text-primary' : 'text-text-tertiary hover:text-text-primary',
           )}
         >
+          {/* One pill, shared by every item: it travels to the route you pick. */}
           {isActive ? (
-            <span
+            <motion.span
+              layoutId="rail-active"
               aria-hidden="true"
-              className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle transition-opacity duration-fast motion-reduce:transition-none dark:bg-surface-overlay"
+              transition={reduceMotion ? { duration: 0 } : { type: 'spring', visualDuration: 0.18, bounce: 0 }}
+              className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay"
             />
           ) : (
             <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
