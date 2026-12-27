@@ -2,10 +2,8 @@ use async_trait::async_trait;
 use lattice_core::domain::download::DownloadError;
 use lattice_core::shared::error::WithCauses;
 use lattice_core::shared::fs::plainly_spelled;
-use lattice_core::shared::http::public_only::{is_blocked_ip, PublicOnlyResolver};
-#[cfg(any(test, feature = "test-support"))]
-use lattice_core::shared::http::reqwest_client_builder;
-use lattice_core::shared::http::{may_forward_authorization, public_only_client_builder};
+use lattice_core::shared::http::public_only::is_blocked_ip;
+use lattice_core::shared::http::{may_forward_authorization, reqwest_client_builder};
 use reqwest::{header, Client, StatusCode};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
@@ -189,12 +187,13 @@ pub struct HttpDownloadEngine {
 impl HttpDownloadEngine {
     pub fn new() -> Result<Self, DownloadError> {
         // No total request timeout so very large files can stream for hours.
-        // Disable system proxies and enforce PublicOnlyResolver so redirects
-        // cannot pivot into loopback, LAN, or cloud metadata endpoints (CWE-918).
-        let client = public_only_client_builder()
+        // Goes through the system's proxy, the only way out of some networks, so
+        // names are not resolved here: the proxy does that, and its own address
+        // is often a private one. Every hop must be https to a host that is not
+        // an internal address, and prove its name with a certificate (CWE-918).
+        let client = reqwest_client_builder()
             .connect_timeout(Duration::from_secs(30))
             .tcp_keepalive(Duration::from_secs(60))
-            .dns_resolver(Arc::new(PublicOnlyResolver))
             .redirect(checked_redirect_policy())
             .build()
             .map_err(|e| {
@@ -204,10 +203,9 @@ impl HttpDownloadEngine {
                 ))
             })?;
 
-        let no_redirect_client = public_only_client_builder()
+        let no_redirect_client = reqwest_client_builder()
             .connect_timeout(Duration::from_secs(30))
             .tcp_keepalive(Duration::from_secs(60))
-            .dns_resolver(Arc::new(PublicOnlyResolver))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| {
