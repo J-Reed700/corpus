@@ -116,6 +116,11 @@ pub async fn mount_headless_hub(
     let container = Container::new(database, None, data_dir, Arc::default())
         .await
         .map_err(|err| format!("failed to build headless container: {err}"))?;
+    // Documents stay in the vault and the watched folders, and the hub sends no
+    // file from outside the folders it may read.
+    if let Err(error) = container.refresh_allowed_roots().await {
+        tracing::warn!(%error, "Could not read which folders the hub may send files from");
+    }
 
     // Spokes that already synced learn that unfiled documents gained or lost
     // visibility only from this, so a server that cannot record it must not run.

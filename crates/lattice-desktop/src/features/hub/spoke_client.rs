@@ -725,7 +725,7 @@ impl SpokeHttpClient {
             .await
             .map_err(|err| SpokeError::Transport(err.without_url().to_string()))?;
 
-        let mut resp = ensure_ok_response(resp, false).await?;
+        let mut resp = ensure_ok_response(resp, true).await?;
 
         if let Some(len) = resp.content_length() {
             if len > max_bytes {
