@@ -480,10 +480,6 @@ async fn import_file_named_rejects_windows_prefix_ads_and_reserved_names() {
         "bad*char.txt",
         "../escape.txt",
     ] {
-        assert!(
-            !ContentAddressedStorage::is_safe_single_segment_filename(unsafe_name),
-            "expected is_safe_single_segment_filename to reject {unsafe_name:?}"
-        );
         let result = storage
             .import_file_named(&source_file, &expected_hash, unsafe_name)
             .await;
@@ -503,4 +499,26 @@ async fn import_file_named_rejects_windows_prefix_ads_and_reserved_names() {
         Some(library_root.join(&expected_hash).as_path())
     );
     assert_eq!(imported.path.file_name().unwrap(), "report-2026.pdf");
+}
+
+// Unix only: these names cannot be created on Windows in the first place.
+#[cfg(unix)]
+#[tokio::test]
+async fn import_file_rewrites_unportable_names_and_keeps_the_extension() {
+    let temp_dir = TempDir::new().unwrap();
+    let storage = ContentAddressedStorage::with_root(temp_dir.path().join("library"));
+
+    for (index, (name, expected)) in [
+        ("aux.md", "_aux.md"),
+        ("con.py", "_con.py"),
+        ("nul.txt", "_nul.txt"),
+        ("Rust: The Book.md", "Rust_ The Book.md"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = write_source(temp_dir.path(), name, &format!("content {index}")).await;
+        let imported = storage.import_file(&source).await.unwrap();
+        assert_eq!(imported.path.file_name().unwrap(), expected);
+    }
 }

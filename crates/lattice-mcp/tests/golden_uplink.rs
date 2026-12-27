@@ -839,12 +839,17 @@ async fn tools_list_gates_import_and_import_tool_handles_versions_and_errors() {
         "forbidden_capability"
     );
 
-    // Path traversal, drive-prefix, ADS, and Windows reserved filenames -> JSON-RPC -32602
-    for (idx, unsafe_name) in ["../escape.pdf", "C:evil.dll", "file:ads", "CON.txt"]
-        .iter()
-        .enumerate()
+    // Path traversal, drive-prefix, ADS, and Windows reserved filenames are cleaned
+    for (idx, (raw_name, cleaned)) in [
+        ("../escape.pdf", ".._escape.pdf"),
+        ("C:evil.dll", "C_evil.dll"),
+        ("file:ads", "file_ads"),
+        ("CON.txt", "_CON.txt"),
+    ]
+    .iter()
+    .enumerate()
     {
-        let (_, bad_name) = h
+        let (_, imported) = h
             .call_mcp(
                 &h.spoke_token,
                 "2025-06-18",
@@ -854,14 +859,14 @@ async fn tools_list_gates_import_and_import_tool_handles_versions_and_errors() {
                     "method": "tools/call",
                     "params": {
                         "name": "import",
-                        "arguments": { "sha256": digest.to_hex(), "filename": unsafe_name }
+                        "arguments": { "sha256": digest.to_hex(), "filename": raw_name }
                     }
                 }),
             )
             .await;
         assert_eq!(
-            bad_name["error"]["code"], -32602,
-            "expected -32602 for unsafe filename {unsafe_name:?}"
+            imported["result"]["structuredContent"]["document"]["title"], *cleaned,
+            "expected {raw_name:?} to be cleaned"
         );
     }
 }

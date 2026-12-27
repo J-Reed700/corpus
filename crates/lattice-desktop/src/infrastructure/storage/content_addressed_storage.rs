@@ -20,6 +20,7 @@ use lattice_core::application::ports::content_addressed_storage_port::{
 };
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::fs::owned_folder::OwnedFolder;
+use lattice_hub::domain::ImportFilename;
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -297,18 +298,15 @@ impl ContentAddressedStorage {
     }
 
     async fn place_in_library(&self, source_path: &Path, hash: &str) -> Result<(PathBuf, bool)> {
+        // Rewritten rather than replaced: the copy's extension picks its extractor.
         let raw_filename = Self::extract_filename(source_path)?;
-        let filename = if Self::is_safe_single_segment_filename(&raw_filename) {
-            raw_filename
-        } else {
-            Self::sanitize_local_filename(&raw_filename, hash)
-        };
+        let filename = ImportFilename::cleaned(&raw_filename, &format!("{hash}.bin")).into_inner();
         self.place_in_library_named(source_path, hash, &filename)
             .await
     }
 
     fn safe_blob_path(hash_dir: &Path, filename: &str) -> Result<PathBuf> {
-        if !Self::is_safe_single_segment_filename(filename) {
+        if ImportFilename::new(filename).is_err() {
             return Err(AppError::InvalidInput(format!(
                 "Invalid single-segment filename for CAS adoption: {filename:?}"
             )));
@@ -320,65 +318,6 @@ impl ContentAddressedStorage {
             )));
         }
         Ok(library_path)
-    }
-
-    fn sanitize_local_filename(raw: &str, hash: &str) -> String {
-        let cleaned: String = raw
-            .trim()
-            .chars()
-            .map(|ch| {
-                if matches!(ch, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
-                    || ch.is_control()
-                {
-                    '_'
-                } else {
-                    ch
-                }
-            })
-            .collect();
-        let cleaned = cleaned
-            .trim_end_matches(|ch: char| ch == '.' || ch.is_whitespace())
-            .trim_start();
-        if Self::is_safe_single_segment_filename(cleaned) {
-            cleaned.to_owned()
-        } else {
-            format!("{hash}.bin")
-        }
-    }
-
-    fn is_windows_reserved_device_name(filename: &str) -> bool {
-        let stem = match filename.split_once('.') {
-            Some((before_dot, _)) => before_dot,
-            None => filename,
-        }
-        .trim_end();
-        const RESERVED: &[&str] = &[
-            "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
-            "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-        ];
-        RESERVED
-            .iter()
-            .any(|reserved| stem.eq_ignore_ascii_case(reserved))
-    }
-
-    fn is_safe_single_segment_filename(filename: &str) -> bool {
-        if filename.is_empty()
-            || filename.trim() != filename
-            || filename == "."
-            || filename == ".."
-            || filename.ends_with('.')
-            || filename.len() > 255
-            || filename.contains(['/', '\\', ':', '<', '>', '"', '|', '?', '*'])
-            || filename.chars().any(char::is_control)
-            || Self::is_windows_reserved_device_name(filename)
-        {
-            return false;
-        }
-        let mut components = Path::new(filename).components();
-        matches!(
-            (components.next(), components.next()),
-            (Some(std::path::Component::Normal(_)), None)
-        )
     }
 
     /// Total size of every file under `dir`.
@@ -464,7 +403,7 @@ impl ContentAddressedStoragePort for ContentAddressedStorage {
                 "Invalid SHA-256 blob hash: {expected_hash}"
             )));
         }
-        if !Self::is_safe_single_segment_filename(filename) {
+        if ImportFilename::new(filename).is_err() {
             return Err(AppError::InvalidInput(format!(
                 "Invalid single-segment filename for CAS adoption: {filename:?}"
             )));

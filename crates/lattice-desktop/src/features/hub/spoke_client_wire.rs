@@ -160,9 +160,9 @@ fn convert_manifest_doc(
         });
     }
 
-    let filename = ImportFilename::new(entry.filename)
-        .map_err(|err| SpokeError::Protocol(format!("invalid manifest filename: {err}")))?
-        .into_inner();
+    // Older hubs send unportable names; refusing one would fail its page on every retry.
+    let filename =
+        ImportFilename::cleaned(&entry.filename, &format!("{}.bin", entry.sha256)).into_inner();
     let title = if entry.title.is_empty() {
         filename.clone()
     } else {

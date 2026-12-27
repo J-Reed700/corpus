@@ -191,7 +191,7 @@ fn row_to_manifest_entry(
     let created_raw: String = row.get("created_at");
     let updated_raw: String = row.get("updated_at");
     Ok(ManifestEntry {
-        filename: sanitize_import_filename(&file_name, &sha256)?,
+        filename: ImportFilename::cleaned(&file_name, &format!("{}.bin", sha256.to_hex())),
         sha256,
         title: file_name,
         mime_type: row.get("mime_type"),
@@ -290,80 +290,4 @@ async fn load_vault_summaries_on(
         });
     }
     Ok(map)
-}
-
-fn sanitize_import_filename(raw: &str, sha256: &ContentDigest) -> HubResult<ImportFilename> {
-    let trimmed = raw.trim();
-    if let Ok(valid) = ImportFilename::new(trimmed.to_owned()) {
-        return Ok(valid);
-    }
-    let cleaned: String = trimmed
-        .chars()
-        .map(|ch| {
-            if matches!(ch, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*') || ch.is_control()
-            {
-                '_'
-            } else {
-                ch
-            }
-        })
-        .collect();
-    let cleaned = cleaned
-        .trim_end_matches(|ch: char| ch == '.' || ch.is_whitespace())
-        .trim_start();
-    if let Ok(valid) = ImportFilename::new(cleaned.to_owned()) {
-        return Ok(valid);
-    }
-    ImportFilename::new(format!("{}.bin", sha256.to_hex()))
-        .map_err(|err| HubError::Internal(format!("failed to build fallback filename: {err}")))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sanitize_import_filename;
-    use lattice_hub::domain::ContentDigest;
-
-    #[test]
-    fn sanitize_import_filename_neutralizes_windows_prefixes_ads_and_reserved_names() {
-        let Ok(digest) = ContentDigest::from_hex(&"a".repeat(64)) else {
-            return;
-        };
-        let fallback = format!("{}.bin", digest.to_hex());
-
-        assert_eq!(
-            sanitize_import_filename("C:evil.dll", &digest)
-                .map(|f| f.into_inner())
-                .ok()
-                .as_deref(),
-            Some("C_evil.dll")
-        );
-        assert_eq!(
-            sanitize_import_filename("file:ads", &digest)
-                .map(|f| f.into_inner())
-                .ok()
-                .as_deref(),
-            Some("file_ads")
-        );
-        assert_eq!(
-            sanitize_import_filename("CON.txt", &digest)
-                .map(|f| f.into_inner())
-                .ok()
-                .as_deref(),
-            Some(fallback.as_str())
-        );
-        assert_eq!(
-            sanitize_import_filename("notes.", &digest)
-                .map(|f| f.into_inner())
-                .ok()
-                .as_deref(),
-            Some("notes")
-        );
-        assert_eq!(
-            sanitize_import_filename("...", &digest)
-                .map(|f| f.into_inner())
-                .ok()
-                .as_deref(),
-            Some(fallback.as_str())
-        );
-    }
 }

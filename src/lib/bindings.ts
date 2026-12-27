@@ -12406,7 +12406,11 @@ outcome: string; message: string | null; restartRequired: boolean; reembedRequir
 /**
  * Set when an existing non-empty vault forced the restore beside it.
  */
-vaultRestoredTo: string | null; filesRestored: number }
+vaultRestoredTo: string | null; filesRestored: number;
+/**
+ * Set when the database was restored but the vault folder was not.
+ */
+vaultError: string | null }
 export type RestoreBackupRequestDto = { backupPath: string }
 export type RestoreBackupResultDto = { success: boolean; restoredCount: number; message: string | null }
 export type RestoreLearningCanvasSnapshotRequestDto = { operationId: string; preRestoreSnapshotId: string; programId: string; canvasId: string; snapshotId: string; expectedRevision: number }

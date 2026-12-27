@@ -32,6 +32,7 @@ fn only_the_public_web_is_reachable() {
         "http://0.0.0.0/",
         "http://printer.local/",
         "http://router/",
+        "https://user:pass@93.184.216.34/",
     ] {
         assert!(!allowed(blocked), "{blocked} should be refused");
     }
@@ -267,29 +268,6 @@ fn windows_given_no_arguments_give_the_reader_none() {
     let windows = [tauri::utils::config::WindowConfig::default()];
     assert_eq!(shared_browser_args(&windows), None);
     assert_eq!(shared_browser_args(&[]), None);
-}
-
-#[test]
-fn navigation_allowed_resolved_rejects_credentials_private_ips_and_unresolvable_domains() {
-    assert!(navigation_allowed_resolved(
-        &Url::parse("https://93.184.216.34/").unwrap()
-    ));
-    assert!(navigation_allowed_resolved(
-        &Url::parse("about:blank").unwrap()
-    ));
-    for blocked in [
-        "https://user:pass@93.184.216.34/",
-        "http://127.0.0.1:8080/",
-        "http://169.254.169.254/latest/meta-data/",
-        "http://[::1]/",
-        "http://localhost/",
-        "https://nonexistent.invalid/",
-    ] {
-        assert!(
-            !navigation_allowed_resolved(&Url::parse(blocked).unwrap()),
-            "expected navigation_allowed_resolved to refuse {blocked}"
-        );
-    }
 }
 
 #[test]

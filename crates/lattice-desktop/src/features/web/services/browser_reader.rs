@@ -10,7 +10,7 @@
 //! non-web schemes, private hosts and downloads, is never shown, and is
 //! destroyed when the read ends.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -25,8 +25,8 @@ use tracing::{debug, info, warn};
 use url::{Host, Url};
 
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::http::public_only::{is_blocked_ip, refuse_blocked_addresses};
-use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use lattice_core::shared::http::public_only::is_blocked_ip;
+use std::net::IpAddr;
 
 /// Every webview in one WebView2 data folder must be given the same arguments.
 fn shared_browser_args(windows: &[tauri::utils::config::WindowConfig]) -> Option<&str> {
@@ -337,8 +337,6 @@ impl BrowserReader {
         // tick, so a long page is not read at one part per poll.
         let part_arrived = Arc::new(tokio::sync::Notify::new());
         let arrival = Arc::clone(&part_arrived);
-        let initial_target = target.clone();
-        let initial_consumed = AtomicBool::new(false);
         let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(target))
             .title("Lattice page reader")
             .visible(false)
@@ -365,12 +363,7 @@ impl BrowserReader {
                     }
                     return false;
                 }
-                let allowed =
-                    if *next == initial_target && !initial_consumed.swap(true, Ordering::AcqRel) {
-                        navigation_allowed(next)
-                    } else {
-                        navigation_allowed_resolved(next)
-                    };
+                let allowed = navigation_allowed(next);
                 debug!(url = %next, allowed, "Page reader navigation");
                 allowed
             })
@@ -503,8 +496,11 @@ fn decode_report(url: &Url) -> Option<Report> {
 
 /// Whether the reader window may go to `url`: the public web only.
 ///
-/// Lexical check used both directly and as the fast pre-filter for
-/// [`navigation_allowed_resolved`].
+/// Checked on every navigation, redirects included. A host name is taken at
+/// its word — resolving it here would block the browser's own thread — but the
+/// names that mean "this machine" or "this network" are refused outright. The
+/// first address and the one the page lands on are resolved where that can be
+/// awaited.
 pub(crate) fn navigation_allowed(url: &Url) -> bool {
     match url.scheme() {
         "http" | "https" => {}
@@ -528,31 +524,6 @@ pub(crate) fn navigation_allowed(url: &Url) -> bool {
                     .any(|suffix| domain.ends_with(suffix));
             !local && domain.contains('.')
         }
-        None => false,
-    }
-}
-
-/// Like [`navigation_allowed`], plus DNS resolution against
-/// [`refuse_blocked_addresses`] for `http`/`https` domain redirects so an
-/// untrusted page cannot redirect the hidden webview onto a loopback, LAN, or
-/// cloud-metadata IP via DNS rebinding.
-pub(crate) fn navigation_allowed_resolved(url: &Url) -> bool {
-    if !navigation_allowed(url) {
-        return false;
-    }
-    if !matches!(url.scheme(), "http" | "https") {
-        return true;
-    }
-    match url.host() {
-        Some(Host::Domain(domain)) => {
-            let port = url.port_or_known_default().unwrap_or(443);
-            let Ok(addrs) = (domain, port).to_socket_addrs() else {
-                return false;
-            };
-            let resolved: Vec<SocketAddr> = addrs.collect();
-            refuse_blocked_addresses(domain, &resolved).is_ok()
-        }
-        Some(Host::Ipv4(_) | Host::Ipv6(_)) => true,
         None => false,
     }
 }

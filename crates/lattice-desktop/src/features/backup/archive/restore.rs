@@ -53,6 +53,9 @@ pub enum RestoreOutcome {
         reembed_required: bool,
         vault_restored_to: Option<PathBuf>,
         files_restored: u64,
+        /// Why the database was restored but the vault folder was not, in
+        /// words safe to show.
+        vault_error: Option<String>,
     },
     /// No usable key on this device and no secret supplied. The UI prompts
     /// for a passphrase or the recovery code and calls again.
@@ -61,6 +64,16 @@ pub enum RestoreOutcome {
     /// provider is the difference between "try again later" and "open Finder
     /// and click the little cloud".
     NotHydrated(String),
+}
+
+fn vault_failure_reason(error: &ArchiveError) -> String {
+    let cause = match error {
+        // A filesystem error names no record or path, and says what to fix.
+        ArchiveError::Io(cause) => format!("Writing the folder failed: {cause}."),
+        // Anything else may quote database text, so it stays in the log.
+        _ => "The log has the details.".to_string(),
+    };
+    format!("{cause} The notes are still in the backup file.")
 }
 
 /// Restores from an archive file. One instance per app, built in the backup DI.
@@ -138,9 +151,9 @@ impl ArchiveRestorer {
         let (header, _aad) = read_header_from(source)?;
 
         // 3. A key already on this device beats asking the user for anything.
-        let (master, from_secret) = match self.key_store.load()? {
-            Some(key) if crypto::kcv_matches(&header.envelope, &key)? => (key, false),
-            _ => match secret {
+        let (master, from_secret) = match self.stored_key(&header.envelope) {
+            Some(key) => (key, false),
+            None => match secret {
                 // WrongSecret propagates: "that is not the right passphrase"
                 // is a different message from "needs a secret".
                 Some(secret) => {
@@ -169,8 +182,8 @@ impl ArchiveRestorer {
 
         let outcome = outcome?;
 
-        // 4. The secret worked and this device had nothing: adopt the key so
-        //    scheduled backups can resume without another prompt.
+        // 4. The secret was needed: make sure this device can still back up, so
+        //    scheduled backups resume without another prompt.
         if from_secret {
             if let Err(e) = self.adopt_key(&master, &header.envelope).await {
                 warn!(error = %e, "restore succeeded but the backup key could not be saved on this device");
@@ -178,6 +191,15 @@ impl ArchiveRestorer {
         }
 
         Ok(outcome)
+    }
+
+    /// This device's key for `envelope`, or none when it cannot be read: the
+    /// passphrase and the recovery code are the way back from exactly that.
+    fn stored_key(&self, envelope: &format::KeyEnvelope) -> Option<MasterKey> {
+        self.key_store.key_for(envelope).unwrap_or_else(|error| {
+            warn!(%error, "could not read this device's backup key");
+            None
+        })
     }
 
     async fn restore_from_scratch(
@@ -250,15 +272,20 @@ impl ArchiveRestorer {
         self.mark_owner_restore_pending().await;
         self.mark_reembed_required().await;
 
-        let vault_restored_to = match self.restore_vault(extracted.vault_dir.as_deref()).await {
-            Ok(placed) => placed,
+        // The database is already swapped, so a vault failure is reported with
+        // the result instead of stopping the steps that follow.
+        let (vault_restored_to, vault_error) = match self
+            .restore_vault(extracted.vault_dir.as_deref())
+            .await
+        {
+            Ok(placed) => (placed, None),
             Err(error) => {
                 warn!(
                     %error,
                     "database restore succeeded, but restoring the vault folder failed; \
                      continuing post-restore steps so re-embedding and key adoption still complete"
                 );
-                None
+                (None, Some(vault_failure_reason(&error)))
             }
         };
         self.restore_settings_file(extracted.settings_file.as_deref())
@@ -269,6 +296,7 @@ impl ArchiveRestorer {
             reembed_required: true,
             vault_restored_to,
             files_restored,
+            vault_error,
         })
     }
 
@@ -546,8 +574,9 @@ impl ArchiveRestorer {
         let Some(target) =
             lattice_core::shared::fs::roots::resolve_vault_root(&settings.vault.vault_path)
         else {
-            warn!("no vault path could be resolved; leaving the restored vault unplaced");
-            return Ok(None);
+            return Err(ArchiveError::Other(
+                "no vault folder location could be resolved".to_string(),
+            ));
         };
 
         let source = vault_dir.to_path_buf();
@@ -620,18 +649,36 @@ impl ArchiveRestorer {
         }
     }
 
-    /// After a secret-based restore, keep the key and ensure `archive-config.json`
-    /// carries the matching envelope so scheduled backups and passphrase rotations
-    /// never hit a permanent KCV mismatch.
+    /// After a secret-based restore, leave this device with a key and a config
+    /// envelope that match, without silently changing which recovery words
+    /// open its future backups.
     async fn adopt_key(
         &self,
         master: &MasterKey,
         envelope: &format::KeyEnvelope,
     ) -> Result<(), ArchiveError> {
         let existing_config = ArchiveConfig::load(&self.app_data_dir).await?;
+        if let Some(config) = &existing_config {
+            // The archive had a secret of its own; a device whose backups
+            // already work keeps its key and words.
+            if self.stored_key(&config.envelope).is_some() {
+                info!("kept this device's own backup key");
+                return Ok(());
+            }
+            // Only the key is missing. The envelope here may be newer than the
+            // archive's, and adopting that one would undo a rotation.
+            if crypto::kcv_matches(&config.envelope, master)? {
+                self.key_store.store(master)?;
+                info!("restored this device's backup key from the archive");
+                return Ok(());
+            }
+        }
+
         let next_config = match existing_config.clone() {
             Some(mut config) => {
                 config.envelope = envelope.clone();
+                // These are not the words the user confirmed here.
+                config.recovery_confirmed_at = None;
                 config
             }
             None => ArchiveConfig {

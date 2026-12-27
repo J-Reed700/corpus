@@ -349,13 +349,13 @@ impl HubPullSyncService {
     async fn reconcile_document(
         &self,
         client: &SpokeHttpClient,
-        doc: RemoteManifestDoc,
+        mut doc: RemoteManifestDoc,
     ) -> std::result::Result<bool, PullSyncError> {
         let digest = ContentDigest::from_str(&doc.sha256)
             .map_err(|err| HubError::InvalidQuery(format!("invalid manifest sha256: {err}")))?;
-        let filename = ImportFilename::new(doc.filename.clone())
-            .map_err(|err| HubError::InvalidQuery(format!("invalid manifest filename: {err}")))?;
         let hex = digest.to_hex();
+        // This name reaches the filesystem and `documents.file_name`.
+        doc.filename = ImportFilename::cleaned(&doc.filename, &format!("{hex}.bin")).into_inner();
 
         if let Some((local_id, needs_indexing, primary_local_space)) =
             pull_sync_store::reconcile_existing_document_by_sha(&self.database, &doc).await?
@@ -398,7 +398,7 @@ impl HubPullSyncService {
 
         let imported = self
             .content_storage
-            .import_file_named(&part_path, &hex, filename.as_str())
+            .import_file_named(&part_path, &hex, &doc.filename)
             .await
             .map_err(|err| HubError::Internal(format!("CAS adoption failed during pull: {err}")))?;
 

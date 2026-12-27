@@ -6,6 +6,10 @@
 //! there is a backup feature that silently protects nobody — so there is a
 //! `0600` file fallback at `<app_data_dir>/backup/master.key`.
 //!
+//! An older key can be left behind in either place: a keyring that refused the
+//! newest one, or a file from before the keyring worked. So the envelope being
+//! opened says which key is meant, not where the key was found.
+//!
 //! Losing this key is survivable: every archive header carries the wrapped
 //! key, so the passphrase or the 24-word recovery code can always get it back.
 
@@ -15,8 +19,8 @@ use std::sync::{Mutex, Once};
 use base64::prelude::{Engine as _, BASE64_STANDARD};
 use zeroize::Zeroize;
 
-use super::crypto::MasterKey;
-use super::format::ArchiveError;
+use super::crypto::{self, MasterKey};
+use super::format::{ArchiveError, KeyEnvelope};
 use lattice_core::shared::error::AppError;
 use lattice_core::shared::runtime::lock_unpoisoned;
 
@@ -46,7 +50,7 @@ fn clone_master_key(key: &MasterKey) -> MasterKey {
     MasterKey::from_bytes(*key.as_bytes())
 }
 
-/// Internal abstraction over the OS keyring so split-brain and fallback
+/// Internal abstraction over the OS keyring so fallback
 /// transitions can be exhaustively tested without touching the host keychain.
 trait KeyringBackend: Send + Sync {
     fn get(&self) -> Result<Option<String>, keyring::Error>;
@@ -86,12 +90,10 @@ impl KeyringBackend for OsKeyringBackend {
 /// there is exactly one implementation and the fallback is part of it.
 pub struct MasterKeyStore {
     app_data_dir: PathBuf,
-    /// Tests force the file fallback by clearing this.
-    use_keyring: bool,
+    /// `None` keeps the key in the file alone, as tests do.
     keyring: Option<Box<dyn KeyringBackend>>,
-    /// Per-instance session cache: `None` = uncached, `Some(None)` = confirmed absent,
-    /// `Some(Some(key))` = cached key.
-    cached: Mutex<Option<Option<MasterKey>>>,
+    /// Every key found on this device, or `None` before they have been read.
+    cached: Mutex<Option<Vec<MasterKey>>>,
 }
 
 impl MasterKeyStore {
@@ -112,7 +114,6 @@ impl MasterKeyStore {
         };
         Self {
             app_data_dir,
-            use_keyring,
             keyring,
             cached: Mutex::new(None),
         }
@@ -122,7 +123,6 @@ impl MasterKeyStore {
     fn with_backend(app_data_dir: PathBuf, backend: Box<dyn KeyringBackend>) -> Self {
         Self {
             app_data_dir,
-            use_keyring: true,
             keyring: Some(backend),
             cached: Mutex::new(None),
         }
@@ -135,70 +135,76 @@ impl MasterKeyStore {
             .join(KEY_FILE_NAME)
     }
 
-    /// Keyring first, then the file (cached per `MasterKeyStore` instance).
-    /// `Ok(None)` means this device has no key.
-    pub fn load(&self) -> Result<Option<MasterKey>, ArchiveError> {
-        {
-            let guard = lock_unpoisoned(&self.cached);
-            if let Some(cached) = guard.as_ref() {
-                return Ok(cached.as_ref().map(clone_master_key));
+    /// This device's key for `envelope`, wherever it is kept, or none.
+    ///
+    /// The keys are read once per instance: macOS may ask the user for each
+    /// read of the keychain.
+    pub fn key_for(&self, envelope: &KeyEnvelope) -> Result<Option<MasterKey>, ArchiveError> {
+        let mut cached = lock_unpoisoned(&self.cached);
+        if let Some(keys) = cached.as_ref() {
+            return matching(keys, envelope);
+        }
+
+        let mut keys = Vec::new();
+        let mut all_read = true;
+        let mut file_error = None;
+        match self.load_from_file() {
+            Ok(key) => keys.extend(key),
+            Err(err) => {
+                all_read = false;
+                file_error = Some(err);
+            }
+        }
+        match self.load_from_keyring() {
+            Ok(key) => keys.extend(key),
+            Err(err) => {
+                all_read = false;
+                warn_fallback_once(&err.to_string());
             }
         }
 
-        let loaded = self.load_uncached()?;
-        *lock_unpoisoned(&self.cached) = Some(loaded.as_ref().map(clone_master_key));
-        Ok(loaded)
-    }
-
-    fn load_uncached(&self) -> Result<Option<MasterKey>, ArchiveError> {
-        if self.use_keyring {
-            match self.load_from_keyring() {
-                Ok(Some(key)) => return Ok(Some(key)),
-                Ok(None) => {}
-                Err(e) => warn_fallback_once(&e.to_string()),
-            }
+        let found = matching(&keys, envelope)?;
+        // A keyring that is locked now may hold the key once it is unlocked.
+        if all_read || found.is_some() {
+            *cached = Some(keys);
         }
-        self.load_from_file()
+        match (found, file_error) {
+            (None, Some(err)) => Err(err),
+            (found, _) => Ok(found),
+        }
     }
 
-    /// Write to the keyring, removing any stale fallback file on success, and
-    /// falling back to `master.key` only when doing so cannot leave a stale
-    /// keyring entry behind to silently override it later.
+    /// Write to the keyring, or to `master.key` when the keyring will not take
+    /// the key.
     pub fn store(&self, key: &MasterKey) -> Result<(), ArchiveError> {
         let mut encoded = BASE64_STANDARD.encode(key.as_bytes());
-        let result = if let Some(backend) = self.keyring.as_ref().filter(|_| self.use_keyring) {
-            match backend.set(&encoded) {
-                Ok(()) => {
-                    // The keyring has already committed the new key and takes
-                    // precedence on `load_uncached()`; warn without failing so
-                    // cache and `archive-config.json` never diverge from it.
-                    if let Err(err) = self.remove_fallback_file() {
-                        tracing::warn!(
-                            error = %err,
-                            "stored backup key in OS keyring, but could not remove stale \
-                             master.key fallback file"
-                        );
-                    }
-                    Ok(())
+        let result = match self.keyring.as_ref().map(|backend| backend.set(&encoded)) {
+            Some(Ok(())) => {
+                if let Err(err) = self.remove_fallback_file() {
+                    tracing::warn!(
+                        error = %err,
+                        "stored the backup key in the OS keyring, but an older master.key could \
+                         not be removed"
+                    );
                 }
-                Err(set_err) => {
-                    self.store_fallback_without_split_brain(backend.as_ref(), &encoded, set_err)
-                }
+                Ok(())
             }
-        } else {
-            self.store_in_file(&encoded)
+            Some(Err(err)) => {
+                warn_fallback_once(&err.to_string());
+                self.store_in_file(&encoded)
+            }
+            None => self.store_in_file(&encoded),
         };
         encoded.zeroize();
-        if result.is_ok() {
-            *lock_unpoisoned(&self.cached) = Some(Some(clone_master_key(key)));
-        }
+        // After a failure the next read finds what is actually there.
+        *lock_unpoisoned(&self.cached) = result.is_ok().then(|| vec![clone_master_key(key)]);
         result
     }
 
     /// Remove the key from both homes. Missing entries are not an error.
     pub fn clear(&self) -> Result<(), ArchiveError> {
         let mut keyring_cleared = true;
-        if let Some(backend) = self.keyring.as_ref().filter(|_| self.use_keyring) {
+        if let Some(backend) = self.keyring.as_ref() {
             match backend.delete() {
                 Ok(()) => {}
                 Err(err) if matches!(err, keyring::Error::NoStorageAccess(_)) => {
@@ -212,46 +218,9 @@ impl MasterKeyStore {
         }
         let file_result = self.remove_fallback_file();
         if file_result.is_ok() {
-            *lock_unpoisoned(&self.cached) = if keyring_cleared { Some(None) } else { None };
+            *lock_unpoisoned(&self.cached) = keyring_cleared.then(Vec::new);
         }
         file_result
-    }
-
-    fn store_fallback_without_split_brain(
-        &self,
-        backend: &dyn KeyringBackend,
-        encoded: &str,
-        set_err: keyring::Error,
-    ) -> Result<(), ArchiveError> {
-        // Attempt to remove any existing keyring entry before writing `master.key`
-        // because `load_uncached()` prefers the OS keyring over the file fallback.
-        match backend.delete() {
-            Ok(()) => {
-                warn_fallback_once(&set_err.to_string());
-                self.store_in_file(encoded)
-            }
-            Err(del_err) => {
-                // Only fall back to `master.key` when the host has no keyring
-                // storage daemon (`NoStorageAccess`) or the keyring is
-                // confirmed empty (`Ok(None)`). Never fall back when a key is
-                // present (`Ok(Some(_))`) or keyring state is unknown (e.g.
-                // locked keychain `PlatformFailure`), even if a stale
-                // `master.key` already exists on disk — unlocking the keychain
-                // later would otherwise silently shadow `master.key`.
-                let headless_no_keyring = matches!(set_err, keyring::Error::NoStorageAccess(_))
-                    && matches!(del_err, keyring::Error::NoStorageAccess(_));
-                if headless_no_keyring || matches!(backend.get(), Ok(None)) {
-                    warn_fallback_once(&set_err.to_string());
-                    self.store_in_file(encoded)
-                } else {
-                    Err(ArchiveError::Other(format!(
-                        "could not store backup key in OS keyring ({set_err}) and could not \
-                         confirm keyring is empty ({del_err}); refusing fallback write to prevent \
-                         key split-brain"
-                    )))
-                }
-            }
-        }
     }
 
     fn remove_fallback_file(&self) -> Result<(), ArchiveError> {
@@ -262,7 +231,6 @@ impl MasterKeyStore {
         }
     }
 
-    /// Any error here sends `load` to the file fallback; it is only logged.
     fn load_from_keyring(&self) -> Result<Option<MasterKey>, AppError> {
         let Some(backend) = self.keyring.as_ref() else {
             return Ok(None);
@@ -338,6 +306,15 @@ fn write_secret_file_atomic(path: &Path, bytes: &[u8]) -> Result<(), ArchiveErro
     Ok(())
 }
 
+fn matching(keys: &[MasterKey], envelope: &KeyEnvelope) -> Result<Option<MasterKey>, ArchiveError> {
+    for key in keys {
+        if crypto::kcv_matches(envelope, key)? {
+            return Ok(Some(clone_master_key(key)));
+        }
+    }
+    Ok(None)
+}
+
 fn keyring_error(err: keyring::Error) -> AppError {
     AppError::KeyringError(err.to_string())
 }
@@ -372,19 +349,46 @@ mod tests {
         )
     }
 
+    fn envelope_of(key: &MasterKey) -> KeyEnvelope {
+        crypto::build_envelope(
+            key,
+            None,
+            &crypto::RecoveryCode::generate().unwrap(),
+            crypto::Argon2Params::for_tests(),
+        )
+        .unwrap()
+    }
+
+    /// Whether a freshly started app would find `key` here.
+    fn holds(store: &MasterKeyStore, key: &MasterKey) -> bool {
+        *lock_unpoisoned(&store.cached) = None;
+        finds(store, key)
+    }
+
+    fn finds(store: &MasterKeyStore, key: &MasterKey) -> bool {
+        store
+            .key_for(&envelope_of(key))
+            .unwrap()
+            .is_some_and(|found| found.as_bytes() == key.as_bytes())
+    }
+
+    fn write_fallback(store: &MasterKeyStore, text: &str) {
+        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
+        std::fs::write(store.fallback_path(), text).unwrap();
+    }
+
     #[test]
     fn file_fallback_round_trips_the_key() {
         let dir = tempfile::tempdir().unwrap();
         let store = file_only_store(dir.path());
-
-        assert!(store.load().unwrap().is_none());
-
         let key = MasterKey::from_bytes([7u8; 32]);
+        assert!(!finds(&store, &key));
+
         store.store(&key).unwrap();
 
         assert!(store.fallback_path().exists());
-        let loaded = store.load().unwrap().expect("key should be present");
-        assert_eq!(loaded.as_bytes(), key.as_bytes());
+        assert!(holds(&store, &key));
+        assert!(!finds(&store, &MasterKey::from_bytes([8u8; 32])));
     }
 
     #[test]
@@ -408,11 +412,12 @@ mod tests {
     fn clear_removes_the_file_and_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let store = file_only_store(dir.path());
-        store.store(&MasterKey::from_bytes([2u8; 32])).unwrap();
+        let key = MasterKey::from_bytes([2u8; 32]);
+        store.store(&key).unwrap();
 
         store.clear().unwrap();
         assert!(!store.fallback_path().exists());
-        assert!(store.load().unwrap().is_none());
+        assert!(!finds(&store, &key));
         store.clear().unwrap();
     }
 
@@ -420,10 +425,10 @@ mod tests {
     fn a_truncated_key_file_is_reported_not_silently_accepted() {
         let dir = tempfile::tempdir().unwrap();
         let store = file_only_store(dir.path());
-        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
-        std::fs::write(store.fallback_path(), BASE64_STANDARD.encode([9u8; 16])).unwrap();
+        write_fallback(&store, &BASE64_STANDARD.encode([9u8; 16]));
 
-        let err = store.load().unwrap_err().to_string();
+        let envelope = envelope_of(&MasterKey::from_bytes([9u8; 32]));
+        let err = store.key_for(&envelope).err().unwrap().to_string();
         assert!(err.contains("expected 32"), "unexpected error: {err}");
     }
 
@@ -431,46 +436,42 @@ mod tests {
     fn a_non_base64_key_file_is_reported() {
         let dir = tempfile::tempdir().unwrap();
         let store = file_only_store(dir.path());
-        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
-        std::fs::write(store.fallback_path(), "not base64 at all!!!").unwrap();
+        write_fallback(&store, "not base64 at all!!!");
 
-        assert!(store.load().is_err());
+        let envelope = envelope_of(&MasterKey::from_bytes([1u8; 32]));
+        assert!(store.key_for(&envelope).is_err());
     }
 
     #[test]
     fn new_isolates_from_os_keyring_in_tests() {
         let dir = tempfile::tempdir().unwrap();
         let store = MasterKeyStore::new(dir.path().to_path_buf());
-        assert!(!store.use_keyring);
+        assert!(store.keyring.is_none());
 
         let key = MasterKey::from_bytes([5u8; 32]);
         store.store(&key).unwrap();
         assert!(store.fallback_path().exists());
-        assert_eq!(store.load().unwrap().unwrap().as_bytes(), key.as_bytes());
+        assert!(holds(&store, &key));
     }
 
     #[test]
-    fn load_caches_result_and_store_clear_update_cache() {
+    fn the_keys_are_read_once_until_store_or_clear_changes_them() {
         let dir = tempfile::tempdir().unwrap();
         let store = file_only_store(dir.path());
+        let unseen = MasterKey::from_bytes([3u8; 32]);
+        assert!(!finds(&store, &unseen));
 
-        // Cache miss -> caches None.
-        assert!(store.load().unwrap().is_none());
+        // Written behind the store's back, so not looked for again.
+        write_fallback(&store, &BASE64_STANDARD.encode(unseen.as_bytes()));
+        assert!(!finds(&store, &unseen));
 
-        // Write behind the cache's back; cached None is still returned without re-reading disk.
-        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
-        std::fs::write(store.fallback_path(), BASE64_STANDARD.encode([3u8; 32])).unwrap();
-        assert!(store.load().unwrap().is_none());
-
-        // store() updates the cache immediately.
         let key = MasterKey::from_bytes([4u8; 32]);
         store.store(&key).unwrap();
         std::fs::remove_file(store.fallback_path()).unwrap();
-        assert_eq!(store.load().unwrap().unwrap().as_bytes(), key.as_bytes());
+        assert!(finds(&store, &key));
 
-        // clear() updates the cache to None immediately.
         store.clear().unwrap();
-        assert!(store.load().unwrap().is_none());
+        assert!(!finds(&store, &key));
     }
 
     #[derive(Clone, Copy)]
@@ -553,180 +554,108 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (backend, _state) = MockKeyring::new(None);
         let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        write_fallback(&store, &BASE64_STANDARD.encode([1u8; 32]));
 
-        // Pre-seed a stale `master.key` on disk.
-        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
-        std::fs::write(store.fallback_path(), BASE64_STANDARD.encode([1u8; 32])).unwrap();
-        assert!(store.fallback_path().exists());
+        let key = MasterKey::from_bytes([2u8; 32]);
+        store.store(&key).unwrap();
 
-        let k2 = MasterKey::from_bytes([2u8; 32]);
-        store.store(&k2).unwrap();
-
-        assert!(
-            !store.fallback_path().exists(),
-            "stale master.key must be removed after keyring write succeeds"
-        );
-        assert_eq!(store.load().unwrap().unwrap().as_bytes(), k2.as_bytes());
-    }
-
-    #[test]
-    fn keyring_transient_failure_refuses_split_brain_fallback() {
-        let dir = tempfile::tempdir().unwrap();
-        let k1 = MasterKey::from_bytes([1u8; 32]);
-        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(k1.as_bytes())));
-        {
-            let mut guard = lock_unpoisoned(&state);
-            guard.fail_get = FailMode::Platform;
-            guard.fail_set = FailMode::Platform;
-            guard.fail_delete = FailMode::Platform;
-        }
-        let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
-
-        let k2 = MasterKey::from_bytes([2u8; 32]);
-        assert!(
-            store.store(&k2).is_err(),
-            "transient keyring lock must not silently write a diverging fallback master.key"
-        );
         assert!(!store.fallback_path().exists());
-
-        // Once the keyring unlocks, the original key K1 is intact.
-        {
-            let mut guard = lock_unpoisoned(&state);
-            guard.fail_get = FailMode::None;
-        }
-        assert_eq!(store.load().unwrap().unwrap().as_bytes(), k1.as_bytes());
+        assert!(holds(&store, &key));
     }
 
     #[test]
-    fn keyring_set_failure_falls_back_when_delete_clears_stale_entry() {
+    fn a_keyring_that_answers_nothing_still_stores_loads_and_clears() {
+        // Linux without a Secret Service answers with either error.
+        for mode in [FailMode::Platform, FailMode::NoStorageAccess] {
+            let dir = tempfile::tempdir().unwrap();
+            let (backend, state) = MockKeyring::new(None);
+            {
+                let mut guard = lock_unpoisoned(&state);
+                guard.fail_get = mode;
+                guard.fail_set = mode;
+                guard.fail_delete = mode;
+            }
+            let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+
+            for byte in [11u8, 22] {
+                let key = MasterKey::from_bytes([byte; 32]);
+                store.store(&key).unwrap();
+                assert!(holds(&store, &key));
+            }
+
+            store.clear().unwrap();
+            assert!(!holds(&store, &MasterKey::from_bytes([22u8; 32])));
+        }
+    }
+
+    #[test]
+    fn the_envelope_picks_between_the_file_and_the_keyring() {
         let dir = tempfile::tempdir().unwrap();
-        let k1 = MasterKey::from_bytes([1u8; 32]);
-        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(k1.as_bytes())));
+        let in_keyring = MasterKey::from_bytes([1u8; 32]);
+        let in_file = MasterKey::from_bytes([2u8; 32]);
+        let (backend, _state) =
+            MockKeyring::new(Some(BASE64_STANDARD.encode(in_keyring.as_bytes())));
+        let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        write_fallback(&store, &BASE64_STANDARD.encode(in_file.as_bytes()));
+
+        assert!(holds(&store, &in_keyring));
+        assert!(finds(&store, &in_file));
+        assert!(!finds(&store, &MasterKey::from_bytes([3u8; 32])));
+    }
+
+    #[test]
+    fn a_key_the_keyring_refused_is_found_beside_the_older_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = MasterKey::from_bytes([1u8; 32]);
+        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(old.as_bytes())));
         lock_unpoisoned(&state).fail_set = FailMode::Platform;
         let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
 
-        let k2 = MasterKey::from_bytes([2u8; 32]);
-        store.store(&k2).unwrap();
+        let new = MasterKey::from_bytes([2u8; 32]);
+        store.store(&new).unwrap();
 
-        assert!(lock_unpoisoned(&state).value.is_none());
-        assert!(store.fallback_path().exists());
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k2.as_bytes()
-        );
+        assert!(holds(&store, &new));
     }
 
     #[test]
-    fn headless_no_storage_access_falls_back_cleanly_to_file() {
+    fn a_corrupt_file_only_matters_when_the_keyring_lacks_the_key() {
         let dir = tempfile::tempdir().unwrap();
-        let (backend, state) = MockKeyring::new(None);
-        {
-            let mut guard = lock_unpoisoned(&state);
-            guard.fail_get = FailMode::NoStorageAccess;
-            guard.fail_set = FailMode::NoStorageAccess;
-            guard.fail_delete = FailMode::NoStorageAccess;
-        }
+        let in_keyring = MasterKey::from_bytes([1u8; 32]);
+        let (backend, _state) =
+            MockKeyring::new(Some(BASE64_STANDARD.encode(in_keyring.as_bytes())));
         let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        write_fallback(&store, "not base64 at all!!!");
 
-        let k1 = MasterKey::from_bytes([11u8; 32]);
-        store.store(&k1).unwrap();
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k1.as_bytes()
-        );
-
-        let k2 = MasterKey::from_bytes([22u8; 32]);
-        store.store(&k2).unwrap();
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k2.as_bytes()
-        );
+        let other = envelope_of(&MasterKey::from_bytes([2u8; 32]));
+        assert!(store.key_for(&other).is_err());
+        assert!(finds(&store, &in_keyring));
     }
 
     #[test]
-    fn keyring_store_succeeds_and_updates_cache_when_fallback_removal_fails() {
+    fn a_locked_keyring_is_asked_again() {
         let dir = tempfile::tempdir().unwrap();
-        let k1 = MasterKey::from_bytes([1u8; 32]);
-        let (backend, _state) = MockKeyring::new(Some(BASE64_STANDARD.encode(k1.as_bytes())));
+        let key = MasterKey::from_bytes([1u8; 32]);
+        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(key.as_bytes())));
+        lock_unpoisoned(&state).fail_get = FailMode::NoStorageAccess;
         let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        assert!(!finds(&store, &key));
 
-        // Prime cache with K1, then place a non-empty directory at `master.key`
-        // so `remove_file` fails cross-platform even after `backend.set` succeeds.
-        assert_eq!(store.load().unwrap().unwrap().as_bytes(), k1.as_bytes());
-        let blocking_dir = store.fallback_path();
-        std::fs::create_dir_all(&blocking_dir).unwrap();
-        std::fs::write(blocking_dir.join("blocker"), b"x").unwrap();
-
-        let k2 = MasterKey::from_bytes([2u8; 32]);
-        store
-            .store(&k2)
-            .expect("committed keyring write must not fail when stale fallback unlink fails");
-        assert_eq!(
-            store.load().unwrap().unwrap().as_bytes(),
-            k2.as_bytes(),
-            "cached key must reflect committed keyring key K2"
-        );
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k2.as_bytes()
-        );
-    }
-
-    #[test]
-    fn keyring_transient_failure_refuses_split_brain_even_with_stale_fallback_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let k1 = MasterKey::from_bytes([1u8; 32]);
-        let stale_encoded = BASE64_STANDARD.encode([9u8; 32]);
-        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(k1.as_bytes())));
-        {
-            let mut guard = lock_unpoisoned(&state);
-            guard.fail_get = FailMode::Platform;
-            guard.fail_set = FailMode::Platform;
-            guard.fail_delete = FailMode::Platform;
-        }
-        let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
-
-        // Pre-seed a stale `master.key` on disk; unknown keyring state must
-        // still refuse fallback rather than silently diverging from locked K1.
-        std::fs::create_dir_all(store.fallback_path().parent().unwrap()).unwrap();
-        std::fs::write(store.fallback_path(), &stale_encoded).unwrap();
-
-        let k2 = MasterKey::from_bytes([2u8; 32]);
-        assert!(
-            store.store(&k2).is_err(),
-            "unknown keyring state must refuse fallback even when stale master.key exists"
-        );
-        assert_eq!(
-            std::fs::read_to_string(store.fallback_path()).unwrap(),
-            stale_encoded,
-            "refused fallback must not overwrite existing master.key"
-        );
-
-        // Once the keyring unlocks, K1 remains authoritative.
         lock_unpoisoned(&state).fail_get = FailMode::None;
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k1.as_bytes()
-        );
+
+        assert!(finds(&store, &key));
     }
 
     #[test]
-    fn keyring_set_and_delete_failure_falls_back_when_keyring_confirmed_empty() {
+    fn an_older_file_that_cannot_be_removed_does_not_hide_the_new_key() {
         let dir = tempfile::tempdir().unwrap();
-        let (backend, state) = MockKeyring::new(None);
-        {
-            let mut guard = lock_unpoisoned(&state);
-            guard.fail_set = FailMode::Platform;
-            guard.fail_delete = FailMode::Platform;
-            guard.fail_get = FailMode::None;
-        }
+        let (backend, _state) = MockKeyring::new(None);
         let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        // A folder that is not empty: `remove_file` fails on every platform.
+        std::fs::create_dir_all(store.fallback_path().join("blocker")).unwrap();
 
-        let k2 = MasterKey::from_bytes([42u8; 32]);
-        store.store(&k2).unwrap();
-        assert_eq!(
-            store.load_uncached().unwrap().unwrap().as_bytes(),
-            k2.as_bytes()
-        );
+        let key = MasterKey::from_bytes([2u8; 32]);
+        store.store(&key).unwrap();
+
+        assert!(holds(&store, &key));
     }
 }
