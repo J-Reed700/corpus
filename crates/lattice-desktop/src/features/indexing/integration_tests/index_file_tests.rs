@@ -531,6 +531,53 @@ async fn prepare_for_indexing_records_library_blob_hash_when_source_mutates_duri
     assert_eq!(prepared.document.checksum().as_str(), &"b".repeat(64));
 }
 
+// Unix only: Windows cannot create the source name.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_name_the_library_rewrites_is_still_the_documents_name() {
+    use crate::infrastructure::storage::ContentAddressedStorage;
+    use std::fs;
+    use tempfile::TempDir;
+
+    let temp_dir = TempDir::new().unwrap();
+    let file_path = temp_dir.path().join("Rust: The Book.txt");
+    fs::write(&file_path, "Ownership and borrowing").unwrap();
+
+    let use_case = IndexFileUseCase::new(
+        Arc::new(ContentAddressedStorage::with_root(
+            temp_dir.path().join("lib"),
+        )),
+        Arc::new(MockFileStorage),
+        Arc::new(MockContentExtractor),
+        Arc::new(MockEmbedder),
+        Arc::new(MockDocumentRepo),
+        Arc::new(MockEmbeddingRepo),
+        Database::new(test_pool().await),
+    );
+
+    let outcome = use_case
+        .prepare_for_indexing(IndexFileRequestDto {
+            path: file_path.to_str().unwrap().to_string(),
+            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                size: 512,
+            },
+            tags: None,
+            metadata: None,
+            space_id: None,
+        })
+        .await
+        .unwrap();
+
+    let PrepareForIndexingOutcome::Prepared(prepared) = outcome else {
+        panic!("expected Prepared outcome");
+    };
+    assert_eq!(prepared.document.file_name(), "Rust: The Book.txt");
+    assert_eq!(
+        prepared.document.file_path().file_name().unwrap(),
+        "Rust_ The Book.txt"
+    );
+}
+
 /// Files a document under one source group, then imports the same file under
 /// another after an editor saved it between the import's two hashes. Returns
 /// what is wrong with the library once that import has committed and a

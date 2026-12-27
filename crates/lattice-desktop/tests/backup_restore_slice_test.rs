@@ -650,11 +650,10 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         "both imported library blobs should be restored"
     );
     assert!(target_app_data.join(REEMBED_MARKER).exists());
-    assert!(target_key_store.load()?.is_some());
-    assert!(
-        ArchiveConfig::load(&target_app_data).await?.is_some(),
-        "adopted archive config should be saved on restored machine"
-    );
+    let adopted = ArchiveConfig::load(&target_app_data)
+        .await?
+        .ok_or("adopted archive config should be saved on restored machine")?;
+    assert!(target_key_store.key_for(&adopted.envelope)?.is_some());
 
     // Verify restored content-addressed blobs match source bytes verbatim.
     let restored_blob1 = target_files_root

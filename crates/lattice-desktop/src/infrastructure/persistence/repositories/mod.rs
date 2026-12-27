@@ -9,6 +9,7 @@ use lattice_core::shared::persistence::timestamps::parse_db_timestamp;
 
 pub mod document_scope;
 pub mod file_library;
+pub use lattice_store::memory_page;
 pub use lattice_store::mentions;
 pub use lattice_store::workspace_notes;
 
@@ -24,7 +25,6 @@ pub(crate) mod models_table_type;
 // Shared repository support.
 #[cfg(any(test, feature = "test-support"))]
 pub mod mocks;
-pub mod traits;
 pub use lattice_store::watched_files;
 
 // Desktop-coupled integration tests for repositories now housed in `lattice-store`.
