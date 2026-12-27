@@ -159,6 +159,8 @@ pub struct RestoreArchiveResultDto {
     /// Set when an existing non-empty vault forced the restore beside it.
     pub vault_restored_to: Option<String>,
     pub files_restored: u64,
+    /// Set when the database was restored but the vault folder was not.
+    pub vault_error: Option<String>,
 }
 
 /// The documented `outcome` literals.

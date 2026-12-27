@@ -54,10 +54,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   </QueryClientProvider>
 );
 
-/** A conversation as the store makes it: opened in /chat, bound to nothing. */
+/** A conversation as the store makes it: opened in /chat unless told not to, bound to nothing. */
 function creates(id: string) {
-  mocks.store.createConversation.mockImplementation(async (title: string) => {
-    conversationUiStore.setState({ activeConversationId: id });
+  mocks.store.createConversation.mockImplementation(async (title: string, _space: string, options?: { activate?: boolean }) => {
+    if (options?.activate !== false) conversationUiStore.setState({ activeConversationId: id });
     client.setQueryData(conversationKeys.detail(id), { id, title, updatedAt: '2026-12-11T09:05:00Z', explorerRoot: null, reviewId: null });
     return id;
   });
@@ -243,9 +243,9 @@ describe('the thread the next message goes to', () => {
   it('shares one new thread between the chat opening and a send asking for it', async () => {
     serveThreads('fresh');
     const gate = deferred<void>();
-    mocks.store.createConversation.mockImplementation(async (title: string) => {
+    mocks.store.createConversation.mockImplementation(async (title: string, _space: string, options?: { activate?: boolean }) => {
       await gate.promise;
-      conversationUiStore.setState({ activeConversationId: 'fresh' });
+      if (options?.activate !== false) conversationUiStore.setState({ activeConversationId: 'fresh' });
       client.setQueryData(conversationKeys.detail('fresh'), { id: 'fresh', title, updatedAt: '2026-12-11T09:05:00Z', explorerRoot: null, reviewId: null });
       return 'fresh';
     });

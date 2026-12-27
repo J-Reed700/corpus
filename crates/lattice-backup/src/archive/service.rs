@@ -405,12 +405,9 @@ impl ArchiveService {
     }
 
     async fn require_master(&self, config: &ArchiveConfig) -> Result<MasterKey> {
-        match self.key_store.load()? {
-            Some(key) if crypto::kcv_matches(&config.envelope, &key)? => Ok(key),
-            _ => Err(AppError::InvalidState(
-                writer::MISSING_KEY_MESSAGE.to_string(),
-            )),
-        }
+        self.key_store
+            .key_for(&config.envelope)?
+            .ok_or_else(|| AppError::InvalidState(writer::MISSING_KEY_MESSAGE.to_string()))
     }
 }
 

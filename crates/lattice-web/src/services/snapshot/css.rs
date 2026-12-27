@@ -116,10 +116,21 @@ pub(super) fn wrap_media(css: String, condition: &str) -> Option<String> {
     {
         return Some(css);
     }
-    if condition.contains(['{', '}', ';', '<', '>', '\\', '"', '\'']) {
+    if condition.contains(['{', '}', ';', '<', '>', '\\', '"', '\'']) || has_external_url(condition)
+    {
         return None;
     }
     Some(format!("@media {condition} {{\n{css}\n}}"))
+}
+
+/// CSS Syntax Level 3 (§3.3 / §4.3.5) treats LF, CR and FF as newlines that
+/// terminate an unescaped string token.
+fn is_css_newline(ch: char) -> bool {
+    matches!(ch, '\n' | '\r' | '\x0c')
+}
+
+fn is_css_newline_byte(b: u8) -> bool {
+    matches!(b, b'\n' | b'\r' | 0x0c)
 }
 
 /// Remove `/* … */` outside strings. Comments can hide `url(` from a naive
@@ -134,8 +145,13 @@ pub(super) fn strip_comments(css: &str) -> String {
             if ch == '\\' {
                 if let Some((_, next)) = chars.next() {
                     out.push(next);
+                    if next == '\r' && chars.peek().is_some_and(|&(_, c)| c == '\n') {
+                        if let Some((_, lf)) = chars.next() {
+                            out.push(lf);
+                        }
+                    }
                 }
-            } else if ch == q || ch == '\n' {
+            } else if ch == q || is_css_newline(ch) {
                 quote = None;
             }
             continue;
@@ -212,10 +228,14 @@ fn segments(css: &str) -> Vec<Segment<'_>> {
         let Some(&b) = bytes.get(i) else { break };
         if let Some(q) = quote {
             if b == b'\\' {
-                i += 2;
+                if bytes.get(i + 1) == Some(&b'\r') && bytes.get(i + 2) == Some(&b'\n') {
+                    i += 3;
+                } else {
+                    i += 2;
+                }
                 continue;
             }
-            if b == q || b == b'\n' {
+            if b == q || is_css_newline_byte(b) {
                 quote = None;
             }
             i += 1;
@@ -223,7 +243,11 @@ fn segments(css: &str) -> Vec<Segment<'_>> {
         }
         match b {
             b'\\' => {
-                i += 2;
+                if bytes.get(i + 1) == Some(&b'\r') && bytes.get(i + 2) == Some(&b'\n') {
+                    i += 3;
+                } else {
+                    i += 2;
+                }
                 continue;
             }
             b'"' | b'\'' => quote = Some(b),
@@ -299,7 +323,14 @@ fn rewrite_segment(
 ) -> (String, bool) {
     let keep = |text: &str| (text.to_string(), true);
     match classify(segment) {
-        SegmentKind::Prelude | SegmentKind::Blank | SegmentKind::Namespace => keep(segment.text),
+        SegmentKind::Prelude => {
+            if prelude_is_refused(segment.text) {
+                (String::new(), false)
+            } else {
+                keep(segment.text)
+            }
+        }
+        SegmentKind::Blank | SegmentKind::Namespace => keep(segment.text),
         SegmentKind::Charset => (String::new(), false),
         SegmentKind::Import => match rewrite_import(segment.text, base, inliner, depth) {
             Some(text) => (text, false),
@@ -417,16 +448,91 @@ fn declaration_is_refused(declaration: &str) -> bool {
         || has_escape_outside_strings(declaration)
 }
 
+/// Preludes dropped to prevent external fetches or obfuscated tokens inside
+/// `@supports(...)` or unbalanced-parenthesis segments. Escapes are resolved
+/// first, so an escaped class name (`.md\:flex`) stays and a spelled-out
+/// `u\72l(` does not.
+fn prelude_is_refused(prelude: &str) -> bool {
+    let decoded = decode_escapes(prelude);
+    let lower = decoded.to_ascii_lowercase();
+    let compact: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
+    has_external_url(&decoded)
+        || ["expression(", "-moz-binding", "image-set("]
+            .iter()
+            .any(|needle| compact.contains(needle))
+        || names_property(&lower, "behavior")
+}
+
+/// `text` with its CSS escapes resolved as far as a check on names needs
+/// (CSS Syntax 3, §4.3.7): an escaped letter, digit, `-` or `_` is that
+/// character. Anything else escaped is part of a name and never punctuation,
+/// so it reads as `_`.
+fn decode_escapes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            out.push(ch);
+            continue;
+        }
+        let escaped = match chars.peek().copied() {
+            // Not an escape: the newline stays and still separates tokens.
+            Some(next) if is_css_newline(next) => None,
+            Some(next) if next.is_ascii_hexdigit() => {
+                let mut code = 0u32;
+                for _ in 0..6 {
+                    let Some(digit) = chars.peek().and_then(|c| c.to_digit(16)) else {
+                        break;
+                    };
+                    code = code * 16 + digit;
+                    chars.next();
+                }
+                // One whitespace after the digits belongs to the escape.
+                if chars.next_if_eq(&'\r').is_some() {
+                    chars.next_if_eq(&'\n');
+                } else {
+                    chars.next_if(|&c| matches!(c, ' ' | '\t' | '\n' | '\x0c'));
+                }
+                char::from_u32(code)
+            }
+            _ => chars.next(),
+        };
+        out.push(
+            escaped
+                .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+                .unwrap_or('_'),
+        );
+    }
+    out
+}
+
+/// Whether `text` declares `property` itself, so that `scroll-behavior:` is
+/// not `behavior:`.
+fn names_property(text: &str, property: &str) -> bool {
+    text.match_indices(property).any(|(at, _)| {
+        let starts = text
+            .get(..at)
+            .and_then(|before| before.chars().next_back())
+            .is_none_or(|c| c.is_whitespace() || matches!(c, ';' | '{' | '('));
+        starts
+            && text
+                .get(at + property.len()..)
+                .is_some_and(|after| after.trim_start().starts_with(':'))
+    })
+}
+
 /// Whether a `\` appears outside a quoted string.
 fn has_escape_outside_strings(text: &str) -> bool {
     let mut quote: Option<char> = None;
-    let mut chars = text.chars();
+    let mut chars = text.chars().peekable();
     while let Some(ch) = chars.next() {
         match (quote, ch) {
             (Some(_), '\\') => {
-                chars.next();
+                if chars.next() == Some('\r') && chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
             }
-            (Some(q), c) if c == q => quote = None,
+            (Some(q), c) if c == q || is_css_newline(c) => quote = None,
             (None, '"' | '\'') => quote = Some(ch),
             (None, '\\') => return true,
             _ => {}
@@ -498,16 +604,20 @@ fn read_url_body(text: &str, pos: usize) -> (String, usize) {
 /// index just past the closing quote.
 fn read_string(text: &str, pos: usize, quote: char) -> (String, usize) {
     let mut value = String::new();
-    let mut chars = text.get(pos..).unwrap_or("").char_indices();
+    let mut chars = text.get(pos..).unwrap_or("").char_indices().peekable();
     while let Some((i, ch)) = chars.next() {
         match ch {
             '\\' => {
                 if let Some((_, next)) = chars.next() {
-                    value.push(next);
+                    if next == '\r' && chars.peek().is_some_and(|&(_, c)| c == '\n') {
+                        chars.next();
+                    } else if !is_css_newline(next) {
+                        value.push(next);
+                    }
                 }
             }
             c if c == quote => return (value, pos + i + 1),
-            '\n' => return (value, pos + i),
+            c if is_css_newline(c) => return (value, pos + i),
             c => value.push(c),
         }
     }
@@ -537,13 +647,17 @@ fn split_top_level_commas(value: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let (mut start, mut parens) = (0usize, 0usize);
     let mut quote: Option<char> = None;
-    let mut chars = value.char_indices();
+    let mut chars = value.char_indices().peekable();
     while let Some((i, ch)) = chars.next() {
         match (quote, ch) {
             (Some(_), '\\') => {
-                chars.next();
+                if chars.next().is_some_and(|(_, c)| c == '\r')
+                    && chars.peek().is_some_and(|&(_, c)| c == '\n')
+                {
+                    chars.next();
+                }
             }
-            (Some(q), c) if c == q => quote = None,
+            (Some(q), c) if c == q || is_css_newline(c) => quote = None,
             (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(ch),
             (None, '(') => parens += 1,

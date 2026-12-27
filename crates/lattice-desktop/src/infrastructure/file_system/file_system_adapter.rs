@@ -125,30 +125,66 @@ impl FileSystemAdapter {
         Ok(())
     }
 
+    /// Strips the Windows verbatim prefix (`\\?\`) from standard drive paths
+    /// (`\\?\C:\...` -> `C:\...`) and UNC verbatim paths (`\\?\UNC\server\share`
+    /// -> `\\server\share`) for shell tools such as `explorer.exe` that reject
+    /// verbatim paths.
+    #[cfg(any(target_os = "windows", test))]
+    fn strip_windows_verbatim_prefix(raw: &str) -> String {
+        if let Some(unc_rest) = raw
+            .strip_prefix(r"\\?\UNC\")
+            .or_else(|| raw.strip_prefix(r"\\?\unc\"))
+        {
+            return format!(r"\\{unc_rest}");
+        }
+        if let Some(rest) = raw.strip_prefix(r"\\?\") {
+            let mut chars = rest.chars();
+            if let (Some(drive), Some(':')) = (chars.next(), chars.next()) {
+                if drive.is_ascii_alphabetic() {
+                    return rest.to_owned();
+                }
+            }
+        }
+        raw.to_owned()
+    }
+
+    /// Formats the `/select,"<path>"` text that goes on `explorer.exe`'s
+    /// command line as is. Explorer parses that line itself and misreads an
+    /// argument quoted as a whole, so only the path is quoted. A Windows path
+    /// cannot contain `"`; one that does would end the quoting and is refused.
+    #[cfg(any(target_os = "windows", test))]
+    fn windows_explorer_select_arg(path: &Path) -> Result<String> {
+        let clean = Self::strip_windows_verbatim_prefix(&path.to_string_lossy());
+        if clean.contains('"') {
+            return Err(AppError::InvalidInput(
+                "Path contains a double quote".to_string(),
+            ));
+        }
+        Ok(format!("/select,\"{clean}\""))
+    }
+
     /// Reveal a file in file explorer using platform-specific commands.
     ///
     /// # Platform Implementation
     ///
-    /// - **Windows**: `explorer.exe /select,"<path>"`
+    /// - **Windows**: `explorer.exe /select,"<path>"` (verbatim `\\?\` stripped)
     /// - **macOS**: `open -R "<path>"`
     /// - **Linux**: Opens containing directory (file selection not standardized)
     ///
     /// # Security
     ///
-    /// Uses std::process::Command with proper argument passing to prevent
-    /// command injection. Paths are passed as separate arguments, NOT
-    /// concatenated into shell strings.
+    /// Uses std::process::Command with no shell. Paths are passed as separate
+    /// arguments, except on Windows, where Explorer needs the quoted form
+    /// from `windows_explorer_select_arg`.
     // detached-process: Explorer keeps running after Lattice quits
     #[cfg(all(target_os = "windows", not(test)))]
     async fn reveal_with_system(path: &Path) -> Result<()> {
+        use std::os::windows::process::CommandExt;
         use std::process::Command;
 
-        let path_buf = path.to_path_buf();
+        let select_arg = Self::windows_explorer_select_arg(path)?;
         tokio::task::spawn_blocking(move || {
-            Command::new("explorer.exe")
-                .arg("/select,")
-                .arg(path_buf.as_os_str())
-                .spawn()
+            Command::new("explorer.exe").raw_arg(select_arg).spawn()
         })
         .await
         .map_err(|e| {
@@ -543,5 +579,24 @@ mod tests {
 
         let result = adapter.show_in_folder(&file_path).await;
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn windows_explorer_select_strips_verbatim_prefix_and_quotes_only_the_path() {
+        let arg = |path: &str| FileSystemAdapter::windows_explorer_select_arg(Path::new(path));
+
+        assert_eq!(
+            arg(r"\\?\C:\Users\Alice\My Docs\a, b.pdf").unwrap(),
+            r#"/select,"C:\Users\Alice\My Docs\a, b.pdf""#
+        );
+        assert_eq!(
+            arg(r"\\?\UNC\fileserver\share\report.pdf").unwrap(),
+            r#"/select,"\\fileserver\share\report.pdf""#
+        );
+        assert_eq!(
+            arg(r"D:\plain\file.txt").unwrap(),
+            r#"/select,"D:\plain\file.txt""#
+        );
+        assert!(arg(r#"C:\a" /root,"b.txt"#).is_err());
     }
 }

@@ -145,7 +145,9 @@ export const backupApi = {
       request: { secret },
     });
     if (result.ok && result.data.outcome === 'restored') {
-      useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(true);
+      useRestoreLockoutStore
+        .getState()
+        .markDatabaseRestoredRestartRequired(true, false, result.data.vaultError);
     } else if (!result.ok && result.details?.details === 'restart_required') {
       useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(true, true);
     }

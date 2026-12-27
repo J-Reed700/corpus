@@ -21,6 +21,7 @@ test-support = ["lattice-core/test-support", "lattice-index/test-support"]
 [dependencies]
 lattice-core = { path = "../lattice-core" }
 lattice-index = { path = "../lattice-index" }
+lattice-store = { path = "../lattice-store" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }

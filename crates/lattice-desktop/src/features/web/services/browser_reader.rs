@@ -309,9 +309,15 @@ impl BrowserReader {
         let app = &self.app;
         let target =
             Url::parse(url).map_err(|e| AppError::InvalidUrl(format!("not a URL: {e}")))?;
-        if !navigation_allowed(&target) {
+        if !matches!(target.scheme(), "http" | "https") || !navigation_allowed(&target) {
             return Err(AppError::Security("not a public web address".to_string()));
         }
+        // Pre-validate via DNS resolution before opening the hidden WebView so
+        // public hostnames resolving to loopback/RFC1918/cloud-metadata IPs are
+        // rejected before any browser request is issued.
+        lattice_web::services::web::validate_url_resolved(target.as_str())
+            .await
+            .map_err(|e| AppError::Security(format!("not a public web address: {e}")))?;
 
         let _slot = self.slots.acquire().await.map_err(|_| {
             AppError::ServiceNotAvailable("the page reader is shutting down".to_string())
@@ -338,6 +344,7 @@ impl BrowserReader {
             .skip_taskbar(true)
             .inner_size(1280.0, 900.0)
             .incognito(true)
+            .initialization_script_for_all_frames(SUBRESOURCE_GUARD_SCRIPT)
             .on_navigation(move |next| {
                 if next.host_str() == Some(REPORT_HOST) {
                     debug!(chars = next.as_str().len(), "Page reader report arrived");
@@ -359,6 +366,10 @@ impl BrowserReader {
                 let allowed = navigation_allowed(next);
                 debug!(url = %next, allowed, "Page reader navigation");
                 allowed
+            })
+            .on_new_window(|url, _| {
+                debug!(%url, "Page reader denied popup window");
+                tauri::webview::NewWindowResponse::Deny
             })
             .on_page_load(|_, payload| {
                 debug!(url = %payload.url(), event = ?payload.event(), "Page reader load");
@@ -437,6 +448,11 @@ impl BrowserReader {
             }
         };
         let page = page_from_report(report, landed)?;
+        lattice_web::services::web::validate_url_resolved(&page.final_url)
+            .await
+            .map_err(|e| {
+                AppError::Security(format!("the page ended up somewhere not allowed: {e}"))
+            })?;
         info!(
             url,
             final_url = page.final_url.as_str(),
@@ -482,7 +498,9 @@ fn decode_report(url: &Url) -> Option<Report> {
 ///
 /// Checked on every navigation, redirects included. A host name is taken at
 /// its word — resolving it here would block the browser's own thread — but the
-/// names that mean "this machine" or "this network" are refused outright.
+/// names that mean "this machine" or "this network" are refused outright. The
+/// first address and the one the page lands on are resolved where that can be
+/// awaited.
 pub(crate) fn navigation_allowed(url: &Url) -> bool {
     match url.scheme() {
         "http" | "https" => {}
@@ -490,6 +508,9 @@ pub(crate) fn navigation_allowed(url: &Url) -> bool {
         // They never touch a network, and challenge pages are built from them.
         "about" | "data" | "blob" => return true,
         _ => return false,
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
     }
     match url.host() {
         // The same ranges the HTTP client refuses.
@@ -506,6 +527,103 @@ pub(crate) fn navigation_allowed(url: &Url) -> bool {
         None => false,
     }
 }
+
+/// Injected into every frame before any page script executes to block JS
+/// subresource requests (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
+/// `navigator.sendBeacon`) and popups (`window.open`) aimed at loopback,
+/// private/LAN, link-local metadata, or non-web targets.
+const SUBRESOURCE_GUARD_SCRIPT: &str = r#"
+(() => {
+  const isPrivateV4 = (h) => {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+    if (!m) return false;
+    const a = +m[1], b = +m[2], c = +m[3], d = +m[4];
+    if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && (b & 0xc0) === 64) ||
+      (a === 198 && (b & 0xfe) === 18);
+  };
+  const isPrivateV6 = (h) => {
+    const bare = h.replace(/^\[|\]$/g, '').toLowerCase();
+    if (!bare.includes(':')) return false;
+    return bare === '::' || bare === '::1' ||
+      /^0*:0*:0*:0*:0*:0*:/.test(bare) ||
+      bare.includes('::ffff:') ||
+      /^(fc|fd|fe[89ab]|fe[cdef]|ff)/.test(bare) ||
+      bare.startsWith('64:ff9b:') ||
+      bare.startsWith('2002:');
+  };
+  const isBlocked = (raw, allowWs, allowData) => {
+    try {
+      const base = (typeof location !== 'undefined' && location.href && /^https?:/.test(location.href))
+        ? location.href : 'https://example.invalid/';
+      const u = new URL(String(raw), base);
+      const p = u.protocol.toLowerCase();
+      if (allowData && (p === 'data:' || p === 'blob:')) return false;
+      const okProto = p === 'http:' || p === 'https:' || (allowWs && (p === 'ws:' || p === 'wss:'));
+      if (!okProto) return true;
+      const h = (u.hostname || '').replace(/\.+$/, '').toLowerCase();
+      if (!h || h === 'localhost' ||
+          ['.localhost', '.local', '.internal', '.lan', '.home.arpa'].some((s) => h.endsWith(s))) {
+        return true;
+      }
+      if (isPrivateV6(h) || isPrivateV4(h)) return true;
+      if (!h.includes(':') && !h.includes('.')) return true;
+      return false;
+    } catch (_) {
+      return true;
+    }
+  };
+  try {
+    if (typeof window.fetch === 'function') {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const u = (typeof input === 'string' || input instanceof URL) ? input : (input && input.url);
+        if (isBlocked(u, false, true)) return Promise.reject(new TypeError('Blocked non-public URL'));
+        return origFetch(input, init);
+      };
+    }
+    if (typeof XMLHttpRequest === 'function' && XMLHttpRequest.prototype) {
+      const origOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        if (isBlocked(url, false, true)) throw new TypeError('Blocked non-public URL');
+        return origOpen.call(this, method, url, ...rest);
+      };
+    }
+    if (typeof window.WebSocket === 'function') {
+      const OrigWS = window.WebSocket;
+      class GuardedWebSocket extends OrigWS {
+        constructor(url, protocols) {
+          if (isBlocked(url, true, false)) throw new TypeError('Blocked non-public WebSocket URL');
+          if (protocols !== undefined) { super(url, protocols); } else { super(url); }
+        }
+      }
+      window.WebSocket = GuardedWebSocket;
+    }
+    if (typeof window.EventSource === 'function') {
+      const OrigES = window.EventSource;
+      class GuardedEventSource extends OrigES {
+        constructor(url, init) {
+          if (isBlocked(url, false, false)) throw new TypeError('Blocked non-public EventSource URL');
+          if (init !== undefined) { super(url, init); } else { super(url); }
+        }
+      }
+      window.EventSource = GuardedEventSource;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const origBeacon = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = (url, data) => {
+        if (isBlocked(url, false, false)) return false;
+        return origBeacon(url, data);
+      };
+    }
+    window.open = () => null;
+  } catch (_) {}
+})();
+"#;
 
 /// How often the page is looked at.
 const POLL_INTERVAL: Duration = Duration::from_millis(700);

@@ -205,10 +205,10 @@ impl ArchiveWriter {
         destination: &Path,
         started: std::time::Instant,
     ) -> Result<ArchiveRun, ArchiveError> {
-        let master = match self.key_store.load()? {
-            Some(key) if crypto::kcv_matches(&config.envelope, &key)? => key,
-            _ => return Err(ArchiveError::Other(MISSING_KEY_MESSAGE.to_string())),
-        };
+        let master = self
+            .key_store
+            .key_for(&config.envelope)?
+            .ok_or_else(|| ArchiveError::Other(MISSING_KEY_MESSAGE.to_string()))?;
 
         let scratch = ArchiveConfig::scratch_dir(&self.app_data_dir);
         let scratch_guard = super::ScratchDirGuard::new(scratch.clone());
