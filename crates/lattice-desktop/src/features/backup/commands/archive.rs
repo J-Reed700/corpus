@@ -55,16 +55,22 @@ fn restore_result_dto(outcome: RestoreOutcome) -> RestoreArchiveResultDto {
             reembed_required,
             vault_restored_to,
             files_restored,
+            vault_error,
         } => RestoreArchiveResultDto {
             outcome: archive_outcome::RESTORED.to_string(),
             message: Some(
-                "Backup restored. Quit and reopen Lattice; embeddings will rebuild in the background."
-                    .to_string(),
+                if vault_error.is_some() {
+                    "The database was restored, but the vault folder was not. Quit and reopen Lattice."
+                } else {
+                    "Backup restored. Quit and reopen Lattice; embeddings will rebuild in the background."
+                }
+                .to_string(),
             ),
             restart_required,
             reembed_required,
             vault_restored_to: vault_restored_to.map(|p| p.to_string_lossy().to_string()),
             files_restored,
+            vault_error,
         },
         RestoreOutcome::NeedsSecret => RestoreArchiveResultDto {
             outcome: archive_outcome::NEEDS_SECRET.to_string(),
@@ -76,6 +82,7 @@ fn restore_result_dto(outcome: RestoreOutcome) -> RestoreArchiveResultDto {
             reembed_required: false,
             vault_restored_to: None,
             files_restored: 0,
+            vault_error: None,
         },
         // The bare provider name; the UI writes the sentence around it.
         RestoreOutcome::NotHydrated(provider) => RestoreArchiveResultDto {
@@ -85,6 +92,7 @@ fn restore_result_dto(outcome: RestoreOutcome) -> RestoreArchiveResultDto {
             reembed_required: false,
             vault_restored_to: None,
             files_restored: 0,
+            vault_error: None,
         },
     }
 }
@@ -126,5 +134,6 @@ pub fn cancelled_restore() -> RestoreArchiveResultDto {
         reembed_required: false,
         vault_restored_to: None,
         files_restored: 0,
+        vault_error: None,
     }
 }

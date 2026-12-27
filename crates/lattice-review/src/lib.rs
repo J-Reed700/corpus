@@ -43,6 +43,7 @@ pub mod service;
 mod session;
 mod snapshots;
 mod sources;
+mod spooled;
 mod tools;
 pub mod turn;
 mod unified;

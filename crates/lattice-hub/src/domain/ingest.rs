@@ -47,9 +47,90 @@ pub enum InvalidFilenameError {
     /// Filename contained `/` or `\`.
     #[error("filename cannot contain path separators")]
     PathSeparator,
-    /// Filename was `.` or `..`.
-    #[error("filename cannot be '.' or '..'")]
+    /// Filename contained a character forbidden on Windows/NTFS (`:`, `<`, `>`, `"`, `|`, `?`, `*`).
+    #[error("filename cannot contain ':', '<', '>', '\"', '|', '?', or '*'")]
+    ForbiddenChar,
+    /// Filename ended with `.`.
+    #[error("filename cannot end with '.'")]
+    TrailingDot,
+    /// Filename was `.`, `..`, or did not parse as a single normal path segment.
+    #[error("filename must be a single normal path segment and cannot be '.' or '..'")]
     ReservedSegment,
+    /// Filename used a Windows reserved device name (e.g. `CON`, `NUL`, `COM1`, `LPT1`).
+    #[error("filename cannot use a reserved Windows device name")]
+    ReservedDeviceName,
+}
+
+/// Returns `true` when `name` matches a Windows reserved DOS device name
+/// (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), case-insensitively,
+/// either bare or with any extension (including trailing spaces before the dot).
+fn is_windows_reserved_device_name(name: &str) -> bool {
+    let stem = match name.split_once('.') {
+        Some((before_dot, _)) => before_dot,
+        None => name,
+    }
+    .trim_end();
+    const RESERVED: &[&str] = &[
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    RESERVED
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+}
+
+/// One filename segment [`ImportFilename::new`] accepts, or empty when nothing
+/// of `raw` is left.
+fn clean_segment(raw: &str) -> String {
+    let replaced: String = raw
+        .trim()
+        .chars()
+        .map(|ch| {
+            if matches!(ch, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*') || ch.is_control()
+            {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let name = fit_filename(&replaced, MAX_FILENAME_BYTES);
+    // Checked after cutting, which can turn `CON    ….txt` into a device name.
+    if is_windows_reserved_device_name(&name) {
+        format!("_{}", fit_filename(&name, MAX_FILENAME_BYTES - 1))
+    } else {
+        name
+    }
+}
+
+/// Cuts `name` to `max_bytes` on a char boundary, keeping its extension, and
+/// drops the trailing dots and spaces that Windows would silently discard.
+fn fit_filename(name: &str, max_bytes: usize) -> String {
+    fn trim_end(value: &str) -> &str {
+        value.trim_end_matches(|ch: char| ch == '.' || ch.is_whitespace())
+    }
+    fn prefix_within(value: &str, max_bytes: usize) -> &str {
+        let mut end = max_bytes.min(value.len());
+        while !value.is_char_boundary(end) {
+            end -= 1;
+        }
+        value.get(..end).unwrap_or_default()
+    }
+
+    let name = trim_end(name);
+    if name.len() <= max_bytes {
+        return name.to_owned();
+    }
+    // A suffix with spaces in it is the tail of a title, not an extension.
+    if let Some((stem, extension)) = name.rsplit_once('.') {
+        if !extension.contains(char::is_whitespace) {
+            let stem = prefix_within(stem, max_bytes.saturating_sub(extension.len() + 1));
+            if !stem.is_empty() {
+                return format!("{stem}.{extension}");
+            }
+        }
+    }
+    trim_end(prefix_within(name, max_bytes)).to_owned()
 }
 
 /// Validated single-segment filename safe for Content-Addressed Storage paths.
@@ -58,7 +139,8 @@ pub enum InvalidFilenameError {
 pub struct ImportFilename(String);
 
 impl ImportFilename {
-    /// Validates a single-segment filename with no traversal or control bytes.
+    /// Validates a single-segment filename with no traversal, drive prefix,
+    /// Windows-forbidden character, reserved device name, or control bytes.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidFilenameError> {
         let value = value.into();
         if value.trim().is_empty() || value.trim() != value {
@@ -73,10 +155,43 @@ impl ImportFilename {
         if value.contains('/') || value.contains('\\') {
             return Err(InvalidFilenameError::PathSeparator);
         }
+        if value.contains([':', '<', '>', '"', '|', '?', '*']) {
+            return Err(InvalidFilenameError::ForbiddenChar);
+        }
         if value == "." || value == ".." {
             return Err(InvalidFilenameError::ReservedSegment);
         }
+        if value.ends_with('.') {
+            return Err(InvalidFilenameError::TrailingDot);
+        }
+        if is_windows_reserved_device_name(&value) {
+            return Err(InvalidFilenameError::ReservedDeviceName);
+        }
+        let mut components = std::path::Path::new(&value).components();
+        if !matches!(
+            (components.next(), components.next()),
+            (Some(std::path::Component::Normal(_)), None)
+        ) {
+            return Err(InvalidFilenameError::ReservedSegment);
+        }
         Ok(Self(value))
+    }
+
+    /// Rewrites `raw` into a name [`ImportFilename::new`] accepts, leaving one
+    /// it already accepts unchanged.
+    ///
+    /// Document titles and names from other machines legitimately hold `:` or
+    /// `?`, so ingestion cleans them rather than refusing the document.
+    /// `fallback`, cleaned the same way, is used when nothing of `raw` is left.
+    pub fn cleaned(raw: &str, fallback: &str) -> Self {
+        let mut name = clean_segment(raw);
+        if name.is_empty() {
+            name = clean_segment(fallback);
+        }
+        if name.is_empty() {
+            name.push('_');
+        }
+        Self(name)
     }
 
     /// Borrows the validated filename string.

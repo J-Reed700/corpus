@@ -12,6 +12,8 @@ use lattice_core::domain::git_review::{
 };
 use lattice_core::shared::persistence::{Database, WriteTx};
 use lattice_core::shared::{AppError, Result};
+use serde::Serialize;
+use std::collections::HashMap;
 
 fn save_error(error: impl std::fmt::Display) -> AppError {
     AppError::Database(format!("Failed to save the review: {error}"))
@@ -28,17 +30,65 @@ pub async fn create_review(
 ) -> Result<()> {
     let mut tx = db.begin_write().await.map_err(save_error)?;
     insert_review_in(&mut tx, review).await?;
-    insert_snapshot_in(&mut tx, snapshot).await?;
-    insert_files_in(&mut tx, &snapshot.id, files).await?;
+    insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+/// Writes a review without a round, for versions to be kept under before
+/// [`save_first_round`]. Listing joins on a round, so it stays unlisted until
+/// then.
+pub async fn create_unlisted_review(db: &Database, review: &ReviewRecord) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    insert_review_in(&mut tx, review).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+/// Writes the first round of a review [`create_unlisted_review`] wrote, that
+/// round's files and the versions of them still to be kept.
+pub async fn save_first_round(
+    db: &Database,
+    review: &ReviewRecord,
+    snapshot: &SnapshotRecord,
+    files: &[FileChange],
+    keep: &Keep<'_>,
+) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    insert_first_round_in(&mut tx, review, snapshot, files, keep).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+async fn insert_first_round_in(
+    tx: &mut WriteTx,
+    review: &ReviewRecord,
+    snapshot: &SnapshotRecord,
+    files: &[FileChange],
+    keep: &Keep<'_>,
+) -> Result<()> {
+    insert_snapshot_in(tx, snapshot).await?;
+    insert_files_in(tx, &snapshot.id, files).await?;
     kept_blobs::keep_in(
-        &mut tx,
+        tx,
         &review.id,
         &snapshot.id,
         keep.blobs,
         keep.review_bytes,
         review.created_at,
     )
-    .await?;
+    .await
+}
+
+/// Removes reviews that have no round, with the versions kept for them. The
+/// caller makes sure none is still being written.
+pub async fn remove_unfinished_reviews(db: &Database) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    sqlx::query(
+        "DELETE FROM git_reviews
+         WHERE NOT EXISTS (SELECT 1 FROM git_review_snapshots s
+                           WHERE s.review_id = git_reviews.id)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(save_error)?;
     tx.commit().await.map_err(save_error)
 }
 
@@ -51,8 +101,7 @@ pub async fn create_review(
 /// a round without the versions it read.
 pub async fn append_snapshot(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
     let mut tx = db.begin_write().await.map_err(save_error)?;
-    ensure_next_round_in(&mut tx, append.review, append.snapshot.sequence).await?;
-    discussions::ensure_unchanged_in(&mut tx, append.review, append.discussions_read).await?;
+    ensure_appendable_in(&mut tx, append).await?;
     insert_snapshot_in(&mut tx, append.snapshot).await?;
     insert_files_in(&mut tx, &append.snapshot.id, append.files).await?;
     for update in append.anchors {
@@ -77,6 +126,19 @@ pub async fn append_snapshot(db: &Database, append: &SnapshotAppend<'_>) -> Resu
     )
     .await?;
     tx.commit().await.map_err(save_error)
+}
+
+/// Refuses a round when the review moved on since it was read, before
+/// anything is written for it. [`append_snapshot`] checks again.
+pub async fn ensure_appendable(db: &Database, append: &SnapshotAppend<'_>) -> Result<()> {
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    ensure_appendable_in(&mut tx, append).await?;
+    tx.commit().await.map_err(save_error)
+}
+
+async fn ensure_appendable_in(tx: &mut WriteTx, append: &SnapshotAppend<'_>) -> Result<()> {
+    ensure_next_round_in(tx, append.review, append.snapshot.sequence).await?;
+    discussions::ensure_unchanged_in(tx, append.review, append.discussions_read).await
 }
 
 pub(in crate::repository) async fn insert_review_in(
@@ -261,29 +323,69 @@ pub(in crate::repository) async fn touch_review_in(
     Ok(())
 }
 
+#[derive(Serialize)]
+struct StatsUpdateRow<'a> {
+    path: &'a str,
+    added: Option<i64>,
+    removed: Option<i64>,
+    whitespace_only: Option<i64>,
+    binary: i64,
+}
+
 /// Writes what files' first diffs learned (stats, whitespace-only, binary)
-/// into the round they came from, in one unit of work.
+/// into the round they came from, in one batched statement inside a single
+/// unit of work.
 pub async fn update_stats(db: &Database, snapshot: &SnapshotId, stats: &[FileStats]) -> Result<()> {
     if stats.is_empty() {
         return Ok(());
     }
-    let mut tx = db.begin_write().await.map_err(save_error)?;
+    // Fold duplicate paths deterministically before the batched UPDATE ... FROM
+    // so last-wins stats and monotonic `MAX(binary, ?)` match sequential writes.
+    let mut merged: Vec<StatsUpdateRow<'_>> = Vec::with_capacity(stats.len());
+    let mut index_by_path: HashMap<&str, usize> = HashMap::with_capacity(stats.len());
     for file in stats {
-        sqlx::query(
-            "UPDATE git_review_files
-             SET added = ?, removed = ?, whitespace_only = ?, binary = MAX(binary, ?)
-             WHERE snapshot_id = ? AND path = ?",
-        )
-        .bind(file.stats.map(|stats| i64::from(stats.added)))
-        .bind(file.stats.map(|stats| i64::from(stats.removed)))
-        .bind(file.whitespace_only.map(i64::from))
-        .bind(i64::from(file.binary))
-        .bind(snapshot.as_str())
-        .bind(file.path.as_str())
-        .execute(&mut *tx)
-        .await
-        .map_err(save_error)?;
+        let path = file.path.as_str();
+        let added = file.stats.map(|stats| i64::from(stats.added));
+        let removed = file.stats.map(|stats| i64::from(stats.removed));
+        let whitespace_only = file.whitespace_only.map(i64::from);
+        let binary = i64::from(file.binary);
+        if let Some(&idx) = index_by_path.get(path) {
+            if let Some(existing) = merged.get_mut(idx) {
+                existing.added = added;
+                existing.removed = removed;
+                existing.whitespace_only = whitespace_only;
+                existing.binary = existing.binary.max(binary);
+            }
+        } else {
+            index_by_path.insert(path, merged.len());
+            merged.push(StatsUpdateRow {
+                path,
+                added,
+                removed,
+                whitespace_only,
+                binary,
+            });
+        }
     }
+    let payload = serde_json::to_string(&merged).map_err(|error| {
+        AppError::InternalError(format!("Could not encode file stats: {error}"))
+    })?;
+    let mut tx = db.begin_write().await.map_err(save_error)?;
+    sqlx::query(
+        "UPDATE git_review_files
+         SET added = json_extract(u.value, '$.added'),
+             removed = json_extract(u.value, '$.removed'),
+             whitespace_only = json_extract(u.value, '$.whitespace_only'),
+             binary = MAX(git_review_files.binary, json_extract(u.value, '$.binary'))
+         FROM json_each(?2) AS u
+         WHERE git_review_files.snapshot_id = ?1
+           AND git_review_files.path = json_extract(u.value, '$.path')",
+    )
+    .bind(snapshot.as_str())
+    .bind(payload)
+    .execute(&mut *tx)
+    .await
+    .map_err(save_error)?;
     tx.commit().await.map_err(save_error)
 }
 

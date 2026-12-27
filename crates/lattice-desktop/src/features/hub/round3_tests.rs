@@ -32,12 +32,14 @@ use axum::Router;
 use lattice_core::application::ports::{
     ContentAddressedStoragePort, HubSpokeTriggerPort, MemoryRevisionForwardKind,
 };
+use lattice_core::shared::fs::PortableFileName;
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::runtime::jobs::JobRuntime;
 use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_hub::domain::{
-    Capability, CapabilitySet, ContentDigest, Grant, GrantableSensitivity, HubResult, InstanceId,
-    Passage, PassageQuery, SearchPage, Sensitivity, VaultId, VaultSelector,
+    Capability, CapabilitySet, ContentDigest, Grant, GrantableSensitivity, HubResult,
+    ImportFilename, InstanceId, Passage, PassageQuery, SearchPage, Sensitivity, VaultId,
+    VaultSelector,
 };
 use lattice_hub::policy::EffectiveScope;
 use lattice_hub::ports::{
@@ -67,7 +69,7 @@ impl PassageSearch for EmptyPassageSearch {
     }
 }
 
-struct StaticToken(Zeroizing<String>);
+pub(super) struct StaticToken(pub(super) Zeroizing<String>);
 
 #[async_trait]
 impl SpokeTokenProvider for StaticToken {
@@ -79,13 +81,13 @@ impl SpokeTokenProvider for StaticToken {
     }
 }
 
-async fn test_db() -> (SqlitePool, Database) {
+pub(super) async fn test_db() -> (SqlitePool, Database) {
     let pool = migrated_in_memory().await.unwrap();
     let db = Database::new(pool.clone());
     (pool, db)
 }
 
-async fn seed_space(pool: &SqlitePool, id: &str, name: &str, sensitivity: &str) {
+pub(super) async fn seed_space(pool: &SqlitePool, id: &str, name: &str, sensitivity: &str) {
     sqlx::query(
         "INSERT OR IGNORE INTO conversation_spaces (id, name, sensitivity, created_at, updated_at) \
          VALUES (?, ?, ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
@@ -98,7 +100,7 @@ async fn seed_space(pool: &SqlitePool, id: &str, name: &str, sensitivity: &str) 
     .unwrap();
 }
 
-async fn seed_memory(
+pub(super) async fn seed_memory(
     pool: &SqlitePool,
     conv_id: &str,
     space_id: &str,
@@ -225,7 +227,7 @@ async fn seed_doc(
     sha
 }
 
-async fn spawn_full_hub(
+pub(super) async fn spawn_full_hub(
     hub_db: Database,
     instance_id: &str,
 ) -> (Url, tokio::task::JoinHandle<()>, BatchedAuditLog) {
@@ -701,6 +703,22 @@ async fn hub_never_overwrites_or_forgets_locally_authored_spoke_forwarded_memori
     assert_eq!(still_forgotten, 0);
 }
 
+/// Forgets a memory of chat `c1` on this device, as the app does before it tells the Hub.
+pub(super) async fn forget_locally(db: &Database, id: &str) {
+    let mut tx = db.begin_write().await.unwrap();
+    memory_ledger::forget_memory_tx(
+        &mut tx,
+        id,
+        &["c1"],
+        "2026-12-02T00:00:00.000Z",
+        "user_forget",
+        None,
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+}
+
 #[tokio::test]
 async fn forget_and_correct_while_hub_proposal_pending_withdraws_or_revises_cleanly() {
     let (hub_pool, hub_db) = test_db().await;
@@ -833,20 +851,7 @@ async fn forget_and_correct_while_hub_proposal_pending_withdraws_or_revises_clea
     );
 
     // (a) Forget `m1` while `p1` is still pending -> withdraws `p1` to `rejected`.
-    {
-        let mut tx = spoke_db.begin_write().await.unwrap();
-        memory_ledger::forget_memory_tx(
-            &mut tx,
-            "m1",
-            &["c1"],
-            "2026-12-02T00:00:00.000Z",
-            "user_forget",
-            None,
-        )
-        .await
-        .unwrap();
-        tx.commit().await.unwrap();
-    }
+    forget_locally(&spoke_db, "m1").await;
     trigger
         .on_memory_revised("m1", MemoryRevisionForwardKind::Forget, None, None)
         .await;
@@ -896,6 +901,7 @@ async fn forget_and_correct_while_hub_proposal_pending_withdraws_or_revises_clea
     .fetch_one(&spoke_pool)
     .await
     .unwrap();
+    forget_locally(&spoke_db, "m3").await;
     trigger
         .on_memory_revised("m3", MemoryRevisionForwardKind::Forget, None, None)
         .await;
@@ -2026,4 +2032,60 @@ async fn deleting_item_or_conv_after_sensitivity_raise_preserves_tombstone_for_p
 
     server.abort();
     audit.shutdown().await;
+}
+
+/// The hub and the library each state what a file may be called, because
+/// `lattice-hub` depends on no other crate. A name one accepts and the other
+/// refuses would strand a document between them.
+#[test]
+fn the_hub_and_the_library_accept_the_same_file_names() {
+    let long = "é".repeat(200);
+    let names = [
+        "report-2026.pdf",
+        ".gitignore",
+        "my.notes.v2.pdf",
+        "COM10.txt",
+        "",
+        "   ",
+        " lead.pdf",
+        "trail.pdf ",
+        ".",
+        "..",
+        "...",
+        "trail.",
+        "notes. .",
+        "../secret.pdf",
+        "dir/file.pdf",
+        "dir\\file.pdf",
+        "a\0b.pdf",
+        "line\nbreak.pdf",
+        "C:evil.dll",
+        "bad<>\"|?*.txt",
+        "Rust: The Book",
+        "CON",
+        "con.py",
+        "CON .txt",
+        "lpt9",
+        &long,
+        &format!("{long}.markdown"),
+        &format!("Mr. {}", "word ".repeat(80)),
+        &format!("CON{}x.txt", " ".repeat(300)),
+        &format!("a.{}", "b".repeat(300)),
+    ];
+    for name in names {
+        assert_eq!(
+            PortableFileName::parse(name).is_some(),
+            ImportFilename::new(name).is_ok(),
+            "accepting {name:?}"
+        );
+        for fallback in ["fallback.bin", ".."] {
+            let cleaned = PortableFileName::cleaned(name, fallback);
+            assert_eq!(
+                cleaned.as_str(),
+                ImportFilename::cleaned(name, fallback).as_str(),
+                "cleaning {name:?}"
+            );
+            assert_eq!(PortableFileName::parse(cleaned.as_str()), Some(cleaned));
+        }
+    }
 }

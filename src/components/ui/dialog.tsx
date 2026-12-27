@@ -6,13 +6,26 @@ import { X } from "lucide-react"
 import { focusReturnTarget } from "@/lib/focusReturn"
 import { cn } from "@/lib/utils"
 
-const Dialog = DialogPrimitive.Root
+/** Whether the dialog covers the page. `coveringModal` reads it off the content. */
+const DialogModality = React.createContext(true)
+
+function Dialog({ modal = true, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  return (
+    <DialogModality.Provider value={modal}>
+      <DialogPrimitive.Root modal={modal} {...props} />
+    </DialogModality.Provider>
+  )
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 
 const DialogPortal = DialogPrimitive.Portal
 
 const DialogClose = DialogPrimitive.Close
+
+/** A toast is drawn outside every dialog, so using one is not leaving the dialog. */
+const isInToast = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-toast-region]") !== null
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -43,11 +56,12 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, hideClose = false, unstyled = false, overlayClassName, forceMount, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+>(({ className, children, hideClose = false, unstyled = false, overlayClassName, forceMount, onOpenAutoFocus, onCloseAutoFocus, onInteractOutside, ...props }, ref) => {
   // Radix returns focus only to a `DialogTrigger`. A dialog opened any other
   // way returns it to whatever had it when the dialog opened, unless the
   // caller places it itself.
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  const modal = React.useContext(DialogModality)
   return (
     // `forceMount` keeps the whole dialog mounted for a caller that animates
     // its own exit (framer-motion's AnimatePresence).
@@ -58,6 +72,7 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         forceMount={forceMount}
+        data-modal={modal || undefined}
         className={unstyled ? className : cn(
           "surface-pop fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
           className
@@ -71,6 +86,11 @@ const DialogContent = React.forwardRef<
           if (event.defaultPrevented) return
           event.preventDefault()
           if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus()
+        }}
+        // Radix calls this for a pointer down and for focus moving outside.
+        onInteractOutside={(event) => {
+          if (isInToast(event.detail.originalEvent.target)) event.preventDefault()
+          onInteractOutside?.(event)
         }}
         {...props}
       >
