@@ -72,7 +72,11 @@ class Literals(unittest.TestCase):
         self.assertIn('"' + replay.CONTRADICTED + '"', rs)
 
     def test_the_cut_off_markers_are_the_apps(self):
-        markers = re.search(r"const CUT_OFF_MARKERS: \[&str; \d+\] = \[(.*?)\];", text_of(LLM_PORT_RS)).group(1)
+        markers = re.search(
+            r"const CUT_OFF_MARKERS: \[&str; \d+\] = \[(.*?)\];",
+            text_of(LLM_PORT_RS),
+            re.S,
+        ).group(1)
         self.assertEqual(replay.CUT_OFF_MARKERS, tuple(re.findall(STRING, markers)))
 
 

@@ -560,7 +560,9 @@ pub(super) async fn plan_request(
                 if kept < items {
                     info!(
                         conversation_id = turn.conv_id.as_str(),
-                        kept, items, "Cut the turn's lowest-ranked evidence to fit the model's window"
+                        kept,
+                        items,
+                        "Cut the turn's lowest-ranked evidence to fit the model's window"
                     );
                     let cut_frame = message.render_trusted_frame_for_kept(kept_indices);
                     apply_evidence_cut_frame(
