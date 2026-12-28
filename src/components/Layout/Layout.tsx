@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bookmark,
   BookOpenCheck,
@@ -310,9 +310,7 @@ export function Layout() {
 
       {/* The page: one lit sheet set into the chrome. */}
       <div className="relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-bg shadow-sheet">
-        <AnimatePresence mode="wait" initial={false}>
-          <Outlet key={location.pathname} />
-        </AnimatePresence>
+        <Outlet key={location.pathname} />
       </div>
 
       {/* Downloads UI. The single IPC listener lives in App.tsx; this only reads the store. */}

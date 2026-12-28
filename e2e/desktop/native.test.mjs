@@ -345,10 +345,17 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       assert.match(content, /CEDAR-7319/);
       await assert.rejects(() => invoke('plugin:file|read_file_content', { path: `${fixture}.missing` }));
       // The database, the backup key and the credentials sit beside the exports.
-      await assert.rejects(
-        () => invoke('plugin:file|read_file_content', { path: path.join(dataDir, 'lattice.db') }),
-        /outside allowed scope/i,
-      );
+      // Both existing and missing paths outside allowed roots must fail with a
+      // security violation rather than leaking existence as NotFound.
+      for (const forbidden of [
+        path.join(dataDir, 'lattice.db'),
+        path.join(dataDir, 'missing-outside-exports.txt'),
+      ]) {
+        await assert.rejects(
+          () => invoke('plugin:file|read_file_content', { path: forbidden }),
+          /(?=.*SECURITY_VIOLATION)(?=.*(?:not in allowed directories|outside allowed scope))/is,
+        );
+      }
       await assert.rejects(
         () => invoke('plugin:explorer|explorer_resolve_root', { path: path.join(dataDir, 'exports') }),
         /application data directory is denied/i,
@@ -589,7 +596,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
         () => invoke('plugin:backup|plugin_create_backup', {
           request: { backupPath: path.join(appDataDir, 'escaped-backup.db') },
         }),
-        /outside allowed directory|Permission|Invalid/i,
+        /(?=.*SECURITY_VIOLATION)(?=.*(?:escapes the allowed directory|outside allowed directory))/is,
       );
 
       // JSON export stays confined to the isolated exports directory and includes the renamed conversation.

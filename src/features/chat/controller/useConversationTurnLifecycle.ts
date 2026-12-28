@@ -42,15 +42,28 @@ const isUserInitiatedCancellation = (requestId: string, errorCode?: string): boo
   pendingCancellationRequests.has(requestId)
   && errorCode === ErrorCode.CANCELLED;
 
+const STREAM_COMMIT_INTERVAL_MS = 70;
+
+function getCachedConversations(queryClient: QueryClient): Conversation[] {
+  const { selectedSpaceId, filterMode, searchQuery } = conversationUiStore.getState();
+  return queryClient.getQueryData<Conversation[]>(
+    conversationKeys.list({ spaceId: selectedSpaceId, filterMode, searchQuery }),
+  ) ?? [];
+}
+
+function findCachedConversation(queryClient: QueryClient, id: string): Conversation | undefined {
+  return queryClient.getQueryData<Conversation>(conversationKeys.detail(id))
+    ?? getCachedConversations(queryClient).find(conversation => conversation.id === id);
+}
+
 interface TurnLifecycleDependencies {
   queryClient: QueryClient;
-  conversations: Conversation[];
   invalidateLists: () => Promise<void>;
   lifecycle: ConversationLifecycleRegistry;
   addRequestedId: (field: 'requestedLinkedConversationIds' | 'requestedWebSourceConversationIds' | 'requestedMembershipDocumentIds', id: string) => void;
 }
 
-export function useConversationTurnLifecycle({ queryClient, conversations, invalidateLists, addRequestedId, lifecycle }: TurnLifecycleDependencies) {
+export function useConversationTurnLifecycle({ queryClient, invalidateLists, addRequestedId, lifecycle }: TurnLifecycleDependencies) {
   const api = useApi();
   const runGeneration = useCallback(async (options: {
     conversationId: string;
@@ -186,7 +199,7 @@ export function useConversationTurnLifecycle({ queryClient, conversations, inval
         return { optimisticMessages };
       });
     };
-    const streamBatcher = createFrameBatcher(flushStreamContent);
+    const streamBatcher = createFrameBatcher(flushStreamContent, 100, STREAM_COMMIT_INTERVAL_MS);
     // The answer returns before its cited pages are captured and before its
     // grounding check finishes; both arrive on this same channel afterwards.
     // The listener stays up for them after the turn settles, and only for them.
@@ -340,15 +353,14 @@ export function useConversationTurnLifecycle({ queryClient, conversations, inval
     // away from what it is bound to.
     const requestConversationId = conversationId
       ?? state.activeConversationId
-      ?? conversations.find(conversation => !isBoundChat(conversation))?.id
+      ?? getCachedConversations(queryClient).find(conversation => !isBoundChat(conversation))?.id
       ?? null;
     if (!requestConversationId) {
       setUiError('No active conversation selected. Create or select a conversation first.');
       return;
     }
     toolPreferences = withSurfaceFocus(
-      conversations.find(conversation => conversation.id === requestConversationId)
-        ?? queryClient.getQueryData<Conversation>(conversationKeys.detail(requestConversationId)),
+      findCachedConversation(queryClient, requestConversationId),
       toolPreferences
     );
     return runGeneration({
@@ -372,7 +384,7 @@ export function useConversationTurnLifecycle({ queryClient, conversations, inval
         ...(attachmentImages ? { attachmentImages } : {}),
       },
     });
-  }, [api, conversations, queryClient, runGeneration]);
+  }, [api, queryClient, runGeneration]);
 
   const retryFailedMessage = useCallback(async (tempId: string) => {
     const failed = conversationUiStore.getState().optimisticMessages.get(tempId);
@@ -420,8 +432,7 @@ export function useConversationTurnLifecycle({ queryClient, conversations, inval
       showUserBubble: false,
       invoke: requestId => api.regenerateResponse(
         conversationId,
-        withSurfaceFocus(conversations.find(conversation => conversation.id === conversationId)
-          ?? queryClient.getQueryData<Conversation>(conversationKeys.detail(conversationId)), toolPreferences),
+        withSurfaceFocus(findCachedConversation(queryClient, conversationId), toolPreferences),
         requestId,
         model
       ),
@@ -434,7 +445,7 @@ export function useConversationTurnLifecycle({ queryClient, conversations, inval
         }
       },
     });
-  }, [api, conversations, queryClient, runGeneration]);
+  }, [api, queryClient, runGeneration]);
 
   /** Cancel the active generation for a conversation, if one is in flight. */
   const cancelGeneration = useCallback(async (conversationId?: string | null) => {
