@@ -507,7 +507,7 @@ async fn retrying_remember_after_interrupted_restricted_withdrawal_finishes_taki
 async fn an_interrupted_correction_that_may_no_longer_be_shared_is_taken_back() {
     for no_longer_shared in [
         "UPDATE conversation_spaces SET sensitivity = 'restricted' WHERE id = 'sp_shared'",
-        "UPDATE conversation_memory_items SET scope_kind = 'conversation', scope_key = 'c1'",
+        "UPDATE conversation_memory_attributes SET scope_kind = 'conversation', scope_key = NULL",
     ] {
         let (device, remote_id) = Connected::with_an_accepted_memory().await;
         let corrected = device.correct("m1", "Works in Bergen").await;
