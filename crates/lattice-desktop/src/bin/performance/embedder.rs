@@ -40,6 +40,7 @@ pub async fn serve() -> Res<String> {
         .route("/v1/embeddings", post(embed))
         // Loopback only, and the app chooses the batch size.
         .layer(DefaultBodyLimit::disable());
+    // raw-spawn: answers for as long as the program runs
     tokio::spawn(async move { axum::serve(listener, router).await });
     Ok(format!("http://{address}"))
 }

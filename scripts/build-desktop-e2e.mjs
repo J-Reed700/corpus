@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'e2e-results', 'desktop');
 const release = process.argv.includes('--release');
+// Also builds the `performance` program, in the same pass so nothing compiles
+// twice. It joins this throwaway candidate's package and no other.
+const features = ['desktop-e2e', ...(process.argv.includes('--performance') ? ['performance'] : [])];
 const platform = process.platform;
 if (!['darwin', 'linux', 'win32'].includes(platform)) throw new Error('Unsupported desktop platform');
 await mkdir(output, { recursive: true });
@@ -105,7 +108,7 @@ if (signedLate.length > 0) {
 const bundle = { darwin: 'app', linux: 'deb', win32: 'nsis' }[platform];
 run(process.execPath, [path.join(root, 'scripts/verify-learning-python.mjs')]);
 run(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build',
-  ...(!release ? ['--debug'] : []), '--ci', '--features', 'desktop-e2e', '--config', configPath,
+  ...(!release ? ['--debug'] : []), '--ci', '--features', features.join(','), '--config', configPath,
   '--bundles', bundle]);
 const target = env.CARGO_TARGET_DIR;
 const bundles = path.join(target, release ? 'release' : 'debug', 'bundle');
