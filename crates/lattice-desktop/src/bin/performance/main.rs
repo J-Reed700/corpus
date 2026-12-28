@@ -2,23 +2,24 @@
 //!
 //! ```text
 //! cargo run --release --features performance --bin performance -- build DIR [--documents N]
-//! cargo run --release --features performance --bin performance -- measure DIR [--opens N] [--searches N]
+//! cargo run --release --features performance --bin performance -- measure DIR [--opens N] [--searches N] [--turns N]
 //! ```
 //!
 //! `build` makes a library in `DIR` by importing made-up notes through the
 //! app's own import, and reports what an import costs. `measure` opens that
 //! library again and again, each time in a new process, and reports startup,
-//! search and memory as the middle of those runs. Both print one JSON object;
+//! search, chat and memory as the middle of those runs. Both print one JSON object;
 //! what they are doing goes to stderr.
 //!
 //! What runs is the shipped code, at the app's default settings:
 //! `setup_database`, `Container::new`, and the functions behind the Library's
-//! import and the search page. Two things are left out: the window, and the
-//! embedding model, which `embedder.rs` stands in for.
+//! import, the search page and a chat turn. Two things are left out: the window,
+//! and the models, which `embedder.rs` and `chat.rs` stand in for.
 //!
 //! The app finds its files through the home folder, so each measured process
 //! gets one inside `DIR`: a run never reads or writes the user's own library.
 
+mod chat;
 mod corpus;
 mod embedder;
 mod gauge;
@@ -46,7 +47,7 @@ use gauge::{clock_ms, file_mib, processor_ms, spread, Memory, Report, Stopwatch,
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 const USAGE: &str = "usage: performance build DIR [--documents N]\n       \
-                     performance measure DIR [--opens N] [--searches N]";
+                     performance measure DIR [--opens N] [--searches N] [--turns N]";
 const MODEL: &str = "stand-in-embedding";
 /// Set for the processes that are measured, to the stand-in's address.
 const ENDPOINT_ENV: &str = "LATTICE_PERFORMANCE_ENDPOINT";
@@ -57,6 +58,7 @@ struct Args {
     documents: usize,
     opens: usize,
     searches: usize,
+    turns: usize,
 }
 
 fn parse_args() -> Res<Args> {
@@ -69,6 +71,7 @@ fn parse_args() -> Res<Args> {
         documents: 2_000,
         opens: 7,
         searches: 200,
+        turns: 10,
     };
     while let Some(flag) = args.next() {
         let value = args.next().ok_or(USAGE)?.parse::<usize>()?;
@@ -76,6 +79,7 @@ fn parse_args() -> Res<Args> {
             "--documents" => parsed.documents = value.max(1),
             "--opens" => parsed.opens = value.max(1),
             "--searches" => parsed.searches = value.max(1),
+            "--turns" => parsed.turns = value.max(1),
             _ => return Err(USAGE.into()),
         }
     }
@@ -150,7 +154,12 @@ async fn measure(args: &Args, endpoint: &str) -> Res<Value> {
             .collect();
         report.insert(name.clone(), spread(values));
     }
-    Ok(json!({ "opens": args.opens, "searches_per_open": args.searches, "measured": report }))
+    Ok(json!({
+        "opens": args.opens,
+        "searches_per_open": args.searches,
+        "turns_per_open": args.turns,
+        "measured": report,
+    }))
 }
 
 /// This program again, in a new process that sees only the made-up library.
@@ -161,6 +170,7 @@ async fn run_measured(args: &Args, endpoint: &str) -> Res<Value> {
         .arg(args.dir.canonicalize()?)
         .args(["--documents", &args.documents.to_string()])
         .args(["--searches", &args.searches.to_string()])
+        .args(["--turns", &args.turns.to_string()])
         .env(ENDPOINT_ENV, endpoint)
         .env("HOME", &home)
         // Windows finds the home folder without `HOME`.
@@ -197,7 +207,7 @@ fn require_own_home(dir: &Path) -> Res<()> {
     .into())
 }
 
-async fn open(dir: &Path, endpoint: String) -> Res<(Container, Took, Took)> {
+async fn open(dir: &Path, endpoint: &str) -> Res<(Container, Took, Took)> {
     require_own_home(dir)?;
     let watch = Stopwatch::start();
     let connection = setup_database(app_data(dir).join("lattice.db")).await?;
@@ -210,7 +220,9 @@ async fn open(dir: &Path, endpoint: String) -> Res<(Container, Took, Took)> {
         Arc::default(),
     )
     .await?
-    .with_embedding_starter(Arc::new(embedder::StandIn { endpoint }));
+    .with_embedding_starter(Arc::new(embedder::StandIn {
+        endpoint: endpoint.to_owned(),
+    }));
     container.refresh_allowed_roots().await?;
     Ok((container, database_took, watch.read()))
 }
@@ -239,7 +251,7 @@ async fn import(args: &Args, endpoint: String) -> Res<Value> {
         .await?
         .save_all(&settings)
         .await?;
-    let (container, ..) = open(&args.dir, endpoint).await?;
+    let (container, ..) = open(&args.dir, &endpoint).await?;
     let model = DownloadedModel::new(
         uuid::Uuid::new_v4().to_string(),
         MODEL.to_owned(),
@@ -291,7 +303,7 @@ async fn import(args: &Args, endpoint: String) -> Res<Value> {
 }
 
 async fn open_and_search(args: &Args, endpoint: String, started: Stopwatch) -> Res<Value> {
-    let (container, database, core) = open(&args.dir, endpoint).await?;
+    let (container, database, core) = open(&args.dir, &endpoint).await?;
     let usable = started.read();
     let memory_usable = Memory::read()?;
     container.search.wait_for_vector_index().await?;
@@ -350,6 +362,9 @@ async fn open_and_search(args: &Args, endpoint: String, started: Stopwatch) -> R
     report.memory("usable", &memory_usable);
     report.memory("search_ready", &memory_ready);
     report.memory("after_searches", &Memory::read()?);
+    chat::choose_model(container.settings_repository().as_ref(), &endpoint).await?;
+    chat::measure(&container, &endpoint, args.turns, &mut report).await?;
+    report.memory("after_chat", &Memory::read()?);
     let one = Stopwatch::start();
     close(&container).await?;
     report.took("close", &one.read());

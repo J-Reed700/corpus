@@ -620,9 +620,9 @@ jobs:
             -o "$RUNNER_TEMP/stories260K.gguf"
           binary="$(node --input-type=module -e "import fs from 'node:fs'; const m=JSON.parse(fs.readFileSync('e2e-results/desktop/manifest.json')); console.log(m.sidecar)")"
           python3 crates/lattice-desktop/scripts/smoke_llama_cpu.py "$binary" "$RUNNER_TEMP/stories260K.gguf" | tee e2e-results/desktop/reports/cpu-generation.json
-      # Startup, import, search and memory on a made-up library. Pull requests
-      # only: the numbers are for comparing one with another, and those all
-      # build with the faster profile above.
+      # Startup, import, search, chat and memory on a made-up library. Pull
+      # requests only: the numbers are for comparing one with another, and those
+      # all build with the faster profile above.
       - name: Measure speed and memory
         if: github.event_name == 'pull_request'
         shell: bash

@@ -38,6 +38,7 @@ pub async fn serve() -> Res<String> {
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route("/tokenize", post(tokenize))
         .route("/v1/embeddings", post(embed))
+        .merge(crate::chat::routes())
         // Loopback only, and the app chooses the batch size.
         .layer(DefaultBodyLimit::disable());
     // raw-spawn: answers for as long as the program runs
