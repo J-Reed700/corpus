@@ -335,14 +335,17 @@ unsafe fn configure_parent_socket_timeouts(fd: libc::c_int) -> io::Result<()> {
         (libc::SO_RCVTIMEO, "setsockopt(SO_RCVTIMEO)"),
         (libc::SO_SNDTIMEO, "setsockopt(SO_SNDTIMEO)"),
     ] {
-        if libc::setsockopt(
-            fd,
-            libc::SOL_SOCKET,
-            opt,
-            (&timeout as *const libc::timeval).cast::<libc::c_void>(),
-            size_of::<libc::timeval>() as libc::socklen_t,
-        ) != 0
-        {
+        // SAFETY: `fd` is a live socket descriptor and `&timeout` is valid stack storage.
+        let set = unsafe {
+            libc::setsockopt(
+                fd,
+                libc::SOL_SOCKET,
+                opt,
+                (&timeout as *const libc::timeval).cast::<libc::c_void>(),
+                size_of::<libc::timeval>() as libc::socklen_t,
+            )
+        };
+        if set != 0 {
             return Err(last_error(name));
         }
     }
