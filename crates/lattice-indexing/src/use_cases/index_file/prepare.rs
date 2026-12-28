@@ -282,9 +282,8 @@ impl IndexFileUseCase {
             // dates a copy when it is made, and one that was already there came
             // from another file with the same content. It is the only date left
             // when the original has gone since it was copied.
-            let modified_at = std::fs::metadata(&original)
-                .and_then(|file| file.modified())
-                .map_or(metadata.modified_at(), Into::into);
+            let modified_at = FileMetadataFactory::from_path(&original)
+                .map_or(metadata.modified_at(), |file| file.modified_at());
             Ok::<_, AppError>((metadata, modified_at))
         })
         .await
