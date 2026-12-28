@@ -17,13 +17,10 @@ npm run test:desktop
 
 On an Intel Mac, the fetch command installs the published binary pinned in
 `crates/lattice-desktop/scripts/llama-server.lock`; no local sidecar build is required. To
-test the source-build path, run
-`bash crates/lattice-desktop/scripts/build-intel-macos-sidecar.sh` before the application
-build. `npm run test:desktop:build` allows that local development binary
-automatically on Intel. For a direct Tauri debug build, set
-`LATTICE_ALLOW_UNPINNED_SIDECAR=1`. CI deliberately builds and checksum-pins an
-Intel candidate inside that job so it tests the build pipeline too; it does not
-change the repository release pin.
+test the source-build path locally, run
+`bash crates/lattice-desktop/scripts/build-intel-macos-sidecar.sh` before a debug build
+with `LATTICE_ALLOW_UNPINNED_SIDECAR=1`. CI fetches and verifies the published
+Intel sidecar from `llama-server.lock` just like every other platform.
 
 Linux without a desktop session: `xvfb-run --auto-servernum npm run test:desktop`.
 To build an optimized candidate, use `npm run test:desktop:build -- --release`.

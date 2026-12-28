@@ -40,12 +40,15 @@ WIN_CPU = "lattice-llama-server-cpu-x86_64-pc-windows-msvc.exe"
 LINUX = "lattice-llama-server-x86_64-unknown-linux-gnu"
 LINUX_CPU = "lattice-llama-server-cpu-x86_64-unknown-linux-gnu"
 
-LOCK = vb.Lock(llama_cpp_tag="b1", release="llama/b1-r1", repo="owner/repo",
-               macos_min="13.3", glibc_max="2.35", sha256={})
+SAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
-LOCK_TEXT = textwrap.dedent("""\
+LOCK = vb.Lock(llama_cpp_tag="b1", llama_cpp_commit=SAMPLE_COMMIT, release="llama/b1-r1",
+               repo="owner/repo", macos_min="13.3", glibc_max="2.35", sha256={})
+
+LOCK_TEXT = textwrap.dedent(f"""\
     # pin file
     llama_cpp_tag b1
+    llama_cpp_commit {SAMPLE_COMMIT}
 
     release llama/b1-r1
     repo owner/repo
@@ -724,8 +727,10 @@ class LockParserTests(TempDirTestCase):
     def test_valid_lock(self):
         digest = "ab" * 32
         lock = self.parse(LOCK_TEXT + f"sha256 {digest} {MAC}\n  # indented comment\n")
-        self.assertEqual((lock.llama_cpp_tag, lock.release, lock.repo, lock.macos_min, lock.glibc_max),
-                         ("b1", "llama/b1-r1", "owner/repo", "13.3", "2.35"))
+        self.assertEqual(
+            (lock.llama_cpp_tag, lock.llama_cpp_commit, lock.release, lock.repo, lock.macos_min, lock.glibc_max),
+            ("b1", SAMPLE_COMMIT, "llama/b1-r1", "owner/repo", "13.3", "2.35"),
+        )
         self.assertEqual(lock.sha256, {MAC: digest.lower()})
 
     def test_repository_lock_parses(self):
@@ -743,6 +748,10 @@ class LockParserTests(TempDirTestCase):
             "extra token": (LOCK_TEXT.replace("repo owner/repo", "repo owner/repo # note"),
                             "expected `repo <value>`"),
             "no value": (LOCK_TEXT.replace("repo owner/repo", "repo"), "expected `repo <value>`"),
+            "bad commit": (LOCK_TEXT.replace(SAMPLE_COMMIT, "not-a-sha"),
+                           "llama_cpp_commit must be a lowercase 40-digit hex SHA"),
+            "uppercase commit": (LOCK_TEXT.replace(SAMPLE_COMMIT, SAMPLE_COMMIT.upper()),
+                                 "llama_cpp_commit must be a lowercase 40-digit hex SHA"),
             "bad version": (LOCK_TEXT.replace("macos_min 13.3", "macos_min thirteen"),
                             "macos_min must be a dotted version"),
             "short hash": (LOCK_TEXT + f"sha256 abc {MAC}\n",
@@ -757,7 +766,7 @@ class LockParserTests(TempDirTestCase):
                 self.assertRejected(text, fragment)
 
     def test_error_names_the_line(self):
-        self.assertRejected(LOCK_TEXT + "bogus 1\n", "llama-server.lock:8:")
+        self.assertRejected(LOCK_TEXT + "bogus 1\n", "llama-server.lock:9:")
 
     def test_semantics_match_the_rust_guard(self):
         # build_support/sidecar_guard.rs::lock_semantics_match_the_python_verifier

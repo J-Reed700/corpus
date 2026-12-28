@@ -50,7 +50,7 @@ The source-built binary does not change the repository release lock.
   Intel on every pull request queued main's runs for hours. A pull request
   still runs both checks on Apple Silicon.
 - The `Sidecar binaries` workflow checks the pinned release on the oldest
-  runner images (Ubuntu 22.04, macOS 14, Windows Server 2022). It runs only
+  runner images (Ubuntu 22.04, macOS 15 Apple Silicon & Intel, Windows Server 2022). It runs only
   when the lock or a `*llama*` script changes; every desktop compatibility job
   still fetches and verifies the pinned binaries for its own platform.
 - The sidecar release matrix builds a self-contained, signed Intel CPU binary
@@ -59,9 +59,8 @@ The source-built binary does not change the repository release lock.
   supported architecture, exercises the native UI and persistence across
   restarts, and executes the packaged AI engine with a checksum-pinned tiny
   model to exercise CPU generation. See the [native test guide](../../e2e/desktop/README.md).
-  The Intel job deliberately builds the sidecar from source and writes that
-  candidate's checksum into its temporary checkout; the repository's published
-  release pin remains unchanged.
+  All four platforms (including Intel macOS) fetch and verify the published
+  sidecars pinned in `crates/lattice-desktop/scripts/llama-server.lock`.
   Jobs upload results, screenshots and logs. The instrumented Mac bundles are
   ad-hoc signed test candidates, not notarized public installers.
 - The binary verifier tests thin Intel executables, wrong architectures,

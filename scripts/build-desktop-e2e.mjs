@@ -45,7 +45,6 @@ if (!release) {
   env.CARGO_PROFILE_DEV_DEBUG = '0';
   env.CARGO_PROFILE_DEV_SPLIT_DEBUGINFO = 'off';
   env.CARGO_PROFILE_DEV_INCREMENTAL = 'false';
-  if (platform === 'darwin' && process.arch === 'x64') env.LATTICE_ALLOW_UNPINNED_SIDECAR = '1';
 }
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: root, env, stdio: 'inherit' });

@@ -16,6 +16,13 @@ const STDLIB_NAME: &str = "python314.zip";
 const STDLIB_RELATIVE_PATH: &str = "lib/python314.zip";
 const MANIFEST_NAME: &str = "runtime-manifest.json";
 
+// Pinned at compile time from `scripts/learning-python.lock.json` via `build.rs`
+// so an attacker with write access to the install directory cannot bypass
+// integrity checks by editing `runtime-manifest.json` alongside `python.wasm`.
+const EXPECTED_PYTHON_VERSION: &str = env!("LATTICE_LEARNING_PYTHON_VERSION");
+const EXPECTED_WASM_SHA256: &str = env!("LATTICE_LEARNING_PYTHON_WASM_SHA256");
+const EXPECTED_STDLIB_SHA256: &str = env!("LATTICE_LEARNING_PYTHON_STDLIB_SHA256");
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RuntimeManifest {
@@ -104,10 +111,17 @@ pub(super) fn test_bundle() -> PythonBundle {
     }
 }
 
-/// The interpreter's SHA-256 as the bundle's manifest records it.
+/// The interpreter's compile-time pinned SHA-256, confirmed against the bundle manifest.
 #[cfg(feature = "learning-labs")]
 pub(super) fn wasm_digest(root: &Path) -> std::result::Result<String, String> {
-    Ok(read_manifest(root)?.wasm_sha256)
+    let manifest = read_manifest(root)?;
+    if manifest.wasm_sha256 != EXPECTED_WASM_SHA256 {
+        return Err(
+            "Python runtime manifest wasmSha256 does not match this application's pinned digest."
+                .into(),
+        );
+    }
+    Ok(EXPECTED_WASM_SHA256.to_string())
 }
 
 fn read_manifest(root: &Path) -> std::result::Result<RuntimeManifest, String> {
@@ -132,11 +146,21 @@ fn verify_runtime_bundle(root: &Path) -> std::result::Result<(), String> {
     let wasm_path = root.join(WASM_NAME);
     let stdlib_path = root.join(STDLIB_RELATIVE_PATH);
     let manifest = read_manifest(root)?;
-    if manifest.python_version != "3.14.8" {
+    if manifest.python_version != EXPECTED_PYTHON_VERSION {
         return Err("The bundled CPython version does not match this application.".into());
     }
-    verify_digest(&wasm_path, &manifest.wasm_sha256, WASM_NAME)?;
-    verify_digest(&stdlib_path, &manifest.stdlib_sha256, STDLIB_NAME)?;
+    if manifest.wasm_sha256 != EXPECTED_WASM_SHA256 {
+        return Err(
+            "The bundled Python manifest wasm digest does not match this application.".into(),
+        );
+    }
+    if manifest.stdlib_sha256 != EXPECTED_STDLIB_SHA256 {
+        return Err(
+            "The bundled Python manifest stdlib digest does not match this application.".into(),
+        );
+    }
+    verify_digest(&wasm_path, EXPECTED_WASM_SHA256, WASM_NAME)?;
+    verify_digest(&stdlib_path, EXPECTED_STDLIB_SHA256, STDLIB_NAME)?;
     Ok(())
 }
 
@@ -148,4 +172,86 @@ fn verify_digest(path: &Path, expected: &str, label: &str) -> std::result::Resul
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_tree_bundle_matches_compile_time_pin() {
+        let verified = PythonRuntime::verify(source_tree_root());
+        assert!(
+            verified.is_ok(),
+            "source tree bundle should verify: {verified:?}"
+        );
+    }
+
+    #[test]
+    fn rejects_tampered_wasm_even_when_manifest_is_rewritten_to_match() {
+        let dir = match tempfile::tempdir() {
+            Ok(dir) => dir,
+            Err(err) => {
+                assert!(err.to_string().is_empty(), "tempdir failed: {err}");
+                return;
+            }
+        };
+        let lib_dir = dir.path().join("lib");
+        assert!(fs::create_dir_all(&lib_dir).is_ok());
+
+        let tampered_wasm = b"\x00asm\x01\x00\x00\x00tampered";
+        let tampered_stdlib = b"PK\x05\x06fake-stdlib";
+        assert!(fs::write(dir.path().join(WASM_NAME), tampered_wasm).is_ok());
+        assert!(fs::write(lib_dir.join(STDLIB_NAME), tampered_stdlib).is_ok());
+
+        let forged_manifest = serde_json::json!({
+            "pythonVersion": EXPECTED_PYTHON_VERSION,
+            "wasmSha256": sha256_hex(tampered_wasm),
+            "stdlibSha256": sha256_hex(tampered_stdlib),
+        });
+        assert!(fs::write(dir.path().join(MANIFEST_NAME), forged_manifest.to_string()).is_ok());
+
+        let result = verify_runtime_bundle(dir.path());
+        assert!(
+            result.is_err(),
+            "tampered bundle with forged manifest must be rejected"
+        );
+        if let Err(err) = result {
+            assert!(
+                err.contains("does not match this application"),
+                "unexpected error: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_tampered_wasm_with_unmodified_manifest() {
+        let dir = match tempfile::tempdir() {
+            Ok(dir) => dir,
+            Err(err) => {
+                assert!(err.to_string().is_empty(), "tempdir failed: {err}");
+                return;
+            }
+        };
+        let lib_dir = dir.path().join("lib");
+        assert!(fs::create_dir_all(&lib_dir).is_ok());
+
+        assert!(fs::write(dir.path().join(WASM_NAME), b"corrupted").is_ok());
+        assert!(fs::write(lib_dir.join(STDLIB_NAME), b"corrupted").is_ok());
+        let valid_manifest = serde_json::json!({
+            "pythonVersion": EXPECTED_PYTHON_VERSION,
+            "wasmSha256": EXPECTED_WASM_SHA256,
+            "stdlibSha256": EXPECTED_STDLIB_SHA256,
+        });
+        assert!(fs::write(dir.path().join(MANIFEST_NAME), valid_manifest.to_string()).is_ok());
+
+        let result = verify_runtime_bundle(dir.path());
+        assert!(result.is_err(), "corrupted wasm must fail SHA-256 check");
+        if let Err(err) = result {
+            assert!(
+                err.contains("failed its SHA-256 check"),
+                "unexpected error: {err}"
+            );
+        }
+    }
 }
