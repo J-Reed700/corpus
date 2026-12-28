@@ -3,7 +3,7 @@ import { useCallback, useContext } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
+import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape';
 import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';

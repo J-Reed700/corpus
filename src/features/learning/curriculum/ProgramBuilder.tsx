@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { OutlineGenerationProgress } from '@/features/learning/curriculum/OutlineGenerationProgress';
 import { programBuilderDraftKeys } from '@/features/learning/curriculum/programBuilderDraft';
 import { LearningDocumentPicker, type LearningDocumentSelection } from '@/features/learning/sources/LearningDocumentPicker';
-import { COURSE_DEPTHS, type GenerateLearningProgramRequestDto, type LearningCourseDepth, type LearningOutlineProgressDto } from '@/lib/bindings';
+import { COURSE_DEPTHS } from '@/lib/bindingConstants';
+import type { GenerateLearningProgramRequestDto, LearningCourseDepth, LearningOutlineProgressDto } from '@/lib/bindings';
 import { useDraft } from '@/shared/drafts/drafts';
 
 

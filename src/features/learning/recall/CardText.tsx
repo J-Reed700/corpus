@@ -1,4 +1,4 @@
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
+import { MarkdownViewer } from '@/features/reading/viewers';
 import { cn } from '@/lib/utils';
 
 /**

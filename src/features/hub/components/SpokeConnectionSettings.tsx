@@ -26,11 +26,35 @@ export const asForwarding = (value: string): Forwarding =>
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function hubOrigin(raw: string | null | undefined): string | null {
+const IDLE_PULL_SYNC: HubPullSyncStatusDto = {
+  state: 'idle',
+  hubUrl: null,
+  docsComplete: false,
+  memoriesComplete: false,
+  disconnectOnComplete: false,
+  docsSynced: 0,
+  docsDeduped: 0,
+  memoriesSynced: 0,
+  memoriesDeduped: 0,
+  lastError: null,
+  completedAt: null,
+};
+
+/**
+ * Canonical identity of a Hub URL: `origin` plus its normalized reverse-proxy
+ * base path (stripping trailing slashes and a trailing `/mcp` segment),
+ * matching Rust's `spoke_client::is_same_hub`.
+ */
+export function hubIdentity(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) return null;
   try {
-    return new URL(trimmed).origin;
+    const url = new URL(trimmed);
+    let path = url.pathname.replace(/\/+$/, '');
+    if (path.endsWith('/mcp')) {
+      path = path.slice(0, -'/mcp'.length).replace(/\/+$/, '');
+    }
+    return `${url.origin}${path}`;
   } catch {
     return null;
   }
@@ -46,13 +70,21 @@ export function SpokeConnectionSettings({ spoke }: { spoke: HubSpokeStatusDto })
   const [stopSyncOpen, setStopSyncOpen] = useState(false);
   const hubUrl = draft.hubUrl ?? spoke.hubUrl ?? '';
   const forwarding = draft.forwarding ?? asForwarding(spoke.memoryForwarding);
-  const savedOrigin = hubOrigin(spoke.hubUrl);
-  const draftOrigin = hubOrigin(hubUrl);
+  const savedIdentity = hubIdentity(spoke.hubUrl);
+  const draftIdentity = hubIdentity(hubUrl);
   const savedMatchesDraft = Boolean(
-    spoke.hasCredential && savedOrigin !== null && savedOrigin === draftOrigin,
+    spoke.hasCredential && savedIdentity !== null && savedIdentity === draftIdentity,
   );
 
-  const endsRunningSync = spoke.pullSync.state === 'running' && draftOrigin !== savedOrigin;
+  const endsRunningSync = spoke.pullSync.state === 'running' && draftIdentity !== savedIdentity;
+
+  const syncIdentity = hubIdentity(spoke.pullSync.hubUrl);
+  const effectivePullSync =
+    spoke.pullSync.state !== 'running' &&
+    syncIdentity !== null &&
+    syncIdentity !== savedIdentity
+      ? IDLE_PULL_SYNC
+      : spoke.pullSync;
 
   const handleSave = async () => {
     setStopSyncOpen(false);
@@ -180,7 +212,7 @@ export function SpokeConnectionSettings({ spoke }: { spoke: HubSpokeStatusDto })
         </div>
       </SettingsSection>
 
-      <PullSyncSettings sync={spoke.pullSync} />
+      <PullSyncSettings sync={effectivePullSync} />
 
       <StopSyncDialog
         isOpen={stopSyncOpen}

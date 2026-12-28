@@ -14,17 +14,18 @@ import {
 
 import { PageHeader } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { useCorpusShapeQuery } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
+import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
 import { useHomeCourses } from '@/features/dashboard/hooks/useHomeCourses';
-import { openDocumentFile } from '@/features/files/hooks/useLibraryDocumentActions';
-import { describeWeekCandidates } from '@/features/journal/components/SynthesizePopover';
-import { useWeeklySynthesisCandidatesQuery } from '@/features/journal/hooks/useWeeklySynthesisCandidatesQuery';
-import { weekPageTitle } from '@/features/journal/model/synthesisTargets';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { fromRecentDocument } from '@/features/reading/model/sourceAdapter';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
-import { openSpacesInOrder } from '@/features/spaces/model/spaces';
+import { openDocumentFile } from '@/features/files';
+import {
+  describeWeekCandidates,
+  useWeeklySynthesisCandidatesQuery,
+  weekPageTitle,
+} from '@/features/journal/shell';
+import { fromRecentDocument } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
+import { openSpacesInOrder, useSpacesQuery } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';

@@ -443,3 +443,28 @@ fn an_error_code_prints_as_it_serializes() {
         );
     }
 }
+
+#[test]
+fn sanitized_reason_strips_schema_details_and_preserves_safe_messages() {
+    let input = ApiError::sanitized_reason(AppError::InvalidInput(
+        "Could not bind Memory Hub to 127.0.0.1:7420: address in use".into(),
+    ));
+    assert_eq!(
+        input,
+        "Could not bind Memory Hub to 127.0.0.1:7420: address in use"
+    );
+
+    let schema = ApiError::sanitized_reason(AppError::Database(
+        "failed to load hub host settings: no such table: hub_host_settings".into(),
+    ));
+    assert!(schema.starts_with("Database error"));
+    assert!(
+        !schema.contains("hub_host_settings"),
+        "schema detail leaked: {schema}"
+    );
+
+    let busy = ApiError::sanitized_reason(AppError::DatabaseBusy(
+        "failed to begin write tx: database is locked".into(),
+    ));
+    assert!(busy.starts_with("Database busy"));
+}

@@ -228,6 +228,9 @@ pub struct MemoryCommandRequestDto {
 pub struct MemoryMutationResultDto {
     /// The replacement's id after a correction, otherwise the memory's own.
     pub item_id: String,
+    /// A restore brought the memory back for no chat to use, until the user says
+    /// where it applies.
+    pub restored_unused: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -244,6 +247,9 @@ pub struct MemoryBulkCommandRequestDto {
 #[serde(rename_all = "camelCase")]
 pub struct MemoryBulkCommandResultDto {
     pub updated_count: u32,
+    /// How many of those a restore brought back for no chat to use, until the
+    /// user says where they apply.
+    pub restored_unused_count: u32,
     /// Memories the action no longer applied to.
     pub skipped_ids: Vec<String>,
     /// Why the action stopped before it reached the rest. What is counted above

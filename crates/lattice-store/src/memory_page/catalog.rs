@@ -229,10 +229,11 @@ async fn scan_unicode_rows_on(
         }
         for row in batch {
             if row.label.to_lowercase().contains(&needle_lower)
-                || row
-                    .conversation_title
-                    .to_lowercase()
-                    .contains(&needle_lower)
+                || (!row.is_system_ledger
+                    && row
+                        .conversation_title
+                        .to_lowercase()
+                        .contains(&needle_lower))
             {
                 matched.push(row);
                 if matched.len() > page_size {
@@ -493,9 +494,9 @@ async fn fetch_catalog_rows_on(
         let lower = needle.to_ascii_lowercase();
         qb.push(" AND (instr(lower(i.label), ")
             .push_bind(lower.clone())
-            .push(") > 0 OR instr(lower(c.title), ")
+            .push(") > 0 OR (c.is_system_ledger = 0 AND instr(lower(c.title), ")
             .push_bind(lower)
-            .push(") > 0)");
+            .push(") > 0))");
     }
 
     if let Some(c) = cursor {

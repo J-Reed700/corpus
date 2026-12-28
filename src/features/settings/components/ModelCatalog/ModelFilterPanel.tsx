@@ -4,7 +4,7 @@ import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { Button, SidebarTabs } from '@/components/ui';
-import { useModelCatalogStore } from '@/features/model/stores/modelCatalogStore';
+import { useModelCatalogStore } from '@/features/model';
 import type { ModelCategory, ModelSortBy } from '@/types/modelCatalog';
 
 import { CATALOG_TEXT_BUTTON_CLASS, hasActiveFilters } from './catalogUtils';

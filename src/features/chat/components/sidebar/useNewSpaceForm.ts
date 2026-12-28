@@ -7,8 +7,7 @@ import {
   type SpaceKind,
 } from '@/features/chat/components/sidebar/sidebarUtils';
 import { useCreateJournalMutation, useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
-import type { useSpaceEditor } from '@/features/spaces/hooks/useSpaceEditor';
-import { uniqueName } from '@/features/spaces/model/spaces';
+import { uniqueName, type useSpaceEditor } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';

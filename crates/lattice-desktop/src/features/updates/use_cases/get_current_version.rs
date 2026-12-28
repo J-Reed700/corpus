@@ -17,8 +17,8 @@ impl GetCurrentVersionUseCase {
 
         Ok(VersionInfoDto {
             version,
-            build_date: None,
-            commit_hash: None,
+            build_date: self.update_checker.get_build_date(),
+            commit_hash: self.update_checker.get_commit_hash(),
         })
     }
 }
@@ -143,5 +143,44 @@ mod tests {
         let version_info = result.unwrap();
         assert!(version_info.build_date.is_none());
         assert!(version_info.commit_hash.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_get_current_version_populates_build_metadata() {
+        struct MetadataMockUpdateCheckerPort;
+
+        #[async_trait]
+        impl UpdateCheckerPort for MetadataMockUpdateCheckerPort {
+            async fn check_for_updates(&self) -> Result<UpdateInfoData, AppError> {
+                Ok(UpdateInfoData {
+                    available: false,
+                    current_version: "1.0.0-r19".to_string(),
+                    latest_version: None,
+                    download_url: None,
+                    release_notes: None,
+                })
+            }
+
+            fn get_current_version(&self) -> String {
+                "1.0.0-r19".to_string()
+            }
+
+            fn get_build_date(&self) -> Option<String> {
+                Some("2026-12-26T22:00:00Z".to_string())
+            }
+
+            fn get_commit_hash(&self) -> Option<String> {
+                Some("abc123def456".to_string())
+            }
+        }
+
+        let use_case = GetCurrentVersionUseCase::new(Arc::new(MetadataMockUpdateCheckerPort));
+        let version_info = use_case.execute().await.unwrap();
+        assert_eq!(version_info.version, "1.0.0-r19");
+        assert_eq!(
+            version_info.build_date.as_deref(),
+            Some("2026-12-26T22:00:00Z")
+        );
+        assert_eq!(version_info.commit_hash.as_deref(), Some("abc123def456"));
     }
 }

@@ -28,7 +28,7 @@ import { useModelCatalog } from '@/features/model/hooks/useModelCatalog';
 import { useRecommendedChatModels } from '@/features/model/hooks/useRecommendedChatModels';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { cn } from '@/lib/utils';
-import { router } from '@/routes';
+import { navigateApp } from '@/shared/navigation/appNavigator';
 import { toast } from '@/stores/toastStore';
 import { handleAsyncEvent } from '@/utils/promiseHandlers';
 import { VISION_CAPABILITY } from '@/utils/visionGeometry';
@@ -80,7 +80,7 @@ export function ModelSetupModal({
   const { downloadEmbeddingModel, downloadChatModel } = useFirstRunDownloads();
   // The catalog says which of the listed models can see.
   const { systemCapabilities, compatibleModels } = useModelCatalog({
-    autoLoadCapabilities: true,
+    autoLoadCapabilities: open,
     autoLoadModels: open,
   });
   const seesImages = (modelId: string) => compatibleModels.some(
@@ -119,7 +119,7 @@ export function ModelSetupModal({
     onDismiss();
     onOpenChange(false);
     // Mounted outside RouterProvider, so useNavigate() is unavailable here.
-    void router.navigate(`/settings?tab=${tab}`);
+    navigateApp(`/settings?tab=${tab}`);
     onComplete();
   };
 

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
 import type { useLibraryDocumentActions } from '@/features/files/hooks/useLibraryDocumentActions';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
+import { useSpacesQuery } from '@/features/spaces';
 import { describeError } from '@/lib/errorHandling';
 import { toast } from '@/stores/toastStore';
 import { type DocumentMetadata, type FileBrowserActions } from '@/types/fileBrowser';

@@ -333,6 +333,7 @@ export const COMMAND_PLUGINS = {
   hub_list_vaults: 'hub',
   hub_pending_proposal_count: 'hub',
   hub_preview_client_access: 'hub',
+  hub_preview_default_sensitivity_change: 'hub',
   hub_preview_memory_access: 'hub',
   hub_preview_sensitivity_change: 'hub',
   hub_reject_proposal: 'hub',

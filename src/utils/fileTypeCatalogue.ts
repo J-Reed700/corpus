@@ -1,4 +1,4 @@
-import { FILE_TYPES } from '@/lib/bindings';
+import { FILE_TYPES } from '@/lib/bindingConstants';
 
 export type FileFormat = (typeof FILE_TYPES)[number];
 export type FileCategory = FileFormat['category'];

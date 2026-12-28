@@ -5,11 +5,12 @@ name: Build llama-server sidecar binaries
 # The app build downloads them with crates/lattice-desktop/scripts/fetch-llama-binaries.sh.
 #
 # Everything is driven by crates/lattice-desktop/scripts/llama-server.lock:
-#   llama_cpp_tag  upstream tag to compile
-#   release        release tag to publish (must equal the pushed tag)
-#   macos_min      deployment target for the macOS binary, and the floor that
-#                  decides whether Metal bfloat (macOS 14+) may be enabled
-#   glibc_max      newest glibc the Linux binaries may require
+#   llama_cpp_tag     upstream tag to compile
+#   llama_cpp_commit  immutable 40-char commit SHA that llama_cpp_tag must resolve to
+#   release           release tag to publish (must equal the pushed tag)
+#   macos_min         deployment target for the macOS binary, and the floor that
+#                     decides whether Metal bfloat (macOS 14+) may be enabled
+#   glibc_max         newest glibc the Linux binaries may require
 #
 # Which files a release contains, on which runner, with which backend flags,
 # comes from verify_llama_binaries.py --print-targets: the build matrix and the
@@ -62,10 +63,11 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       llama_cpp_tag: ${{ steps.lock.outputs.llama_cpp_tag }}
+      llama_cpp_commit: ${{ steps.lock.outputs.llama_cpp_commit }}
       release: ${{ steps.lock.outputs.release }}
       matrix: ${{ steps.targets.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The verifier's TARGETS table is the only list of release files; the
       # build matrix is generated from it so it cannot go stale.
@@ -86,13 +88,16 @@ jobs:
               || { echo "::error::$LOCK must contain exactly one '$1' line"; exit 1; }
           }
           llama_cpp_tag="$(value llama_cpp_tag)"
+          llama_cpp_commit="$(value llama_cpp_commit)"
           release="$(value release)"
           [[ "$llama_cpp_tag" =~ ^(b[0-9]+|v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::bad llama_cpp_tag '$llama_cpp_tag'"; exit 1; }
+          [[ "$llama_cpp_commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad llama_cpp_commit '$llama_cpp_commit' (expected lowercase 40-char hex SHA)"; exit 1; }
           [[ "$release" =~ ^llama/${llama_cpp_tag}-r[0-9]+$ ]] \
             || { echo "::error::release '$release' must be llama/${llama_cpp_tag}-r<N>"; exit 1; }
           echo "llama_cpp_tag=$llama_cpp_tag" >> "$GITHUB_OUTPUT"
+          echo "llama_cpp_commit=$llama_cpp_commit" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "Pinned llama.cpp $llama_cpp_tag, release $release"
+          echo "Pinned llama.cpp $llama_cpp_tag ($llama_cpp_commit), release $release"
 
       - name: Check the tag matches the lock and is unpublished
         if: startsWith(github.ref, 'refs/tags/llama/')
@@ -120,15 +125,15 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.pin.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
       - name: Install Vulkan SDK
         if: matrix.vulkan
-        uses: jakoch/install-vulkan-sdk-action@v1.6.0
+        uses: jakoch/install-vulkan-sdk-action@37effcfa045411f8bfbbda26df2fd1b3bf3436fa # v1.6.0
         with:
           vulkan_version: ${{ env.VULKAN_SDK_VERSION }}
           install_runtime: true
@@ -152,6 +157,7 @@ jobs:
         shell: bash
         env:
           TAG: ${{ needs.pin.outputs.llama_cpp_tag }}
+          EXPECTED_COMMIT: ${{ needs.pin.outputs.llama_cpp_commit }}
         run: |
           for attempt in 1 2 3 4 5 6 7 8; do
             rm -rf llama.cpp
@@ -160,7 +166,12 @@ jobs:
             echo "Clone failed; attempt $((attempt + 1)) of 8 in 15 s"
             sleep 15
           done
-          git -C llama.cpp rev-parse HEAD
+          actual_commit="$(git -C llama.cpp rev-parse HEAD)"
+          echo "Checked out llama.cpp commit $actual_commit"
+          if [[ "$actual_commit" != "$EXPECTED_COMMIT" ]]; then
+            echo "::error::llama.cpp tag $TAG resolved to $actual_commit, expected pinned commit $EXPECTED_COMMIT"
+            exit 1
+          fi
 
       - name: Configure
         shell: bash
@@ -243,7 +254,7 @@ jobs:
           grep -v '^sha256 ' "$LOCK" > "$RUNNER_TEMP/unhashed.lock"
           python "$VERIFY" --lock "$RUNNER_TEMP/unhashed.lock" --run --strict --require-run "staging/${{ matrix.file }}"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.file }}
           path: staging/
@@ -257,14 +268,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release
           merge-multiple: true
@@ -290,6 +303,11 @@ jobs:
         run: |
           sha256sum lattice-llama-server-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
+
+      - name: Attest sidecar build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'release/lattice-llama-server-*'
 
       - name: Publish (never overwrites)
         env:

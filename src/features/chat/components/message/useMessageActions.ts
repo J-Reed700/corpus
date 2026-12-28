@@ -2,9 +2,7 @@ import { useCallback, useContext, useState } from 'react';
 
 import { QueryClientContext } from '@tanstack/react-query';
 
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
-import { useCloudModelCatalogs } from '@/features/model/hooks/useCloudModels';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
+import { useActiveModels, useCloudModelCatalogs, useDownloadedModels } from '@/features/model';
 import type { ChatModelChoice } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

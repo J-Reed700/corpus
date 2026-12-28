@@ -106,7 +106,7 @@ export function useJournalSpaces(options: {
     if (journalCreationRef.current) return journalCreationRef.current;
     const request = (async () => {
       try {
-        const journals = await queryClient.fetchQuery(journalsQueryOptions(api));
+        const journals = await queryClient.fetchQuery({ ...journalsQueryOptions(api), staleTime: 0 });
         return createJournal(queryClient, {
           name: nextJournalName(journals),
           description: null,
@@ -133,7 +133,7 @@ export function useJournalSpaces(options: {
 
     const ensureJournal = async () => {
       setTopLevelError(null);
-      const fetched = await queryClient.fetchQuery(journalsQueryOptions(api));
+      const fetched = await queryClient.fetchQuery({ ...journalsQueryOptions(api), staleTime: 0 });
       if (cancelled) return;
       const active = fetched.filter(journal => !journal.isArchived);
       if (fetched.length > 0) initialJournalHandledRef.current = true;
@@ -299,7 +299,7 @@ export function useJournalSpaces(options: {
     } catch {
       // Ignore
     }
-    const remaining = (await queryClient.fetchQuery(journalsQueryOptions(api))).filter(journal => !journal.isArchived);
+    const remaining = (await queryClient.fetchQuery({ ...journalsQueryOptions(api), staleTime: 0 })).filter(journal => !journal.isArchived);
     const params = new URLSearchParams(searchParams);
     params.delete('entryId');
     if (remaining.length === 0) {

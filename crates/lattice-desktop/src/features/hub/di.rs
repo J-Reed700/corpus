@@ -23,7 +23,7 @@ use crate::features::hub::repository::grant_store::SqlGrantStore;
 use crate::features::hub::repository::manifest_repo;
 use crate::features::hub::repository::spoke_store::{self, SpokeRole};
 use crate::features::hub::review_queue::SqlReviewQueue;
-use crate::features::hub::runtime_host::{HubHostController, HubHostRuntimeState};
+use crate::features::hub::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
 use crate::features::hub::search_adapter::HubPassageSearch;
 use crate::features::hub::source_reader::HubSourceReader;
 use crate::interfaces::di::Container;
@@ -41,6 +41,7 @@ use lattice_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts, Upli
 use lattice_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
 use std::net::SocketAddr;
 use std::sync::Arc;
+use tokio::sync::MutexGuard;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -409,94 +410,213 @@ pub async fn start_in_app_host(
     container: &Container,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
-    let started = start_with_saved_settings(container, controller).await?;
-    apply_later_changes(container, controller, started).await
+    let guard = controller.lock_lifecycle().await;
+    match start_with_saved_settings_locked(container, controller, &guard, true).await? {
+        HostStartOutcome::Running(started) => {
+            apply_later_changes_locked(container, controller, &guard, started, true).await
+        }
+        HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
+    }
+}
+
+/// Moves an already-running in-app server to a new bind address without
+/// resurrecting a server that was concurrently stopped or switched to Spoke
+/// mode. If the new address cannot bind, the previous listener stays up.
+pub async fn move_in_app_host(
+    container: &Container,
+    controller: &HubHostController,
+) -> Result<HubHostStatusDto> {
+    let guard = controller.lock_lifecycle().await;
+    match start_with_saved_settings_locked(container, controller, &guard, false).await? {
+        HostStartOutcome::Running(started) => {
+            apply_later_changes_locked(container, controller, &guard, started, false).await
+        }
+        HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
+    }
 }
 
 /// Restarts the running server after a change to what it serves or to whom it
 /// lets in. If that fails the server is stopped, since it would otherwise go on
-/// serving by the settings that were just replaced.
+/// serving by the settings that were just replaced. Respects a concurrent stop
+/// or Spoke-mode switch instead of resurrecting the server.
 pub async fn restart_in_app_host(
     container: &Container,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
-    let restarted = restart_or_stop(container, controller).await?;
-    apply_later_changes(container, controller, restarted).await
+    let guard = controller.lock_lifecycle().await;
+    match restart_or_stop_locked(container, controller, &guard).await? {
+        HostStartOutcome::Running(restarted) => {
+            apply_later_changes_locked(container, controller, &guard, restarted, false).await
+        }
+        HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
+    }
+}
+
+/// Starts the in-app Memory Hub on app launch when `auto_start` is enabled and
+/// this Lattice is in Hub mode. Does not require `enabled` to have been left on
+/// from the prior session, so manually stopping once does not permanently break
+/// "Start automatically when Lattice opens".
+pub async fn maybe_auto_start_in_app_host(container: &Container, controller: &HubHostController) {
+    let host_cfg = match control_store::load_host_settings(container.database()).await {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            tracing::warn!(%error, "Could not load Memory Hub host settings for auto-start");
+            return;
+        }
+    };
+    if !host_cfg.auto_start {
+        return;
+    }
+    match spoke_store::load_spoke_settings(container.database()).await {
+        Ok(connection) if connection.role == SpokeRole::Spoke => {
+            return;
+        }
+        Err(error) => {
+            tracing::warn!(%error, "Could not load Memory Hub role for auto-start");
+            return;
+        }
+        Ok(_) => {}
+    }
+    if let Err(error) = start_in_app_host(container, controller).await {
+        tracing::warn!(%error, "Failed to auto-start in-app Memory Hub host");
+    }
 }
 
 /// A server that has just started, and the settings it started with.
 type StartedHost = (HubHostRuntimeState, HubHostSettingsRow);
 
-/// Restarts a server whose settings were changed while it was starting. That
-/// change found no running server, so nothing else restarts it.
-async fn apply_later_changes(
+enum HostStartOutcome {
+    Running(StartedHost),
+    Stopped(HubHostRuntimeState, HubHostSettingsRow),
+}
+
+/// Reconciles settings that changed while the server was starting (e.g., an
+/// unfiled sensitivity change, a stop request, or a switch to Spoke mode).
+async fn apply_later_changes_locked(
     container: &Container,
     controller: &HubHostController,
+    guard: &MutexGuard<'_, ()>,
     started: StartedHost,
+    reject_spoke: bool,
 ) -> Result<HubHostStatusDto> {
     let (mut runtime, mut serving) = started;
     loop {
-        let saved = control_store::load_host_settings(container.database()).await;
-        if saved.is_ok_and(|saved| saved.exposes_the_same_as(&serving)) {
-            return Ok(compose_host_status(runtime, serving));
+        let connection = spoke_store::load_spoke_settings(container.database()).await;
+        if connection.is_ok_and(|c| c.role == SpokeRole::Spoke) {
+            let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
+            let _ = control_store::set_host_enabled(container.database(), false).await;
+            let mut settings = control_store::load_host_settings(container.database())
+                .await
+                .unwrap_or(serving);
+            settings.enabled = false;
+            if reject_spoke {
+                return Err(AppError::InvalidInput(
+                    "This Lattice is connected to a Hub as a Spoke. Switch it to Hub mode to run \
+                     its own server."
+                        .into(),
+                ));
+            }
+            return Ok(compose_host_status(stopped, settings));
         }
-        (runtime, serving) = restart_or_stop(container, controller).await?;
+        let saved = control_store::load_host_settings(container.database()).await;
+        if let Ok(saved) = saved {
+            if !saved.enabled {
+                let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
+                return Ok(compose_host_status(stopped, saved));
+            }
+            if saved.exposes_the_same_as(&serving) {
+                return Ok(compose_host_status(runtime, serving));
+            }
+        }
+        match restart_or_stop_locked(container, controller, guard).await? {
+            HostStartOutcome::Running((next_runtime, next_serving)) => {
+                runtime = next_runtime;
+                serving = next_serving;
+            }
+            HostStartOutcome::Stopped(stopped_runtime, stopped_settings) => {
+                return Ok(compose_host_status(stopped_runtime, stopped_settings));
+            }
+        }
     }
 }
 
-fn sanitized_restart_reason(err: AppError) -> String {
-    let api = ApiError::from(err);
-    let Some(detail) = api.details.as_deref().map(str::trim) else {
-        return api.message;
-    };
-    if detail.is_empty() || api.message.contains(detail) {
-        return api.message;
-    }
-    format!("{}: {detail}", api.message)
-}
-
-async fn restart_or_stop(
+async fn restart_or_stop_locked(
     container: &Container,
     controller: &HubHostController,
-) -> Result<StartedHost> {
-    match start_with_saved_settings(container, controller).await {
-        Ok(started) => Ok(started),
+    guard: &MutexGuard<'_, ()>,
+) -> Result<HostStartOutcome> {
+    match start_with_saved_settings_locked(container, controller, guard, false).await {
+        Ok(outcome) => Ok(outcome),
         Err(err) => {
-            let reason = sanitized_restart_reason(err);
+            let reason = ApiError::sanitized_reason(err);
             let message = format!(
                 "Your change is saved, but the server could not restart with it and was \
                  stopped. {reason}"
             );
-            controller.stop_after_failure(message.clone()).await;
+            controller
+                .stop_after_failure_with_guard(guard, message.clone())
+                .await;
             Err(AppError::InvalidInput(message))
         }
     }
 }
 
-/// Wires `mount_hub` against the live desktop [`Container`] and serves it.
-async fn start_with_saved_settings(
+/// Wires `mount_hub` against the live desktop [`Container`] and serves it while
+/// holding `controller.lock_lifecycle()`.
+async fn start_with_saved_settings_locked(
     container: &Container,
     controller: &HubHostController,
-) -> Result<StartedHost> {
+    guard: &MutexGuard<'_, ()>,
+    force_enable: bool,
+) -> Result<HostStartOutcome> {
     let connection = spoke_store::load_spoke_settings(container.database()).await?;
-    if connection.role == SpokeRole::Spoke {
-        return Err(AppError::InvalidInput(
-            "This Lattice is connected to a Hub as a Spoke. Switch it to Hub mode to run its \
-             own server."
-                .into(),
-        ));
-    }
     let mut settings = control_store::load_host_settings(container.database())
         .await
         .map_err(map_hub_err)?;
+    if connection.role == SpokeRole::Spoke {
+        let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
+        if settings.enabled {
+            let _ = control_store::set_host_enabled(container.database(), false).await;
+            settings.enabled = false;
+        }
+        if force_enable {
+            return Err(AppError::InvalidInput(
+                "This Lattice is connected to a Hub as a Spoke. Switch it to Hub mode to run its \
+                 own server."
+                    .into(),
+            ));
+        }
+        return Ok(HostStartOutcome::Stopped(stopped, settings));
+    }
+    if !force_enable && !settings.enabled {
+        let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
+        return Ok(HostStartOutcome::Stopped(stopped, settings));
+    }
     let bind_addr: SocketAddr = settings.bind_addr.parse().map_err(|err| {
         AppError::InvalidInput(format!(
             "Invalid bind address '{}': {err}",
             settings.bind_addr
         ))
     })?;
-    let instance_id =
-        load_or_create_instance_id(container.core.data_dir()).map_err(AppError::InternalError)?;
+    let data_dir = container.core.data_dir().to_path_buf();
+    let instance_id = tokio::task::spawn_blocking(move || load_or_create_instance_id(&data_dir))
+        .await
+        .map_err(|err| {
+            tracing::warn!(%err, "Memory Hub instance ID task failed");
+            AppError::InternalError(
+                "Could not load the local Memory Hub identity. Check permissions on the Lattice \
+                 data folder."
+                    .into(),
+            )
+        })?
+        .map_err(|err| {
+            tracing::warn!(%err, "Failed to load or create Memory Hub instance ID");
+            AppError::InternalError(
+                "Could not load the local Memory Hub identity. Check permissions on the Lattice \
+                 data folder."
+                    .into(),
+            )
+        })?;
 
     let mut security = OriginHostPolicy::loopback();
     for host in &settings.allow_hosts {
@@ -531,14 +651,16 @@ async fn start_with_saved_settings(
         },
     );
 
-    let runtime = controller.start(bind_addr, handle).await?;
-    if !settings.enabled {
+    let runtime = controller
+        .start_with_guard(guard, bind_addr, handle)
+        .await?;
+    if force_enable && !settings.enabled {
         control_store::set_host_enabled(container.database(), true)
             .await
             .map_err(map_hub_err)?;
         settings.enabled = true;
     }
-    Ok((runtime, settings))
+    Ok(HostStartOutcome::Running((runtime, settings)))
 }
 
 /// Loads or creates the persistent [`InstanceId`] stored in `data_dir/.lattice-instance-id`.
@@ -614,7 +736,7 @@ mod tests {
 
     #[test]
     fn restart_reason_sanitizes_database_errors_and_preserves_invalid_input() {
-        let input = sanitized_restart_reason(AppError::InvalidInput(
+        let input = ApiError::sanitized_reason(AppError::InvalidInput(
             "Could not bind Memory Hub to 127.0.0.1:7420: address in use".into(),
         ));
         assert_eq!(
@@ -622,7 +744,7 @@ mod tests {
             "Could not bind Memory Hub to 127.0.0.1:7420: address in use"
         );
 
-        let schema = sanitized_restart_reason(AppError::Database(
+        let schema = ApiError::sanitized_reason(AppError::Database(
             "failed to load hub host settings: no such table: hub_host_settings".into(),
         ));
         assert!(schema.starts_with("Database error"));
@@ -631,9 +753,203 @@ mod tests {
             "schema detail leaked: {schema}"
         );
 
-        let busy = sanitized_restart_reason(AppError::DatabaseBusy(
+        let busy = ApiError::sanitized_reason(AppError::DatabaseBusy(
             "failed to begin write tx: database is locked".into(),
         ));
         assert!(busy.starts_with("Database busy"));
+    }
+
+    async fn test_container() -> (tempfile::TempDir, Container, HubHostController) {
+        let tmp = tempfile::tempdir().unwrap();
+        let database = DatabaseConnection::new(tmp.path().join("app.db"))
+            .await
+            .unwrap();
+        initialize_database(database.database()).await.unwrap();
+        let container = Container::new(
+            database.database().clone(),
+            None,
+            tmp.path().to_path_buf(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        (tmp, container, HubHostController::new())
+    }
+
+    #[tokio::test]
+    async fn maybe_auto_start_runs_after_manual_stop_and_skips_spoke_mode() {
+        let (_tmp, container, controller) = test_container().await;
+        control_store::save_host_config(
+            container.database(),
+            &control_store::HubHostConfig {
+                enabled: false,
+                auto_start: true,
+                bind_addr: "127.0.0.1:0".into(),
+                allow_hosts: Vec::new(),
+                allow_origins: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+
+        // Even after a manual stop left `enabled = false`, `auto_start = true`
+        // starts the host on launch.
+        maybe_auto_start_in_app_host(&container, &controller).await;
+        assert!(matches!(
+            controller.status().await,
+            HubHostRuntimeState::Running { .. }
+        ));
+        assert!(
+            control_store::load_host_settings(container.database())
+                .await
+                .unwrap()
+                .enabled
+        );
+
+        // Manually stop again, then switch to Spoke mode -> auto-start skips cleanly.
+        crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+            container.database(),
+            &controller,
+        )
+        .await
+        .unwrap();
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+        spoke_store::save_spoke_settings(
+            container.database(),
+            &spoke_store::SpokeSettings {
+                role: SpokeRole::Spoke,
+                hub_url: Some("https://hub.example.com".into()),
+                credential_ref: None,
+                memory_forwarding: spoke_store::MemoryForwarding::Off,
+                allow_insecure_http: false,
+            },
+        )
+        .await
+        .unwrap();
+        maybe_auto_start_in_app_host(&container, &controller).await;
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+
+        // Back in Hub mode with `auto_start = false` -> does not auto-start.
+        spoke_store::save_spoke_settings(
+            container.database(),
+            &spoke_store::SpokeSettings {
+                role: SpokeRole::Hub,
+                hub_url: None,
+                credential_ref: None,
+                memory_forwarding: spoke_store::MemoryForwarding::Off,
+                allow_insecure_http: false,
+            },
+        )
+        .await
+        .unwrap();
+        control_store::save_host_config(
+            container.database(),
+            &control_store::HubHostConfig {
+                enabled: false,
+                auto_start: false,
+                bind_addr: "127.0.0.1:0".into(),
+                allow_hosts: Vec::new(),
+                allow_origins: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+        maybe_auto_start_in_app_host(&container, &controller).await;
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn restart_and_move_never_resurrect_stopped_or_spoke_host_and_start_stop_stay_consistent()
+    {
+        let (_tmp, container, controller) = test_container().await;
+        control_store::save_host_config(
+            container.database(),
+            &control_store::HubHostConfig {
+                enabled: false,
+                auto_start: false,
+                bind_addr: "127.0.0.1:0".into(),
+                allow_hosts: Vec::new(),
+                allow_origins: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+
+        let started = start_in_app_host(&container, &controller).await.unwrap();
+        assert_eq!(started.state, "running");
+        assert!(started.enabled);
+
+        crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+            container.database(),
+            &controller,
+        )
+        .await
+        .unwrap();
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+
+        // A late restart or address move after stop must NOT resurrect the host.
+        let after_restart = restart_in_app_host(&container, &controller).await.unwrap();
+        assert_eq!(after_restart.state, "stopped");
+        assert!(!after_restart.enabled);
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+
+        let after_move = move_in_app_host(&container, &controller).await.unwrap();
+        assert_eq!(after_move.state, "stopped");
+        assert!(!after_move.enabled);
+        assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
+
+        // Concurrent start + stop serialize cleanly so DB `enabled` always
+        // matches runtime state.
+        let (start_res, stop_res) = tokio::join!(
+            start_in_app_host(&container, &controller),
+            crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+                container.database(),
+                &controller,
+            ),
+        );
+        start_res.unwrap();
+        stop_res.unwrap();
+
+        let final_runtime = controller.status().await;
+        let final_settings = control_store::load_host_settings(container.database())
+            .await
+            .unwrap();
+        let is_running = matches!(final_runtime, HubHostRuntimeState::Running { .. });
+        assert_eq!(
+            is_running, final_settings.enabled,
+            "runtime state ({final_runtime:?}) diverged from persisted enabled={}",
+            final_settings.enabled
+        );
+        controller.stop(UI_DRAIN).await;
+    }
+
+    #[tokio::test]
+    async fn instance_id_io_error_does_not_leak_data_dir_path() {
+        let (tmp, container, controller) = test_container().await;
+        // A directory at `.lattice-instance-id` forces `read_to_string` to fail
+        // with an OS error whose raw string mentions `tmp.path()`.
+        std::fs::create_dir(tmp.path().join(".lattice-instance-id")).unwrap();
+        control_store::save_host_config(
+            container.database(),
+            &control_store::HubHostConfig {
+                enabled: false,
+                auto_start: false,
+                bind_addr: "127.0.0.1:0".into(),
+                allow_hosts: Vec::new(),
+                allow_origins: Vec::new(),
+            },
+        )
+        .await
+        .unwrap();
+
+        let err = start_in_app_host(&container, &controller)
+            .await
+            .unwrap_err();
+        let msg = ApiError::sanitized_reason(err);
+        let dir_str = tmp.path().display().to_string();
+        assert!(
+            !msg.contains(&dir_str) && !msg.contains(".lattice-instance-id"),
+            "data_dir path leaked into IPC error: {msg}"
+        );
     }
 }

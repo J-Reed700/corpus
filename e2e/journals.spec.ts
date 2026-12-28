@@ -15,10 +15,12 @@ test('a first visit makes a journal and a page; writing autosaves and survives a
   expect(argsOf(backend, 'create_journal').map(args => (args.request as { name: string }).name)).toEqual(['Journal 1']);
   expect(backend.state.pages).toHaveLength(1);
 
+  const revisionBeforeEdit = backend.state.pages[0].revision;
   await body(page).click();
   await page.keyboard.type('Sourdough starter fed at 7am; doubled by noon.');
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect.poll(() => backend.state.pages[0].revision).toBeGreaterThan(revisionBeforeEdit);
   await expect.poll(() => backend.state.pages[0].content).toContain('Sourdough starter fed at 7am; doubled by noon.');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
   await title(page).fill('Bread notes');
   await title(page).press('Enter');
@@ -55,9 +57,9 @@ test('a page save that fails says so and can be retried without losing the text'
   expect(backend.state.pages[0].revision).toBe(3);
 
   await retry.click();
+  await expect.poll(() => backend.state.pages[0].revision).toBe(4);
+  await expect.poll(() => backend.state.pages[0].content).toContain('First trusses set on 30 June.');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  expect(backend.state.pages[0].revision).toBe(4);
-  expect(backend.state.pages[0].content).toContain('First trusses set on 30 June.');
   await expect(body(page)).toContainText('First trusses set on 30 June.');
 });
 

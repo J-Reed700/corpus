@@ -58,7 +58,6 @@ export function useSpaceSensitivityChange(): SpaceSensitivityChange {
     spaceId: string,
     sensitivity: SensitivityLevel,
     confirmedGainingClientIds: string[],
-    note?: string,
   ) => {
     try {
       const { losingRead } = await setSpaceSensitivity.mutateAsync({
@@ -70,7 +69,7 @@ export function useSpaceSensitivityChange(): SpaceSensitivityChange {
         message:
           losingRead.length > 0
             ? `${losingRead.length} client${losingRead.length === 1 ? '' : 's'} can no longer read this space.`
-            : note,
+            : undefined,
       });
     } catch (error) {
       reportFailure(error);
@@ -82,12 +81,12 @@ export function useSpaceSensitivityChange(): SpaceSensitivityChange {
     try {
       const preview = await api.hubPreviewSensitivityChange(space.spaceId, next);
       if (!preview.ok) throw new Error(preview.error);
-      if (preview.data.gainingRead.length > 0) {
+      const resumesAutoPush = Boolean(pushNote(space, next));
+      if (preview.data.gainingRead.length > 0 || resumesAutoPush) {
         setPending({ ...space, next, impact: preview.data });
         return;
       }
-      // No question to put it in, so it goes with the confirmation of the change.
-      await apply(space.spaceId, next, [], pushNote(space, next));
+      await apply(space.spaceId, next, []);
     } catch (error) {
       reportFailure(error);
     } finally {
@@ -118,7 +117,9 @@ export function useSpaceSensitivityChange(): SpaceSensitivityChange {
         title={`Lower sensitivity of “${pending?.name ?? ''}”?`}
         message={
           pending
-            ? `Changing from ${levelName(pending.impact.currentSensitivity)} to ${levelName(pending.impact.nextSensitivity)} will immediately grant read access to: ${pending.impact.gainingRead.map((c) => c.name).join(', ')}.${resumes ? ` ${resumes}` : ''}`
+            ? pending.impact.gainingRead.length > 0
+              ? `Changing from ${levelName(pending.impact.currentSensitivity)} to ${levelName(pending.impact.nextSensitivity)} will immediately grant read access to: ${pending.impact.gainingRead.map((c) => c.name).join(', ')}.${resumes ? ` ${resumes}` : ''}`
+              : `Changing from ${levelName(pending.impact.currentSensitivity)} to ${levelName(pending.impact.nextSensitivity)} ends Restricted protection for this space. ${resumes ?? ''}`
             : ''
         }
         confirmLabel="Confirm change"

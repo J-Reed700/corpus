@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import { clearDraft, useDraft } from '@/shared/drafts/drafts';
 
 import {

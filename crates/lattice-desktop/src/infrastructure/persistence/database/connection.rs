@@ -121,7 +121,15 @@ impl DatabaseConnection {
         let (reader_pool, writer_pool, recovered_from) =
             Self::create_pools_with_corruption_recovery(&db_path).await?;
         let database = Database::with_writer_pool(reader_pool, writer_pool);
+        Self::assert_foreign_keys_enabled(&database).await?;
 
+        Ok(Self {
+            database,
+            recovered_from,
+        })
+    }
+
+    async fn assert_foreign_keys_enabled(database: &Database) -> Result<()> {
         let mut read = database
             .begin_read()
             .await
@@ -139,11 +147,7 @@ impl DatabaseConnection {
                 "Failed to enable foreign key constraints".to_string(),
             ));
         }
-
-        Ok(Self {
-            database,
-            recovered_from,
-        })
+        Ok(())
     }
 
     /// Opens an existing SQLite database without creating it, without running
@@ -178,6 +182,7 @@ impl DatabaseConnection {
                 ))
             })?;
         let database = Database::with_writer_pool(reader_pool, writer_pool);
+        Self::assert_foreign_keys_enabled(&database).await?;
         Ok(Self {
             database,
             recovered_from: None,
@@ -649,5 +654,49 @@ mod tests {
         let moved = dir.path().join("populated-moved.db");
         rename_after_sqlite_close(&db, &moved).await.unwrap();
         assert!(moved.exists());
+    }
+
+    #[tokio::test]
+    async fn helper_openers_apply_busy_timeout_and_existing_open_verifies_foreign_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("pragmas.db");
+        let conn = DatabaseConnection::new(db.clone()).await.unwrap();
+        conn.close().await.unwrap();
+
+        let existing = DatabaseConnection::open_existing_no_migrate(db.clone())
+            .await
+            .unwrap();
+        let mut read = existing.database().begin_read().await.unwrap();
+        let fk: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(&mut *read)
+            .await
+            .unwrap();
+        assert_eq!(fk, 1);
+        read.commit().await.unwrap();
+        existing.close().await.unwrap();
+
+        let expected_ms = i64::try_from(BUSY_TIMEOUT.as_millis()).unwrap();
+        // Open with `open_to_change` first so the test database transitions
+        // from WAL to rollback journal mode before `open_to_read` opens it
+        // read-only with `journal_mode = DELETE`.
+        let rw = open_to_change(&db).await.unwrap();
+        let mut w = rw.begin_read().await.unwrap();
+        let rw_busy: i64 = sqlx::query_scalar("PRAGMA busy_timeout")
+            .fetch_one(&mut *w)
+            .await
+            .unwrap();
+        assert_eq!(rw_busy, expected_ms);
+        w.commit().await.unwrap();
+        rw.close().await;
+
+        let ro = open_to_read(&db).await.unwrap();
+        let mut r = ro.begin_read().await.unwrap();
+        let ro_busy: i64 = sqlx::query_scalar("PRAGMA busy_timeout")
+            .fetch_one(&mut *r)
+            .await
+            .unwrap();
+        assert_eq!(ro_busy, expected_ms);
+        r.commit().await.unwrap();
+        ro.close().await;
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import type { ExplorerLineRange } from '@/features/explorer';
 import type { CodeReviewDrillDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
 

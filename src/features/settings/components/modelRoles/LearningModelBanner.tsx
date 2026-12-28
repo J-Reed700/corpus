@@ -9,7 +9,7 @@
 
 import { TriangleAlert } from 'lucide-react';
 
-import { useAdoptChatModel } from '@/features/model/hooks/useAdoptChatModel';
+import { useAdoptChatModel } from '@/features/model';
 import { learningModelState } from '@/shared/settings/learningModelState';
 
 import { useModelRoles } from './ModelRolesContext';

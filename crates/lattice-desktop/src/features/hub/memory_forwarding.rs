@@ -122,22 +122,25 @@ impl HubMemoryForwardJobHandler {
         else {
             return Ok(memory_not_found(memory_item_id));
         };
-        if !is_in_use(&item) {
-            // It may have reached the Hub before it was forgotten here, with
-            // taking it back interrupted. This is the retry.
-            return match spoke_store::lookup_forwarded_target(&self.database, &item.id).await? {
-                Some(target) => self.take_back(context, client, &item.id, target).await,
-                None => Ok(JobOutcome::Failed {
+        if !may_stay_on_hub(&item) {
+            // It may have reached the Hub before it was forgotten, restricted,
+            // or narrowed to private here, with taking it back interrupted.
+            // This is the retry.
+            if let Some(target) =
+                spoke_store::lookup_forwarded_target(&self.database, &item.id).await?
+            {
+                return self.take_back(context, client, &item.id, target).await;
+            }
+            if !is_in_use(&item) {
+                return Ok(JobOutcome::Failed {
                     code: MEMORY_INACTIVE.to_owned(),
                     message: "Inactive or forgotten memories are not forwarded to the hub"
                         .to_owned(),
-                }),
-            };
-        }
-        if item.is_restricted {
-            return Ok(kept_on_this_device(item.id));
-        }
-        if shareable_scope(&item).is_none() {
+                });
+            }
+            if item.is_restricted {
+                return Ok(kept_on_this_device(item.id));
+            }
             return Ok(private_to_this_device(item.id));
         }
         // This is the retry of one that went as a new memory. The Hub knows it by
@@ -488,7 +491,8 @@ impl HubMemoryForwardJobHandler {
     }
 
     /// Closes the gap between reading a memory and recording what the Hub made
-    /// of it: forgotten or replaced meanwhile, it must not stay there.
+    /// of it: forgotten, replaced, restricted, or narrowed to private meanwhile,
+    /// it must not stay there.
     async fn take_back_if_no_longer_used(
         &self,
         context: &JobContext,
@@ -498,7 +502,7 @@ impl HubMemoryForwardJobHandler {
     ) -> Result<Option<JobOutcome>> {
         let now =
             spoke_store::load_memory_item_for_forwarding(&self.database, memory_item_id).await?;
-        if now.as_ref().is_some_and(is_in_use) {
+        if now.as_ref().is_some_and(may_stay_on_hub) {
             return Ok(None);
         }
         let target = match (&sent.memory_id, &sent.proposal_id) {
@@ -867,6 +871,12 @@ fn no_longer_to_be_forgotten(item: MemoryForwardRow) -> Option<JobOutcome> {
 
 fn is_in_use(item: &MemoryForwardRow) -> bool {
     !item.forgotten && item.state == "active"
+}
+
+/// Whether `item` may stay on the Hub: still in use, not in a Restricted space,
+/// and carrying a shareable scope.
+fn may_stay_on_hub(item: &MemoryForwardRow) -> bool {
+    is_in_use(item) && !item.is_restricted && shareable_scope(item).is_some()
 }
 
 /// Who may read `item` beyond the chat, folder or course it was learned in.

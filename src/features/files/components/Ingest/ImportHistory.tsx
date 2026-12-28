@@ -2,13 +2,13 @@
 import { type FC, useEffect, useState } from 'react';
 
 import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { open } from '@tauri-apps/plugin-dialog';
 
 import { useApi } from '@/contexts/ApiContext';
 import { BATCH_IMPORT_JOBS } from '@/features/batch/jobKinds';
 import { formatDisplayPath, isInternalLatticePath } from '@/features/files/model/documentMetadata';
 import type { ApiClient } from '@/lib/api';
 import { useJobStatus } from '@/shared/jobs/jobs';
+import { openNativeDialog } from '@/shared/runtime/nativeDialogs';
 import type { BatchJobSummary, BatchJobStatus, BatchJobItem } from '@/types/api/batch';
 import { listAllBatchJobs, deleteBatchJob, retryFailedItems, getBatchJobDetails, BATCH_IMPORT_JOBS_QUERY_KEY } from '@/utils/batchHistory';
 import { validateIndexablePath } from '@/utils/indexingFileValidation';
@@ -131,7 +131,7 @@ export const ImportHistory: FC<ImportHistoryProps> = ({ onRefresh }) => {
     try {
       let replacement: string | undefined;
       if (replace && item) {
-        const chosen = await open({ multiple: false, directory: false, title: `Replace ${fileName(item.target)}`,
+        const chosen = await openNativeDialog({ multiple: false, directory: false, title: `Replace ${fileName(item.target)}`,
           ...(item.target.toLowerCase().endsWith('.pdf') ? { filters: [{ name: 'PDF', extensions: ['pdf'] }] } : {}),
         });
         if (!chosen) return; // Cancellation preserves the failed item and its reason.

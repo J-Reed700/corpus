@@ -4,10 +4,12 @@
  * Two questions, two sources: "has the user already dismissed this?" comes
  * from the settings repository, "does this machine still need models?" from
  * the backend's own check. The status call only runs when the first answer is
- * no, so a returning user never pays for it.
+ * no, so a returning user never pays for it. `ModelSetupModal` itself is lazy
+ * and mounted only while open so hardware probing and modal chunks stay off
+ * cold boot.
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -15,7 +17,9 @@ import { useApi } from '@/contexts/ApiContext';
 import { useFirstRunDismissal } from '@/features/model/hooks/useFirstRunDismissal';
 import { firstRunStatusQueryOptions } from '@/features/model/hooks/useFirstRunSetup';
 
-import { ModelSetupModal } from './ModelSetupModal';
+const ModelSetupModal = lazy(async () => ({
+  default: (await import('./ModelSetupModal')).ModelSetupModal,
+}));
 
 export function FirstRunGate() {
   const api = useApi();
@@ -32,12 +36,16 @@ export function FirstRunGate() {
   const open = !closed && statusQuery.data?.needs_setup === true;
   const setOpen = (next: boolean) => setClosed(!next);
 
+  if (!open) return null;
+
   return (
-    <ModelSetupModal
-      open={open}
-      onOpenChange={setOpen}
-      onComplete={() => setClosed(true)}
-      onDismiss={dismiss}
-    />
+    <Suspense fallback={null}>
+      <ModelSetupModal
+        open={open}
+        onOpenChange={setOpen}
+        onComplete={() => setClosed(true)}
+        onDismiss={dismiss}
+      />
+    </Suspense>
   );
 }

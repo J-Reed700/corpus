@@ -52,9 +52,15 @@ pub async fn hub_accept_proposal(
     proposal_id: String,
     container: State<'_, Container>,
 ) -> Result<HubProposalDecisionDto, ApiError> {
-    commands::hub_accept_proposal_impl(container.database(), proposal_id)
+    let decision = commands::hub_accept_proposal_impl(container.database(), proposal_id)
         .await
-        .map_err(ApiError::from)
+        .map_err(ApiError::from)?;
+    if !decision.already_decided {
+        if let Some(memory_id) = decision.memory_id.as_deref() {
+            container.index_saved_memory(memory_id).await;
+        }
+    }
+    Ok(decision)
 }
 
 #[tauri::command]
@@ -73,9 +79,14 @@ pub async fn hub_reject_proposal(
 pub async fn hub_accept_owner_proposals(
     container: State<'_, Container>,
 ) -> Result<HubBulkAcceptProposalsDto, ApiError> {
-    commands::hub_accept_owner_proposals_impl(container.database())
-        .await
-        .map_err(ApiError::from)
+    let (result, accepted_memory_ids) =
+        commands::hub_accept_owner_proposals_with_ids(container.database())
+            .await
+            .map_err(ApiError::from)?;
+    for memory_id in accepted_memory_ids {
+        container.index_saved_memory(&memory_id).await;
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -183,6 +194,20 @@ pub async fn hub_preview_sensitivity_change(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn hub_preview_default_sensitivity_change(
+    next_sensitivity: String,
+    container: State<'_, Container>,
+) -> Result<HubSensitivityImpactDto, ApiError> {
+    commands::vaults::hub_preview_default_sensitivity_change_impl(
+        container.database(),
+        next_sensitivity,
+    )
+    .await
+    .map_err(ApiError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn hub_set_space_sensitivity(
     space_id: String,
     sensitivity: String,
@@ -203,12 +228,17 @@ pub async fn hub_set_space_sensitivity(
 #[specta::specta]
 pub async fn hub_set_default_vault_sensitivity(
     sensitivity: String,
+    confirmed_gaining_client_ids: Vec<String>,
     container: State<'_, Container>,
     controller: State<'_, HubHostController>,
-) -> Result<(), ApiError> {
-    commands::vaults::hub_set_default_vault_sensitivity_impl(container.database(), sensitivity)
-        .await
-        .map_err(ApiError::from)?;
+) -> Result<HubSensitivityImpactDto, ApiError> {
+    let impact = commands::vaults::hub_set_default_vault_sensitivity_impl(
+        container.database(),
+        sensitivity,
+        confirmed_gaining_client_ids,
+    )
+    .await
+    .map_err(ApiError::from)?;
     // A running server read the level when it started.
     if matches!(
         controller.status().await,
@@ -218,7 +248,7 @@ pub async fn hub_set_default_vault_sensitivity(
             .await
             .map_err(ApiError::from)?;
     }
-    Ok(())
+    Ok(impact)
 }
 
 #[tauri::command]
@@ -260,7 +290,7 @@ pub async fn hub_save_host_config(
     .map_err(ApiError::from)?;
     match saved.restart {
         HostRestart::NotNeeded => Ok(saved.status),
-        HostRestart::ToMove => di::start_in_app_host(container.inner(), controller.inner()).await,
+        HostRestart::ToMove => di::move_in_app_host(container.inner(), controller.inner()).await,
         HostRestart::ToApplyAccess => {
             di::restart_in_app_host(container.inner(), controller.inner()).await
         }
@@ -466,6 +496,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             hub_preview_memory_access,
             hub_list_vaults,
             hub_preview_sensitivity_change,
+            hub_preview_default_sensitivity_change,
             hub_set_space_sensitivity,
             hub_set_default_vault_sensitivity,
             hub_set_uplink_space,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Check, ExternalLink, FileText, LoaderCircle, Pause, PencilLine, Play, RotateCcw, Save, Shuffle, Sparkles, Trash2 } from 'lucide-react';
@@ -11,8 +11,7 @@ import { SaveStatus } from '@/components/ui/SaveStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useApi } from '@/contexts/ApiContext';
-import { createNoteSaveQueue } from '@/features/journal/api/noteSaveQueue';
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/api/queries';
+import { createNoteSaveQueue, WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/shell';
 import { HandwrittenSynthesisTools } from '@/features/learning/memory/HandwrittenSynthesisTools';
 import { editedNote, noteEditState, type NoteText, type NotebookDrafts } from '@/features/learning/memory/notebookDrafts';
 import { recallGenerationKey, useRecallGenerationStore } from '@/features/learning/memory/recallGenerationStore';
@@ -23,9 +22,10 @@ import { fromNow, MAX_ATTEMPTS, RELEARN_GAP } from '@/features/learning/recall/f
 import { useSetFlashcardSuspended } from '@/features/learning/recall/flashcards/useFlashcards';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import type { LearningCardDraftDto, LearningCardOriginDto, LearningMemoryDto, LearningProgramDto, StudyCardDto, WorkspaceNoteDto } from '@/lib/bindings';
-import { flushPendingSaves, registerPendingSave } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/pendingSaves';
 import { Editable } from '@/shared/edits/Editable';
 import { openEditor } from '@/shared/edits/editorStore';
+import { useNoteAutosave } from '@/shared/notes/useNoteAutosave';
 import { learningMemoryKey } from '@/shared/queryKeys/learningQueryKeys';
 
 function safeHref(value?: string | null) {
@@ -63,8 +63,8 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
   const client = useQueryClient();
   const saveQueue = useRef(createNoteSaveQueue(api));
   const startedEnsure = useRef(new Set<string>());
+  const savedNotesRef = useRef(new Map<string, WorkspaceNoteDto>());
   const latest = useRef({ memory, drafts });
-  const flushAllRef = useRef<() => Promise<boolean>>(async () => true);
   const [noteMode, setNoteMode] = useState<'typed' | 'split' | 'handwritten'>('typed');
   const [marginOpen, setMarginOpen] = useState(false);
   latest.current = { memory, drafts };
@@ -82,6 +82,7 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
   const save = useMutation({
     mutationFn: ({ snapshot }: { key: string; snapshot: WorkspaceNoteDto }) => saveQueue.current(snapshot),
     onSuccess: async (updated, { key: savedKey }) => {
+      savedNotesRef.current.set(savedKey, updated);
       client.setQueryData<LearningMemoryDto>(learningMemoryKey(program.summary.id), (current) => current && ({
         ...current,
         lessonNotes: current.lessonNotes.map((item) => item.note.id === updated.id ? { ...item, note: updated } : item),
@@ -90,7 +91,7 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
       await client.invalidateQueries({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
     },
   });
-  const saveNote = save.mutate;
+  const saveNoteAsync = save.mutateAsync;
   const resetSave = save.reset;
 
   useEffect(() => {
@@ -107,9 +108,74 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
   const unsaved = noteState?.kind === 'unsaved' ? noteState.edit : undefined;
   const conflict = noteState?.kind === 'conflict';
   const titleMissing = Boolean(note && !title.trim());
+
+  const collectPendingNotes = useCallback((): {
+    blocked: boolean;
+    items: Array<{ key: string; snapshot: WorkspaceNoteDto }>;
+  } => {
+    const latestMemory = latest.current.memory;
+    if (!latestMemory) return { blocked: false, items: [] };
+    let blocked = false;
+    const items: Array<{ key: string; snapshot: WorkspaceNoteDto }> = [];
+    for (const item of latestMemory.lessonNotes ?? []) {
+      const draftKey = `${program.summary.id}:${item.lessonId}`;
+      const edit = latest.current.drafts.edits[draftKey];
+      if (!edit) continue;
+      const acknowledged = savedNotesRef.current.get(draftKey);
+      const effectiveNote =
+        acknowledged && acknowledged.revision >= item.note.revision ? acknowledged : item.note;
+      // If our in-flight save already wrote this exact text before React re-rendered
+      // `drafts.settle`, treat it as settled so flush never sends a duplicate write.
+      if (edit.text.title.trim() === effectiveNote.title && edit.text.content === effectiveNote.content) {
+        continue;
+      }
+      const state = noteEditState(item.note, edit);
+      if (state.kind === 'saved') continue;
+      // A conflict waits for the learner to choose; saving it would write over the note.
+      if (state.kind === 'conflict' || !state.text.title.trim()) {
+        blocked = true;
+        continue;
+      }
+      const snapshot =
+        acknowledged && acknowledged.revision > item.note.revision
+          ? {
+              ...effectiveNote,
+              title: state.edit.text.title.trim(),
+              content: state.edit.text.content,
+              revision: effectiveNote.revision,
+            }
+          : editedNote(item.note, state.edit);
+      items.push({ key: draftKey, snapshot });
+    }
+    return { blocked, items };
+  }, [program.summary.id]);
+
+  const persistPendingNotes = useCallback(async (): Promise<boolean> => {
+    const { blocked, items } = collectPendingNotes();
+    for (const item of items) {
+      try {
+        await saveNoteAsync(item);
+      } catch {
+        return false;
+      }
+    }
+    return !blocked;
+  }, [collectPendingNotes, saveNoteAsync]);
+
+  const autosave = useNoteAutosave({
+    delayMs: NOTE_SAVE_PAUSE_MS,
+    hasUnsavedChanges: () => {
+      const { blocked, items } = collectPendingNotes();
+      return blocked || items.length > 0;
+    },
+    onSave: persistPendingNotes,
+    registerGlobalFlush: true,
+    trackCrossMount: true,
+  });
+
   const saveCurrent = () => {
     if (!note || !unsaved || !title.trim()) return;
-    saveNote({ key, snapshot: editedNote(note, unsaved) });
+    void autosave.flush();
   };
   const conflictActions = note && (
     <NoteConflict
@@ -118,31 +184,13 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
     />
   );
 
-  flushAllRef.current = async () => {
-    const latestMemory = latest.current.memory;
-    if (!latestMemory) return true;
-    for (const item of latestMemory.lessonNotes ?? []) {
-      const draftKey = `${program.summary.id}:${item.lessonId}`;
-      const state = noteEditState(item.note, latest.current.drafts.edits[draftKey]);
-      if (state.kind === 'saved') continue;
-      // A conflict waits for the learner to choose; saving it would write over the note.
-      if (state.kind === 'conflict' || !state.text.title.trim()) return false;
-      try {
-        await save.mutateAsync({ key: draftKey, snapshot: editedNote(item.note, state.edit) });
-      } catch {
-        return false;
-      }
-    }
-    return true;
-  };
-
-  useEffect(() => registerPendingSave(() => flushAllRef.current()), []);
-
   useEffect(() => {
-    if (!unsaved || !note || !unsaved.text.title.trim()) return;
-    const timer = window.setTimeout(() => saveNote({ key, snapshot: editedNote(note, unsaved) }), NOTE_SAVE_PAUSE_MS);
-    return () => window.clearTimeout(timer);
-  }, [key, note, unsaved, saveNote]);
+    if (!unsaved || !note || !unsaved.text.title.trim()) {
+      autosave.cancelTimer();
+      return;
+    }
+    autosave.schedule();
+  }, [autosave, key, note, unsaved]);
 
   const retryEnsure = () => {
     if (!lessonId) return;

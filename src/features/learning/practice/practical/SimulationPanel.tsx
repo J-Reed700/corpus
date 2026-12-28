@@ -11,8 +11,8 @@ import { PracticeThread, type ThreadMessage } from '@/features/learning/practice
 import { StatusLine, type StatusState } from '@/features/learning/practice/shared/StatusLine';
 import { useRetry } from '@/features/learning/practice/shared/useRetry';
 import { SavedSourceCitations } from '@/features/learning/sources/SavedSourceCitations';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import { newId, unwrap } from '@/lib/api';
+import { useCitationDisplayStore } from '@/features/reading';
+import { newId, unwrap } from '@/lib/apiResult';
 import type {
   FinishLearningSimulationRequestDto,
   LearningPracticalActivityDto,

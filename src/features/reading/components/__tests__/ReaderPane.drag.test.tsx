@@ -80,11 +80,27 @@ describe('ReaderPane resizing and focus', () => {
     expect(pane()).toHaveStyle({ width: `${READER_DEFAULT_WIDTH}px` });
   });
 
-  it('takes the room the chat can spare in focus mode', () => {
+  it('takes the room the chat can spare in focus mode and exits focus mode cleanly on drag', () => {
     renderPane();
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
-    expect(pane()).toHaveStyle({ width: `${WIDE.availableWidth - 320}px` });
+    const focusedPx = WIDE.availableWidth - 320;
+    expect(pane()).toHaveStyle({ width: `${focusedPx}px` });
+    expect(Number(handle().getAttribute('aria-valuenow'))).toBeLessThanOrEqual(
+      Number(handle().getAttribute('aria-valuemax')),
+    );
+
+    // Dragging narrower while focused leaves focus mode instead of silently snapping back.
+    fireEvent.pointerDown(handle(), { button: 0, pointerId: 4, clientX: 600 });
+    fireEvent.pointerMove(handle(), { pointerId: 4, clientX: 1100 });
+    fireEvent.pointerUp(handle(), { pointerId: 4 });
+    expect(screen.getByRole('button', { name: 'Focus' })).toBeInTheDocument();
+    expect(pane()).toHaveStyle({ width: '680px' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
+    expect(pane()).toHaveStyle({ width: `${focusedPx}px` });
     fireEvent.click(screen.getByRole('button', { name: 'Unfocus' }));
+    expect(pane()).toHaveStyle({ width: '680px' });
+    fireEvent.doubleClick(handle());
     expect(pane()).toHaveStyle({ width: `${READER_DEFAULT_WIDTH}px` });
   });
 

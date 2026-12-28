@@ -9,19 +9,17 @@
 import { Check, ChevronRight, Minus } from 'lucide-react';
 
 import { Button, PageHeader, SettingsSection } from '@/components/ui';
-import { accuracyLine } from '@/features/learning/lessons/review/CheckerAccuracy';
 import {
+  accuracyLine,
   kindWord,
   LEVEL_WORD,
   overrideLines,
-} from '@/features/learning/sources/trust/trustPresentation';
-import {
   useCheckerReliability,
   useClearSourceTrustOverride,
   useExportProvenanceEval,
   useSourceTrustCalibration,
   useSourceTrustOverrides,
-} from '@/features/learning/sources/trust/useSourceTrust';
+} from '@/features/learning/shell';
 import type {
   LearningLevelBarDto,
   LearningSiteTrustOverrideDto,

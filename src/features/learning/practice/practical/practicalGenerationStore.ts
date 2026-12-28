@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
 import type { ApiClient } from '@/lib/api';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/lib/apiResult';
 import type {
   GenerateLearningPracticalActivityRequestDto,
   LearningPracticalActivityKind,

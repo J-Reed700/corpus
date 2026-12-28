@@ -254,8 +254,12 @@ export async function installLearningStudioBackend(page: Page) {
   await installTauriMock(page);
   await mockActiveModels(page);
   await installClaimReviewBackend(page);
-  await installQuizBackend(page);
+  const quizGrading = await installQuizBackend(page);
   await mockCommands(page, (settings, ipc) => {
+    // Monotonic virtual clock anchored at or after STAMP so ordering is deterministic
+    // and future due dates stay strictly ahead of the browser clock.
+    let clock = Math.max(Date.parse("2026-10-20T09:30:00Z"), Date.now());
+    const nextTick = () => ++clock;
     // The factory runs in the page; the claim review helpers wait there for it.
     const { attachEvidence, clearTrustOverride, recheckWaiting, setTrustOverride, trustImpacts, withReviewFields } =
       (window as unknown as { __LATTICE_CLAIM_REVIEW_BACKEND__: ClaimReviewBackend }).__LATTICE_CLAIM_REVIEW_BACKEND__;
@@ -777,7 +781,7 @@ export async function installLearningStudioBackend(page: Page) {
         program.modules.forEach((module) => module.lessons.forEach((lesson) => {
           lesson.preparation = "outline"; lesson.completed = false; lesson.blocks = [];
         }));
-        program.outlineReview = { status: "needs_repair", repairPasses: 1, updatedAt: Date.now(), contentHash: "draft-fixture", note: "Completed corrections are saved. One finding remains unresolved.", citationsVerified: 0, citationsRemoved: 0, referencesGathered: 0, issues: [{ id: "finding-1", path: "/modules/0/lessons/0", kind: "factual", claim: "A comparison always establishes causality.", quote: "This unsupported statement is retained for review.", sourceId: source.id, message: "The reference does not support this universal claim.", attempts: 1, exhausted: false, searched: [] }] };
+        program.outlineReview = { status: "needs_repair", repairPasses: 1, updatedAt: nextTick(), contentHash: "draft-fixture", note: "Completed corrections are saved. One finding remains unresolved.", citationsVerified: 0, citationsRemoved: 0, referencesGathered: 0, issues: [{ id: "finding-1", path: "/modules/0/lessons/0", kind: "factual", claim: "A comparison always establishes causality.", quote: "This unsupported statement is retained for review.", sourceId: source.id, message: "The reference does not support this universal claim.", attempts: 1, exhausted: false, searched: [] }] };
       },
       update(update: LearningOutlineProgressDto) { pendingOutline?.send(update); },
       fail(error: unknown) { pendingOutline?.reject(error); pendingOutline = null; },
@@ -785,7 +789,7 @@ export async function installLearningStudioBackend(page: Page) {
     (window as unknown as { __LATTICE_OUTLINE_TEST__: typeof outlineControl }).__LATTICE_OUTLINE_TEST__ = outlineControl;
 
     const copyMemory = () => JSON.parse(JSON.stringify(memory));
-    const now = () => new Date().toISOString();
+    const now = () => new Date(nextTick()).toISOString();
     const getArg = <T>(args: unknown, key: string): T =>
       (args as Record<string, T>)[key];
     const getRequest = <T>(args: unknown): T => getArg<T>(args, "request");
@@ -875,7 +879,7 @@ export async function installLearningStudioBackend(page: Page) {
     };
     const bumpPracticeRevision = (session: PracticeSession) => {
       session.summary.revision += 1;
-      session.summary.updatedAt = Date.now();
+      session.summary.updatedAt = nextTick();
       syncPracticeSummary(session);
     };
     const practiceAidForbidden = (session: PracticeSession) => {
@@ -906,7 +910,7 @@ export async function installLearningStudioBackend(page: Page) {
       text: string,
       resolvedUrl: string | null,
       publisher: string | null,
-      acquiredAt = Date.now(),
+      acquiredAt = nextTick(),
     ): SourceVersionSummary => {
       const excerpt = text.trim().slice(0, 2400);
       return {
@@ -1025,7 +1029,7 @@ export async function installLearningStudioBackend(page: Page) {
       sceneJson: JSON.parse(JSON.stringify(canvas.sceneJson)),
       elementCount: canvas.elementCount,
       canvasRevision: revision,
-      createdAt: Date.now(),
+      createdAt: nextTick(),
     });
     const eligibleCardSource = () => ({
       chunkId: source.id,
@@ -1049,7 +1053,7 @@ export async function installLearningStudioBackend(page: Page) {
           if (!proposal || proposal.status !== "pending")
             throw new Error("Pending proposal not found.");
           proposal.status = command.includes("accept_") ? "accepted" : "rejected";
-          proposal.decidedAt = Date.now();
+          proposal.decidedAt = nextTick();
           bumpPracticeRevision(session);
           recordPracticeEffect(command, operation);
         }
@@ -1062,12 +1066,12 @@ export async function installLearningStudioBackend(page: Page) {
         const job = state.planWorkspace.jobs.find((job) => job.id === request.jobId);
         if (!job) throw new Error("Job not found");
         if (command === "cancel_learning_generation_job") {
-          Object.assign(job, { status: "cancelled", finishedAt: Date.now(), progressMessage: "Cancelled", error: null });
+          Object.assign(job, { status: "cancelled", finishedAt: nextTick(), progressMessage: "Cancelled", error: null });
           return job;
         }
         const next: LearningGenerationJob = {
           ...job, id: crypto.randomUUID(), operationId: request.operationId, retryOfJobId: job.id, heldLessonIds: [],
-          status: "pending", createdAt: Date.now(), startedAt: null, finishedAt: null, progressMessage: "Retry queued", error: null,
+          status: "pending", createdAt: nextTick(), startedAt: null, finishedAt: null, progressMessage: "Retry queued", error: null,
         };
         state.planWorkspace.jobs.unshift(next);
         return next;
@@ -1097,7 +1101,7 @@ export async function installLearningStudioBackend(page: Page) {
         if (request.expectedDraftRevision !== current.draftRevision) throw { code: "CONFLICT", message: "Draft changed; reload before saving." };
         if (!Array.isArray(request.files) || request.files.some((file) => !initial.files.some((starter) => starter.path === file.path)))
           throw new Error("Only editable starter files can be saved.");
-        const next = { ...current, draftRevision: current.draftRevision + 1, files: structuredClone(request.files), updatedAt: Date.now() };
+        const next = { ...current, draftRevision: current.draftRevision + 1, files: structuredClone(request.files), updatedAt: nextTick() };
         state.labDrafts.set(key, next);
         state.labDraftOperations.set(request.operationId, { payload, result: next });
         persistLabDrafts();
@@ -1172,7 +1176,7 @@ export async function installLearningStudioBackend(page: Page) {
         if (request.programId !== program.summary.id || request.expectedRevision !== program.summary.revision) throw { code: "CONFLICT", message: "Draft changed" };
         program.summary.revision += 1;
         program.modules[0].lessons[0].objective = "Compare observations and explain why they alone do not establish causality.";
-        program.outlineReview = { status: "passed", repairPasses: 2, updatedAt: Date.now(), contentHash: "repaired-fixture", issues: [], note: "Outline checks passed for this revision. Lesson content is checked separately.", citationsVerified: 0, citationsRemoved: 0, referencesGathered: 0 };
+        program.outlineReview = { status: "passed", repairPasses: 2, updatedAt: nextTick(), contentHash: "repaired-fixture", issues: [], note: "Outline checks passed for this revision. Lesson content is checked separately.", citationsVerified: 0, citationsRemoved: 0, referencesGathered: 0 };
         return program;
       },
       list_learning_programs: () => [program.summary],
@@ -1236,7 +1240,7 @@ export async function installLearningStudioBackend(page: Page) {
         if (review.revision !== request.expectedRevision) throw { code: "INVALID_STATE", message: "This statement changed; reload and act again." };
         const claim = review.claims.find((item) => item.claimId === request.claimId);
         if (!claim) throw { code: "NOT_FOUND", message: "No statement with that id in this lesson." };
-        const now = Date.now();
+        const now = nextTick();
         const { action } = request;
         const record = (event: ClaimEventPayloadDto) => claim.history.push({ ordinal: claim.history.length, actor: "user", at: now, jobId: null, appVersion: "e2e", checkerModel: null, event });
         if (action.action === "confirm") {
@@ -1266,7 +1270,7 @@ export async function installLearningStudioBackend(page: Page) {
         const review = state.claimReviews[request.lessonId];
         if (review) withReviewFields(review);
         const report = attachEvidence(state.claimReviews, { request, onProgress: (args as { onProgress?: unknown }).onProgress }, ipc.send);
-        state.claimActions.push({ claimId: request.claimId, action: { action: request.evidence.kind, ...request.evidence, scope: request.scope }, at: Date.now() });
+        state.claimActions.push({ claimId: request.claimId, action: { action: request.evidence.kind, ...request.evidence, scope: request.scope }, at: nextTick() });
         return report;
       },
       resume_learning_lesson_review: (args: MockArgs) => {
@@ -1277,7 +1281,7 @@ export async function installLearningStudioBackend(page: Page) {
         if (review.claims.some((item) => item.state.state === "queued") && !review.changedSinceStop)
           throw { code: "INVALID_STATE", message: "Nothing changed since the last pass. Resolve a statement or add evidence first." };
         review.state = "verifying";
-        const next: LearningGenerationJob = { ...holding, id: crypto.randomUUID(), operationId: request.operationId, retryOfJobId: holding.id, status: "pending", resultId: null, heldLessonIds: [], createdAt: Date.now(), startedAt: null, finishedAt: null, progressMessage: "Resuming verification", error: null };
+        const next: LearningGenerationJob = { ...holding, id: crypto.randomUUID(), operationId: request.operationId, retryOfJobId: holding.id, status: "pending", resultId: null, heldLessonIds: [], createdAt: nextTick(), startedAt: null, finishedAt: null, progressMessage: "Resuming verification", error: null };
         state.planWorkspace.jobs.unshift(next);
         return next;
       },
@@ -1287,7 +1291,7 @@ export async function installLearningStudioBackend(page: Page) {
         const { on, webSearch, consentConfirmed } = args as { on: boolean; webSearch: boolean; consentConfirmed: boolean };
         if (on && state.verifierAudit.consentRequiredFor && !consentConfirmed)
           throw { code: "INVALID_INPUT", message: "Confirm what is sent before turning the audit on." };
-        Object.assign(state.verifierAudit, { on, webSearch: on && webSearch, consentAt: on && consentConfirmed ? Date.now() : null, consentProvider: on && consentConfirmed ? state.verifierAudit.consentRequiredFor : null });
+        Object.assign(state.verifierAudit, { on, webSearch: on && webSearch, consentAt: on && consentConfirmed ? nextTick() : null, consentProvider: on && consentConfirmed ? state.verifierAudit.consentRequiredFor : null });
         return structuredClone(state.verifierAudit);
       },
       get_learning_lesson_audit: () => null,
@@ -1347,7 +1351,7 @@ export async function installLearningStudioBackend(page: Page) {
             throw { code: "CONFLICT", message: "Program changed; reload and retry." };
           if (practiceSessions.has(String(request.sessionId)))
             throw new Error("Practice session ID is already in use.");
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           const sourceVersionIds = [...new Set(lesson.blocks.flatMap((block) => block.sourceIds))];
           const session: PracticeSession = {
             summary: {
@@ -1408,7 +1412,7 @@ export async function installLearningStudioBackend(page: Page) {
               revision: session.artifact.revision + 1,
               text,
               sha256: `${text.length.toString(16)}${"a".repeat(63)}`.slice(0, 64),
-              updatedAt: Date.now(),
+              updatedAt: nextTick(),
             };
             session.summary.artifactRevision = session.artifact.revision;
             bumpPracticeRevision(session);
@@ -1434,7 +1438,7 @@ export async function installLearningStudioBackend(page: Page) {
               mode: session.summary.mode,
               artifactRevision: session.artifact.revision,
               details: { from: previousMode, to: session.summary.mode },
-              createdAt: Date.now(),
+              createdAt: nextTick(),
             });
             bumpPracticeRevision(session);
           }
@@ -1465,7 +1469,7 @@ export async function installLearningStudioBackend(page: Page) {
             mode: session.summary.mode,
             artifactRevision: session.artifact.revision,
             details: { sourceId, versionId },
-            createdAt: Date.now(),
+            createdAt: nextTick(),
           });
           bumpPracticeRevision(session);
           recordPracticeEffect(command, operation);
@@ -1512,8 +1516,8 @@ export async function installLearningStudioBackend(page: Page) {
             : `The saved excerpt emphasizes a measure and an observation period. ${quote}`;
           const turnId = crypto.randomUUID();
           const proposals: PracticeProposal[] = requestKind === "hint" ? [] : [
-            { id: crypto.randomUUID(), kind: "misconception", text: "Check whether the comparison uses the same measure.", evidenceQuote: quote, tutorTurnId: turnId, status: "pending", createdAt: Date.now(), decidedAt: null },
-            { id: crypto.randomUUID(), kind: "follow_up", text: "Compare a second observation period.", evidenceQuote: quote, tutorTurnId: turnId, status: "pending", createdAt: Date.now(), decidedAt: null },
+            { id: crypto.randomUUID(), kind: "misconception", text: "Check whether the comparison uses the same measure.", evidenceQuote: quote, tutorTurnId: turnId, status: "pending", createdAt: nextTick(), decidedAt: null },
+            { id: crypto.randomUUID(), kind: "follow_up", text: "Compare a second observation period.", evidenceQuote: quote, tutorTurnId: turnId, status: "pending", createdAt: nextTick(), decidedAt: null },
           ];
           session.tutorTurns.push({
             id: turnId,
@@ -1524,7 +1528,7 @@ export async function installLearningStudioBackend(page: Page) {
             citations: [citation],
             proposalIds: proposals.map((proposal) => proposal.id),
             modelName: "Configured local model",
-            createdAt: Date.now(),
+            createdAt: nextTick(),
           });
           session.proposals.push(...proposals);
           if (hintLevel) {
@@ -1534,7 +1538,7 @@ export async function installLearningStudioBackend(page: Page) {
               mode: session.summary.mode,
               artifactRevision: session.artifact.revision,
               details: { hintLevel },
-              createdAt: Date.now(),
+              createdAt: nextTick(),
             });
           } else {
             session.assistance.push({
@@ -1543,7 +1547,7 @@ export async function installLearningStudioBackend(page: Page) {
               mode: session.summary.mode,
               artifactRevision: session.artifact.revision,
               details: { requestKind },
-              createdAt: Date.now(),
+              createdAt: nextTick(),
             });
           }
           bumpPracticeRevision(session);
@@ -1584,7 +1588,7 @@ export async function installLearningStudioBackend(page: Page) {
             mode: session.summary.mode,
             artifactRevision: session.artifact.revision,
             details: {},
-            createdAt: Date.now(),
+            createdAt: nextTick(),
           });
           bumpPracticeRevision(session);
           recordPracticeEffect(command, operation);
@@ -1599,7 +1603,7 @@ export async function installLearningStudioBackend(page: Page) {
           validatePracticeScope(request);
           const session = getPracticeSession(String(request.sessionId));
           validatePracticeRevision(session, request);
-          const submittedAt = Date.now();
+          const submittedAt = nextTick();
           const assistanceKinds = [...new Set(session.assistance.map((event) => event.kind))];
           const criteria = session.rubric.map((criterion) => ({
             criterionId: criterion.id,
@@ -1656,7 +1660,7 @@ export async function installLearningStudioBackend(page: Page) {
             )
           )
             throw new Error("Canvas ID is already in use.");
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           canvasWorkspace.canvases.push({
             id: String(request.canvasId),
             programId: String(request.programId),
@@ -1697,7 +1701,7 @@ export async function installLearningStudioBackend(page: Page) {
           canvas.sceneJson = JSON.parse(JSON.stringify(request.sceneJson));
           canvas.elementCount = countCanvasElements(request.sceneJson);
           canvas.revision += 1;
-          canvas.updatedAt = Date.now();
+          canvas.updatedAt = nextTick();
           state.canvasSavedRevisions.push(canvas.revision);
           recordCanvasOperation(
             command,
@@ -1765,7 +1769,7 @@ export async function installLearningStudioBackend(page: Page) {
           canvas.sceneJson = JSON.parse(JSON.stringify(target.sceneJson));
           canvas.elementCount = target.elementCount;
           canvas.revision += 1;
-          canvas.updatedAt = Date.now();
+          canvas.updatedAt = nextTick();
           recordCanvasOperation(
             command,
             operation.payload,
@@ -1891,7 +1895,7 @@ export async function installLearningStudioBackend(page: Page) {
             url,
             "Field Notes Archive",
           );
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           sourceVersionTexts.set(version.id, text);
           state.sourceWorkspace.sources.push({
             id,
@@ -1937,7 +1941,7 @@ export async function installLearningStudioBackend(page: Page) {
             null,
             null,
           );
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           sourceVersionTexts.set(version.id, text);
           state.sourceWorkspace.sources.push({
             id,
@@ -1982,7 +1986,7 @@ export async function installLearningStudioBackend(page: Page) {
             null,
             request.publisher ? String(request.publisher) : null,
           );
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           sourceVersionTexts.set(version.id, text);
           state.sourceWorkspace.sources.push({
             id,
@@ -2023,7 +2027,7 @@ export async function installLearningStudioBackend(page: Page) {
             };
           if (item.kind !== "web")
             throw new Error("Only web sources can be refreshed.");
-          const checkedAt = Date.now();
+          const checkedAt = nextTick();
           const active = item.activeVersion;
           let check: SourceCheck;
           if (state.nextSourceRefreshOutcome === "changed") {
@@ -2121,7 +2125,7 @@ export async function installLearningStudioBackend(page: Page) {
             item.pendingVersion = null;
           }
           item.revision += 1;
-          item.updatedAt = Date.now();
+          item.updatedAt = nextTick();
           recordSourceEffect(command, operation);
           maybeLoseSourceResponse();
         }
@@ -2144,7 +2148,7 @@ export async function installLearningStudioBackend(page: Page) {
           if (policy !== item.freshnessPolicy) {
             item.freshnessPolicy = policy;
             item.revision += 1;
-            item.updatedAt = Date.now();
+            item.updatedAt = nextTick();
           }
           recordSourceEffect(command, operation);
           maybeLoseSourceResponse();
@@ -2176,8 +2180,7 @@ export async function installLearningStudioBackend(page: Page) {
         }
         return copyMemory();
       },
-      update_workspace_note: async (args) => {
-        await new Promise((resolve) => window.setTimeout(resolve, 125));
+      update_workspace_note: (args) => {
         const note = getArg<WorkspaceNoteDto>(args, "note");
         const saved = { ...note, revision: note.revision + 1, updatedAt: now() };
         const linked = memory.lessonNotes.find(
@@ -2275,7 +2278,7 @@ export async function installLearningStudioBackend(page: Page) {
           acceptedAt: 1_790_000_000_003,
         });
         memory.dueCount = deck.cards.filter(
-          (item) => item.dueAt <= Date.now(),
+          (item) => item.dueAt <= clock,
         ).length;
         return copyMemory();
       },
@@ -2297,7 +2300,7 @@ export async function installLearningStudioBackend(page: Page) {
           focus: deck.focus,
           createdAt: deck.createdAt,
           cardCount: deck.cards.length,
-          dueCount: deck.cards.filter((item) => item.dueAt <= Date.now()).length,
+          dueCount: deck.cards.filter((item) => item.dueAt <= clock).length,
           quizAttempts: 0,
           quizCorrect: 0,
         };
@@ -2326,10 +2329,14 @@ export async function installLearningStudioBackend(page: Page) {
         card.reviewCount += 1;
         card.intervalDays =
           request.rating === "good" ? 1 : request.rating === "easy" ? 2 : 0;
-        card.dueAt = Date.now() + card.intervalDays * 24 * 60 * 60 * 1000;
+        const reviewedAt = nextTick();
+        card.dueAt =
+          card.intervalDays === 0
+            ? 0
+            : reviewedAt + card.intervalDays * 24 * 60 * 60 * 1000;
         if (request.rating === "again") card.lapses += 1;
         memory.dueCount = deck.cards.filter(
-          (item) => item.dueAt <= Date.now(),
+          (item) => item.dueAt <= clock,
         ).length;
         const response = JSON.parse(JSON.stringify(card));
         state.appliedReviewIds[request.reviewId] = response;
@@ -2351,7 +2358,7 @@ export async function installLearningStudioBackend(page: Page) {
         state.planWorkspace.latestDiagnostic = {
           id: "diagnostic-e2e", programId: program.summary.id, status: "active", revision: 0,
           prompts: [{ id: "placement-task", prompt: "Two samples were observed for different periods. Explain how you would make their comparison fair.", outcomeId: "outcome-1", outcomeTitle: "Compare observations", sourceVersionIds: [source.id] }],
-          responses: [], findings: [], sourceCoverageGaps: [], interpretation: "Provisional starting-point feedback.", createdAt: Date.now(), submittedAt: null,
+          responses: [], findings: [], sourceCoverageGaps: [], interpretation: "Provisional starting-point feedback.", createdAt: nextTick(), submittedAt: null,
         };
         return state.planWorkspace.latestDiagnostic;
       },
@@ -2362,13 +2369,13 @@ export async function installLearningStudioBackend(page: Page) {
         diagnostic.responses = request.responses;
         diagnostic.revision = Number(diagnostic.revision) + 1;
         if (!request.saveOnly) {
-          diagnostic.status = "submitted"; diagnostic.submittedAt = Date.now();
+          diagnostic.status = "submitted"; diagnostic.submittedAt = nextTick();
           diagnostic.findings = [{ promptId: "placement-task", outcomeId: "outcome-1", signal: "needs_practice", feedback: "Name a consistent observation period before comparing the measurements.", evidenceQuote: null }];
         }
         return diagnostic;
       },
       skip_learning_diagnostic: () => {
-        state.planWorkspace.latestDiagnostic = { id: "diagnostic-skipped", programId: program.summary.id, status: "skipped", revision: 0, prompts: [], responses: [], findings: [], sourceCoverageGaps: [], interpretation: "Skipped", createdAt: Date.now(), submittedAt: null };
+        state.planWorkspace.latestDiagnostic = { id: "diagnostic-skipped", programId: program.summary.id, status: "skipped", revision: 0, prompts: [], responses: [], findings: [], sourceCoverageGaps: [], interpretation: "Skipped", createdAt: nextTick(), submittedAt: null };
         return state.planWorkspace.latestDiagnostic;
       },
       get_learning_course_plan: (args) => {
@@ -2521,7 +2528,7 @@ export async function installLearningStudioBackend(page: Page) {
             else if (op.op === "replace" && op.path === "/explanation" && typeof op.value === "string") card.content.explanation = op.value;
           }
           card.contentRevision += 1;
-          const now = Date.now();
+          const now = nextTick();
           card.updatedAt = now;
           card.versions.push({
             revision: card.contentRevision,
@@ -2650,7 +2657,7 @@ export async function installLearningStudioBackend(page: Page) {
         }
         program.summary.revision += 1;
         state.planWorkspace.programRevision = program.summary.revision;
-        planState.acceptedRevision = { ...draft, status: "accepted", acceptedAt: Date.now() };
+        planState.acceptedRevision = { ...draft, status: "accepted", acceptedAt: nextTick() };
         planState.draftRevision = null;
         planState.previewChanges = [];
         return state.planWorkspace;
@@ -2690,7 +2697,7 @@ export async function installLearningStudioBackend(page: Page) {
             id: request.profileId, name: names[request.preset], engine: request.engine,
             imageId: `sha256:${"a".repeat(64)}`, command: ["fixture-runner"],
             limits: { timeoutSeconds: 120, memoryMegabytes: 1024, cpuMillis: 1000, processLimit: 64, outputBytes: 262144 },
-            enabled: true, revision: 0, createdAt: Date.now(), updatedAt: Date.now(),
+            enabled: true, revision: 0, createdAt: nextTick(), updatedAt: nextTick(),
           });
         }
         return state.practicalWorkspace;
@@ -2706,10 +2713,10 @@ export async function installLearningStudioBackend(page: Page) {
         if (existing) {
           const versions = existing.versions as Array<Record<string, unknown>>;
           const revision = Number(existing.contentRevision) + 1;
-          versions.push({ revision, format: request.format, content: JSON.parse(JSON.stringify(content)), sourceVersionIds: request.sourceVersionIds, changeReason: request.changeReason, createdAt: Date.now() });
-          Object.assign(existing, { format: request.format, content: JSON.parse(JSON.stringify(content)), contentRevision: revision, sourceVersionIds: request.sourceVersionIds, updatedAt: Date.now() });
+          versions.push({ revision, format: request.format, content: JSON.parse(JSON.stringify(content)), sourceVersionIds: request.sourceVersionIds, changeReason: request.changeReason, createdAt: nextTick() });
+          Object.assign(existing, { format: request.format, content: JSON.parse(JSON.stringify(content)), contentRevision: revision, sourceVersionIds: request.sourceVersionIds, updatedAt: nextTick() });
         } else {
-          const timestamp = Date.now();
+          const timestamp = nextTick();
           cards.push({ id: request.cardId, programId: program.summary.id, format: request.format, content: JSON.parse(JSON.stringify(content)), contentRevision: 1, versions: [{ revision: 1, format: request.format, content: JSON.parse(JSON.stringify(content)), sourceVersionIds: request.sourceVersionIds, changeReason: request.changeReason, createdAt: timestamp }], sourceVersionIds: request.sourceVersionIds, scheduler: { stability: null, difficulty: null, lastReviewedAt: null, dueAt: 0, intervalDays: 0, reviewCount: 0 }, reviewHistory: [], createdAt: timestamp, updatedAt: timestamp });
         }
         return structuredClone(state.recallV2Workspace);
@@ -2719,7 +2726,7 @@ export async function installLearningStudioBackend(page: Page) {
         const suggestion = (state.recallV2Workspace.duplicates as Array<Record<string, unknown>>).find((item) => item.id === request.suggestionId);
         if (!suggestion || suggestion.status !== "pending") throw new Error("Pending duplicate suggestion not found.");
         suggestion.status = request.accept ? "confirmed" : "dismissed";
-        suggestion.decidedAt = Date.now();
+        suggestion.decidedAt = nextTick();
         return structuredClone(state.recallV2Workspace);
       },
       review_learning_recall_card: (args) => {
@@ -2728,11 +2735,11 @@ export async function installLearningStudioBackend(page: Page) {
         if (!card) throw new Error("Recall card not found.");
         const scheduler = card.scheduler as Record<string, unknown>;
         if (scheduler.reviewCount !== request.expectedReviewCount) throw { code: "CONFLICT", message: "Review state changed." };
-        const timestamp = Date.now();
+        const timestamp = nextTick();
         const intervalDays = request.rating === "good" ? 1 : request.rating === "easy" ? 2 : 0;
-        Object.assign(scheduler, { reviewCount: Number(scheduler.reviewCount) + 1, intervalDays, dueAt: timestamp + intervalDays * 86_400_000, lastReviewedAt: timestamp });
+        Object.assign(scheduler, { reviewCount: Number(scheduler.reviewCount) + 1, intervalDays, dueAt: intervalDays === 0 ? 0 : timestamp + intervalDays * 86_400_000, lastReviewedAt: timestamp });
         (card.reviewHistory as Array<Record<string, unknown>>).push({ id: request.reviewId, rating: request.rating, createdAt: timestamp });
-        state.recallV2Workspace.dueCount = (state.recallV2Workspace.cards as Array<Record<string, unknown>>).filter((entry) => ((entry.scheduler as Record<string, unknown>).dueAt as number) <= Date.now()).length;
+        state.recallV2Workspace.dueCount = (state.recallV2Workspace.cards as Array<Record<string, unknown>>).filter((entry) => ((entry.scheduler as Record<string, unknown>).dueAt as number) <= clock).length;
         return structuredClone(state.recallV2Workspace);
       },
       preview_learning_pack_import: (args) => {
@@ -2758,7 +2765,7 @@ export async function installLearningStudioBackend(page: Page) {
             schemaVersion: packSchemaVersion,
             packId: "pack-e2e-1",
             title: program.summary.title,
-            createdAt: Date.now(),
+            createdAt: nextTick(),
             applicationVersion: "e2e",
             rootSha256: "b".repeat(64),
             privacy: {
@@ -2782,7 +2789,7 @@ export async function installLearningStudioBackend(page: Page) {
           warnings: [],
           status: "pending" as const,
           canApply: !alreadyHere,
-          createdAt: Date.now(),
+          createdAt: nextTick(),
           decidedAt: null,
         };
         state.portabilityWorkspace.importPreviews = [preview];
@@ -2793,7 +2800,7 @@ export async function installLearningStudioBackend(page: Page) {
         const request = getRequest<Record<string, unknown>>(args);
         state.packMutationCalls.push({ command, request });
         const preview = state.portabilityWorkspace.importPreviews.find((item) => item.id === request.previewId);
-        if (preview) { preview.status = "cancelled"; preview.decidedAt = Date.now(); }
+        if (preview) { preview.status = "cancelled"; preview.decidedAt = nextTick(); }
         return state.portabilityWorkspace;
       },
       apply_learning_pack_import: (args) => {
@@ -2804,21 +2811,21 @@ export async function installLearningStudioBackend(page: Page) {
         if (!preview || preview.manifest.rootSha256 !== request.expectedRootSha256 || !preview.canApply)
           throw new Error("The import preview is no longer eligible.");
         preview.status = "applied";
-        preview.decidedAt = Date.now();
+        preview.decidedAt = nextTick();
         // Replace keeps the course's identity, so the response is this course's own workspace.
-        state.portabilityWorkspace.imports.push({ id: "import-e2e-1", previewId: preview.id, importedProgramId: program.summary.id, backupId: "backup-e2e-1", appliedChanges: preview.changes, importedAt: Date.now() });
+        state.portabilityWorkspace.imports.push({ id: "import-e2e-1", previewId: preview.id, importedProgramId: program.summary.id, backupId: "backup-e2e-1", appliedChanges: preview.changes, importedAt: nextTick() });
         return state.portabilityWorkspace;
       },
       delete_learning_source: (args) => {
         const request = getRequest<Record<string, unknown>>(args);
         const item = sourceById(String(request.sourceId));
         if (item.revision !== request.expectedRevision) throw { code: "CONFLICT", message: "Source changed; reload and retry." };
-        item.deletedAt = Date.now();
+        item.deletedAt = nextTick();
         item.deletionReason = String(request.reason);
         item.activeVersionId = null;
         item.activeVersion = null;
         item.revision += 1;
-        item.updatedAt = Date.now();
+        item.updatedAt = nextTick();
         state.portabilityWorkspace.sourceWorkspace = copySourceWorkspace();
         return copySourceWorkspace();
       },
@@ -2832,7 +2839,7 @@ export async function installLearningStudioBackend(page: Page) {
         item.deletedAt = null;
         item.deletionReason = null;
         item.revision += 1;
-        item.updatedAt = Date.now();
+        item.updatedAt = nextTick();
         state.portabilityWorkspace.sourceWorkspace = copySourceWorkspace();
         return copySourceWorkspace();
       },
@@ -2852,12 +2859,12 @@ export async function installLearningStudioBackend(page: Page) {
             schemaVersion: packSchemaVersion,
             packId: `pack-e2e-export-${state.portabilityWorkspace.exports.length + 1}`,
             title: program.summary.title,
-            createdAt: Date.now(),
+            createdAt: nextTick(),
             applicationVersion: "e2e",
             rootSha256: "c".repeat(64),
             entries: [],
           },
-          createdAt: Date.now(),
+          createdAt: nextTick(),
         };
         state.portabilityWorkspace.exports.unshift(exported);
         return { outcome: "saved" as const, export: exported };
@@ -2876,4 +2883,5 @@ export async function installLearningStudioBackend(page: Page) {
       'dialog|open': () => "/Downloads/studio-e2e.lattice-learning",
     };
   }, makeAppSettings());
+  return { quizGrading };
 }

@@ -87,6 +87,16 @@ impl KeyringBackend for OsKeyringBackend {
     }
 }
 
+struct CachedKeys {
+    keys: Vec<MasterKey>,
+    /// Whether every configured backing store (file and OS keyring, if enabled)
+    /// was readable when this snapshot was collected. When `false`, hits on
+    /// already-loaded keys return immediately without re-prompting the OS
+    /// keyring, while misses re-read so a newly unlocked keyring can still be
+    /// discovered.
+    complete: bool,
+}
+
 /// Loads, stores and clears the backup master key. Deliberately not a trait:
 /// there is exactly one implementation and the fallback is part of it.
 pub struct MasterKeyStore {
@@ -94,7 +104,7 @@ pub struct MasterKeyStore {
     /// `None` keeps the key in the file alone, as tests do.
     keyring: Option<Box<dyn KeyringBackend>>,
     /// Every key found on this device, or `None` before they have been read.
-    cached: Mutex<Option<Vec<MasterKey>>>,
+    cached: Mutex<Option<CachedKeys>>,
 }
 
 impl MasterKeyStore {
@@ -138,35 +148,52 @@ impl MasterKeyStore {
     /// This device's key for `envelope`, wherever it is kept, or none.
     ///
     /// The keys are read once per instance: macOS may ask the user for each
-    /// read of the keychain.
+    /// read of the keychain. When a store was unreadable (such as a locked
+    /// keyring), already-loaded keys remain cached for hits while misses
+    /// re-read until every store has been inspected.
     pub fn key_for(&self, envelope: &KeyEnvelope) -> Result<Option<MasterKey>, ArchiveError> {
         let mut cached = lock_unpoisoned(&self.cached);
-        if let Some(keys) = cached.as_ref() {
-            return matching(keys, envelope);
+        if let Some(entry) = cached.as_ref() {
+            if let Some(found) = matching(&entry.keys, envelope)? {
+                return Ok(Some(found));
+            }
+            if entry.complete {
+                return Ok(None);
+            }
         }
 
         let mut keys = Vec::new();
         let mut all_read = true;
         let mut file_error = None;
         match self.load_from_file() {
-            Ok(key) => keys.extend(key),
+            Ok(key) => push_unique_key(&mut keys, key),
             Err(err) => {
                 all_read = false;
                 file_error = Some(err);
             }
         }
         match self.load_from_keyring() {
-            Ok(key) => keys.extend(key),
+            Ok(key) => push_unique_key(&mut keys, key),
             Err(err) => {
                 all_read = false;
                 warn_fallback_once(&err.to_string());
             }
         }
+        // Preserve any previously loaded keys that came from a store which
+        // failed on this re-read, deduping by key bytes.
+        if let Some(previous) = cached.as_ref() {
+            for key in &previous.keys {
+                push_unique_key(&mut keys, Some(clone_master_key(key)));
+            }
+        }
 
         let found = matching(&keys, envelope)?;
-        // A keyring that is locked now may hold the key once it is unlocked.
-        if all_read || found.is_some() {
-            *cached = Some(keys);
+        // A keyring that is locked now may hold another key once it is unlocked.
+        if all_read || found.is_some() || !keys.is_empty() {
+            *cached = Some(CachedKeys {
+                keys,
+                complete: all_read,
+            });
         }
         match (found, file_error) {
             (None, Some(err)) => Err(err),
@@ -178,26 +205,35 @@ impl MasterKeyStore {
     /// the key.
     pub fn store(&self, key: &MasterKey) -> Result<(), ArchiveError> {
         let mut encoded = BASE64_STANDARD.encode(key.as_bytes());
-        let result = match self.keyring.as_ref().map(|backend| backend.set(&encoded)) {
+        let (result, complete) = match self.keyring.as_ref().map(|backend| backend.set(&encoded)) {
             Some(Ok(())) => {
-                if let Err(err) = self.remove_fallback_file() {
-                    tracing::warn!(
-                        error = %err,
-                        "stored the backup key in the OS keyring, but an older master.key could \
-                         not be removed"
-                    );
-                }
-                Ok(())
+                let removed = match self.remove_fallback_file() {
+                    Ok(()) => true,
+                    Err(err) => {
+                        tracing::warn!(
+                            error = %err,
+                            "stored the backup key in the OS keyring, but an older master.key \
+                             could not be removed"
+                        );
+                        false
+                    }
+                };
+                (Ok(()), removed)
             }
             Some(Err(err)) => {
                 warn_fallback_once(&err.to_string());
-                self.store_in_file(&encoded)
+                // The keyring refused the write, so an older key may still live
+                // there alongside the new fallback file.
+                (self.store_in_file(&encoded), false)
             }
-            None => self.store_in_file(&encoded),
+            None => (self.store_in_file(&encoded), true),
         };
         encoded.zeroize();
         // After a failure the next read finds what is actually there.
-        *lock_unpoisoned(&self.cached) = result.is_ok().then(|| vec![clone_master_key(key)]);
+        *lock_unpoisoned(&self.cached) = result.is_ok().then(|| CachedKeys {
+            keys: vec![clone_master_key(key)],
+            complete,
+        });
         result
     }
 
@@ -218,7 +254,10 @@ impl MasterKeyStore {
         }
         let file_result = self.remove_fallback_file();
         if file_result.is_ok() {
-            *lock_unpoisoned(&self.cached) = keyring_cleared.then(Vec::new);
+            *lock_unpoisoned(&self.cached) = keyring_cleared.then(|| CachedKeys {
+                keys: Vec::new(),
+                complete: true,
+            });
         }
         file_result
     }
@@ -304,6 +343,17 @@ fn write_secret_file_atomic(path: &Path, bytes: &[u8]) -> Result<(), ArchiveErro
         let _ = dir.sync_all();
     }
     Ok(())
+}
+
+fn push_unique_key(keys: &mut Vec<MasterKey>, candidate: Option<MasterKey>) {
+    if let Some(key) = candidate {
+        if !keys
+            .iter()
+            .any(|existing| existing.as_bytes() == key.as_bytes())
+        {
+            keys.push(key);
+        }
+    }
 }
 
 fn matching(keys: &[MasterKey], envelope: &KeyEnvelope) -> Result<Option<MasterKey>, ArchiveError> {
@@ -486,6 +536,7 @@ mod tests {
         fail_get: FailMode,
         fail_set: FailMode,
         fail_delete: FailMode,
+        get_calls: usize,
     }
 
     struct MockKeyring {
@@ -499,6 +550,7 @@ mod tests {
                 fail_get: FailMode::None,
                 fail_set: FailMode::None,
                 fail_delete: FailMode::None,
+                get_calls: 0,
             }));
             (
                 Self {
@@ -523,7 +575,8 @@ mod tests {
 
     impl KeyringBackend for MockKeyring {
         fn get(&self) -> Result<Option<String>, keyring::Error> {
-            let guard = lock_unpoisoned(&self.state);
+            let mut guard = lock_unpoisoned(&self.state);
+            guard.get_calls += 1;
             if let Some(err) = Self::make_err(guard.fail_get, "mock get failed") {
                 return Err(err);
             }
@@ -643,6 +696,71 @@ mod tests {
         lock_unpoisoned(&state).fail_get = FailMode::None;
 
         assert!(finds(&store, &key));
+    }
+
+    #[test]
+    fn partial_cache_from_locked_keyring_discovers_keyring_key_after_unlock() {
+        let dir = tempfile::tempdir().unwrap();
+        let key_a = MasterKey::from_bytes([10u8; 32]);
+        let key_b = MasterKey::from_bytes([20u8; 32]);
+        let key_c = MasterKey::from_bytes([30u8; 32]);
+        let env_a = envelope_of(&key_a);
+        let env_b = envelope_of(&key_b);
+        let env_c = envelope_of(&key_c);
+
+        let (backend, state) = MockKeyring::new(Some(BASE64_STANDARD.encode(key_b.as_bytes())));
+        lock_unpoisoned(&state).fail_get = FailMode::NoStorageAccess;
+        let store = MasterKeyStore::with_backend(dir.path().to_path_buf(), Box::new(backend));
+        write_fallback(&store, &BASE64_STANDARD.encode(key_a.as_bytes()));
+
+        // Key A comes from master.key while the keyring is locked (partial cache).
+        assert_eq!(
+            store
+                .key_for(&env_a)
+                .unwrap()
+                .map(|found| *found.as_bytes()),
+            Some(*key_a.as_bytes())
+        );
+        assert_eq!(lock_unpoisoned(&state).get_calls, 1);
+
+        // Repeat lookup for Key A hits the partial cache with zero extra keyring calls.
+        assert_eq!(
+            store
+                .key_for(&env_a)
+                .unwrap()
+                .map(|found| *found.as_bytes()),
+            Some(*key_a.as_bytes())
+        );
+        assert_eq!(lock_unpoisoned(&state).get_calls, 1);
+
+        // Once the keyring unlocks, a miss on the incomplete cache re-reads and finds Key B.
+        lock_unpoisoned(&state).fail_get = FailMode::None;
+        assert_eq!(
+            store
+                .key_for(&env_b)
+                .unwrap()
+                .map(|found| *found.as_bytes()),
+            Some(*key_b.as_bytes())
+        );
+        assert_eq!(lock_unpoisoned(&state).get_calls, 2);
+
+        // Now complete == true with both keys merged: hits and misses make no extra keyring calls.
+        assert_eq!(
+            store
+                .key_for(&env_a)
+                .unwrap()
+                .map(|found| *found.as_bytes()),
+            Some(*key_a.as_bytes())
+        );
+        assert_eq!(
+            store
+                .key_for(&env_b)
+                .unwrap()
+                .map(|found| *found.as_bytes()),
+            Some(*key_b.as_bytes())
+        );
+        assert!(store.key_for(&env_c).unwrap().is_none());
+        assert_eq!(lock_unpoisoned(&state).get_calls, 2);
     }
 
     #[test]

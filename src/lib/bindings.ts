@@ -1031,6 +1031,14 @@ async hubPreviewSensitivityChange(spaceId: string, nextSensitivity: string) : Pr
     else return { status: "error", error: e  as any };
 }
 },
+async hubPreviewDefaultSensitivityChange(nextSensitivity: string) : Promise<Result<HubSensitivityImpactDto, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:hub|hub_preview_default_sensitivity_change", { nextSensitivity }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async hubSetSpaceSensitivity(spaceId: string, sensitivity: string, confirmedGainingClientIds: string[]) : Promise<Result<HubSensitivityImpactDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:hub|hub_set_space_sensitivity", { spaceId, sensitivity, confirmedGainingClientIds }) };
@@ -1039,9 +1047,9 @@ async hubSetSpaceSensitivity(spaceId: string, sensitivity: string, confirmedGain
     else return { status: "error", error: e  as any };
 }
 },
-async hubSetDefaultVaultSensitivity(sensitivity: string) : Promise<Result<null, ApiError>> {
+async hubSetDefaultVaultSensitivity(sensitivity: string, confirmedGainingClientIds: string[]) : Promise<Result<HubSensitivityImpactDto, ApiError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:hub|hub_set_default_vault_sensitivity", { sensitivity }) };
+    return { status: "ok", data: await TAURI_INVOKE("plugin:hub|hub_set_default_vault_sensitivity", { sensitivity, confirmedGainingClientIds }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -9544,7 +9552,7 @@ export type HubHostStatusDto = {
 /**
  * `"stopped"`, `"running"`, or `"failed"`.
  */
-state: string; boundAddr: string | null; startedAt: string | null; error: string | null; enabled: boolean; autoStart: boolean; configuredBindAddr: string; allowHosts: string[]; allowOrigins: string[]; defaultVaultSensitivity: string }
+state: string; boundAddr: string | null; startedAt: string | null; error: string | null; enabled: boolean; autoStart: boolean; configuredBindAddr: string; allowHosts: string[]; allowOrigins: string[]; defaultVaultSensitivity: string; mcpEndpoint: string }
 /**
  * Outcome returned by `hub_accept_proposal` and `hub_reject_proposal`.
  */
@@ -11699,6 +11707,11 @@ export type MemoryBulkCommandRequestDto = {
 action: string; memoryIds: string[]; scope: string | null; spaceId: string | null }
 export type MemoryBulkCommandResultDto = { updatedCount: number;
 /**
+ * How many of those a restore brought back for no chat to use, until the
+ * user says where they apply.
+ */
+restoredUnusedCount: number;
+/**
  * Memories the action no longer applied to.
  */
 skippedIds: string[];
@@ -11766,7 +11779,12 @@ export type MemoryMutationResultDto = {
 /**
  * The replacement's id after a correction, otherwise the memory's own.
  */
-itemId: string }
+itemId: string;
+/**
+ * A restore brought the memory back for no chat to use, until the user says
+ * where it applies.
+ */
+restoredUnused: boolean }
 export type MemoryRevisionDto = { id: string; label: string; state: string; learnedAt: string; supersededBy: string | null }
 export type MemorySpaceCountDto = { spaceId: string; spaceName: string; sensitivity: string; activeCount: number }
 export type MemorySummaryCountsDto = { active: number; personal: number; needsVerification: number; expiringSoon: number; archived: number; bySpace: MemorySpaceCountDto[] }
@@ -15554,6 +15572,7 @@ export type CommandArgs = {
 	hub_list_vaults: void;
 	hub_pending_proposal_count: void;
 	hub_preview_client_access: { grant: HubGrantDto };
+	hub_preview_default_sensitivity_change: { nextSensitivity: string };
 	hub_preview_memory_access: { memoryId: string };
 	hub_preview_sensitivity_change: { spaceId: string; nextSensitivity: string };
 	hub_reject_proposal: { proposalId: string };
@@ -15561,7 +15580,7 @@ export type CommandArgs = {
 	hub_rotate_client_token: { clientId: string };
 	hub_save_host_config: { request: HubSaveHostConfigRequestDto };
 	hub_save_spoke_config: { request: HubSaveSpokeConfigRequestDto };
-	hub_set_default_vault_sensitivity: { sensitivity: string };
+	hub_set_default_vault_sensitivity: { sensitivity: string; confirmedGainingClientIds: string[] };
 	hub_set_space_sensitivity: { spaceId: string; sensitivity: string; confirmedGainingClientIds: string[] };
 	hub_set_uplink_space: { spaceId: string; enabled: boolean };
 	hub_start_host: void;
@@ -16151,6 +16170,7 @@ export type CommandResults = {
 	hub_list_vaults: HubVaultsOverviewDto;
 	hub_pending_proposal_count: number;
 	hub_preview_client_access: HubAccessMatrixPreviewDto;
+	hub_preview_default_sensitivity_change: HubSensitivityImpactDto;
 	hub_preview_memory_access: HubClientMemoryVisibilityDto[];
 	hub_preview_sensitivity_change: HubSensitivityImpactDto;
 	hub_reject_proposal: HubProposalDecisionDto;
@@ -16158,7 +16178,7 @@ export type CommandResults = {
 	hub_rotate_client_token: HubClientTokenResultDto;
 	hub_save_host_config: HubHostStatusDto;
 	hub_save_spoke_config: HubSpokeStatusDto;
-	hub_set_default_vault_sensitivity: null;
+	hub_set_default_vault_sensitivity: HubSensitivityImpactDto;
 	hub_set_space_sensitivity: HubSensitivityImpactDto;
 	hub_set_uplink_space: null;
 	hub_start_host: HubHostStatusDto;

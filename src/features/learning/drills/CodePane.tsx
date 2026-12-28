@@ -1,10 +1,7 @@
-import { CodeViewer } from '@/features/explorer/components/CodeViewer';
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import { CodeViewer, type ExplorerLineRange } from '@/features/explorer';
 import { LearningCodeEditor } from '@/features/learning/practice/practical/LearningCodeEditor';
 import { FileTabs } from '@/features/learning/practice/shared/FileTabs';
 import type { CodeReviewDrillDto } from '@/lib/bindings';
-
-import '@/features/explorer/components/explorer.css';
 
 /**
  * The drill's files as tabs over one code view: read-only with line numbers to pick lines from, or, while the

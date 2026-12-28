@@ -20,7 +20,7 @@ import { RuntimeSetupPanel } from "@/features/learning/practice/practical/Runtim
 import { SimulationPanel } from "@/features/learning/practice/practical/SimulationPanel";
 import { useLearningLabDraft } from "@/features/learning/practice/practical/useLearningLabDraft";
 import { usePracticalWorkspace } from "@/features/learning/practice/practical/usePracticalWorkspace";
-import { newId, unwrap } from "@/lib/api";
+import { newId, unwrap } from "@/lib/apiResult";
 import type {
   LearningLabFile,
   LearningSimulationSessionDto,

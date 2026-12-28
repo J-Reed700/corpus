@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 
 import { practiceHomeApi } from './practiceHomeApi';
 

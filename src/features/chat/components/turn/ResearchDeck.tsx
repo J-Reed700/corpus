@@ -17,8 +17,7 @@ import {
   formatDuration,
   useElapsedSeconds,
 } from '@/features/chat/components/turn/StepRow';
-import { fromConversationWebSource } from '@/features/reading/model/sourceAdapter';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import { fromConversationWebSource, useReaderStore } from '@/features/reading';
 import type { TurnStep } from '@/types/conversation';
 
 import '@/features/chat/components/turn/research-deck.css';

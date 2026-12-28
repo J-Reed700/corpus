@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 
 import { useSavedSourceReader, type SavedSourceTarget } from '@/features/learning/sources/useSavedSourceReader';
-import { CitationFootnote } from '@/features/reading/components/CitationFootnote';
-import { CitationSourcesRow } from '@/features/reading/components/CitationSourcesRow';
-import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
-import { visibleText } from '@/features/reading/model/inlineMarkdown';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import {
+  CitationFootnote,
+  CitationSourcesRow,
+  useCitationDisplayStore,
+  useReaderClosesWithOwner,
+  visibleText,
+} from '@/features/reading';
 import type { SourceWithMetadata } from '@/types/conversation';
 
 function validCitationNumber(value?: number | null): number | undefined {

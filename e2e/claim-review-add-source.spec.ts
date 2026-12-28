@@ -12,7 +12,7 @@ const STATEMENTS = [
   'Monarchs navigate using a time-compensated sun compass.',
 ];
 
-test('One page added for the whole queue checks every statement, and a source added on the Sources tab checks what still waits', async ({ page, browserName }) => {
+test('One page added for the whole queue checks every statement, and a source added on the Sources tab checks what still waits', async ({ page, browserName }, testInfo) => {
   await installLearningStudioBackend(page);
   await page.goto('/studio');
   await expect(page.getByRole('button', { name: /Reasoning from field observations/ })).toBeVisible();
@@ -27,7 +27,7 @@ test('One page added for the whole queue checks every statement, and a source ad
   await sheet.getByLabel('Where it is from').fill('Monarch field guide, chapter 3');
   // States the first three; says nothing of the last two.
   await sheet.getByLabel('Text').fill(`${STATEMENTS[0]}\n${STATEMENTS[1]}\n${STATEMENTS[2]}`);
-  await page.screenshot({ path: `e2e-results/claim-review-add-source-sheet-${browserName}.png` });
+  await page.screenshot({ path: testInfo.outputPath(`claim-review-add-source-sheet-${browserName}.png`) });
   await sheet.getByRole('button', { name: 'Add and check' }).click();
 
   await expect(page.getByText(/Verified 3 of 5 statements/)).toBeVisible();

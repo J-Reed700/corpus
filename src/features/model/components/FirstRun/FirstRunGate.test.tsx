@@ -10,8 +10,8 @@ import { makeAppSettings } from '@/tests/fixtures/appSettings';
 
 import { FirstRunGate } from './FirstRunGate';
 
-vi.mock('@/routes', () => ({
-  router: { navigate: vi.fn() },
+vi.mock('@/shared/navigation/appNavigator', () => ({
+  navigateApp: vi.fn(),
 }));
 
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({

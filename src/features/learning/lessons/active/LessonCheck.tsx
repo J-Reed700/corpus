@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { checkCardName } from '@/features/learning/lessons/active/checkReveal';
 import { CheckScheduling } from '@/features/learning/lessons/active/CheckScheduling';
 import { useLessonAnswerText } from '@/features/learning/lessons/active/LessonAnswer';
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
+import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LearningCheckDto } from '@/lib/bindings';
 import { Editable } from '@/shared/edits/Editable';
 

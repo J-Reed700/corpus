@@ -10,6 +10,8 @@
 //! non-web schemes, private hosts and downloads, is never shown, and is
 //! destroyed when the read ends.
 
+mod navigation_guard;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -18,13 +20,16 @@ use async_trait::async_trait;
 use lattice_web::traits::browser_reader::{BrowserDomPage, BrowserPage, BrowserPageReader};
 use serde::Deserialize;
 use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, Wry};
-use tokio::sync::{oneshot, Semaphore};
+use tokio::sync::{mpsc, oneshot, Semaphore};
 use tracing::{debug, info, warn};
-use url::{Host, Url};
+use url::Url;
 
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::http::public_only::is_blocked_ip;
-use std::net::IpAddr;
+
+pub(crate) use navigation_guard::{
+    decide_navigation, navigation_allowed, NavigationDecision, RedirectState, MAX_REDIRECTS,
+    SUBRESOURCE_GUARD_SCRIPT,
+};
 
 /// Every webview in one WebView2 data folder must be given the same arguments.
 fn shared_browser_args(windows: &[tauri::utils::config::WindowConfig]) -> Option<&str> {
@@ -217,6 +222,15 @@ impl WindowGuard {
         }
     }
 
+    fn navigate(&self, url: Url) -> Result<()> {
+        match self.window.as_ref() {
+            Some(window) => window.navigate(url).map_err(|error| {
+                AppError::InternalError(format!("could not navigate reader window: {error}"))
+            }),
+            None => Ok(()),
+        }
+    }
+
     fn close_window(&mut self) {
         if let Some(window) = self.window.take() {
             if let Err(error) = window.destroy() {
@@ -335,6 +349,15 @@ impl BrowserReader {
         // tick, so a long page is not read at one part per poll.
         let part_arrived = Arc::new(tokio::sync::Notify::new());
         let arrival = Arc::clone(&part_arrived);
+        // Seed the per-read verified origin set with the initial target that
+        // already passed `validate_url_resolved` above. Any navigation to an
+        // unverified HTTP(S) origin is cancelled immediately on the WebView
+        // thread and handed over a bounded channel (sized to `MAX_REDIRECTS + 1`
+        // so a hostile page cannot exhaust memory with navigation bursts) for
+        // async DNS SSRF verification in the Tokio poll loop.
+        let mut redirects = RedirectState::new(&target);
+        let nav_verified_origins = redirects.verified_origins();
+        let (redirect_tx, mut redirect_rx) = mpsc::channel::<Url>(MAX_REDIRECTS + 1);
         let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(target))
             .title("Lattice page reader")
             .visible(false)
@@ -361,9 +384,30 @@ impl BrowserReader {
                     }
                     return false;
                 }
-                let allowed = navigation_allowed(next);
-                debug!(url = %next, allowed, "Page reader navigation");
-                allowed
+                let decision = {
+                    let verified = nav_verified_origins
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    decide_navigation(next, &verified)
+                };
+                match decision {
+                    NavigationDecision::Allow => {
+                        debug!(url = %next, "Page reader navigation allowed");
+                        true
+                    }
+                    NavigationDecision::Deny(reason) => {
+                        debug!(url = %next, %reason, "Page reader navigation denied");
+                        false
+                    }
+                    NavigationDecision::VerifyRedirect(candidate) => {
+                        debug!(
+                            url = %candidate,
+                            "Page reader intercepted unverified navigation for async DNS check"
+                        );
+                        let _ = redirect_tx.try_send(candidate);
+                        false
+                    }
+                }
             })
             .on_new_window(|url, _| {
                 debug!(%url, "Page reader denied popup window");
@@ -382,6 +426,11 @@ impl BrowserReader {
         })?;
         let window = WindowGuard::new(window, label);
 
+        enum PollOutcome {
+            Report(std::result::Result<Report, oneshot::error::RecvError>),
+            Aborted(AppError),
+        }
+
         // The check is driven from here, not from timers inside the page: a
         // challenge page replaces its document mid-check, and anything injected
         // once at load is thrown away with it.
@@ -389,9 +438,34 @@ impl BrowserReader {
         let poll = async {
             let mut receiver = receiver;
             let mut ticker = tokio::time::interval(POLL_INTERVAL);
+            let mut redirects_open = true;
             loop {
                 tokio::select! {
-                    report = &mut receiver => return report,
+                    report = &mut receiver => return PollOutcome::Report(report),
+                    maybe_candidate = redirect_rx.recv(), if redirects_open => {
+                        match maybe_candidate {
+                            Some(candidate) => {
+                                if let Err(error) = redirects
+                                    .handle_candidate(
+                                        candidate,
+                                        |u| async move {
+                                            lattice_web::services::web::validate_url_resolved(&u)
+                                                .await
+                                        },
+                                        |u| window.navigate(u),
+                                    )
+                                    .await
+                                {
+                                    return PollOutcome::Aborted(error);
+                                }
+                                continue;
+                            }
+                            None => {
+                                redirects_open = false;
+                                continue;
+                            }
+                        }
+                    }
                     _ = ticker.tick() => {}
                     () = part_arrived.notified() => {}
                 }
@@ -416,12 +490,13 @@ impl BrowserReader {
         drop(sender);
 
         let report = match outcome {
-            Ok(Ok(report)) => report,
-            Ok(Err(_)) => {
+            Ok(PollOutcome::Report(Ok(report))) => report,
+            Ok(PollOutcome::Report(Err(_))) => {
                 return Err(AppError::InternalError(
                     "the browser window closed before the page settled".to_string(),
                 ))
             }
+            Ok(PollOutcome::Aborted(error)) => return Err(error),
             Err(_) => {
                 let mut assembly = assembly
                     .lock()
@@ -491,137 +566,6 @@ fn decode_report(url: &Url) -> Option<Report> {
     let json = urlencoding::decode(fragment).ok()?;
     serde_json::from_str(&json).ok()
 }
-
-/// Whether the reader window may go to `url`: the public web only.
-///
-/// Checked on every navigation, redirects included. A host name is taken at
-/// its word — resolving it here would block the browser's own thread — but the
-/// names that mean "this machine" or "this network" are refused outright. The
-/// first address and the one the page lands on are resolved where that can be
-/// awaited.
-pub(crate) fn navigation_allowed(url: &Url) -> bool {
-    match url.scheme() {
-        "http" | "https" => {}
-        // In-page documents — blank and srcdoc frames, generated content.
-        // They never touch a network, and challenge pages are built from them.
-        "about" | "data" | "blob" => return true,
-        _ => return false,
-    }
-    if !url.username().is_empty() || url.password().is_some() {
-        return false;
-    }
-    match url.host() {
-        // The same ranges the HTTP client refuses.
-        Some(Host::Ipv4(ip)) => !is_blocked_ip(IpAddr::V4(ip)),
-        Some(Host::Ipv6(ip)) => !(ip.to_ipv4_mapped().is_some() || is_blocked_ip(IpAddr::V6(ip))),
-        Some(Host::Domain(domain)) => {
-            let domain = domain.trim_end_matches('.').to_ascii_lowercase();
-            let local = domain == "localhost"
-                || [".localhost", ".local", ".internal", ".lan", ".home.arpa"]
-                    .iter()
-                    .any(|suffix| domain.ends_with(suffix));
-            !local && domain.contains('.')
-        }
-        None => false,
-    }
-}
-
-/// Injected into every frame before any page script executes to block JS
-/// subresource requests (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
-/// `navigator.sendBeacon`) and popups (`window.open`) aimed at loopback,
-/// private/LAN, link-local metadata, or non-web targets.
-const SUBRESOURCE_GUARD_SCRIPT: &str = r#"
-(() => {
-  const isPrivateV4 = (h) => {
-    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
-    if (!m) return false;
-    const a = +m[1], b = +m[2], c = +m[3], d = +m[4];
-    if (a > 255 || b > 255 || c > 255 || d > 255) return true;
-    return a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && (b & 0xc0) === 64) ||
-      (a === 198 && (b & 0xfe) === 18);
-  };
-  const isPrivateV6 = (h) => {
-    const bare = h.replace(/^\[|\]$/g, '').toLowerCase();
-    if (!bare.includes(':')) return false;
-    return bare === '::' || bare === '::1' ||
-      /^0*:0*:0*:0*:0*:0*:/.test(bare) ||
-      bare.includes('::ffff:') ||
-      /^(fc|fd|fe[89ab]|fe[cdef]|ff)/.test(bare) ||
-      bare.startsWith('64:ff9b:') ||
-      bare.startsWith('2002:');
-  };
-  const isBlocked = (raw, allowWs, allowData) => {
-    try {
-      const base = (typeof location !== 'undefined' && location.href && /^https?:/.test(location.href))
-        ? location.href : 'https://example.invalid/';
-      const u = new URL(String(raw), base);
-      const p = u.protocol.toLowerCase();
-      if (allowData && (p === 'data:' || p === 'blob:')) return false;
-      const okProto = p === 'http:' || p === 'https:' || (allowWs && (p === 'ws:' || p === 'wss:'));
-      if (!okProto) return true;
-      const h = (u.hostname || '').replace(/\.+$/, '').toLowerCase();
-      if (!h || h === 'localhost' ||
-          ['.localhost', '.local', '.internal', '.lan', '.home.arpa'].some((s) => h.endsWith(s))) {
-        return true;
-      }
-      if (isPrivateV6(h) || isPrivateV4(h)) return true;
-      if (!h.includes(':') && !h.includes('.')) return true;
-      return false;
-    } catch (_) {
-      return true;
-    }
-  };
-  try {
-    if (typeof window.fetch === 'function') {
-      const origFetch = window.fetch.bind(window);
-      window.fetch = (input, init) => {
-        const u = (typeof input === 'string' || input instanceof URL) ? input : (input && input.url);
-        if (isBlocked(u, false, true)) return Promise.reject(new TypeError('Blocked non-public URL'));
-        return origFetch(input, init);
-      };
-    }
-    if (typeof XMLHttpRequest === 'function' && XMLHttpRequest.prototype) {
-      const origOpen = XMLHttpRequest.prototype.open;
-      XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-        if (isBlocked(url, false, true)) throw new TypeError('Blocked non-public URL');
-        return origOpen.call(this, method, url, ...rest);
-      };
-    }
-    if (typeof window.WebSocket === 'function') {
-      const OrigWS = window.WebSocket;
-      class GuardedWebSocket extends OrigWS {
-        constructor(url, protocols) {
-          if (isBlocked(url, true, false)) throw new TypeError('Blocked non-public WebSocket URL');
-          if (protocols !== undefined) { super(url, protocols); } else { super(url); }
-        }
-      }
-      window.WebSocket = GuardedWebSocket;
-    }
-    if (typeof window.EventSource === 'function') {
-      const OrigES = window.EventSource;
-      class GuardedEventSource extends OrigES {
-        constructor(url, init) {
-          if (isBlocked(url, false, false)) throw new TypeError('Blocked non-public EventSource URL');
-          if (init !== undefined) { super(url, init); } else { super(url); }
-        }
-      }
-      window.EventSource = GuardedEventSource;
-    }
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const origBeacon = navigator.sendBeacon.bind(navigator);
-      navigator.sendBeacon = (url, data) => {
-        if (isBlocked(url, false, false)) return false;
-        return origBeacon(url, data);
-      };
-    }
-    window.open = () => null;
-  } catch (_) {}
-})();
-"#;
 
 /// How often the page is looked at.
 const POLL_INTERVAL: Duration = Duration::from_millis(700);

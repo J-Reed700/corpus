@@ -75,4 +75,26 @@ describe('SplitHandle', () => {
     fireEvent.doubleClick(handle);
     expect(onReset).toHaveBeenCalled();
   });
+
+  it('keeps aria-valuemin <= aria-valuenow <= aria-valuemax even when max drops below min', () => {
+    const onResize = vi.fn();
+    render(
+      <SplitHandle
+        label="Tight pane"
+        width={180}
+        min={200}
+        max={120}
+        side={1}
+        onResize={onResize}
+        onReset={vi.fn()}
+      />,
+    );
+    const handle = screen.getByRole('separator', { name: 'Tight pane' });
+    expect(handle).toHaveAttribute('aria-valuemin', '200');
+    expect(handle).toHaveAttribute('aria-valuemax', '200');
+    expect(handle).toHaveAttribute('aria-valuenow', '200');
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(onResize).toHaveBeenLastCalledWith(200);
+  });
 });

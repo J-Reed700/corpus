@@ -35,6 +35,8 @@ mod control_plane_tests;
 #[cfg(test)]
 mod correction_chain_tests;
 #[cfg(test)]
+mod data_integrity_tests;
+#[cfg(test)]
 mod outbound_tests;
 #[cfg(test)]
 mod proposal_tests;

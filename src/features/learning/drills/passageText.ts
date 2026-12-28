@@ -1,4 +1,4 @@
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import type { ExplorerLineRange } from '@/features/explorer';
 
 /** One sentence of an explanation: the line of the file it is on, which is the number the review and the key use. */
 export interface Sentence {

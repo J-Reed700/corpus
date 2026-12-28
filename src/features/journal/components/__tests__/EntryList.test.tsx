@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui';
 import { EntryList } from '@/features/journal/components/EntryList';
@@ -45,6 +45,10 @@ function renderList(overrides: Partial<ComponentProps<typeof EntryList>> = {}, s
 
 const row = (title: string) => screen.getByText(title).closest<HTMLElement>('[role="button"]')!;
 
+// Loads the calendar's lazy chunk up front, so that no test spends its time limit on it.
+beforeAll(async () => {
+  await import('react-day-picker');
+});
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 24, 12, 0));

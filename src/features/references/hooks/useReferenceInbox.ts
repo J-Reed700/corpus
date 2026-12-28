@@ -3,13 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { useJournalsQuery, useCapturedReferencesQuery, WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/api/queries';
-import { rememberedJournalPageId } from '@/features/journal/hooks/useJournalNote';
+import {
+  rememberedJournalPageId,
+  useCapturedReferencesQuery,
+  useJournalsQuery,
+  WORKSPACE_NOTES_QUERY_KEY,
+} from '@/features/journal/shell';
 import {
   useDeletePassageReferenceMutation,
   usePassageReferencesQuery,
   useUpdatePassageReferenceMutation,
-} from '@/features/reading/hooks/usePassageReferencesQuery';
+} from '@/features/reading';
 import {
   bookmarkPayloadKey,
   bookmarkPayloadQueryOptions,
@@ -17,7 +21,7 @@ import {
   useInboxBookmarksQuery,
 } from '@/features/references/api/queries';
 import { mergeInboxItems, type InboxItem } from '@/features/references/model/inboxItems';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
+import { useSpacesQuery } from '@/features/spaces';
 import { useDebounce } from '@/hooks/useDebounce';
 import { toast } from '@/stores/toastStore';
 import type { ConversationMessageBookmarkDto } from '@/types';

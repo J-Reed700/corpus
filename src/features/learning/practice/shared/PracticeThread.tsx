@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { Send } from 'lucide-react';
 
-import { VOICE_STATUS, VoiceButton } from '@/features/voice/components/VoiceButton';
-import { useVoiceConversation } from '@/features/voice/hooks/useVoiceConversation';
+import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
 import { cn } from '@/lib/utils';
 import { setDraft, useDraft } from '@/shared/drafts/drafts';
 

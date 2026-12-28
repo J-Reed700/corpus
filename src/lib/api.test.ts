@@ -8,16 +8,26 @@ describe('VaultAPI proxy', () => {
     vi.resetModules();
   });
 
-  it('recovers from a transient chunk load failure and ignores prototype/inspection keys', async () => {
+  it('loads only the invoked domain, recovers from chunk failures, and guards unknown keys', async () => {
     vi.resetModules();
     const ping = vi.fn().mockResolvedValue({ ok: true, data: 'pong' });
+    const untouchedDomain = vi.fn().mockResolvedValue({});
     let shouldFail = true;
+    const loadHealth = vi.fn(async () => {
+      if (shouldFail) {
+        throw new Error('chunk load failed');
+      }
+      return { ping };
+    });
+
     vi.doMock('./apiClients', () => ({
-      get vaultClients() {
-        if (shouldFail) {
-          throw new Error('chunk load failed');
-        }
-        return { ping };
+      METHOD_TO_DOMAIN: new Map([
+        ['ping', 'health'],
+        ['heavyCall', 'learning'],
+      ]),
+      CLIENT_LOADERS: {
+        health: loadHealth,
+        learning: untouchedDomain,
       },
     }));
 
@@ -33,10 +43,21 @@ describe('VaultAPI proxy', () => {
 
     const callPing = proxy.ping as () => Promise<unknown>;
     await expect(callPing()).rejects.toThrow('chunk load failed');
+    expect(untouchedDomain).not.toHaveBeenCalled();
 
     shouldFail = false;
     await expect(callPing()).resolves.toEqual({ ok: true, data: 'pong' });
     expect(ping).toHaveBeenCalledTimes(1);
+    expect(loadHealth).toHaveBeenCalledTimes(2);
+    expect(untouchedDomain).not.toHaveBeenCalled();
+
+    // Subsequent calls reuse the cached domain chunk.
+    await expect(callPing()).resolves.toEqual({ ok: true, data: 'pong' });
+    expect(loadHealth).toHaveBeenCalledTimes(2);
+
+    // Missing keys fail with a clear error instead of TypeError on undefined.
+    const missing = proxy.notARealCommand as () => Promise<unknown>;
+    await expect(missing()).rejects.toThrow('Unknown VaultAPI method: "notARealCommand"');
   });
 });
 

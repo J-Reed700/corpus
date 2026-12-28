@@ -15,11 +15,14 @@ import type { SynthesisScope, WeekCandidateCounts } from '@/features/journal/com
 import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
 import type { JournalSourceSummary } from '@/features/journal/hooks/useJournalSources';
 import { journalCitationMap, toJournalCitationSource } from '@/features/journal/model/journalCitationSources';
-import { CitationHoverCard, type CitationHover } from '@/features/reading/components/CitationHoverCard';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { SourceCitations } from '@/features/reading/components/SourceCitations';
-import { fromDocumentMetadata } from '@/features/reading/model/sourceAdapter';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import {
+  type CitationHover,
+  CitationHoverCard,
+  fromDocumentMetadata,
+  SourceCitations,
+  useReaderStore,
+} from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';

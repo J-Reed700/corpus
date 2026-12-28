@@ -9,7 +9,7 @@
 #   1. System build tools: Xcode Command Line Tools on macOS; on Linux the
 #      Tauri libraries (WebKitGTK 4.1 and friends), a C/C++ toolchain, git,
 #      curl, python3 and the Vulkan loader.
-#   2. Rust stable (through rustup) and Node.js 24, when missing or too old.
+#   2. Rust (pinned in rust-toolchain.toml, through rustup) and Node.js 24, when missing or too old.
 #   3. npm ci, and the pinned llama-server sidecar.
 #   4. A release build of the app, installed as a .deb (apt), an .rpm (dnf)
 #      or Lattice.app in /Applications (macOS), then opened.
@@ -35,8 +35,7 @@ set -euo pipefail
 
 REPO_SLUG="J-Reed700/lattice"
 NODE_MAJOR=24
-# wasmtime 48 declares rust-version 1.95, the highest in Cargo.lock.
-MIN_RUST="1.95.0"
+DEFAULT_RUST_CHANNEL="1.100.0"
 
 MODE=install
 LAUNCH=1
@@ -101,6 +100,20 @@ if [[ -z "$ROOT" || ! -f "$ROOT/crates/lattice-desktop/tauri.conf.json" ]]; then
   exec bash "$dest/setup.sh" "$@"
 fi
 cd "$ROOT"
+
+rust_toolchain_channel() {
+  local file="$ROOT/rust-toolchain.toml" channel=""
+  if [[ -f "$file" ]]; then
+    channel="$(awk -F'"' '/^[[:space:]]*channel[[:space:]]*=/ { print $2; exit }' "$file")"
+  fi
+  echo "${channel:-$DEFAULT_RUST_CHANNEL}"
+}
+
+RUST_CHANNEL="$(rust_toolchain_channel)"
+MIN_RUST="$DEFAULT_RUST_CHANNEL"
+if [[ "$RUST_CHANNEL" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  MIN_RUST="$RUST_CHANNEL"
+fi
 
 # ---------------------------------------------------------------------------
 # Platform
@@ -272,21 +285,36 @@ linux_build_tools() {
 ensure_rust() {
   [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
   local have=""
-  command -v rustc >/dev/null 2>&1 && have="$(rustc --version | awk '{print $2}')"
-  if [[ -n "$have" ]] && version_at_least "$have" "$MIN_RUST" && command -v cargo >/dev/null 2>&1; then
-    ok "Rust $have"
-    return
-  fi
-  if [[ -n "$have" ]]; then missing "Rust $MIN_RUST or newer (found $have)"; else missing "Rust"; fi
-  NEEDS_WORK=1
-  [[ "$MODE" == check ]] && return
   if command -v rustup >/dev/null 2>&1; then
-    # Leave the user's default toolchain alone; build with current stable.
-    rustup toolchain install stable --profile minimal
-    export RUSTUP_TOOLCHAIN=stable
+    # Check installed toolchains without invoking rustc first so `--check` does
+    # not trigger an automatic rustup download via rust-toolchain.toml.
+    if rustup toolchain list 2>/dev/null | awk '{print $1}' | grep -Eq "^${RUST_CHANNEL}(-|$)"; then
+      have="$(rustc --version 2>/dev/null | awk '{print $2}' || true)"
+      if [[ -n "$have" ]] && version_at_least "$have" "$MIN_RUST" && command -v cargo >/dev/null 2>&1; then
+        ok "Rust $have (pinned $RUST_CHANNEL)"
+        return
+      fi
+    fi
+    if [[ -n "$have" ]]; then
+      missing "Rust toolchain $RUST_CHANNEL from rust-toolchain.toml (found $have)"
+    else
+      missing "Rust toolchain $RUST_CHANNEL (from rust-toolchain.toml)"
+    fi
+    NEEDS_WORK=1
+    [[ "$MODE" == check ]] && return
+    # Leave the user's default toolchain alone; rust-toolchain.toml selects this pin inside the repo.
+    rustup toolchain install "$RUST_CHANNEL" --profile minimal
   else
-    confirm "Install Rust with rustup (into ~/.cargo and ~/.rustup)?" || die "Rust is required."
-    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+    command -v rustc >/dev/null 2>&1 && have="$(rustc --version | awk '{print $2}')"
+    if [[ -n "$have" ]] && version_at_least "$have" "$MIN_RUST" && command -v cargo >/dev/null 2>&1; then
+      ok "Rust $have"
+      return
+    fi
+    if [[ -n "$have" ]]; then missing "Rust $MIN_RUST or newer (found $have)"; else missing "Rust $RUST_CHANNEL"; fi
+    NEEDS_WORK=1
+    [[ "$MODE" == check ]] && return
+    confirm "Install Rust $RUST_CHANNEL with rustup (into ~/.cargo and ~/.rustup)?" || die "Rust is required."
+    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$RUST_CHANNEL"
     . "$HOME/.cargo/env"
   fi
   have="$(rustc --version | awk '{print $2}')"
@@ -479,7 +507,11 @@ build_app() {
     export CARGO_BUILD_JOBS=$jobs
   fi
   step "Building Lattice (release, $kind, cargo jobs: $CARGO_BUILD_JOBS). The first build takes a while."
-  npm run tauri -- build --bundles "$kind"
+  if [[ "$PLATFORM" == macos && -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+    APPLE_SIGNING_IDENTITY="-" npm run tauri -- build --bundles "$kind"
+  else
+    npm run tauri -- build --bundles "$kind"
+  fi
 }
 
 install_app() {
@@ -495,7 +527,7 @@ install_app() {
         # --reinstall: the version number does not change between local builds.
         as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall "$artifact"
         APP_BIN="$(dpkg -L "$(dpkg-deb -f "$artifact" Package)" \
-          | grep -E '^/usr/bin/[^/]+$' | grep -v llama-server | head -n1 || true)"
+          | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
       else
         local name
         name="$(rpm -qp --queryformat '%{NAME}' "$artifact")"
@@ -504,9 +536,9 @@ install_app() {
         else
           as_root dnf install -y "$artifact"
         fi
-        APP_BIN="$(rpm -ql "$name" | grep -E '^/usr/bin/[^/]+$' | grep -v llama-server | head -n1 || true)"
+        APP_BIN="$(rpm -ql "$name" | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
       fi
-      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it put no executable in /usr/bin."
+      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it did not install /usr/bin/lattice-desktop."
       ok "Installed $APP_BIN"
       ;;
     app)

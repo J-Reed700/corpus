@@ -4,6 +4,7 @@ use std::future::Future;
 use std::panic::Location;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
@@ -164,6 +165,9 @@ impl VacuumConn {
     }
 }
 
+/// How long an auxiliary connection waits for a lock held outside the write queue.
+const AUX_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Opens a database file other than the live one only to read it: read-only, with a rollback
 /// journal so no -wal/-shm appears beside a file that may sit on read-only or synced storage.
 pub async fn open_to_read(path: &Path) -> Result<Database, PersistenceError> {
@@ -171,6 +175,7 @@ pub async fn open_to_read(path: &Path) -> Result<Database, PersistenceError> {
         .filename(path)
         .read_only(true)
         .create_if_missing(false)
+        .busy_timeout(AUX_BUSY_TIMEOUT)
         .journal_mode(SqliteJournalMode::Delete)
         .foreign_keys(false);
     open_single_connection(options).await
@@ -182,6 +187,7 @@ pub async fn open_to_change(path: &Path) -> Result<Database, PersistenceError> {
     let options = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(false)
+        .busy_timeout(AUX_BUSY_TIMEOUT)
         .journal_mode(SqliteJournalMode::Delete)
         .foreign_keys(false);
     open_single_connection(options).await

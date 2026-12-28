@@ -64,6 +64,14 @@ pub async fn move_memory_tx(tx: &mut WriteTx, params: MoveParams<'_>) -> Result<
             .execute(&mut **tx)
             .await
             .map_err(db_err("Failed to move the evidence of a memory"))?;
+        sqlx::query(
+            "UPDATE conversation_memory_vectors SET conversation_id = ? WHERE message_id = ?",
+        )
+        .bind(params.to_conv_id)
+        .bind(note)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_err("Failed to move the vector of a memory"))?;
         for (conversation, messages, tokens) in [
             (params.from_conv_id, -1, -tokens),
             (params.to_conv_id, 1, *tokens),

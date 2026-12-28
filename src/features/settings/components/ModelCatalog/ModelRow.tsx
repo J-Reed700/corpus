@@ -9,10 +9,7 @@
 import { Check, CircleCheck, Download, Loader2, Play, RotateCw, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import { SeesImagesMark } from '@/features/model/components/SeesImagesMark';
-import type { ModelDownloadSummary } from '@/features/model/hooks/useDownloadState';
-import type { ShownFit } from '@/features/model/hooks/useModelFits';
-import { fitLabel, fitUsage } from '@/features/model/utils/fitText';
+import { fitLabel, fitUsage, type ModelDownloadSummary, SeesImagesMark, type ShownFit } from '@/features/model';
 import { cn } from '@/lib/utils';
 import type { ModelRecommendation } from '@/types/modelCatalog';
 import { VISION_CAPABILITY } from '@/utils/visionGeometry';

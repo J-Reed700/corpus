@@ -115,6 +115,8 @@ export interface MockIpc {
   unsupported: string[];
   /** Commands answered in Node, by name. */
   served: string[];
+  /** Latest explicit registration source (`mockCommands` vs `serveCommands`) per command. */
+  handlerSource: Record<string, 'mock' | 'served'>;
 }
 
 declare global {
@@ -145,13 +147,31 @@ export async function installTauriMock(page: Page) {
       return match ? { plugin: match[1], name: match[2] } : { plugin: null, name: command };
     };
 
+    const rawHandlers: Record<string, unknown> = {};
+    const handlerSource: Record<string, 'mock' | 'served'> = {};
+    const handlers = new Proxy(rawHandlers, {
+      set(target, prop, value) {
+        if (typeof prop === 'string') handlerSource[prop] = 'mock';
+        target[prop as string] = value;
+        return true;
+      },
+      deleteProperty(target, prop) {
+        if (typeof prop === 'string' && handlerSource[prop] === 'mock') {
+          if (ipc.served.includes(prop)) handlerSource[prop] = 'served';
+          else delete handlerSource[prop];
+        }
+        return delete target[prop as string];
+      },
+    }) as MockHandlers;
+
     const ipc: MockIpc = {
-      handlers: {},
+      handlers,
       defaultHandlers: {},
       calls: [],
       emitted: [],
       unsupported: [],
       served: [],
+      handlerSource,
       emit(event, payload) {
         for (const [id, listener] of listeners) {
           if (listener.event === event) void callbacks.get(listener.handler)?.({ event, id, payload });
@@ -183,24 +203,30 @@ export async function installTauriMock(page: Page) {
         }
         const key = plugin === 'dialog' || plugin === 'app' ? `${plugin}|${name}` : name;
         ipc.calls.push({ command: key, args });
-        const handler = (ipc.handlers as unknown as Record<string, ((args: MockArgs, ipc: MockIpc) => unknown) | undefined>)[key];
-        if (handler) {
+        const mockHandler = (ipc.handlers as unknown as Record<string, ((args: MockArgs, ipc: MockIpc) => unknown) | undefined>)[key];
+        const isServed = ipc.served.includes(key) && Boolean(window.__latticeServeCommand);
+        const invokeMock = async () => {
           // Tauri rejects with the serialized error, never an Error object.
           try {
-            return await handler(args, ipc);
+            return await mockHandler!(args, ipc);
           } catch (error) {
             throw error instanceof Error ? error.message : error;
           }
-        }
-        if (ipc.served.includes(key) && window.__latticeServeCommand) {
+        };
+        const invokeServed = async () => {
           // A Node handler's Error arrives carrying its Node stack; Tauri
           // rejects with the serialized error alone, so pass on its message.
           try {
-            return await window.__latticeServeCommand(key, args);
+            return await window.__latticeServeCommand!(key, args);
           } catch (error) {
             throw error instanceof Error ? error.message : error;
           }
-        }
+        };
+        const latest = ipc.handlerSource[key];
+        if (latest === 'served' && isServed) return invokeServed();
+        if (latest === 'mock' && mockHandler) return invokeMock();
+        if (mockHandler) return invokeMock();
+        if (isServed) return invokeServed();
         const defaultHandler = (
           ipc.defaultHandlers as Record<string, ((args: MockArgs, ipc: MockIpc) => unknown) | undefined>
         )[key];
@@ -259,6 +285,20 @@ export async function installTauriMock(page: Page) {
     hub_pending_proposal_count: () => 0,
     hub_list_clients: () => [],
     hub_list_vaults: () => ({ defaultVaultSensitivity: 'personal', vaults: [] }),
+    hub_preview_default_sensitivity_change: () => ({
+      spaceId: '',
+      currentSensitivity: 'personal',
+      nextSensitivity: 'personal',
+      gainingRead: [],
+      losingRead: [],
+    }),
+    hub_set_default_vault_sensitivity: () => ({
+      spaceId: '',
+      currentSensitivity: 'personal',
+      nextSensitivity: 'personal',
+      gainingRead: [],
+      losingRead: [],
+    }),
     hub_get_host_status: () => ({
       state: 'stopped',
       boundAddr: null,
@@ -270,6 +310,7 @@ export async function installTauriMock(page: Page) {
       allowHosts: [],
       allowOrigins: [],
       defaultVaultSensitivity: 'personal',
+      mcpEndpoint: 'http://127.0.0.1:7420/mcp',
     }),
     hub_get_spoke_status: () => ({
       role: 'hub',
@@ -414,7 +455,9 @@ export async function serveCommands<H extends ServedHandlers>(page: Page, define
   }
   Object.assign(served.handlers, handlers);
   await page.addInitScript((names) => {
-    window.__LATTICE_IPC__.served.push(...names);
+    const ipc = window.__LATTICE_IPC__;
+    ipc.served.push(...names);
+    for (const name of names) ipc.handlerSource[name] = 'served';
   }, Object.keys(handlers));
   return served;
 }

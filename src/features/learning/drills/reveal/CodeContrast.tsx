@@ -1,12 +1,9 @@
 import { useId, useState } from 'react';
 
-import { CodeViewer } from '@/features/explorer/components/CodeViewer';
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import { CodeViewer, type ExplorerLineRange } from '@/features/explorer';
 import { eyebrow, sectionHeading } from '@/features/learning/drills/reveal/revealStyle';
 import { FileTabs } from '@/features/learning/practice/shared/FileTabs';
 import type { CodeReviewFileDto } from '@/lib/bindings';
-
-import '@/features/explorer/components/explorer.css';
 
 /** The lines an issue points at, in the code reviewed and, when they can be found, in the clean code. */
 export interface ContrastFocus {

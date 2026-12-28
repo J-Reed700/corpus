@@ -322,9 +322,10 @@ pub async fn set_uplink_space_mapping(
             )));
         };
         if !matches!(sensitivity.as_str(), "public" | "personal" | "sensitive") {
-            return Err(AppError::PermissionDenied(format!(
-                "Restricted space '{space_id}' cannot be enabled for Memory Hub uplink"
-            )));
+            return Err(AppError::InvalidInput(
+                "Nothing from a Restricted space is sent to a Hub. Lower its sensitivity first."
+                    .into(),
+            ));
         }
     }
     sqlx::query(
@@ -662,8 +663,9 @@ pub async fn lookup_remote_memory_id(
 /// that the Hub's answer is not mistaken for the Hub withdrawing the memory.
 /// Does nothing for a memory that was not pulled.
 ///
-/// The mark is never cleared: the Hub may answer much later, when its owner
-/// accepts the request, and nothing it sends says which request it answers.
+/// The mark lasts until the Hub forgets the memory or stops sharing it with this
+/// device. An edit on the Hub in between does not answer the request, so it
+/// leaves the mark.
 pub async fn record_forget_requested_here(
     db: &Database,
     local_memory_id: &str,
@@ -696,16 +698,20 @@ fn restricted_space_sql() -> String {
 /// Whether `space_id` is a Restricted space. False when there is no such space.
 pub async fn is_restricted_space(db: &Database, space_id: &str) -> Result<bool> {
     let mut read = db.begin_read().await?;
-    let restricted: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+    let restricted = is_restricted_space_in(&mut read, space_id).await?;
+    read.commit().await?;
+    Ok(restricted)
+}
+
+async fn is_restricted_space_in(conn: &mut SqliteConnection, space_id: &str) -> Result<bool> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT EXISTS(SELECT 1 FROM conversation_spaces cs WHERE cs.id = ? AND {})",
         restricted_space_sql()
     )))
     .bind(space_id)
-    .fetch_one(&mut *read)
+    .fetch_one(conn)
     .await
-    .map_err(|err| AppError::Database(format!("Failed to read space sensitivity: {err}")))?;
-    read.commit().await?;
-    Ok(restricted)
+    .map_err(|err| AppError::Database(format!("Failed to read space sensitivity: {err}")))
 }
 
 /// Returns the local `space_id` for the first space in `space_ids` configured

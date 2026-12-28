@@ -136,6 +136,24 @@ impl ApiError {
             details: None,
         }
     }
+
+    /// Formats a concise user-facing reason combining `message` and non-empty,
+    /// non-redundant `details` after `ApiError` sanitization.
+    pub fn to_user_message(&self) -> String {
+        let Some(detail) = self.details.as_deref().map(str::trim) else {
+            return self.message.clone();
+        };
+        if detail.is_empty() || self.message.contains(detail) {
+            return self.message.clone();
+        }
+        format!("{}: {detail}", self.message)
+    }
+
+    /// Converts `err` through [`ApiError`]'s sanitization rules and returns a
+    /// concise user-facing reason string (never leaking raw SQLite schema details).
+    pub fn sanitized_reason(err: impl Into<Self>) -> String {
+        err.into().to_user_message()
+    }
 }
 
 /// Machine-readable error codes for IPC responses (serialized as `SCREAMING_SNAKE_CASE`).

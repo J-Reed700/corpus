@@ -5,8 +5,7 @@ import { ExternalLink, GitBranch, Pencil, Search, X } from 'lucide-react';
 
 import { IconButton } from '@/components/ui/IconButton';
 import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
-import { useRenameConversation } from '@/features/chat';
-import { TangentDock, TangentExpandButton } from '@/features/chat/components/tangents/TangentDock';
+import { TangentDock, TangentExpandButton, useRenameConversation } from '@/features/chat';
 import { CourseTangentChat } from '@/features/learning/tangents/CourseTangentChat';
 import {
   StudyTangentsContext,

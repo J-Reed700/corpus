@@ -6,7 +6,7 @@
  * numbers, so the fix is made where the window is set.
  */
 
-import { learningWindowShortfallText, useLearningWindowShortfall } from '@/features/model/hooks/useLearningWindowShortfall';
+import { learningWindowShortfallText, useLearningWindowShortfall } from '@/features/model';
 import type { ModelRef } from '@/lib/bindings';
 
 interface Props {

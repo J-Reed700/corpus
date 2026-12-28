@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import type { ExplorerLineRange } from '@/features/explorer';
 import { sentencesOf } from '@/features/learning/drills/passageText';
 import type { ContrastFocus } from '@/features/learning/drills/reveal/CodeContrast';
 import { plainText } from '@/features/learning/drills/reveal/plainText';

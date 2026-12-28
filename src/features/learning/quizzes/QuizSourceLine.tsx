@@ -1,7 +1,7 @@
 import { BookOpen } from 'lucide-react';
 
 import { SavedSourceCitations } from '@/features/learning/sources/SavedSourceCitations';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { useCitationDisplayStore } from '@/features/reading';
 import type { LearningPracticeCitationDto, LearningSourceDto } from '@/lib/bindings';
 
 /**

@@ -26,6 +26,7 @@ import {
 } from '@/features/memory/api/queries';
 import { useCoveringPanel } from '@/features/memory/hooks/useCoveringPanel';
 import { MemoryStatusBadges } from '@/features/memory/shared/MemoryStatusBadges';
+import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
 import type { MemoryCatalogItemDto, MemorySpaceCountDto } from '@/lib/bindings';
 import {
   formatBlockReason,
@@ -34,6 +35,7 @@ import {
   formatMemoryOrigin,
   formatRevisionStatus,
   formatShortDate,
+  isMemoryReplaced,
   isPrivateScope,
 } from '@/shared/memory/formatters';
 import { SensitivityBadge } from '@/shared/memory/SensitivityBadge';
@@ -76,7 +78,7 @@ export function MemoryInspectorDrawer({
   ) => {
     if (!item) return;
     try {
-      await applyCommand.mutateAsync({
+      const { restoredUnused } = await applyCommand.mutateAsync({
         action,
         memoryId: item.id,
         text: null,
@@ -85,7 +87,11 @@ export function MemoryInspectorDrawer({
         validFrom: null,
         validUntil: null,
       });
-      if (successText) toast.success(successText);
+      if (successText && restoredUnused) {
+        toast.success(successText, { message: restoredUnusedNote(1) });
+      } else if (successText) {
+        toast.success(successText);
+      }
     } catch (error) {
       toast.error('Could not update memory', {
         message: error instanceof Error ? error.message : String(error),
@@ -121,9 +127,18 @@ export function MemoryInspectorDrawer({
         )}
 
         {detailQuery.error && (
-          <p role="alert" className="text-xs text-danger-fg">
-            {detailQuery.error.message}
-          </p>
+          <div role="alert" className="text-xs text-danger-fg">
+            <p>{detailQuery.error.message}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              disabled={detailQuery.isFetching}
+              onClick={() => void detailQuery.refetch()}
+            >
+              Retry
+            </Button>
+          </div>
         )}
 
         {item && (
@@ -194,7 +209,7 @@ export function MemoryInspectorDrawer({
                 </>
               )}
 
-              {item.forgotten && !item.supersededBy && (
+              {item.forgotten && !isMemoryReplaced(item) && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -324,9 +339,18 @@ export function MemoryInspectorDrawer({
               {accessQuery.isPending ? (
                 <p className="mt-1.5 text-xs text-text-muted">Checking access…</p>
               ) : accessQuery.error ? (
-                <p role="alert" className="mt-1.5 text-xs text-danger-fg">
-                  Could not check who can read this: {accessQuery.error.message}
-                </p>
+                <div role="alert" className="mt-1.5 text-xs text-danger-fg">
+                  <p>Could not check who can read this: {accessQuery.error.message}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    disabled={accessQuery.isFetching}
+                    onClick={() => void accessQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                </div>
               ) : (accessQuery.data?.length ?? 0) === 0 ? (
                 <p className="mt-1.5 text-xs text-text-muted">
                   No active external clients registered.
