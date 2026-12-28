@@ -46,6 +46,29 @@ use sqlx::Row;
 use std::collections::HashSet;
 use std::str::FromStr;
 
+/// Resets `memory_cursor` and `memories_complete` so the next memory sync
+/// phase performs a full resync (used when the hub rejects the cursor).
+pub async fn reset_memory_cursor(db: &Database) -> HubResult<()> {
+    let now = now_utc_millis();
+    let mut tx = db
+        .begin_write()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to begin write tx: {err}")))?;
+    sqlx::query(
+        "UPDATE hub_pull_sync_state \
+         SET memory_cursor = NULL, memories_complete = 0, updated_at = ? \
+         WHERE id = 1",
+    )
+    .bind(&now)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| HubError::Internal(format!("failed to reset memory sync cursor: {err}")))?;
+    tx.commit().await.map_err(|err| {
+        HubError::Internal(format!("failed to commit memory cursor reset: {err}"))
+    })?;
+    Ok(())
+}
+
 struct PulledMemoryMeta<'a> {
     hub_instance_id: &'a str,
     remote_memory_id: &'a str,
@@ -218,10 +241,25 @@ pub async fn reconcile_memory_page_tx(
 
     for entry in entries {
         let trimmed = entry.statement.trim();
-        let (norm_from, norm_until) =
-            normalize_validity_bounds(entry.valid_from.as_deref(), entry.valid_until.as_deref())?;
-        let norm_verified =
-            normalize_optional_rfc3339(entry.verified_at.as_deref(), "verified_at")?;
+        let (norm_from, norm_until) = normalize_optional_validity_bounds_lossy(
+            &entry.id,
+            entry.valid_from.as_deref(),
+            entry.valid_until.as_deref(),
+        );
+        let norm_verified = match normalize_optional_rfc3339(
+            entry.verified_at.as_deref(),
+            "verified_at",
+        ) {
+            Ok(ts) => ts,
+            Err(err) => {
+                tracing::warn!(
+                    remote_memory_id = %entry.id,
+                    error = %err,
+                    "Degrading malformed verified_at timestamp on remote memory sync entry to None"
+                );
+                None
+            }
+        };
 
         let existing_link = sqlx::query(
             "SELECT local_memory_id, last_remote_updated_at, tombstoned_by_hub, \
@@ -473,48 +511,34 @@ pub async fn reconcile_memory_page_tx(
             let effective_verified =
                 merge_monotonic_verified_at(existing_verified.as_deref(), norm_verified.as_deref());
             let was_inactive = state_raw != "active" || forgotten != 0;
-            if was_inactive || current_label != trimmed {
-                memory_ledger::reactivate_memory_tx(
-                    tx,
-                    ReactivateParams {
-                        item_id: &local_id,
-                        conv_id: &conv_id,
-                        new_statement: Some(trimmed),
-                        scope_kind: Some(scope_kind_str),
-                        scope_key: scope_key_opt,
-                        valid_from: norm_from.as_deref(),
-                        valid_until: norm_until.as_deref(),
-                        verified_at: effective_verified,
-                        preserve_existing_verified_at: true,
-                        now,
-                        operation: if was_inactive {
-                            "hub_pull_reactivate"
-                        } else {
-                            "hub_pull_update"
-                        },
-                        event_operation_id: None,
+            // Always route updates (including metadata-only scope/validity/verified_at
+            // changes) through `memory_ledger` so `conversation_memory_items.revision`,
+            // `updated_at`, and `conversation_memory_state.memory_revision` advance
+            // consistently without appending a duplicate `memoryNote` when `label`
+            // is unchanged.
+            memory_ledger::reactivate_memory_tx(
+                tx,
+                ReactivateParams {
+                    item_id: &local_id,
+                    conv_id: &conv_id,
+                    new_statement: (current_label != trimmed).then_some(trimmed),
+                    scope_kind: Some(scope_kind_str),
+                    scope_key: scope_key_opt,
+                    valid_from: norm_from.as_deref(),
+                    valid_until: norm_until.as_deref(),
+                    verified_at: effective_verified,
+                    preserve_existing_verified_at: true,
+                    now,
+                    operation: if was_inactive {
+                        "hub_pull_reactivate"
+                    } else {
+                        "hub_pull_update"
                     },
-                )
-                .await
-                .map_err(|err| HubError::Internal(err.to_string()))?;
-            } else {
-                sqlx::query(
-                    "UPDATE conversation_memory_attributes \
-                     SET scope_kind = ?, scope_key = ?, valid_from = ?, valid_until = ?, verified_at = ? \
-                     WHERE item_id = ?",
-                )
-                .bind(scope_kind_str)
-                .bind(scope_key_opt)
-                .bind(norm_from.as_deref())
-                .bind(norm_until.as_deref())
-                .bind(effective_verified)
-                .bind(&local_id)
-                .execute(&mut **tx)
-                .await
-                .map_err(|err| {
-                    HubError::Internal(format!("failed to update pulled memory attributes: {err}"))
-                })?;
-            }
+                    event_operation_id: None,
+                },
+            )
+            .await
+            .map_err(|err| HubError::Internal(err.to_string()))?;
 
             upsert_pulled_mapping_tx(
                 tx,
@@ -782,6 +806,35 @@ async fn ensure_memory_space_exists_tx(
     .await
     .map_err(|err| HubError::Internal(format!("failed to create memory space: {err}")))?;
     Ok(())
+}
+
+fn normalize_optional_validity_bounds_lossy(
+    remote_memory_id: &str,
+    valid_from: Option<&str>,
+    valid_until: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    match normalize_validity_bounds(valid_from, valid_until) {
+        Ok(bounds) => bounds,
+        Err(err) => {
+            tracing::warn!(
+                remote_memory_id = %remote_memory_id,
+                error = %err,
+                "Degrading malformed validity bounds on remote memory sync entry"
+            );
+            let norm_from = normalize_optional_rfc3339(valid_from, "valid_from")
+                .ok()
+                .flatten();
+            let norm_until = normalize_optional_rfc3339(valid_until, "valid_until")
+                .ok()
+                .flatten();
+            if let (Some(ref from), Some(ref until)) = (&norm_from, &norm_until) {
+                if until <= from {
+                    return (None, None);
+                }
+            }
+            (norm_from, norm_until)
+        }
+    }
 }
 
 fn normalize_optional_rfc3339(raw: Option<&str>, label: &str) -> HubResult<Option<String>> {

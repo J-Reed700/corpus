@@ -260,6 +260,17 @@ pub struct Validity {
     pub verified_at: Option<DateTime<Utc>>,
 }
 
+impl Validity {
+    /// Whether both cover the same period, to the millisecond the ledger keeps.
+    /// A client may send finer timestamps, and gets the coarser ones back.
+    #[must_use]
+    pub fn covers_same_period(&self, other: &Self) -> bool {
+        let millis = |at: Option<DateTime<Utc>>| at.map(|at| at.timestamp_millis());
+        millis(self.valid_from) == millis(other.valid_from)
+            && millis(self.valid_until) == millis(other.valid_until)
+    }
+}
+
 /// Citation linking a remembered fact to supporting source material.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceRef {

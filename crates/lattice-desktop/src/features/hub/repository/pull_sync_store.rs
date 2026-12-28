@@ -4,6 +4,7 @@
 
 pub use super::pull_sync_memory::{
     reconcile_memory_page, reconcile_memory_page_tx, reconcile_scope_revocations,
+    reset_memory_cursor,
 };
 use super::spoke_store::{self, MemoryForwarding};
 use crate::features::hub::scope::{now_utc_millis, sensitivity_rank};

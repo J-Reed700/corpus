@@ -840,6 +840,20 @@ async fn ensure_ok_response(
             }
             Err(SpokeError::HttpStatus { status: 404, body })
         }
+        StatusCode::BAD_REQUEST => {
+            let body = read_bounded_text(resp, MAX_RESPONSE_BYTES).await;
+            if let Ok(val) = serde_json::from_str::<Value>(&body) {
+                if val.get("code").and_then(Value::as_str) == Some("invalid_cursor") {
+                    let msg = val
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("sync cursor expired")
+                        .to_owned();
+                    return Err(SpokeError::InvalidCursor(msg));
+                }
+            }
+            Err(SpokeError::HttpStatus { status: 400, body })
+        }
         status => {
             let body = read_bounded_text(resp, MAX_RESPONSE_BYTES).await;
             Err(SpokeError::HttpStatus {
