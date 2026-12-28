@@ -27,6 +27,27 @@ type SectionNeighbourRow = (
     bool,
 );
 
+/// Headings read per document for the retrieval planner's catalog. Every
+/// question pays to read that prompt, inside the utility model's context window,
+/// and a document whose full list does not fit is cut back to a compact row with
+/// far fewer. So a list is long enough to show how a book is laid out, and is
+/// not its whole index.
+const CATALOG_HEADINGS: i64 = 24;
+
+fn doc_sort_key(
+    d: &lattice_core::application::contracts::search::CorpusDocument,
+) -> (&str, u32, &str) {
+    let group_id = match d.source_context.as_ref() {
+        Some(source) => source.group.id.as_str(),
+        None => "",
+    };
+    let position = match d.source_context.as_ref() {
+        Some(source) if source.group.ordered => source.position,
+        _ => u32::MAX,
+    };
+    (group_id, position, d.name.as_str())
+}
+
 impl ConversationRepository {
     /// Read only metadata and one bounded opening per document; never load the
     /// entire corpus merely to decide where to search.
@@ -49,11 +70,12 @@ impl ConversationRepository {
                 (SELECT json_group_array(section) FROM (
                     SELECT section FROM text_chunks
                     WHERE document_id=d.id AND section IS NOT NULL
-                    GROUP BY section ORDER BY MIN(chunk_index),section LIMIT 24
+                    GROUP BY section ORDER BY MIN(chunk_index),section LIMIT ?
                 ))
              FROM documents d WHERE d.id IN (SELECT value FROM json_each(?))
              ORDER BY d.file_name,d.id",
         )
+        .bind(CATALOG_HEADINGS)
         .bind(&scope)
         .fetch_all(&mut *read)
         .await?;
@@ -76,23 +98,7 @@ impl ConversationRepository {
                 sections,
             });
         }
-        catalog.sort_by(|a, b| {
-            let key = |d: &lattice_core::application::contracts::search::CorpusDocument| {
-                (
-                    d.source_context
-                        .as_ref()
-                        .map(|s| s.group.id.clone())
-                        .unwrap_or_default(),
-                    d.source_context
-                        .as_ref()
-                        .filter(|s| s.group.ordered)
-                        .map(|s| s.position)
-                        .unwrap_or(u32::MAX),
-                    d.name.clone(),
-                )
-            };
-            key(a).cmp(&key(b))
-        });
+        catalog.sort_by(|a, b| doc_sort_key(a).cmp(&doc_sort_key(b)));
         Ok(catalog)
     }
 

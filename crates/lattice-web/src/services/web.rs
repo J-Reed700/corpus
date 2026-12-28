@@ -286,9 +286,14 @@ pub fn public_web_client() -> Result<Client> {
 
 /// The single builder behind every client that reads the public web, taking
 /// the request timeout a path needs.
+///
+/// Explicitly disables system proxies (`.no_proxy()`): when a proxy is active,
+/// `reqwest` delegates DNS resolution to the proxy, completely bypassing
+/// `PublicOnlyResolver` (CWE-918).
 pub(crate) fn build_public_client(timeout: Duration) -> Result<Client> {
     identity::client_builder()
         .timeout(timeout)
+        .no_proxy()
         .redirect(redirect_policy())
         .dns_resolver(Arc::new(PublicOnlyResolver))
         .build()
@@ -304,6 +309,7 @@ pub(crate) fn build_public_client(timeout: Duration) -> Result<Client> {
 fn build_hop_client(timeout: Duration) -> Result<Client> {
     identity::client_builder()
         .timeout(timeout)
+        .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .dns_resolver(Arc::new(PublicOnlyResolver))
         .build()

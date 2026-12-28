@@ -9,6 +9,7 @@
 //! and key membership.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -318,6 +319,7 @@ pub struct IndexPersistence {
     index_path: PathBuf,
     flush_lock: tokio::sync::Mutex<()>,
     stop: tokio_util::sync::CancellationToken,
+    discarded: AtomicBool,
 }
 
 impl IndexPersistence {
@@ -338,7 +340,13 @@ impl IndexPersistence {
             index_path,
             flush_lock: tokio::sync::Mutex::new(()),
             stop: tokio_util::sync::CancellationToken::new(),
+            discarded: AtomicBool::new(false),
         }
+    }
+
+    /// On-disk path managed by this persistence worker.
+    pub fn index_path(&self) -> &Path {
+        &self.index_path
     }
 
     /// Signals the background flush loop to stop without waiting for the next
@@ -347,12 +355,23 @@ impl IndexPersistence {
         self.stop.cancel();
     }
 
+    /// Stop the background flush loop, suppress any future flush, and wait for
+    /// any currently running flush to finish before returning.
+    pub async fn stop_and_discard(&self) {
+        self.discarded.store(true, Ordering::Release);
+        self.stop.cancel();
+        let _flush = self.flush_lock.lock().await;
+    }
+
     /// Write the index and the manifest that vouches for it. Does nothing when
     /// the index and the file already agree.
     pub async fn flush_if_dirty(&self) -> Result<bool> {
         // The background checkpoint and shutdown may overlap. Serialize the
         // whole operation, including its source stamp and manifest write.
         let _flush = self.flush_lock.lock().await;
+        if self.discarded.load(Ordering::Acquire) {
+            return Ok(false);
+        }
         if !self.index.is_dirty() {
             return Ok(false);
         }
@@ -399,6 +418,9 @@ impl IndexPersistence {
     /// Persist when a run has gone quiet, or when one has been going long
     /// enough that losing it would hurt.
     pub async fn flush_if_due(&self) -> Result<bool> {
+        if self.stop.is_cancelled() || self.discarded.load(Ordering::Acquire) {
+            return Ok(false);
+        }
         let Some(dirty) = self.index.dirty_for() else {
             return Ok(false);
         };

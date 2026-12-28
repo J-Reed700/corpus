@@ -1,6 +1,6 @@
 //! The index as a `VectorSearchPort` and a `SearchServiceTrait`.
 use super::search::{DocumentScope, RescoreScratch};
-use super::{KeyState, USearchVectorIndex, HNSW_EXPANSION_SEARCH};
+use super::{DirtyState, KeyState, USearchVectorIndex, HNSW_EXPANSION_SEARCH};
 use async_trait::async_trait;
 use lattice_core::application::contracts::search::engine::SearchResult;
 use lattice_core::application::contracts::search::SearchResultRecord;
@@ -228,6 +228,9 @@ impl USearchVectorIndex {
             } else {
                 self.candidate_similarity_into(key, params.query_embedding, distance, &mut scratch)
             };
+            if !similarity.is_finite() {
+                continue;
+            }
             best_seen = Some(best_seen.map_or(similarity, |best: f32| best.max(similarity)));
             worst_seen = Some(worst_seen.map_or(similarity, |worst: f32| worst.min(similarity)));
             if similarity < params.threshold {
@@ -336,17 +339,40 @@ impl VectorSearchPort for USearchVectorIndex {
                 "Embedding dimension mismatch during publication".into(),
             ));
         }
+        let mut changed = false;
+        let mut first_err: Option<AppError> = None;
         for entry in entries {
-            self.insert_internal(
+            match self.insert_internal(
                 entry.id,
                 entry.embedding,
                 Some(entry.content),
                 Some(entry.chunk_id),
                 Some(entry.document_id),
                 true,
-            )?;
+            ) {
+                Ok(inserted) => changed |= inserted,
+                Err(e) => {
+                    first_err = Some(e);
+                    break;
+                }
+            }
         }
-        self.note_mutation()
+        if changed {
+            let persist_result = self.note_mutation();
+            if let Some(err) = first_err {
+                if let Err(persist_err) = persist_result {
+                    tracing::warn!(
+                        error = %persist_err,
+                        "Failed to record partial publication after batch error"
+                    );
+                }
+                return Err(err);
+            }
+            persist_result?;
+        } else if let Some(err) = first_err {
+            return Err(err);
+        }
+        Ok(())
     }
 
     fn remove_embedding(&self, id: &str) -> Result<()> {
@@ -356,15 +382,17 @@ impl VectorSearchPort for USearchVectorIndex {
     fn remove_embeddings(&self, ids: &[String]) -> Result<()> {
         let mut state = self.state.write();
         let mut changed = false;
+        let mut first_err: Option<AppError> = None;
         for id in ids {
             let Some(&key) = state.id_to_key.get(id.as_str()) else {
                 continue;
             };
-            self.index.remove(key).map_err(|e| {
-                AppError::InternalError(format!("Failed to remove embedding from USearch: {}", e))
-            })?;
-            if let Some(store) = self.rescore.as_ref() {
-                store.remove(key)?;
+            if let Err(e) = self.index.remove(key) {
+                first_err = Some(AppError::InternalError(format!(
+                    "Failed to remove embedding from USearch: {}",
+                    e
+                )));
+                break;
             }
             state.id_to_key.remove(id.as_str());
             if let Some(entry) = state.entries.remove(&key) {
@@ -377,10 +405,28 @@ impl VectorSearchPort for USearchVectorIndex {
                 }
             }
             changed = true;
+            if let Some(store) = self.rescore.as_ref() {
+                if let Err(e) = store.remove(key) {
+                    first_err = Some(e);
+                    break;
+                }
+            }
         }
         drop(state);
         if changed {
-            self.note_mutation()?;
+            let persist_result = self.note_mutation();
+            if let Some(err) = first_err {
+                if let Err(persist_err) = persist_result {
+                    tracing::warn!(
+                        error = %persist_err,
+                        "Failed to record partial removal after batch error"
+                    );
+                }
+                return Err(err);
+            }
+            persist_result?;
+        } else if let Some(err) = first_err {
+            return Err(err);
         }
         Ok(())
     }
@@ -400,11 +446,15 @@ impl VectorSearchPort for USearchVectorIndex {
         state.document_to_keys.clear();
         self.next_key.store(1, Ordering::SeqCst);
         drop(state);
-        // No save here: `clear` is only ever the first half of a rebuild, and
-        // writing an empty index between the two halves would hand a crash a
-        // file claiming the library has no vectors.
-        self.dirty.lock().mark();
-        self.dirty_notify.notify_one();
+        // No save here: during a rebuild (`rebuilding == true`), keep `dirty`
+        // unset so dropping an incomplete/cancelled rebuild never flushes an
+        // empty or partial graph over a valid on-disk snapshot.
+        if self.rebuilding.load(Ordering::Acquire) {
+            *self.dirty.lock() = DirtyState::default();
+        } else if !self.discarded.load(Ordering::Acquire) {
+            self.dirty.lock().mark();
+            self.dirty_notify.notify_one();
+        }
         Ok(())
     }
 
@@ -452,6 +502,9 @@ impl SearchServiceTrait for USearchVectorIndex {
             .filter_map(|(idx, (&key, &distance))| {
                 let similarity =
                     self.candidate_similarity_into(key, query_embedding, distance, &mut scratch);
+                if !similarity.is_finite() {
+                    return None;
+                }
                 state.entries.get(&key).map(|entry| {
                     let (resolved_chunk_id, resolved_document_id) =
                         match (entry.meta_chunk_id(), entry.document_id.as_deref()) {
@@ -546,7 +599,7 @@ impl SearchServiceTrait for USearchVectorIndex {
         let results = SearchServiceTrait::search(self, query_embedding, top_k)?;
         Ok(results
             .into_iter()
-            .filter(|r| r.score >= threshold)
+            .filter(|r| r.score.is_finite() && r.score >= threshold)
             .collect())
     }
 

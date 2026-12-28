@@ -158,6 +158,8 @@ async fn latest_archive_timestamp(app_data_dir: &Path) -> Option<DateTime<Utc>> 
 #[derive(Default)]
 struct SchedulerState {
     shutdown_tx: Option<oneshot::Sender<()>>,
+    /// The latest ticker. Kept after a stop, since it may still be finishing a
+    /// backup that the next ticker has to wait for.
     handle: Option<JoinHandle<()>>,
 }
 
@@ -195,9 +197,7 @@ impl BackupScheduler {
         if let Some(shutdown) = state.shutdown_tx.take() {
             let _ = shutdown.send(());
         }
-        if let Some(handle) = state.handle.take() {
-            handle.abort();
-        }
+        let previous = state.handle.take();
 
         let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
         let create_backup_use_case = self.create_backup_use_case.clone();
@@ -206,6 +206,23 @@ impl BackupScheduler {
         let cancel = self.background.token();
 
         let handle = self.background.spawn(async move {
+            // A backup that is already running is left to finish, so two never
+            // overlap. The wait is here and not in `start`, or changing a
+            // setting would hang until that backup is done.
+            if let Some(previous) = previous {
+                if let Err(err) = previous.await {
+                    warn!(error = %err, "Previous backup scheduler task exited abnormally");
+                }
+            }
+            if cancel.is_cancelled()
+                || !matches!(
+                    shutdown_rx.try_recv(),
+                    Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+                )
+            {
+                return;
+            }
+
             let initial_settings = settings_repo.get_all().await.ok();
             let local_enabled = initial_settings
                 .as_ref()
@@ -252,6 +269,13 @@ impl BackupScheduler {
             let due_tolerance = Duration::from_secs(5).min(interval / 4);
             loop {
                 tokio::select! {
+                    biased;
+                    _ = &mut shutdown_rx => {
+                        break;
+                    }
+                    _ = cancel.cancelled() => {
+                        break;
+                    }
                     _ = tokio::time::sleep(next_delay) => {
                         let settings = match settings_repo.get_all().await {
                             Ok(settings) => {
@@ -367,12 +391,6 @@ impl BackupScheduler {
                             Utc::now(),
                         );
                     }
-                    _ = &mut shutdown_rx => {
-                        break;
-                    }
-                    _ = cancel.cancelled() => {
-                        break;
-                    }
                 }
             }
         });
@@ -382,14 +400,12 @@ impl BackupScheduler {
         Ok(())
     }
 
+    /// Stops further backups. One that is already running finishes on its own.
     pub async fn stop(&self) -> Result<()> {
         let mut state = self.state.lock().await;
 
         if let Some(shutdown) = state.shutdown_tx.take() {
             let _ = shutdown.send(());
-        }
-        if let Some(handle) = state.handle.take() {
-            handle.abort();
         }
 
         Ok(())

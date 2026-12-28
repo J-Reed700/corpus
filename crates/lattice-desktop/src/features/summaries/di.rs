@@ -152,6 +152,15 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
     };
     let tier = container.summary_tier();
     if !enabled {
+        // Flush any dirty coalesced summary indexes off the Tokio worker thread
+        // before dropping the hook's `Arc<USearchVectorIndex>`, so `Drop` never
+        // runs a synchronous `save_to_disk()` on the async runtime.
+        if let Err(error) = tier.flush_all().await {
+            tracing::warn!(
+                %error,
+                "Failed to flush summary indexes before disabling summary tier"
+            );
+        }
         tier.trigger().clear_post_index_hook();
         return Ok(());
     }
@@ -262,7 +271,7 @@ impl Container {
     /// The summary tier's trigger and open indexes: one per app, shared by
     /// the indexers that report to it and the turns that search it.
     pub fn summary_tier(&self) -> &Arc<SummaryTier> {
-        &self.summary_tier
+        &self.engines().summary_tier
     }
 
     /// The summary retrieval tier, or `None` when it has nothing to offer.

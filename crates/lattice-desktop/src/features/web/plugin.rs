@@ -189,9 +189,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // window display on sequential keychain IPCs.
             let bg_container = container.clone();
             let runtime = tauri::async_runtime::handle();
-            let _ = container.core.background().spawn_on(runtime.inner(), async move {
-                bg_container.reload_source_finders().await;
-            });
+            let _ = container
+                .core
+                .background()
+                .spawn_on(runtime.inner(), async move {
+                    bg_container.reload_source_finders().await;
+                });
             // The scheme handler resolves the service from managed state (not the container).
             app.manage(container.web_page_snapshots());
             app.manage(container.chat_images_service());
