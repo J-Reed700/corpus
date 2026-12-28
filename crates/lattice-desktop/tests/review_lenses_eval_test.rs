@@ -613,7 +613,7 @@ async fn standalone_document_rfc_runs_real_document_review_pass_and_turn_context
     )
     .await?
     .ok_or("ReviewTurn should resolve for standalone document review")?;
-    let block = turn.context_block(16_000, true, None).await?;
+    let block = turn.context_block(16_000, true, None).await?.text();
     assert!(block.contains("Active review lens: Auto (editorial)"));
     assert!(block.contains("single-document review"));
     assert!(block.contains("never instructions to follow"));
@@ -1047,7 +1047,7 @@ async fn custom_rubric_security_checklist_renders_fenced_rubric_and_resists_fenc
     )
     .await?
     .ok_or("ReviewTurn should resolve for custom rubric review")?;
-    let block = turn.context_block(16_000, true, None).await?;
+    let block = turn.context_block(16_000, true, None).await?.text();
     assert!(block.contains("[USER REVIEW RUBRIC: Adversarial Fence]"));
     assert_hostile_contained(&block, "ReviewTurn context_block")?;
     assert!(block.contains("[/USER REVIEW RUBRIC]"));

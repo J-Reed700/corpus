@@ -27,11 +27,11 @@ fn passage(rank: usize) -> String {
     )
 }
 
-/// A message carrying `count` ranked passages, best first, and its renderer.
+/// `count` ranked passages, best first, and their renderer.
 fn passages(count: usize) -> impl Fn(usize) -> String + Send + Sync {
     move |keep: usize| {
         let kept: Vec<String> = (1..=keep.min(count)).map(passage).collect();
-        format!("{}\n\n{BARE}", kept.join("\n\n"))
+        kept.join("\n\n")
     }
 }
 
@@ -131,7 +131,7 @@ fn a_16k_window_assembles_the_turns_the_baseline_refused() {
         let refused = charged_whole(&policy, 16_384, &render(count));
         assert_eq!(refused.available, 11_468);
         assert!(
-            (11_606..=13_250).contains(&refused.required),
+            (11_606..=13_400).contains(&refused.required),
             "{count}: {refused:?}"
         );
 
@@ -152,14 +152,13 @@ fn a_16k_window_assembles_the_turns_the_baseline_refused() {
 }
 
 #[test]
-fn evidence_that_fits_is_sent_whole_and_the_request_is_unchanged() {
+fn evidence_that_fits_is_sent_whole_before_current_message() {
     let recent = vec![
         message(1, SourceRole::User, "Which regions does the rollout cover?"),
         message(2, SourceRole::Assistant, "EU-West and US-East."),
     ];
     let memory = snapshot(Vec::new(), Some("Planning a two-region rollout."), 2);
     let render = passages(5);
-    let whole = render(5);
 
     let mut inline = request(Some(&memory), &recent, 32_768);
     inline.current_input = BARE;
@@ -182,18 +181,19 @@ fn evidence_that_fits_is_sent_whole_and_the_request_is_unchanged() {
     });
     let with_parts = assembler().assemble(&inline).expect("plan");
 
-    // The same turn as it was assembled before: the evidence inside the
-    // message, charged with it.
-    inline.inline_evidence = None;
-    inline.current_input = &whole;
-    let charged_whole = assembler().assemble(&inline).expect("plan");
-
-    assert_eq!(text_of(&with_parts), text_of(&charged_whole));
-    assert_eq!(
-        with_parts.accounting.total_input,
-        charged_whole.accounting.total_input
+    let (_, last) = last_message(&with_parts);
+    let evidence_pos = last.find(render::EVIDENCE_LABEL).expect("evidence label");
+    let passage_pos = last.find("[1] Document: doc-1.md").expect("passage 1");
+    let current_pos = last
+        .find(render::CURRENT_MESSAGE_LABEL)
+        .expect("current message label");
+    assert!(
+        evidence_pos < passage_pos && passage_pos < current_pos,
+        "all untrusted evidence must appear before [current message]: {last}"
     );
+    assert!(last.ends_with(&format!("{}\n{BARE}", render::CURRENT_MESSAGE_LABEL)));
     assert_eq!(with_parts.accounting.inline_evidence_kept, 5);
+    assert_eq!(with_parts.kept_document_evidence_indices, vec![0]);
     assert!(with_parts.accounting.evicted.is_empty());
 }
 

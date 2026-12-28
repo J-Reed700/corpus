@@ -765,7 +765,7 @@ async fn the_sections_passages_ground_a_statement_that_a_passage_states() -> Res
     let references = ReferenceCollection::lexical(&sources)?;
     let world = world_of(&references, citing(&references)?);
     let stated = parts_reply(
-        json!([{"part": "Quillet is a lexer", "kind": "stated", "passage": "passage-0"}]),
+        json!([{"part": STATEMENT, "kind": "stated", "passage": "passage-0"}]),
         "supported",
     );
     let model = ScriptedBridge::new(vec![stated]);

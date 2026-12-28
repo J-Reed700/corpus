@@ -67,7 +67,13 @@ UNPLACED = ("Your answer pointed at something that is not shown. Point only at w
 MISSING = "Your answer said nothing about {handle}. Answer for it."
 CONTRADICTED = "{what} Answer again and say one thing."
 # llm_port.rs CUT_OFF_MARKERS.
-CUT_OFF_MARKERS = ("length", "max_tokens", "max_output_tokens", "incomplete")
+CUT_OFF_MARKERS = (
+    "length",
+    "max_tokens",
+    "max_output_tokens",
+    "incomplete",
+    "model_context_window_exceeded",
+)
 # SamplingOverride::deterministic().
 SAMPLING = {"temperature": 0.0, "top_p": 1.0, "top_k": 1, "presence_penalty": 0.0}
 ABBREVIATIONS = {"mr", "mrs", "ms", "dr", "st", "mt", "jr", "sr", "co", "no", "vs", "etc", "e.g", "i.e"}

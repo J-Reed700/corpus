@@ -13,7 +13,9 @@ use lattice_core::application::contracts::git_review::{
     GitReviewDto, GitReviewFocusDto, LineSpanDto, SideDto,
 };
 use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
-use lattice_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
+use lattice_core::application::ports::turn_source::{
+    ContextBlock, TurnSourcePolicy, TurnSourcePort,
+};
 use lattice_core::application::ports::ToolDefinition;
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::model_contract::reply::{Markers, Place};
@@ -178,8 +180,11 @@ impl TurnSourcePort for FakeFolder {
         max_chars: usize,
         _tools_offered: bool,
         _question: Option<&str>,
-    ) -> Result<String> {
-        Ok(format!("FOLDER BLOCK with room for {max_chars}"))
+    ) -> Result<ContextBlock> {
+        Ok(ContextBlock {
+            instructions: "FOLDER RULES".to_owned(),
+            material: format!("FOLDER BLOCK with room for {max_chars}"),
+        })
     }
 
     fn reply_markers(&self, markers: Markers) -> Markers {
@@ -424,28 +429,35 @@ async fn the_block_is_the_reviews_then_the_folders_in_what_room_is_left() {
 
     let block = turn.context_block(10_000, true, None).await.unwrap();
 
-    let introduced = format!("\n\n{}\nFOLDER BLOCK", FOLDER_NOTE);
-    let (reviewing, folder_block) = block.split_once(&introduced).unwrap();
+    let introduced = format!("\n\n{FOLDER_NOTE}\nFOLDER RULES");
+    let rules = block.instructions.strip_suffix(&introduced).unwrap();
+    let (change, folder_block) = block.material.split_once("\n\nFOLDER BLOCK").unwrap();
     assert!(
-        reviewing.starts_with("How to answer about the change:"),
-        "{reviewing}"
+        rules.starts_with("How to answer about the change:"),
+        "{rules}"
     );
     let room: usize = folder_block
         .trim_start_matches(" with room for ")
         .parse()
         .unwrap();
+    // The review's block is its rules and, after a blank line, the change.
+    let reviewing = rules.len() + 2 + change.len();
     assert_eq!(
         room,
-        10_000 - reviewing.len() - FOLDER_NOTE.len() - 2,
+        10_000 - reviewing - FOLDER_NOTE.len() - 2,
         "the folder gets the rest, after its introduction"
     );
     assert!(
-        reviewing.len() <= 6_000,
+        reviewing <= 6_000,
         "the review's block stays within its share"
     );
 
     let alone = open_turn(&h, None, None).await;
-    let block = alone.context_block(10_000, true, None).await.unwrap();
+    let block = alone
+        .context_block(10_000, true, None)
+        .await
+        .unwrap()
+        .text();
     assert!(!block.contains("FOLDER BLOCK") && !block.contains(FOLDER_NOTE));
 }
 
@@ -510,18 +522,18 @@ async fn a_focus_on_an_earlier_round_is_dropped_without_a_word() {
     stale.snapshot_id = "an-earlier-round".to_owned();
 
     let turn = open_turn(&h, Some(&stale), None).await;
-    let block = turn.context_block(10_000, true, None).await.unwrap();
+    let block = turn.context_block(10_000, true, None).await.unwrap().text();
     assert!(!block.contains("In focus"), "{block}");
 
     let fresh = focus_on(&review, "a.rs", (2, 2));
     let turn = open_turn(&h, Some(&fresh), None).await;
-    let block = turn.context_block(10_000, true, None).await.unwrap();
+    let block = turn.context_block(10_000, true, None).await.unwrap().text();
     assert!(block.contains("In focus: a.rs"), "{block}");
 
     let mut gone = focus_on(&review, "not-in-the-round.rs", (1, 1));
     gone.path = Some("not-in-the-round.rs".to_owned());
     let turn = open_turn(&h, Some(&gone), None).await;
-    let block = turn.context_block(10_000, true, None).await.unwrap();
+    let block = turn.context_block(10_000, true, None).await.unwrap().text();
     assert!(
         !block.contains("In focus"),
         "a file the round does not hold is no focus: {block}"

@@ -10,6 +10,8 @@ use super::written_calls::WrittenCalls;
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionResponse, ThinkingMode,
 };
+#[cfg(any(test, doc))]
+use lattice_core::application::services::context_assembler::render::TOOL_RESULT_NOTE_OPENING;
 use lattice_core::application::services::model_contract::conversation::Conversation;
 use lattice_core::shared::text::strip_code_fence;
 use serde_json::Value;
@@ -99,7 +101,9 @@ pub(super) fn insist_on_answer(conversation: &mut Conversation, last_round: Last
     say_last(conversation.transcript_mut(), INSIST_INSTRUCTION);
 }
 
-/// Sets an instruction off from the result it is appended to.
+/// Sets an instruction off from the result it is appended to. It opens with
+/// [`TOOL_RESULT_NOTE_OPENING`], which the system prompt lets the model follow
+/// and no tool's own output can hold.
 const INSTRUCTION_SEPARATOR: &str = "\n\n---\nFrom me, not part of the result above: ";
 
 /// Says `instruction` as the last thing the model reads, changing nothing
@@ -375,6 +379,11 @@ mod tests {
         ask_for_answer(&mut request, LastRound::OutOfRounds);
         assert_eq!(json_of(&request.tools()), tools);
         assert_eq!(request.tool_choice(), Some(ToolChoice::None));
+    }
+
+    #[test]
+    fn the_instruction_opens_as_the_system_prompt_says_the_app_s_note_does() {
+        assert!(INSTRUCTION_SEPARATOR.contains(TOOL_RESULT_NOTE_OPENING));
     }
 
     /// The instruction has to be the last thing the model reads, and adding

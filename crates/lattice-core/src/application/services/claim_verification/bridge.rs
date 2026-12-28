@@ -25,6 +25,7 @@ use crate::application::services::model_contract::shown::{
 };
 #[cfg(any(test, feature = "test-support"))]
 use crate::application::services::model_contract::test_support::RenderAnswer;
+use crate::shared::text::is_stopword;
 use crate::shared::text::segmentation::flowed_sentences;
 
 /// The part-wise judge's instructions: the replay's text (`BRIDGE_SYSTEM` of
@@ -344,8 +345,80 @@ impl ask::Answered for ClaimParts {
                 }
             }
         }
+        let missing = missing_claim_coverage(&input.statement.0, &read.parts);
+        if !missing.is_empty() {
+            return Err(Refusal(format!(
+                "Your parts left out these words of the claim: \"{}\". Cover every factual part of the claim in parts.",
+                missing.join("\", \"")
+            )));
+        }
         Ok(())
     }
+}
+
+/// The share of a claim's letters, stop words aside, that its parts must take.
+/// Parts leave out the words that join them, of which the stop-word list knows
+/// only the English ones, and often a subject they share: a judge's sound reply
+/// among the design's measured rows takes 69%. One of two clauses left out
+/// takes about half.
+const COVERED_LETTERS_PERCENT: usize = 60;
+
+/// The stretches of `statement`, as written, that no part takes, when they
+/// amount to an omission: a figure left out, or more of the letters than
+/// [`COVERED_LETTERS_PERCENT`] allows. Counted by characters, so a claim in a
+/// script that writes no spaces between words is read like any other.
+fn missing_claim_coverage(statement: &str, parts: &[ReadPart]) -> Vec<String> {
+    let mut covered = vec![false; statement.len()];
+    for part in parts {
+        for (start, end) in same_text::find_all(statement, part.words.trim()) {
+            if let Some(span) = covered.get_mut(start..end) {
+                span.fill(true);
+            }
+        }
+    }
+    let taken = |at: usize| covered.get(at) == Some(&true);
+
+    // Where the claim's letters (stop words aside) and its figures start.
+    let between_words = |c: char| !c.is_alphanumeric();
+    let mut letters = Vec::new();
+    let mut offset = 0;
+    for piece in statement.split_inclusive(between_words) {
+        let word = piece.trim_end_matches(between_words);
+        if !is_stopword(&word.to_lowercase()) {
+            let starts = word.char_indices().filter(|(_, c)| c.is_alphabetic());
+            letters.extend(starts.map(|(at, _)| offset + at));
+        }
+        offset += piece.len();
+    }
+    let figures: Vec<usize> = statement
+        .char_indices()
+        .filter(|(_, c)| c.is_numeric())
+        .map(|(at, _)| at)
+        .collect();
+
+    let read = letters.iter().filter(|&&at| taken(at)).count();
+    if figures.iter().all(|&at| taken(at)) && read * 100 >= letters.len() * COVERED_LETTERS_PERCENT
+    {
+        return Vec::new();
+    }
+    let wanted: std::collections::HashSet<usize> = letters.into_iter().chain(figures).collect();
+    let chars: Vec<(usize, char)> = statement.char_indices().collect();
+    chars
+        .chunk_by(|&(a, _), &(b, _)| taken(a) == taken(b))
+        .filter(|run| {
+            run.iter()
+                .any(|&(at, _)| !taken(at) && wanted.contains(&at))
+        })
+        .filter_map(|run| {
+            let (&(from, _), &(last, c)) = (run.first()?, run.last()?);
+            statement.get(from..last + c.len_utf8())
+        })
+        .map(|stretch| {
+            stretch
+                .trim_matches(|c: char| c.is_whitespace() || ",.;:。、，；：".contains(c))
+                .to_owned()
+        })
+        .collect()
 }
 
 /// Sends each request as [`ask::Plain`] does and adds up the output tokens of every reply.
@@ -371,15 +444,16 @@ impl ask::Transport for Counting {
 }
 
 impl BridgeOutcome {
-    /// The outcome with each part the judge called common that
+    /// The outcome with each part the judge called common or own that
     /// `names_a_specific` says holds a specific counted as the specific it
     /// is: the bridge cannot smuggle a figure, a quotation or an attribution
-    /// in as common knowledge (claim classes design §3.3). Also the texts of
-    /// the parts it changed.
+    /// in as common knowledge or the lesson's own (claim classes design §3.3).
+    /// Also the texts of the parts it changed.
     pub fn guarded(mut self, names_a_specific: impl Fn(&str) -> bool) -> (Self, Vec<String>) {
         let mut changed = Vec::new();
         for part in &mut self.parts {
-            if part.kind == PartKind::Common && names_a_specific(&part.part) {
+            if matches!(part.kind, PartKind::Common | PartKind::Own) && names_a_specific(&part.part)
+            {
                 part.kind = PartKind::SpecificMissing;
                 changed.push(part.part.clone());
             }

@@ -80,6 +80,43 @@ pub(super) fn render<'s, C: Answered>(
     Ok((showing, request))
 }
 
+/// Strips provider-hostile constraint keywords from a dynamic JSON schema so
+/// backends that do not enforce the full schema still receive structural JSON
+/// guidance while strict validation stays in `CompiledSchema`.
+fn strip_unenforced_constraints(value: &mut serde_json::Value) {
+    const CONSTRAINTS: [&str; 8] = [
+        "minItems",
+        "maxItems",
+        "minLength",
+        "maxLength",
+        "minimum",
+        "maximum",
+        "pattern",
+        "uniqueItems",
+    ];
+    // Under these the keys are names, and a field may be called "pattern".
+    const NAMED: [&str; 3] = ["properties", "$defs", "definitions"];
+    match value {
+        serde_json::Value::Object(map) => {
+            map.retain(|keyword, _| !CONSTRAINTS.contains(&keyword.as_str()));
+            for (keyword, child) in map.iter_mut() {
+                match child {
+                    serde_json::Value::Object(named) if NAMED.contains(&keyword.as_str()) => {
+                        named.values_mut().for_each(strip_unenforced_constraints);
+                    }
+                    child => strip_unenforced_constraints(child),
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                strip_unenforced_constraints(item);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// What `input` shows on a fresh request of `scope`, the request that says it,
 /// and the strict compiled local validator used to diagnose replies even when
 /// the backend falls back to [`Held::Plain`].
@@ -92,9 +129,16 @@ pub(super) fn render_validated<'s, C: Answered>(
     let mut showing = scope.request();
     let says = C::says(input, &mut showing)?;
     let schemas = if let Some(schema) = C::dynamic_schema(input) {
-        let validate = Some(CompiledSchema::compile(schema.clone()));
+        let request_schema = if llm.enforces(&schema) {
+            schema.clone()
+        } else {
+            let mut plain = schema.as_json().clone();
+            strip_unenforced_constraints(&mut plain);
+            Schema::from_json(plain)
+        };
+        let validate = Some(CompiledSchema::compile(schema));
         Schemas {
-            request: Some(schema),
+            request: Some(request_schema),
             validate,
         }
     } else {
@@ -198,11 +242,16 @@ fn without_material<I>(bare: I, least: usize) -> Fit<I> {
     }
 }
 
-/// `request` as its largest follow-up sends it: the larger send of
-/// [`larger_if_room`], whose doubled reservation also covers the correction,
-/// which carries the answer. Material is sized and measured against this.
+/// `request` as its largest follow-up sends it: for bounded requests, the
+/// doubled send of [`larger_if_room`] (whose doubled reservation also covers a
+/// correction). When `output_fills_window` is set, [`larger_if_room`] never
+/// doubles the reservation, so the request's configured reservation stands as-is.
 fn at_its_largest(request: &GroundedRequest) -> GroundedRequest {
-    request.larger(2)
+    if request.output_fills_window() {
+        request.clone()
+    } else {
+        request.larger(2)
+    }
 }
 
 /// `input` cut to the material its request holds, by the backend's own count
@@ -310,10 +359,11 @@ fn merge_diagnostics(
 
 /// Formats `correction.told` with any structural or field-level mismatches found in
 /// `sent.text` and, when `include_schema && correction.restate_schema`, the
-/// compacted JSON schema. Context-window fitting is handled by [`correction_for`]
-/// via [`fits`], never by a hardcoded byte cap.
+/// compacted strict JSON schema (`restated_schema`, preferring `validation_schema`
+/// over a downgraded `Held::Plain` request schema). Context-window fitting is
+/// handled by [`correction_for`] via [`fits`], never by a hardcoded byte cap.
 fn not_read_correction(
-    sent: &Sent,
+    restated_schema: Option<&Schema>,
     correction: &Correction,
     mismatches: &[FieldError],
     include_schema: bool,
@@ -332,7 +382,7 @@ fn not_read_correction(
         message.pop();
     }
     if include_schema && correction.restate_schema {
-        if let Some(schema) = sent.request.schema.as_ref() {
+        if let Some(schema) = restated_schema {
             let mut compact = schema.as_json().clone();
             compact_schema_for_prompt(&mut compact);
             if let Ok(rendered) = serde_json::to_string(&compact) {
@@ -368,6 +418,9 @@ pub(super) async fn correction_for(
             None => None,
         },
     };
+    let restated_schema = validation_schema
+        .map(CompiledSchema::schema)
+        .or(sent.request.schema.as_ref());
     let schema_errors = validator
         .map(|schema| schema.describe(&sent.text))
         .unwrap_or_default();
@@ -381,7 +434,7 @@ pub(super) async fn correction_for(
             "Contract reply failed schema diagnostics"
         );
     }
-    if let Some(with_schema) = not_read_correction(sent, correction, &mismatches, true) {
+    if let Some(with_schema) = not_read_correction(restated_schema, correction, &mismatches, true) {
         let corrected = sent.request.corrected(&sent.text, &with_schema);
         if fits(llm, &corrected).await {
             return Some(Followup(corrected));
@@ -391,7 +444,9 @@ pub(super) async fn correction_for(
             return Some(Followup(restated));
         }
     }
-    if let Some(with_mismatches) = not_read_correction(sent, correction, &mismatches, false) {
+    if let Some(with_mismatches) =
+        not_read_correction(restated_schema, correction, &mismatches, false)
+    {
         let corrected = sent.request.corrected(&sent.text, &with_mismatches);
         if fits(llm, &corrected).await {
             return Some(Followup(corrected));

@@ -59,6 +59,7 @@ pub fn completion(fields: Completion) -> CompletionRequest {
         sampling: fields.sampling,
         non_thinking_sampling: fields.non_thinking_sampling,
         thinking: fields.thinking,
+        seed: None,
         max_output_tokens: fields.max_output_tokens,
         stop: fields.stop,
         time_budget: fields.time_budget,

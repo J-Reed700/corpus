@@ -114,7 +114,7 @@ async fn a_folders_turn_shows_the_open_file_its_focus_names() -> anyhow::Result<
         .turn_source("folder", &focus, names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a folder's thread reads its folder"))?;
-    let shown = focused.context_block(4_000, false, None).await?;
+    let shown = focused.context_block(4_000, false, None).await?.text();
     assert!(
         shown.contains("notes.txt (2 lines)") && shown.contains("second line"),
         "the open file is shown: {shown}"
@@ -124,7 +124,7 @@ async fn a_folders_turn_shows_the_open_file_its_focus_names() -> anyhow::Result<
         .turn_source("folder", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a folder's thread reads its folder"))?;
-    let shown = unfocused.context_block(4_000, false, None).await?;
+    let shown = unfocused.context_block(4_000, false, None).await?.text();
     assert!(!shown.contains("Open file"), "no file is open: {shown}");
     Ok(())
 }
@@ -170,7 +170,8 @@ async fn a_code_tangents_turn_shows_its_own_lines_not_the_file_open_beside_it() 
         .await?
         .ok_or_else(|| anyhow::anyhow!("a tangent on code reads its folder"))?
         .context_block(4_000, false, None)
-        .await?;
+        .await?
+        .text();
     assert!(
         shown.contains("lines 2–3") && shown.contains("beta") && shown.contains("gamma"),
         "the tangent's lines are shown: {shown}"
@@ -191,7 +192,8 @@ async fn a_code_tangents_turn_shows_its_own_lines_not_the_file_open_beside_it() 
         .await?
         .ok_or_else(|| anyhow::anyhow!("a tangent on code reads its folder"))?
         .context_block(4_000, false, None)
-        .await?;
+        .await?
+        .text();
     assert!(!shown.contains("Open file"), "no file is shown: {shown}");
     Ok(())
 }
@@ -299,7 +301,7 @@ async fn a_review_s_thread_gets_the_review_turn_over_its_folder() -> anyhow::Res
     assert!(review.reads_only("review_diff") && review.reads_only("read_file"));
     assert!(!review.reads_only("propose_comment"));
     assert_eq!(review.policy().tool_rounds, 16);
-    let block = review.context_block(8_000, true, None).await?;
+    let block = review.context_block(8_000, true, None).await?.text();
     assert!(
         block.contains("Reviewing") && block.contains("a.txt") && block.contains("Top level:"),
         "the review's block comes with the folder's: {block}"

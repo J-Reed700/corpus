@@ -38,6 +38,9 @@ use lattice_core::application::contracts::settings::{LLMSettingsDto, LlamaCppSet
 use lattice_core::application::contracts::sources::SourceDto;
 use lattice_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use lattice_core::application::ports::LLMPort;
+use lattice_core::application::services::claim_verification::{
+    label_of_token, ClaimVerdict, MIN_LABEL_PROBABILITY_MASS,
+};
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -125,40 +128,42 @@ struct LabelMass {
     top_token_is_label: bool,
 }
 
-/// Which label a first token begins. Mirrors the judge's prefix rule so the
-/// sweep reads the same distribution the verdict was taken from: "uns" is
-/// unsupported, "so" is nothing.
-fn label_of_token(token: &str) -> Option<usize> {
-    let word: String = token
-        .chars()
-        .skip_while(|c| !c.is_alphabetic())
-        .take_while(|c| c.is_alphabetic())
-        .flat_map(char::to_lowercase)
-        .collect();
-    if word.is_empty() {
-        return None;
-    }
-    ["supported", "unsupported", "contradicted"]
-        .iter()
-        .position(|label| label.starts_with(&word) || word.starts_with(label))
-}
-
+/// Label probability mass computed using the shipped verifier's own prefix
+/// disambiguation and minimum probability mass threshold.
 fn label_mass(alternatives: &[(String, f32)]) -> Option<LabelMass> {
-    let mut mass = [0.0f32; 3];
+    let mut supported_mass = 0.0f32;
+    let mut unsupported_mass = 0.0f32;
+    let mut contradicted_mass = 0.0f32;
     for (token, logprob) in alternatives {
-        if let Some(slot) = label_of_token(token).and_then(|index| mass.get_mut(index)) {
-            *slot += logprob.exp();
+        if !logprob.is_finite() {
+            continue;
+        }
+        let Some(verdict) = label_of_token(token) else {
+            continue;
+        };
+        let p = logprob.exp();
+        if !p.is_finite() {
+            continue;
+        }
+        match verdict {
+            ClaimVerdict::Supported => supported_mass += p,
+            ClaimVerdict::Unsupported => unsupported_mass += p,
+            ClaimVerdict::Contradicted => contradicted_mass += p,
+            ClaimVerdict::Unverified => continue,
         }
     }
-    let total: f32 = mass.iter().sum();
-    if !(total.is_finite() && total > 0.0) {
+    let total = supported_mass + unsupported_mass + contradicted_mass;
+    if !(total.is_finite() && total >= MIN_LABEL_PROBABILITY_MASS) {
         return None;
     }
     let top_token_is_label = alternatives
         .iter()
+        .filter(|(_, lp)| lp.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .is_some_and(|(token, _)| label_of_token(token).is_some());
-    let [supported, unsupported, contradicted] = mass.map(|p| p / total);
+    let supported = (supported_mass / total).clamp(0.0, 1.0);
+    let unsupported = (unsupported_mass / total).clamp(0.0, 1.0);
+    let contradicted = (contradicted_mass / total).clamp(0.0, 1.0);
     Some(LabelMass {
         supported,
         unsupported,

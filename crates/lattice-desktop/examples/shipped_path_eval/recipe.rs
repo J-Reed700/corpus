@@ -234,19 +234,33 @@ impl Recipe {
     /// The desktop composer's defaults (`useComposer.ts`) with strict source
     /// grounding enabled so shipped-path RAG evals continue measuring strict
     /// document faithfulness and abstention unless a recipe opts into hybrid.
+    /// A recipe's `tool_preferences` are laid over them key by key.
     pub fn tool_preferences(&self) -> Res<ToolPreferences> {
-        let value = self.tool_preferences.clone().unwrap_or_else(|| {
-            serde_json::json!({
-                "knowledgeBase": false,
-                "strictSources": true,
-                "webSearch": false,
-                "deepResearchMode": false,
-                "followupMode": false,
-                "turnMode": "auto",
-                "enabledTools": []
-            })
+        let mut merged = serde_json::json!({
+            "knowledgeBase": false,
+            "strictSources": true,
+            "webSearch": false,
+            "deepResearchMode": false,
+            "followupMode": false,
+            "turnMode": "auto",
+            "enabledTools": []
         });
-        Ok(serde_json::from_value(value)?)
+        if let Some(patch) = &self.tool_preferences {
+            merge(&mut merged, patch);
+        }
+        let prefs: ToolPreferences = serde_json::from_value(merged)?;
+        if let Some(patch) = &self.tool_preferences {
+            let round_trip = serde_json::to_value(&prefs)?;
+            let mut missing = Vec::new();
+            unknown_paths(patch, &round_trip, String::new(), &mut missing);
+            if !missing.is_empty() {
+                return Err(format!(
+                    "recipe tool_preferences name fields that do not exist: {missing:?}"
+                )
+                .into());
+            }
+        }
+        Ok(prefs)
     }
 
     /// The shipped defaults, the recipe's overrides, and the harness wiring.

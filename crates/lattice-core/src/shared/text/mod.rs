@@ -25,7 +25,42 @@ pub use sentences::{plain_sentence_context, plain_text};
 pub use source_chrome::strip_scraped_chrome;
 pub use value_terms::{
     capitalised_words, has_digit, padded_lowercase, MONTH_MARKERS, NEGATION_MARKERS,
+    QUALIFIER_MARKERS,
 };
+
+/// Single-pass placeholder substitution: replaces every known placeholder in
+/// `template` without ever re-scanning substituted values.
+///
+/// Unlike chained `.replace(k1, v1).replace(k2, v2)`, a literal placeholder
+/// token appearing inside `v1` (such as `{question}` inside retrieved evidence
+/// or `{context}` inside a user message) is preserved verbatim rather than
+/// expanded into another field.
+pub fn render_template_placeholders(template: &str, replacements: &[(&str, &str)]) -> String {
+    if replacements.is_empty() || template.is_empty() {
+        return template.to_owned();
+    }
+    let mut out = String::with_capacity(template.len());
+    let mut cursor = 0usize;
+    let bytes = template.as_bytes();
+    while cursor < bytes.len() {
+        let Some(rest) = template.get(cursor..) else {
+            break;
+        };
+        let matched = replacements
+            .iter()
+            .filter(|(needle, _)| !needle.is_empty() && rest.starts_with(needle))
+            .max_by_key(|(needle, _)| needle.len());
+        if let Some((needle, value)) = matched {
+            out.push_str(value);
+            cursor += needle.len();
+        } else {
+            let ch = rest.chars().next().unwrap_or('\0');
+            out.push(ch);
+            cursor += ch.len_utf8();
+        }
+    }
+    out
+}
 
 /// Case sensitivity for [`contains_word`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -703,6 +738,24 @@ mod tests {
         let terms = vec!["climate".to_string()];
         let excerpt = build_excerpt(content, &terms, 40);
         assert!(excerpt.to_lowercase().contains("climate"));
+    }
+
+    #[test]
+    fn render_template_placeholders_is_single_pass_and_immune_to_second_order_injection() {
+        let template = "Context:\n{context}\n\nQuestion: {question}";
+        let doc_with_placeholder = "Code sample: format!(\"{question}\", x); also {context}";
+        let question = "What does {context} mean?";
+        let rendered = render_template_placeholders(
+            template,
+            &[
+                ("{context}", doc_with_placeholder),
+                ("{question}", question),
+            ],
+        );
+        assert_eq!(
+            rendered,
+            format!("Context:\n{doc_with_placeholder}\n\nQuestion: {question}")
+        );
     }
 
     #[test]

@@ -14,8 +14,8 @@ use std::borrow::Cow;
 
 use async_trait::async_trait;
 use lattice_core::application::ports::llm_port::{
-    tokens_for_chars, window_refusal, CompletionInput, CompletionRequest, RequestSize,
-    SamplingOverride, ThinkingMode, TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
+    message_framing_tokens, tokens_for_chars, window_refusal, CompletionInput, CompletionRequest,
+    RequestSize, SamplingOverride, ThinkingMode,
 };
 use lattice_core::shared::error::{AppError, Result};
 
@@ -442,10 +442,7 @@ pub async fn fit<'r>(
         prompt_texts(request).map(|text| text.chars().count()).sum(),
         ratio,
     );
-    let fixed = TEMPLATE_TOKENS_PER_MESSAGE
-        .saturating_mul(request.input().len())
-        .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER)
-        .saturating_add(image_tokens);
+    let fixed = message_framing_tokens(request.input().len()).saturating_add(image_tokens);
     let plain = PromptMeasure {
         tokens: estimate.saturating_add(fixed),
         counted_exactly: false,

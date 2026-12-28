@@ -135,11 +135,12 @@ export function applyTurnStreamPayload(params: {
   ownsTurn: () => boolean;
   queryClient: QueryClient;
   enqueuePart: (part: ReplyPiece) => void;
+  resetParts?: () => void;
   stopListening: () => void;
 }): void {
   const {
     payload, requestId, requestConversationId, assistantTempId,
-    streamState, ownsTurn, queryClient, enqueuePart, stopListening,
+    streamState, ownsTurn, queryClient, enqueuePart, resetParts, stopListening,
   } = params;
 
   // Matched on the request alone: a turn that created its conversation
@@ -181,6 +182,22 @@ export function applyTurnStreamPayload(params: {
 
   if (payload.conversationId !== requestConversationId) return;
   if (payload.done) return;
+
+  if (payload.status === ChatStreamStatus.RetryReset) {
+    resetParts?.();
+    conversationUiStore.setState(current => {
+      const existing = current.optimisticMessages.get(assistantTempId);
+      if (!existing) return current;
+      const optimisticMessages = new Map(current.optimisticMessages);
+      optimisticMessages.set(assistantTempId, {
+        ...existing,
+        content: '',
+        reply: [],
+      });
+      return { optimisticMessages };
+    });
+    return;
+  }
 
   // Pictures arrive with the step that found them, before the text that
   // shows them; the answer resolves its `img-N` refs against this list.

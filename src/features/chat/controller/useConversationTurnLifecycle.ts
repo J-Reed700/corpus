@@ -247,6 +247,10 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
             pendingStreamParts.push(part);
             streamBatcher.schedule();
           },
+          resetParts: () => {
+            pendingStreamParts = [];
+            streamBatcher.cancel();
+          },
           stopListening,
         });
       });

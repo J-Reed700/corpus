@@ -1526,4 +1526,47 @@ mod evaluator {
         assert_eq!(model.count::<CustomEvaluator>(), 1);
         Ok(())
     }
+
+    #[tokio::test]
+    async fn a_python_evaluator_file_with_unterminated_quote_is_repaired_in_loop() -> Result<()> {
+        let model = writing(|path, earlier| {
+            Some(if path == "checks.py" && earlier == 0 {
+                "def test_ok():\n    assert False, \"unterminated\n".to_owned()
+            } else {
+                check(path)
+            })
+        });
+        let checks = generate(
+            &model,
+            "Fire the bowls.",
+            &starter(),
+            &runtime(&["checks.py", "helpers.py"]),
+        )
+        .await?;
+        assert_eq!(checks.len(), 2);
+        assert_eq!(checks[0].content, check("checks.py"));
+        let sent = model.sent();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(shown(&sent[1]), [("e1".to_owned(), "checks.py".to_owned())]);
+        assert!(sent[1].prompt().contains("unterminated string literal"));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn custom_evaluator_accepts_more_than_sixteen_files() -> Result<()> {
+        let items: Vec<Value> = (0..18)
+            .map(|i| {
+                json!({
+                    "path": format!("checks_{i}.py"),
+                    "content": format!("assert {i} == {i}\n")
+                })
+            })
+            .collect();
+        let body = json!({ "items": items }).to_string();
+        let model =
+            ScriptedModel::new().on_request::<CustomEvaluator>(move |_, _| reply(body.clone()));
+        let checks = generate(&model, "Fire the bowls.", &starter(), &runtime(&[])).await?;
+        assert_eq!(checks.len(), 18);
+        Ok(())
+    }
 }

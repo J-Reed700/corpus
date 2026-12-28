@@ -2,7 +2,7 @@
 use super::prepare::PreparedTurn;
 use super::*;
 use lattice_core::application::ports::llm_port::{chars_within_tokens, DEFAULT_CHARS_PER_TOKEN};
-use lattice_core::application::ports::turn_source::SourcePassage;
+use lattice_core::application::ports::turn_source::{ContextBlock, SourcePassage};
 use lattice_core::application::services::context_assembler::{EvidenceBudget, EvidenceShare};
 
 /// Attachments, the attached pictures and the Explorer folder block, already
@@ -10,7 +10,7 @@ use lattice_core::application::services::context_assembler::{EvidenceBudget, Evi
 pub(super) struct CarriedMaterial {
     pub(super) attachments: TurnAttachments,
     pub(super) pictures: super::pictures::CarriedPictures,
-    pub(super) source_context: Option<String>,
+    pub(super) source_context: Option<ContextBlock>,
     /// What the source found for the question. Numbered and fitted with the
     /// library's passages, so charged with them rather than here.
     pub(super) source_passages: Vec<SourcePassage>,
@@ -75,10 +75,11 @@ pub(super) async fn carry_material(
         ),
         None => None,
     };
+    // Both parts are in the message, so both are paid for.
     evidence.charge(
         source_context
-            .as_deref()
-            .map_or(0, |text| turn.llm.count_tokens(text)),
+            .as_ref()
+            .map_or(0, |block| turn.llm.count_tokens(&block.text())),
     );
     let source_passages = match turn.source.as_ref().filter(|_| !flags.closed_book) {
         Some(source) => {

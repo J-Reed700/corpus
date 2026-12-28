@@ -24,8 +24,7 @@ Plan up to six focused public searches to establish correct reference answers fo
         ],
         "properties": {
           "query": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -66,8 +65,7 @@ Plan up to six focused public searches to establish correct reference answers fo
             "type": "array",
             "description": "A few distinct rewordings of the query, searched when the first searches find little.",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "type": "string"
             }
           },
           "after": {

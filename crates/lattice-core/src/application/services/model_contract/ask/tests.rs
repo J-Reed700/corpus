@@ -3300,4 +3300,76 @@ mod metering {
             "the send and its correction"
         );
     }
+
+    #[tokio::test]
+    async fn dynamic_schema_strips_unenforced_constraints_for_request_but_validates_strictly() {
+        use crate::application::services::model_contract::shape::RawJson;
+        use serde_json::json;
+
+        struct DynamicBounded;
+        impl Contract for DynamicBounded {
+            const ID: ContractId = ContractId::new("dynamic-bounded");
+            type Input = Input;
+        }
+        impl Answered for DynamicBounded {
+            type Answer = RawJson;
+            const ALONE: Alone = Alone::Fails;
+
+            fn says(_input: &Input, _showing: &mut Showing<'_>) -> Result<Says> {
+                Ok(Says::new("Return JSON.", "Give items.").with_output_tokens(200))
+            }
+
+            fn dynamic_schema(_input: &Input) -> Option<Schema> {
+                Some(Schema::from_json(json!({
+                    "type": "object",
+                    "required": ["items"],
+                    "properties": {
+                        "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 4,
+                            "items": { "type": "string", "minLength": 1 }
+                        },
+                        "pattern": { "type": "string", "pattern": "^a" }
+                    }
+                })))
+            }
+        }
+
+        // Non-enforcing backend (`enforces == false`): request schema drops
+        // `minItems`/`maxItems`/`minLength`, while correction prompt still
+        // restates the strict validation schema.
+        let script = Script::new(&[("not json", STOP), (r#"{"items":["a","b"]}"#, STOP)]);
+        let settled = ask::<DynamicBounded>(
+            &script,
+            &Plain,
+            &mut Scope::for_question(),
+            &Input::of(&[]),
+            &CallOptions::default(),
+        )
+        .await
+        .unwrap();
+        assert!(matches!(settled, Settled::Answered(_)));
+        let reqs = script.requests();
+        assert_eq!(reqs.len(), 2);
+        let sent_schema = reqs[0].schema().unwrap().as_json();
+        assert!(
+            sent_schema["properties"]["items"].get("minItems").is_none(),
+            "non-enforcing backend should not receive minItems: {sent_schema}"
+        );
+        assert!(
+            sent_schema["properties"]["items"].get("maxItems").is_none(),
+            "non-enforcing backend should not receive maxItems: {sent_schema}"
+        );
+        assert_eq!(
+            sent_schema["properties"]["pattern"],
+            json!({"type": "string"}),
+            "a field named like a constraint is kept: {sent_schema}"
+        );
+        let correction = script.prompt(1);
+        assert!(
+            correction.contains("\"minItems\":2"),
+            "correction must restate the strict validation schema: {correction}"
+        );
+    }
 }

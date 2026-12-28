@@ -81,7 +81,7 @@ Return the relation, at least one basis entry with code and text, and owner_orig
   "include_reasoning": false,
   "sampling": null,
   "thinking": "off",
-  "max_output_tokens": 30840,
+  "max_output_tokens": 30832,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",

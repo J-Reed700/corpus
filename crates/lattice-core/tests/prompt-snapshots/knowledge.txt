@@ -38,7 +38,7 @@ Statement: A lexer turns text into tokens.
 
 === sent with ===
 {
-  "reasoning_effort": null,
+  "reasoning_effort": "none",
   "tool_choice": null,
   "include_reasoning": false,
   "sampling": {
@@ -48,6 +48,7 @@ Statement: A lexer turns text into tokens.
     "presence_penalty": null
   },
   "thinking": "off",
+  "seed": 2314223757,
   "max_output_tokens": 1024,
   "stop": [],
   "want_logprobs": false,
@@ -94,7 +95,7 @@ Statement: A lexer turns text into tokens.
 
 === sent with ===
 {
-  "reasoning_effort": null,
+  "reasoning_effort": "none",
   "tool_choice": null,
   "include_reasoning": false,
   "sampling": {
@@ -104,6 +105,7 @@ Statement: A lexer turns text into tokens.
     "presence_penalty": null
   },
   "thinking": "off",
+  "seed": 2314223759,
   "max_output_tokens": 1024,
   "stop": [],
   "want_logprobs": false,
@@ -150,7 +152,7 @@ Statement: A lexer turns text into tokens.
 
 === sent with ===
 {
-  "reasoning_effort": null,
+  "reasoning_effort": "none",
   "tool_choice": null,
   "include_reasoning": false,
   "sampling": {
@@ -160,6 +162,7 @@ Statement: A lexer turns text into tokens.
     "presence_penalty": null
   },
   "thinking": "off",
+  "seed": 2314223761,
   "max_output_tokens": 1024,
   "stop": [],
   "want_logprobs": false,

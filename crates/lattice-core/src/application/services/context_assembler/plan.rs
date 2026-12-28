@@ -142,6 +142,11 @@ pub struct ContextPlan {
     /// the answer as the memory it was given, so it is taken from the plan
     /// itself rather than read back out of rendered prose.
     pub used_memory_ids: Vec<String>,
+    /// Indices into `ContextRequest::document_evidence` that survived selection
+    /// and overflow eviction, in ascending index order. Callers that pass
+    /// numbered sources through `document_evidence` drop sources whose items
+    /// were not kept.
+    pub kept_document_evidence_indices: Vec<usize>,
 }
 
 impl ContextPlan {
@@ -191,11 +196,9 @@ impl ContextPlan {
     /// whether the request fits, is now exact.
     pub fn settle_exact_count(&mut self, text_tokens: usize, tool_schema_tokens: usize) {
         self.accounting.total_input = text_tokens
-            .saturating_add(
-                self.messages
-                    .len()
-                    .saturating_mul(super::MESSAGE_FRAMING_TOKENS),
-            )
+            .saturating_add(crate::application::ports::llm_port::message_framing_tokens(
+                self.messages.len(),
+            ))
             .saturating_add(tool_schema_tokens)
             .saturating_add(
                 self.messages

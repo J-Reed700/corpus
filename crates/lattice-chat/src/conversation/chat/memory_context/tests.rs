@@ -377,7 +377,7 @@ async fn a_recorded_constraint_reaches_the_prompt_with_its_exact_words() {
 }
 
 #[tokio::test]
-async fn the_summary_is_carried_as_assistant_context_once_older_turns_are_out_of_reach() {
+async fn the_summary_is_carried_in_the_user_data_block_once_older_turns_are_out_of_reach() {
     let pool = database().await;
     let db = Database::new(pool.clone());
     let id = seed(&db, LONG_CONVERSATION).await;
@@ -399,19 +399,29 @@ async fn the_summary_is_carried_as_assistant_context_once_older_turns_are_out_of
     .unwrap()
     .expect("a plan");
 
-    let summary = built
-        .plan
-        .messages
-        .iter()
-        .find_map(|message| match message {
-            lattice_core::application::ports::llm_port::CompletionInput::Message {
-                role,
-                content,
-            } if content.starts_with("[generated summary") => Some(role.clone()),
-            _ => None,
-        })
+    let Some(lattice_core::application::ports::llm_port::CompletionInput::Message {
+        role,
+        content,
+    }) = built.plan.messages.last()
+    else {
+        panic!("expected final user message");
+    };
+    assert_eq!(role, "user", "a summary travels inside the user data block");
+    let summary_pos = content
+        .find("[generated summary")
         .expect("older turns have nothing else standing in for them");
-    assert_eq!(summary, "assistant", "a summary is never policy");
+    let current_pos = content
+        .find("[current message]")
+        .expect("current message section");
+    assert!(summary_pos < current_pos, "{content}");
+    assert!(
+        built.plan.messages.iter().all(|msg| !matches!(
+            msg,
+            lattice_core::application::ports::llm_port::CompletionInput::Message { role, content }
+                if role == "system" && content.contains("[generated summary")
+        )),
+        "a summary is never policy"
+    );
 }
 
 #[tokio::test]
@@ -700,6 +710,7 @@ fn plan_with(content: &str, input_budget: usize) -> ContextPlan {
         summary_refold: None,
         max_output_tokens: 512,
         used_memory_ids: Vec::new(),
+        kept_document_evidence_indices: Vec::new(),
     }
 }
 
@@ -709,10 +720,16 @@ async fn the_final_fit_is_decided_on_the_backends_own_token_count() {
     let replanned = std::sync::atomic::AtomicBool::new(false);
 
     // 400 characters: 100 tokens estimated, 200 counted. Fits a 1 000 budget.
-    let settled = settle_exact_count(&llm, plan_with(&"x".repeat(396), 1_000), 50, |_| {
-        replanned.store(true, std::sync::atomic::Ordering::SeqCst);
-        Ok(plan_with("", 1_000))
-    })
+    let settled = settle_exact_count(
+        &llm,
+        plan_with(&"x".repeat(396), 1_000),
+        50,
+        true,
+        |_, _| {
+            replanned.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(plan_with("", 1_000))
+        },
+    )
     .await
     .unwrap();
     assert!(!replanned.load(std::sync::atomic::Ordering::SeqCst));
@@ -723,9 +740,7 @@ async fn the_final_fit_is_decided_on_the_backends_own_token_count() {
     let text_tokens = settled.tokenizable_text().chars().count().div_ceil(2);
     assert_eq!(
         settled.accounting.total_input,
-        text_tokens
-            + lattice_core::application::services::context_assembler::MESSAGE_FRAMING_TOKENS
-            + 50
+        text_tokens + lattice_core::application::ports::llm_port::message_framing_tokens(1) + 50
     );
 }
 
@@ -733,18 +748,31 @@ async fn the_final_fit_is_decided_on_the_backends_own_token_count() {
 async fn a_plan_the_estimate_undercounted_is_planned_again_at_the_measured_ratio() {
     let llm: Arc<dyn LLMPort> = Arc::new(DenseTokenizer);
     let seen_scale = std::sync::Mutex::new(None);
+    let seen_tools = std::sync::Mutex::new(None);
 
     // 4 000 characters: ~1 000 estimated, ~2 000 counted, against a 1 500 budget.
-    let settled = settle_exact_count(&llm, plan_with(&"x".repeat(3_996), 1_500), 0, |counter| {
-        *seen_scale.lock().unwrap() = Some(counter("abcdefgh"));
-        Ok(plan_with(&"x".repeat(1_996), 1_500))
-    })
+    let settled = settle_exact_count(
+        &llm,
+        plan_with(&"x".repeat(3_996), 1_500),
+        100,
+        true,
+        |counter, scaled_tools| {
+            *seen_scale.lock().unwrap() = Some(counter("abcdefgh"));
+            *seen_tools.lock().unwrap() = Some(scaled_tools);
+            Ok(plan_with(&"x".repeat(1_996), 1_500))
+        },
+    )
     .await
     .unwrap();
     assert_eq!(
         *seen_scale.lock().unwrap(),
         Some(4),
         "the re-plan counts eight characters as four tokens, not two"
+    );
+    assert!(
+        seen_tools.lock().unwrap().is_some_and(|t| t >= 190),
+        "estimated tool schema tokens must scale with the measured ratio: {:?}",
+        *seen_tools.lock().unwrap()
     );
     assert!(settled.accounting.fits(), "{:?}", settled.accounting);
     assert_eq!(
@@ -755,7 +783,8 @@ async fn a_plan_the_estimate_undercounted_is_planned_again_at_the_measured_ratio
 
 /// The chat turn renders its passages into the message. Charged as part of
 /// the message they could only refuse a turn whose window was too small for
-/// all of them; handed over as evidence, they are cut to fit.
+/// all of them; handed over as evidence, they are cut to fit and placed before
+/// `[current message]`.
 #[tokio::test]
 async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_the_turn() {
     let pool = database().await;
@@ -768,10 +797,10 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
         let passages: Vec<String> = (1..=keep)
             .map(|rank| format!("[{rank}] {}", "fact ".repeat(150)))
             .collect();
-        format!("{}\n\n{bare}", passages.join("\n\n"))
+        passages.join("\n\n")
     };
 
-    let whole = render(20);
+    let whole = format!("{}\n\n{bare}", render(20));
     let refused = build_memory_plan_for_query(
         &repository,
         &repository,
@@ -780,8 +809,10 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
         TurnPrompt {
             system_policy: "You are helpful.",
             current_input: &whole,
+            input_for_evidence: None,
             inline_evidence: None,
             tool_schema_tokens: 600,
+            tool_schemas_exact: false,
             document_evidence: Vec::new(),
             replay: None,
         },
@@ -803,11 +834,13 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
         TurnPrompt {
             system_policy: "You are helpful.",
             current_input: bare,
+            input_for_evidence: None,
             inline_evidence: Some(InlineEvidence {
                 items: 20,
                 render: &render,
             }),
             tool_schema_tokens: 600,
+            tool_schemas_exact: false,
             document_evidence: Vec::new(),
             replay: None,
         },
@@ -830,6 +863,8 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
     else {
         panic!("a final message");
     };
-    assert!(content.contains("[1] fact"));
+    let passage_pos = content.find("[1] fact").expect("evidence passage");
+    let current_pos = content.find("[current message]").expect("current message");
+    assert!(passage_pos < current_pos, "{content}");
     assert!(content.ends_with(bare));
 }

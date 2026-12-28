@@ -463,6 +463,50 @@ async fn a_shrink_that_cannot_be_read_leaves_the_summary_too_large() {
     ));
 }
 
+#[tokio::test]
+async fn an_empty_candidate_regenerates_with_a_fresh_fold_instead_of_shrinking_empty_text() {
+    let model = ScriptedModel::new()
+        .on_request::<MemoryFold>(|_, nth| {
+            if nth == 0 {
+                // First fold returns an empty summary (no lines inserted).
+                reply(edit(
+                    serde_json::json!([]),
+                    serde_json::json!([]),
+                    serde_json::json!([]),
+                ))
+            } else {
+                // Regeneration runs MemoryFold again and produces a valid summary.
+                reply(edit(
+                    serde_json::json!([]),
+                    serde_json::json!([{"after": "start", "with": "Harbour opens at six."}]),
+                    serde_json::json!([]),
+                ))
+            }
+        })
+        .on_request::<MemoryShrink>(|_, _| {
+            panic!("MemoryShrink must never be called on an empty candidate")
+        });
+    let passages = [message(1, "The harbour opens at six.")];
+
+    let fitted = fold_summary(
+        &model,
+        &Deadline::new(None, None),
+        None,
+        &passages,
+        &[],
+        &[],
+        32,
+        &words,
+    )
+    .await
+    .unwrap();
+
+    assert!(fitted.regenerated);
+    assert_eq!(fitted.text, "Harbour opens at six.");
+    assert_eq!(model.count::<MemoryFold>(), 2);
+    assert_eq!(model.count::<MemoryShrink>(), 0);
+}
+
 #[test]
 fn the_fold_request_holds_no_identity_of_the_app() {
     let mut marks = Marks::new();

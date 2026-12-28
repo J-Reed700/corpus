@@ -75,8 +75,9 @@ impl lattice_core::application::ports::turn_source::TurnSourcePort for Notebook 
         _: usize,
         _: bool,
         _: Option<&str>,
-    ) -> lattice_core::shared::Result<String> {
-        Ok(String::new())
+    ) -> lattice_core::shared::Result<lattice_core::application::ports::turn_source::ContextBlock>
+    {
+        Ok(Default::default())
     }
     async fn execute_tool(
         &self,

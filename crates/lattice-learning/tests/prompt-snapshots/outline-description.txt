@@ -14,7 +14,7 @@ Answer in two steps. Step 1, now: work through the task in prose. Decide the fin
   "include_reasoning": false,
   "sampling": null,
   "thinking": "off",
-  "max_output_tokens": 115978,
+  "max_output_tokens": 115970,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",
@@ -199,7 +199,7 @@ Step 2: give the final answer from your draft. Keep its content, wording, number
     "presence_penalty": 0.0
   },
   "thinking": "off",
-  "max_output_tokens": 120148,
+  "max_output_tokens": 120132,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",

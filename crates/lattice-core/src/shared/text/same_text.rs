@@ -134,6 +134,40 @@ pub fn find(text: &str, needle: &str) -> Option<(usize, usize)> {
     Some((first.1, last.2))
 }
 
+/// The marks a copier writes where it left words out, bracketed forms first.
+const ELLIPSES: [&str; 4] = ["[…]", "[...]", "…", "..."];
+
+/// The bytes of `text` that a copied `quote` stands for: the whole of it where
+/// `text` holds it, else each part between its ellipses, every one present and
+/// in order. Quotation marks and sentence punctuation at the ends of a part are
+/// the copier's and need not be in `text`. `None` when any part is missing.
+pub fn find_parts(text: &str, quote: &str) -> Option<Vec<(usize, usize)>> {
+    if let Some(whole) = find(text, quote.trim()) {
+        return Some(vec![whole]);
+    }
+    let marked = ELLIPSES
+        .iter()
+        .fold(quote.to_owned(), |held, mark| held.replace(mark, "\0"));
+    let mut parts = Vec::new();
+    let mut from = 0;
+    for part in marked
+        .split('\0')
+        .map(|part| part.trim_matches(copiers_mark))
+        .filter(|part| !part.is_empty())
+    {
+        let (start, end) = find(text.get(from..)?, part)?;
+        parts.push((from + start, from + end));
+        from += end;
+    }
+    (!parts.is_empty()).then_some(parts)
+}
+
+/// Whether `character` at the end of a copied part may be the copier's own.
+fn copiers_mark(character: char) -> bool {
+    character.is_whitespace()
+        || "\"'`“”„‘’‚«»‹›「」『』.,;:!?。、，；：！？؟،؛।".contains(character)
+}
+
 /// Whether `quote` is long enough to be a quotation: the floor the prompts state.
 pub fn long_enough_quote(quote: &str) -> bool {
     let quote = quote.trim();

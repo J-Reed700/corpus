@@ -110,7 +110,11 @@ impl CompletionProtocol for Google {
                 set_field(&mut body, "top_p", json!(top_p))?;
             }
         }
-        if let Some(effort) = request.reasoning_effort.as_deref() {
+        if let Some(effort) = request
+            .reasoning_effort
+            .as_deref()
+            .and_then(google_reasoning_effort)
+        {
             set_field(&mut body, "reasoning_effort", json!(effort))?;
         }
         if !request.stop().is_empty() {
@@ -389,7 +393,22 @@ fn chat_messages(input: &[CompletionInput]) -> Result<Vec<Value>> {
             }
         }
     }
-    Ok(messages)
+    Ok(crate::llm::openai_chat::normalize_conversation_roles(
+        messages,
+    ))
+}
+
+/// Google's OpenAI-compatible endpoint accepts only `none | low | medium | high`.
+/// Clamp higher/lower levels rather than sending unsupported strings like
+/// `xhigh` or `max` that trigger HTTP 400.
+fn google_reasoning_effort(asked: &str) -> Option<&'static str> {
+    match asked {
+        "none" => Some("none"),
+        "minimal" | "low" => Some("low"),
+        "medium" => Some("medium"),
+        "high" | "xhigh" | "max" => Some("high"),
+        _ => None,
+    }
 }
 
 /// Distinguishes non-retryable Google quota/billing exhaustion (zero-tier

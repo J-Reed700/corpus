@@ -148,3 +148,31 @@ fn a_quotation_joins_hyphenated_line_breaks_and_normalizes_ligatures() {
         "The supplier\nshall main-\ntain the \u{201C}\u{FB01}nal\u{201D} register"
     );
 }
+
+#[test]
+fn a_copy_is_found_past_the_copier_s_marks_and_ellipses() {
+    let text = "The mill closed in 1887, after the river fell. It never reopened.";
+    let held = |quote: &str| -> Option<Vec<&str>> {
+        find_parts(text, quote).map(|parts| {
+            parts
+                .into_iter()
+                .map(|(start, end)| &text[start..end])
+                .collect()
+        })
+    };
+
+    assert_eq!(
+        held("\"The mill closed in 1887.\""),
+        Some(vec!["The mill closed in 1887"])
+    );
+    for mark in ["...", "…", "[…]", "[...]"] {
+        assert_eq!(
+            held(&format!("The mill closed {mark} never reopened!")),
+            Some(vec!["The mill closed", "never reopened"]),
+            "{mark}"
+        );
+    }
+    assert_eq!(held("never reopened ... The mill closed"), None, "in order");
+    assert_eq!(held("The mill closed ... in 1901"), None, "every part");
+    assert_eq!(held("\"...\""), None, "no words");
+}

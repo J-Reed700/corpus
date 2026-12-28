@@ -257,6 +257,7 @@ export const ChatStreamStatus = {
   Retrieval: 'retrieval' as const,
   Captured: 'captured' as const,
   Verification: 'verification' as const,
+  RetryReset: 'retry_reset' as const,
 } as const;
 
 

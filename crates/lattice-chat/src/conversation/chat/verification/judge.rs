@@ -330,7 +330,26 @@ impl Tally {
                     _ => outcome,
                 });
             }
-            unjudged => self.settled = Some(unjudged),
+            ClaimJudgment::Unusable => {
+                // Never overwrite an already-settled finding (e.g., a confirmed
+                // contradiction from an earlier part) with `Unusable`.
+                if self.strongest.is_none() {
+                    self.settled = Some(ClaimJudgment::Unusable);
+                }
+            }
+            failed @ ClaimJudgment::Failed(_) => {
+                // Stop sending later parts to a failing backend; preserve an
+                // already-confirmed contradiction rather than discarding it.
+                if let Some(held) = self
+                    .strongest
+                    .take()
+                    .filter(|held| held.verdict == ClaimVerdict::Contradicted && confident(held))
+                {
+                    self.settled = Some(ClaimJudgment::Judged(held));
+                } else {
+                    self.settled = Some(failed);
+                }
+            }
         }
     }
 
@@ -343,20 +362,34 @@ impl Tally {
     }
 }
 
-/// A contradiction rests on the passage words that state the incompatible
-/// fact. A quote holding none of the claim's words states nothing about it, so
-/// all the judge found is that the passage does not state the claim.
+/// A contradiction rests on a verified verbatim passage quote stating the
+/// incompatible fact. Missing quotes or tiny unrelated stubs (such as `"(iii)"`)
+/// are downgraded to `Unsupported`, while substantive verbatim quotes—including
+/// cross-lingual quotes and English synonym contradictions—stand without
+/// requiring shared ASCII stems.
 fn founded(claim: &str, judgment: ClaimJudgment) -> ClaimJudgment {
-    let quotes_the_claim = |outcome: &JudgeOutcome| {
-        outcome
-            .quote
-            .as_deref()
-            .map(extract_normalized_tokens)
-            .is_some_and(|quoted| !quoted.is_disjoint(&extract_normalized_tokens(claim)))
+    let grounded_quote = |outcome: &JudgeOutcome| {
+        let Some(quote) = outcome.quote.as_deref().map(str::trim) else {
+            return false;
+        };
+        if quote.is_empty() {
+            return false;
+        }
+        let quoted_tokens = extract_normalized_tokens(quote);
+        let claim_tokens = extract_normalized_tokens(claim);
+        if !quoted_tokens.is_disjoint(&claim_tokens) {
+            return true;
+        }
+        let has_non_ascii_script = quote.chars().any(|c| !c.is_ascii() && c.is_alphanumeric());
+        let content_chars = quote
+            .chars()
+            .filter(|c| !c.is_whitespace() && !c.is_ascii_punctuation())
+            .count();
+        quoted_tokens.len() >= 3 || (has_non_ascii_script && content_chars >= 4)
     };
     match judgment {
         ClaimJudgment::Judged(outcome)
-            if outcome.verdict == ClaimVerdict::Contradicted && !quotes_the_claim(&outcome) =>
+            if outcome.verdict == ClaimVerdict::Contradicted && !grounded_quote(&outcome) =>
         {
             ClaimJudgment::Judged(JudgeOutcome {
                 verdict: ClaimVerdict::Unsupported,
@@ -372,22 +405,24 @@ fn founded(claim: &str, judgment: ClaimJudgment) -> ClaimJudgment {
 
 /// Whether a verdict is confident enough to stand. `None` confidence means the
 /// provider reported no logprobs (cloud providers never do), and the confidence
-/// gate is then off: the verdict counts as confident.
+/// gate is then off: the verdict counts as confident unless `uncertain` is set.
 fn confident(outcome: &JudgeOutcome) -> bool {
-    outcome
-        .confidence
-        .is_none_or(|confidence| confidence >= MIN_VERDICT_CONFIDENCE)
+    !outcome.uncertain
+        && outcome
+            .confidence
+            .is_none_or(|confidence| confidence >= MIN_VERDICT_CONFIDENCE)
 }
 
-/// How strong a finding is when no part supported a claim confidently: a
-/// hesitant support first, since the reader is then told the check was unsure
-/// rather than shown a negative it did not establish; then a contradiction,
-/// which a passage stated outright; then a missing fact. Ties go to the
-/// surer verdict.
+/// How strong a finding is across parts: confident support outranks confident
+/// contradiction, which outranks low-confidence / uncertain findings (so a
+/// hesitant `Supported` never hides a confirmed `Contradicted` on another
+/// part), which outranks `Unsupported`. Ties go to the surer verdict.
 fn finding_rank(outcome: &JudgeOutcome) -> (u8, u32) {
-    let kind = match outcome.verdict {
-        ClaimVerdict::Supported => 3,
-        ClaimVerdict::Contradicted => 2,
+    let sure = confident(outcome);
+    let kind = match (outcome.verdict, sure) {
+        (ClaimVerdict::Supported, true) => 4,
+        (ClaimVerdict::Contradicted, true) => 3,
+        (ClaimVerdict::Supported | ClaimVerdict::Contradicted, false) => 2,
         _ => 1,
     };
     let sureness = outcome

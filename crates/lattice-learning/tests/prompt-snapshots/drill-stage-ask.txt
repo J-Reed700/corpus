@@ -89,12 +89,10 @@ L14 Sleep deprivation the night before learning reduced how much was learned.
   ],
   "properties": {
     "title": {
-      "type": "string",
-      "minLength": 1
+      "type": "string"
     },
     "files": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -105,8 +103,7 @@ L14 Sleep deprivation the night before learning reduced how much was learned.
         ],
         "properties": {
           "path": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -116,15 +113,13 @@ L14 Sleep deprivation the night before learning reduced how much was learned.
             ]
           },
           "text": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         }
       }
     },
     "suite": {
-      "type": "string",
-      "minLength": 1
+      "type": "string"
     }
   }
 }

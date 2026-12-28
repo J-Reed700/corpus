@@ -1,10 +1,11 @@
 //! What an Explorer turn tells the model about the folder.
 //!
 //! One block: the folder's name and top level, the open file with the
-//! selected lines (or its first lines when nothing is selected), the passages
-//! the folder index found for the question, and the rule for pointing at
-//! lines. The open file and the passages ride along on every turn so that a
-//! model without tool calling can still answer about the folder.
+//! selected lines (or its first lines when nothing is selected) and the
+//! passages the folder index found for the question, and apart from them the
+//! app's rule for pointing at lines. The open file and the passages ride along
+//! on every turn so that a model without tool calling can still answer about
+//! the folder.
 
 use super::file_refs::{rewrite_old_references, FileNames};
 use super::fs;
@@ -18,7 +19,9 @@ use lattice_core::application::contracts::tools::explorer::{
     activity_label, is_explorer_tool, TOOL_SEARCH_FOLDER,
 };
 use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
-use lattice_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
+use lattice_core::application::ports::turn_source::{
+    ContextBlock, TurnSourcePolicy, TurnSourcePort,
+};
 use lattice_core::application::ports::ToolDefinition;
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::model_contract::reply::{Markers, Place};
@@ -39,7 +42,7 @@ pub(crate) const FOLDER_TEMPLATE: &str = "Answer the user's question about the f
      what its code does, how it fits together, and the ideas behind it. Explain from the folder and \
      from what you know; teaching how the code works, or a concept it uses, needs no source and no \
      citation. Point at the folder's code by a file's bracketed name and lines, as the folder's rules below describe. \
-     Bracketed labels like [s1] belong only to the labelled library or web passages in this message: put \
+     Bracketed labels like [s1] belong only to labelled library or web passages you are given: put \
      one after a claim such a passage supports, and never on these instructions or on your own \
      explanation; the folder's files have names like [f2], given where a file is shown.\n\nContext:\n{context}\n\nQuestion: {question}\n\nAnswer:";
 
@@ -181,7 +184,7 @@ impl ExplorerTurn {
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         let passages = match question {
             // Passages take at most half the block (see `render_context`).
             Some(question) => self.first_step_passages(question, max_chars / 2).await,
@@ -270,7 +273,7 @@ impl TurnSourcePort for ExplorerTurn {
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         ExplorerTurn::context_block(self, max_chars, tools_offered, question).await
     }
 
@@ -328,7 +331,7 @@ fn rules(tools_offered: bool, folder_search: bool) -> String {
         "How to answer about the folder:\n\
          - {reading}\n\
          - Point at lines of a file with its bracketed name and the lines, like [f2:10-24], or [f2:12] for one line, or [f2] for the file as a whole. The user sees each one as a link that opens the file there. Only point at lines you have actually seen.\n\
-         - The folder is what the user is looking at. Their library and the web are outside knowledge: cite those with their own bracketed labels like [s1] only when labelled passages from them appear in this message; the folder's files have names like [f2], given where a file is shown."
+         - The folder is what the user is looking at. Their library and the web are outside knowledge: cite those with their own bracketed labels like [s1] only when you are given labelled passages from them; the folder's files have names like [f2], given where a file is shown."
     )
 }
 
@@ -356,7 +359,8 @@ fn render_passages(
     Ok(format!("{heading}{body}{note}"))
 }
 
-/// The block for one turn. A focus that does not resolve inside the scope (a
+/// The block for one turn: the folder's rules, and apart from them what was
+/// read from it. A focus that does not resolve inside the scope (a
 /// stale path, a file deleted since) is dropped without a word: the user did
 /// nothing wrong, and the rest of the block still holds.
 ///
@@ -370,7 +374,7 @@ pub fn render_context(
     tools_offered: bool,
     folder_search: bool,
     passages: &FolderPassages,
-) -> lattice_core::shared::Result<String> {
+) -> lattice_core::shared::Result<ContextBlock> {
     let rules = rules(tools_offered, folder_search);
     let passages = render_passages(passages, max_chars / 2, names)?;
     let mut out = format!(
@@ -482,7 +486,7 @@ pub fn render_context(
         }
     }
 
-    let room = max_chars.saturating_sub(out.len() + passages.len() + rules.len() + 2);
+    let room = max_chars.saturating_sub(out.len() + passages.len() + rules.len() + 4);
     let named = render_named(names, room);
     if !named.is_empty() {
         out.push('\n');
@@ -492,9 +496,10 @@ pub fn render_context(
         out.push('\n');
         out.push_str(&passages);
     }
-    out.push('\n');
-    out.push_str(&rules);
-    Ok(out)
+    Ok(ContextBlock {
+        instructions: rules,
+        material: out,
+    })
 }
 
 /// The files this conversation has named, newest first, within `room` characters;

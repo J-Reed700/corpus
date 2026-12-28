@@ -537,15 +537,77 @@ pub async fn fold_summary(
     let mut attempt = candidate;
     let mut measured = tokens;
     for _ in 0..MAX_SUMMARY_REGENERATIONS {
-        let input = ShrinkInput {
-            summary: Told(attempt.clone()),
-            measured_tokens: Told(measured),
-            budget_tokens: Told(target),
-            output_tokens: Internal::of(output_tokens),
-        };
-        let shrunk = edit_summary::<MemoryShrink>(llm, deadline, &input, &attempt).await?;
-        if let Some(text) = shrunk {
-            attempt = without_restatements(llm, deadline, text, &attempt, forgotten_labels).await?;
+        if attempt.is_empty() {
+            // Do not invoke `MemoryShrink` on an empty string (e.g., when
+            // `without_restatements` stripped every line): regenerate via a
+            // fresh `MemoryFold` pass instead.
+            let mut refolded: Option<String> = None;
+            if steps.is_empty() {
+                let input = FoldInput::of(
+                    previous_summary,
+                    &[],
+                    mandatory_labels,
+                    forgotten_labels,
+                    target,
+                    true,
+                );
+                let edited = edit_summary::<MemoryFold>(
+                    llm,
+                    deadline,
+                    &input,
+                    previous_summary.unwrap_or_default(),
+                )
+                .await?;
+                if let Some(text) = edited.filter(|text| !text.is_empty()) {
+                    refolded = Some(text);
+                }
+            } else {
+                for (index, step) in steps.iter().enumerate() {
+                    let input = FoldInput::of(
+                        refolded.as_deref(),
+                        step,
+                        mandatory_labels,
+                        forgotten_labels,
+                        target,
+                        index + 1 == steps.len(),
+                    );
+                    let edited = edit_summary::<MemoryFold>(
+                        llm,
+                        deadline,
+                        &input,
+                        refolded.as_deref().unwrap_or_default(),
+                    )
+                    .await?;
+                    if let Some(text) = edited.filter(|text| !text.is_empty()) {
+                        refolded = Some(text);
+                    }
+                }
+            }
+            attempt = match refolded {
+                Some(text) => {
+                    without_restatements(
+                        llm,
+                        deadline,
+                        text,
+                        previous_summary.unwrap_or_default(),
+                        forgotten_labels,
+                    )
+                    .await?
+                }
+                None => String::new(),
+            };
+        } else {
+            let input = ShrinkInput {
+                summary: Told(attempt.clone()),
+                measured_tokens: Told(measured),
+                budget_tokens: Told(target),
+                output_tokens: Internal::of(output_tokens),
+            };
+            let shrunk = edit_summary::<MemoryShrink>(llm, deadline, &input, &attempt).await?;
+            if let Some(text) = shrunk {
+                attempt =
+                    without_restatements(llm, deadline, text, &attempt, forgotten_labels).await?;
+            }
         }
         measured = count_tokens(&attempt);
         if !attempt.is_empty() && measured <= budget_tokens {

@@ -38,6 +38,10 @@ impl CompiledSchema {
         Self { schema, compiled }
     }
 
+    pub(super) fn schema(&self) -> &Schema {
+        &self.schema
+    }
+
     pub(super) fn describe(&self, text: &str) -> Vec<FieldError> {
         let Some(value) = parse_json_for_diagnosis(text) else {
             let reason = match serde_json::from_str::<Value>(text.trim()) {

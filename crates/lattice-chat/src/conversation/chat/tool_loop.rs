@@ -380,8 +380,11 @@ pub(in crate::conversation::chat) const DECLINED_NOTE: &str = "\n\n_(The answer 
 /// round has nothing worth keeping: a cut-short answer is kept, but a cut-short
 /// tool round's calls are truncated.
 fn answer_was_cut_short(finish_reason: &str, text: &str, has_tool_calls: bool) -> Result<bool> {
-    let cut_short = matches!(finish_reason, "incomplete" | "max_tokens" | "length");
-    if finish_reason == "failed" || (cut_short && (text.trim().is_empty() || has_tool_calls)) {
+    let cut_short = lattice_core::application::ports::llm_port::Finish::of(finish_reason)
+        == lattice_core::application::ports::llm_port::Finish::CutOff;
+    if finish_reason.eq_ignore_ascii_case("failed")
+        || (cut_short && (text.trim().is_empty() || has_tool_calls))
+    {
         return Err(AppError::InvalidState(format!(
             "Model stopped before completion: {finish_reason}"
         )));
