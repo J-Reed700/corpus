@@ -120,7 +120,7 @@ mod tests {
     use crate::infrastructure::persistence::repositories::DocumentRepository;
     use async_trait::async_trait;
     use lattice_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-    use lattice_core::application::ports::{LLMPort, RepositoryPort};
+    use lattice_core::application::ports::RepositoryPort;
     use lattice_core::domain::entities::{chunk::Chunk, Document};
     use lattice_core::domain::value_objects::Checksum;
     use lattice_core::shared::error::Result;
