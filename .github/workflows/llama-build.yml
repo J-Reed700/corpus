@@ -133,7 +133,7 @@ jobs:
 
       - name: Install Vulkan SDK
         if: matrix.vulkan
-        uses: jakoch/install-vulkan-sdk-action@37effcfa045411f8bfbbda26df2fd1b3bf3436fa # v1.6.0
+        uses: jakoch/install-vulkan-sdk-action@a1ad645e5ad5074820eecac037d488aa236da65c # v1.8.2
         with:
           vulkan_version: ${{ env.VULKAN_SDK_VERSION }}
           install_runtime: true
