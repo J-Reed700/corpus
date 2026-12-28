@@ -10,6 +10,7 @@ use super::written_calls::WrittenCalls;
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionResponse, ThinkingMode,
 };
+#[cfg(any(test, doc))]
 use lattice_core::application::services::context_assembler::render::TOOL_RESULT_NOTE_OPENING;
 use lattice_core::application::services::model_contract::conversation::Conversation;
 use lattice_core::shared::text::strip_code_fence;

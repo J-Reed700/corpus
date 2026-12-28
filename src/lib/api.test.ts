@@ -37,9 +37,11 @@ describe('VaultAPI proxy', () => {
     expect(proxy.then).toBeUndefined();
     expect(proxy.$$typeof).toBeUndefined();
     expect(proxy.toJSON).toBeUndefined();
-    expect(proxy.toString).toBeUndefined();
-    expect(proxy.constructor).toBeUndefined();
     expect(proxy[Symbol.toStringTag]).toBeUndefined();
+    expect(String(VaultAPI)).toBe('[object Object]');
+    expect(proxy.constructor).toBe(Object);
+    expect('ping' in VaultAPI).toBe(true);
+    expect('notARealCommand' in VaultAPI).toBe(false);
 
     const callPing = proxy.ping as () => Promise<unknown>;
     await expect(callPing()).rejects.toThrow('chunk load failed');

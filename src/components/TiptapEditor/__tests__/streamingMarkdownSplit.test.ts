@@ -99,4 +99,15 @@ describe('splitStreamingMarkdown', () => {
     expect(before).toHaveLength(3);
     expect(before[0]).toMatch(/^Intro\.[^]*const b = 2;\n {3}```\n\n4\. Last$/);
   });
+
+  it('stays monotonic when a 2-3 space indented backtick line gains another backtick', () => {
+    const answer = 'Paragraph.\n\n  ```foo`';
+    let before: string[] = [];
+    for (let end = 1; end <= answer.length; end += 1) {
+      const { settled } = splitStreamingMarkdown(answer.slice(0, end));
+      expect(settled.slice(0, before.length)).toEqual(before);
+      before = settled;
+    }
+    expect(before).toEqual([]);
+  });
 });
