@@ -228,19 +228,21 @@ const VIEW_NATIVE_SELECTORS = [
 
 // Design system color guard: views must use semantic design tokens from
 // src/index.css instead of raw Tailwind palette shades so dark mode stays intact.
+const TAILWIND_COLOR_PALETTE =
+  'white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 const DESIGN_SYSTEM_COLOR_SELECTORS = [
   {
-    selector: 'JSXAttribute[name.name="className"] Literal[value=/bg-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] Literal[value=/bg-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded background color detected. Use semantic design tokens from src/index.css (e.g. bg-surface, bg-accent-muted, bg-success-muted).',
   },
   {
-    selector: 'JSXAttribute[name.name="className"] Literal[value=/text-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] Literal[value=/text-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded text color detected. Use semantic design tokens from src/index.css (e.g. text-text-primary, text-accent, text-danger-fg).',
   },
   {
-    selector: 'JSXAttribute[name.name="className"] Literal[value=/border-(white|black|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] Literal[value=/border-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded border color detected. Use semantic design tokens from src/index.css (e.g. border-border-subtle, border-accent, border-danger).',
   },
@@ -260,17 +262,17 @@ const DESIGN_SYSTEM_COLOR_SELECTORS = [
       'Hardcoded gradient color detected. Use semantic design tokens from src/index.css.',
   },
   {
-    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/bg-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/bg-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded background color in template literal detected. Use semantic design tokens from src/index.css.',
   },
   {
-    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/text-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/text-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded text color in template literal detected. Use semantic design tokens from src/index.css.',
   },
   {
-    selector: 'JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/border-(white|black|gray|slate|red|blue|green|yellow|purple|pink)-\\d+/]',
+    selector: `JSXAttribute[name.name="className"] TemplateLiteral > TemplateElement[value.raw=/border-(${TAILWIND_COLOR_PALETTE})-\\d+/]`,
     message:
       'Hardcoded border color in template literal detected. Use semantic design tokens from src/index.css.',
   },

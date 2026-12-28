@@ -35,16 +35,18 @@ function loadDomain(domain: ApiDomain): Promise<Record<string, ClientMethod>> {
 const methods = new Map<string, ClientMethod>();
 
 export const VaultAPI = new Proxy({} as VaultClients, {
-  get(_target, name) {
-    // Not a thenable, and no symbol-keyed, Object.prototype, or DevTools inspection members.
+  get(target, name) {
+    // Not a thenable, and no symbol-keyed or React/JSON inspection members.
     if (
       typeof name !== 'string' ||
       name === 'then' ||
       name === '$$typeof' ||
-      name === 'toJSON' ||
-      name in Object.prototype
+      name === 'toJSON'
     ) {
       return undefined;
+    }
+    if (name in Object.prototype) {
+      return Reflect.get(target, name);
     }
     let method = methods.get(name);
     if (!method) {
@@ -63,6 +65,9 @@ export const VaultAPI = new Proxy({} as VaultClients, {
       methods.set(name, method);
     }
     return method;
+  },
+  has(target, name) {
+    return (typeof name === 'string' && METHOD_TO_DOMAIN.has(name)) || Reflect.has(target, name);
   },
 });
 

@@ -121,18 +121,24 @@ export function useNoteAutosave({
     return tracked;
   }, []);
 
-  const flush = useCallback(async (): Promise<boolean> => {
+  const flush = useCallback((): Promise<boolean> => {
     cancelTimer();
-    // The running save may hold older text. Whether or not it lands, what is
-    // still unsaved afterwards gets an attempt of its own.
-    if (inFlightRef.current !== null) await inFlightRef.current;
-    while (callbacksRef.current.hasUnsavedChanges()) {
-      cancelTimer();
-      const ok = await runSavePass();
-      if (!ok) return false;
+    if (inFlightRef.current === null && !callbacksRef.current.hasUnsavedChanges()) {
+      return Promise.resolve(true);
     }
-    cancelTimer();
-    return true;
+    const run = (async (): Promise<boolean> => {
+      // The running save may hold older text. Whether or not it lands, what is
+      // still unsaved afterwards gets an attempt of its own.
+      if (inFlightRef.current !== null) await inFlightRef.current;
+      while (callbacksRef.current.hasUnsavedChanges()) {
+        cancelTimer();
+        const ok = await runSavePass();
+        if (!ok) return false;
+      }
+      cancelTimer();
+      return true;
+    })();
+    return callbacksRef.current.trackCrossMount ? trackNoteFlush(run) : run;
   }, [cancelTimer, runSavePass]);
 
   const saveAfterPause = useCallback(async (): Promise<void> => {
