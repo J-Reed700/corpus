@@ -1,20 +1,35 @@
+import { useMemo, useState } from 'react';
+
 import {
   Archive,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Folder,
   GraduationCap,
   Inbox,
   Layers,
   Lock,
+  Search,
   Settings2,
   Shield,
   ShieldAlert,
   User,
 } from 'lucide-react';
 
-import { SidebarHeader } from '@/components/ui';
-import { parentFolder } from '@/features/memory/shared/memoryTargets';
+import { Input, SidebarHeader } from '@/components/ui';
+import {
+  courseScope,
+  folderScope,
+  type MemoryTarget,
+  parentFolder,
+  scopeFields,
+  type ScopeValue,
+  searchTargets,
+  spaceScope,
+  TARGET_KINDS,
+} from '@/features/memory/shared/memoryTargets';
+import { useMemoryViewStore } from '@/features/memory/stores/memoryViewStore';
 import type {
   HubHostStatusDto,
   HubSpokeStatusDto,
@@ -34,10 +49,37 @@ export type MemorySidebarView =
   | { kind: 'course'; programId: string; title: string }
   | { kind: 'space'; spaceId: string; spaceName: string };
 
+/** The project, course or space a view shows, if it shows one. */
+function viewTarget(view: MemorySidebarView): ScopeValue | null {
+  switch (view.kind) {
+    case 'folder':
+      return folderScope(view.root);
+    case 'course':
+      return courseScope(view.programId);
+    case 'space':
+      return spaceScope(view.spaceId);
+    default:
+      return null;
+  }
+}
+
+function targetView({ kind, value, name }: MemoryTarget): MemorySidebarView {
+  const { folderRoot, programId, spaceId } = scopeFields(value);
+  switch (kind) {
+    case 'project':
+      return { kind: 'folder', root: folderRoot ?? '', name };
+    case 'course':
+      return { kind: 'course', programId: programId ?? '', title: name };
+    case 'space':
+      return { kind: 'space', spaceId: spaceId ?? '', spaceName: name };
+  }
+}
+
 interface MemorySidebarProps {
   view: MemorySidebarView;
   onSelectView: (next: MemorySidebarView) => void;
   counts: MemorySummaryCountsDto | undefined;
+  targets: MemoryTarget[];
   pendingProposals: number;
   hostStatus: HubHostStatusDto | null | undefined;
   spokeStatus: HubSpokeStatusDto | null | undefined;
@@ -50,6 +92,7 @@ export function MemorySidebar({
   view,
   onSelectView,
   counts,
+  targets: all,
   pendingProposals,
   hostStatus,
   spokeStatus,
@@ -97,26 +140,25 @@ export function MemorySidebar({
     },
   ];
 
-  const isSelected = (target: MemorySidebarView): boolean => {
-    if (view.kind !== target.kind) return false;
-    if (view.kind === 'space' && target.kind === 'space') {
-      return view.spaceId === target.spaceId;
-    }
-    if (view.kind === 'folder' && target.kind === 'folder') return view.root === target.root;
-    if (view.kind === 'course' && target.kind === 'course') return view.programId === target.programId;
-    return true;
-  };
-
-  // The Explorer can list many folders, so only those with memories are shown,
-  // and the one on screen, which may just have lost its last.
-  const folders = (counts?.byFolder ?? []).filter(
-    (folder) => folder.activeCount > 0 || (view.kind === 'folder' && view.root === folder.root),
-  );
-  const courses = (counts?.byCourse ?? []).filter(
-    (course) => course.activeCount > 0 || (view.kind === 'course' && view.programId === course.programId),
-  );
-  const sharesName = (name: string) => folders.filter((folder) => folder.name === name).length > 1;
-
+  const [find, setFind] = useState('');
+  const folded = useMemoryViewStore((state) => state.folded);
+  const toggleFolded = useMemoryViewStore((state) => state.toggleFolded);
+  const shown = viewTarget(view);
+  const finding = find.trim() !== '';
+  const sections = useMemo(() => {
+    // Hundreds of projects and courses may have no memories: they are left out
+    // until looked for, apart from the one on screen, which may just have lost
+    // its last. Spaces are few, made by hand, and always listed.
+    const listed = finding
+      ? searchTargets(all, find)
+      : all.filter((target) => target.kind === 'space' || target.activeCount > 0 || target.value === shown);
+    return TARGET_KINDS.map((section) => {
+      const targets = listed.filter((target) => target.kind === section.kind);
+      const named = new Map<string, number>();
+      for (const { name } of targets) named.set(name, (named.get(name) ?? 0) + 1);
+      return { ...section, targets, sharesName: (name: string) => (named.get(name) ?? 0) > 1 };
+    }).filter(({ targets }) => targets.length > 0);
+  }, [all, find, finding, shown]);
   const hubSummary =
     spokeStatus?.role === 'spoke'
       ? {
@@ -149,7 +191,7 @@ export function MemorySidebar({
         <div className="space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = isSelected(item.target);
+            const active = view.kind === item.target.kind;
             return (
               <button
                 key={item.key}
@@ -189,110 +231,72 @@ export function MemorySidebar({
           })}
         </div>
 
-        {folders.length > 0 && (
-          <div className="mt-5">
-            <p className="px-2.5 pb-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary">
-              Projects
-            </p>
-            <div className="space-y-0.5">
-              {folders.map((folder) => {
-                const target: MemorySidebarView = { kind: 'folder', root: folder.root, name: folder.name };
-                return (
-                  <TargetButton
-                    key={folder.root}
-                    icon={Folder}
-                    label={sharesName(folder.name) ? `${folder.name} (${parentFolder(folder.root)})` : folder.name}
-                    title={folder.root}
-                    count={folder.activeCount}
-                    active={isSelected(target)}
-                    onClick={() => onSelectView(target)}
-                  />
-                );
-              })}
-            </div>
+        {all.length > 0 && (
+          <div className="relative mt-5 px-0.5">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 z-10 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+              aria-hidden="true"
+            />
+            <Input
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && find !== '') {
+                  event.stopPropagation();
+                  setFind('');
+                }
+              }}
+              placeholder="Find a project or course…"
+              aria-label="Find a project, course or space"
+              className="h-8 pl-8 text-xs"
+            />
           </div>
         )}
-
-        {courses.length > 0 && (
-          <div className="mt-5">
-            <p className="px-2.5 pb-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary">
-              Courses
-            </p>
-            <div className="space-y-0.5">
-              {courses.map((course) => {
-                const target: MemorySidebarView = { kind: 'course', programId: course.programId, title: course.title };
-                return (
-                  <TargetButton
-                    key={course.programId}
-                    icon={GraduationCap}
-                    label={course.title}
-                    count={course.activeCount}
-                    active={isSelected(target)}
-                    onClick={() => onSelectView(target)}
-                  />
-                );
-              })}
-            </div>
-          </div>
+        {finding && sections.length === 0 && (
+          <p role="status" className="px-2.5 pt-3 text-xs text-text-muted">
+            Nothing matches.
+          </p>
         )}
 
-        {(counts?.bySpace.length ?? 0) > 0 && (
-          <div className="mt-5">
-            <p className="px-2.5 pb-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary">
-              Spaces
-            </p>
-            <div className="space-y-0.5">
-              {counts?.bySpace.map((space) => {
-                const target: MemorySidebarView = {
-                  kind: 'space',
-                  spaceId: space.spaceId,
-                  spaceName: space.spaceName,
-                };
-                const active = isSelected(target);
-                const sens = normalizeSensitivity(space.sensitivity);
-                const SensIcon =
-                  sens === 'restricted'
-                    ? Lock
-                    : sens === 'sensitive'
-                      ? ShieldAlert
-                      : Shield;
-                return (
-                  <button
-                    key={space.spaceId}
-                    type="button"
-                    onClick={() => onSelectView(target)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-ui transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                      active
-                        ? 'bg-surface font-semibold text-text-primary shadow-sm ring-1 ring-border-subtle'
-                        : 'text-text-secondary hover:bg-[hsl(var(--text-primary)/0.045)] hover:text-text-primary',
-                    )}
-                  >
-                    <SensIcon
-                      className={cn(
-                        'h-3.5 w-3.5 shrink-0',
-                        sens === 'restricted'
-                          ? 'text-[hsl(var(--danger-fg))]'
-                          : sens === 'sensitive'
-                            ? 'text-[hsl(var(--warning-fg))]'
-                            : 'text-text-muted',
-                      )}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
+        {sections.map(({ kind, many, targets, sharesName }) => {
+          const open = finding || !folded.includes(kind);
+          return (
+            <div key={kind} className="mt-4">
+              <button
+                type="button"
+                aria-expanded={open}
+                // What is being looked for is always in view.
+                disabled={finding}
+                onClick={() => toggleFolded(kind)}
+                className="flex h-6 w-full items-center gap-1 rounded-md px-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary enabled:hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronRight
+                  className={cn('h-3 w-3 shrink-0 transition-transform duration-fast', open && 'rotate-90')}
+                  aria-hidden="true"
+                />
+                <span className="flex-1 text-left">{many}</span>
+                <span className="px-1 tabular-nums">{targets.length}</span>
+              </button>
+              {open && (
+                <div className="mt-1 space-y-0.5">
+                  {targets.map((target) => (
+                    <TargetButton
+                      key={target.value}
+                      target={target}
+                      label={
+                        target.path !== null && sharesName(target.name)
+                          ? `${target.name} (${parentFolder(target.path)})`
+                          : target.name
+                      }
+                      active={target.value === shown}
+                      onClick={() => onSelectView(targetView(target))}
                     />
-                    <span className="min-w-0 flex-1 truncate">{space.spaceName}</span>
-                    {space.activeCount > 0 && (
-                      <span className="shrink-0 text-xxs tabular-nums text-text-muted">
-                        {space.activeCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })}
       </nav>
 
       <div className="border-t border-border-subtle p-2.5">
@@ -313,27 +317,34 @@ export function MemorySidebar({
   );
 }
 
-/** A project or course in the list, with how many memories it holds. */
+/** A project, course or space in the list, with how many memories it holds. */
 function TargetButton({
-  icon: Icon,
+  target,
   label,
-  title,
-  count,
   active,
   onClick,
 }: {
-  icon: typeof Folder;
+  target: MemoryTarget;
   label: string;
-  title?: string;
-  count: number;
   active: boolean;
   onClick: () => void;
 }) {
+  const sens = target.kind === 'space' ? normalizeSensitivity(target.sensitivity) : null;
+  const Icon =
+    target.kind === 'project'
+      ? Folder
+      : target.kind === 'course'
+        ? GraduationCap
+        : sens === 'restricted'
+          ? Lock
+          : sens === 'sensitive'
+            ? ShieldAlert
+            : Shield;
   return (
     <button
       type="button"
       onClick={onClick}
-      title={title}
+      title={target.path ?? undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-ui transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
@@ -342,9 +353,22 @@ function TargetButton({
           : 'text-text-secondary hover:bg-[hsl(var(--text-primary)/0.045)] hover:text-text-primary',
       )}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
+      <Icon
+        className={cn(
+          'h-3.5 w-3.5 shrink-0',
+          sens === 'restricted'
+            ? 'text-[hsl(var(--danger-fg))]'
+            : sens === 'sensitive'
+              ? 'text-[hsl(var(--warning-fg))]'
+              : 'text-text-muted',
+        )}
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count > 0 && <span className="shrink-0 text-xxs tabular-nums text-text-muted">{count}</span>}
+      {target.activeCount > 0 && (
+        <span className="shrink-0 text-xxs tabular-nums text-text-muted">{target.activeCount}</span>
+      )}
     </button>
   );
 }

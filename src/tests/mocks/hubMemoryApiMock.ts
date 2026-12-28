@@ -178,6 +178,7 @@ export function createHubMemoryAPIMock() {
         byCourse: [],
       },
     }),
+    memoryListTargets: vi.fn().mockResolvedValue({ ok: true, data: { spaces: [], folders: [], courses: [] } }),
     memoryGetDetail: vi.fn().mockResolvedValue({ ok: false, error: 'Not found' }),
     memoryCreate: vi.fn().mockResolvedValue({
       ok: true,

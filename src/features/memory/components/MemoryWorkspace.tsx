@@ -25,6 +25,7 @@ import {
   useMemoryCatalogInfiniteQuery,
   useMemoryMutations,
   useMemorySummaryCountsQuery,
+  useMemoryTargetsQuery,
 } from '@/features/memory/api/queries';
 import {
   courseScope,
@@ -81,6 +82,7 @@ export function MemoryWorkspace() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MemoryCatalogItemDto | null>(null);
 
+  const targetsQuery = useMemoryTargetsQuery();
   const countsQuery = useMemorySummaryCountsQuery();
   const pendingCountQuery = useHubPendingProposalCountQuery();
   const hostStatusQuery = useHubHostStatusQuery();
@@ -149,8 +151,10 @@ export function MemoryWorkspace() {
   }, [items, catalogQuery.isPending, catalogQuery.isFetching]);
   const { fetchNextPage } = catalogQuery;
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
-  const targets = useMemo(() => memoryTargets(countsQuery.data), [countsQuery.data]);
-  const { spaces } = targets;
+  const targets = useMemo(
+    () => memoryTargets(targetsQuery.data, countsQuery.data),
+    [targetsQuery.data, countsQuery.data],
+  );
   // A new memory starts out shared with whatever the list is showing.
   const viewScope: ScopeValue | null =
     view.kind === 'space'
@@ -179,7 +183,7 @@ export function MemoryWorkspace() {
                   ? view.name
                   : view.kind === 'course'
                     ? view.title
-                    : (spaces.find((s) => s.spaceId === view.spaceId)?.spaceName ?? view.spaceName);
+                    : (targets.all.find((target) => target.value === spaceScope(view.spaceId))?.name ?? view.spaceName);
 
   const selectView = (next: MemorySidebarView) => {
     setView(next);
@@ -269,6 +273,7 @@ export function MemoryWorkspace() {
         view={view}
         onSelectView={selectView}
         counts={countsQuery.data}
+        targets={targets.all}
         pendingProposals={pendingProposals}
         hostStatus={hostStatusQuery.data}
         spokeStatus={spokeStatusQuery.data}
@@ -537,17 +542,18 @@ export function MemoryWorkspace() {
                 </Button>
               )}
               {heldIds.length > 0 && (
-                <MemoryScopeSelect
-                  // Each choice is carried out at once, so none stays chosen.
-                  value=""
-                  onChange={(scope) => void handleBulk('scope', heldIds, scope)}
-                  targets={targets}
-                  label="Move selected memories to"
-                  placeholder={`${bulkLabel('Move', heldIds)  } to…`}
-                  conversationLabel="Only the chat each came from"
-                  disabled={isBusy}
-                  className="w-32"
-                />
+                <div className="flex w-36 shrink-0">
+                  <MemoryScopeSelect
+                    // Each choice is carried out at once, so none stays chosen.
+                    value=""
+                    onChange={(scope) => void handleBulk('scope', heldIds, scope)}
+                    targets={targets}
+                    label="Move selected memories to"
+                    placeholder={`${bulkLabel('Move', heldIds)} to…`}
+                    conversationLabel="Only the chat each came from"
+                    disabled={isBusy}
+                  />
+                </div>
               )}
               {heldIds.length === 0 && restorableIds.length === 0 && (
                 <span className="text-xs text-text-muted">

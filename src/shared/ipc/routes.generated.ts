@@ -410,6 +410,7 @@ export const COMMAND_PLUGINS = {
   memory_get_detail: 'memory',
   memory_get_summary_counts: 'memory',
   memory_list_catalog: 'memory',
+  memory_list_targets: 'memory',
   move_conversation_to_space: 'conversation',
   move_custom_collection: 'file',
   move_practice_stage: 'learning',

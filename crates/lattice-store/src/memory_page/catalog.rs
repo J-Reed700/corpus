@@ -130,6 +130,35 @@ pub struct MemorySpaceCountRecord {
     pub active_count: u32,
 }
 
+/// What a memory can be shared with besides Personal and its own chat, by name
+/// only: finding them reads no memories, so it is quick however many there are.
+#[derive(Debug, Clone)]
+pub struct MemoryTargetsRecord {
+    pub spaces: Vec<MemorySpaceTargetRecord>,
+    /// The projects in the Explorer.
+    pub folders: Vec<MemoryFolderTargetRecord>,
+    pub courses: Vec<MemoryCourseTargetRecord>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct MemorySpaceTargetRecord {
+    pub space_id: String,
+    pub space_name: String,
+    pub sensitivity: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct MemoryFolderTargetRecord {
+    pub root: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct MemoryCourseTargetRecord {
+    pub program_id: String,
+    pub title: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct MemorySummaryCountsRecord {
     pub active: u32,
@@ -314,99 +343,123 @@ async fn scan_unicode_rows_on(
     Ok(matched)
 }
 
+async fn space_targets_on(conn: &mut SqliteConnection) -> Result<Vec<MemorySpaceTargetRecord>> {
+    Ok(sqlx::query_as(
+        "SELECT id AS space_id, name AS space_name, sensitivity FROM conversation_spaces \
+         WHERE is_archived = 0 ORDER BY sort_order ASC, name ASC",
+    )
+    .fetch_all(conn)
+    .await?)
+}
+
+async fn course_targets_on(conn: &mut SqliteConnection) -> Result<Vec<MemoryCourseTargetRecord>> {
+    Ok(sqlx::query_as(
+        "SELECT id AS program_id, title FROM learning_programs ORDER BY title COLLATE NOCASE, id",
+    )
+    .fetch_all(conn)
+    .await?)
+}
+
+/// The order projects are listed in: by name, then by path.
+fn project_order(name: &str, root: &str) -> (String, String) {
+    (name.to_lowercase(), root.to_owned())
+}
+
+/// Everything a memory can be shared with, for the pickers.
+pub async fn list_targets(db: &Database) -> Result<MemoryTargetsRecord> {
+    let mut read = db.begin_read().await?;
+    let spaces = space_targets_on(&mut read).await?;
+    let courses = course_targets_on(&mut read).await?;
+    let projects = MemoryFolders::load(&mut read).await?;
+    read.commit().await?;
+
+    let mut folders: Vec<MemoryFolderTargetRecord> = projects
+        .listed_projects()
+        .into_iter()
+        .map(|root| MemoryFolderTargetRecord {
+            name: projects.name_of(root),
+            root: root.to_owned(),
+        })
+        .collect();
+    folders.sort_by_cached_key(|folder| project_order(&folder.name, &folder.root));
+    Ok(MemoryTargetsRecord {
+        spaces,
+        folders,
+        courses,
+    })
+}
+
+/// Memories that count alike: all current or all not, shared with the same thing.
+#[derive(sqlx::FromRow)]
+struct CountRow {
+    is_current: bool,
+    scope: String,
+    /// The space, folder or course; NULL for a scope that is not one.
+    target: Option<String>,
+    memories: i64,
+    unverified: i64,
+    expiring: i64,
+}
+
 /// Loads live sidebar facet counts in a single read transaction.
+///
+/// Every memory has to be looked at, so they are all counted in one pass.
 pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsRecord> {
     let mut read = db.begin_read().await?;
-    let totals_sql = format!(
-        "SELECT \
-            COALESCE(SUM(is_current), 0) AS active_cnt, \
-            COALESCE(SUM(is_current AND scope = 'personal'), 0) AS personal_cnt, \
-            COALESCE(SUM(is_current AND verified_at IS NULL), 0) AS unverified_cnt, \
-            COALESCE(SUM(is_current AND valid_until IS NOT NULL \
-                AND julianday(valid_until) <= julianday('now', ?)), 0) AS expiring_cnt, \
-            COALESCE(SUM(NOT is_current), 0) AS archived_cnt \
+    let counts_sql = format!(
+        "SELECT is_current, scope, \
+            CASE scope WHEN 'space' THEN COALESCE(scope_key, space_id) \
+                WHEN 'folder' THEN COALESCE(scope_key, explorer_root) \
+                WHEN 'course' THEN COALESCE(scope_key, program_id) END AS target, \
+            COUNT(*) AS memories, \
+            SUM(verified_at IS NULL) AS unverified, \
+            SUM(valid_until IS NOT NULL \
+                AND COALESCE(julianday(valid_until) <= julianday('now', ?), 0)) AS expiring \
          FROM (SELECT COALESCE(({MEMORY_CURRENT_FILTER_SQL}), 0) AS is_current, \
-                      {MEMORY_EFFECTIVE_SCOPE_SQL} AS scope, a.verified_at, a.valid_until \
+                      {MEMORY_EFFECTIVE_SCOPE_SQL} AS scope, a.scope_key, a.verified_at, \
+                      a.valid_until, c.space_id, c.explorer_root, c.program_id \
                FROM conversation_memory_items i \
                JOIN conversations c ON c.id = i.conversation_id \
-               LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id)"
+               LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id) \
+         GROUP BY is_current, scope, target"
     );
-    let row = sqlx::query(sqlx::AssertSqlSafe(totals_sql))
+    let rows: Vec<CountRow> = sqlx::query_as(sqlx::AssertSqlSafe(counts_sql))
         .bind(format!("+{EXPIRING_SOON_DAYS} days"))
-        .fetch_one(&mut *read)
-        .await?;
-
-    let spaces_sql = format!(
-        "SELECT cs.id, cs.name, cs.sensitivity, COUNT(m.space_id) AS active_count \
-         FROM conversation_spaces cs \
-         LEFT JOIN ( \
-             SELECT {} AS space_id \
-             FROM conversation_memory_items i \
-             JOIN conversations c ON c.id = i.conversation_id \
-             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-             WHERE {MEMORY_CURRENT_FILTER_SQL} \
-         ) m ON m.space_id = cs.id \
-         WHERE cs.is_archived = 0 \
-         GROUP BY cs.id, cs.name, cs.sensitivity \
-         ORDER BY cs.sort_order ASC, cs.name ASC",
-        memory_shared_space_sql()
-    );
-    let space_rows = sqlx::query(sqlx::AssertSqlSafe(spaces_sql))
         .fetch_all(&mut *read)
         .await?;
-
-    let folders_sql = format!(
-        "SELECT folder, COUNT(*) FROM ( \
-             SELECT {} AS folder \
-             FROM conversation_memory_items i \
-             JOIN conversations c ON c.id = i.conversation_id \
-             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-             WHERE {MEMORY_CURRENT_FILTER_SQL} \
-         ) WHERE folder IS NOT NULL GROUP BY folder",
-        shared_folder_sql()
-    );
-    let folder_rows: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(folders_sql))
-        .fetch_all(&mut *read)
-        .await?;
-    let courses_sql = format!(
-        "SELECT p.id, p.title, COUNT(m.program_id) AS active_count \
-         FROM learning_programs p \
-         LEFT JOIN ( \
-             SELECT {} AS program_id \
-             FROM conversation_memory_items i \
-             JOIN conversations c ON c.id = i.conversation_id \
-             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
-             WHERE {MEMORY_CURRENT_FILTER_SQL} \
-         ) m ON m.program_id = p.id \
-         GROUP BY p.id, p.title \
-         ORDER BY p.title COLLATE NOCASE, p.id",
-        shared_course_sql()
-    );
-    let course_rows: Vec<(String, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(courses_sql))
-        .fetch_all(&mut *read)
-        .await?;
+    let spaces = space_targets_on(&mut read).await?;
+    let courses = course_targets_on(&mut read).await?;
     let folders = MemoryFolders::load(&mut read).await?;
     read.commit().await?;
 
     let to_u32 = |v: i64| u32::try_from(v.max(0)).unwrap_or(u32::MAX);
-    let by_space = space_rows
-        .into_iter()
-        .map(|r| MemorySpaceCountRecord {
-            space_id: r.get("id"),
-            space_name: r.get("name"),
-            sensitivity: r.get("sensitivity"),
-            active_count: to_u32(r.get::<i64, _>("active_count")),
-        })
-        .collect();
-
+    let (mut active, mut personal, mut unverified, mut expiring, mut archived) = (0, 0, 0, 0, 0);
+    let mut by_target: HashMap<(&str, &str), i64> = HashMap::new();
     let mut by_project: BTreeMap<&str, i64> = folders
         .listed_projects()
         .into_iter()
         .map(|project| (project, 0))
         .collect();
-    for (folder, count) in &folder_rows {
-        *by_project.entry(folders.project_of(folder)).or_default() += count;
+    for row in &rows {
+        if !row.is_current {
+            archived += row.memories;
+            continue;
+        }
+        active += row.memories;
+        unverified += row.unverified;
+        expiring += row.expiring;
+        match (row.scope.as_str(), row.target.as_deref()) {
+            ("personal", _) => personal += row.memories,
+            ("folder", Some(folder)) => {
+                *by_project.entry(folders.project_of(folder)).or_default() += row.memories;
+            }
+            (scope, Some(target)) => *by_target.entry((scope, target)).or_default() += row.memories,
+            (_, None) => {}
+        }
     }
+    let held_by =
+        |scope: &str, id: &str| to_u32(by_target.get(&(scope, id)).copied().unwrap_or_default());
+
     let mut by_folder: Vec<MemoryFolderCountRecord> = by_project
         .into_iter()
         .map(|(root, count)| MemoryFolderCountRecord {
@@ -415,25 +468,32 @@ pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsReco
             active_count: to_u32(count),
         })
         .collect();
-    by_folder.sort_by_cached_key(|folder| (folder.name.to_lowercase(), folder.root.clone()));
-    let by_course = course_rows
-        .into_iter()
-        .map(|(program_id, title, count)| MemoryCourseCountRecord {
-            program_id,
-            title,
-            active_count: to_u32(count),
-        })
-        .collect();
+    by_folder.sort_by_cached_key(|folder| project_order(&folder.name, &folder.root));
 
     Ok(MemorySummaryCountsRecord {
-        active: to_u32(row.get::<i64, _>("active_cnt")),
-        personal: to_u32(row.get::<i64, _>("personal_cnt")),
-        needs_verification: to_u32(row.get::<i64, _>("unverified_cnt")),
-        expiring_soon: to_u32(row.get::<i64, _>("expiring_cnt")),
-        archived: to_u32(row.get::<i64, _>("archived_cnt")),
-        by_space,
+        active: to_u32(active),
+        personal: to_u32(personal),
+        needs_verification: to_u32(unverified),
+        expiring_soon: to_u32(expiring),
+        archived: to_u32(archived),
+        by_space: spaces
+            .into_iter()
+            .map(|space| MemorySpaceCountRecord {
+                active_count: held_by("space", &space.space_id),
+                space_id: space.space_id,
+                space_name: space.space_name,
+                sensitivity: space.sensitivity,
+            })
+            .collect(),
         by_folder,
-        by_course,
+        by_course: courses
+            .into_iter()
+            .map(|course| MemoryCourseCountRecord {
+                active_count: held_by("course", &course.program_id),
+                program_id: course.program_id,
+                title: course.title,
+            })
+            .collect(),
     })
 }
 

@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 
-import { catalogOf, memory, ok, renderWorkspace } from './support';
+import '@/tests/interactionDom';
+
+import { catalogOf, memory, ok, renderWorkspace, targetsOf } from './support';
+import { useMemoryViewStore } from '../stores/memoryViewStore';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }));
 vi.mock('@/stores/toastStore', () => ({ toast }));
@@ -21,16 +24,15 @@ vi.mock('@tanstack/react-virtual', () => ({
 beforeEach(() => {
   Object.values(toast).forEach((fn) => fn.mockClear());
   conversationUiStore.setState({ requestedThread: null });
+  useMemoryViewStore.setState({ folded: [], recent: [] });
   Element.prototype.scrollIntoView = vi.fn();
-  Element.prototype.hasPointerCapture = () => false;
-  Element.prototype.releasePointerCapture = vi.fn();
 });
 
 const learned = memory({
   id: 'm1', label: 'Prefers small PRs', conversationId: 'thread-1', conversationTitle: 'lattice · Dec 20',
   scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice',
 });
-const counts = ok({
+const counted = {
   active: 1, personal: 0, needsVerification: 1, expiringSoon: 0, archived: 0,
   bySpace: [{ spaceId: 'sp', spaceName: 'Health', sensitivity: 'personal', activeCount: 0 }],
   byFolder: [
@@ -39,14 +41,15 @@ const counts = ok({
     { root: '/work/other', name: 'other', activeCount: 0 },
   ],
   byCourse: [{ programId: 'rust', title: 'Rust', activeCount: 0 }],
-});
+};
 const source = {
   conversationId: 'thread-1', title: 'lattice · Dec 20', folderRoot: '/work/lattice', folderName: 'lattice',
   reviewId: null, programId: null, programTitle: null,
 };
 
 const page = (overrides: Parameters<typeof renderWorkspace>[0] = {}) => renderWorkspace({
-  memoryGetSummaryCounts: counts,
+  memoryGetSummaryCounts: ok(counted),
+  memoryListTargets: ok(targetsOf(counted)),
   memoryListCatalog: catalogOf([learned]),
   memoryGetDetail: ok({ item: learned, source, revisions: [] }),
   ...overrides,
@@ -66,7 +69,8 @@ describe('memories of a project', () => {
     const details = await screen.findByRole('complementary', { name: 'Memory details' });
     expect(await within(details).findByText('Explorer · lattice · /work/lattice')).toBeInTheDocument();
     expect(within(details).getByText('lattice · Dec 20')).toBeInTheDocument();
-    expect(within(details).getByRole('combobox', { name: 'Change memory scope' })).toHaveTextContent('/work/lattice');
+    expect(within(details).getByRole('combobox', { name: 'Change memory scope' })).toHaveTextContent('Project: lattice');
+    expect(within(details).getByText(/chats about \/work\/lattice and the folders inside it/)).toBeInTheDocument();
   });
 
   it('opens the chat in its Explorer folder, not in Chat', async () => {
@@ -93,9 +97,9 @@ describe('memories of a project', () => {
   });
 
   it.each([
-    [/Project: other/, { scope: 'folder', folderRoot: '/work/other', spaceId: null, programId: null }],
-    ['Course: Rust', { scope: 'course', programId: 'rust', folderRoot: null, spaceId: null }],
-    ['Space: Health', { scope: 'space', spaceId: 'sp', folderRoot: null, programId: null }],
+    [/^other ?Project/, { scope: 'folder', folderRoot: '/work/other', spaceId: null, programId: null }],
+    [/^Rust ?Course/, { scope: 'course', programId: 'rust', folderRoot: null, spaceId: null }],
+    [/^Health ?Space/, { scope: 'space', spaceId: 'sp', folderRoot: null, programId: null }],
   ])('moves a memory to %s', async (option, scope) => {
     const { api } = page({ memoryApplyCommand: ok({ itemId: 'm1', restoredUnused: false }) });
     fireEvent.click(await screen.findByText('Prefers small PRs'));
@@ -110,7 +114,7 @@ describe('memories of a project', () => {
       memoryBulkCommand: ok({ updatedCount: 1, restoredUnusedCount: 0, skippedIds: [], failure: null }),
     });
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select memory Prefers small PRs' }));
-    await choose('Move selected memories to', /Project: other/);
+    await choose('Move selected memories to', /^other ?Project/);
     await waitFor(() => expect(api.memoryBulkCommand).toHaveBeenCalledWith({
       action: 'scope', memoryIds: ['m1'], scope: 'folder', folderRoot: '/work/other', spaceId: null, programId: null,
     }));
@@ -134,5 +138,120 @@ describe('memories of a project', () => {
     await waitFor(() => expect(api.memoryCreate).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'Uses pnpm', scope: 'folder', folderRoot: '/work/lattice' }),
     ));
+  });
+});
+
+describe('with hundreds of projects and courses', () => {
+  const number = (index: number) => String(index).padStart(3, '0');
+  const many = {
+    active: 1, personal: 0, needsVerification: 0, expiringSoon: 0, archived: 0,
+    bySpace: [{ spaceId: 'sp', spaceName: 'Health', sensitivity: 'personal', activeCount: 0 }],
+    byFolder: [
+      ...Array.from({ length: 400 }, (_, index) => ({
+        root: `/work/client-${number(index)}`, name: `client-${number(index)}`, activeCount: index < 3 ? 1 : 0,
+      })),
+      { root: '/work/lattice', name: 'lattice', activeCount: 1 },
+    ],
+    byCourse: Array.from({ length: 30 }, (_, index) => ({ programId: `c${index}`, title: `Course ${number(index)}`, activeCount: 0 })),
+  };
+  // The chat was on a folder inside the project.
+  const inside = { ...source, folderRoot: '/work/lattice/docs', folderName: 'docs' };
+  const open = async () => {
+    const rendered = page({
+      memoryGetSummaryCounts: ok(many),
+      memoryListTargets: ok(targetsOf(many)),
+      memoryGetDetail: ok({ item: learned, source: inside, revisions: [] }),
+      memoryApplyCommand: ok({ itemId: 'm1', restoredUnused: false }),
+    } as never);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Prefers small PRs'));
+    await user.click(await screen.findByRole('combobox', { name: 'Change memory scope' }));
+    return { ...rendered, user, find: await screen.findByRole('combobox', { name: 'Search change memory scope' }) };
+  };
+  const names = () => screen.getAllByRole('option').map((option) => option.textContent ?? '');
+
+  it('puts the project the memory was learned in first and draws the rest as they are scrolled to', async () => {
+    await open();
+    expect(names()[2]).toMatch(/^latticeProject · \/work\/lattice/);
+    expect(screen.getByText('Learned in', { selector: '[cmdk-group-heading]' })).toBeInTheDocument();
+    expect(names()).toHaveLength(50);
+    fireEvent.scroll(screen.getByRole('listbox'));
+    expect(names()).toHaveLength(100);
+    expect(new Set(names()).size).toBe(100);
+  });
+
+  it('finds a project past the drawn ones by words of its name or path, and the best match is chosen by Enter', async () => {
+    const { user, find, api } = await open();
+    await user.type(find, 'work 399');
+    expect(names()).toEqual(['client-399Project · /work/client-399']);
+    await user.clear(find);
+    await user.type(find, 'client-250');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(api.memoryApplyCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'scope', folderRoot: '/work/client-250' }),
+    ));
+    await user.click(screen.getByRole('combobox', { name: 'Change memory scope' }));
+    expect(await screen.findByText('Recently used')).toBeInTheDocument();
+    expect(names()[3]).toMatch(/^client-250/);
+  });
+
+  it('narrows to one kind, and Enter on that control chooses nothing', async () => {
+    const { user, api } = await open();
+    const courses = screen.getByRole('button', { name: 'Courses 30' });
+    courses.focus();
+    await user.keyboard('{Enter}');
+    expect(names()).toHaveLength(30);
+    expect(names()[0]).toBe('Course 000Course');
+    expect(api.memoryApplyCommand).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when what is chosen already is chosen again', async () => {
+    const { user, api } = await open();
+    await user.click(screen.getByRole('option', { name: /^lattice/ }));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(api.memoryApplyCommand).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sidebar short, finds any project there, and folds a section', async () => {
+    const { api, user } = await open();
+    await user.keyboard('{Escape}');
+    const views = screen.getByRole('complementary', { name: 'Memory views' });
+    expect(within(views).getAllByRole('button', { name: /client-/ })).toHaveLength(3);
+
+    const find = within(views).getByRole('textbox', { name: 'Find a project, course or space' });
+    await user.type(find, 'client-37');
+    expect(within(views).getAllByRole('button', { name: /client-/ })).toHaveLength(10);
+    await user.click(within(views).getByRole('button', { name: 'client-377' }));
+    await waitFor(() => expect(api.memoryListCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ folderRoot: '/work/client-377' }),
+    ));
+    await user.clear(find);
+    expect(within(views).getByRole('button', { name: 'client-377' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(within(views).getByRole('button', { name: /^Projects/ }));
+    expect(within(views).queryByRole('button', { name: /client-/ })).not.toBeInTheDocument();
+    expect(within(views).getByRole('button', { name: /^Health/ })).toBeInTheDocument();
+  });
+
+  it('can choose a project while the memories are still being counted', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const { api } = page({
+      memoryGetSummaryCounts: vi.fn(() => new Promise((resolve) => { finish = resolve; })),
+      memoryListTargets: ok({ ...targetsOf(many), folders: targetsOf(many).folders.slice(1) }),
+      memoryApplyCommand: ok({ itemId: 'm1', restoredUnused: false }),
+    } as never);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Prefers small PRs'));
+    await choose('Change memory scope', /^client-001/);
+    await waitFor(() => expect(api.memoryApplyCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ folderRoot: '/work/client-001' }),
+    ));
+
+    // One that only its memories still name joins the list, in its place, with the counts.
+    finish({ ok: true, data: many });
+    const views = screen.getByRole('complementary', { name: 'Memory views' });
+    expect((await within(views).findAllByRole('button', { name: /client-/ })).map((row) => row.textContent)).toEqual(
+      ['client-0001', 'client-0011', 'client-0021'],
+    );
   });
 });

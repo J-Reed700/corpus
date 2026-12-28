@@ -877,13 +877,17 @@ what you added yourself, and what connected apps suggested and you accepted.
   used.
 - The views on the left narrow the list to personal memories, those nobody has
   checked, those about to expire, those you forgot, or one project, course or
-  space. **Search
-  memories** and **Filter** work inside the view you are in.
+  space. Only projects and courses with memories are listed; **Find a project or
+  course** looks through all of them, by name or folder path. Click a heading to
+  fold its list. **Search memories** and **Filter** work inside the view you are
+  in.
 - Choose a memory to see the words it came from, the chat it was learned in, its
   earlier versions, and which connected apps can read it. **Open chat** goes to
   that chat wherever it is: Chat, Explorer, Review or a course.
 - **Verify** marks a memory as checked. **Correct** replaces its wording and keeps
-  the old version in its history. **Sharing scope** changes which chats use it.
+  the old version in its history. **Sharing scope** changes which chats use it:
+  type part of a name or folder path to find a project, space or course. The one
+  the memory was learned in and those you used lately come first.
 - **Forget** stops Lattice using a memory, without deleting the messages it came
   from. **Restore**, in **Archived & forgotten**, brings it back for the same
   chats as before. If that space is gone, or Lattice no longer knows who could

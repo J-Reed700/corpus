@@ -116,7 +116,7 @@ test('a memory is moved to another project and found under it', async ({ page, b
   await views(page).getByRole('button', { name: /lattice/ }).click();
   await rows(page).getByRole('button', { name: /Prefers small/ }).click();
   await details(page).getByRole('combobox', { name: 'Change memory scope' }).click();
-  await page.getByRole('option', { name: /Project: other/ }).click();
+  await page.getByRole('option', { name: /^other Project/ }).click();
   await expect(rows(page)).toHaveCount(0);
   expect(argsOf(backend, 'memory_apply_command').at(-1)).toMatchObject({
     request: { action: 'scope', memoryId: 'mem_pr', scope: 'folder', folderRoot: '/work/other' },
@@ -124,6 +124,81 @@ test('a memory is moved to another project and found under it', async ({ page, b
 
   await views(page).getByRole('button', { name: /other/ }).click();
   await expect(rows(page)).toContainText(['Project: other']);
+});
+
+test('with hundreds of projects, one is found by scrolling, by typing or in the sidebar', async ({ page, backend }) => {
+  const names = Array.from({ length: 300 }, (_, index) => `client-${String(index).padStart(3, '0')}`);
+  backend.state.projects.push(...names.map((name) => ({ root: `/work/clients/${name}`, name })));
+  backend.state.memories = [memoryItem({ id: 'mem_pr', label: 'Prefers small pull requests' })];
+  const options = page.getByRole('option');
+  const list = page.getByRole('listbox');
+  await page.goto('/memory');
+
+  // Inside a dialog the page behind is held still; the list still scrolls, and draws more as it does.
+  await page.getByRole('button', { name: 'Remember', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Memory scope', exact: true }).click();
+  await expect(options.first()).toBeVisible();
+  expect(await options.count()).toBeLessThan(60);
+  await list.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 3000);
+    await expect(options.filter({ hasText: 'client-299' })).toBeInViewport({ timeout: 200 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await rows(page).getByRole('button', { name: /Prefers small/ }).click();
+  await details(page).getByRole('combobox', { name: 'Change memory scope' }).click();
+  // The room above the button is short here; the search field still has to show.
+  await expect(page.getByRole('combobox', { name: 'Search change memory scope' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type('clients 217');
+  await expect(options).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toContainText(['Project: client-217']);
+
+  await expect(list).toBeHidden();
+  const find = views(page).getByRole('textbox', { name: 'Find a project, course or space' });
+  await expect(views(page).getByRole('button', { name: /client-/ })).toHaveCount(1);
+  await find.fill('client-10');
+  await expect(views(page).getByRole('button', { name: /client-/ })).toHaveCount(10);
+
+  await page.getByRole('checkbox', { name: 'Select memory Prefers small pull requests' }).check({ force: true });
+  await page.getByRole('combobox', { name: 'Move selected memories to' }).click();
+  await expect(options.nth(2)).toContainText('client-217');
+  await expect(list).toBeInViewport({ ratio: 1 });
+  await list.hover();
+  await page.mouse.wheel(0, 1500);
+  await expect(options.first()).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Projects 302' }).click();
+  await expect(options.first()).toBeInViewport({ ratio: 1 });
+});
+
+test('an open picker stays where it is while its list is narrowed', async ({ page, backend }) => {
+  backend.state.projects.push(...Array.from({ length: 40 }, (_, index) => ({ root: `/work/client-${index}`, name: `client-${index}` })));
+  backend.state.memories = [memoryItem({
+    id: 'mem_pr', label: 'Prefers small pull requests', isSystemLedger: false, conversationId: 'chat_1',
+  })];
+  await page.goto('/memory');
+  await rows(page).getByRole('button', { name: /Prefers small/ }).click();
+  await details(page).getByRole('combobox', { name: 'Change memory scope' }).click();
+
+  // The full list only fits above its button here, and a short one would fit below.
+  const picker = page.getByRole('dialog', { name: 'Change memory scope picker' });
+  const narrow = page.getByRole('group', { name: 'Narrow change memory scope' });
+  await expect(picker).toHaveAttribute('data-side', 'top');
+  await expect(page.getByRole('option')).toHaveCount(45);
+  // It grows into place as it opens.
+  await picker.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  const opened = await picker.boundingBox();
+  for (const [kind, count] of [['Spaces 1', 1], ['Projects 42', 42], ['All', 45]] as const) {
+    await narrow.getByRole('button', { name: kind, exact: true }).click();
+    await expect(page.getByRole('option')).toHaveCount(count);
+    expect(await picker.boundingBox()).toEqual(opened);
+  }
+  await page.keyboard.type('nothing has this name');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  expect(await picker.boundingBox()).toEqual(opened);
 });
 
 test('in a narrow window the details cover the list instead of squeezing it, and close with the view', async ({ page, backend }) => {

@@ -3,7 +3,7 @@
 use crate::infrastructure::persistence::repositories::memory_page::{
     MemoryCatalogItemRecord, MemoryCatalogPage, MemoryCourseCountRecord, MemoryDetailRecord,
     MemoryEvidenceRecord, MemoryFolderCountRecord, MemoryRevisionRecord, MemorySourceRecord,
-    MemorySpaceCountRecord, MemorySummaryCountsRecord,
+    MemorySpaceCountRecord, MemorySummaryCountsRecord, MemoryTargetsRecord,
 };
 use serde::{Deserialize, Serialize};
 
@@ -277,6 +277,71 @@ impl From<MemorySummaryCountsRecord> for MemorySummaryCountsDto {
             by_space: r.by_space.into_iter().map(Into::into).collect(),
             by_folder: r.by_folder.into_iter().map(Into::into).collect(),
             by_course: r.by_course.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemorySpaceTargetDto {
+    pub space_id: String,
+    pub space_name: String,
+    pub sensitivity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryFolderTargetDto {
+    pub root: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCourseTargetDto {
+    pub program_id: String,
+    pub title: String,
+}
+
+/// What a memory can be shared with besides Personal and its own chat. Read
+/// without counting memories, so it does not wait for the summary counts.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryTargetsDto {
+    pub spaces: Vec<MemorySpaceTargetDto>,
+    /// The projects in the Explorer.
+    pub folders: Vec<MemoryFolderTargetDto>,
+    pub courses: Vec<MemoryCourseTargetDto>,
+}
+
+impl From<MemoryTargetsRecord> for MemoryTargetsDto {
+    fn from(r: MemoryTargetsRecord) -> Self {
+        Self {
+            spaces: r
+                .spaces
+                .into_iter()
+                .map(|space| MemorySpaceTargetDto {
+                    space_id: space.space_id,
+                    space_name: space.space_name,
+                    sensitivity: space.sensitivity,
+                })
+                .collect(),
+            folders: r
+                .folders
+                .into_iter()
+                .map(|folder| MemoryFolderTargetDto {
+                    root: folder.root,
+                    name: folder.name,
+                })
+                .collect(),
+            courses: r
+                .courses
+                .into_iter()
+                .map(|course| MemoryCourseTargetDto {
+                    program_id: course.program_id,
+                    title: course.title,
+                })
+                .collect(),
         }
     }
 }

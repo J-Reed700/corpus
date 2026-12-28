@@ -1,18 +1,28 @@
+import { useMemo, useState } from 'react';
+
+import { Folder, GraduationCap, Layers, MessageSquare, User } from 'lucide-react';
+
+import { SearchableSelect, type SearchableOption } from '@/components/ui';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui';
-import {
-  courseScope,
-  folderScope,
+  type MemoryTarget,
   type MemoryTargets,
   type ScopeValue,
-  spaceScope,
+  searchTargets,
+  sourceTarget,
+  TARGET_KINDS,
+  type TargetKind,
+  targetKindName,
 } from '@/features/memory/shared/memoryTargets';
+import { useMemoryViewStore } from '@/features/memory/stores/memoryViewStore';
+import type { MemorySourceDto } from '@/lib/bindings';
+
+/**
+ * How many rows are drawn at a time. Not a limit on what is listed: the next
+ * ones are added as the end comes near, so opening never draws thousands.
+ */
+const ROWS_PER_STEP = 50;
+
+const TARGET_ICON = { project: Folder, course: GraduationCap, space: Layers } as const;
 
 interface MemoryScopeSelectProps {
   /** What is chosen; empty shows the placeholder. */
@@ -27,9 +37,29 @@ interface MemoryScopeSelectProps {
   conversationLabel?: string;
   /** Shown for a `value` the lists do not hold: an archived space, or a scope nobody can choose. */
   missingLabel?: string;
+  /** The chat the memory was learned in, whose project or course is offered first. */
+  source?: MemorySourceDto | null;
 }
 
-/** Who can use a memory: every chat, one project, one space, one course, or its own chat. */
+const ALL_KINDS = 'all';
+const PERSONAL = 'Personal (all conversations)';
+
+function targetOption(target: MemoryTarget, group?: string): SearchableOption {
+  const Icon = TARGET_ICON[target.kind];
+  return {
+    value: target.value,
+    label: target.name,
+    description: [targetKindName(target.kind), ...(target.path === null ? [] : [target.path])].join(' · '),
+    indicator: <Icon size={14} aria-hidden="true" />,
+    group,
+  };
+}
+
+/**
+ * Who can use a memory: every chat, one project, one space, one course, or its
+ * own chat. There may be hundreds of projects and courses, so they are searched
+ * by name or path, and the likely ones come first.
+ */
 export function MemoryScopeSelect({
   value,
   onChange,
@@ -40,47 +70,108 @@ export function MemoryScopeSelect({
   className,
   conversationLabel,
   missingLabel,
+  source = null,
 }: MemoryScopeSelectProps) {
-  const { spaces, folders, courses } = targets;
-  const offered = new Set<ScopeValue>([
-    'personal',
-    ...(conversationLabel ? ['conversation'] : []),
-    ...folders.map((folder) => folderScope(folder.root)),
-    ...spaces.map((space) => spaceScope(space.spaceId)),
-    ...courses.map((course) => courseScope(course.programId)),
-  ]);
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useState<TargetKind | null>(null);
+  const [drawn, setDrawn] = useState(ROWS_PER_STEP);
+  const recent = useMemoryViewStore((state) => state.recent);
+  const used = useMemoryViewStore((state) => state.used);
+
+  const { all } = targets;
+  const kinds = useMemo(
+    () => TARGET_KINDS
+      .map((each) => ({ ...each, count: all.filter((target) => target.kind === each.kind).length }))
+      .filter(({ count }) => count > 0),
+    [all],
+  );
+
+  const options = useMemo(() => {
+    const general: SearchableOption[] = [
+      { value: 'personal', label: PERSONAL, indicator: <User size={14} aria-hidden="true" /> },
+      ...(conversationLabel
+        ? [{ value: 'conversation', label: conversationLabel, indicator: <MessageSquare size={14} aria-hidden="true" /> }]
+        : []),
+    ];
+    const offered = kind === null ? all : all.filter((target) => target.kind === kind);
+    const query = search.trim().toLowerCase();
+    if (query !== '') {
+      const words = query.split(/\s+/);
+      return [
+        ...(kind === null
+          ? general.filter((option) => words.every((word) => option.label.toLowerCase().includes(word)))
+          : []),
+        ...searchTargets(offered, search).map((target) => targetOption(target)),
+      ];
+    }
+    if (kind !== null) return offered.map((target) => targetOption(target));
+
+    const home = sourceTarget(all, source);
+    const byValue = new Map(all.map((target) => [target.value, target]));
+    const latest = recent.flatMap((each) => byValue.get(each) ?? []).filter((target) => target !== home);
+    // Each is listed once: those put first are left out below.
+    const first = new Set([...(home ? [home] : []), ...latest]);
+    return [
+      ...general,
+      ...(home ? [targetOption(home, 'Learned in')] : []),
+      ...latest.map((target) => targetOption(target, 'Recently used')),
+      ...kinds.flatMap((each) =>
+        all
+          .filter((target) => target.kind === each.kind && !first.has(target))
+          .map((target) => targetOption(target, each.many))),
+    ];
+  }, [all, conversationLabel, kind, kinds, recent, search, source]);
+
+  const chosen = all.find((target) => target.value === value);
+  const valueLabel =
+    value === ''
+      ? undefined
+      : value === 'personal'
+        ? PERSONAL
+        : chosen
+          ? `${targetKindName(chosen.kind)}: ${chosen.name}`
+          : value === 'conversation' && conversationLabel
+            ? conversationLabel
+            : (missingLabel ?? 'Unknown');
+
+  const show = (next: TargetKind | null) => {
+    setKind(next);
+    setDrawn(ROWS_PER_STEP);
+  };
+
   return (
-    <Select value={value} disabled={disabled} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className={className}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent className="max-w-[min(28rem,90vw)]">
-        <SelectItem value="personal">Personal (all conversations)</SelectItem>
-        {conversationLabel && <SelectItem value="conversation">{conversationLabel}</SelectItem>}
-        {value !== '' && !offered.has(value) && (
-          <SelectItem value={value} disabled>
-            {missingLabel ?? 'Unknown'}
-          </SelectItem>
-        )}
-        {folders.length > 0 && <SelectSeparator />}
-        {folders.map((folder) => (
-          <SelectItem key={folder.root} value={folderScope(folder.root)} title={folder.root}>
-            Project: {folder.name} <span className="text-text-muted">{folder.root}</span>
-          </SelectItem>
-        ))}
-        {spaces.length > 0 && <SelectSeparator />}
-        {spaces.map((space) => (
-          <SelectItem key={space.spaceId} value={spaceScope(space.spaceId)}>
-            Space: {space.spaceName}
-          </SelectItem>
-        ))}
-        {courses.length > 0 && <SelectSeparator />}
-        {courses.map((course) => (
-          <SelectItem key={course.programId} value={courseScope(course.programId)}>
-            Course: {course.title}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SearchableSelect
+      label={label}
+      value={value}
+      valueLabel={valueLabel}
+      options={options.slice(0, drawn)}
+      ownerFilters
+      onReachEnd={drawn < options.length ? () => setDrawn(drawn + ROWS_PER_STEP) : undefined}
+      onSearchChange={(query) => {
+        setSearch(query);
+        setDrawn(ROWS_PER_STEP);
+      }}
+      onOpenChange={(open) => {
+        if (!open) show(null);
+      }}
+      onValueChange={(next) => {
+        if (next === value) return;
+        if (next !== 'personal' && next !== 'conversation') used(next);
+        onChange(next);
+      }}
+      placeholder={placeholder}
+      searchPlaceholder="Search by name or folder path…"
+      emptyMessage="Nothing matches."
+      disabled={disabled}
+      className={className}
+      filters={kinds.length > 1
+        ? [
+          { value: ALL_KINDS, label: 'All' },
+          ...kinds.map((each) => ({ value: each.kind, label: `${each.many} ${each.count}` })),
+        ]
+        : undefined}
+      filter={kind ?? ALL_KINDS}
+      onFilterChange={(next) => show(kinds.find((each) => each.kind === next)?.kind ?? null)}
+    />
   );
 }

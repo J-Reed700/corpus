@@ -284,6 +284,8 @@ export function MemoryInspectorDrawer({
                   Sharing scope
                 </span>
                 <MemoryScopeSelect
+                  // Another memory starts with a closed picker and an empty search.
+                  key={item.id}
                   value={scopeValueOf(item)}
                   onChange={(value) =>
                     void runAction('scope', 'Sharing scope changed', scopeFields(value))
@@ -293,6 +295,7 @@ export function MemoryInspectorDrawer({
                   disabled={isBusy}
                   conversationLabel={item.isSystemLedger ? undefined : 'Source conversation only'}
                   missingLabel={describeMissingScope(item, targets.loaded)}
+                  source={source}
                 />
                 {item.scope !== 'conversation' && (
                   <p className="mt-1.5 text-xxs break-words text-text-muted">

@@ -3,7 +3,7 @@
 use crate::features::memory::dto::{
     MemoryBulkCommandRequestDto, MemoryBulkCommandResultDto, MemoryCatalogPageDto,
     MemoryCatalogRequestDto, MemoryCommandRequestDto, MemoryCreateRequestDto, MemoryDetailDto,
-    MemoryMutationResultDto, MemorySummaryCountsDto,
+    MemoryMutationResultDto, MemorySummaryCountsDto, MemoryTargetsDto,
 };
 use crate::infrastructure::persistence::repositories::memory_page;
 use lattice_core::application::ports::{HubSpokeTriggerPort, MemoryRevisionForwardKind};
@@ -82,6 +82,10 @@ pub async fn memory_list_catalog_impl(
 pub async fn memory_get_summary_counts_impl(db: &Database) -> Result<MemorySummaryCountsDto> {
     let counts = memory_page::get_summary_counts(db).await?;
     Ok(counts.into())
+}
+
+pub async fn memory_list_targets_impl(db: &Database) -> Result<MemoryTargetsDto> {
+    Ok(memory_page::list_targets(db).await?.into())
 }
 
 pub async fn memory_get_detail_impl(db: &Database, memory_id: String) -> Result<MemoryDetailDto> {

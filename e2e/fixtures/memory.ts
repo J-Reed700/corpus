@@ -18,7 +18,7 @@ export const PROJECTS = [
 ];
 
 export interface MemoryBackend extends ShellBackend {
-  state: { memories: MemoryCatalogItemDto[]; proposals: HubProposalDto[] };
+  state: { memories: MemoryCatalogItemDto[]; proposals: HubProposalDto[]; projects: { root: string; name: string }[] };
 }
 
 export function memoryItem(overrides: Partial<MemoryCatalogItemDto> & { id: string; label: string }): MemoryCatalogItemDto {
@@ -99,7 +99,7 @@ function matches(item: MemoryCatalogItemDto, request: MemoryCatalogRequestDto): 
 /** The memory ledger and proposal queue, held in Node so they survive a reload. */
 export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
   const shell = await installShell(page);
-  const state: MemoryBackend['state'] = { memories: [], proposals: [] };
+  const state: MemoryBackend['state'] = { memories: [], proposals: [], projects: [...PROJECTS] };
   let nextId = 0;
   const newId = () => `mem_${(nextId += 1)}`;
   const find = (id: string) => {
@@ -124,7 +124,7 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
         item.spaceId = request.scope === 'space' ? request.spaceId : null;
         item.spaceName = request.scope === 'space' ? WORK_SPACE.spaceName : null;
         item.folderRoot = request.scope === 'folder' ? request.folderRoot : null;
-        item.folderName = PROJECTS.find((project) => project.root === item.folderRoot)?.name ?? null;
+        item.folderName = state.projects.find((project) => project.root === item.folderRoot)?.name ?? null;
         return item.id;
       case 'correct': {
         const corrected = memoryItem({ ...item, id: newId(), label: request.text ?? item.label, verifiedAt: STAMP });
@@ -172,6 +172,9 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
       items: state.memories.filter((item) => matches(item, args.request as MemoryCatalogRequestDto)),
       nextCursor: null,
     }),
+    memory_list_targets: () => ({
+      spaces: [{ ...WORK_SPACE, sensitivity: 'personal' }], folders: state.projects, courses: [],
+    }),
     memory_get_summary_counts: () => {
       const active = state.memories.filter((item) => !isArchived(item));
       return {
@@ -185,7 +188,7 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
           sensitivity: 'personal',
           activeCount: active.filter((item) => item.spaceId === WORK_SPACE.spaceId).length,
         }],
-        byFolder: PROJECTS.map((project) => ({
+        byFolder: state.projects.map((project) => ({
           ...project,
           activeCount: active.filter((item) => item.folderRoot === project.root).length,
         })),

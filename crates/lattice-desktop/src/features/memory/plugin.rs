@@ -4,7 +4,7 @@ use crate::features::memory::commands;
 use crate::features::memory::dto::{
     MemoryBulkCommandRequestDto, MemoryBulkCommandResultDto, MemoryCatalogPageDto,
     MemoryCatalogRequestDto, MemoryCommandRequestDto, MemoryCreateRequestDto, MemoryDetailDto,
-    MemoryMutationResultDto, MemorySummaryCountsDto,
+    MemoryMutationResultDto, MemorySummaryCountsDto, MemoryTargetsDto,
 };
 use crate::interfaces::di::Container;
 use lattice_core::shared::ipc::ApiError;
@@ -30,6 +30,16 @@ pub async fn memory_get_summary_counts(
     container: State<'_, Container>,
 ) -> Result<MemorySummaryCountsDto, ApiError> {
     commands::memory_get_summary_counts_impl(container.database())
+        .await
+        .map_err(ApiError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn memory_list_targets(
+    container: State<'_, Container>,
+) -> Result<MemoryTargetsDto, ApiError> {
+    commands::memory_list_targets_impl(container.database())
         .await
         .map_err(ApiError::from)
 }
@@ -102,6 +112,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             memory_list_catalog,
             memory_get_summary_counts,
+            memory_list_targets,
             memory_get_detail,
             memory_create,
             memory_apply_command,

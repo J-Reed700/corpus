@@ -1,24 +1,10 @@
 import type {
   MemoryCatalogItemDto,
   MemoryCommandRequestDto,
+  MemorySourceDto,
   MemorySummaryCountsDto,
+  MemoryTargetsDto,
 } from '@/lib/bindings';
-
-/** Everything a memory can be shared with besides Personal and its own chat. */
-export interface MemoryTargets {
-  spaces: MemorySummaryCountsDto['bySpace'];
-  folders: MemorySummaryCountsDto['byFolder'];
-  courses: MemorySummaryCountsDto['byCourse'];
-  /** False until the lists have arrived, so nothing is called missing early. */
-  loaded: boolean;
-}
-
-export const memoryTargets = (counts: MemorySummaryCountsDto | undefined): MemoryTargets => ({
-  spaces: counts?.bySpace ?? [],
-  folders: counts?.byFolder ?? [],
-  courses: counts?.byCourse ?? [],
-  loaded: counts !== undefined,
-});
 
 /** How a request says who a memory is shared with. */
 export type ScopeFields = Pick<MemoryCommandRequestDto, 'scope' | 'spaceId' | 'folderRoot' | 'programId'>;
@@ -68,4 +54,116 @@ export function scopeFields(value: ScopeValue): ScopeFields & { scope: string } 
 export function parentFolder(root: string): string {
   const parts = root.replace(/[\\/]+$/, '').split(/[\\/]/);
   return parts[parts.length - 2] ?? '';
+}
+
+export type TargetKind = 'project' | 'course' | 'space';
+
+export const TARGET_KINDS: { kind: TargetKind; one: string; many: string }[] = [
+  { kind: 'project', one: 'Project', many: 'Projects' },
+  { kind: 'course', one: 'Course', many: 'Courses' },
+  { kind: 'space', one: 'Space', many: 'Spaces' },
+];
+
+export const targetKindName = (kind: TargetKind): string =>
+  TARGET_KINDS.find((each) => each.kind === kind)?.one ?? '';
+
+/** A project, course or space, in the form the pickers list and search. */
+export interface MemoryTarget {
+  kind: TargetKind;
+  value: ScopeValue;
+  name: string;
+  /** A project's folder. */
+  path: string | null;
+  /** How sensitive a space's chats are. */
+  sensitivity: string | null;
+  /** 0 until the counts have arrived. */
+  activeCount: number;
+}
+
+/** Everything a memory can be shared with besides Personal and its own chat. */
+export interface MemoryTargets {
+  /** By kind, each in the order its list arrives in. */
+  all: MemoryTarget[];
+  /** False until the lists have arrived, so nothing is called missing early. */
+  loaded: boolean;
+}
+
+const byNameThenPath = (a: MemoryTarget, b: MemoryTarget): number => {
+  const [nameA, nameB] = [a.name.toLowerCase(), b.name.toLowerCase()];
+  if (nameA !== nameB) return nameA < nameB ? -1 : 1;
+  return (a.path ?? '') < (b.path ?? '') ? -1 : 1;
+};
+
+/**
+ * The names come first and are enough to choose from. The counts take longer,
+ * as every memory is read for them, and add how many memories each holds.
+ */
+export function memoryTargets(
+  lists: MemoryTargetsDto | undefined,
+  counts: MemorySummaryCountsDto | undefined,
+): MemoryTargets {
+  const held = new Map<ScopeValue, number>([
+    ...(counts?.byFolder ?? []).map((folder) => [folderScope(folder.root), folder.activeCount] as const),
+    ...(counts?.byCourse ?? []).map((course) => [courseScope(course.programId), course.activeCount] as const),
+    ...(counts?.bySpace ?? []).map((space) => [spaceScope(space.spaceId), space.activeCount] as const),
+  ]);
+  const target = (
+    kind: TargetKind, value: ScopeValue, name: string, path: string | null = null, sensitivity: string | null = null,
+  ): MemoryTarget => ({ kind, value, name, path, sensitivity, activeCount: held.get(value) ?? 0 });
+
+  const listed = new Set(lists?.folders.map((folder) => folder.root));
+  // A folder taken off the Explorer's list keeps its memories; only the counts know of it.
+  const unlisted = lists ? (counts?.byFolder ?? []).filter((folder) => !listed.has(folder.root)) : [];
+  const folders = [...(lists?.folders ?? []), ...unlisted].map(({ root, name }) =>
+    target('project', folderScope(root), name, root));
+  return {
+    all: [
+      ...(unlisted.length > 0 ? folders.sort(byNameThenPath) : folders),
+      ...(lists?.courses ?? []).map((course) => target('course', courseScope(course.programId), course.title)),
+      ...(lists?.spaces ?? []).map((space) =>
+        target('space', spaceScope(space.spaceId), space.spaceName, null, space.sensitivity)),
+    ],
+    loaded: lists !== undefined,
+  };
+}
+
+// A folder's name can come off the disk with its accents as separate characters.
+const searchable = (text: string) => text.normalize('NFC').toLowerCase();
+
+/**
+ * The targets that hold every word typed, in their name, their path or what
+ * kind they are. Best first: the whole name, its start, all words in the name,
+ * then the rest; equals keep their order.
+ */
+export function searchTargets(targets: MemoryTarget[], query: string): MemoryTarget[] {
+  const phrase = searchable(query.trim());
+  if (phrase === '') return targets;
+  const words = phrase.split(/\s+/);
+  return targets
+    .flatMap((target) => {
+      const name = searchable(target.name);
+      const all = `${name}\n${searchable(target.path ?? '')}\n${searchable(targetKindName(target.kind))}`;
+      if (!words.every((word) => all.includes(word))) return [];
+      const rank =
+        name === phrase ? 0 : name.startsWith(phrase) ? 1 : words.every((word) => name.includes(word)) ? 2 : 3;
+      return [{ target, rank }];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ target }) => target);
+}
+
+const isWithin = (folder: string, parent: string): boolean =>
+  folder === parent ||
+  (folder.startsWith(parent) && (/[\\/]$/.test(parent) || /^[\\/]/.test(folder.slice(parent.length))));
+
+/** The project or course a memory's chat is about, where it is one that can be chosen. */
+export function sourceTarget(targets: MemoryTarget[], source: MemorySourceDto | null): MemoryTarget | null {
+  if (!source) return null;
+  const { folderRoot, programId } = source;
+  if (folderRoot !== null) {
+    // The chat may be on a folder inside its project, which is the outermost one holding it.
+    const holding = targets.filter(({ path }) => path !== null && isWithin(folderRoot, path));
+    return holding.sort((a, b) => (a.path ?? '').length - (b.path ?? '').length)[0] ?? null;
+  }
+  return programId === null ? null : (targets.find(({ value }) => value === courseScope(programId)) ?? null);
 }

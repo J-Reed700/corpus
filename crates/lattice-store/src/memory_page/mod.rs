@@ -12,9 +12,11 @@ pub mod catalog;
 mod moved_chats;
 
 pub use catalog::{
-    get_detail, get_summary_counts, list_catalog, MemoryCatalogItemRecord, MemoryCatalogPage,
-    MemoryCourseCountRecord, MemoryDetailRecord, MemoryEvidenceRecord, MemoryFolderCountRecord,
-    MemoryRevisionRecord, MemorySourceRecord, MemorySpaceCountRecord, MemorySummaryCountsRecord,
+    get_detail, get_summary_counts, list_catalog, list_targets, MemoryCatalogItemRecord,
+    MemoryCatalogPage, MemoryCourseCountRecord, MemoryCourseTargetRecord, MemoryDetailRecord,
+    MemoryEvidenceRecord, MemoryFolderCountRecord, MemoryFolderTargetRecord, MemoryRevisionRecord,
+    MemorySourceRecord, MemorySpaceCountRecord, MemorySpaceTargetRecord, MemorySummaryCountsRecord,
+    MemoryTargetsRecord,
 };
 pub use moved_chats::corrections_follow_chats_tx;
 

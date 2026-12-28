@@ -119,7 +119,7 @@ function MemoryComposerForm({
   }, []);
 
   const chosen = scopeFields(scope);
-  const selectedSpace = targets.spaces.find((s) => s.spaceId === chosen.spaceId);
+  const selectedSpace = targets.all.find((target) => target.kind === 'space' && target.value === scope);
   const isPending = create.isPending || applyCommand.isPending;
   const isDateOnlyEdit = text.trim() === editingItem?.label.trim();
   // `yyyy-MM-dd` days sort as text. The calendar stops this being picked for the

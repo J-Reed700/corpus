@@ -518,6 +518,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
         &[
             "memory_list_catalog",
             "memory_get_summary_counts",
+            "memory_list_targets",
             "memory_get_detail",
             "memory_create",
             "memory_apply_command",

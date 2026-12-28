@@ -119,6 +119,18 @@ async fn projects_are_counted_and_filtered_like_spaces() {
         ]
     );
 
+    // The pickers offer the Explorer's projects, in the same order, without counting.
+    let targets = commands::memory_list_targets_impl(&db).await.unwrap();
+    let folders: Vec<_> = targets
+        .folders
+        .iter()
+        .map(|f| (f.name.as_str(), f.root.as_str()))
+        .collect();
+    assert_eq!(
+        folders,
+        [("Lattice", "/work/lattice"), ("Other", "/work/other")]
+    );
+
     let shared_with = |root: &str| MemoryCatalogRequestDto {
         folder_root: Some(root.into()),
         ..Default::default()
@@ -266,4 +278,100 @@ async fn a_memory_says_which_chat_it_was_learned_in_even_once_corrected() {
     }
     let typed = commands::memory_get_detail_impl(&db, typed).await.unwrap();
     assert!(typed.source.is_none());
+}
+
+#[tokio::test]
+async fn every_count_is_how_many_memories_its_view_lists() {
+    let (db, pool) = projects().await;
+    insert_space(&pool, "sp_work", "Work", "personal").await;
+    insert_chat(&pool, "work", "sp_work").await;
+    course(&pool, "rust", "Rust").await;
+    insert_chat_memory(&pool, "inner", "web", "preference").await;
+    insert_chat_memory(&pool, "in_space", "work", "preference").await;
+    insert_chat_memory(&pool, "private", "work", "decision").await;
+    let day = |days: i64| (chrono::Utc::now() + chrono::Duration::days(days)).to_rfc3339();
+    // (scope, course, from, until): current, about to expire, expired and not yet begun.
+    for (n, (scope, course, from, until)) in [
+        ("personal", None, None, None),
+        ("personal", None, None, Some(day(3))),
+        ("personal", None, None, Some(day(90))),
+        ("personal", None, Some(day(-9)), Some(day(-2))),
+        ("personal", None, Some(day(5)), None),
+        ("course", Some("rust"), None, Some(day(2))),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        commands::memory_create_impl(
+            &db,
+            &NoopHubSpokeTrigger,
+            MemoryCreateRequestDto {
+                text: format!("Typed memory {n}"),
+                kind: "user_fact".into(),
+                scope: scope.into(),
+                space_id: None,
+                folder_root: None,
+                program_id: course.map(str::to_owned),
+                valid_from: from,
+                valid_until: until,
+            },
+        )
+        .await
+        .unwrap();
+    }
+
+    let counts = commands::memory_get_summary_counts_impl(&db).await.unwrap();
+    let all = MemoryCatalogRequestDto::default;
+    let lifecycle = |name: &str| MemoryCatalogRequestDto {
+        lifecycle: Some(name.into()),
+        ..all()
+    };
+    let work = counts.by_space.iter().find(|s| s.space_id == "sp_work");
+    let lattice = counts.by_folder.iter().find(|f| f.root == "/work/lattice");
+    for (view, count, request) in [
+        ("active", counts.active, lifecycle("active")),
+        (
+            "unchecked",
+            counts.needs_verification,
+            lifecycle("needs_verification"),
+        ),
+        ("expiring", counts.expiring_soon, lifecycle("expiring_soon")),
+        ("archived", counts.archived, lifecycle("archived")),
+        (
+            "personal",
+            counts.personal,
+            MemoryCatalogRequestDto {
+                scope: Some("personal".into()),
+                ..lifecycle("active")
+            },
+        ),
+        (
+            "space",
+            work.unwrap().active_count,
+            MemoryCatalogRequestDto {
+                space_id: Some("sp_work".into()),
+                ..lifecycle("active")
+            },
+        ),
+        (
+            "project",
+            lattice.unwrap().active_count,
+            MemoryCatalogRequestDto {
+                folder_root: Some("/work/lattice".into()),
+                ..lifecycle("active")
+            },
+        ),
+        (
+            "course",
+            counts.by_course[0].active_count,
+            MemoryCatalogRequestDto {
+                program_id: Some("rust".into()),
+                ..lifecycle("active")
+            },
+        ),
+    ] {
+        let listed = list_ids(&db, request).await.len();
+        assert!(listed > 0, "{view} should have something to count");
+        assert_eq!(count as usize, listed, "{view}");
+    }
 }

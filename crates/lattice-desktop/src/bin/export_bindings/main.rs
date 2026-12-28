@@ -220,6 +220,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             lattice::features::hub::plugin::hub_sweep_staged_blobs,
             lattice::features::memory::plugin::memory_list_catalog,
             lattice::features::memory::plugin::memory_get_summary_counts,
+            lattice::features::memory::plugin::memory_list_targets,
             lattice::features::memory::plugin::memory_get_detail,
             lattice::features::memory::plugin::memory_create,
             lattice::features::memory::plugin::memory_apply_command,

@@ -1195,6 +1195,14 @@ async memoryGetSummaryCounts() : Promise<Result<MemorySummaryCountsDto, ApiError
     else return { status: "error", error: e  as any };
 }
 },
+async memoryListTargets() : Promise<Result<MemoryTargetsDto, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:memory|memory_list_targets") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async memoryGetDetail(memoryId: string) : Promise<Result<MemoryDetailDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:memory|memory_get_detail", { memoryId }) };
@@ -11789,6 +11797,7 @@ action: string; memoryId: string; text: string | null;
  */
 scope: string | null; spaceId: string | null; folderRoot: string | null; programId: string | null; validFrom: string | null; validUntil: string | null }
 export type MemoryCourseCountDto = { programId: string; title: string; activeCount: number }
+export type MemoryCourseTargetDto = { programId: string; title: string }
 export type MemoryCreateRequestDto = { text: string; kind: string;
 /**
  * `personal`, `space`, `folder` or `course`
@@ -11832,6 +11841,7 @@ purpose: string; startByte: number; endByte: number;
  */
 text: string | null }
 export type MemoryFolderCountDto = { root: string; name: string; activeCount: number }
+export type MemoryFolderTargetDto = { root: string; name: string }
 export type MemoryMutationResultDto = {
 /**
  * The replacement's id after a correction, otherwise the memory's own.
@@ -11848,7 +11858,17 @@ export type MemoryRevisionDto = { id: string; label: string; state: string; lear
  */
 export type MemorySourceDto = { conversationId: string; title: string; folderRoot: string | null; folderName: string | null; reviewId: string | null; programId: string | null; programTitle: string | null }
 export type MemorySpaceCountDto = { spaceId: string; spaceName: string; sensitivity: string; activeCount: number }
+export type MemorySpaceTargetDto = { spaceId: string; spaceName: string; sensitivity: string }
 export type MemorySummaryCountsDto = { active: number; personal: number; needsVerification: number; expiringSoon: number; archived: number; bySpace: MemorySpaceCountDto[]; byFolder: MemoryFolderCountDto[]; byCourse: MemoryCourseCountDto[] }
+/**
+ * What a memory can be shared with besides Personal and its own chat. Read
+ * without counting memories, so it does not wait for the summary counts.
+ */
+export type MemoryTargetsDto = { spaces: MemorySpaceTargetDto[];
+/**
+ * The projects in the Explorer.
+ */
+folders: MemoryFolderTargetDto[]; courses: MemoryCourseTargetDto[] }
 export type MentionDto = { id: string; name: string; mentionType: string; metadata: string | null; createdAt: string }
 export type MentionWithContextDto = { id: string; name: string; mentionType: string; documentId: string; context: string; position: number; createdAt: string }
 /**
@@ -15710,6 +15730,7 @@ export type CommandArgs = {
 	memory_get_detail: { memoryId: string };
 	memory_get_summary_counts: void;
 	memory_list_catalog: void | { request?: MemoryCatalogRequestDto | null };
+	memory_list_targets: void;
 	move_conversation_to_space: { request: MoveConversationToSpaceRequestDto };
 	move_custom_collection: { collectionId: string; parentId?: string | null };
 	move_practice_stage: { request: MovePracticeStageRequestDto };
@@ -16309,6 +16330,7 @@ export type CommandResults = {
 	memory_get_detail: MemoryDetailDto;
 	memory_get_summary_counts: MemorySummaryCountsDto;
 	memory_list_catalog: MemoryCatalogPageDto;
+	memory_list_targets: MemoryTargetsDto;
 	move_conversation_to_space: RenameConversationResponseDto;
 	move_custom_collection: null;
 	move_practice_stage: PracticeSessionDto;
