@@ -174,7 +174,7 @@ pub(super) fn normalize_validity_bounds(
     let from = parse_opt(valid_from, "valid_from")?;
     let until = parse_opt(valid_until, "valid_until")?;
     if let (Some(a), Some(b)) = (from, until) {
-        if a >= b {
+        if a.timestamp_millis() >= b.timestamp_millis() {
             return Err(HubError::InvalidQuery(
                 "valid_until must be strictly later than valid_from".into(),
             ));
@@ -505,4 +505,29 @@ pub async fn lookup_applied_memory_by_operation(
         .await
         .map_err(|err| HubError::Internal(format!("failed to commit read tx: {err}")))?;
     Ok(fact)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_validity_bounds;
+    use lattice_hub::domain::HubError;
+
+    #[test]
+    fn normalize_validity_bounds_rejects_sub_millisecond_pair_that_truncates_equal() {
+        let err = normalize_validity_bounds(
+            Some("2026-12-01T09:30:00.123100Z"),
+            Some("2026-12-01T09:30:00.123900Z"),
+        )
+        .unwrap_err();
+        assert!(matches!(err, HubError::InvalidQuery(_)));
+
+        // Distinct millisecond values remain accepted and preserve strict ordering.
+        let (from, until) = normalize_validity_bounds(
+            Some("2026-12-01T09:30:00.123900Z"),
+            Some("2026-12-01T09:30:00.124100Z"),
+        )
+        .unwrap();
+        assert_eq!(from.as_deref(), Some("2026-12-01T09:30:00.123Z"));
+        assert_eq!(until.as_deref(), Some("2026-12-01T09:30:00.124Z"));
+    }
 }
