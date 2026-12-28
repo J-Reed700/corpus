@@ -511,6 +511,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             lattice::interfaces::commands::indexing::rename_document,
             lattice::features::file::plugin::commands::get_file_path_by_id,
             lattice::features::file::plugin::commands::get_indexed_folders,
+            lattice::features::file::plugin::commands::get_folder_documents,
             lattice::features::file::plugin::commands::get_indexing_activities,
             lattice::features::file::plugin::commands::get_recent_documents,
             // Credentials Plugin (7 commands)

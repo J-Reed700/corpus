@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import {
@@ -16,6 +16,27 @@ export function useIndexedFoldersQuery() {
     queryKey: INDEXED_FOLDERS_QUERY_KEY,
     queryFn: async () => {
       const result = await api.getIndexedFolders();
+      if (!result.ok) {
+        throw new Error(result.error);
+      }
+      return result.data;
+    },
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * The documents that files in a watched folder became, or nothing to ask for
+ * when `path` is null. The library keeps its own copy of each file, so a
+ * document's path does not say which folder it came from. Keyed under the
+ * folder list, so whatever refreshes that refreshes this.
+ */
+export function useFolderDocumentsQuery(path: string | null) {
+  const api = useApi();
+  return useQuery<string[]>({
+    queryKey: [...INDEXED_FOLDERS_QUERY_KEY, 'documents', path],
+    queryFn: path === null ? skipToken : async () => {
+      const result = await api.getFolderDocuments(path);
       if (!result.ok) {
         throw new Error(result.error);
       }

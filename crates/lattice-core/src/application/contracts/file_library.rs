@@ -1,15 +1,16 @@
 //! File-library read models shared with command adapters.
 use serde::{Deserialize, Serialize};
 
+/// A folder the user asked Lattice to watch.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexedFolder {
+    /// The folder as the user chose it.
     pub path: String,
-    pub recursive: bool,
-    pub enabled: bool,
-    pub last_scan: Option<String>,
+    /// Documents in the library that files in the folder became.
     pub document_count: i64,
-    pub created_at: String,
+    /// When the newest of them was indexed.
+    pub last_indexed_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

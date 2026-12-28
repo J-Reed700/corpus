@@ -81,9 +81,10 @@ describe('libraryDocumentFilters', () => {
       expect(ids(filterLibraryDocuments(list, state({ filterBySource: 'local' })))).toEqual(['lookalike']);
     });
 
-    it('scopes to a folder, ignoring case and slashes', () => {
-      expect(ids(filterLibraryDocuments(docs, state({ scope: { kind: 'folder', path: 'c:/notes/grain/' } as LibraryScope })))).toEqual(['pdf']);
-      expect(ids(filterLibraryDocuments(docs, state({ scope: { kind: 'folder', path: '/' } as LibraryScope })))).toEqual([]);
+    it('scopes to a folder’s documents, and to nothing before they are known', () => {
+      const scope: LibraryScope = { kind: 'folder', path: '/notes' };
+      expect(ids(filterLibraryDocuments(docs, state({ scope, folderDocumentIds: ['pdf', 'elsewhere'] })))).toEqual(['pdf']);
+      expect(ids(filterLibraryDocuments(docs, state({ scope })))).toEqual([]);
     });
 
     it('scopes to a theme’s members, and to nothing for a theme it does not know', () => {

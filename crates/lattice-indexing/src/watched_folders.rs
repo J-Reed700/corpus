@@ -75,7 +75,7 @@ impl WatchPlan {
 fn deduplicate_folders(folders: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut resolved: Vec<PathBuf> = folders
         .into_iter()
-        .map(|folder| follow::resolved_or_ancestor(&folder))
+        .map(|folder| lattice_core::shared::fs::resolved_or_ancestor(&folder))
         .collect();
     resolved.sort_by_key(|path| path.components().count());
     let mut unique: Vec<PathBuf> = Vec::with_capacity(resolved.len());

@@ -141,6 +141,17 @@ pub async fn get_indexed_folders(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_folder_documents(
+    path: String,
+    container: State<'_, Container>,
+) -> Result<Vec<String>, ApiError> {
+    file_commands::get_folder_documents(container, path)
+        .await
+        .map_err(ApiError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn get_indexing_activities(
     limit: usize,
     container: State<'_, Container>,

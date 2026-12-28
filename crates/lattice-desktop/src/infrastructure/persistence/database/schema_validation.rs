@@ -37,7 +37,6 @@ mod tests {
             "tags",
             "text_chunks",
             "text_embeddings",
-            // Note: watch_folders table removed - functionality moved to application layer
         ];
 
         for table in &expected {
@@ -173,18 +172,6 @@ mod tests {
         for idx in &required_indexes {
             assert!(indexes.contains(&idx.to_string()), "Missing index: {}", idx);
         }
-
-        // The UNIQUE path constraint provides the lookup index; a second
-        // explicitly named index only adds write and storage overhead.
-        let plan: Vec<(i64, i64, i64, String)> =
-            sqlx::query_as("EXPLAIN QUERY PLAN SELECT id FROM watch_folders WHERE path = ?")
-                .bind("/example")
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-        assert!(plan.iter().any(|row| row
-            .3
-            .contains("SEARCH watch_folders USING INDEX sqlite_autoindex_watch_folders")));
     }
 
     #[tokio::test]
