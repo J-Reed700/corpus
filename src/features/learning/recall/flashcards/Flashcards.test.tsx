@@ -5,6 +5,7 @@ import { Link, MemoryRouter, Route, Routes, useSearchParams } from 'react-router
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { registerLearningAffected } from '@/features/learning/edits/affected';
 import { FlashcardDeckView } from '@/features/learning/recall/flashcards/FlashcardDeckView';
 import { FlashcardSession } from '@/features/learning/recall/flashcards/FlashcardSession';
@@ -368,5 +369,67 @@ describe('Flashcards', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('button', { name: 'Delete card' }));
     await waitFor(() => expect(mocks.deleteCard).toHaveBeenCalledWith('card'));
+  });
+
+  it('ignores flashcard session shortcuts when a modal dialog is open or defaultPrevented is true', () => {
+    const qaCard: StudyCardDto = {
+      ...card,
+      id: 'card-qa',
+      format: 'question_answer',
+      options: [],
+    };
+    show(<FlashcardSession cards={[qaCard]} mode="flashcard" title="Biology" onClose={vi.fn()} />);
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    try {
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+      });
+      expect(screen.queryByRole('button', { name: /Again/ })).not.toBeInTheDocument();
+    } finally {
+      dialog.remove();
+    }
+
+    const prevented = new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true });
+    prevented.preventDefault();
+    act(() => {
+      window.dispatchEvent(prevented);
+    });
+    expect(screen.queryByRole('button', { name: /Again/ })).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByRole('button', { name: /Again/ })).toBeInTheDocument();
+  });
+
+  it('takes number keys inside the dialog that shows the session, and not under one opened over it', () => {
+    const recall: StudyCardDto = { ...card, id: 'card-drill', format: 'question_answer', options: [] };
+    const press = (key: string) => act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+    const drill = (asking: boolean) => <>
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Interview drill</DialogTitle>
+          <FlashcardSession cards={[recall]} mode="flashcard" title="Interview drill" onClose={vi.fn()} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={asking}><DialogContent aria-describedby={undefined}><DialogTitle>Leave?</DialogTitle></DialogContent></Dialog>
+    </>;
+    const client = new QueryClient();
+    const view = render(<QueryClientProvider client={client}>{drill(false)}</QueryClientProvider>);
+    const ask = (asking: boolean) => view.rerender(<QueryClientProvider client={client}>{drill(asking)}</QueryClientProvider>);
+
+    ask(true);
+    press('1');
+    expect(screen.queryByRole('button', { name: /Again/, hidden: true })).not.toBeInTheDocument();
+
+    ask(false);
+    press('1');
+    expect(screen.getByRole('button', { name: /Again/ })).toBeInTheDocument();
   });
 });

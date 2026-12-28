@@ -50,6 +50,13 @@ export type ConversationFilterMode =
   | 'archived'
   | 'snippets';
 
+export interface CreateConversationOptions {
+  /** Whether to make the new conversation active in `/chat` (default `true`). */
+  activate?: boolean;
+  /** Whether to move `/chat`'s unsent staged files into the new conversation (default `true`). */
+  migrateStaged?: boolean;
+}
+
 export interface LoadConversationsOverrides {
   spaceId?: string | null;
   filterMode?: ConversationFilterMode;
@@ -67,6 +74,8 @@ export interface ConversationsState {
   filterMode: ConversationFilterMode;
   searchQuery: string;
   conversations: Conversation[];
+  /** O(1) lookup index for `conversations` by id. */
+  conversationsById: Map<string, Conversation>;
   messageBookmarks: ConversationMessageBookmark[];
   messageBookmarkMap: Map<string, ConversationMessageBookmark>;
   activeConversationId: string | null;
@@ -111,7 +120,11 @@ export interface ConversationsState {
    * the sidebar — for a chat made on behalf of another chat, whose space is
    * the only right answer.
    */
-  createConversation: (_title: string, _spaceId?: string | null) => Promise<string>;
+  createConversation: (
+    _title: string,
+    _spaceId?: string | null,
+    _options?: CreateConversationOptions
+  ) => Promise<string>;
   /**
    * Set the model this chat answers with: its own, or the Settings default.
    * Changes this chat only; resolves with the saved conversation and throws

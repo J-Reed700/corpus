@@ -29,7 +29,7 @@
 //!    it can still be restored, and a copy already restored is left alone.
 
 use super::ledger_apply::{
-    apply_knowledge_command_tx, load_item_sync_snapshot_tx, normalize_validity_bounds,
+    load_item_sync_snapshot_tx, normalize_validity_bounds, remember_pulled_memory_tx, NewMemory,
 };
 use super::pull_sync_store::{
     resolve_unique_space_name_tx, MemoryPageCounts, RemoteMemorySyncEntry,
@@ -39,7 +39,7 @@ use crate::features::hub::scope::now_utc_millis;
 use crate::features::hub::spoke_client::RemoteMemorySyncScopeSummary;
 use crate::infrastructure::persistence::memory_ledger::{self, ReactivateParams};
 use chrono::{DateTime, SecondsFormat, Utc};
-use lattice_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
+use lattice_core::domain::knowledge_command::{KnowledgeKind, KnowledgeScope};
 use lattice_core::shared::persistence::{Database, WriteTx};
 use lattice_hub::domain::{HubError, HubResult, Sensitivity};
 use sqlx::Row;
@@ -545,13 +545,6 @@ pub async fn reconcile_memory_page_tx(
             );
             continue;
         };
-        let cmd = KnowledgeCommand::Remember {
-            text: trimmed.to_owned(),
-            kind,
-            scope,
-            valid_from: norm_from,
-            valid_until: norm_until,
-        };
         // Length-prefix `hub_instance_id` so pairs can never collide on
         // `conversation_memory_events(conversation_id, operation_id)`.
         let event_op_id = format!(
@@ -559,7 +552,14 @@ pub async fn reconcile_memory_page_tx(
             hub_instance_id.len(),
             entry.id
         );
-        let local_id = apply_knowledge_command_tx(tx, &cmd, now, Some(&event_op_id)).await?;
+        let memory = NewMemory {
+            text: trimmed,
+            kind,
+            scope: &scope,
+            valid_from: norm_from.as_deref(),
+            valid_until: norm_until.as_deref(),
+        };
+        let local_id = remember_pulled_memory_tx(tx, &memory, now, &event_op_id).await?;
 
         if let Some(ref verified) = norm_verified {
             sqlx::query(

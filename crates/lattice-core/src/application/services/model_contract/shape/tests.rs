@@ -1671,7 +1671,10 @@ proptest! {
             let mut cites_of = vec![Vec::new(); n + 1];
             for (number, slot) in cites_of.iter_mut().enumerate().skip(1) {
                 let cites = random_cites(&mut rng, n);
-                for _ in 0..rng.below(3) {
+                // Every cut is read again from the start, so the time grows with the
+                // square of the entries. Half the items get none.
+                let entries = if rng.chance(50) { rng.below(3) } else { 0 };
+                for _ in 0..entries {
                     elements.push(note_object(Some(("of", handle_of(number).as_str())), number, &cites));
                     owners.push(number);
                 }

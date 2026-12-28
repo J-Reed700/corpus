@@ -164,7 +164,6 @@ impl TurnMessage {
     /// (for `[current message]`), omitting every untrusted passage and tangent
     /// quote because those travel via [`Self::document_evidence`].
     pub(super) fn render_trusted_frame(&self) -> String {
-        let frame = &self.frame;
         let has_kb = self
             .items
             .iter()
@@ -173,6 +172,42 @@ impl TurnMessage {
             .items
             .iter()
             .any(|item| item.section == Section::WebPages);
+        self.render_trusted_frame_inner(!self.items.is_empty(), has_kb, has_web, false)
+    }
+
+    /// Re-renders the trusted application framing after `ContextAssembler`
+    /// selects `kept_indices` from [`Self::document_evidence`], signaling
+    /// `with_evidence_cut(true)` whenever lower-ranked items were evicted (and
+    /// switching to the no-room notice when every item was evicted).
+    pub(super) fn render_trusted_frame_for_kept(&self, kept_indices: &[usize]) -> String {
+        let kept_set: HashSet<usize> = kept_indices
+            .iter()
+            .copied()
+            .filter(|&idx| idx < self.items.len())
+            .collect();
+        let kept_count = kept_set.len();
+        let evidence_cut = kept_count < self.items.len();
+        let has_kb = self
+            .items
+            .iter()
+            .enumerate()
+            .any(|(idx, item)| kept_set.contains(&idx) && item.section == Section::Library);
+        let has_web = self
+            .items
+            .iter()
+            .enumerate()
+            .any(|(idx, item)| kept_set.contains(&idx) && item.section == Section::WebPages);
+        self.render_trusted_frame_inner(kept_count > 0, has_kb, has_web, evidence_cut)
+    }
+
+    fn render_trusted_frame_inner(
+        &self,
+        has_kept_evidence: bool,
+        has_kb: bool,
+        has_web: bool,
+        evidence_cut: bool,
+    ) -> String {
+        let frame = &self.frame;
         let builder = PromptMessageBuilder::new(
             &frame.prompt_settings,
             &frame.question,
@@ -185,11 +220,12 @@ impl TurnMessage {
         .with_kb_unavailable_reason(frame.kb_unavailable_reason.clone())
         .with_kb_attempted(frame.kb_attempted)
         .with_kb_sufficiency(frame.sufficiency.as_ref())
+        .with_evidence_cut(evidence_cut)
         .with_document_tools(frame.document_tools_available);
-        if self.items.is_empty() {
-            builder.build()
-        } else {
+        if has_kept_evidence {
             builder.build_external_evidence_frame(has_kb, has_web)
+        } else {
+            builder.build()
         }
     }
 
@@ -493,5 +529,34 @@ mod tests {
         msg.keep_sources_for_indices(&[0, 1, 4], &mut sources);
         let kept: Vec<Option<u32>> = sources.iter().map(|s| s.citation_id).collect();
         assert_eq!(kept, vec![Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn trusted_frame_for_kept_signals_evidence_cut_when_items_are_evicted() {
+        let msg = message();
+
+        // Keeping every item (0..6) emits no cut notice.
+        let full = msg.render_trusted_frame_for_kept(&[0, 1, 2, 3, 4, 5]);
+        assert!(!full.contains("Context window:"), "{full}");
+        assert!(full.contains("Priority rule:"), "{full}");
+
+        // Partial eviction (dropping web pages 4, 5 and library 3) emits cut notice
+        // and drops the web-vs-KB priority rule because no web results survived.
+        let partial = msg.render_trusted_frame_for_kept(&[0, 1, 2]);
+        assert!(
+            partial.contains("Context window: Lower-ranked evidence"),
+            "partial eviction must inform the model: {partial}"
+        );
+        assert!(!partial.contains("Priority rule:"), "{partial}");
+        assert!(!partial.contains("passage 2"), "{partial}");
+
+        // Total eviction (kept == 0) switches to the no-room notice instead of
+        // claiming supporting material is supplied above.
+        let none_kept = msg.render_trusted_frame_for_kept(&[]);
+        assert!(
+            none_kept.contains("no room to carry any of it"),
+            "total eviction must inform the model: {none_kept}"
+        );
+        assert!(!none_kept.contains("no passage came back"), "{none_kept}");
     }
 }

@@ -241,6 +241,16 @@ user's own files."
                 notes.push(deep_research_instruction(searches));
             }
         }
+        if self.evidence_cut {
+            notes.push(
+                if self.document_tools_available {
+                    EVIDENCE_CUT_NOTE
+                } else {
+                    EVIDENCE_CUT_NO_TOOLS_NOTE
+                }
+                .to_string(),
+            );
+        }
         let template = resolved_evidence_template(
             self.prompt_settings,
             self.source,

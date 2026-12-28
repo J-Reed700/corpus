@@ -6,7 +6,16 @@ import { X } from "lucide-react"
 import { focusReturnTarget } from "@/lib/focusReturn"
 import { cn } from "@/lib/utils"
 
-const Dialog = DialogPrimitive.Root
+/** Whether the dialog covers the page. `coveringModal` reads it off the content. */
+const DialogModality = React.createContext(true)
+
+function Dialog({ modal = true, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  return (
+    <DialogModality.Provider value={modal}>
+      <DialogPrimitive.Root modal={modal} {...props} />
+    </DialogModality.Provider>
+  )
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -52,6 +61,7 @@ const DialogContent = React.forwardRef<
   // way returns it to whatever had it when the dialog opened, unless the
   // caller places it itself.
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  const modal = React.useContext(DialogModality)
   return (
     // `forceMount` keeps the whole dialog mounted for a caller that animates
     // its own exit (framer-motion's AnimatePresence).
@@ -62,6 +72,7 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         forceMount={forceMount}
+        data-modal={modal || undefined}
         className={unstyled ? className : cn(
           "surface-pop fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
           className
