@@ -468,6 +468,19 @@ pub(crate) async fn defer_work(db: &Database, id: &str, revision: &str) -> Resul
     Ok(())
 }
 
+/// Earliest future `retry_at` Unix-seconds timestamp among deferred summary
+/// work rows, or `None` when the queue has no deferred items waiting.
+pub(crate) async fn next_deferred_retry_at(db: &Database) -> Result<Option<i64>> {
+    let mut read = db.begin_read().await?;
+    let next: Option<i64> = sqlx::query_scalar(
+        "SELECT MIN(retry_at) FROM summary_work_queue WHERE retry_at > unixepoch()",
+    )
+    .fetch_one(&mut *read)
+    .await?;
+    read.commit().await?;
+    Ok(next)
+}
+
 /// What a document's summaries are written from, read in one snapshot.
 pub(crate) struct SourceParts {
     pub title: String,

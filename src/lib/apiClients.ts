@@ -188,7 +188,7 @@ export const DOMAIN_METHODS = {
     'hubAcceptOwnerProposals', 'hubListClients', 'hubCreateClient', 'hubUpdateClientGrant',
     'hubRotateClientToken', 'hubRevokeClient', 'hubPreviewClientAccess', 'hubPreviewMemoryAccess',
     'hubListVaults', 'hubPreviewSensitivityChange', 'hubSetSpaceSensitivity',
-    'hubSetDefaultVaultSensitivity', 'hubSetUplinkSpace', 'hubGetHostStatus', 'hubSaveHostConfig',
+    'hubPreviewDefaultSensitivityChange', 'hubSetDefaultVaultSensitivity', 'hubSetUplinkSpace', 'hubGetHostStatus', 'hubSaveHostConfig',
     'hubStartHost', 'hubStopHost', 'hubGetSpokeStatus', 'hubSaveSpokeConfig', 'hubTestHubConnection',
     'hubUplinkDocument', 'hubStartPullSync', 'hubListAuditEntries', 'hubExportAuditJsonl',
     'hubGetDocumentProvenance', 'hubGetStagingStatus', 'hubSweepStagedBlobs',

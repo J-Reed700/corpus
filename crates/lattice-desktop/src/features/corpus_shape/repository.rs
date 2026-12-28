@@ -323,3 +323,118 @@ impl ClusterRepositoryPort for SqliteClusterRepository {
         Ok(out)
     }
 }
+
+/// Deletes one bounded batch of superseded `cluster_runs` older than
+/// `ran_before`, always preserving the single most recent run. `ON DELETE
+/// CASCADE` removes each deleted run's `clusters` and `cluster_members`.
+pub async fn prune_superseded_runs_batch(
+    db: &Database,
+    ran_before: DateTime<Utc>,
+    batch_size: i64,
+) -> Result<u64> {
+    if batch_size <= 0 {
+        return Ok(0);
+    }
+    let cutoff = ran_before.to_rfc3339();
+    let mut tx = db
+        .begin_write()
+        .await
+        .map_err(|e| AppError::Database(format!("begin tx: {}", e)))?;
+    let result = sqlx::query(
+        "DELETE FROM cluster_runs \
+         WHERE rowid IN (\
+             SELECT r.rowid FROM cluster_runs r \
+             WHERE r.ran_at < ? \
+               AND r.id != COALESCE((\
+                   SELECT latest.id FROM cluster_runs latest \
+                   ORDER BY latest.ran_at DESC, latest.rowid DESC \
+                   LIMIT 1\
+               ), '') \
+             ORDER BY r.ran_at ASC \
+             LIMIT ?\
+         )",
+    )
+    .bind(&cutoff)
+    .bind(batch_size)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| AppError::Database(format!("prune_superseded_runs_batch: {}", e)))?;
+    tx.commit()
+        .await
+        .map_err(|e| AppError::Database(format!("commit prune_superseded_runs_batch: {}", e)))?;
+    Ok(result.rows_affected())
+}
+
+#[cfg(test)]
+mod prune_tests {
+    use super::*;
+    use chrono::Duration;
+
+    fn make_run(id: &str, ran_at: DateTime<Utc>) -> ClusterRun {
+        ClusterRun {
+            id: id.to_string(),
+            ran_at,
+            doc_count: 10,
+            cluster_count: 1,
+            noise_count: 0,
+            params_hash: "hash".to_string(),
+            duration_ms: 42,
+            llm_calls: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn prune_superseded_runs_keeps_latest_even_when_older_than_cutoff() {
+        let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let db = Database::new(pool.clone());
+        let repo = SqliteClusterRepository::new(db.clone());
+        let now = Utc::now();
+
+        let oldest = make_run("run-oldest", now - Duration::days(90));
+        let middle = make_run("run-middle", now - Duration::days(60));
+        let newest_but_old = make_run("run-newest", now - Duration::days(40));
+        for run in [&oldest, &middle, &newest_but_old] {
+            let cluster = Cluster {
+                id: format!("c-{}", run.id),
+                run_id: run.id.clone(),
+                label: "Topic".to_string(),
+                description: None,
+                member_doc_ids: vec!["doc-1".to_string()],
+                centroid: vec![1.0, 0.0],
+                fingerprint: "fp".to_string(),
+                label_source: LabelSource::Fallback,
+                inherited_from_cluster_id: None,
+                created_at: run.ran_at,
+            };
+            let members = vec![ClusterMember {
+                document_id: "doc-1".to_string(),
+                membership_probability: 1.0,
+                is_representative: true,
+            }];
+            repo.save_run(run, &[(cluster, members)]).await.unwrap();
+        }
+
+        let cutoff = now - Duration::days(30);
+        let first = prune_superseded_runs_batch(&db, cutoff, 1).await.unwrap();
+        assert_eq!(first, 1);
+        let second = prune_superseded_runs_batch(&db, cutoff, 10).await.unwrap();
+        assert_eq!(second, 1);
+        let third = prune_superseded_runs_batch(&db, cutoff, 10).await.unwrap();
+        assert_eq!(third, 0);
+
+        // Newest run and its cascaded rows survive even though ran_at < cutoff.
+        let latest = repo.get_latest_run().await.unwrap().unwrap();
+        assert_eq!(latest.id, "run-newest");
+        let cluster_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM clusters")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(cluster_count, 1);
+    }
+}

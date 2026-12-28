@@ -111,6 +111,100 @@ impl Database {
         }
     }
 
+    /// Checkpoint the WAL and truncate the `-wal` file back to zero bytes when
+    /// no concurrent reader pins old frames. Returns `(busy, log_frames, checkpointed_frames)`.
+    #[track_caller]
+    pub fn wal_checkpoint_truncate(
+        &self,
+    ) -> impl Future<Output = Result<(i64, i64, i64), PersistenceError>> + Send + '_ {
+        let at = Location::caller();
+        async move {
+            let _turn = self.turns.take(at).await?;
+            let mut connection = self.writer().acquire().await?;
+            let row: (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
+                .fetch_one(&mut *connection)
+                .await?;
+            Ok(row)
+        }
+    }
+
+    /// Configure `auto_vacuum = INCREMENTAL` on the database header. On an
+    /// existing non-empty database this takes effect on the next `VACUUM`.
+    #[track_caller]
+    pub fn set_auto_vacuum_incremental(
+        &self,
+    ) -> impl Future<Output = Result<(), PersistenceError>> + Send + '_ {
+        let at = Location::caller();
+        async move {
+            let _turn = self.turns.take(at).await?;
+            let mut connection = self.writer().acquire().await?;
+            sqlx::query("PRAGMA auto_vacuum = INCREMENTAL")
+                .execute(&mut *connection)
+                .await?;
+            Ok(())
+        }
+    }
+
+    /// Reclaim up to 256 freelist pages (~1 MiB at 4 KiB page size) in one
+    /// bounded incremental vacuum slice without locking out writers for long.
+    #[track_caller]
+    pub fn incremental_vacuum_slice(
+        &self,
+    ) -> impl Future<Output = Result<(), PersistenceError>> + Send + '_ {
+        let at = Location::caller();
+        async move {
+            let _turn = self.turns.take(at).await?;
+            let mut connection = self.writer().acquire().await?;
+            sqlx::query("PRAGMA incremental_vacuum(256)")
+                .execute(&mut *connection)
+                .await?;
+            Ok(())
+        }
+    }
+
+    /// Read `(page_count, freelist_count, auto_vacuum_mode)` in a single
+    /// read snapshot (`auto_vacuum`: 0 = NONE, 1 = FULL, 2 = INCREMENTAL).
+    pub async fn storage_stats(&self) -> Result<(i64, i64, i64), PersistenceError> {
+        let mut read = self.begin_read().await?;
+        let page_count: i64 = sqlx::query_scalar("PRAGMA page_count")
+            .fetch_one(&mut *read)
+            .await?;
+        let freelist_count: i64 = sqlx::query_scalar("PRAGMA freelist_count")
+            .fetch_one(&mut *read)
+            .await?;
+        let auto_vacuum: i64 = sqlx::query_scalar("PRAGMA auto_vacuum")
+            .fetch_one(&mut *read)
+            .await?;
+        read.commit().await?;
+        Ok((page_count, freelist_count, auto_vacuum))
+    }
+
+    /// Ask the writer connection to release unused SQLite page-cache memory.
+    #[track_caller]
+    pub fn shrink_writer_memory(
+        &self,
+    ) -> impl Future<Output = Result<(), PersistenceError>> + Send + '_ {
+        let at = Location::caller();
+        async move {
+            let _turn = self.turns.take(at).await?;
+            let mut connection = self.writer().acquire().await?;
+            sqlx::query("PRAGMA shrink_memory")
+                .execute(&mut *connection)
+                .await?;
+            Ok(())
+        }
+    }
+
+    /// Ask a pooled reader connection to release unused SQLite page-cache memory.
+    pub async fn shrink_reader_memory(&self) -> Result<(), PersistenceError> {
+        let mut read = self.begin_read().await?;
+        sqlx::query("PRAGMA shrink_memory")
+            .execute(&mut *read)
+            .await?;
+        read.commit().await?;
+        Ok(())
+    }
+
     /// Whether a connection can be had.
     pub async fn is_reachable(&self) -> bool {
         self.reader_pool.acquire().await.is_ok()

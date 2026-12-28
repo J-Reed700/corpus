@@ -64,9 +64,13 @@ pub struct SystemInfoAdapter {
 impl SystemInfoAdapter {
     /// Create a new system information adapter that reads the app's device
     /// probe, `accelerator`, whenever that has run.
+    ///
+    /// Uses an empty [`System::new()`] so construction performs zero process,
+    /// disk, or network enumeration during app startup; memory and CPU metadata
+    /// are refreshed on demand when [`Self::get_system_info`] is called.
     pub fn new(accelerator: Arc<dyn AcceleratorProbe>) -> Self {
         Self {
-            system: parking_lot::Mutex::new(System::new_all()),
+            system: parking_lot::Mutex::new(System::new()),
             accelerator,
         }
     }
@@ -306,7 +310,8 @@ impl SystemInfoPort for SystemInfoAdapter {
     async fn get_system_info(&self) -> Result<SystemInfo, AppError> {
         let (total_ram_gb, cpu_cores, cpu_model) = {
             let mut sys = self.system.lock();
-            sys.refresh_all();
+            sys.refresh_memory();
+            sys.refresh_cpu();
             let cpu_model = sys
                 .cpus()
                 .first()

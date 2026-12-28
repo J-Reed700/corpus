@@ -2,18 +2,158 @@
 //!
 //! Runs scheduled backups using a simple interval-based scheduler.
 
+use crate::adapter::{
+    apply_local_backup_retention, latest_local_backup_timestamp, DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
+};
+use crate::archive::config::ArchiveConfig;
 use crate::archive::service::ArchiveService;
 use crate::use_cases::CreateBackupUseCase;
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use lattice_core::application::ports::{BackupSchedulerPort, SettingsRepositoryPort};
 use lattice_core::shared::error::Result;
 use lattice_core::shared::runtime::background::BackgroundTasks;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{oneshot, Mutex};
 use tokio::task::JoinHandle;
 use tracing::{error, info, warn};
+
+/// Minimum delay after startup before a scheduled backup or archive may run,
+/// preventing `VACUUM INTO` or encrypted archive creation from thrashing disk
+/// and SQLite during cold launch.
+const STARTUP_GRACE: Duration = Duration::from_secs(120);
+
+/// Minimum retry delay after a failed backup/archive attempt so a persistent
+/// failure (full disk, disconnected drive) never spins the scheduler loop.
+const FAILURE_RETRY_FLOOR: Duration = Duration::from_secs(60);
+
+fn remaining_until_due(
+    interval: Duration,
+    last_run: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Duration {
+    match last_run {
+        Some(ts) => {
+            let elapsed = now
+                .signed_duration_since(ts)
+                .to_std()
+                .unwrap_or(Duration::ZERO);
+            interval.saturating_sub(elapsed)
+        }
+        None => Duration::ZERO,
+    }
+}
+
+fn failure_backoff(consecutive_failures: u32, interval: Duration) -> Duration {
+    let floor = FAILURE_RETRY_FLOOR.min(interval);
+    if consecutive_failures == 0 || floor.is_zero() {
+        return Duration::ZERO;
+    }
+    let shift = consecutive_failures.saturating_sub(1).min(16);
+    let factor = 1u32 << shift;
+    floor.saturating_mul(factor).min(interval)
+}
+
+/// Compute how long to wait before the first scheduled tick given the latest
+/// known backup/archive timestamps and the configured `interval`.
+///
+/// Always delays by at least `startup_grace.min(interval)` so cold launches
+/// never fire a backup synchronously at `t = 0`.
+pub(crate) fn compute_initial_delay(
+    interval: Duration,
+    last_local: Option<DateTime<Utc>>,
+    last_archive: Option<DateTime<Utc>>,
+    local_enabled: bool,
+    archive_enabled: bool,
+    now: DateTime<Utc>,
+    startup_grace: Duration,
+) -> Duration {
+    let grace = startup_grace.min(interval);
+    let next_due = compute_next_delay(
+        interval,
+        last_local,
+        last_archive,
+        local_enabled,
+        archive_enabled,
+        0,
+        0,
+        now,
+    );
+
+    next_due.max(grace)
+}
+
+/// Compute how long to sleep until the next scheduled tick given the latest
+/// known backup/archive timestamps, enabled flags, and failure counts.
+///
+/// Recomputed after every tick from `min(remaining_local, remaining_archive)`
+/// (with a bounded backoff floor for failing jobs) so staggered local-backup
+/// and off-device-archive schedules never drift by up to ~2× `interval`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_next_delay(
+    interval: Duration,
+    last_local: Option<DateTime<Utc>>,
+    last_archive: Option<DateTime<Utc>>,
+    local_enabled: bool,
+    archive_enabled: bool,
+    local_failures: u32,
+    archive_failures: u32,
+    now: DateTime<Utc>,
+) -> Duration {
+    let delay_for = |last: Option<DateTime<Utc>>, failures: u32| -> Duration {
+        let remaining = remaining_until_due(interval, last, now);
+        if failures > 0 {
+            remaining.max(failure_backoff(failures, interval))
+        } else {
+            remaining
+        }
+    };
+
+    match (local_enabled, archive_enabled) {
+        (true, true) => {
+            delay_for(last_local, local_failures).min(delay_for(last_archive, archive_failures))
+        }
+        (true, false) => delay_for(last_local, local_failures),
+        (false, true) => delay_for(last_archive, archive_failures),
+        (false, false) => interval,
+    }
+}
+
+/// Whether a job whose most recent run was at `last_run` is due on this tick.
+fn is_job_due(
+    interval: Duration,
+    last_run: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+    grace_tolerance: Duration,
+) -> bool {
+    let Some(ts) = last_run else {
+        return true;
+    };
+    let elapsed = now
+        .signed_duration_since(ts)
+        .to_std()
+        .unwrap_or(Duration::ZERO);
+    elapsed.saturating_add(grace_tolerance) >= interval
+}
+
+fn resolve_local_backup_dir(app_data_dir: &Path, configured_path: &str) -> PathBuf {
+    let trimmed = configured_path.trim();
+    if trimmed.is_empty() {
+        app_data_dir.join("backups")
+    } else {
+        PathBuf::from(trimmed)
+    }
+}
+
+async fn latest_archive_timestamp(app_data_dir: &Path) -> Option<DateTime<Utc>> {
+    let config = ArchiveConfig::load(app_data_dir).await.ok()??;
+    let last = config.last_success?;
+    DateTime::parse_from_rfc3339(&last.created_at)
+        .ok()
+        .map(|dt| dt.with_timezone(&Utc))
+}
 
 #[derive(Default)]
 struct SchedulerState {
@@ -74,9 +214,59 @@ impl BackupScheduler {
                     warn!(error = %err, "Previous backup scheduler task exited abnormally");
                 }
             }
-            let mut ticker = tokio::time::interval(interval);
+            if cancel.is_cancelled()
+                || !matches!(
+                    shutdown_rx.try_recv(),
+                    Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+                )
+            {
+                return;
+            }
+
+            let initial_settings = settings_repo.get_all().await.ok();
+            let local_enabled = initial_settings
+                .as_ref()
+                .is_some_and(|s| s.backup.auto_backup_enabled);
+            let archive_enabled = archive_service.is_active().await;
+            let app_data_dir = archive_service.app_data_dir().to_path_buf();
+
+            let mut last_local = if local_enabled {
+                let configured = initial_settings
+                    .as_ref()
+                    .map(|s| s.backup.backup_path.as_str())
+                    .unwrap_or("");
+                let backup_dir = resolve_local_backup_dir(&app_data_dir, configured);
+                latest_local_backup_timestamp(&backup_dir).await
+            } else {
+                None
+            };
+            let mut last_archive = if archive_enabled {
+                latest_archive_timestamp(&app_data_dir).await
+            } else {
+                None
+            };
+
+            let initial_delay = compute_initial_delay(
+                interval,
+                last_local,
+                last_archive,
+                local_enabled,
+                archive_enabled,
+                Utc::now(),
+                STARTUP_GRACE,
+            );
+            info!(
+                delay_secs = initial_delay.as_secs(),
+                interval_secs = interval.as_secs(),
+                "Backup scheduler armed with startup grace"
+            );
+
+            let mut next_delay = initial_delay;
             let mut consecutive_failures: u32 = 0;
             let mut archive_failures: u32 = 0;
+            let mut settings_failures: u32 = 0;
+            // Small jitter tolerance so a timer firing milliseconds early still runs.
+            let due_tolerance = Duration::from_secs(5).min(interval / 4);
             loop {
                 tokio::select! {
                     biased;
@@ -86,27 +276,41 @@ impl BackupScheduler {
                     _ = cancel.cancelled() => {
                         break;
                     }
-                    _ = ticker.tick() => {
+                    _ = tokio::time::sleep(next_delay) => {
                         let settings = match settings_repo.get_all().await {
-                            Ok(settings) => settings,
+                            Ok(settings) => {
+                                settings_failures = 0;
+                                settings
+                            }
                             Err(e) => {
+                                settings_failures = settings_failures.saturating_add(1);
                                 warn!("Failed to read settings for auto-backup: {}", e);
+                                next_delay = failure_backoff(settings_failures, interval);
                                 continue;
                             }
                         };
+                        let now = Utc::now();
+                        let local_enabled = settings.backup.auto_backup_enabled;
 
                         // The local snapshot and the off-device archive are
-                        // independent jobs on one ticker: either can be on
+                        // independent jobs on one loop: either can be on
                         // without the other.
-                        if settings.backup.auto_backup_enabled {
+                        if local_enabled
+                            && is_job_due(interval, last_local, now, due_tolerance)
+                        {
                             let backup_path = if settings.backup.backup_path.is_empty() {
                                 None
                             } else {
-                                Some(PathBuf::from(settings.backup.backup_path))
+                                Some(PathBuf::from(&settings.backup.backup_path))
                             };
+                            let backup_dir = resolve_local_backup_dir(
+                                &app_data_dir,
+                                &settings.backup.backup_path,
+                            );
 
                             match create_backup_use_case.execute(backup_path).await {
                                 Ok(result) => {
+                                    last_local = Some(Utc::now());
                                     if consecutive_failures > 0 {
                                         info!(
                                             recovered_after = consecutive_failures,
@@ -115,9 +319,18 @@ impl BackupScheduler {
                                     }
                                     consecutive_failures = 0;
                                     info!(backup_path = %result.backup_path, "Auto-backup completed");
+                                    let rotated = apply_local_backup_retention(
+                                        &backup_dir,
+                                        DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
+                                        Some(settings.backup.backup_retention_days),
+                                    )
+                                    .await;
+                                    if rotated > 0 {
+                                        info!(rotated, "Rotated older local backup snapshots");
+                                    }
                                 }
                                 Err(e) => {
-                                    consecutive_failures += 1;
+                                    consecutive_failures = consecutive_failures.saturating_add(1);
                                     // A backup job that fails every tick is the
                                     // worst kind of failure: the user believes
                                     // they are protected and are not. Make the
@@ -135,9 +348,13 @@ impl BackupScheduler {
                         // succeeded: the two protect against different
                         // failures, and a local disk that is too full for a
                         // snapshot is exactly when the off-device copy matters.
-                        if archive_service.is_active().await {
+                        let archive_enabled = archive_service.is_active().await;
+                        if archive_enabled
+                            && is_job_due(interval, last_archive, now, due_tolerance)
+                        {
                             match archive_service.create_now().await {
                                 Ok(run) => {
+                                    last_archive = Some(run.created_at);
                                     if archive_failures > 0 {
                                         info!(
                                             recovered_after = archive_failures,
@@ -153,7 +370,7 @@ impl BackupScheduler {
                                     );
                                 }
                                 Err(e) => {
-                                    archive_failures += 1;
+                                    archive_failures = archive_failures.saturating_add(1);
                                     error!(
                                         consecutive_failures = archive_failures,
                                         error = %e,
@@ -162,6 +379,17 @@ impl BackupScheduler {
                                 }
                             }
                         }
+
+                        next_delay = compute_next_delay(
+                            interval,
+                            last_local,
+                            last_archive,
+                            local_enabled,
+                            archive_enabled,
+                            consecutive_failures,
+                            archive_failures,
+                            Utc::now(),
+                        );
                     }
                 }
             }
@@ -192,5 +420,124 @@ impl BackupSchedulerPort for BackupScheduler {
 
     async fn stop(&self) -> Result<()> {
         BackupScheduler::stop(self).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initial_delay_respects_startup_grace_and_recent_backup_remaining_time() {
+        let now = Utc::now();
+        let daily = Duration::from_secs(24 * 60 * 60);
+        let grace = Duration::from_secs(120);
+
+        // No prior backups -> waits STARTUP_GRACE, never t = 0.
+        assert_eq!(
+            compute_initial_delay(daily, None, None, true, false, now, grace),
+            grace
+        );
+
+        // Local backup ran 2 hours ago -> waits ~22 hours.
+        let two_hours_ago = now - chrono::Duration::hours(2);
+        let delay =
+            compute_initial_delay(daily, Some(two_hours_ago), None, true, false, now, grace);
+        assert_eq!(delay, Duration::from_secs(22 * 60 * 60));
+
+        // Local backup is overdue (30 hours ago) -> waits STARTUP_GRACE (not 0).
+        let overdue = now - chrono::Duration::hours(30);
+        assert_eq!(
+            compute_initial_delay(daily, Some(overdue), None, true, false, now, grace),
+            grace
+        );
+
+        // Both enabled: local ran 1h ago, archive ran 20h ago -> schedules for archive (~4h).
+        let one_hour_ago = now - chrono::Duration::hours(1);
+        let twenty_hours_ago = now - chrono::Duration::hours(20);
+        assert_eq!(
+            compute_initial_delay(
+                daily,
+                Some(one_hour_ago),
+                Some(twenty_hours_ago),
+                true,
+                true,
+                now,
+                grace,
+            ),
+            Duration::from_secs(4 * 60 * 60)
+        );
+    }
+
+    #[test]
+    fn is_job_due_skips_recently_completed_jobs() {
+        let now = Utc::now();
+        let daily = Duration::from_secs(24 * 60 * 60);
+        let tol = Duration::from_secs(5);
+
+        assert!(is_job_due(daily, None, now, tol));
+        assert!(!is_job_due(
+            daily,
+            Some(now - chrono::Duration::hours(1)),
+            now,
+            tol
+        ));
+        assert!(is_job_due(
+            daily,
+            Some(now - chrono::Duration::hours(24)),
+            now,
+            tol
+        ));
+    }
+
+    #[test]
+    fn next_delay_tracks_staggered_schedules_and_backs_off_failures() {
+        let t0 = Utc::now();
+        let daily = Duration::from_secs(24 * 60 * 60);
+        let grace = Duration::from_secs(120);
+
+        // Archive due in 10m (last ran 23h50m ago), local due in 20m (last ran 23h40m ago).
+        let last_archive = Some(t0 - chrono::Duration::minutes(24 * 60 - 10));
+        let last_local = Some(t0 - chrono::Duration::minutes(24 * 60 - 20));
+
+        assert_eq!(
+            compute_initial_delay(daily, last_local, last_archive, true, true, t0, grace),
+            Duration::from_secs(10 * 60)
+        );
+
+        // 10m later, archive runs and updates `last_archive = Some(t_archive)`.
+        // Next computed delay must be ~10m (for local), NOT 24h.
+        let t_archive = t0 + chrono::Duration::minutes(10);
+        let next = compute_next_delay(
+            daily,
+            last_local,
+            Some(t_archive),
+            true,
+            true,
+            0,
+            0,
+            t_archive,
+        );
+        assert_eq!(next, Duration::from_secs(10 * 60));
+
+        // 10m after that, local runs -> next delay tracks archive (~23h50m).
+        let t_local = t_archive + chrono::Duration::minutes(10);
+        let after_local = compute_next_delay(
+            daily,
+            Some(t_local),
+            Some(t_archive),
+            true,
+            true,
+            0,
+            0,
+            t_local,
+        );
+        assert_eq!(after_local, Duration::from_secs((24 * 60 - 10) * 60));
+
+        // Failed overdue job backs off by at least FAILURE_RETRY_FLOOR instead of spinning at 0.
+        let failed_delay = compute_next_delay(daily, None, None, true, false, 1, 0, t_local);
+        assert_eq!(failed_delay, FAILURE_RETRY_FLOOR);
+        let failed_twice = compute_next_delay(daily, None, None, true, false, 2, 0, t_local);
+        assert_eq!(failed_twice, FAILURE_RETRY_FLOOR * 2);
     }
 }

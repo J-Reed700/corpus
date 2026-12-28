@@ -126,16 +126,17 @@ impl USearchVectorIndex {
                 return Ok((keys, distances, true));
             }
             // `eligible > exact_search_max` implies `index_size > exact_search_max`,
-            // so walk the HNSW graph directly using `key_to_document` without
+            // so walk the HNSW graph directly using `entries` without
             // allocating an O(|scope|) HashSet on every query. Unattributed keys
             // fail closed under both Allow and Deny.
             let matches = self
                 .index
                 .filtered_search(query, count, |key| {
                     state
-                        .key_to_document
+                        .entries
                         .get(&key)
-                        .is_some_and(|doc_id| scope.allows(doc_id.as_ref()))
+                        .and_then(|entry| entry.document_id.as_deref())
+                        .is_some_and(|doc_id| scope.allows(doc_id))
                 })
                 .map_err(failed)?;
             return Ok((matches.keys, matches.distances, false));
@@ -187,8 +188,11 @@ impl USearchVectorIndex {
                 }
             }
             DocumentScope::Deny(denied) => {
-                for (&key, document_id) in &state.key_to_document {
-                    if denied.contains(document_id.as_ref()) {
+                for (&key, entry) in &state.entries {
+                    let Some(document_id) = entry.document_id.as_deref() else {
+                        continue;
+                    };
+                    if denied.contains(document_id) {
                         continue;
                     }
                     self.consider_exact_key(

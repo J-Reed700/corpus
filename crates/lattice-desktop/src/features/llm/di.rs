@@ -394,36 +394,49 @@ impl Container {
         WarmupTicket::begin(Arc::clone(&self.engines().warmups), sink, role)
     }
 
-    /// Loads the embedding model in the background at boot, reporting
-    /// `model:warmup-status { role: "embedding" }`. Errors never propagate.
+    /// Prewarms the embedding model only when pending background indexing or
+    /// post-restore re-embedding work is waiting at boot.
     ///
-    /// The chat and utility models are not loaded here. A local one can take
-    /// most of this machine's memory, so each loads for the first work that
-    /// needs it, never because the app was opened. The embedding model is far
-    /// smaller and used nearly everywhere, and library search reads the loaded
-    /// one without loading it.
-    ///
-    /// Also preflights the bundled llama-server builds, whether or not a
-    /// local model is active, so every log says whether local models can
-    /// run on this machine.
+    /// Otherwise, both the embedding `llama-server` (~0.5–1.5 GB RAM/VRAM) and
+    /// binary preflight are deferred until first search, chat, indexing, or
+    /// local-model demand so light sessions (e.g. journal editing) stay lean.
     pub fn prewarm_embedding_model(&self, app_handle: tauri::AppHandle) {
         use tauri::Manager;
         let background = self.core.background();
-        let sidecar_runtime = sidecar_runtime_from_app(&app_handle);
-        crate::features::llm::engine::sidecar_manager::spawn_binary_preflight(
-            &sidecar_runtime,
-            Arc::clone(&self.engines().llm_runtime.devices),
-            background,
-        );
         let cancel = background.token();
+        let data_dir = self.core.data_dir().to_path_buf();
+        let jobs = Arc::clone(self.jobs());
+        let devices = Arc::clone(&self.engines().llm_runtime.devices);
         let _ = background.spawn(async move {
             if cancel.is_cancelled() {
+                return;
+            }
+            let reembed_marker =
+                data_dir.join(lattice_core::shared::constants::REEMBED_MARKER_FILE);
+            let needs_reembed = tokio::fs::try_exists(&reembed_marker)
+                .await
+                .unwrap_or(false);
+            let has_pending_jobs = jobs
+                .store()
+                .has_pending_or_running()
+                .await
+                .unwrap_or(false);
+            if !needs_reembed && !has_pending_jobs {
+                tracing::debug!(
+                    "prewarm: no pending indexing/re-embed work; deferring embedding server until first demand"
+                );
                 return;
             }
             let Some(container) = app_handle.try_state::<Container>() else {
                 tracing::warn!("prewarm: Container not in Tauri state yet");
                 return;
             };
+            let sidecar_runtime = sidecar_runtime_from_app(&app_handle);
+            crate::features::llm::engine::sidecar_manager::spawn_binary_preflight(
+                &sidecar_runtime,
+                devices,
+                container.core.background(),
+            );
             let ticket = container.begin_warmup(WarmupRole::Embedding);
             let started = std::time::Instant::now();
             // Cancellation stops the prewarm waiter. Any sidecar whose

@@ -23,9 +23,230 @@ use lattice_core::shared::persistence::{open_to_read, Database};
 #[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 use tracing::{error, info, warn};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Default number of automatic local `recall_backup_*.db` snapshots to retain,
+/// matching `archive::config::DEFAULT_KEEP_COUNT`.
+pub const DEFAULT_LOCAL_BACKUP_KEEP_COUNT: usize = 5;
+
+/// Default age after which `lattice.db.pre_restore` is reclaimed once healthy
+/// launches have succeeded.
+pub const PRE_RESTORE_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Default age after which quarantined `lattice.corrupted-*.bak` copies (and
+/// their `-wal`/`-shm` sidecars) are reclaimed.
+pub const CORRUPTED_DB_BAK_MAX_AGE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+
+/// Whether `name` is an automatically generated local backup snapshot
+/// (`recall_backup_YYYYMMDD_HHMMSS.db`). Custom user-named `.db` files return
+/// `false` so local retention never deletes manually named snapshots.
+pub fn is_auto_local_backup_name(name: &str) -> bool {
+    parse_local_backup_timestamp(name).is_some()
+}
+
+/// Parse the UTC timestamp embedded in `recall_backup_YYYYMMDD_HHMMSS.db`.
+pub fn parse_local_backup_timestamp(name: &str) -> Option<chrono::DateTime<Utc>> {
+    let stem = name.strip_prefix("recall_backup_")?.strip_suffix(".db")?;
+    let naive = chrono::NaiveDateTime::parse_from_str(stem, "%Y%m%d_%H%M%S").ok()?;
+    Some(naive.and_utc())
+}
+
+/// Return the timestamp of the newest local `recall_backup_*.db` in `backup_dir`,
+/// if any exists.
+pub async fn latest_local_backup_timestamp(backup_dir: &Path) -> Option<chrono::DateTime<Utc>> {
+    let dir = backup_dir.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let entries = std::fs::read_dir(&dir).ok()?;
+        let mut newest: Option<chrono::DateTime<Utc>> = None;
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Some(ts) = parse_local_backup_timestamp(&name) else {
+                continue;
+            };
+            if entry.file_type().ok().is_some_and(|ft| ft.is_file()) {
+                newest = Some(newest.map_or(ts, |prev| prev.max(ts)));
+            }
+        }
+        newest
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Rotate automatically created local `recall_backup_*.db` snapshots in
+/// `backup_dir`, keeping the newest `keep_count.max(1)` snapshots and removing
+/// any older snapshots (as well as snapshots older than `retention_days`, while
+/// always preserving at least the single newest backup).
+///
+/// Custom user-named `.db` files are never touched.
+pub async fn apply_local_backup_retention(
+    backup_dir: &Path,
+    keep_count: usize,
+    retention_days: Option<u32>,
+) -> usize {
+    let dir = backup_dir.to_path_buf();
+    let keep = keep_count.max(1);
+    let now = Utc::now();
+    let cutoff = retention_days
+        .filter(|&days| days > 0)
+        .map(|days| now - chrono::Duration::days(i64::from(days)));
+
+    let candidates = match tokio::task::spawn_blocking(move || {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return Vec::new();
+        };
+        let mut found: Vec<(chrono::DateTime<Utc>, String)> = entries
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name().to_str()?.to_owned();
+                let ts = parse_local_backup_timestamp(&name)?;
+                entry.file_type().ok().filter(|ft| ft.is_file())?;
+                Some((ts, name))
+            })
+            .collect();
+        // Newest first.
+        found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+        found
+    })
+    .await
+    {
+        Ok(list) => list,
+        Err(e) => {
+            warn!(error = %e, "Local backup retention scan failed");
+            return 0;
+        }
+    };
+
+    let mut removed = 0usize;
+    for (idx, (ts, name)) in candidates.into_iter().enumerate() {
+        // Always retain at least the newest snapshot.
+        if idx == 0 {
+            continue;
+        }
+        let exceeds_count = idx >= keep;
+        let exceeds_age = cutoff.is_some_and(|limit| ts < limit);
+        if !exceeds_count && !exceeds_age {
+            continue;
+        }
+        let path = backup_dir.join(&name);
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => {
+                removed += 1;
+                info!(
+                    path = %path.display(),
+                    keep_count = keep,
+                    "Removed expired local backup snapshot"
+                );
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                warn!(
+                    path = %path.display(),
+                    error = %e,
+                    "Failed to remove expired local backup snapshot"
+                );
+            }
+        }
+    }
+    removed
+}
+
+/// Reclaim stale post-restore (`<db>.pre_restore`) and corruption quarantine
+/// (`<stem>.corrupted-*.bak` plus `-wal`/`-shm` sidecars) copies once their
+/// grace period has elapsed after healthy launches.
+pub async fn sweep_stale_recovery_db_copies(
+    db_path: &Path,
+    pre_restore_max_age: Duration,
+    corrupted_max_age: Duration,
+) -> usize {
+    let Some(parent) = db_path.parent().map(Path::to_path_buf) else {
+        return 0;
+    };
+    let pre_restore_name = db_path
+        .with_extension("db.pre_restore")
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "lattice.db.pre_restore".to_string());
+    let corrupted_prefix = format!(
+        "{}.corrupted-",
+        db_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("lattice")
+    );
+
+    let now = SystemTime::now();
+    let targets = match tokio::task::spawn_blocking(move || {
+        let Ok(entries) = std::fs::read_dir(&parent) else {
+            return Vec::new();
+        };
+        let mut stale = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let max_age = if name == pre_restore_name {
+                pre_restore_max_age
+            } else if name.starts_with(&corrupted_prefix)
+                && (name.ends_with(".bak")
+                    || name.ends_with(".bak-wal")
+                    || name.ends_with(".bak-shm"))
+            {
+                corrupted_max_age
+            } else {
+                continue;
+            };
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if !meta.is_file() {
+                continue;
+            }
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            let age = now.duration_since(modified).unwrap_or_default();
+            if age >= max_age {
+                stale.push(path);
+            }
+        }
+        stale
+    })
+    .await
+    {
+        Ok(targets) => targets,
+        Err(e) => {
+            warn!(error = %e, "Recovery database copy sweep failed");
+            return 0;
+        }
+    };
+
+    let mut removed = 0usize;
+    for path in targets {
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => {
+                removed += 1;
+                info!(path = %path.display(), "Removed stale recovery database copy");
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                warn!(
+                    path = %path.display(),
+                    error = %e,
+                    "Failed to remove stale recovery database copy"
+                );
+            }
+        }
+    }
+    removed
+}
 
 /// Best-effort cleanup for a sibling snapshot after success or failure.
 struct TemporarySnapshot(PathBuf);
