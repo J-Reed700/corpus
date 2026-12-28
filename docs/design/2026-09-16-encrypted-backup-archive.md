@@ -33,7 +33,7 @@ otherwise kept. Downloaded models are never included.
 
 ## File format
 
-Authoritative: `crates/lattice-desktop/src/features/backup/archive/format.rs`.
+Authoritative: `crates/lattice-backup/src/archive/format.rs`.
 
 ```
 MAGIC "LATTBKP\x01" | header_len u32 LE | header JSON | STREAM chunks...
