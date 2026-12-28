@@ -68,6 +68,7 @@ vi.mock('@/features/files/hooks/useLibraryDocumentActions', () => ({
   resolveDocumentPath: h.resolveDocumentPath,
   useLibraryDocumentActions: () => h.documentActions,
 }));
+vi.mock('./useFolderScope', () => ({ useFolderScope: vi.fn() }));
 vi.mock('./useLibraryDeletion', () => ({ useLibraryDeletion: () => h.deletion }));
 vi.mock('./useLibraryDocumentCommands', () => ({ useLibraryDocumentCommands: () => h.commands }));
 vi.mock('./useLibraryCollections', () => ({ useLibraryCollections: () => h.collections }));
