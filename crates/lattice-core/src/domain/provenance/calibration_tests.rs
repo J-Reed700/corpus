@@ -75,13 +75,14 @@ fn an_outcome_held_when_the_gate_was_right_to_accept_or_wrong_to_queue() {
 }
 
 #[test]
-fn the_prior_is_neutral_and_its_strength_matches_the_uniform_priors_evidence() {
-    let prior = Prior::of(&POLICY);
+fn the_baseline_is_neutral_and_its_weight_matches_uniform_evidence() {
+    let baseline = BaselineWeight::of(&POLICY);
     assert!(
-        (regularized_beta(POLICY.accept_reliability, prior.alpha, prior.beta) - 0.5).abs() < 1e-9
+        (regularized_beta(POLICY.accept_reliability, baseline.alpha, baseline.beta) - 0.5).abs()
+            < 1e-9
     );
-    assert!((Posterior::default().probability_reliable(&POLICY) - 0.5).abs() < 1e-9);
-    // Straight held verdicts a cold cell needs to relax, under a prior.
+    assert!((VerdictCounts::default().probability_reliable(&POLICY) - 0.5).abs() < 1e-9);
+    // Straight held verdicts a cold cell needs to relax, under a baseline weight.
     let to_relax = |alpha: f64, beta: f64| {
         (0u32..)
             .find(|k| {
@@ -93,26 +94,26 @@ fn the_prior_is_neutral_and_its_strength_matches_the_uniform_priors_evidence() {
     let uniform = to_relax(1.0, 1.0);
     assert_eq!(uniform, 21);
     let weight_for = |weight: f64| {
-        let prior = Prior::of(&Policy {
-            prior_strength: weight,
+        let baseline = BaselineWeight::of(&Policy {
+            baseline_verdict_weight: weight,
             ..POLICY
         });
-        to_relax(prior.alpha, prior.beta)
+        to_relax(baseline.alpha, baseline.beta)
     };
     let derived = (1..)
         .find(|weight| weight_for(f64::from(*weight)) >= uniform)
         .unwrap();
     assert_eq!(
         f64::from(derived),
-        POLICY.prior_strength,
-        "prior_strength is derived, not chosen"
+        POLICY.baseline_verdict_weight,
+        "baseline_verdict_weight is derived, not chosen"
     );
     let to_tighten = (0u32..)
         .find(|f| {
             regularized_beta(
                 POLICY.accept_reliability,
-                prior.alpha,
-                prior.beta + f64::from(*f),
+                baseline.alpha,
+                baseline.beta + f64::from(*f),
             ) >= POLICY.bar_move_probability
         })
         .unwrap();

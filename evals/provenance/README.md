@@ -49,11 +49,11 @@ The pairs are built to be separable: the sweep finds a range of thresholds at F1
 
 The tests run with `cargo test -p lattice-core --lib provenance`.
 
-After changing the pairs, the corpus or the shingling:
+After changing the pairs, the corpus or phrase-window sizing:
 
 1. `python3 -I evals/provenance/build_independence_pairs.py`
 2. `cargo test -p lattice-core --lib provenance::fixture_tests::record_independence_thresholds -- --ignored` rewrites `results/independence-thresholds.json`.
-3. Set `POLICY.resemblance_copy` and `POLICY.containment_copy` (`domain/provenance/policy.rs`) to the recorded thresholds. Until they match, `the_copy_thresholds_are_the_sweeps_f1_optimum` fails.
+3. Set `POLICY.copy_overlap_threshold` and `POLICY.contained_copy_threshold` (`domain/provenance/policy.rs`) to the recorded thresholds. Until they match, `the_copy_thresholds_are_the_sweeps_f1_optimum` fails.
 
 After changing a source row, run `python3 -I evals/provenance/build_sources.py`.
 

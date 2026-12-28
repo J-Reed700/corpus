@@ -19,8 +19,8 @@ use super::clock::TurnClock;
 use super::document_evidence::DocumentEvidence;
 use super::document_progress::DocumentProgress;
 use super::images::{self, FIND_IMAGE};
+use super::repeat_guard::RoundCallObservation;
 use super::research_notes::Labels;
-use super::stagnation::RoundCallObservation;
 use super::tool_sources::{collect_tool_sources, passage_sources, render_with_citations};
 use super::{
     chars_in_flight, elapsed_ms, scoped_document_tools, tool_result_allowance, RequestedCall,
@@ -241,7 +241,7 @@ impl<'a> ToolCalls<'a> {
 
     /// Run one round's calls and append their results to `input`, in the
     /// order the model asked for them, returning observed outcomes for the
-    /// orthogonal [`StagnationGuard`](super::stagnation::StagnationGuard).
+    /// [`ToolRepeatGuard`](super::repeat_guard::ToolRepeatGuard).
     pub(super) async fn run_round(
         &mut self,
         calls: &[RequestedCall],

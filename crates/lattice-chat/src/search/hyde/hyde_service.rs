@@ -252,8 +252,8 @@ fn contextual_followup_score(query: &str, conversation_context: &str) -> f32 {
         return 0.0;
     }
 
-    let query_salient = salient_terms(&query_tokens, 10);
-    if query_salient.is_empty() {
+    let query_key_terms = key_terms(&query_tokens, 10);
+    if query_key_terms.is_empty() {
         return 0.0;
     }
     let query_token_set: HashSet<String> = query_tokens
@@ -263,11 +263,11 @@ fn contextual_followup_score(query: &str, conversation_context: &str) -> f32 {
         .collect();
 
     let context_tail = take_last_chars(conversation_context, 12000);
-    let context_tail_terms: HashSet<String> = salient_terms(&alphanumeric_terms(&context_tail), 64)
+    let context_tail_terms: HashSet<String> = key_terms(&alphanumeric_terms(&context_tail), 64)
         .into_iter()
         .collect();
     let context_full_terms: HashSet<String> =
-        salient_terms(&alphanumeric_terms(conversation_context), 128)
+        key_terms(&alphanumeric_terms(conversation_context), 128)
             .into_iter()
             .collect();
     let context_tail_tokens: HashSet<String> = alphanumeric_terms(&context_tail)
@@ -275,16 +275,16 @@ fn contextual_followup_score(query: &str, conversation_context: &str) -> f32 {
         .filter(|token| token.len() >= 3)
         .collect();
 
-    let overlap_tail = query_salient
+    let overlap_tail = query_key_terms
         .iter()
         .filter(|term| context_tail_terms.contains(*term))
         .count() as f32
-        / query_salient.len() as f32;
-    let overlap_full = query_salient
+        / query_key_terms.len() as f32;
+    let overlap_full = query_key_terms
         .iter()
         .filter(|term| context_full_terms.contains(*term))
         .count() as f32
-        / query_salient.len() as f32;
+        / query_key_terms.len() as f32;
     let token_overlap_tail = if query_token_set.is_empty() {
         0.0
     } else {
@@ -294,15 +294,15 @@ fn contextual_followup_score(query: &str, conversation_context: &str) -> f32 {
             .count() as f32
             / query_token_set.len() as f32
     };
-    let brevity_bonus = match query_tokens.len() {
+    let short_query_bonus = match query_tokens.len() {
         0..=8 => 0.16,
         9..=14 => 0.10,
         15..=22 => 0.04,
         _ => 0.0,
     };
-    let salience_compactness =
-        1.0 - ((query_salient.len() as f32) / (query_tokens.len() as f32)).min(1.0);
-    let discourse_bonus = if query_tokens.iter().any(|token| {
+    let filler_word_ratio =
+        1.0 - ((query_key_terms.len() as f32) / (query_tokens.len() as f32)).min(1.0);
+    let followup_cue_bonus = if query_tokens.iter().any(|token| {
         matches!(
             token.as_str(),
             "though" | "also" | "instead" | "otherwise" | "then"
@@ -316,12 +316,12 @@ fn contextual_followup_score(query: &str, conversation_context: &str) -> f32 {
     (overlap_tail * 0.45)
         + (overlap_full * 0.20)
         + (token_overlap_tail * 0.25)
-        + (brevity_bonus * 0.07)
-        + (salience_compactness * 0.03)
-        + discourse_bonus
+        + (short_query_bonus * 0.07)
+        + (filler_word_ratio * 0.03)
+        + followup_cue_bonus
 }
 
-fn salient_terms(tokens: &[String], max_terms: usize) -> Vec<String> {
+fn key_terms(tokens: &[String], max_terms: usize) -> Vec<String> {
     select_informative_terms(tokens.to_vec(), max_terms)
 }
 

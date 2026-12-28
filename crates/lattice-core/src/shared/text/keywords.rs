@@ -1,17 +1,17 @@
-//! Query-term salience utilities.
+//! Query-keyword selection and ranking utilities.
 //!
-//! Selecting informative query terms is done in two passes: a closed-class
-//! stoplist removes function words and contentless modifiers outright, then a
-//! statistical salience score ranks whatever survives.
+//! Selecting informative query terms is done in two passes: a stopword list
+//! removes common filler words outright, then a character-variety + length
+//! score ranks whatever survives.
 //!
-//! The stoplist is not optional. An earlier version of this module scored terms
-//! *purely* by character entropy and length, on the theory that this avoided
-//! maintaining a language-specific word list. It does — but length is
-//! anti-correlated with informativeness in English questions: in "What is
+//! The stopword list is not optional. An earlier version of this module scored
+//! terms *purely* by character variety and length, on the theory that this
+//! avoided maintaining a language-specific word list. It does — but length is
+//! anti-correlated with usefulness in English questions: in "What is
 //! specifically going on with NASA right now?", `specifically` scores 4.64 and
 //! `nasa` scores 1.82, so the relative-score cutoff dropped the actual subject
-//! of the query and kept the adverb. Closed-class words are a closed set; they
-//! are cheaper and far more accurate to enumerate than to infer.
+//! of the query and kept the adverb. Common function words are a small closed
+//! set; they are cheaper and far more accurate to list than to guess.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -343,10 +343,7 @@ pub fn informative_terms(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Select a high-signal subset of terms using statistical salience.
-///
-/// The scoring blends character entropy and token length. This avoids static
-/// language-specific stopword lists while still reducing low-information terms.
+/// Select a high-signal subset of terms ranked by character variety and length.
 pub fn select_informative_terms(terms: Vec<String>, max_terms: usize) -> Vec<String> {
     if max_terms == 0 {
         return Vec::new();
@@ -368,7 +365,7 @@ pub fn select_informative_terms(terms: Vec<String>, max_terms: usize) -> Vec<Str
     let mut ranked: Vec<(String, f32)> = deduped
         .into_iter()
         .map(|term| {
-            let score = term_salience(&term);
+            let score = keyword_score(&term);
             (term, score)
         })
         .collect();
@@ -418,7 +415,9 @@ fn normalize_term(term: &str) -> Option<String> {
     Some(trimmed)
 }
 
-pub(super) fn term_entropy(term: &str) -> f32 {
+/// Character variety of a word (Shannon bits per character): `0.0` for empty
+/// or single-character repeats like `"aaaa"`, higher for varied words.
+pub(super) fn char_diversity(term: &str) -> f32 {
     let len = term.chars().count();
     if len == 0 {
         return 0.0;
@@ -440,10 +439,11 @@ pub(super) fn term_entropy(term: &str) -> f32 {
     })
 }
 
-pub(super) fn term_salience(term: &str) -> f32 {
-    let entropy = term_entropy(term);
+/// Rank how specific a keyword is by combining its character variety and length.
+pub(super) fn keyword_score(term: &str) -> f32 {
+    let diversity = char_diversity(term);
     let length_factor = ((term.chars().count() as f32) + 1.0).ln();
-    entropy * (0.65 + 0.35 * length_factor)
+    diversity * (0.65 + 0.35 * length_factor)
 }
 
 #[cfg(test)]

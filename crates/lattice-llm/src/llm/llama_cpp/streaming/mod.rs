@@ -7,7 +7,7 @@ pub(crate) use server_failure::{ServerFailure, ServerTimings};
 pub(crate) use think_filter::strip_unmatched_think_close;
 
 use super::repetition::{
-    has_repetition_loop_streaming, LOOP_CHECK_STRIDE_BYTES, SHINGLE_CHECK_STRIDE_BYTES,
+    has_repetition_loop_streaming, LOOP_CHECK_STRIDE_BYTES, PHRASE_CHECK_STRIDE_BYTES,
 };
 use super::REASONING_KEYS;
 use crate::llm::fitting::{ResponseBudget, StreamBudget};
@@ -410,10 +410,10 @@ fn check_loop(text: &str, checked_at: &mut usize, channel: &str) -> bool {
     if text.len() < checked_at.saturating_add(LOOP_CHECK_STRIDE_BYTES) {
         return false;
     }
-    let check_shingles =
-        (text.len() / SHINGLE_CHECK_STRIDE_BYTES) != (*checked_at / SHINGLE_CHECK_STRIDE_BYTES);
+    let check_phrases =
+        (text.len() / PHRASE_CHECK_STRIDE_BYTES) != (*checked_at / PHRASE_CHECK_STRIDE_BYTES);
     *checked_at = text.len();
-    if !has_repetition_loop_streaming(text, check_shingles) {
+    if !has_repetition_loop_streaming(text, check_phrases) {
         return false;
     }
     tracing::warn!(

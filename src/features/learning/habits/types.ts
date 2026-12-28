@@ -38,7 +38,7 @@ export interface RetentionFramework {
 export interface ChecklistItem {
   id: string;
   label: string;
-  category: 'cognition' | 'health' | 'metacognition';
+  category: 'focus' | 'health' | 'reflection';
   summary: string;
   citations: readonly Citation[];
 }
@@ -76,28 +76,28 @@ export const CHECKLIST_ITEMS: readonly ChecklistItem[] = [
   {
     id: 'pre-study-recall',
     label: 'Before reading, tried to recall what I already know, or guessed the answers',
-    category: 'metacognition',
+    category: 'reflection',
     summary: 'Attempting questions before studying improves learning of that material, even when the guesses are wrong.',
     citations: [SOURCES.richland2009, SOURCES.pan2023],
   },
   {
     id: 'own-words-synthesis',
     label: 'Explained the key ideas in my own words without looking',
-    category: 'cognition',
+    category: 'focus',
     summary: 'Recalling and explaining helps more than rereading or copying.',
     citations: [SOURCES.fiorella2016, SOURCES.roediger2006],
   },
   {
     id: 'social-teaching',
     label: 'Explained a concept to someone else',
-    category: 'metacognition',
+    category: 'reflection',
     summary: 'Explaining to others helps most when you have to recall the ideas rather than read out notes.',
     citations: [SOURCES.fiorella2013],
   },
   {
     id: 'focused-block',
     label: 'Studied in a focused block, without switching to messages or other tasks',
-    category: 'cognition',
+    category: 'focus',
     summary: 'Fixed work-and-break intervals such as Pomodoro mainly help with fatigue and mood; no particular interval length is shown to improve learning. Pick one that keeps you focused.',
     citations: [SOURCES.biwer2023],
   },

@@ -8,8 +8,8 @@
 //!
 //! [`fuse_scored`] builds on it for hybrid library and passage-index search
 //! ([`FusionStrategy`]): callers pass each branch's scores alongside its
-//! theoretical score floor so per-query score dispersion (NQC) can modulate
-//! branch weights, or combine TMM-normalized scores directly (`TM2C2`).
+//! minimum score floor so per-query score spread can adjust branch weights,
+//! or blend floor-to-max normalized scores directly.
 //!
 //! The lesson reference collection's merge is deliberately not fusion: its
 //! library and keyword lists come from disjoint sources, so there is no

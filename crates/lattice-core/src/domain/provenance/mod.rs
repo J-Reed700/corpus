@@ -67,8 +67,8 @@ mod temporal;
 
 pub use authority::{AuthorityAssessment, InheritedTrust, SubjectRelation, Trust, TrustLevel};
 pub use calibration::{
-    bar_changes, effective_bars, BarBasis, BarChange, Calibration, CalibrationCell, EffectiveBar,
-    EffectiveBars, LabelSource, LevelBar, Outcome, OutcomeRecord, Posterior, Prior,
+    bar_changes, effective_bars, BarBasis, BarChange, BaselineWeight, Calibration, CalibrationCell,
+    EffectiveBar, EffectiveBars, LabelSource, LevelBar, Outcome, OutcomeRecord, VerdictCounts,
 };
 pub use chain::{citation_candidates, follow_further, CitationCandidate, LinkStanding};
 pub use claim_profile::{
@@ -77,9 +77,9 @@ pub use claim_profile::{
 pub use content_evidence::{Chosen, CitationProfile, ContentEvidence, WorkEvidence, WorkShape};
 pub use contradiction::{resolve, resolve_all, Contrary, Resolution};
 pub use independence::{
-    clusters, containment, page_relations, passage_merges, resemblance, shingles, Cluster,
-    ClusterId, RelationEvidence, RelationKind, RelationTarget, ShingleSet, Sketch, SourceRelation,
-    SKETCH_VALUES,
+    clusters, contained_ratio, overlap_ratio, page_relations, passage_merges, text_phrases,
+    Cluster, ClusterId, PhraseSet, RelationEvidence, RelationKind, RelationTarget, Sketch,
+    SourceRelation, SKETCH_VALUES,
 };
 pub use judgement::{canonical_json, Judged, JudgementKey};
 pub use level::{trust_level, work_level, LevelInputs};

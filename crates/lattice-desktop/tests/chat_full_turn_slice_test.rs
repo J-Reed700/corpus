@@ -770,7 +770,7 @@ async fn tool_call_execution_and_stagnation_guard_terminate_cleanly() -> TestRes
     assert_eq!(gen_metrics_a.tool_success_count, 1);
     assert_eq!(gen_metrics_a.tool_failure_count, 0);
 
-    // --- Part B: Repeated identical tool calls trigger PR #723 StagnationGuard ---
+    // --- Part B: Repeated identical tool calls trigger ToolRepeatGuard ---
     harness.chat_state.clear_requests();
     let repeated_args = json!({
         "query": "thruster cluster Delta-4 delta-v",

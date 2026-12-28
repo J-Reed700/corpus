@@ -43,7 +43,7 @@ RESPONSE_FIELD = {"single_choice": "selected_indices", "true_false": "selected_i
 LEAK_NGRAM = 4                  # a key of four or more words leaks on any shared run of four
 LEAK_MIN_CHARS = 3              # a key shorter than this ("B", "7") is not checked, as in the engine
 LENGTH_BIAS_SHARE = 0.6         # the key may not be the unique longest option by more than 60 % of the median
-NEAR_DUPLICATE_JACCARD = 0.8    # normalised stem token sets this similar are one item asked twice
+NEAR_DUPLICATE_OVERLAP = 0.8    # normalised stem word sets overlapping this much are one item asked twice
 ABSOLUTES = ("always", "never")  # true/false absolutes the lesson must itself state
 # The answer-position check: a bank whose keys sit at one position more often than a fair shuffle would put
 # them there, at this significance (exact, Bonferroni over positions). At 0.01 a fair shuffle false-flags at
@@ -429,7 +429,7 @@ def stem_tokens(item):
     return set(words(BLANK.sub(" ", item.get("prompt") or "")))
 
 
-def jaccard(a, b):
+def token_overlap_ratio(a, b):
     return len(a & b) / len(a | b) if a | b else 1.0
 
 
@@ -505,7 +505,7 @@ def bank_checks(items, lesson_text=None, sources=None, metrics=None):
     ids = [item.get("id") for item in items]
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
-            if [a, b] not in duplicates and jaccard(tokens[a], tokens[b]) >= NEAR_DUPLICATE_JACCARD:
+            if [a, b] not in duplicates and token_overlap_ratio(tokens[a], tokens[b]) >= NEAR_DUPLICATE_OVERLAP:
                 near.append([a, b])
     choice = [item for item in items if item.get("format") in ("single_choice", "multi_select")
               and not per_item[item.get("id")]["checks"]["format_invalid"]]

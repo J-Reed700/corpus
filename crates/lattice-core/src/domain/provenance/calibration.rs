@@ -71,7 +71,7 @@ pub struct OutcomeRecord {
 /// gate decided: a sufficient decision that was right and an insufficient
 /// one that was wrong both mean the claim held.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Posterior {
+pub struct VerdictCounts {
     pub held: u32,
     pub failed: u32,
 }
@@ -81,7 +81,8 @@ pub struct Posterior {
 pub struct CalibrationCell {
     pub level: TrustLevel,
     pub kind: ClaimKind,
-    pub posterior: Posterior,
+    #[serde(rename = "posterior", alias = "verdicts")]
+    pub verdicts: VerdictCounts,
     pub observations: Vec<(i64, bool)>,
 }
 
@@ -196,7 +197,7 @@ impl Calibration {
                     cells.push(CalibrationCell {
                         level: outcome.level,
                         kind: outcome.kind,
-                        posterior: Posterior::default(),
+                        verdicts: VerdictCounts::default(),
                         observations: Vec::new(),
                     });
                     cells.last_mut()
@@ -204,9 +205,9 @@ impl Calibration {
             };
             if let Some(cell) = cell {
                 if held {
-                    cell.posterior.held += 1;
+                    cell.verdicts.held += 1;
                 } else {
-                    cell.posterior.failed += 1;
+                    cell.verdicts.failed += 1;
                 }
                 cell.observations.push((outcome.at, held));
             }
@@ -222,24 +223,26 @@ impl Calibration {
     }
 }
 
-/// Halvings that exhaust an `f64` mantissa: the prior's bisection is then
+/// Halvings that exhaust an `f64` mantissa: the baseline bisection is then
 /// exact to the last bit.
 const BISECTION_STEPS: usize = 64;
 
-/// A Beta prior's parameters.
+/// Starting smoothing weights (`alpha` virtual passes, `beta` virtual fails)
+/// added to a cell's real verdicts so a few early outcomes cannot swing a
+/// trust threshold wildly.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Prior {
+pub struct BaselineWeight {
     pub alpha: f64,
     pub beta: f64,
 }
 
-impl Prior {
-    /// The prior every cell starts from: `policy.prior_strength`
-    /// pseudo-verdicts with the median at `policy.accept_reliability`, so
-    /// that before any verdict a level is as likely above the target as
-    /// below it and the static bar stands.
+impl BaselineWeight {
+    /// The neutral starting weight every cell begins with:
+    /// `policy.baseline_verdict_weight` equivalent verdicts centered at
+    /// `policy.accept_reliability`, so before any verdict a level is equally
+    /// likely to be above or below target and the default table stands.
     pub fn of(policy: &Policy) -> Self {
-        let (target, weight) = (policy.accept_reliability, policy.prior_strength);
+        let (target, weight) = (policy.accept_reliability, policy.baseline_verdict_weight);
         let (mut low, mut high) = (0.0, weight);
         for _ in 0..BISECTION_STEPS {
             let alpha = (low + high) / 2.0;
@@ -257,17 +260,17 @@ impl Prior {
     }
 }
 
-impl Posterior {
-    /// `P(θ ≥ policy.accept_reliability)`: the probability that claims at
-    /// this level hold at least as often as the target, under the cell's
-    /// Beta posterior.
+impl VerdictCounts {
+    /// Estimated probability that claims at this level hold at least as often
+    /// as `policy.accept_reliability`, combining the neutral baseline weight
+    /// with the observed `held` and `failed` counts.
     pub fn probability_reliable(&self, policy: &Policy) -> f64 {
-        self.reliable_under(Prior::of(policy), policy.accept_reliability)
+        self.reliable_under(BaselineWeight::of(policy), policy.accept_reliability)
     }
 
-    fn reliable_under(&self, prior: Prior, target: f64) -> f64 {
-        let a = prior.alpha + f64::from(self.held);
-        let b = prior.beta + f64::from(self.failed);
+    fn reliable_under(&self, baseline: BaselineWeight, target: f64) -> f64 {
+        let a = baseline.alpha + f64::from(self.held);
+        let b = baseline.beta + f64::from(self.failed);
         1.0 - regularized_beta(target, a, b)
     }
 }
@@ -283,7 +286,7 @@ pub fn effective_bars(
     calibration: &Calibration,
     policy: &Policy,
 ) -> EffectiveBars {
-    let prior = Prior::of(policy);
+    let baseline = BaselineWeight::of(policy);
     let bars = static_
         .entries
         .iter()
@@ -294,7 +297,7 @@ pub fn effective_bars(
                 let statically = level >= *static_lowest;
                 let cell = calibration.cell(level, *kind);
                 let basis = cell
-                    .and_then(|cell| moved(cell, statically, prior, policy))
+                    .and_then(|cell| moved(cell, statically, baseline, policy))
                     .unwrap_or(BarBasis::Static);
                 let accepted_alone = match basis {
                     BarBasis::Static => statically,
@@ -376,10 +379,10 @@ impl EffectiveBars {
 fn moved(
     cell: &CalibrationCell,
     statically: bool,
-    prior: Prior,
+    baseline: BaselineWeight,
     policy: &Policy,
 ) -> Option<BarBasis> {
-    let mut running = Posterior::default();
+    let mut running = VerdictCounts::default();
     let mut since = None;
     for (at, held) in &cell.observations {
         if *held {
@@ -387,7 +390,7 @@ fn moved(
         } else {
             running.failed += 1;
         }
-        let reliable = running.reliable_under(prior, policy.accept_reliability);
+        let reliable = running.reliable_under(baseline, policy.accept_reliability);
         let moves = if statically {
             1.0 - reliable >= policy.bar_move_probability
         } else {
@@ -401,9 +404,9 @@ fn moved(
     }
     let since = since?;
     let reliable = cell
-        .posterior
-        .reliable_under(prior, policy.accept_reliability);
-    let (held, failed) = (cell.posterior.held, cell.posterior.failed);
+        .verdicts
+        .reliable_under(baseline, policy.accept_reliability);
+    let (held, failed) = (cell.verdicts.held, cell.verdicts.failed);
     Some(if statically {
         BarBasis::Tightened {
             probability: 1.0 - reliable,

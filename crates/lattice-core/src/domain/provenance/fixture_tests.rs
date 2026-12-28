@@ -273,41 +273,44 @@ type Scores = Vec<(f64, bool)>;
 
 fn pair_scores() -> (Scores, Scores, usize) {
     let pairs = lines("independence-pairs-v1.jsonl");
-    let mut resemblances = Vec::new();
+    let mut overlaps = Vec::new();
     let mut containments = Vec::new();
     for pair in &pairs {
-        let a = shingles(pair["a"].as_str().unwrap(), &POLICY);
-        let b = shingles(pair["b"].as_str().unwrap(), &POLICY);
+        let a = text_phrases(pair["a"].as_str().unwrap(), &POLICY);
+        let b = text_phrases(pair["b"].as_str().unwrap(), &POLICY);
         let label = pair["label"].as_str().unwrap();
-        resemblances.push((resemblance(&a, &b), label == "copy"));
+        overlaps.push((overlap_ratio(&a, &b), label == "copy"));
         containments.push((
-            containment(&a, &b).max(containment(&b, &a)),
+            contained_ratio(&a, &b).max(contained_ratio(&b, &a)),
             label != "independent",
         ));
     }
-    (resemblances, containments, pairs.len())
+    (overlaps, containments, pairs.len())
 }
 
 #[test]
 fn the_copy_thresholds_are_the_sweeps_f1_optimum() {
-    let (resemblances, containments, pairs) = pair_scores();
+    let (overlaps, containments, pairs) = pair_scores();
     assert!(pairs >= 200, "about 200 labelled pairs");
-    let (r, r_f1, r_low, r_high) = sweep(&resemblances);
+    let (r, r_f1, r_low, r_high) = sweep(&overlaps);
     let (c, c_f1, c_low, c_high) = sweep(&containments);
     let hundredths = |value: f64| (value * 100.0).round() as u32;
     assert_eq!(
-        (hundredths(POLICY.resemblance_copy), hundredths(POLICY.containment_copy)),
+        (
+            hundredths(POLICY.copy_overlap_threshold),
+            hundredths(POLICY.contained_copy_threshold)
+        ),
         (r, c),
-        "resemblance F1 {r_f1:.3} on [{r_low}, {r_high}]; containment F1 {c_f1:.3} on [{c_low}, {c_high}]"
+        "overlap F1 {r_f1:.3} on [{r_low}, {r_high}]; containment F1 {c_f1:.3} on [{c_low}, {c_high}]"
     );
 }
 
 /// Writes `results/independence-thresholds.json`: run it after changing the
-/// pairs or the shingling, then commit the file (README, "How to run").
+/// pairs or phrase-window sizing, then commit the file (README, "How to run").
 #[test]
 #[ignore = "writes evals/provenance/results/independence-thresholds.json"]
 fn record_independence_thresholds() {
-    let (resemblances, containments, pairs) = pair_scores();
+    let (overlaps, containments, pairs) = pair_scores();
     let describe = |scores: &[(f64, bool)]| {
         let (t, f1, low, high) = sweep(scores);
         serde_json::json!({
@@ -323,14 +326,14 @@ fn record_independence_thresholds() {
         "policy": POLICY.version,
         "pairs_file": "independence-pairs-v1.jsonl",
         "pairs": pairs,
-        "shingling": {
-            "words": POLICY.shingle_words,
-            "chars": POLICY.shingle_chars,
+        "phrase_windows": {
+            "words": POLICY.phrase_words,
+            "chars": POLICY.phrase_chars,
             "word_break_ratio": POLICY.word_break_ratio,
         },
         "rule": "centre of the widest run of 0.01-grid thresholds with the highest F1; score >= threshold predicts positive",
-        "resemblance_copy": describe(&resemblances),
-        "containment_copy": describe(&containments),
+        "copy_overlap_threshold": describe(&overlaps),
+        "contained_copy_threshold": describe(&containments),
     });
     std::fs::write(
         eval_dir().join("results/independence-thresholds.json"),

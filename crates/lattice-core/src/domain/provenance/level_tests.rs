@@ -286,7 +286,7 @@ fn a_verified_mirror_inherits_upward_only() {
         .unwrap()
         .text
         .starts_with("Mirror of europa.eu"));
-    mirror.inherited[0].containment = POLICY.containment_copy - 0.01;
+    mirror.inherited[0].containment = POLICY.contained_copy_threshold - 0.01;
     assert_eq!(
         mirror.level().level,
         TrustLevel::Unknown,

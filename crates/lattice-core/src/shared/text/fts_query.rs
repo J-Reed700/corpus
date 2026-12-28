@@ -13,7 +13,7 @@
 //!   lexical branch for Cyrillic, Greek, Japanese and Chinese queries, and for
 //!   anything numeric: `4012`, `429`, `2026`.
 
-use super::salience::term_salience;
+use super::keywords::keyword_score;
 use super::{alphanumeric_terms, is_stopword, normalize_typographic_text};
 use rust_stemmers::{Algorithm, Stemmer};
 use std::collections::HashSet;
@@ -162,11 +162,11 @@ fn stem_term(term: &str) -> Option<String> {
 /// A term carrying a number of at least two characters: `2026`, `429`, `4012`,
 /// `v2`.
 ///
-/// These are exempt from the relative-salience cut below. Character entropy is
-/// a proxy for how informative a *word* is, and a poor one for a number:
-/// `2026` scores 1.82 where `workspace` scores 4.62, so in "before the 2026
-/// change, how long were daily workspace recovery points retained?" the cut
-/// removed the one term that tells the superseded policy from the current one.
+/// These are exempt from the relative keyword-score cut below. Character
+/// variety is a proxy for how informative a *word* is, and a poor one for a
+/// number: `2026` scores 1.82 where `workspace` scores 4.62, so in "before the
+/// 2026 change, how long were daily workspace recovery points retained?" the
+/// cut removed the one term that tells the older policy from the current one.
 /// A single stray digit is still left to the cut, where it scores zero.
 fn carries_a_number(term: &str) -> bool {
     term.chars().any(char::is_numeric) && term.chars().count() >= 2
@@ -209,11 +209,11 @@ fn compound_identifier_phrases(query: &str) -> Vec<String> {
     phrases
 }
 
-/// Rank the query's terms by salience and keep the band near the best one.
+/// Rank the query's terms by keyword score and keep the band near the best one.
 ///
-/// Closed-class English function words (`which`, `when`, `that`, `from`, …) are
+/// Common English function words (`which`, `when`, `that`, `from`, …) are
 /// filtered with [`is_stopword`] whenever content terms exist so they neither
-/// dilute BM25 scoring nor raise the relative salience cutoff above short
+/// dilute BM25 scoring nor raise the relative score cutoff above short
 /// high-signal identifiers.
 fn select_informative_terms(terms: Vec<String>, max_terms: usize, index: FtsIndex) -> Vec<String> {
     let mut deduped = Vec::new();
@@ -241,7 +241,7 @@ fn select_informative_terms(terms: Vec<String>, max_terms: usize, index: FtsInde
     let mut ranked: Vec<(String, f32)> = candidates
         .into_iter()
         .map(|term| {
-            let score = term_salience(&term);
+            let score = keyword_score(&term);
             (term, score)
         })
         .collect();
@@ -319,7 +319,7 @@ fn selected_terms(query: &str, index: FtsIndex) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::text::salience::term_entropy;
+    use crate::shared::text::keywords::char_diversity;
 
     fn terms_of(query: &str) -> Vec<String> {
         let built = strict_tokenize(query).expect("query produced no terms");
@@ -352,12 +352,12 @@ mod tests {
         assert_eq!(quote("say\"hi"), "\"say\"\"hi\"");
     }
 
-    /// Entropy over characters, not bytes: two terms with the same character
-    /// makeup must score the same whatever their encoding costs.
+    /// Character variety counts characters, not bytes: two terms with the same
+    /// character makeup must score the same whatever their encoding costs.
     #[test]
-    fn entropy_does_not_punish_multibyte_terms() {
-        assert!((term_entropy("abcd") - term_entropy("абвг")).abs() < 1e-5);
-        assert!((term_entropy("abcd") - 2.0).abs() < 1e-5);
+    fn char_diversity_does_not_punish_multibyte_terms() {
+        assert!((char_diversity("abcd") - char_diversity("абвг")).abs() < 1e-5);
+        assert!((char_diversity("abcd") - 2.0).abs() < 1e-5);
     }
 
     #[test]

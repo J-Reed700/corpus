@@ -450,7 +450,7 @@ fn inherit(inputs: &LevelInputs<'_>, own: TrustLevel, reasons: &mut Vec<Reason>)
         .inherited
         .iter()
         .filter(|candidate| {
-            candidate.containment >= inputs.policy.containment_copy
+            candidate.containment >= inputs.policy.contained_copy_threshold
                 && candidate.level != TrustLevel::Distrusted
                 && candidate.level > own
         })

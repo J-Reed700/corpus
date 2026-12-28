@@ -2,7 +2,7 @@
 //! coming back ends the research, and a repeat that reads on does not.
 
 use super::super::final_round::REPEATED_CALLS_INSTRUCTION;
-use super::super::stagnation::SAME_RESULT_LIMIT;
+use super::super::repeat_guard::SAME_RESULT_LIMIT;
 use super::*;
 
 const ANSWER: &str = "It opened in 1932 [1].";

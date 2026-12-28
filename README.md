@@ -120,7 +120,7 @@ See the [Getting Started Guide](docs/user/getting-started.md) and [User Manual](
 
 ## What Lattice does
 
-- **Search that understands meaning.** Indexing runs locally: documents are parsed with structure-aware chunking (PDF heading typography, tables, ligature normalization), embedded on-device, and stored in SQLite + `USearch` HNSW, blending exact BM25 keywords with semantic similarity via NQC-adaptive hybrid fusion.
+- **Search that understands meaning.** Indexing runs locally: documents are parsed with structure-aware chunking (PDF heading typography, tables, ligature normalization), embedded on-device, and stored in SQLite + `USearch` HNSW, blending exact BM25 keywords with semantic similarity via score-adaptive hybrid fusion.
 - **Chat with citations & tangents.** Ask questions against your library and get answers with clickable footnoted citations that open the exact source passage beside the chat. Highlight any passage or lines of code to spin off an anchored **Tangent** side-thread without derailing the main conversation.
 - **Learning Studio & Practice.** Build a course from a topic or your own materials: verified outlines, structured lessons, worked examples, exercises, quizzes, hands-on sandboxed labs (Wasmtime / QuickJS), coaching/interview practice, and cited FSRS spaced-repetition flashcards with full deck/card editing.
 - **Voice, on-device.** Pure-Rust `candle` Whisper transcribes speech and Kokoro reads answers and lessons aloud locally (28 English voices); imported audio becomes searchable timestamped transcripts.
@@ -148,15 +148,15 @@ extraction, OCR    FSRS flashcards     imara-diff;           Streamable HTTP MCP
 ```
 
 - **Local inference runtime:** Bundled `lattice-llama-server` sidecars run chat, embeddings, and cross-encoder reranking locally (Metal on Apple Silicon, Vulkan/CPU on Windows and Linux; NVIDIA/ROCm users can also point **Settings → Models & AI → Connections** at an external CUDA/ROCm `llama-server` or Ollama instance). Pre-download HTTP Range probes validate GGUF headers and KV-cache footprint (including split-GGUF shards) before downloading gigabytes. On-device Whisper STT (with a persistent thread pool) and Kokoro TTS run in pure Rust via `candle`.
-- **Hybrid local retrieval:** SQLite WAL with dedicated reader/writer pools and a fair write-turn queue (`lattice-core`) paired with document-level FTS5 BM25 (with identifier phrase matching), `USearch` HNSW vector indexes, NEON/AVX SIMD hot paths, lock-free `pread` full-precision rescoring (`lattice-index`), and NQC-adaptive hybrid rank fusion.
+- **Hybrid local retrieval:** SQLite WAL with dedicated reader/writer pools and a fair write-turn queue (`lattice-core`) paired with document-level FTS5 BM25 (with identifier phrase matching), `USearch` HNSW vector indexes, NEON/AVX SIMD hot paths, lock-free `pread` full-precision rescoring (`lattice-index`), and score-adaptive hybrid rank fusion.
 - **Pure-Rust git & sandboxed labs:** `lattice-git` reads repositories strictly read-only through `gix` + `imara-diff` (no `git` subprocess, in-memory lockdown of `.gitattributes` filter/diff drivers). Coding labs execute in isolated Wasmtime / QuickJS runtimes.
 - **Safety, testing & boundary enforcement:** Workspace-wide `unsafe_code = "deny"` (with `#[allow(unsafe_code)]` restricted to audited OS FFI, SIMD, and Wasmtime precompiled-module boundaries), plus `unwrap_used`, `expect_used`, `panic`, `unwrap_in_result`, `indexing_slicing`, and `string_slice` denied in production code, backed by a custom `syn`-based architecture checker (`scripts/rust-architecture-check`) enforcing feature isolation, zero raw process spawns outside `BoundCommand`, and transactional SQL boundaries, verified by 14,000+ Rust tests and Playwright renderer smoke suites.
 
 ### Local retrieval benchmarks
 
-The shipped first-stage hybrid pipeline runs `Qwen3-Embedding-0.6B` on-device with NQC-adaptive hybrid rank fusion (`FusionStrategy::AdaptiveReciprocalRank` by default, alongside `TM2C2` convex combination in `lattice-core`, with **no cross-encoder reranker and no LLM query rewrites**).
+The shipped first-stage hybrid pipeline runs `Qwen3-Embedding-0.6B` on-device with score-adaptive hybrid rank fusion (`FusionStrategy::AdaptiveReciprocalRank` by default, which adjusts vector vs. keyword weights from each branch's top-hit score spread, alongside weighted score blending in `lattice-core`, with **no cross-encoder reranker and no LLM query rewrites**).
 
-Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-terse`, and `section-context-v1`), scoring scripts, and local benchmark commands live in [`evals/retrieval/`](evals/retrieval/). Historical baseline JSON/JSONL runs committed in `evals/retrieval/results/` predate the NQC-adaptive fusion default; run the harness in [`evals/retrieval/`](evals/retrieval/) locally to measure the current pipeline on your hardware.
+Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-terse`, and `section-context-v1`), scoring scripts, and local benchmark commands live in [`evals/retrieval/`](evals/retrieval/). Historical baseline JSON/JSONL runs committed in `evals/retrieval/results/` predate the adaptive fusion default; run the harness in [`evals/retrieval/`](evals/retrieval/) locally to measure the current pipeline on your hardware.
 
 ## Developer setup
 

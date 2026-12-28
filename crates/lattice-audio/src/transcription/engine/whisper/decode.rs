@@ -103,8 +103,9 @@ pub(super) fn argmax(values: &[f32]) -> Result<u32, AppError> {
 }
 
 /// Cheap stand-in for gzip compression ratio: total bytes over distinct 8-byte
-/// shingles. Repetition loops — whisper's classic failure mode — collapse the
-/// shingle set and push the ratio well past the threshold.
+/// sliding windows. Repetition loops — whisper's classic failure mode —
+/// collapse the distinct-window count and push the ratio well past the
+/// threshold.
 pub(super) fn compression_ratio(text: &str) -> f64 {
     let bytes = text.as_bytes();
     if bytes.len() < 8 {

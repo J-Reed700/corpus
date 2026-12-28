@@ -18,8 +18,8 @@ pub enum LabelSource {
     Llm,
     /// Reused from a prior run via fingerprint exact match.
     InheritedExact,
-    /// Reused from a prior run via Jaccard ≥ threshold.
-    InheritedJaccard,
+    /// Reused from a prior run via member overlap ≥ threshold.
+    InheritedOverlap,
     /// LLM was not available or produced nothing usable.
     Fallback,
 }
@@ -30,7 +30,8 @@ impl LabelSource {
         match self {
             LabelSource::Llm => "llm",
             LabelSource::InheritedExact => "inherited_exact",
-            LabelSource::InheritedJaccard => "inherited_jaccard",
+            // Stored as "inherited_jaccard" for backward compatibility with existing DB rows.
+            LabelSource::InheritedOverlap => "inherited_jaccard",
             LabelSource::Fallback => "fallback",
         }
     }
@@ -41,7 +42,7 @@ impl LabelSource {
         match s {
             "llm" => LabelSource::Llm,
             "inherited_exact" => LabelSource::InheritedExact,
-            "inherited_jaccard" => LabelSource::InheritedJaccard,
+            "inherited_jaccard" | "inherited_overlap" => LabelSource::InheritedOverlap,
             _ => LabelSource::Fallback,
         }
     }

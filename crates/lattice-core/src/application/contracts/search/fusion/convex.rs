@@ -1,20 +1,18 @@
-//! Score-aware and score-distribution-adaptive hybrid retrieval fusion.
+//! Score-aware and adaptive hybrid retrieval fusion.
 //!
-//! Implements two peer-reviewed fusion primitives alongside
+//! Implements two score-aware fusion methods alongside
 //! [`super::ReciprocalRankFusion`]:
 //!
-//! 1. **Theoretical Min-Max Convex Combination (`TM2C2`)** — Bruch, Gai & Ingber
-//!    (*ACM Transactions on Information Systems*, 2023, "An Analysis of Fusion
-//!    Functions for Hybrid Retrieval"): normalizes each branch against its
-//!    theoretical score floor (`0.0` for BM25 and positive-floored cosine
-//!    similarity) and observed maximum, then interpolates by branch weight.
-//! 2. **Normalized Query Commitment (`NQC`) Weight Modulation** — Shtok, Kurland
-//!    & Carmel (*ACM TOIS*, 2012): measures each branch's top-window score
-//!    dispersion (standard deviation of TMM-normalized scores). A sharp lexical
-//!    peak (e.g. an exact identifier like `TCK-4246`) paired with a flat dense
-//!    distractor pool automatically increases the lexical branch's share; a
-//!    flat noisy lexical pool paired with a confident semantic peak preserves
-//!    the dense branch's lead.
+//! 1. **Floor-to-max weighted blend** (Bruch, Gai & Ingber, *ACM TOIS* 2023):
+//!    scales each branch's scores between its configured minimum floor (`0.0`
+//!    for BM25, or the cosine cutoff for vector search) and its highest hit
+//!    into `[0.0, 1.0]`, then takes a weighted sum.
+//! 2. **Score-spread weight adjustment** (Shtok, Kurland & Carmel, *ACM TOIS*
+//!    2012): measures the standard deviation of the top scaled scores in each
+//!    branch. A sharp keyword peak (such as an exact ID like `TCK-4246`) paired
+//!    with a flat vector list automatically gives keyword search more weight; a
+//!    flat noisy keyword list paired with a standout semantic match keeps
+//!    vector search in front.
 
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
@@ -23,35 +21,36 @@ use std::hash::Hash;
 use super::{FusionResult, ReciprocalRankFusion, WeightedRanking};
 use crate::shared::constants::DEFAULT_RRF_K;
 
-/// Number of leading entries inspected when estimating a branch's score
-/// dispersion (NQC). Keeps dispersion focused on the top candidate band rather
-/// than the long tail.
-const NQC_WINDOW: usize = 10;
+/// Number of leading entries inspected when measuring how spread out a
+/// branch's top scores are. Keeps the measure focused on the top candidates
+/// rather than the long tail.
+const SCORE_SPREAD_WINDOW: usize = 10;
 
-/// Smoothing floor added to a branch's score dispersion before modulating its
-/// prior weight. Prevents a flat branch from collapsing to zero weight.
-const NQC_SMOOTHING_FLOOR: f32 = 0.08;
+/// Small baseline added to a branch's score spread before adjusting its weight.
+/// Prevents a flat branch from dropping to zero weight.
+const SCORE_SPREAD_SMOOTHING: f32 = 0.08;
 
-/// Exponent applied to `(NQC_SMOOTHING_FLOOR + dispersion)` when modulating
-/// prior weights. Sub-linear (`0.75`) so extreme single-query outliers cannot
-/// hijack fusion.
-const NQC_EXPONENT: f32 = 0.75;
+/// Exponent applied to `(SCORE_SPREAD_SMOOTHING + spread)` when adjusting
+/// branch weights. Sub-linear (`0.75`) so one extreme query outlier cannot
+/// overwhelm the other branch.
+const SCORE_SPREAD_EXPONENT: f32 = 0.75;
 
-/// Assumed dispersion for a single-entry branch (one unique match with zero
-/// competitors has high selectivity, comparable to a sharp multi-hit peak).
-const SINGLE_HIT_DISPERSION: f32 = 0.25;
+/// Assumed score spread for a single-hit branch (one unique match with no
+/// competitors is as selective as a sharp multi-hit peak).
+const SINGLE_HIT_SPREAD: f32 = 0.25;
 
 /// Strategy used to combine multiple retrieval branches.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FusionStrategy {
     /// Weighted reciprocal-rank fusion (`weight / (k + rank + 1)`).
     ReciprocalRank { k: f32 },
-    /// Weighted reciprocal-rank fusion whose per-query branch weights are
-    /// modulated by each branch's top-window score dispersion (NQC).
+    /// Weighted reciprocal-rank fusion whose per-query branch weights adjust
+    /// based on how spread out each branch's top scores are.
     AdaptiveReciprocalRank { k: f32 },
-    /// Convex combination over Theoretical Min-Max (`TM2C2`) normalized scores.
+    /// Weighted sum of floor-to-max normalized scores.
     ConvexCombination,
-    /// `TM2C2` convex combination with NQC score-dispersion weight modulation.
+    /// Weighted sum of floor-to-max normalized scores with score-spread weight
+    /// adjustment.
     AdaptiveConvexCombination,
 }
 
@@ -107,14 +106,14 @@ impl<Id> ScoredBranch<Id> {
     }
 }
 
-/// Deduplicated branch entries paired with their original rank and TMM
-/// normalized score in `[0.0, 1.0]`.
+/// Deduplicated branch entries paired with their original rank and score
+/// scaled into `[0.0, 1.0]`.
 type NormalizedBranch<Id> = Vec<(Id, usize, f32)>;
 
-/// Compute Theoretical Min-Max (`φ_tmm`) normalized scores in `[0.0, 1.0]` for
-/// deduplicated branch entries, preserving input order (best score wins on
-/// duplicate ids).
-fn tmm_normalize<Id>(branch: &ScoredBranch<Id>) -> NormalizedBranch<Id>
+/// Scale deduplicated branch entries into `[0.0, 1.0]` relative to the
+/// branch's configured minimum score floor and its highest observed score,
+/// preserving input order (best score wins on duplicate ids).
+fn scale_scores_from_floor<Id>(branch: &ScoredBranch<Id>) -> NormalizedBranch<Id>
 where
     Id: Eq + Hash + Clone,
 {
@@ -161,16 +160,15 @@ where
     entries
 }
 
-/// Top-window score dispersion (NQC-inspired standard deviation over TMM
-/// normalized scores in `[0, 1]`).
-fn top_window_dispersion<Id>(normalized: &[(Id, usize, f32)]) -> f32 {
+/// Standard deviation of the top scaled scores in `[0.0, 1.0]`.
+fn top_score_spread<Id>(normalized: &[(Id, usize, f32)]) -> f32 {
     if normalized.is_empty() {
         return 0.0;
     }
     if normalized.len() == 1 {
-        return SINGLE_HIT_DISPERSION;
+        return SINGLE_HIT_SPREAD;
     }
-    let window = normalized.len().min(NQC_WINDOW);
+    let window = normalized.len().min(SCORE_SPREAD_WINDOW);
     let mean = normalized
         .iter()
         .take(window)
@@ -189,8 +187,8 @@ fn top_window_dispersion<Id>(normalized: &[(Id, usize, f32)]) -> f32 {
     variance.sqrt()
 }
 
-/// Normalize branch scores via TMM and compute either static or NQC-modulated
-/// weights preserving the sum of prior weights.
+/// Scale branch scores from each branch's floor and compute either fixed or
+/// score-spread-adjusted weights while preserving the sum of base weights.
 fn prepare_weighted_branches<Id>(
     branches: &[ScoredBranch<Id>],
     adaptive: bool,
@@ -198,39 +196,43 @@ fn prepare_weighted_branches<Id>(
 where
     Id: Eq + Hash + Clone,
 {
-    let priors: Vec<f32> = branches.iter().map(|b| b.weight.max(0.0)).collect();
-    let normalized: Vec<NormalizedBranch<Id>> = branches.iter().map(tmm_normalize).collect();
+    let base_weights: Vec<f32> = branches.iter().map(|b| b.weight.max(0.0)).collect();
+    let normalized: Vec<NormalizedBranch<Id>> =
+        branches.iter().map(scale_scores_from_floor).collect();
     let weights = if adaptive {
-        adaptive_weights(&priors, &normalized)
+        adaptive_weights(&base_weights, &normalized)
     } else {
-        priors
+        base_weights
     };
     (normalized, weights)
 }
 
-/// Modulate prior branch weights by each branch's score-distribution
-/// dispersion, preserving the sum of prior weights.
-fn adaptive_weights<Id>(priors: &[f32], normalized_branches: &[NormalizedBranch<Id>]) -> Vec<f32> {
-    let prior_sum: f32 = priors.iter().map(|w| w.max(0.0)).sum();
-    let modulated: Vec<f32> = priors
+/// Adjust base branch weights using each branch's top-hit score spread while
+/// preserving the sum of the base weights.
+fn adaptive_weights<Id>(
+    base_weights: &[f32],
+    normalized_branches: &[NormalizedBranch<Id>],
+) -> Vec<f32> {
+    let base_sum: f32 = base_weights.iter().map(|w| w.max(0.0)).sum();
+    let adjusted: Vec<f32> = base_weights
         .iter()
         .zip(normalized_branches.iter())
-        .map(|(prior, entries)| {
-            let w = prior.max(0.0);
+        .map(|(base, entries)| {
+            let w = base.max(0.0);
             if w <= f32::EPSILON || entries.is_empty() {
                 0.0
             } else {
-                let dispersion = top_window_dispersion(entries);
-                w * (NQC_SMOOTHING_FLOOR + dispersion).powf(NQC_EXPONENT)
+                let spread = top_score_spread(entries);
+                w * (SCORE_SPREAD_SMOOTHING + spread).powf(SCORE_SPREAD_EXPONENT)
             }
         })
         .collect();
-    let mod_sum: f32 = modulated.iter().sum();
-    if mod_sum <= f32::EPSILON || prior_sum <= f32::EPSILON {
-        return priors.to_vec();
+    let adjusted_sum: f32 = adjusted.iter().sum();
+    if adjusted_sum <= f32::EPSILON || base_sum <= f32::EPSILON {
+        return base_weights.to_vec();
     }
-    let scale = prior_sum / mod_sum;
-    modulated.into_iter().map(|w| w * scale).collect()
+    let scale = base_sum / adjusted_sum;
+    adjusted.into_iter().map(|w| w * scale).collect()
 }
 
 fn unit_weights(weights: Vec<f32>) -> Vec<f32> {
@@ -242,9 +244,12 @@ fn unit_weights(weights: Vec<f32>) -> Vec<f32> {
     }
 }
 
-/// Fuse scored branches using Theoretical Min-Max Convex Combination (`TM2C2`),
-/// optionally modulating branch weights by score dispersion (NQC).
-fn fuse_convex<Id>(branches: Vec<ScoredBranch<Id>>, adaptive: bool) -> Vec<FusionResult<Id>>
+/// Fuse scored branches as a weighted sum of floor-to-max scaled scores,
+/// optionally adjusting branch weights by top-hit score spread.
+fn fuse_weighted_scores<Id>(
+    branches: Vec<ScoredBranch<Id>>,
+    adaptive: bool,
+) -> Vec<FusionResult<Id>>
 where
     Id: Eq + Hash + Clone + Ord,
 {
@@ -324,8 +329,8 @@ where
                 .collect();
             ReciprocalRankFusion::new(k).fuse_ranked(rankings)
         }
-        FusionStrategy::ConvexCombination => fuse_convex(branches, false),
-        FusionStrategy::AdaptiveConvexCombination => fuse_convex(branches, true),
+        FusionStrategy::ConvexCombination => fuse_weighted_scores(branches, false),
+        FusionStrategy::AdaptiveConvexCombination => fuse_weighted_scores(branches, true),
     }
 }
 

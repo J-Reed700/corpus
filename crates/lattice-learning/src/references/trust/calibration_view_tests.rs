@@ -17,7 +17,7 @@ fn the_accept_reliability_explanation_says_statement() {
 }
 
 #[test]
-fn the_prior_strength_explanation_says_statements() {
-    assert!(derivation("prior_strength")
+fn the_baseline_verdict_weight_explanation_says_statements() {
+    assert!(derivation("baseline_verdict_weight")
         .ends_with("takes 21 straight held statements, tightening it two straight failures."));
 }

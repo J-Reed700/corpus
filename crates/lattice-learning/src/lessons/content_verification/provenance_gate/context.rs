@@ -15,11 +15,11 @@ use lattice_core::application::services::source_trust::{
     PREVIOUS_OWNERSHIP_POLICY,
 };
 use lattice_core::domain::provenance::{
-    containment, effective_date, known_classes, markdown_links, shingles, trust_level, AddedBy,
-    AuthorityAssessment, Chosen, ClaimProfile, ClaimSubject, ContentEvidence, EffectiveBars,
-    InheritedTrust, Judged, LevelInputs, Origin, Overrides, ProvenanceRecord, Reason, ReasonCode,
-    RelationEvidence, RelationKind, RelationTarget, SourceDates, SourceRelation,
-    StandingAssessment, TrustLevel, POLICY,
+    contained_ratio, effective_date, known_classes, markdown_links, text_phrases, trust_level,
+    AddedBy, AuthorityAssessment, Chosen, ClaimProfile, ClaimSubject, ContentEvidence,
+    EffectiveBars, InheritedTrust, Judged, LevelInputs, Origin, Overrides, ProvenanceRecord,
+    Reason, ReasonCode, RelationEvidence, RelationKind, RelationTarget, SourceDates,
+    SourceRelation, StandingAssessment, TrustLevel, POLICY,
 };
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::Database;
@@ -419,9 +419,9 @@ impl Judgements {
         for (original, kind, measured) in copies {
             let source = self.version(llm, &original).await?;
             let contained = measured.unwrap_or_else(|| {
-                containment(
-                    &shingles(&source.saved.text, &POLICY),
-                    &shingles(&record.saved.text, &POLICY),
+                contained_ratio(
+                    &text_phrases(&source.saved.text, &POLICY),
+                    &text_phrases(&record.saved.text, &POLICY),
                 )
             });
             let level = self.facts_of(llm, &original, &source, subject, &[]).await?;

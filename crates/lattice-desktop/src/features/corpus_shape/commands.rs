@@ -13,7 +13,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::features::corpus_shape::entity::{Cluster, ClusterRun, LabelSource};
+use crate::features::corpus_shape::entity::{Cluster, ClusterRun};
 use crate::features::corpus_shape::labeling::RepresentativeDoc;
 use crate::features::corpus_shape::repository::{ClusterRepositoryPort, SqliteClusterRepository};
 use crate::features::corpus_shape::use_cases::{
@@ -187,12 +187,7 @@ fn cluster_to_dto(cluster: &Cluster, sample_titles: Vec<String>) -> ClusterDto {
         description: cluster.description.clone(),
         member_count: cluster.member_doc_ids.len() as i64,
         sample_titles,
-        label_source: match cluster.label_source {
-            LabelSource::Llm => "llm".to_string(),
-            LabelSource::InheritedExact => "inherited_exact".to_string(),
-            LabelSource::InheritedJaccard => "inherited_jaccard".to_string(),
-            LabelSource::Fallback => "fallback".to_string(),
-        },
+        label_source: cluster.label_source.as_str().to_string(),
         inherited_from_cluster_id: cluster.inherited_from_cluster_id.clone(),
         member_document_ids: cluster.member_doc_ids.clone(),
     }
