@@ -17,7 +17,8 @@ use lattice_core::application::ports::{HubSpokeTriggerPort, MemoryRevisionForwar
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::runtime::jobs::{JobRuntime, NewJob};
 use lattice_hub::domain::{
-    Capability, CapabilitySet, Grant, GrantableSensitivity, InstanceId, VaultSelector,
+    Capability, CapabilitySet, Grant, GrantableSensitivity, InstanceId, RevisionAction,
+    VaultSelector,
 };
 use sqlx::SqlitePool;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -500,4 +501,60 @@ async fn retrying_remember_after_interrupted_restricted_withdrawal_finishes_taki
         "forwarded proposal link must be cleared after retry withdrawal"
     );
     device.stop().await;
+}
+
+#[tokio::test]
+async fn an_interrupted_correction_that_may_no_longer_be_shared_is_taken_back() {
+    for no_longer_shared in [
+        "UPDATE conversation_spaces SET sensitivity = 'restricted' WHERE id = 'sp_shared'",
+        "UPDATE conversation_memory_items SET scope_kind = 'conversation', scope_key = 'c1'",
+    ] {
+        let (device, remote_id) = Connected::with_an_accepted_memory().await;
+        let corrected = device.correct("m1", "Works in Bergen").await;
+        device.settle().await;
+        assert_only_asks(&device.waiting().await, "Works in Bergen", &remote_id);
+
+        // The run that sent it stopped before it looked at this again.
+        sqlx::query(no_longer_shared)
+            .execute(&device.spoke_pool)
+            .await
+            .unwrap();
+        let requested = serde_json::to_value(MemoryForwardJobPayload {
+            memory_item_id: corrected.clone(),
+            action: MemoryForwardAction::Revise {
+                target_remote_memory_id: remote_id,
+                revision: RevisionAction::Correct {
+                    statement: "Works in Bergen".to_owned(),
+                },
+            },
+            revision_nonce: None,
+            hub_url: None,
+        })
+        .unwrap();
+        device
+            .jobs
+            .submit(&NewJob {
+                kind: HUB_MEMORY_FORWARD_JOB_KIND.to_owned(),
+                subject_id: Some(corrected.clone()),
+                operation_id: "hub.memory_forward:retry-correction".to_owned(),
+                payload_hash: "retry-correction".to_owned(),
+                requested,
+                progress_total: 1,
+                message: "Retry an interrupted correction".to_owned(),
+            })
+            .await
+            .unwrap();
+        device.settle().await;
+
+        // Neither the new text nor a request to forget the earlier one.
+        let waiting = device.waiting().await;
+        assert!(waiting.is_empty(), "{no_longer_shared}: {waiting:?}");
+        assert!(
+            spoke_store::lookup_forwarded_target(&device.spoke_db, &corrected)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        device.stop().await;
+    }
 }
