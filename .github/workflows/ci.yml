@@ -398,6 +398,10 @@ jobs:
         if: runner.os == 'Linux'
         run: nohup bash scripts/ci/sample_memory.sh "$RUNNER_TEMP/test-memory.tsv" > /dev/null 2>&1 &
 
+      - name: Sample the stacks of slow tests
+        if: runner.os == 'macOS'
+        run: nohup bash scripts/ci/sample_slow_tests.sh "$RUNNER_TEMP/slow-tests" > /dev/null 2>&1 &
+
       - name: All desktop Rust unit, command and integration tests
         working-directory: crates/lattice-desktop
         env:
@@ -417,6 +421,14 @@ jobs:
         with:
           name: rust-test-memory
           path: ${{ runner.temp }}/test-memory.tsv
+          if-no-files-found: warn
+
+      - name: Upload the stacks of slow tests
+        if: ${{ failure() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-slow-test-stacks-${{ matrix.os }}
+          path: ${{ runner.temp }}/slow-tests
           if-no-files-found: warn
 
       - name: Upload the test timings
