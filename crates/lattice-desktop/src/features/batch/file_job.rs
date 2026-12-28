@@ -5,7 +5,10 @@ use super::dto::FileIndexingOptionsDto;
 use super::items::BatchItem;
 use super::worker::{ItemImporter, ItemResult};
 use crate::features::indexing::dto::{ChunkingStrategyDto, IndexFileRequestDto};
-use crate::features::indexing::use_cases::{index_file::ImportOutcome, IndexFileUseCase};
+use crate::features::indexing::use_cases::{
+    index_file::{Destination, ImportOutcome},
+    IndexFileUseCase,
+};
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use lattice_core::application::ports::{document_scope::DocumentScopePort, EmbeddingPort};
@@ -107,13 +110,13 @@ impl ItemImporter for FileImporter {
         // Held for this file, so the model is not unloaded as idle midway.
         // Without one the import says so.
         let _model = (self.load_embedding)().await;
+        let destination = request
+            .owner_conversation_id
+            .as_deref()
+            .map_or(Destination::Library, Destination::Conversation);
         let imported = self
             .index_file
-            .import(
-                index_request,
-                request.owner_conversation_id.as_deref(),
-                &|| context.is_cancelled(),
-            )
+            .import(index_request, destination, &|| context.is_cancelled())
             .await;
         // Whether this item still has to stamp the document as the
         // conversation's attachment; a new document is committed with its

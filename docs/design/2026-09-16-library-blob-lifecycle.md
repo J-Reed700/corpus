@@ -111,7 +111,7 @@ safe.
 
 ### Import: lease from copy to commit
 
-`IndexFileUseCase::prepare_for_indexing` keeps the `BlobLease` from
+`IndexFileUseCase::prepare` keeps the `BlobLease` from
 `import_file` inside the prepared document. `PreparedDocument` becomes a struct
 (document, embeddings, library_path, imported_new, sparse_terms, lease) instead
 of a tuple. `commit_prepared` drops the lease only after the unit of work

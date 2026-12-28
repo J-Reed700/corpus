@@ -120,7 +120,7 @@ export function IndexingTab() {
       <SettingsSection title="Behavior">
         <SettingsRow
           label="Auto-index new files"
-          hint="Import files as they appear in the folders below. Each file is imported once."
+          hint="Import files as they appear in the folders below, and update them when you edit them."
           htmlFor="autoIndex"
         >
           <Switch

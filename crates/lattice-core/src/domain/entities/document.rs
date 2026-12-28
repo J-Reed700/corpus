@@ -458,6 +458,27 @@ impl Document {
 
         Ok(())
     }
+
+    /// Become the new version of the same file: its content, and what the file
+    /// system says about it. What the user gave the document stays, its name
+    /// included.
+    pub fn take_new_version(
+        &mut self,
+        file_path: ValidatedFilePath,
+        metadata: &crate::domain::value_objects::FileMetadata,
+        checksum: Checksum,
+        content: String,
+        chunking_strategy: crate::domain::value_objects::ChunkingStrategy,
+    ) -> Result<()> {
+        self.reindex(content, chunking_strategy)?;
+        self.file_path = file_path;
+        self.checksum = checksum;
+        self.mime_type = metadata.mime_type().to_string();
+        self.size_bytes = metadata.size_bytes();
+        self.modified_at = metadata.modified_at();
+        self.error_message = None;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

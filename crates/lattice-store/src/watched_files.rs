@@ -19,6 +19,16 @@ struct WatchedFileRow {
     document_id: Option<String>,
 }
 
+/// What a document stands for besides one watched file.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct OtherSources {
+    /// Watched files with the same content when they were last read, which may
+    /// be gone from disk since.
+    pub files: Vec<String>,
+    /// Whether it is also a mirrored note or a chat's attachment.
+    pub in_app: bool,
+}
+
 impl WatchedFileRepository {
     pub fn new(db: Database) -> Self {
         Self { db }
@@ -48,6 +58,36 @@ impl WatchedFileRepository {
                 (row.path, file)
             })
             .collect())
+    }
+
+    /// What else `document_id` stands for besides the file at `path`; nothing
+    /// once the document is gone.
+    pub async fn other_sources(&self, document_id: &str, path: &str) -> Result<OtherSources> {
+        let mut read = self.db.begin_read().await?;
+        let in_app = sqlx::query_scalar::<_, bool>(
+            "SELECT owner_conversation_id IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM vault_note_documents note
+                            WHERE note.document_id = documents.id)
+             FROM documents WHERE id = ?",
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *read)
+        .await?;
+        let sources = match in_app {
+            Some(in_app) => OtherSources {
+                files: sqlx::query_scalar(
+                    "SELECT path FROM watched_files WHERE document_id = ? AND path <> ?",
+                )
+                .bind(document_id)
+                .bind(path)
+                .fetch_all(&mut *read)
+                .await?,
+                in_app,
+            },
+            None => OtherSources::default(),
+        };
+        read.commit().await?;
+        Ok(sources)
     }
 
     pub async fn save(&self, path: &str, file: &ReadFile) -> Result<()> {

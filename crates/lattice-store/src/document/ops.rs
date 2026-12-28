@@ -22,6 +22,6 @@ pub use lookup::{
 };
 pub use parts::{fetch_chunks_for_document, fetch_tags_for_document, save_chunks};
 pub use write::{
-    attach_to_conversation, delete, delete_and_release_blob, delete_batch_optimized, rename, save,
-    save_aggregate, save_batch,
+    attach_to_conversation, delete, delete_and_release_blob, delete_batch_optimized, rename,
+    replace_file, save, save_aggregate, save_batch,
 };
