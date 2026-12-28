@@ -247,4 +247,63 @@ describe('useNoteAutosave', () => {
     });
     expect(settled).toBe(true);
   });
+
+  it('keeps awaitPendingNoteFlushes blocked across chained saves without an early-exit gap', async () => {
+    let text = 'first';
+    let saved = '';
+    const firstSave = deferred<boolean>();
+    const secondSave = deferred<boolean>();
+    const savedValues: string[] = [];
+    const onSave = vi.fn(() => {
+      const snapshot = text;
+      savedValues.push(snapshot);
+      const gate = savedValues.length === 1 ? firstSave : secondSave;
+      return gate.promise.then((ok) => {
+        if (ok) saved = snapshot;
+        return ok;
+      });
+    });
+
+    const view = renderHook(() =>
+      useNoteAutosave({
+        delayMs: 450,
+        hasUnsavedChanges: () => text !== saved,
+        onSave,
+        flushOnUnmount: true,
+        trackCrossMount: true,
+      }),
+    );
+
+    act(() => {
+      view.result.current.schedule();
+      vi.advanceTimersByTime(450);
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    // Edit again while Save 1 is in flight, then unmount to trigger a chained flush.
+    text = 'second';
+    view.unmount();
+
+    let barrierSettled = false;
+    const barrier = awaitPendingNoteFlushes().then(() => {
+      barrierSettled = true;
+    });
+
+    // Finish Save 1 while Save 2 is still in flight; barrier must stay pending.
+    await act(async () => {
+      firstSave.resolve(true);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(barrierSettled).toBe(false);
+
+    // Barrier resolves only once chained Save 2 completes.
+    await act(async () => {
+      secondSave.resolve(true);
+      await barrier;
+    });
+    expect(barrierSettled).toBe(true);
+    expect(savedValues).toEqual(['first', 'second']);
+  });
 });

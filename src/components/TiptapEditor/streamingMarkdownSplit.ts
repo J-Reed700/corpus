@@ -85,11 +85,13 @@ export function splitStreamingMarkdown(content: string): StreamingMarkdownBlocks
 
       if (nextIdx < lines.length) {
         const nextLine = lines[nextIdx]!;
-        const mayStillContinue = nextIdx === lines.length - 1 && UNFINISHED_CONTINUATION_REGEX.test(nextLine);
+        const openNextFence = matchFenceOpen(nextLine);
+        const mayStillContinue = nextIdx === lines.length - 1
+          && (UNFINISHED_CONTINUATION_REGEX.test(nextLine) || openNextFence?.char === '`');
         // An indented fence belongs to the list item above it, and starts a
         // block of its own under anything else.
         const continues = CONTINUATION_LINE_REGEX.test(nextLine)
-          && (matchFenceOpen(nextLine) === null
+          && (openNextFence === null
             || lines.slice(blockStart, i).some((blockLine) => LIST_ITEM_REGEX.test(blockLine)));
         if (!mayStillContinue && !continues) {
           const block = lines.slice(blockStart, i).join('\n');

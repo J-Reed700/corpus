@@ -77,7 +77,7 @@ These findings were checked during preparation. Re-read the named symbols before
 | `conversation_search_fts` in the init schema | Existing FTS5 index over titles, messages, bookmarks | Reuse only message rows for history retrieval, with strict conversation ownership |
 | `conversation_memory_vectors` and `chat/persistence.rs` | Message embeddings are written asynchronously | Potential optional retrieval source, not a validated factual-memory ledger |
 | `crates/lattice-desktop/src/features/conversation/chat/fetch_memory.rs` | Bounded per-turn web-fetch state | Keep separate; this is not conversational instruction memory |
-| `crates/lattice-desktop/src/features/backup/archive/snapshot.rs` | Backups exclude conversation vectors but retain ordinary conversation data | Include memory state/items/evidence; vector absence must not affect constraints |
+| `crates/lattice-backup/src/archive/snapshot.rs` | Backups exclude conversation vectors but retain ordinary conversation data | Include memory state/items/evidence; vector absence must not affect constraints |
 
 Current tests cover aggregate summary boundaries and summary persistence, but are not evidence for real-model memory extraction or repeated semantic preservation.
 

@@ -2,8 +2,11 @@
 //! unit that writes waits its turn.
 use std::future::Future;
 use std::panic::Location;
+use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 
 use super::error::PersistenceError;
@@ -237,4 +240,42 @@ impl VacuumConn {
             Self::Detached(conn) => conn,
         }
     }
+}
+
+/// How long an auxiliary connection waits for a lock held outside the write queue.
+const AUX_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Opens a database file other than the live one only to read it: read-only, with a rollback
+/// journal so no -wal/-shm appears beside a file that may sit on read-only or synced storage.
+pub async fn open_to_read(path: &Path) -> Result<Database, PersistenceError> {
+    let options = SqliteConnectOptions::new()
+        .filename(path)
+        .read_only(true)
+        .create_if_missing(false)
+        .busy_timeout(AUX_BUSY_TIMEOUT)
+        .journal_mode(SqliteJournalMode::Delete)
+        .foreign_keys(false);
+    open_single_connection(options).await
+}
+
+/// Opens an existing database file other than the live one to change it (a snapshot copy, a
+/// restore candidate): rollback journal, foreign keys off.
+pub async fn open_to_change(path: &Path) -> Result<Database, PersistenceError> {
+    let options = SqliteConnectOptions::new()
+        .filename(path)
+        .create_if_missing(false)
+        .busy_timeout(AUX_BUSY_TIMEOUT)
+        .journal_mode(SqliteJournalMode::Delete)
+        .foreign_keys(false);
+    open_single_connection(options).await
+}
+
+async fn open_single_connection(
+    options: SqliteConnectOptions,
+) -> Result<Database, PersistenceError> {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await?;
+    Ok(Database::new(pool))
 }

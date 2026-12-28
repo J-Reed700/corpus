@@ -109,11 +109,67 @@ describe('Layout', () => {
     expect(paletteBtn.className).toContain('bg-surface');
     expect(paletteBtn.className).toContain('shadow-control');
 
-    const homeBtn = screen.getByLabelText('Home');
-    const activePill = homeBtn.querySelector('span[aria-hidden="true"]');
-    expect(activePill?.className).toContain('bg-surface');
-    expect(activePill?.className).toContain('shadow-sm');
-    expect(activePill?.className).toContain('ring-1');
+    const activePill = screen.getByTestId('rail-active-pill');
+    expect(activePill.className).toContain('bg-surface');
+    expect(activePill.className).toContain('shadow-sm');
+    expect(activePill.className).toContain('ring-1');
+  });
+
+  it('slides the active rail highlight pill across primary and footer items and cleans up ResizeObserver', async () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe = observe;
+      unobserve = vi.fn();
+      disconnect = disconnect;
+    } as unknown as typeof ResizeObserver;
+
+    const rect = (top: number, height: number, left = 10, width = 192): DOMRect =>
+      ({
+        top,
+        bottom: top + height,
+        left,
+        right: left + width,
+        width,
+        height,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const label = this.getAttribute('aria-label');
+      if (label === 'Main navigation') return rect(100, 600, 10, 192);
+      if (label === 'Home') return rect(100, 32);
+      if (label === 'Library') return rect(164, 32);
+      if (label === 'Settings') return rect(620, 32);
+      return rect(100, 420, 10, 192);
+    });
+
+    try {
+      const { unmount } = renderLayout('/home');
+      const pill = screen.getByTestId('rail-active-pill');
+      expect(pill.style.transform).toBe('translateY(0px)');
+      expect(pill.style.height).toBe('32px');
+      expect(observe).toHaveBeenCalled();
+
+      await user.click(screen.getByLabelText('Library'));
+      expect(pill.style.transform).toBe('translateY(64px)');
+      expect(pill.className).toContain('transition-[transform,height]');
+
+      await user.click(screen.getByLabelText('Settings'));
+      expect(pill.style.transform).toBe('translateY(520px)');
+      expect(pill.style.height).toBe('32px');
+
+      unmount();
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      rectSpy.mockRestore();
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
   });
 
   it('opens Keyboard shortcuts from the rail button and from pressing ?', async () => {

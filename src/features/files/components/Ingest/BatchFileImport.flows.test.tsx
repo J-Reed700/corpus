@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { resetBatchFileImportWorkflow } from '@/features/files/hooks/batchFileImportWatcher';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
+import { deferred } from '@/tests/deferred';
 
 import { BatchFileImport } from './BatchFileImport';
 
@@ -410,6 +411,62 @@ describe('BatchFileImport flows', () => {
       await choose(['/a/one.pdf']);
       await press('Import 1 file');
       expect(mocks.startBatchImport).toHaveBeenCalledWith(['/a/one.pdf'], 's-bio');
+    });
+
+    it('does not stamp files added while a batch submission is in flight with the earlier job', async () => {
+      const firstBatch = deferred<{ ok: true; data: string }>();
+      mocks.startBatchImport.mockReturnValueOnce(firstBatch.promise);
+      mocks.getOperation.mockReturnValue({
+        id: 'job-1',
+        status: 'completed',
+        totalFiles: 1,
+        processedFiles: 1,
+        successfulFiles: 1,
+        failedFiles: 0,
+        items: [{ target: '/a/first.pdf', status: 'completed' }],
+      });
+      renderImport();
+      await waitFor(() => expect(mocks.dragHandler).not.toBeNull());
+      await choose(['/a/first.pdf']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }));
+      await waitFor(() => expect(mocks.startBatchImport).toHaveBeenCalledWith(['/a/first.pdf'], undefined));
+
+      // Drop a second file before the first submission resolves.
+      act(() => mocks.dragHandler!({ payload: { type: 'drop', paths: ['/a/late.pdf'] } }));
+      expect(screen.getByText('late.pdf')).toBeInTheDocument();
+
+      await act(async () => {
+        firstBatch.resolve({ ok: true, data: 'job-1' });
+        await firstBatch.promise;
+      });
+
+      // Only the submitted file finished under job-1; the late file stays pending and importable.
+      expect(screen.getAllByText('Imported')).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Import 1 file' })).toBeEnabled();
+      await press('Import 1 file');
+      expect(mocks.startBatchImport).toHaveBeenLastCalledWith(['/a/late.pdf'], undefined);
+    });
+
+    it('does not mark files added while a failing batch submission is in flight as failed', async () => {
+      const failingBatch = deferred<{ ok: false; error: string }>();
+      mocks.startBatchImport.mockReturnValueOnce(failingBatch.promise);
+      renderImport();
+      await waitFor(() => expect(mocks.dragHandler).not.toBeNull());
+      await choose(['/a/first.pdf']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }));
+      await waitFor(() => expect(mocks.startBatchImport).toHaveBeenCalledWith(['/a/first.pdf'], undefined));
+
+      act(() => mocks.dragHandler!({ payload: { type: 'drop', paths: ['/a/late.pdf'] } }));
+      await act(async () => {
+        failingBatch.resolve({ ok: false, error: 'disk busy' });
+        await failingBatch.promise;
+      });
+
+      expect(screen.getAllByText('Failed — disk busy')).toHaveLength(1);
+      expect(screen.getByText('late.pdf')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry 2 files' })).toBeEnabled();
     });
   });
 

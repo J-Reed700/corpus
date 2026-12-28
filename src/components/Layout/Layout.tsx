@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bookmark,
   BookOpenCheck,
@@ -31,6 +30,7 @@ import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { handleAsyncEvent } from '@/utils/promiseHandlers';
 
 import { RailSpacesSection } from './RailSpacesSection';
+import { useRailHighlight } from './useRailHighlight';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 const KeyboardShortcutsModal = lazy(async () => ({
@@ -118,7 +118,6 @@ interface NavButtonProps {
 }
 
 function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
-  const reduceMotion = useReducedMotion();
   return (
     <Tooltip delayDuration={500}>
       <TooltipTrigger asChild>
@@ -134,17 +133,7 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
             isActive ? 'text-text-primary' : 'text-text-tertiary hover:text-text-primary',
           )}
         >
-          {/* One pill, shared by every item: it travels to the route you pick. */}
-          {isActive ? (
-            <motion.span
-              layoutId="rail-active"
-              aria-hidden="true"
-              transition={reduceMotion ? { duration: 0 } : { type: 'spring', visualDuration: 0.18, bounce: 0 }}
-              className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay"
-            />
-          ) : (
-            <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
-          )}
+          {!isActive && <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />}
           <span className={cn('relative flex', isActive && 'text-accent')}>{item.icon}</span>
           <span className={cn('relative hidden text-ui', !compact && 'xl:block', isActive && 'font-semibold')}>{item.label}</span>
           <kbd aria-hidden="true" className={cn('relative ml-auto hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100', !compact && 'xl:block')}>{item.shortcut}</kbd>
@@ -168,6 +157,7 @@ export function Layout() {
   const go = (view: View) => navigate(`/${view}`);
   const [compact, setCompact] = useState(readCompact);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { navRef, scrollRef, footerRef, pill } = useRailHighlight(activeView, compact);
   useEffect(() => writeCompact(compact), [compact]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -218,8 +208,28 @@ export function Layout() {
           <kbd className={cn('kbd ml-auto hidden', wide('xl:inline-flex'))}>⌘K</kbd>
         </button>
 
-        <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <nav ref={navRef} aria-label="Main navigation" className="relative flex min-h-0 flex-1 flex-col">
+          {/* One pill, shared by every item: it slides to the route you pick without framer-motion. */}
+          <span
+            aria-hidden="true"
+            data-testid="rail-active-pill"
+            className={cn(
+              'pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay',
+              pill ? 'opacity-100' : 'opacity-0',
+              pill?.animate && 'transition-[transform,height] duration-fast ease-out motion-reduce:transition-none',
+            )}
+            style={
+              pill
+                ? {
+                    left: `${pill.x}px`,
+                    width: `${pill.width}px`,
+                    height: `${pill.height}px`,
+                    transform: `translateY(${pill.y}px)`,
+                  }
+                : undefined
+            }
+          />
+          <div ref={scrollRef} className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="flex w-full flex-col gap-px">
               {PRIMARY_NAV.map((item) => (
                 <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
@@ -237,7 +247,7 @@ export function Layout() {
             <div data-tauri-drag-region className="min-h-4 flex-1" />
           </div>
 
-          <div className="flex w-full shrink-0 flex-col items-center gap-px border-t border-border-subtle pt-2">
+          <div ref={footerRef} className="relative z-[1] flex w-full shrink-0 flex-col items-center gap-px border-t border-border-subtle pt-2">
             <Iris compact={compact} />
             <IndexingStatusRail compact={compact} />
             <HeaderDownloadsIndicator compact={compact} />
