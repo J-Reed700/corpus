@@ -77,8 +77,8 @@ export function useSplitDrag({
     const drag = dragRef.current;
     if (drag?.pointerId !== event.pointerId) return;
     const finalWidth = clamp(drag.startWidth + side * (event.clientX - drag.startX));
-    releaseCapture(event);
     dragRef.current = null;
+    releaseCapture(event);
     setDragging(false);
     onCommit?.(finalWidth);
   };
@@ -87,10 +87,17 @@ export function useSplitDrag({
     const drag = dragRef.current;
     if (drag?.pointerId !== event.pointerId) return;
     const startWidth = drag.startWidth;
-    releaseCapture(event);
     dragRef.current = null;
+    releaseCapture(event);
     setDragging(false);
     onCancel?.(startWidth);
+  };
+
+  const onLostPointerCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
   };
 
   return {
@@ -102,6 +109,7 @@ export function useSplitDrag({
       onPointerMove,
       onPointerUp,
       onPointerCancel,
+      onLostPointerCapture,
     },
   };
 }
