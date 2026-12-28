@@ -25,12 +25,69 @@ use crate::infrastructure::persistence::repositories::DocumentRepositoryImpl;
 use crate::infrastructure::storage::{ContentAddressedStorage, FileIntents, FileStore};
 use lattice_core::application::ports::{
     ContentAddressedStoragePort, ContentExtractionPort, DocumentRepositoryPort,
-    ExtractedContentData, RepositoryPort,
+    ExtractedContentData, FileMetadata, FileStoragePort, RepositoryPort,
 };
 use lattice_core::domain::entities::Document;
 use lattice_core::shared::error::Result;
 use lattice_core::shared::fs::SweepGate;
 use lattice_core::shared::persistence::Database;
+
+type AfterHash = Box<dyn FnOnce(&Path) + Send>;
+
+/// Wraps [`SecureFileStorage`], running an optional action right after
+/// `compute_hash` to simulate a file changing between hashing and copying.
+struct FileStorage {
+    inner: SecureFileStorage,
+    after_hash: Mutex<Option<AfterHash>>,
+}
+
+impl FileStorage {
+    fn new() -> Self {
+        Self {
+            inner: SecureFileStorage::new(),
+            after_hash: Mutex::new(None),
+        }
+    }
+}
+
+#[async_trait]
+impl FileStoragePort for FileStorage {
+    async fn read_file(&self, path: &Path) -> Result<String> {
+        self.inner.read_file(path).await
+    }
+
+    async fn read_file_bytes(&self, path: &Path) -> Result<Vec<u8>> {
+        self.inner.read_file_bytes(path).await
+    }
+
+    async fn write_file(&self, path: &Path, content: &str) -> Result<()> {
+        self.inner.write_file(path, content).await
+    }
+
+    async fn write_file_bytes(&self, path: &Path, content: &[u8]) -> Result<()> {
+        self.inner.write_file_bytes(path, content).await
+    }
+
+    async fn delete_file(&self, path: &Path) -> Result<()> {
+        self.inner.delete_file(path).await
+    }
+
+    async fn compute_hash(&self, path: &Path) -> Result<String> {
+        let hash = self.inner.compute_hash(path).await?;
+        if let Some(action) = self.after_hash.lock().take() {
+            action(path);
+        }
+        Ok(hash)
+    }
+
+    async fn exists(&self, path: &Path) -> bool {
+        self.inner.exists(path).await
+    }
+
+    async fn metadata(&self, path: &Path) -> Result<FileMetadata> {
+        self.inner.metadata(path).await
+    }
+}
 
 /// Reads a file's text, once something else has happened if a test asked for
 /// that.
@@ -59,6 +116,7 @@ struct Library {
     pool: SqlitePool,
     documents: Arc<DocumentRepositoryImpl>,
     storage: Arc<ContentAddressedStorage>,
+    file_storage: Arc<FileStorage>,
     intents: FileIntents,
     extractor: Arc<Extractor>,
     index_file: Arc<IndexFileUseCase>,
@@ -71,6 +129,7 @@ impl Library {
         let database = Database::new(pool.clone());
         let documents = Arc::new(DocumentRepositoryImpl::new(database.clone()));
         let storage = Arc::new(ContentAddressedStorage::with_root(dir.path().join("lib")));
+        let file_storage = Arc::new(FileStorage::new());
         let intents = FileIntents::new(database.clone());
         let gate = Arc::new(SweepGate::default());
         gate.open();
@@ -79,7 +138,7 @@ impl Library {
         let extractor = Arc::new(Extractor::default());
         let index_file = IndexFileUseCase::new(
             storage.clone(),
-            Arc::new(SecureFileStorage::new()),
+            file_storage.clone(),
             extractor.clone(),
             Arc::new(MockEmbedder),
             documents.clone(),
@@ -92,6 +151,7 @@ impl Library {
             pool,
             documents,
             storage,
+            file_storage,
             intents,
             extractor,
             index_file: Arc::new(index_file),
@@ -125,6 +185,13 @@ impl Library {
     /// Have `work` happen while the next file is being read.
     fn meanwhile(&self, work: impl Future<Output = ()> + Send + 'static) {
         *self.extractor.meanwhile.lock() = Some(work.boxed());
+    }
+
+    /// Rewrite the file right after `compute_hash` returns, before it is copied.
+    fn rewrite_after_hash(&self, text: &'static str) {
+        *self.file_storage.after_hash.lock() = Some(Box::new(move |path| {
+            std::fs::write(path, text).unwrap();
+        }));
     }
 
     async fn document(&self, id: &str) -> Document {
@@ -358,4 +425,48 @@ async fn an_edit_never_replaces_a_document_that_is_not_a_library_copy() {
     let page = library.document(&id).await;
     assert_eq!(page.reading_text(), "a page");
     assert_eq!(page.file_path(), archived);
+}
+
+#[tokio::test]
+async fn a_file_that_mutates_mid_copy_into_another_documents_content_leaves_that_document_alone() {
+    let library = Library::new().await;
+    let edited = library.import("a.txt", "a's own text").await;
+    let other = library.import("page.md", "b's text").await;
+    let archived = library.dir.path().join("web-archive/page.md");
+    sqlx::query("UPDATE documents SET file_path = ? WHERE id = ?")
+        .bind(archived.to_str().unwrap())
+        .bind(&other)
+        .execute(&library.pool)
+        .await
+        .unwrap();
+
+    library.rewrite_after_hash("b's text");
+    let updated = library.update(&edited, "a.txt", "temporary edit").await;
+
+    assert_eq!(updated, Some(other.clone()));
+    assert_eq!(
+        library.document(&edited).await.reading_text(),
+        "a's own text"
+    );
+    assert_eq!(library.document(&other).await.reading_text(), "b's text");
+    assert_eq!(count(&library.pool, "documents").await, 2);
+    let pending = library.intents.pending(FileStore::Library).await.unwrap();
+    assert!(pending.is_empty());
+}
+
+#[tokio::test]
+async fn a_file_that_reverts_mid_copy_to_its_own_content_skips_reindexing() {
+    let library = Library::new().await;
+    let id = library.import("notes.txt", "the first version").await;
+    let before = library.document(&id).await;
+
+    library.rewrite_after_hash("the first version");
+    let updated = library.update(&id, "notes.txt", "temporary edit").await;
+
+    assert_eq!(updated, Some(id.clone()));
+    assert_eq!(
+        library.document(&id).await.indexed_at(),
+        before.indexed_at()
+    );
+    library.assert_tidy().await;
 }

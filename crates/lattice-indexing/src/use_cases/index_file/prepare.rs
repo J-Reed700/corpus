@@ -74,7 +74,7 @@ impl IndexFileUseCase {
         if let Some(context) = &requested_context {
             context.group.validate()?;
         }
-        let existing = self
+        let mut existing = self
             .find_existing_for_import(&content_checksum, destination)
             .await?;
         if let Some(existing) = &existing {
@@ -123,9 +123,12 @@ impl IndexFileUseCase {
             .content_storage
             .import_file(source_path.as_path())
             .await?;
-        if created && import_intent.is_none() {
-            // The blob went between the check and the copy, so this import
-            // wrote it again; record that now rather than not at all.
+        if created && (import_intent.is_none() || library_hash != content_hash) {
+            if library_hash != content_hash {
+                self.end_import(import_intent.take()).await;
+            }
+            // The blob went between the check and the copy, or the file changed
+            // before the copy, so record the hash actually written.
             import_intent = match self.begin_import(&library_hash).await {
                 Ok(intent) => intent,
                 Err(error) => {
@@ -138,6 +141,48 @@ impl IndexFileUseCase {
             self.end_import(import_intent.take()).await;
         }
         let imported_new = created;
+
+        // The file can change between `compute_hash` and the copy. Re-check
+        // duplicate ownership against the hash actually copied so an edit that
+        // mutated mid-copy never duplicates another document (including one
+        // outside CAS or at a sibling alias) or re-indexes its own bytes.
+        if library_hash != content_hash {
+            let post_copy = async {
+                let library_checksum = Checksum::new(library_hash.clone())?;
+                self.find_existing_for_import(&library_checksum, destination)
+                    .await
+            }
+            .await;
+            let found = match post_copy {
+                Ok(found) => found,
+                Err(error) => {
+                    drop(lease);
+                    if imported_new {
+                        self.release_failed_import(&library_hash, import_intent)
+                            .await;
+                    }
+                    return Err(error);
+                }
+            };
+            if let Some(found) = &found {
+                if earlier.is_some()
+                    || requested_context
+                        .as_ref()
+                        .is_none_or(|context| Some(context) == found.source_context())
+                {
+                    drop(lease);
+                    if imported_new {
+                        self.release_failed_import(&library_hash, import_intent)
+                            .await;
+                    }
+                    self.publish_stored_document(found.id().as_str()).await?;
+                    return Ok(PrepareForIndexingOutcome::Duplicate {
+                        document_id: found.id().to_string(),
+                    });
+                }
+            }
+            existing = found;
+        }
 
         // If a file for the Library lands on a deterministic CAS path already occupied
         // by a private chat attachment (`owner_conversation_id IS NOT NULL`),
@@ -168,7 +213,6 @@ impl IndexFileUseCase {
                 request.chunking_strategy,
                 becomes,
                 requested_context,
-                destination,
             )
             .await;
 
@@ -271,7 +315,6 @@ impl IndexFileUseCase {
         requested_context: Option<
             lattice_core::domain::value_objects::source_context::SourceContext,
         >,
-        destination: Destination<'_>,
     ) -> Result<(Document, Vec<EmbeddingWithVector>)> {
         // Heavy work (extraction + chunking + metadata + embeddings) - NO TRANSACTION
         let copy = library_path.to_path_buf();
@@ -303,15 +346,6 @@ impl IndexFileUseCase {
             modified_at,
         )?;
         let checksum = Checksum::new(library_hash.to_owned())?;
-        // The file can change between the hash that found the document with the
-        // same content and the copy.
-        let becomes = match becomes {
-            Becomes::Same(found) if found.checksum() != &checksum => self
-                .find_existing_for_import(&checksum, destination)
-                .await?
-                .map_or(Becomes::New, Becomes::Same),
-            becomes => becomes,
-        };
         let extracted = self.content_extractor.extract_content(library_path).await?;
         let page_ranges = extracted.page_ranges;
         let ocr_pages = extracted.ocr_pages;

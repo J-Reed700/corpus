@@ -245,12 +245,13 @@ impl IndexFileUseCase {
         document_id: &str,
         request: IndexFileRequestDto,
     ) -> Result<Option<IndexFileResponseDto>> {
-        if !self.document_repo.document_exists(document_id).await? {
-            return Ok(None);
-        }
         // An archived web page can hold the same bytes as the file did. It is
         // not a copy of the file, so an edit makes a document of its own.
-        let filed_at = self.document_repo.find_file_path_by_id(document_id).await?;
+        let filed_at = match self.document_repo.find_file_path_by_id(document_id).await {
+            Ok(path) => path,
+            Err(AppError::NotFound(_)) => return Ok(None),
+            Err(error) => return Err(error),
+        };
         let destination = if self.content_storage.owns(Path::new(&filed_at)) {
             Destination::NewVersionOf(document_id)
         } else {
