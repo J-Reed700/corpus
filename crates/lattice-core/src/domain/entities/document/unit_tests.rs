@@ -567,7 +567,7 @@ mod reading_text_tests {
     #[test]
     fn a_document_without_chunks_reads_as_its_content() {
         let mut document = create_test_document();
-        document.set_content("stored text".to_string());
+        document.content = "stored text".to_string();
 
         assert_eq!(document.reading_text(), "stored text");
     }

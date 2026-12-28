@@ -238,4 +238,4 @@ The repository's disconnected sync-service scaffold is development code; the
 desktop application does not call it. See
 [API and IPC versioning](../API_VERSIONING.md).
 
-Watched folders bring in new files only. If you edit a file after it was imported, the document in your library keeps the earlier text until you import the file again. See [Does Lattice watch folders for new files?](faq.md#does-lattice-watch-folders-for-new-files)
+Watched folders bring in new files and later edits to them. A file you import any other way is a copy, and editing the original doesn't change it. See [Does Lattice watch folders for new files?](faq.md#does-lattice-watch-folders-for-new-files)

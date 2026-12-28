@@ -109,7 +109,7 @@ impl FileStoragePort for MockFileStorage {
     }
 }
 
-struct MockContentExtractor;
+pub(super) struct MockContentExtractor;
 
 #[async_trait]
 impl ContentExtractionPort for MockContentExtractor {
@@ -139,7 +139,7 @@ impl ContentExtractionPort for MockContentExtractor {
     }
 }
 
-struct MockEmbedder;
+pub(super) struct MockEmbedder;
 
 #[async_trait]
 impl EmbeddingPort for MockEmbedder {
@@ -214,7 +214,7 @@ impl EmbeddingPort for MockSplittingEmbedder {
     }
 }
 
-struct MockEmbeddingRepo;
+pub(super) struct MockEmbeddingRepo;
 
 #[async_trait]
 impl EmbeddingRepositoryPort for MockEmbeddingRepo {
@@ -348,13 +348,13 @@ impl lattice_core::application::ports::RepositoryPort<Document> for MockDocument
     }
 }
 
-async fn test_pool() -> SqlitePool {
+pub(super) async fn test_pool() -> SqlitePool {
     lattice_core::shared::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }
 
-async fn count(pool: &SqlitePool, table: &str) -> i64 {
+pub(super) async fn count(pool: &SqlitePool, table: &str) -> i64 {
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
         .fetch_one(pool)
         .await
@@ -449,7 +449,7 @@ async fn test_index_file_with_chunking() {
 }
 
 #[tokio::test]
-async fn prepare_for_indexing_records_library_blob_hash_when_source_mutates_during_copy() {
+async fn preparing_records_library_blob_hash_when_source_mutates_during_copy() {
     use std::fs;
     use tempfile::TempDir;
 
@@ -513,15 +513,18 @@ async fn prepare_for_indexing_records_library_blob_hash_when_source_mutates_duri
     );
 
     let outcome = use_case
-        .prepare_for_indexing(IndexFileRequestDto {
-            path: file_path.to_str().unwrap().to_string(),
-            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
-                size: 512,
+        .prepare(
+            IndexFileRequestDto {
+                path: file_path.to_str().unwrap().to_string(),
+                chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                    size: 512,
+                },
+                tags: None,
+                metadata: None,
+                space_id: None,
             },
-            tags: None,
-            metadata: None,
-            space_id: None,
-        })
+            Destination::Library,
+        )
         .await
         .unwrap();
 
@@ -556,15 +559,18 @@ async fn a_name_the_library_rewrites_is_still_the_documents_name() {
     );
 
     let outcome = use_case
-        .prepare_for_indexing(IndexFileRequestDto {
-            path: file_path.to_str().unwrap().to_string(),
-            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
-                size: 512,
+        .prepare(
+            IndexFileRequestDto {
+                path: file_path.to_str().unwrap().to_string(),
+                chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                    size: 512,
+                },
+                tags: None,
+                metadata: None,
+                space_id: None,
             },
-            tags: None,
-            metadata: None,
-            space_id: None,
-        })
+            Destination::Library,
+        )
         .await
         .unwrap();
 
@@ -689,8 +695,10 @@ async fn reimport_of_a_file_edited_during_the_copy(edited_content_indexed: bool)
         )])),
         space_id: None,
     };
-    let PrepareForIndexingOutcome::Prepared(prepared) =
-        use_case.prepare_for_indexing(request).await.unwrap()
+    let PrepareForIndexingOutcome::Prepared(prepared) = use_case
+        .prepare(request, Destination::Library)
+        .await
+        .unwrap()
     else {
         panic!("a file filed under another group is prepared, not a duplicate");
     };
@@ -783,8 +791,7 @@ async fn reimport_of_a_source_edited_during_the_copy_reuses_the_document_of_the_
 }
 
 #[tokio::test]
-async fn prepare_for_indexing_preserves_tokenizer_counts_code_flags_and_avoids_fake_code_sections()
-{
+async fn preparing_preserves_tokenizer_counts_code_flags_and_avoids_fake_code_sections() {
     use std::fs;
     use tempfile::TempDir;
 
@@ -846,15 +853,18 @@ async fn prepare_for_indexing_preserves_tokenizer_counts_code_flags_and_avoids_f
     )
     .unwrap();
     let PrepareForIndexingOutcome::Prepared(c_prepared) = use_case
-        .prepare_for_indexing(IndexFileRequestDto {
-            path: c_path.to_str().unwrap().to_string(),
-            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
-                size: 512,
+        .prepare(
+            IndexFileRequestDto {
+                path: c_path.to_str().unwrap().to_string(),
+                chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                    size: 512,
+                },
+                tags: None,
+                metadata: None,
+                space_id: None,
             },
-            tags: None,
-            metadata: None,
-            space_id: None,
-        })
+            Destination::Library,
+        )
         .await
         .unwrap()
     else {
@@ -867,15 +877,18 @@ async fn prepare_for_indexing_preserves_tokenizer_counts_code_flags_and_avoids_f
     let yaml_path = temp_dir.path().join("config.yaml");
     fs::write(&yaml_path, "server:\n  host: localhost\n  port: 8080\n").unwrap();
     let PrepareForIndexingOutcome::Prepared(yaml_prepared) = use_case
-        .prepare_for_indexing(IndexFileRequestDto {
-            path: yaml_path.to_str().unwrap().to_string(),
-            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
-                size: 512,
+        .prepare(
+            IndexFileRequestDto {
+                path: yaml_path.to_str().unwrap().to_string(),
+                chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                    size: 512,
+                },
+                tags: None,
+                metadata: None,
+                space_id: None,
             },
-            tags: None,
-            metadata: None,
-            space_id: None,
-        })
+            Destination::Library,
+        )
         .await
         .unwrap()
     else {
@@ -888,15 +901,18 @@ async fn prepare_for_indexing_preserves_tokenizer_counts_code_flags_and_avoids_f
     let cjk_path = temp_dir.path().join("notes.txt");
     fs::write(&cjk_path, "人工智能正在改变软件工程的未来").unwrap();
     let PrepareForIndexingOutcome::Prepared(cjk_prepared) = use_case
-        .prepare_for_indexing(IndexFileRequestDto {
-            path: cjk_path.to_str().unwrap().to_string(),
-            chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
-                size: 512,
+        .prepare(
+            IndexFileRequestDto {
+                path: cjk_path.to_str().unwrap().to_string(),
+                chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+                    size: 512,
+                },
+                tags: None,
+                metadata: None,
+                space_id: None,
             },
-            tags: None,
-            metadata: None,
-            space_id: None,
-        })
+            Destination::Library,
+        )
         .await
         .unwrap()
     else {
@@ -906,7 +922,7 @@ async fn prepare_for_indexing_preserves_tokenizer_counts_code_flags_and_avoids_f
 }
 
 #[tokio::test]
-async fn prepare_for_indexing_refuses_when_estimated_footprint_exceeds_available_memory() {
+async fn preparing_refuses_when_estimated_footprint_exceeds_available_memory() {
     use crate::infrastructure::services::memory_admission::FixedMemoryProbe;
     use std::fs;
     use tempfile::TempDir;

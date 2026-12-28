@@ -18,44 +18,43 @@ use lattice_core::shared::types::ValidatedFilePath;
 use lattice_store::document;
 
 use super::{
-    remove_unused_alias, Embedding, EmbeddingWithVector, IndexFileUseCase,
+    remove_unused_alias, Destination, Embedding, EmbeddingWithVector, IndexFileUseCase,
     PrepareForIndexingOutcome, PreparedDocument,
 };
 
+/// The document an imported file becomes.
+enum Becomes {
+    New,
+    /// The one that has this content already, indexed again.
+    Same(Document),
+    /// The one that has the file's earlier content, brought up to date.
+    Newer(Document),
+}
+
 impl IndexFileUseCase {
-    /// Prepare file for indexing (extraction + embeddings) WITHOUT opening transaction.
-    /// Returns prepared aggregate and embeddings ready to be saved.
+    /// Prepare a file for its destination (extraction + embeddings) WITHOUT
+    /// opening a transaction. Returns the aggregate and embeddings ready to be
+    /// saved.
     ///
-    /// This is the preparation step of the batch operation for Library imports:
-    /// duplicate detection is strictly scoped to Library documents
-    /// (`owner_conversation_id IS NULL`) so a private chat attachment can never
-    /// shadow a Library import.
+    /// For the library, only library documents (`owner_conversation_id IS NULL`)
+    /// count as duplicates, so a private chat attachment can never shadow an
+    /// import. For a conversation, library documents count first (preserving
+    /// already-filed rows) and then chat attachments, so re-attaching a file to
+    /// another chat reuses the attachment row under the caller's ownership
+    /// transfer rule.
     #[instrument(skip(self, request), fields(file_path = %request.path))]
-    pub async fn prepare_for_indexing(
+    pub async fn prepare(
         &self,
         request: IndexFileRequestDto,
+        destination: Destination<'_>,
     ) -> Result<PrepareForIndexingOutcome> {
-        self.prepare_for_indexing_inner(request, false).await
-    }
-
-    /// Prepare a chat-attached file for indexing without opening a transaction.
-    ///
-    /// Checks Library documents first (preserving already-filed Library rows)
-    /// and then existing chat attachments so re-attaching a file to another
-    /// chat reuses the attachment row under the caller's ownership transfer rule.
-    #[instrument(skip(self, request), fields(file_path = %request.path))]
-    pub async fn prepare_for_attachment(
-        &self,
-        request: IndexFileRequestDto,
-    ) -> Result<PrepareForIndexingOutcome> {
-        self.prepare_for_indexing_inner(request, true).await
-    }
-
-    async fn prepare_for_indexing_inner(
-        &self,
-        request: IndexFileRequestDto,
-        for_chat_attachment: bool,
-    ) -> Result<PrepareForIndexingOutcome> {
+        let earlier = match destination {
+            Destination::NewVersionOf(id) => {
+                let found = self.document_repo.find_by_id(id).await?;
+                Some(found.ok_or_else(|| AppError::NotFound(format!("Document not found: {id}")))?)
+            }
+            Destination::Library | Destination::Conversation(_) => None,
+        };
         let source_path = ValidatedFilePath::new(PathBuf::from(&request.path))?;
         self.validate_supported_file(source_path.as_path())?;
         let content_hash = self
@@ -75,13 +74,15 @@ impl IndexFileUseCase {
         if let Some(context) = &requested_context {
             context.group.validate()?;
         }
-        let existing = self
-            .find_existing_for_import(&content_checksum, for_chat_attachment)
+        let mut existing = self
+            .find_existing_for_import(&content_checksum, destination)
             .await?;
         if let Some(existing) = &existing {
-            if requested_context
-                .as_ref()
-                .is_none_or(|context| Some(context) == existing.source_context())
+            // An edited file never changes a document it did not become.
+            if earlier.is_some()
+                || requested_context
+                    .as_ref()
+                    .is_none_or(|context| Some(context) == existing.source_context())
             {
                 // The previous attempt may have committed SQLite and then failed
                 // while publishing to runtime search. Finish that step on retry.
@@ -122,9 +123,12 @@ impl IndexFileUseCase {
             .content_storage
             .import_file(source_path.as_path())
             .await?;
-        if created && import_intent.is_none() {
-            // The blob went between the check and the copy, so this import
-            // wrote it again; record that now rather than not at all.
+        if created && (import_intent.is_none() || library_hash != content_hash) {
+            if library_hash != content_hash {
+                self.end_import(import_intent.take()).await;
+            }
+            // The blob went between the check and the copy, or the file changed
+            // before the copy, so record the hash actually written.
             import_intent = match self.begin_import(&library_hash).await {
                 Ok(intent) => intent,
                 Err(error) => {
@@ -138,16 +142,64 @@ impl IndexFileUseCase {
         }
         let imported_new = created;
 
-        // If a Library import lands on a deterministic CAS path already occupied
+        // The file can change between `compute_hash` and the copy. Re-check
+        // duplicate ownership against the hash actually copied so an edit that
+        // mutated mid-copy never duplicates another document (including one
+        // outside CAS or at a sibling alias) or re-indexes its own bytes.
+        if library_hash != content_hash {
+            let post_copy = async {
+                let library_checksum = Checksum::new(library_hash.clone())?;
+                self.find_existing_for_import(&library_checksum, destination)
+                    .await
+            }
+            .await;
+            let found = match post_copy {
+                Ok(found) => found,
+                Err(error) => {
+                    drop(lease);
+                    if imported_new {
+                        self.release_failed_import(&library_hash, import_intent)
+                            .await;
+                    }
+                    return Err(error);
+                }
+            };
+            if let Some(found) = &found {
+                if earlier.is_some()
+                    || requested_context
+                        .as_ref()
+                        .is_none_or(|context| Some(context) == found.source_context())
+                {
+                    drop(lease);
+                    if imported_new {
+                        self.release_failed_import(&library_hash, import_intent)
+                            .await;
+                    }
+                    self.publish_stored_document(found.id().as_str()).await?;
+                    return Ok(PrepareForIndexingOutcome::Duplicate {
+                        document_id: found.id().to_string(),
+                    });
+                }
+            }
+            existing = found;
+        }
+
+        // If a file for the Library lands on a deterministic CAS path already occupied
         // by a private chat attachment (`owner_conversation_id IS NOT NULL`),
         // materialize a hardlinked/copied sibling inside `{library_root}/{hash}/`
         // so the Library row commits with `owner_conversation_id = NULL` without
         // colliding with or mutating the private attachment.
-        let (effective_library_path, created_alias) = if !for_chat_attachment {
-            self.maybe_alias_around_chat_attachment(source_path.as_path(), &library_path)
-                .await?
-        } else {
-            (library_path, None)
+        let (effective_library_path, created_alias) = match destination {
+            Destination::Library | Destination::NewVersionOf(_) => {
+                self.maybe_alias_around_chat_attachment(source_path.as_path(), &library_path)
+                    .await?
+            }
+            Destination::Conversation(_) => (library_path, None),
+        };
+        let becomes = match (existing, earlier) {
+            (Some(existing), _) => Becomes::Same(existing),
+            (None, Some(earlier)) => Becomes::Newer(earlier),
+            (None, None) => Becomes::New,
         };
 
         // Everything from here on can fail. When it does and this import is
@@ -159,9 +211,8 @@ impl IndexFileUseCase {
                 effective_library_path.as_path(),
                 &library_hash,
                 request.chunking_strategy,
-                existing,
+                becomes,
                 requested_context,
-                for_chat_attachment,
             )
             .await;
 
@@ -205,12 +256,12 @@ impl IndexFileUseCase {
     async fn find_existing_for_import(
         &self,
         checksum: &Checksum,
-        for_chat_attachment: bool,
+        destination: Destination<'_>,
     ) -> Result<Option<Document>> {
         if let Some(library_doc) = self.document_repo.find_by_checksum(checksum).await? {
             return Ok(Some(library_doc));
         }
-        if !for_chat_attachment {
+        if !matches!(destination, Destination::Conversation(_)) {
             return Ok(None);
         }
         let mut read = self.database.begin_read().await?;
@@ -249,7 +300,7 @@ impl IndexFileUseCase {
 
     /// Extract, chunk, annotate and embed the blob that was just imported.
     ///
-    /// Split out from `prepare_for_indexing` so the import's blob lease has a
+    /// Split out from `prepare` so the import's blob lease has a
     /// single, obvious failure boundary: everything in here runs after the
     /// copy, and anything it returns as an error means nothing will ever
     /// reference that blob.
@@ -260,20 +311,26 @@ impl IndexFileUseCase {
         library_path: &Path,
         library_hash: &str,
         chunking_strategy: crate::dto::ChunkingStrategyDto,
-        existing: Option<Document>,
+        becomes: Becomes,
         requested_context: Option<
             lattice_core::domain::value_objects::source_context::SourceContext,
         >,
-        for_chat_attachment: bool,
     ) -> Result<(Document, Vec<EmbeddingWithVector>)> {
         // Heavy work (extraction + chunking + metadata + embeddings) - NO TRANSACTION
-        let lib_path_for_meta = library_path.to_path_buf();
-        let raw_metadata =
-            tokio::task::spawn_blocking(move || FileMetadataFactory::from_path(&lib_path_for_meta))
-                .await
-                .map_err(|e| {
-                    AppError::InternalError(format!("File metadata task failed: {e}"))
-                })??;
+        let copy = library_path.to_path_buf();
+        let original = source_path.to_path_buf();
+        let (raw_metadata, modified_at) = tokio::task::spawn_blocking(move || {
+            let metadata = FileMetadataFactory::from_path(&copy)?;
+            // The date is the original's. The copy can have another: Linux
+            // dates a copy when it is made, and one that was already there came
+            // from another file with the same content. It is the only date left
+            // when the original has gone since it was copied.
+            let modified_at = FileMetadataFactory::from_path(&original)
+                .map_or(metadata.modified_at(), |file| file.modified_at());
+            Ok::<_, AppError>((metadata, modified_at))
+        })
+        .await
+        .map_err(|e| AppError::InternalError(format!("File metadata task failed: {e}")))??;
         // The library copy's name may be a sibling alias or rewritten to be
         // portable; the document keeps the name of the file being imported.
         let display_name = source_path
@@ -286,19 +343,9 @@ impl IndexFileUseCase {
             display_name,
             raw_metadata.mime_type().to_owned(),
             raw_metadata.size_bytes(),
-            raw_metadata.modified_at(),
+            modified_at,
         )?;
         let checksum = Checksum::new(library_hash.to_owned())?;
-        // The file can change between the hash that found `existing` and the copy.
-        let existing = if existing
-            .as_ref()
-            .is_some_and(|found| found.checksum() != &checksum)
-        {
-            self.find_existing_for_import(&checksum, for_chat_attachment)
-                .await?
-        } else {
-            existing
-        };
         let extracted = self.content_extractor.extract_content(library_path).await?;
         let page_ranges = extracted.page_ranges;
         let ocr_pages = extracted.ocr_pages;
@@ -310,12 +357,13 @@ impl IndexFileUseCase {
             let chunking_strategy = IndexingMapper::chunking_strategy_to_domain(chunking_strategy)
                 .adapt_for_content(&content);
             let metadata_extractor = MetadataExtractor::new();
-            let file_ext = existing
-                .as_ref()
-                .map_or(library_path_owned.as_path(), Document::file_path)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("");
+            let file_ext = match &becomes {
+                Becomes::Same(saved) => saved.file_path(),
+                Becomes::New | Becomes::Newer(_) => library_path_owned.as_path(),
+            }
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
             let language = metadata_extractor.detect_language(&content, file_ext);
             let category =
                 metadata_extractor.categorize(&content, metadata.file_name(), metadata.mime_type());
@@ -326,19 +374,29 @@ impl IndexFileUseCase {
             );
             let word_count = metadata_extractor.count_words(&content);
 
-            let mut document = if let Some(mut saved) = existing {
-                saved.set_mime_type(metadata.mime_type().to_string());
-                saved.reindex(content, chunking_strategy)?;
-                saved
-            } else {
-                let library_path_validated = ValidatedFilePath::new(library_path_owned)?;
-                Document::from_file(
-                    library_path_validated,
+            let mut document = match becomes {
+                Becomes::New => Document::from_file(
+                    ValidatedFilePath::new(library_path_owned)?,
                     metadata,
                     checksum,
                     content,
                     chunking_strategy,
-                )?
+                )?,
+                Becomes::Same(mut saved) => {
+                    saved.set_mime_type(metadata.mime_type().to_string());
+                    saved.reindex(content, chunking_strategy)?;
+                    saved
+                }
+                Becomes::Newer(mut earlier) => {
+                    earlier.take_new_version(
+                        ValidatedFilePath::new(library_path_owned)?,
+                        &metadata,
+                        checksum,
+                        content,
+                        chunking_strategy,
+                    )?;
+                    earlier
+                }
             };
             if let Some(context) = requested_context {
                 document.set_source_context(Some(context));
