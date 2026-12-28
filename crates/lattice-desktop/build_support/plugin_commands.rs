@@ -160,6 +160,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "get_file_path_by_id",
             "show_in_folder",
             "get_indexed_folders",
+            "get_folder_documents",
             "get_indexing_activities",
             "get_recent_documents",
             "get_document",

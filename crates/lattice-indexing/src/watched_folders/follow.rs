@@ -15,7 +15,7 @@ use crate::use_cases::IndexRuns;
 use lattice_core::domain::value_objects::FileFormat;
 use lattice_core::domain::watched_file::{FileStamp, ReadFile};
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::fs::plainly_spelled;
+use lattice_core::shared::fs::resolved;
 use lattice_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use lattice_store::watched_files::WatchedFileRepository;
 
@@ -245,10 +245,6 @@ pub(super) fn open_folder(root: &Path, plan: &WatchPlan) -> Result<FolderFiles> 
         )));
     }
     Ok(FolderFiles::new(root, true, None, &plan.exclude_patterns).leaving_out(left_out))
-}
-
-fn resolved(folder: &Path) -> std::io::Result<PathBuf> {
-    folder.canonicalize().map(plainly_spelled)
 }
 
 /// Canonicalize `path`, or when it does not exist yet canonicalize its longest

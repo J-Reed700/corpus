@@ -199,6 +199,7 @@ export const COMMAND_PLUGINS = {
   get_favorites: 'favorites',
   get_file_metadata: 'file',
   get_file_path_by_id: 'file',
+  get_folder_documents: 'file',
   get_function_stats: 'functions',
   get_huggingface_token_status: 'huggingface',
   get_index_progress: 'file',

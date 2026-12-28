@@ -171,6 +171,7 @@ impl Container {
             super::modules::FileOpsModule::new(
                 database.clone(),
                 core.clone(),
+                Arc::clone(system.settings_repo()),
                 boot.extraction_workers.clone(),
                 tag_service.clone(),
                 web_archive.clone(),
@@ -248,7 +249,6 @@ impl Container {
         let vault = subsystems::build_vault_sync(&modules);
         let allowed_roots = Arc::new(super::allowed_roots::AllowedRoots::new(
             modules.system.settings_repo().clone(),
-            modules.core.database().clone(),
             modules.core.data_dir().to_path_buf(),
             modules.core.app_owned_roots().to_vec(),
             Arc::clone(modules.core.file_access_config()),

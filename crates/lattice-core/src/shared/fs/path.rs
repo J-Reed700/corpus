@@ -23,6 +23,16 @@ pub fn validate_path(path: &Path) -> Result<String> {
     path_to_string(path)
 }
 
+/// `path` as the file system reports it: symlinks followed and names as they
+/// are on disk.
+///
+/// # Errors
+///
+/// When nothing is there, or it can't be read.
+pub fn resolved(path: &Path) -> std::io::Result<PathBuf> {
+    path.canonicalize().map(plainly_spelled)
+}
+
 /// A path spelled the way a person writes it, for messages and logs: Windows
 /// canonicalisation yields a verbatim `\\?\` path, which nobody should have to
 /// read and many Win32 programs reject.

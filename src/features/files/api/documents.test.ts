@@ -29,6 +29,7 @@ const passThrough: Case[] = [
   ['addDocumentsToCustomCollection', () => documentApi.addDocumentsToCustomCollection('k1', ['d1']), 'add_documents_to_custom_collection', { collectionId: 'k1', documentIds: ['d1'] }],
   ['removeDocumentsFromCustomCollection', () => documentApi.removeDocumentsFromCustomCollection('k1', ['d1']), 'remove_documents_from_custom_collection', { collectionId: 'k1', documentIds: ['d1'] }],
   ['getIndexedFolders', () => documentApi.getIndexedFolders(), 'get_indexed_folders', {}],
+  ['getFolderDocuments', () => documentApi.getFolderDocuments('/notes'), 'get_folder_documents', { path: '/notes' }],
   ['getIndexingActivities', () => documentApi.getIndexingActivities(10), 'get_indexing_activities', { limit: 10 }],
   ['openFile', () => documentApi.openFile('/notes/ferns.md'), 'open_file', { path: '/notes/ferns.md' }],
   ['openFileById', () => documentApi.openFileById('d1'), 'open_file_by_id', { fileId: 'd1' }],

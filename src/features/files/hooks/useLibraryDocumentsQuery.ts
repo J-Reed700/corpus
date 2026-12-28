@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import { useClustersQuery } from '@/features/files/hooks/useClustersQuery';
 import { useCustomCollectionsQuery } from '@/features/files/hooks/useCustomCollectionsQuery';
+import { useFolderDocumentsQuery } from '@/features/files/hooks/useIndexedFoldersQuery';
 import {
   filterLibraryDocuments,
   sortLibraryDocuments,
@@ -51,6 +52,8 @@ export function useLibraryDocumentsQuery() {
   // a theme scope matches nothing, which is one render, not a wrong answer.
   const themesQuery = useClustersQuery(scope.kind === 'theme');
   const themes = useMemo(() => themesQuery.data ?? [], [themesQuery.data]);
+  const folderQuery = useFolderDocumentsQuery(scope.kind === 'folder' ? scope.path : null);
+  const folderDocumentIds = folderQuery.data;
 
   const documents = useMemo(
     () => sortLibraryDocuments(query.data ?? [], sortField, sortOrder),
@@ -64,6 +67,7 @@ export function useLibraryDocumentsQuery() {
       contentSearchMatches,
       customCollections,
       themes,
+      folderDocumentIds,
       scope,
     }),
     [
@@ -72,6 +76,7 @@ export function useLibraryDocumentsQuery() {
       documents,
       filterBySource,
       filterByType,
+      folderDocumentIds,
       scope,
       searchQuery,
       themes,
@@ -81,8 +86,8 @@ export function useLibraryDocumentsQuery() {
   return {
     documents,
     filteredDocuments,
-    isLoading: query.isLoading,
-    error: query.error?.message ?? null,
+    isLoading: query.isLoading || folderQuery.isLoading,
+    error: query.error?.message ?? folderQuery.error?.message ?? null,
     refreshFiles: query.refetch,
     collections: customCollections,
     collectionsError: collectionsQuery.error?.message ?? null,
