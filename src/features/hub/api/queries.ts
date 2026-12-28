@@ -343,11 +343,18 @@ export function useHubControlMutations() {
   });
 
   const setDefaultSensitivity = useMutation({
-    mutationFn: async (sensitivity: string) => {
+    mutationFn: async ({
+      sensitivity,
+      confirmedGainingClientIds,
+    }: {
+      sensitivity: string;
+      confirmedGainingClientIds: string[];
+    }) => {
       const fn = api.hubSetDefaultVaultSensitivity;
       if (typeof fn !== 'function') throw new Error('Default sensitivity update unavailable');
-      const res = await fn(sensitivity);
+      const res = await fn(sensitivity, confirmedGainingClientIds);
       if (!res.ok) throw new Error(res.error);
+      return res.data;
     },
     // The level is saved even when the server then fails to restart with it.
     onSettled: async () => {

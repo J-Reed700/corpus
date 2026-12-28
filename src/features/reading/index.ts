@@ -1,16 +1,44 @@
 /**
- * Reading surface: locating, highlighting, and capturing passages.
+ * Reading surface: locating, highlighting, citations, and reader state.
  *
- * Everything a viewer needs to land on a cited passage and let the reader turn
- * a selection into a reference, a journal line, or a new conversation.
+ * Heavy document viewers (`FilePreviewModal`, `MarkdownViewer`, `ReaderPane`)
+ * live on `@/features/reading/viewers` so importing lightweight stores,
+ * citations, or source adapters never drags `pdfjs-dist` or Tiptap into light
+ * chunks.
  */
 
-export { PassageHighlighter } from './components/PassageHighlighter';
-export type { PassageHighlighterProps } from './components/PassageHighlighter';
-export { SelectionToolbar } from './components/SelectionToolbar';
-export type { SelectionToolbarProps } from './components/SelectionToolbar';
-export { useTextSelection } from './hooks/useTextSelection';
-export type { TextSelectionState } from './hooks/useTextSelection';
+export {
+  anchoredOccurrences,
+  attachAnchoredOccurrences,
+  CitationCard,
+  citationCardProps,
+  relationLabel,
+  type AnchoredOccurrence,
+} from './citations';
+export { ArticleText } from './components/ArticleText';
+export { CitationFootnote } from './components/CitationFootnote';
+export { CitationHoverCard, type CitationHover } from './components/CitationHoverCard';
+export { CitationSourcesRow } from './components/CitationSourcesRow';
+export { CitationVisibilityToggle } from './components/CitationVisibilityToggle';
+export { PassageHighlighter, type PassageHighlighterProps } from './components/PassageHighlighter';
+export { SelectionToolbar, type SelectionToolbarProps } from './components/SelectionToolbar';
+export { SentenceHoverCard, type ClaimHover } from './components/SentenceHoverCard';
+export { SourceCitations } from './components/SourceCitations';
+export { useCitationInteractions } from './hooks/useCitationInteractions';
+export {
+  useDockedSplitLayout,
+  type DockedSplitLayout,
+  type UseDockedSplitLayoutOptions,
+} from './hooks/useDockedSplitLayout';
+export {
+  useDeletePassageReferenceMutation,
+  usePassageReferenceIds,
+  usePassageReferencesQuery,
+  useUpdatePassageReferenceMutation,
+} from './hooks/usePassageReferencesQuery';
+export { useReaderClosesWithOwner } from './hooks/useReaderClosesWithOwner';
+export { useReaderRoom } from './hooks/useReaderRoom';
+export { useTextSelection, type TextSelectionState } from './hooks/useTextSelection';
 export {
   approximateScrollRatio,
   buildNeedles,
@@ -22,6 +50,8 @@ export {
   rememberLocation,
   timestampSectionStartSeconds,
 } from '@/shared/sources/passageLocator';
+export { articleBlocks } from './model/articleBlocks';
+export { blocksWithin, visibleText } from './model/inlineMarkdown';
 export {
   buildPassageTextRenderer,
   escapeHtml,
@@ -30,6 +60,7 @@ export {
 export {
   fromConversationLinkedDocument,
   fromConversationWebSource,
+  fromCorpusEntry,
   fromDocumentMetadata,
   fromFilePath,
   fromJournalSource,
@@ -39,9 +70,15 @@ export {
   fromRecentDocument,
   fromSearchResult,
   fromStudySource,
+  learningPassageUrl,
+  type JournalSourceInput,
+  type ResolvedReaderTarget,
+  type WebSourceInput,
 } from './model/sourceAdapter';
-export type {
-  JournalSourceInput,
-  ResolvedReaderTarget,
-  WebSourceInput,
-} from './model/sourceAdapter';
+export { useCitationDisplayStore } from './stores/citationDisplayStore';
+export {
+  READER_MAX_WIDTH,
+  READER_MIN_CHAT_WIDTH,
+  READER_MIN_WIDTH,
+  useReaderStore,
+} from './stores/readerStore';

@@ -105,6 +105,14 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
+      treeshake: {
+        // A feature's entry files only pass names on (src/tests/featureEntryFiles.test.ts
+        // holds them to it). Unless the bundler is told so, importing one name from
+        // such a file at startup also loads every other module it names.
+        moduleSideEffects: [
+          { test: /\/src\/features\/[^/]+\/(index|shell|pages|viewers)\.ts$/, sideEffects: false },
+        ],
+      },
       output: {
         // Vite 8 uses Rolldown, whose `manualChunks` accepts a function.
         // Keep heavyweight libraries isolated and every emitted JS chunk
@@ -123,10 +131,9 @@ export default defineConfig({
           if (['react', 'react-dom', 'zustand'].includes(packageName)) return 'react-vendor';
           if (packageName === '@tanstack/react-query') return 'query-vendor';
           if (packageName === 'react-router') return 'router-vendor';
-          if (packageName === 'framer-motion') return 'animation-vendor';
-          // PDF.js is loaded only from the PDF viewer's lazy module. Keeping
-          // it unassigned avoids creating a shared manual chunk that can pull
-          // the viewer into unrelated initial-route dependencies.
+          // PDF.js (lazy viewers only) and framer-motion (also the side rail) stay
+          // unassigned: Rolldown can hoist shared runtime dependencies into a
+          // shared manual chunk and load it on cold boot.
           if (packageName === '@tiptap/pm' || packageName.startsWith('prosemirror-')) return 'tiptap-pm';
           if (packageName.startsWith('@tiptap/extension-') || packageName === 'tiptap-markdown') {
             return 'tiptap-extensions';

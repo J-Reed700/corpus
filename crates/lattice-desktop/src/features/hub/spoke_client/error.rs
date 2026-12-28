@@ -24,6 +24,8 @@ pub enum SpokeError {
     Forbidden(String),
     #[error("hub resource not found (HTTP 404): {0}")]
     NotFound(String),
+    #[error("hub sync cursor expired or invalid (HTTP 400): {0}")]
+    InvalidCursor(String),
     #[error("hub rejected upload (HTTP {status}): {body}")]
     HttpStatus { status: u16, body: String },
     #[error("hub {tool} tool returned error ({code}): {message}")]

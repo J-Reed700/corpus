@@ -3,16 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Combine, Loader2 } from 'lucide-react';
 
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import {
+  describeWeekCandidates,
+  type WeekCandidateCounts,
+} from '@/features/journal/model/synthesisTargets';
 import { useActiveSynthesis, useSynthesisPanel } from '@/features/journal/synthesis/synthesisPanel';
 
+export { describeWeekCandidates, type WeekCandidateCounts };
 export type SynthesisScope = 'current' | 'pinned' | 'deck' | 'week' | 'conversation';
-
-export interface WeekCandidateCounts {
-  conversations: number;
-  references: number;
-  notes: number;
-  total: number;
-}
 
 interface SynthesizePopoverProps {
   selectedEntryId: string | null;
@@ -26,28 +24,6 @@ interface SynthesizePopoverProps {
   conversationTitle?: string | null;
   /** Real counts behind "Past week"; the option is disabled when total is 0. */
   weekCandidates?: WeekCandidateCounts;
-}
-
-/**
- * "6 conversations · 4 saved passages · 2 journal pages" — real counts only,
- * zero parts omitted, singulars correct.
- */
-export function describeWeekCandidates(counts: WeekCandidateCounts): string {
-  const parts: string[] = [];
-  if (counts.conversations > 0) {
-    parts.push(
-      `${counts.conversations} conversation${counts.conversations === 1 ? '' : 's'}`,
-    );
-  }
-  if (counts.references > 0) {
-    parts.push(
-      `${counts.references} saved passage${counts.references === 1 ? '' : 's'}`,
-    );
-  }
-  if (counts.notes > 0) {
-    parts.push(`${counts.notes} journal page${counts.notes === 1 ? '' : 's'}`);
-  }
-  return parts.join(' · ');
 }
 
 /**

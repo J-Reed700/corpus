@@ -6,7 +6,7 @@
  */
 
 import { Skeleton } from '@/components/Skeleton';
-import { useModelCatalog } from '@/features/model/hooks/useModelCatalog';
+import { useModelCatalog } from '@/features/model';
 
 import { CATALOG_TEXT_BUTTON_CLASS } from './catalogUtils';
 

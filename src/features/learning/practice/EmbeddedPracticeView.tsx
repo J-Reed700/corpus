@@ -14,7 +14,7 @@ import { saveStatusOf } from '@/features/learning/practice/shared/useAutosave';
 import type { usePracticeSession } from '@/features/learning/practice/usePracticeSession';
 import { HINTS } from '@/features/learning/practice/workbench/helpModes';
 import { useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { useCitationDisplayStore } from '@/features/reading';
 import type { LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
 
 export interface EmbeddedPracticeViewProps {

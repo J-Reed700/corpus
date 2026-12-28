@@ -1,3 +1,4 @@
+use super::proxy_resolver::ProxyAwarePublicResolver;
 use async_trait::async_trait;
 use lattice_core::domain::download::DownloadError;
 use lattice_core::shared::error::WithCauses;
@@ -187,13 +188,18 @@ pub struct HttpDownloadEngine {
 impl HttpDownloadEngine {
     pub fn new() -> Result<Self, DownloadError> {
         // No total request timeout so very large files can stream for hours.
-        // Goes through the system's proxy, the only way out of some networks, so
-        // names are not resolved here: the proxy does that, and its own address
-        // is often a private one. Every hop must be https to a host that is not
-        // an internal address, and prove its name with a certificate (CWE-918).
+        // Preserves system-proxy support while attaching `ProxyAwarePublicResolver`:
+        // direct connections and redirects enforce `PublicOnlyResolver` (blocking
+        // loopback, private, link-local, and reserved DNS results / rebinding,
+        // CWE-918), while explicitly configured system/environment proxy hostnames
+        // may still resolve to private addresses. Every hop must also be `https://`
+        // to a host that is not an internal IP or `localhost` (`validate_download_url`).
+        let dns_resolver = Arc::new(ProxyAwarePublicResolver::from_system());
+
         let client = reqwest_client_builder()
             .connect_timeout(Duration::from_secs(30))
             .tcp_keepalive(Duration::from_secs(60))
+            .dns_resolver(Arc::clone(&dns_resolver))
             .redirect(checked_redirect_policy())
             .build()
             .map_err(|e| {
@@ -206,6 +212,7 @@ impl HttpDownloadEngine {
         let no_redirect_client = reqwest_client_builder()
             .connect_timeout(Duration::from_secs(30))
             .tcp_keepalive(Duration::from_secs(60))
+            .dns_resolver(dns_resolver)
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| {
@@ -225,9 +232,12 @@ impl HttpDownloadEngine {
         })
     }
 
-    /// Test-only constructor that permits local `http://127.0.0.1` mock servers
-    /// while keeping production `HttpDownloadEngine::new()` strictly locked to
-    /// public HTTPS destinations.
+    /// Test-only constructor that disables system proxies and permits local
+    /// `http://127.0.0.1` mock servers, while production
+    /// `HttpDownloadEngine::new()` enforces public HTTPS destinations with
+    /// `ProxyAwarePublicResolver` (blocking private DNS resolution on direct
+    /// connections and redirects while still permitting configured system
+    /// proxies).
     #[cfg(any(test, feature = "test-support"))]
     pub fn new_for_local_test() -> Result<Self, DownloadError> {
         let client = reqwest_client_builder()
@@ -861,29 +871,19 @@ mod redirect_security_tests {
         let Ok(engine) = engine else {
             return;
         };
-        assert!(matches!(
-            engine
-                .supports_resume("http://127.0.0.1:9/model.gguf")
-                .await,
-            Err(DownloadError::InvalidUrl(_))
-        ));
-        assert!(matches!(
-            engine
-                .supports_resume("https://169.254.169.254/latest/meta-data/")
-                .await,
-            Err(DownloadError::InvalidUrl(_))
-        ));
-        assert!(matches!(
-            engine
-                .get_file_size("http://example.com/model.gguf", None)
-                .await,
-            Err(DownloadError::InvalidUrl(_))
-        ));
-        assert!(matches!(
-            engine
-                .get_file_size("https://127.0.0.1/model.gguf", None)
-                .await,
-            Err(DownloadError::InvalidUrl(_))
-        ));
+        for url in [
+            "http://127.0.0.1:9/model.gguf",
+            "https://169.254.169.254/latest/meta-data/",
+        ] {
+            let result = engine.supports_resume(url).await;
+            assert!(matches!(result, Err(DownloadError::InvalidUrl(_))));
+        }
+        for url in [
+            "http://example.com/model.gguf",
+            "https://127.0.0.1/model.gguf",
+        ] {
+            let result = engine.get_file_size(url, None).await;
+            assert!(matches!(result, Err(DownloadError::InvalidUrl(_))));
+        }
     }
 }

@@ -13,6 +13,8 @@ DEST="$(cd "$DEST" && pwd)"
 BUILD_DIR="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/lattice-intel.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 TAG="$(awk '$1 == "llama_cpp_tag" { print $2 }' "$LOCK")"
+EXPECTED_COMMIT="$(awk '$1 == "llama_cpp_commit" { print $2 }' "$LOCK")"
+[[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "error: $LOCK must pin a lowercase 40-char llama_cpp_commit" >&2; exit 1; }
 MACOS_MIN="$(awk '$1 == "macos_min" { print $2 }' "$LOCK")"
 FILE=lattice-llama-server-x86_64-apple-darwin
 BACKEND="$(python3 - "$SCRIPT_DIR" "$FILE" <<'PY'
@@ -29,6 +31,11 @@ for attempt in 1 2 3 4 5 6 7 8; do
   echo "Clone failed; attempt $((attempt + 1)) of 8 in 15 s"
   sleep 15
 done
+ACTUAL_COMMIT="$(git -C "$BUILD_DIR/source" rev-parse HEAD)"
+if [[ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]]; then
+  echo "error: llama.cpp tag $TAG resolved to $ACTUAL_COMMIT, expected pinned commit $EXPECTED_COMMIT" >&2
+  exit 1
+fi
 args=(
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON -DBUILD_SHARED_LIBS=OFF
   -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF

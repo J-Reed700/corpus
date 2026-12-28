@@ -351,12 +351,12 @@ async fn a_restricted_space_is_neither_enabled_nor_mapped_for_uplink() {
     let err = spoke_store::set_uplink_space_mapping(&database, "sp_restricted", true, None)
         .await
         .unwrap_err();
-    assert!(matches!(err, AppError::PermissionDenied(_)));
+    assert!(matches!(err, AppError::InvalidInput(_)));
     let err =
         spoke_store::set_uplink_space_mapping(&database, "sp_restricted", false, Some("remote"))
             .await
             .unwrap_err();
-    assert!(matches!(err, AppError::PermissionDenied(_)));
+    assert!(matches!(err, AppError::InvalidInput(_)));
     // Disabling a restricted space with no remote mapping remains allowed.
     spoke_store::set_uplink_space_mapping(&database, "sp_restricted", false, None)
         .await

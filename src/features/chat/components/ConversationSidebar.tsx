@@ -25,7 +25,7 @@ import { useJournalSelection } from '@/features/chat/components/sidebar/useJourn
 import { useNewSpaceForm } from '@/features/chat/components/sidebar/useNewSpaceForm';
 import { useConversationExport } from '@/features/chat/hooks/useConversationExport';
 import { useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
-import { useSpaceEditor } from '@/features/spaces/hooks/useSpaceEditor';
+import { useSpaceEditor } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useDebounce } from '@/hooks/useDebounce';
 import { isBoundChat } from '@/shared/conversations/boundChats';

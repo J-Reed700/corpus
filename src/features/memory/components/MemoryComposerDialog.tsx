@@ -116,6 +116,7 @@ function MemoryComposerForm({
   const spaceId = chosenSpaceId ?? spaces[0]?.spaceId ?? '';
   const selectedSpace = spaces.find((s) => s.spaceId === spaceId);
   const isPending = create.isPending || applyCommand.isPending;
+  const isDateOnlyEdit = text.trim() === editingItem?.label.trim();
   // `yyyy-MM-dd` days sort as text. The calendar stops this being picked for the
   // end date, but the start date can still be moved past it.
   const endsBeforeStart = validFrom !== '' && validUntil !== '' && validUntil < validFrom;
@@ -133,14 +134,23 @@ function MemoryComposerForm({
 
     try {
       const saved = editingItem
-        ? await applyCommand.mutateAsync({
-            action: 'correct',
-            memoryId: editingItem.id,
-            text: trimmed,
-            scope: null,
-            spaceId: null,
-            ...dates,
-          })
+        ? isDateOnlyEdit
+          ? await applyCommand.mutateAsync({
+              action: 'dates',
+              memoryId: editingItem.id,
+              text: null,
+              scope: null,
+              spaceId: null,
+              ...dates,
+            })
+          : await applyCommand.mutateAsync({
+              action: 'correct',
+              memoryId: editingItem.id,
+              text: trimmed,
+              scope: null,
+              spaceId: null,
+              ...dates,
+            })
         : await create.mutateAsync({
             text: trimmed,
             kind,
@@ -148,15 +158,28 @@ function MemoryComposerForm({
             spaceId: scope === 'space' ? spaceId || null : null,
             ...dates,
           });
-      toast.success(editingItem ? 'Memory corrected' : 'Memory saved');
+      toast.success(
+        editingItem
+          ? isDateOnlyEdit
+            ? 'Memory dates updated'
+            : 'Memory corrected'
+          : 'Memory saved',
+      );
       // Closed while saving: whatever is open now is not this form's to close.
       if (!mounted.current) return;
       onSaved?.(saved.itemId);
       onClose();
     } catch (error) {
-      toast.error(editingItem ? 'Could not correct memory' : 'Could not save memory', {
-        message: error instanceof Error ? error.message : String(error),
-      });
+      toast.error(
+        editingItem
+          ? isDateOnlyEdit
+            ? 'Could not update memory dates'
+            : 'Could not correct memory'
+          : 'Could not save memory',
+        {
+          message: error instanceof Error ? error.message : String(error),
+        },
+      );
     }
   };
 
@@ -283,11 +306,12 @@ function MemoryComposerForm({
           disabled={
             !text.trim() ||
             (!editingItem && scope === 'space' && !spaceId) ||
+            (Boolean(editingItem) && !dirty) ||
             endsBeforeStart ||
             isPending
           }
         >
-          {editingItem ? 'Save correction' : 'Remember'}
+          {editingItem ? (isDateOnlyEdit ? 'Save dates' : 'Save correction') : 'Remember'}
         </Button>
       </div>
     </form>

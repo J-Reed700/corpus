@@ -937,3 +937,87 @@ async fn unusable_input_is_refused() {
         assert!(matches!(result, Err(AppError::InvalidInput(_))), "{case}");
     }
 }
+
+#[tokio::test]
+async fn catalog_search_ignores_system_ledger_titles() {
+    let (db, pool) = setup().await;
+    insert_space(&pool, "sp_work", "Work", "personal").await;
+
+    // Manual memory anchored in `'Saved Memories'` (`is_system_ledger = 1`).
+    let manual_id = create(&db, "Prefers Rust for CLI tools", "personal", None).await;
+
+    // Hub inbox memory anchored in `'Memory Hub Inbox (Work)'` (`is_system_ledger = 1`).
+    sqlx::query(
+        "INSERT INTO conversations \
+            (id, title, space_id, is_system_ledger, created_at, updated_at) \
+         VALUES ('hub_inbox:sp_work', 'Memory Hub Inbox (Work)', 'sp_work', 1, \
+                 '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO conversation_memory_state (conversation_id) VALUES ('hub_inbox:sp_work')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO conversation_memory_items \
+            (id, conversation_id, kind, label, created_at_sequence, changed_at_sequence, \
+             created_at, updated_at) \
+         VALUES ('hub_fact', 'hub_inbox:sp_work', 'user_fact', 'Deploys on Tuesdays', 1, 1, \
+                 '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Normal chat whose title contains "Saved" & Unicode "Café".
+    sqlx::query(
+        "INSERT INTO conversations \
+            (id, title, space_id, is_system_ledger, created_at, updated_at) \
+         VALUES ('chat_normal', 'Saved Café Notes', 'sp_work', 0, \
+                 '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO conversation_memory_state (conversation_id) VALUES ('chat_normal')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO conversation_memory_items \
+            (id, conversation_id, kind, label, created_at_sequence, changed_at_sequence, \
+             created_at, updated_at) \
+         VALUES ('chat_fact', 'chat_normal', 'user_fact', 'Drinks espresso', 1, 1, \
+                 '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let search = |text: &str| MemoryCatalogRequestDto {
+        text: Some(text.into()),
+        ..Default::default()
+    };
+
+    // ASCII searches for system-ledger words must NOT match manual or hub inbox rows.
+    assert_eq!(list_ids(&db, search("saved")).await, ids(&["chat_fact"]));
+    assert!(list_ids(&db, search("memories")).await.is_empty());
+    assert!(list_ids(&db, search("inbox")).await.is_empty());
+    assert!(list_ids(&db, search("hub")).await.is_empty());
+
+    // Statement text still matches system-ledger items normally.
+    assert_eq!(list_ids(&db, search("Rust")).await, ids(&[&manual_id]));
+    assert_eq!(list_ids(&db, search("Tuesdays")).await, ids(&["hub_fact"]));
+
+    // Unicode path also matches normal chat title and ignores system-ledger titles.
+    sqlx::query("UPDATE conversations SET title = 'Mémories Hub' WHERE id = 'hub_inbox:sp_work'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(list_ids(&db, search("mémories")).await.is_empty());
+    assert_eq!(list_ids(&db, search("café")).await, ids(&["chat_fact"]));
+}

@@ -144,4 +144,8 @@ impl ContentEdits {
     ) -> Result<Vec<ContentRef>> {
         pipeline::moved(unit, &self.registry, marks).await
     }
+
+    pub async fn prune_settled_batch(&self, cutoff_ms: i64, batch_size: i64) -> Result<u64> {
+        super::store::prune_settled_batch(&self.database, cutoff_ms, batch_size).await
+    }
 }

@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Info, X } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { useModelDownloadedQuery } from '@/features/model/hooks/useModelDownloadedQuery';
+import { useDownloadedModels, useModelDownloadedQuery } from '@/features/model';
 import { isUtilityModel } from '@/shared/settings/roleConfig';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 

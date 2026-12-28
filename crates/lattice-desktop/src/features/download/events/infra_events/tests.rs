@@ -3,7 +3,7 @@
 use super::{
     is_terminal_manager_event, model_file_name_for_session, process_queue_after_terminal,
     reconciliation_poll_delay, should_emit_reconciled_failed_alert, RECONCILIATION_ACTIVE_POLL,
-    RECONCILIATION_BATCH_SIZE, RECONCILIATION_IDLE_POLL,
+    RECONCILIATION_BATCH_SIZE, RECONCILIATION_RETRY_BACKOFF,
 };
 use crate::features::download::download_repository::mock::MockDownloadRepository;
 use crate::features::download::download_repository::DownloadRepository;
@@ -196,19 +196,23 @@ fn session_preserves_manifest_relative_file_name() {
 }
 
 #[test]
-fn reconciliation_poll_slows_when_idle_or_after_an_error_but_keeps_paging_backlog() {
+fn reconciliation_poll_parks_when_idle_backs_off_on_error_and_keeps_paging_backlog() {
+    assert_eq!(reconciliation_poll_delay(0, false), None);
     assert_eq!(
-        reconciliation_poll_delay(0, false),
-        RECONCILIATION_IDLE_POLL
+        reconciliation_poll_delay(1, false),
+        Some(RECONCILIATION_ACTIVE_POLL)
     );
     assert_eq!(
         reconciliation_poll_delay(RECONCILIATION_BATCH_SIZE - 1, false),
-        RECONCILIATION_IDLE_POLL
+        Some(RECONCILIATION_ACTIVE_POLL)
     );
-    assert_eq!(reconciliation_poll_delay(0, true), RECONCILIATION_IDLE_POLL);
+    assert_eq!(
+        reconciliation_poll_delay(0, true),
+        Some(RECONCILIATION_RETRY_BACKOFF)
+    );
     assert_eq!(
         reconciliation_poll_delay(RECONCILIATION_BATCH_SIZE, false),
-        RECONCILIATION_ACTIVE_POLL
+        Some(RECONCILIATION_ACTIVE_POLL)
     );
 }
 

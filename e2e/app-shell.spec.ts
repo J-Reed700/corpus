@@ -191,7 +191,7 @@ for (const [width, entry] of [[1440, 'menu'], [620, 'selection'], [1440, 'reply'
       } else {
         const action = page.getByRole('toolbar', { name: 'Selected passage' }).getByRole('button', { name: 'Ask in a tangent' });
         await expect(action).toBeVisible();
-        await page.screenshot({ path: '/tmp/lattice-tangent-selection.png', animations: 'disabled' });
+        await page.screenshot({ path: test.info().outputPath('lattice-tangent-selection.png'), animations: 'disabled' });
         await action.click();
       }
     }
@@ -213,7 +213,7 @@ for (const [width, entry] of [[1440, 'menu'], [620, 'selection'], [1440, 'reply'
     await expect(composer).toHaveValue('Keep my main draft');
     await page.getByRole('button', { name: 'Tangents · 1', exact: true }).click();
     await expect(tangentComposer).toHaveValue('Keep this tangent draft');
-    await page.screenshot({ path: `/tmp/lattice-tangents-${width}-${entry}.png`, animations: 'disabled' });
+    await page.screenshot({ path: test.info().outputPath(`lattice-tangents-${width}-${entry}.png`), animations: 'disabled' });
     if (width === 1440) {
       await page.goto('/chat?conversationId=tangent-1&messageId=tangent-answer');
     } else {
@@ -294,7 +294,7 @@ for (const width of [1440, 620]) {
           let job: JobDto = { id, kind: 'journal.synthesis', subjectId: 'destination', status: 'pending', progressCurrent: 0, progressTotal: 100, progressMessage: 'Waiting to synthesize', activity: null, resultRef: null, errorCode: null, error: null, retryOfJobId: null, retryCount: 0, retryNotBefore: null, createdAt: Date.now(), startedAt: Date.now(), finishedAt: null, revision: 0 };
           const publish = (patch: Partial<JobDto>) => { job = { ...job, ...patch, revision: job.revision + 1 }; ipc.emit('jobs://status', job); };
           const report = (stage: string, chunkIndex: number | null) => publish({ status: 'running', activity: { stage, entryCount: 1, chunkCount: 2, chunkIndex } });
-          setTimeout(() => report('gathering', null), 0);
+          window.addEventListener('test:synthesis-gathering', () => report('gathering', null), { once: true });
           window.addEventListener('test:synthesis-reading', () => report('reading', 1), { once: true });
           window.addEventListener('test:synthesis-second', () => report('reading', 2), { once: true });
           window.addEventListener('test:synthesis-writing', () => report('writing', null), { once: true });
@@ -342,7 +342,7 @@ for (const width of [1440, 620]) {
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.dispatchEvent(new Event('test:synthesis-reading')));
     await expect(progress.getByText('Reviewing part 1 of 2', { exact: true })).toBeVisible();
-    await page.screenshot({ path: `/tmp/lattice-synthesis-${width}.png`, animations: 'disabled' });
+    await page.screenshot({ path: test.info().outputPath(`lattice-synthesis-${width}.png`), animations: 'disabled' });
     await progress.getByRole('button', { name: 'Keep working' }).click();
     await expect(composer).toHaveValue('Keep my next question');
     // Route changes keep the same running operation and status panel.
@@ -465,7 +465,7 @@ test('opens imported PDF bytes in the library and renders pages after reopening'
   await expect(canvas).toBeVisible();
   await expectInk();
   await expect(viewer.getByText('Failed to load PDF', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: '/tmp/lattice-pdf-preview.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-pdf-preview.png') });
   expect(errors).toEqual([]);
 });
 
@@ -497,7 +497,7 @@ test.describe('Library collections', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.getByRole('checkbox', { name: 'Select Field guide.pdf', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Select Interview notes.pdf', exact: true }).click();
-    await page.screenshot({ path: '/tmp/lattice-library-selection.png' });
+    await page.screenshot({ path: test.info().outputPath('lattice-library-selection.png') });
     await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
     const add = page.getByRole('dialog', { name: 'Add to collection', exact: true });
     await add.getByLabel('New collection', { exact: true }).fill('Fieldwork');
@@ -526,7 +526,7 @@ test.describe('Library collections', () => {
     await page.getByRole('button', { name: 'List view', exact: true }).click();
     await page.getByRole('button', { name: /^Field notes\s*3$/ }).click();
     await expect(page.getByText('Interview notes.pdf', { exact: true })).toBeVisible();
-    await page.screenshot({ path: '/tmp/lattice-library-collections.png' });
+    await page.screenshot({ path: test.info().outputPath('lattice-library-collections.png') });
 
     await page.getByRole('button', { name: 'Actions for Planning.pdf', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Add to collection…' }).click();
@@ -554,7 +554,7 @@ test.describe('Library collections', () => {
     await page.getByRole('button', { name: 'Choose documents', exact: true }).click();
     await picker.getByRole('textbox', { name: 'Find documents' }).fill('Field');
     await picker.getByRole('checkbox', { name: 'Select Field guide.pdf', exact: true }).check();
-    await page.screenshot({ path: '/tmp/lattice-library-collection-picker.png' });
+    await page.screenshot({ path: test.info().outputPath('lattice-library-collection-picker.png') });
     await picker.getByRole('button', { name: 'Add 1 document', exact: true }).click();
     await expect(page.getByRole('button', { name: /^Reading\s*1$/ })).toBeVisible();
 
@@ -749,15 +749,15 @@ test('switches themes, remembers the choice on reload, and follows system change
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.screenshot({ path: '/tmp/lattice-product-audit/display-light.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-product-audit-display-light.png') });
   await page.getByRole('radio', { name: 'System', exact: true }).press('ArrowLeft');
   await expect(dark).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.screenshot({ path: '/tmp/lattice-product-audit/display-dark.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-product-audit-display-dark.png') });
   await page.setViewportSize({ width: 800, height: 600 });
   await expect(dark).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
-  await page.screenshot({ path: '/tmp/lattice-product-audit/display-compact.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-product-audit-display-compact.png') });
 });
 
 // Simulated native event transport: verifies the renderer becomes inert before exit.
@@ -769,7 +769,7 @@ test('acknowledges native quit and prevents further editing while closing', asyn
   await expect.poll(() => page.evaluate(() => window.__LATTICE_IPC__.emitted.filter(({ event }) => event === 'lattice:shutdown-response').map(({ payload }) => payload)))
     .toEqual([{ requestId: 42, saved: true }]);
   await expect(page.locator('[inert]')).toHaveCount(1);
-  await page.screenshot({ path: '/tmp/lattice-acceptance/shutdown.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-acceptance-shutdown.png') });
 });
 
 // Exercise the decomposed sidebar as one renderer flow, backed by a simulated
@@ -851,7 +851,7 @@ test('conversation outline navigates long virtualized replies and tracks the rea
   await expect(navigation.getByRole('button', { name: /^Message 13, You:/ })).toHaveAttribute('aria-current', 'location');
   await navigation.getByRole('button', { name: 'Previous message' }).click();
   await expect(navigation.getByRole('button', { name: /^Message 12, Assistant:/ })).toHaveAttribute('aria-current', 'location');
-  await page.screenshot({ path: 'e2e-results/artifacts/conversation-outline-desktop.png' });
+  await page.screenshot({ path: test.info().outputPath('artifacts-conversation-outline-desktop.png') });
 
   const beforeCollapse = await scroller.evaluate((element) => element.scrollTop);
   await navigation.getByRole('button', { name: 'Collapse conversation outline' }).click();
@@ -865,7 +865,7 @@ test('conversation outline navigates long virtualized replies and tracks the rea
   await page.setViewportSize({ width: 760, height: 720 });
   await navigation.getByRole('button', { name: 'Expand conversation outline' }).click();
   await expect(checkpoints).toBeVisible();
-  await page.screenshot({ path: 'e2e-results/artifacts/conversation-outline-narrow.png' });
+  await page.screenshot({ path: test.info().outputPath('artifacts-conversation-outline-narrow.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: 'Select conversation: Long conversation', exact: true }).click();
@@ -975,7 +975,7 @@ test('chat sidebar renames a conversation and opens the spaces editor', async ({
   await expect(page.getByRole('heading', { name: 'Spaces', exact: true })).toBeVisible();
   const panel = page.locator('aside').filter({ has: page.getByRole('heading', { name: 'Spaces', exact: true }) });
   await expect(panel).toHaveCSS('opacity', '1');
-  await page.screenshot({ path: '/tmp/lattice-architecture-fix/chat-spaces.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-architecture-fix-chat-spaces.png') });
   await panel.getByRole('button', { name: 'New space', exact: true }).click();
   await panel.getByPlaceholder('Space name (e.g. Product, Research, Personal)').fill('Unsaved space draft');
   await page.getByRole('button', { name: 'Close spaces panel', exact: true }).last().click();
@@ -1265,7 +1265,7 @@ test('unifies self-hosted servers in Connections while keeping OpenAI-compatible
   await page.getByRole('tablist', { name: 'Server API format' }).getByRole('tab', { name: 'OpenAI-compatible' }).click();
   await expect(page.getByLabel('Server URL')).toHaveValue('https://llama.example.com');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('test-model.gguf');
-  await page.screenshot({ path: '/tmp/lattice-llamacpp-settings.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-llamacpp-settings.png') });
 });
 
 // A large catalog must stay navigable without a token or a local chat provider.
@@ -1340,7 +1340,7 @@ test('catalog offers category previews, bounded pages, and honest search results
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(12);
   await expect(page.getByRole('region', { name: 'Search & retrieval' })).toBeVisible();
   await page.getByRole('heading', { name: 'Catalog', exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: '/tmp/lattice-catalog-overview.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-catalog-overview.png') });
 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
@@ -1377,9 +1377,9 @@ test('catalog offers category previews, bounded pages, and honest search results
   await page.setViewportSize({ width: 800, height: 700 });
   await page.getByRole('heading', { name: 'Choose a version' }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
-  await page.screenshot({ path: 'e2e-results/catalog-versions-narrow.png' });
+  await page.screenshot({ path: test.info().outputPath('catalog-versions-narrow.png') });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.screenshot({ path: 'e2e-results/catalog-versions.png' });
+  await page.screenshot({ path: test.info().outputPath('catalog-versions.png') });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Showing' })).toHaveText('Showing 9–16 of 24 models');
   await chooseOption(page, 'Sort models', 'Smallest listed file');
@@ -1389,7 +1389,7 @@ test('catalog offers category previews, bounded pages, and honest search results
   await expect(page.getByRole('status').filter({ hasText: 'Showing' })).toHaveText('Showing 1–8 of 8 models');
   await chooseOption(page, 'Listed quantization', 'All precisions');
   await page.getByRole('heading', { name: 'Catalog', exact: true }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: '/tmp/lattice-catalog-pages.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-catalog-pages.png') });
 
   await page.getByRole('textbox', { name: 'Search models' }).fill('no-such-model');
   await expect(page.getByText('No models match.', { exact: true })).toBeVisible();
@@ -1410,7 +1410,7 @@ test('catalog offers category previews, bounded pages, and honest search results
   await page.setViewportSize({ width: 800, height: 700 });
   await page.getByRole('heading', { name: 'Catalog', exact: true }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
-  await page.screenshot({ path: '/tmp/lattice-catalog-compact.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-catalog-compact.png') });
   expect(await page.locator('.settings-content').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 });
 
@@ -1455,7 +1455,7 @@ test('restores a 45-PDF import and updates progress as files finish', async ({ p
   await expect(page.getByText('Processing chapter-3.pdf — extracting text and building search index')).toBeVisible();
   await expect(page.getByText('Imported', { exact: true })).toHaveCount(3);
   await expect(page.getByText('Queued', { exact: true })).toHaveCount(41);
-  await page.screenshot({ path: '/tmp/lattice-import-progress.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-import-progress.png') });
   expect(errors).toEqual([]);
 });
 
@@ -1617,13 +1617,13 @@ test('creates a subject-agnostic flashcard deck in Studio, reviews, quizzes, ope
   await page.getByLabel(/Learning goal/).fill('Biology exam');
   await page.getByRole('checkbox', { name: 'biology.md' }).check();
   await page.getByLabel('Questions', { exact: true }).selectOption('2');
-  await page.screenshot({ path: '/tmp/lattice-study-new-dark.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-study-new-dark.png') });
   await page.getByRole('button', { name: 'Generate deck' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Generating 2 questions' })).toBeVisible();
   await expect(page.getByText('Put what you learn into practice.')).toHaveCount(0);
-  await page.screenshot({ path: '/tmp/lattice-study-background-dark.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-study-background-dark.png') });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.evaluate(() => window.dispatchEvent(new Event('test:finish-generation')));
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
@@ -1655,7 +1655,7 @@ test('creates a subject-agnostic flashcard deck in Studio, reviews, quizzes, ope
   const viewer = page.getByRole('dialog', { name: 'biology.md' });
   await expect(viewer.getByRole('heading', { name: 'Photosynthesis notes' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.screenshot({ path: '/tmp/lattice-study-quiz-dark.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-study-quiz-dark.png') });
   await page.getByRole('button', { name: 'End session' }).click();
   await page.locator('summary').filter({ hasText: 'What absorbs the light used in photosynthesis?' }).click();
   await page.getByRole('button', { name: 'Edit card' }).click();
@@ -1669,7 +1669,7 @@ test('creates a subject-agnostic flashcard deck in Studio, reviews, quizzes, ope
   await page.reload();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await expect(page.getByRole('heading', { name: 'Biology review', exact: true })).toBeVisible();
-  await page.screenshot({ path: '/tmp/lattice-study-deck-light.png' });
+  await page.screenshot({ path: test.info().outputPath('lattice-study-deck-light.png') });
   await page.getByRole('button', { name: 'Delete deck', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete deck', exact: true }).click();
   await expect(page.getByText('Put what you learn into practice.')).toBeVisible();
@@ -1705,7 +1705,7 @@ test('keeps both remote connections in Auto settings after saving and reloading'
   await expect(page.getByLabel('Default chat source')).toHaveText('Auto — local, then self-hosted');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('qwen.gguf');
   await expect(page.getByRole('tablist', { name: 'Server API format' }).getByRole('tab', { name: 'Ollama' })).toBeVisible();
-  await page.screenshot({ path: '/tmp/lattice-auto-connections.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('lattice-auto-connections.png'), fullPage: true });
 });
 
 test('chat exposes provider errors and persisted PDF import failures', async ({ page }) => {
@@ -1738,7 +1738,7 @@ test('chat exposes provider errors and persisted PDF import failures', async ({ 
         if (request.jobId !== job.jobId || request.itemId !== item.itemId) throw new Error('Retry must target the exact failed PDF');
         job.status = 'running'; job.failedItems = 0; item.status = 'processing'; item.errorMessage = null;
         if (request.replacementPath) item.target = request.replacementPath;
-        setTimeout(() => {
+        window.addEventListener('test:finish-import-retry', () => {
           if (request.replacementPath) { job.status = 'completed'; job.completedItems = 45; item.status = 'completed'; }
           else { job.status = 'failed'; job.failedItems = 1; item.status = 'failed'; item.errorMessage = 'PDF extraction timed out again'; }
           localStorage.setItem('test:pdf-recovery', JSON.stringify({ job, item }));
@@ -1748,7 +1748,7 @@ test('chat exposes provider errors and persisted PDF import failures', async ({ 
             progressMessage: job.status, activity: null, resultRef: null, errorCode: null, error: null, retryOfJobId: null,
             retryCount: 0, retryNotBefore: null, createdAt: 1, startedAt: 1, finishedAt: 2, revision: 1,
           });
-        }, 600);
+        }, { once: true });
         return { newJobId: job.jobId, retriedCount: 1 };
       },
       list_journals: () => [],
@@ -1776,7 +1776,7 @@ test('chat exposes provider errors and persisted PDF import failures', async ({ 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await page.screenshot({ path: `/tmp/lattice-chat-failures-${theme}.png`, animations: 'disabled' });
+    await page.screenshot({ path: test.info().outputPath(`lattice-chat-failures-${theme}.png`), animations: 'disabled' });
   }
   await page.getByRole('link', { name: 'Review import history' }).click();
   await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('data-state', 'active');
@@ -1786,19 +1786,24 @@ test('chat exposes provider errors and persisted PDF import failures', async ({ 
   await expect(page.getByRole('heading', { name: '2 imports' })).toBeVisible();
   await expect(page.getByText('Failed — PDF extraction timed out', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry mpep-2100.pdf', exact: true })).toBeVisible();
-  await page.screenshot({ path: '/tmp/lattice-import-failures.png', animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath('lattice-import-failures.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Retry mpep-2100.pdf', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Retry all failed' })).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('test:finish-import-retry')));
   await expect(page.getByText('Failed — PDF extraction timed out again', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Failed — PDF extraction timed out again', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Choose replacement for mpep-2100.pdf' }).click();
+  await expect.poll(() =>
+    page.evaluate(() => window.__LATTICE_IPC__.calls.filter(call => call.command === 'retry_failed_items').length),
+  ).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('test:finish-import-retry')));
   await expect(page.getByText('45 imported', { exact: true })).toBeVisible();
   await expect(page.getByText('mpep-2100-corrected.pdf', { exact: true })).toBeVisible();
   await expect(page.getByText('Imported', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '2 imports' })).toBeVisible();
   await expect(page.getByText('Processing — not ready to search yet', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: '/tmp/lattice-import-recovered.png', animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath('lattice-import-recovered.png'), animations: 'disabled' });
   await page.goto('/chat?conversationId=patent-chat');
   await expect(page.getByRole('button', { name: 'Model for this chat: qwen-test.gguf (app default).' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Review import history' })).toHaveCount(0);
@@ -1869,7 +1874,7 @@ test('chat replaces an initial retrieval failure with tool results and keeps it 
   await page.getByRole('button', { name: 'Select conversation: Patent Training', exact: true }).press('Enter');
   await expect(page.getByText('Retrieved 7 passages from 7 files', { exact: true })).toBeVisible();
   await expect(page.getByText(/no indexed documents|Answered without your documents|Document search was unavailable/)).toHaveCount(0);
-  await page.screenshot({ path: '/tmp/lattice-retrieval-recovered.png', animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath('lattice-retrieval-recovered.png'), animations: 'disabled' });
 });
 
 test('cancels a 43-document deletion after the pending document completes', async ({ page }) => {
@@ -2018,6 +2023,6 @@ test('Learning Studio integrates with the app shell and opens its Quizzes tab', 
   await expect(retries.getByText('Not passed yet · best 50\u00a0%', { exact: true })).toBeVisible();
   await expect(retries.getByRole('button', { name: 'Retake' })).toBeVisible();
   await expect(page.getByText('Quizzes passed', { exact: true })).toBeVisible();
-  await page.screenshot({ path: '/tmp/lattice-learning-studio.png', fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath('lattice-learning-studio.png'), fullPage: true, animations: 'disabled' });
   expect(errors).toEqual([]);
 });

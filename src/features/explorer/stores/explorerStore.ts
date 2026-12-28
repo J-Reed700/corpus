@@ -10,7 +10,7 @@
 
 import { create } from 'zustand';
 
-import { setFolderThreadHost } from '@/features/chat/model/folderThreadHost';
+import { setFolderThreadHost } from '@/features/chat';
 
 const ROOT_KEY = 'explorer.root';
 const WRAP_KEY = 'explorer.wrap';

@@ -74,17 +74,110 @@ pub async fn set_space_sensitivity(
         return Ok(SensitivityChangeOutcome::Unconfirmed(unconfirmed));
     }
 
+    let now = Utc::now().to_rfc3339();
     sqlx::query("UPDATE conversation_spaces SET sensitivity = ?, updated_at = ? WHERE id = ?")
         .bind(next.as_str())
-        .bind(Utc::now().to_rfc3339())
+        .bind(&now)
         .bind(vault_id.as_str())
         .execute(&mut *tx)
         .await
         .map_err(|e| HubError::Internal(format!("failed to update space sensitivity: {e}")))?;
+    if next == Sensitivity::Restricted {
+        // Raising a space to Restricted disarms Auto-push so lowering it later
+        // on a Spoke never silently resumes uploading documents to a Hub.
+        sqlx::query(
+            "UPDATE hub_uplink_spaces SET enabled = 0, updated_at = ? \
+             WHERE space_id = ? AND enabled <> 0",
+        )
+        .bind(&now)
+        .bind(vault_id.as_str())
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| HubError::Internal(format!("failed to clear space auto-push: {e}")))?;
+    }
     tx.commit()
         .await
         .map_err(|e| HubError::Internal(format!("failed to commit write tx: {e}")))?;
     Ok(SensitivityChangeOutcome::Applied(change))
+}
+
+/// Previews which clients gain or lose read access to unfiled documents if
+/// `default_vault_sensitivity` changes to `next`.
+pub async fn preview_default_sensitivity_change(
+    db: &Database,
+    next: Sensitivity,
+) -> HubResult<SensitivityChange> {
+    let mut read = db
+        .begin_read()
+        .await
+        .map_err(|e| HubError::Internal(format!("failed to begin read tx: {e}")))?;
+    let change = evaluate_default_on(&mut read, next).await?;
+    read.commit()
+        .await
+        .map_err(|e| HubError::Internal(format!("failed to commit read tx: {e}")))?;
+    Ok(change)
+}
+
+/// Sets `default_vault_sensitivity` (unfiled documents) unless an active client
+/// outside `confirmed_gaining` would gain read access. The
+/// `trg_hub_scope_host_settings_au_default_sensitivity` trigger bumps
+/// `hub_scope_state.generation` in the same transaction.
+pub async fn set_default_vault_sensitivity(
+    db: &Database,
+    next: Sensitivity,
+    confirmed_gaining: &[String],
+) -> HubResult<SensitivityChangeOutcome> {
+    let mut tx = db
+        .begin_write()
+        .await
+        .map_err(|e| HubError::Internal(format!("failed to begin write tx: {e}")))?;
+    let change = evaluate_default_on(&mut tx, next).await?;
+    let unconfirmed: Vec<ClientRef> = change
+        .impact
+        .gaining_read
+        .iter()
+        .filter(|client| !confirmed_gaining.iter().any(|id| id == client.id.as_str()))
+        .cloned()
+        .collect();
+    if !unconfirmed.is_empty() {
+        return Ok(SensitivityChangeOutcome::Unconfirmed(unconfirmed));
+    }
+
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        "UPDATE hub_host_settings SET default_vault_sensitivity = ?, updated_at = ? WHERE id = 1",
+    )
+    .bind(next.as_str())
+    .bind(&now)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| HubError::Internal(format!("failed to update default sensitivity: {e}")))?;
+    tx.commit()
+        .await
+        .map_err(|e| HubError::Internal(format!("failed to commit write tx: {e}")))?;
+    Ok(SensitivityChangeOutcome::Applied(change))
+}
+
+async fn evaluate_default_on(
+    conn: &mut SqliteConnection,
+    next: Sensitivity,
+) -> HubResult<SensitivityChange> {
+    let raw: Option<String> =
+        sqlx::query_scalar("SELECT default_vault_sensitivity FROM hub_host_settings WHERE id = 1")
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(|e| HubError::Internal(format!("failed to load default sensitivity: {e}")))?;
+    let current = match raw.as_deref() {
+        Some(value) => parse_sensitivity(value)?,
+        None => Sensitivity::Personal,
+    };
+    let clients = list_active_client_grants_on(conn).await?;
+    let impact = Policy::new().evaluate_default_sensitivity_change_impact(current, next, &clients);
+    Ok(SensitivityChange {
+        current,
+        next,
+        impact,
+    })
 }
 
 async fn evaluate_on(

@@ -6,7 +6,7 @@ import { openStudioSection } from './helpers/learningStudioNavigation';
 
 const NOTES = { sourceId: 'source-field-notes', title: 'Public field notes', site: null, kind: 'your_file', url: null };
 
-test('A held lesson is one line on the course page; its review screen takes the user’s fixes one statement at a time, then resumes', async ({ page, browserName }) => {
+test('A held lesson is one line on the course page; its review screen takes the user’s fixes one statement at a time, then resumes', async ({ page, browserName }, testInfo) => {
   await installLearningStudioBackend(page);
   await page.goto('/studio');
   await expect(page.getByRole('button', { name: /Reasoning from field observations/ })).toBeVisible();
@@ -66,7 +66,7 @@ test('A held lesson is one line on the course page; its review screen takes the 
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: `e2e-results/lesson-claim-review-narrow-${browserName}.png` });
+  await page.screenshot({ path: testInfo.outputPath(`lesson-claim-review-narrow-${browserName}.png`) });
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // Something changed: Resume starts a new attempt of the held job and returns to the course page.

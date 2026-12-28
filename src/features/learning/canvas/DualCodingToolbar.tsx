@@ -21,7 +21,16 @@ export interface DualCodingToolbarProps {
   lessonTitle: string;
   lessonObjective?: string;
   lessonBlocks?: LessonBlockItem[];
+  theme?: 'light' | 'dark';
   onApplyTemplate: (elementsJson: string, outline: string[], elementCount: number) => void;
+}
+
+function resolveDocumentTheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light';
+  const root = document.documentElement;
+  return root.classList.contains('dark') || root.getAttribute('data-theme') === 'dark'
+    ? 'dark'
+    : 'light';
 }
 
 const TEMPLATE_ICONS: Record<DualCodingTemplateId, typeof Network> = {
@@ -35,6 +44,7 @@ export function DualCodingToolbar({
   lessonTitle,
   lessonObjective,
   lessonBlocks,
+  theme,
   onApplyTemplate,
 }: DualCodingToolbarProps) {
   const drawerId = useId();
@@ -54,13 +64,18 @@ export function DualCodingToolbar({
   );
 
   const handleApply = useCallback((templateId: DualCodingTemplateId) => {
+    const resolvedTheme = theme ?? resolveDocumentTheme();
     const elements = buildDualCodingSceneElements(templateId, lessonTitle, keyPoints);
     const scene: CanvasScene = {
       type: 'excalidraw',
       version: 2,
       source: 'Lattice Learning Studio',
       elements: [...elements],
-      appState: { viewBackgroundColor: '#ffffff', theme: 'light' },
+      appState: {
+        // Excalidraw inverts the canvas in dark mode, so a dark colour here would come out light.
+        viewBackgroundColor: '#ffffff',
+        theme: resolvedTheme,
+      },
       files: {},
     };
     const sceneJson = JSON.stringify(scene);
@@ -70,7 +85,7 @@ export function DualCodingToolbar({
     const definition = DUAL_CODING_TEMPLATES.find((t) => t.id === templateId);
     setAppliedTemplate(definition?.label ?? 'Template');
     setTimeout(() => setAppliedTemplate(null), 2500);
-  }, [lessonTitle, keyPoints, onApplyTemplate]);
+  }, [lessonTitle, keyPoints, onApplyTemplate, theme]);
 
   const handleCopyMermaid = useCallback(async () => {
     try {

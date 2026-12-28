@@ -113,9 +113,9 @@ fn rescoring_overrides_the_approximate_order() {
         index
             .state
             .read()
-            .key_to_id
+            .entries
             .get(&approximate_first)
-            .map(String::as_str),
+            .map(|entry| entry.id.as_ref()),
         Some("a"),
         "precondition: the lossy index prefers `a`"
     );

@@ -154,10 +154,23 @@ pub struct SpokeHttpClient {
     upload_idle_timeout: Duration,
 }
 
+/// Normalizes a Hub base URL path, stripping trailing slashes and a trailing
+/// `/mcp` segment so reverse-proxy prefixes (`/hub-a` vs `/hub-b`) remain
+/// distinct while `/hub-a`, `/hub-a/`, and `/hub-a/mcp` refer to the same Hub.
+pub(crate) fn normalized_hub_base_path(url: &Url) -> &str {
+    let path = url.path().trim_end_matches('/');
+    let path = path.strip_suffix("/mcp").unwrap_or(path);
+    path.trim_end_matches('/')
+}
+
 /// Whether `saved` and `target` are the same Hub. A token is issued by one Hub,
-/// so one saved for `saved` must never be sent to another address.
+/// so one saved for `saved` must never be sent to another address or reverse-proxy
+/// path prefix.
 pub fn is_same_hub(saved: &str, target: &Url) -> bool {
-    Url::parse(saved.trim()).is_ok_and(|saved| saved.origin() == target.origin())
+    Url::parse(saved.trim()).is_ok_and(|saved| {
+        saved.origin() == target.origin()
+            && normalized_hub_base_path(&saved) == normalized_hub_base_path(target)
+    })
 }
 
 impl SpokeHttpClient {
@@ -260,8 +273,7 @@ impl SpokeHttpClient {
         let mut url = self.base_url.clone();
         url.set_query(None);
         url.set_fragment(None);
-        let base_path = url.path().trim_end_matches('/');
-        let base_path = base_path.strip_suffix("/mcp").unwrap_or(base_path);
+        let base_path = normalized_hub_base_path(&url).to_owned();
         let suffix = suffix.trim_start_matches('/');
         if base_path.is_empty() {
             url.set_path(&format!("/{suffix}"));
@@ -839,6 +851,20 @@ async fn ensure_ok_response(
                 }
             }
             Err(SpokeError::HttpStatus { status: 404, body })
+        }
+        StatusCode::BAD_REQUEST => {
+            let body = read_bounded_text(resp, MAX_RESPONSE_BYTES).await;
+            if let Ok(val) = serde_json::from_str::<Value>(&body) {
+                if val.get("code").and_then(Value::as_str) == Some("invalid_cursor") {
+                    let msg = val
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("sync cursor expired")
+                        .to_owned();
+                    return Err(SpokeError::InvalidCursor(msg));
+                }
+            }
+            Err(SpokeError::HttpStatus { status: 400, body })
         }
         status => {
             let body = read_bounded_text(resp, MAX_RESPONSE_BYTES).await;

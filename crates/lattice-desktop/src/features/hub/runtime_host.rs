@@ -19,7 +19,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::net::TcpListener;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -161,6 +161,12 @@ impl HubHostController {
         HubHostRuntimeState::Stopped
     }
 
+    /// Acquires the lifecycle serialization lock so callers can pair DB state
+    /// checks/updates with `start_with_guard`/`stop_with_guard` atomically.
+    pub(crate) async fn lock_lifecycle(&self) -> MutexGuard<'_, ()> {
+        self.lifecycle_op.lock().await
+    }
+
     /// Starts serving `handle.router` on `bind_addr`, replacing any running server.
     /// Serialized against concurrent `start()`/`stop()` calls. A running server on
     /// another port keeps running when the new address cannot be used.
@@ -169,7 +175,18 @@ impl HubHostController {
         bind_addr: SocketAddr,
         handle: HubHandle,
     ) -> Result<HubHostRuntimeState> {
-        let _op_guard = self.lifecycle_op.lock().await;
+        let guard = self.lock_lifecycle().await;
+        self.start_with_guard(&guard, bind_addr, handle).await
+    }
+
+    /// Starts serving `handle.router` while the caller already holds
+    /// [`Self::lock_lifecycle`].
+    pub(crate) async fn start_with_guard(
+        &self,
+        _guard: &MutexGuard<'_, ()>,
+        bind_addr: SocketAddr,
+        handle: HubHandle,
+    ) -> Result<HubHostRuntimeState> {
         let running_port = match &*self.inner.lock().await {
             InnerState::Running(srv) if !srv.server_task.is_finished() => srv
                 .bound_addr
@@ -244,14 +261,34 @@ impl HubHostController {
     /// Stops the in-app listener, giving requests in progress `drain` to finish,
     /// stops the staging sweep, and flushes all queued audit records to SQLite.
     pub async fn stop(&self, drain: Duration) -> HubHostRuntimeState {
-        let _op_guard = self.lifecycle_op.lock().await;
+        let guard = self.lock_lifecycle().await;
+        self.stop_with_guard(&guard, drain).await
+    }
+
+    /// Stops the in-app listener while the caller already holds
+    /// [`Self::lock_lifecycle`].
+    pub(crate) async fn stop_with_guard(
+        &self,
+        _guard: &MutexGuard<'_, ()>,
+        drain: Duration,
+    ) -> HubHostRuntimeState {
         self.stop_locked(drain).await
     }
 
     /// Stops the server because it could not restart with what was saved, and keeps
     /// the reason for the user.
     pub async fn stop_after_failure(&self, message: String) {
-        let _op_guard = self.lifecycle_op.lock().await;
+        let guard = self.lock_lifecycle().await;
+        self.stop_after_failure_with_guard(&guard, message).await;
+    }
+
+    /// [`Self::stop_after_failure`] while the caller already holds
+    /// [`Self::lock_lifecycle`].
+    pub(crate) async fn stop_after_failure_with_guard(
+        &self,
+        _guard: &MutexGuard<'_, ()>,
+        message: String,
+    ) {
         self.stop_locked(UI_DRAIN).await;
         *self.inner.lock().await = InnerState::Failed(message);
     }

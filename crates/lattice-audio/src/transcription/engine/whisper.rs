@@ -45,18 +45,28 @@ pub const TRANSCRIPTION_IDLE_TTL: Duration = Duration::from_secs(300);
 const INFERENCE_THREADS: usize = 4;
 
 /// Has candle load q8 weights as floats on x86, where its q8 kernels are scalar
-/// unless the build itself enables AVX2. Sets a process-wide variable, so call
-/// it first thing in `main`.
-pub fn prefer_float_weights() {
+/// unless the build itself enables AVX2.
+///
+/// # Safety
+///
+/// Sets a process-wide variable, so call it first thing in `main`, while the
+/// process has no other thread that could read the environment.
+#[allow(unsafe_code)]
+pub unsafe fn prefer_float_weights() {
     #[cfg(all(target_arch = "x86_64", not(target_feature = "avx2")))]
     std::env::set_var("CANDLE_DEQUANTIZE_ALL", "1");
 }
 
 /// Holds candle's elementwise work to [`INFERENCE_THREADS`]. That work runs on a
 /// pool of candle's own, whichever rayon pool the caller is in, sized once from
-/// this variable and otherwise from the machine. Sets a process-wide variable,
-/// so call it first thing in `main`.
-pub fn limit_candle_threads() {
+/// this variable and otherwise from the machine.
+///
+/// # Safety
+///
+/// Sets a process-wide variable, so call it first thing in `main`, while the
+/// process has no other thread that could read the environment.
+#[allow(unsafe_code)]
+pub unsafe fn limit_candle_threads() {
     if std::env::var_os("CANDLE_NUM_THREADS").is_none() {
         std::env::set_var("CANDLE_NUM_THREADS", INFERENCE_THREADS.to_string());
     }

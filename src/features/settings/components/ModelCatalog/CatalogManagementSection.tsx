@@ -10,7 +10,7 @@ import { useState } from 'react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button, SettingsRow, SettingsSection } from '@/components/ui';
-import { useModelCatalog } from '@/features/model/hooks/useModelCatalog';
+import { useModelCatalog } from '@/features/model';
 
 export function CatalogManagementSection() {
   const { cacheStats, refreshCatalog, clearCache, loadCacheStats } = useModelCatalog({

@@ -61,6 +61,81 @@ ORDER BY seq ASC
 LIMIT $4
 "#;
 
+/// Tombstones a document head on `SyncAction::Delete`, clearing `title`,
+/// `content`, and `content_hash` on both `INSERT` and `ON CONFLICT DO UPDATE`
+/// so deleted rows never retain stale content.
+const DELETE_HEAD_SQL: &str = r#"
+INSERT INTO document_heads (
+  user_id,
+  path,
+  title,
+  content,
+  content_hash,
+  version,
+  last_modified_device_id,
+  updated_at,
+  deleted_at,
+  deleted_by_device_id
+)
+VALUES ($1, $2, NULL, NULL, NULL, 1, $3, now(), now(), $3)
+ON CONFLICT (user_id, path)
+DO UPDATE SET
+  title = NULL,
+  content = NULL,
+  content_hash = NULL,
+  version = document_heads.version + 1,
+  last_modified_device_id = EXCLUDED.last_modified_device_id,
+  updated_at = now(),
+  deleted_at = now(),
+  deleted_by_device_id = EXCLUDED.deleted_by_device_id
+RETURNING version
+"#;
+
+/// Resolves the optimistic-concurrency base version required for `action`.
+///
+/// `Create` treats `None` as version `0` (expecting no document there), while
+/// `Update` and `Delete` require an explicit `base_version` so clients cannot
+/// bypass conflict detection and clobber live documents.
+fn resolve_effective_base_version(
+    action: &SyncAction,
+    base_version: Option<i64>,
+) -> AppResult<i64> {
+    match (action, base_version) {
+        (SyncAction::Create, None) => Ok(0),
+        (SyncAction::Update | SyncAction::Delete, None) => Err(AppError::Validation(
+            "base_version is required for update and delete changes".to_string(),
+        )),
+        (_, Some(version)) => Ok(version),
+    }
+}
+
+/// Returns `true` when `action` is a fresh `Create` targeting a tombstoned path.
+///
+/// A deleted document still counts its versions, but its path is free:
+/// creating a document there overwrites nothing anybody can lose. Both
+/// `base_version: None` and `base_version: Some(0)` resolve to
+/// `effective_base_version == 0`, so both qualify.
+fn creates_at_free_path(
+    action: &SyncAction,
+    effective_base_version: i64,
+    head: Option<&HeadVersionRow>,
+) -> bool {
+    matches!(action, SyncAction::Create)
+        && effective_base_version == 0
+        && head.is_some_and(|item| item.deleted)
+}
+
+/// Returns `true` when an incoming change conflicts with the current server head.
+fn has_version_conflict(
+    action: &SyncAction,
+    effective_base_version: i64,
+    head: Option<&HeadVersionRow>,
+) -> bool {
+    let server_version = head.map_or(0, |item| item.version);
+    effective_base_version != server_version
+        && !creates_at_free_path(action, effective_base_version, head)
+}
+
 #[derive(Debug, Clone)]
 pub struct PgSyncRepository {
     pool: PgPool,
@@ -156,6 +231,7 @@ struct ConflictRow {
 #[derive(sqlx::FromRow)]
 struct HeadVersionRow {
     version: i64,
+    deleted: bool,
 }
 
 #[async_trait]
@@ -336,6 +412,9 @@ impl SyncRepository for PgSyncRepository {
         let mut max_seq = Self::high_watermark_tx(&mut tx, user_id).await?;
 
         for change in changes {
+            let effective_base_version =
+                resolve_effective_base_version(&change.action, change.base_version)?;
+
             let inserted_seq = sqlx::query_scalar::<_, i64>(
                 r#"
                 INSERT INTO document_ops (
@@ -426,7 +505,7 @@ impl SyncRepository for PgSyncRepository {
 
             let head = sqlx::query_as::<_, HeadVersionRow>(
                 r#"
-                SELECT version
+                SELECT version, deleted_at IS NOT NULL AS deleted
                 FROM document_heads
                 WHERE user_id = $1 AND path = $2
                 FOR UPDATE
@@ -437,11 +516,11 @@ impl SyncRepository for PgSyncRepository {
             .fetch_optional(tx.as_mut())
             .await?;
 
-            let server_version = head.map(|item| item.version).unwrap_or(0);
+            // A deleted document still counts its versions, but its path is free:
+            // creating a document there overwrites nothing anybody can lose.
+            let server_version = head.as_ref().map_or(0, |item| item.version);
 
-            if let Some(base_version) = change.base_version
-                && base_version != server_version
-            {
+            if has_version_conflict(&change.action, effective_base_version, head.as_ref()) {
                 let conflict_row = sqlx::query_as::<_, ConflictRow>(
                     r#"
                         INSERT INTO conflicts (
@@ -471,7 +550,7 @@ impl SyncRepository for PgSyncRepository {
                 .bind(device.id)
                 .bind(change.client_op_id)
                 .bind(server_version)
-                .bind(base_version)
+                .bind(effective_base_version)
                 .fetch_one(tx.as_mut())
                 .await?;
 
@@ -492,36 +571,12 @@ impl SyncRepository for PgSyncRepository {
 
             let applied_version = match change.action {
                 SyncAction::Delete => {
-                    sqlx::query_scalar::<_, i64>(
-                        r#"
-                        INSERT INTO document_heads (
-                          user_id,
-                          path,
-                          title,
-                          content,
-                          content_hash,
-                          version,
-                          last_modified_device_id,
-                          updated_at,
-                          deleted_at,
-                          deleted_by_device_id
-                        )
-                        VALUES ($1, $2, NULL, NULL, NULL, 1, $3, now(), now(), $3)
-                        ON CONFLICT (user_id, path)
-                        DO UPDATE SET
-                          version = document_heads.version + 1,
-                          last_modified_device_id = EXCLUDED.last_modified_device_id,
-                          updated_at = now(),
-                          deleted_at = now(),
-                          deleted_by_device_id = EXCLUDED.deleted_by_device_id
-                        RETURNING version
-                        "#,
-                    )
-                    .bind(user_id)
-                    .bind(&change.path)
-                    .bind(device.id)
-                    .fetch_one(tx.as_mut())
-                    .await?
+                    sqlx::query_scalar::<_, i64>(DELETE_HEAD_SQL)
+                        .bind(user_id)
+                        .bind(&change.path)
+                        .bind(device.id)
+                        .fetch_one(tx.as_mut())
+                        .await?
                 }
                 SyncAction::Create | SyncAction::Update => {
                     sqlx::query_scalar::<_, i64>(
@@ -740,7 +795,12 @@ impl SyncRepository for PgSyncRepository {
 
 #[cfg(test)]
 mod tests {
-    use super::{PENDING_CONFLICTS_SQL, PULL_CHANGES_SQL};
+    use super::{
+        DELETE_HEAD_SQL, HeadVersionRow, PENDING_CONFLICTS_SQL, PULL_CHANGES_SQL,
+        creates_at_free_path, has_version_conflict, resolve_effective_base_version,
+    };
+    use crate::error::AppError;
+    use crate::sync::types::SyncAction;
 
     #[test]
     fn pending_conflicts_query_bounds_per_pull_payload_and_orders_oldest_first() {
@@ -755,5 +815,151 @@ mod tests {
             PULL_CHANGES_SQL.contains("AND applied_version IS NOT NULL"),
             "pull_changes must exclude rejected/conflicting document_ops with NULL applied_version"
         );
+    }
+    #[test]
+    fn effective_base_version_prevents_conflict_bypass() {
+        assert_eq!(
+            resolve_effective_base_version(&SyncAction::Create, None).ok(),
+            Some(0)
+        );
+        assert_eq!(
+            resolve_effective_base_version(&SyncAction::Create, Some(0)).ok(),
+            Some(0)
+        );
+        assert!(matches!(
+            resolve_effective_base_version(&SyncAction::Update, None),
+            Err(AppError::Validation(_))
+        ));
+        assert!(matches!(
+            resolve_effective_base_version(&SyncAction::Delete, None),
+            Err(AppError::Validation(_))
+        ));
+        assert_eq!(
+            resolve_effective_base_version(&SyncAction::Update, Some(3)).ok(),
+            Some(3)
+        );
+        assert_eq!(
+            resolve_effective_base_version(&SyncAction::Delete, Some(3)).ok(),
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn delete_head_sql_clears_content_fields_on_conflict_update() {
+        let update_part = DELETE_HEAD_SQL
+            .split("DO UPDATE SET")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(update_part.contains("title = NULL"));
+        assert!(update_part.contains("content = NULL"));
+        assert!(update_part.contains("content_hash = NULL"));
+    }
+
+    #[test]
+    fn create_at_tombstoned_path_accepts_none_and_zero_and_rejects_stale_or_update() {
+        let tombstoned = HeadVersionRow {
+            version: 3,
+            deleted: true,
+        };
+        let live = HeadVersionRow {
+            version: 3,
+            deleted: false,
+        };
+
+        // Create at a tombstoned path with base_version: None -> effective 0 -> allowed.
+        let create_none = resolve_effective_base_version(&SyncAction::Create, None).unwrap();
+        assert_eq!(create_none, 0);
+        assert!(creates_at_free_path(
+            &SyncAction::Create,
+            create_none,
+            Some(&tombstoned)
+        ));
+        assert!(!has_version_conflict(
+            &SyncAction::Create,
+            create_none,
+            Some(&tombstoned)
+        ));
+
+        // Create at a tombstoned path with base_version: Some(0) -> effective 0 -> allowed.
+        let create_zero = resolve_effective_base_version(&SyncAction::Create, Some(0)).unwrap();
+        assert_eq!(create_zero, 0);
+        assert!(creates_at_free_path(
+            &SyncAction::Create,
+            create_zero,
+            Some(&tombstoned)
+        ));
+        assert!(!has_version_conflict(
+            &SyncAction::Create,
+            create_zero,
+            Some(&tombstoned)
+        ));
+
+        // Create with stale base_version > 0 at a tombstoned path still conflicts.
+        let create_stale = resolve_effective_base_version(&SyncAction::Create, Some(1)).unwrap();
+        assert!(!creates_at_free_path(
+            &SyncAction::Create,
+            create_stale,
+            Some(&tombstoned)
+        ));
+        assert!(has_version_conflict(
+            &SyncAction::Create,
+            create_stale,
+            Some(&tombstoned)
+        ));
+
+        // Update at a tombstoned path with stale base_version (0 or > 0) still conflicts.
+        for base in [0, 1] {
+            let update_base =
+                resolve_effective_base_version(&SyncAction::Update, Some(base)).unwrap();
+            assert!(!creates_at_free_path(
+                &SyncAction::Update,
+                update_base,
+                Some(&tombstoned)
+            ));
+            assert!(has_version_conflict(
+                &SyncAction::Update,
+                update_base,
+                Some(&tombstoned)
+            ));
+        }
+
+        // Create at a live (non-deleted) path still conflicts for both None and Some(0).
+        assert!(!creates_at_free_path(
+            &SyncAction::Create,
+            create_none,
+            Some(&live)
+        ));
+        assert!(has_version_conflict(
+            &SyncAction::Create,
+            create_none,
+            Some(&live)
+        ));
+        assert!(!creates_at_free_path(
+            &SyncAction::Create,
+            create_zero,
+            Some(&live)
+        ));
+        assert!(has_version_conflict(
+            &SyncAction::Create,
+            create_zero,
+            Some(&live)
+        ));
+
+        // Create at an absent path succeeds for both None and Some(0), conflicts for stale > 0.
+        assert!(!has_version_conflict(
+            &SyncAction::Create,
+            create_none,
+            None
+        ));
+        assert!(!has_version_conflict(
+            &SyncAction::Create,
+            create_zero,
+            None
+        ));
+        assert!(has_version_conflict(
+            &SyncAction::Create,
+            create_stale,
+            None
+        ));
     }
 }

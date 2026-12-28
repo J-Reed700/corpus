@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { router } from '@/routes';
+import { navigateApp } from '@/shared/navigation/appNavigator';
 import { toast } from '@/stores/toastStore';
 
 import { ModelSetupModal } from './ModelSetupModal';
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   catalog: { systemCapabilities: null as null | { available_disk_gb: number }, compatibleModels: [] as unknown[] },
   api: { checkFirstRunStatus: vi.fn(), recommendChatModels: vi.fn(), downloadDefaultEmbeddingModel: vi.fn(), downloadModel: vi.fn(), setCloudApiKey: vi.fn(), listCloudModels: vi.fn(), updateSettings: vi.fn() },
 }));
-vi.mock('@/routes', () => ({ router: { navigate: vi.fn() } }));
+vi.mock('@/shared/navigation/appNavigator', () => ({ navigateApp: vi.fn() }));
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({ useModelCatalog: () => mocks.catalog }));
 vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
@@ -50,7 +50,7 @@ beforeEach(() => {
   });
   mocks.api.downloadDefaultEmbeddingModel.mockReset().mockResolvedValue({ ok: true, data: 'embed-job' });
   mocks.api.downloadModel.mockReset().mockResolvedValue({ ok: true, data: { id: 'chat-job' } });
-  vi.mocked(router.navigate).mockReset();
+  vi.mocked(navigateApp).mockReset();
   keySaved = false;
   mocks.api.setCloudApiKey.mockReset().mockImplementation(async () => { keySaved = true; return { ok: true, data: null }; });
   mocks.api.listCloudModels.mockReset().mockImplementation(async () => ({
@@ -148,7 +148,7 @@ describe('ModelSetupModal', () => {
     expect(props.onDismiss).toHaveBeenCalled();
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
     expect(props.onComplete).toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(navigateApp).not.toHaveBeenCalled();
   });
 
   it('sends the user to Connections when clicking Connect local server', async () => {
@@ -157,7 +157,7 @@ describe('ModelSetupModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect local server' }));
     expect(props.onDismiss).toHaveBeenCalled();
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
-    expect(router.navigate).toHaveBeenCalledWith('/settings?tab=chat');
+    expect(navigateApp).toHaveBeenCalledWith('/settings?tab=chat');
     expect(props.onComplete).toHaveBeenCalled();
   });
 
@@ -166,7 +166,7 @@ describe('ModelSetupModal', () => {
     await install();
     fireEvent.click(screen.getByRole('button', { name: 'See all models' }));
     expect(props.onDismiss).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith('/settings?tab=models');
+    expect(navigateApp).toHaveBeenCalledWith('/settings?tab=models');
     expect(props.onComplete).toHaveBeenCalled();
   });
 });

@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { CitationCard } from '@/features/reading/citations';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { fromStudySource } from '@/features/reading/model/sourceAdapter';
+import { CitationCard, fromStudySource } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import type { StudySourceDto } from '@/lib/bindings';
 
 function safeExternalHref(value?: string | null) {

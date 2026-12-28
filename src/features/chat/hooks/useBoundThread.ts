@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { Conversation } from '@/types/conversation';

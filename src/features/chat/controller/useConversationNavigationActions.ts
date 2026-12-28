@@ -2,8 +2,7 @@ import { useCallback } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { spacesQueryOptions } from '@/features/spaces/api/queries';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { GENERAL_SPACE_ID, spacesQueryOptions } from '@/features/spaces';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys, type ConversationListParams } from '@/shared/conversations/conversationKeys';
 import type { ConversationsState, LoadConversationsOverrides, LoadMessageBookmarksOverrides } from '@/shared/conversations/conversationsStore.types';

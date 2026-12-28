@@ -12,8 +12,8 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Readers run side by side in WAL mode and each connection keeps its own page cache, so this
-/// bounds memory.
-const READER_MAX_CONNECTIONS: u32 = 8;
+/// bounds memory (4 readers × 8 MiB + 1 writer × 16 MiB = 48 MiB ceiling, down from 180 MiB).
+const READER_MAX_CONNECTIONS: u32 = 4;
 
 /// Writers serialize through a dedicated single-connection pool so reading spikes
 /// never starve write transactions.
@@ -22,11 +22,22 @@ const WRITER_MAX_CONNECTIONS: u32 = 1;
 /// One connection stays open so the first unit after a quiet spell does not pay for opening it.
 const MIN_CONNECTIONS: u32 = 1;
 
-/// An idle connection closes and gives back its cache.
-const IDLE_TIMEOUT: Duration = Duration::from_secs(600);
+/// An idle connection closes and gives back its cache quickly after burst reads.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// A connection is replaced so the optimize at open runs again in a long session.
 const MAX_LIFETIME: Duration = Duration::from_secs(1800);
+
+/// Physical WAL file size ceiling (64 MiB): SQLite truncates the `-wal` file
+/// after checkpoints once it exceeds this bound instead of letting bulk
+/// indexing or migrations leave a multi-hundred-MiB WAL on disk indefinitely.
+const JOURNAL_SIZE_LIMIT_BYTES: &str = "67108864";
+
+/// Per-reader SQLite page cache budget (8 MiB, negative = KiB).
+const READER_CACHE_SIZE_KIB: &str = "-8000";
+
+/// Writer SQLite page cache budget (16 MiB, negative = KiB).
+const WRITER_CACHE_SIZE_KIB: &str = "-16000";
 
 /// The rows ANALYZE reads per index when optimize refreshes statistics, SQLite's recommended
 /// bound, which keeps it short on a large library.
@@ -120,7 +131,15 @@ impl DatabaseConnection {
         let (reader_pool, writer_pool, recovered_from) =
             Self::create_pools_with_corruption_recovery(&db_path).await?;
         let database = Database::with_writer_pool(reader_pool, writer_pool);
+        Self::assert_foreign_keys_enabled(&database).await?;
 
+        Ok(Self {
+            database,
+            recovered_from,
+        })
+    }
+
+    async fn assert_foreign_keys_enabled(database: &Database) -> Result<()> {
         let mut read = database
             .begin_read()
             .await
@@ -138,11 +157,7 @@ impl DatabaseConnection {
                 "Failed to enable foreign key constraints".to_string(),
             ));
         }
-
-        Ok(Self {
-            database,
-            recovered_from,
-        })
+        Ok(())
     }
 
     /// Opens an existing SQLite database without creating it, without running
@@ -163,7 +178,7 @@ impl DatabaseConnection {
             .pragma("foreign_keys", "ON")
             .pragma("journal_mode", "WAL")
             .pragma("synchronous", "NORMAL")
-            .pragma("cache_size", "-20000")
+            .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES)
             .pragma("temp_store", "MEMORY")
             .pragma("mmap_size", "268435456")
             .analysis_limit(ANALYSIS_LIMIT)
@@ -177,6 +192,7 @@ impl DatabaseConnection {
                 ))
             })?;
         let database = Database::with_writer_pool(reader_pool, writer_pool);
+        Self::assert_foreign_keys_enabled(&database).await?;
         Ok(Self {
             database,
             recovered_from: None,
@@ -210,7 +226,7 @@ impl DatabaseConnection {
             .pragma("foreign_keys", "ON") // Enable foreign keys
             .pragma("journal_mode", "WAL") // Write-ahead logging for better concurrency
             .pragma("synchronous", "NORMAL") // Balance between safety and speed
-            .pragma("cache_size", "-20000") // 20MB cache
+            .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES) // Cap retained WAL size at 64 MiB
             .pragma("temp_store", "MEMORY") // Use memory for temp tables
             .pragma("mmap_size", "268435456") // 256MB mapped database cache
             .analysis_limit(ANALYSIS_LIMIT)
@@ -283,11 +299,14 @@ impl DatabaseConnection {
         // and would abort `SqliteConnection::close()` before worker shutdown.
         let writer_options = connect_options
             .clone()
+            .pragma("auto_vacuum", "INCREMENTAL")
+            .pragma("cache_size", WRITER_CACHE_SIZE_KIB)
             .pragma("optimize", "0x10002")
             .optimize_on_close(true, Some(ANALYSIS_LIMIT));
         let writer_pool = writer_pool_options().connect_with(writer_options).await?;
         let reader_options = connect_options
             .clone()
+            .pragma("cache_size", READER_CACHE_SIZE_KIB)
             .pragma("query_only", "ON")
             .optimize_on_close(false, None);
         let reader_pool = reader_pool_options().connect_lazy_with(reader_options);
@@ -334,6 +353,7 @@ pub async fn open_to_read(path: &Path) -> Result<Database, PersistenceError> {
         .filename(path)
         .read_only(true)
         .create_if_missing(false)
+        .busy_timeout(BUSY_TIMEOUT)
         .journal_mode(SqliteJournalMode::Delete)
         .foreign_keys(false);
     open_single_connection(options).await
@@ -345,6 +365,7 @@ pub async fn open_to_change(path: &Path) -> Result<Database, PersistenceError> {
     let options = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(false)
+        .busy_timeout(BUSY_TIMEOUT)
         .journal_mode(SqliteJournalMode::Delete)
         .foreign_keys(false);
     open_single_connection(options).await
@@ -403,7 +424,14 @@ mod tests {
                     .fetch_one(&mut *conn)
                     .await
                     .unwrap(),
-                -20_000
+                -8_000
+            );
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>("PRAGMA journal_size_limit")
+                    .fetch_one(&mut *conn)
+                    .await
+                    .unwrap(),
+                67_108_864
             );
             assert_eq!(
                 sqlx::query_scalar::<_, i64>("PRAGMA temp_store")
@@ -436,6 +464,27 @@ mod tests {
                 .await
                 .unwrap(),
             0
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA cache_size")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            -16_000
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA journal_size_limit")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            67_108_864
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA auto_vacuum")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            2
         );
         writer.commit().await.unwrap();
 
@@ -681,5 +730,49 @@ mod tests {
         let moved = dir.path().join("populated-moved.db");
         rename_after_sqlite_close(&db, &moved).await.unwrap();
         assert!(moved.exists());
+    }
+
+    #[tokio::test]
+    async fn helper_openers_apply_busy_timeout_and_existing_open_verifies_foreign_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("pragmas.db");
+        let conn = DatabaseConnection::new(db.clone()).await.unwrap();
+        conn.close().await.unwrap();
+
+        let existing = DatabaseConnection::open_existing_no_migrate(db.clone())
+            .await
+            .unwrap();
+        let mut read = existing.database().begin_read().await.unwrap();
+        let fk: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(&mut *read)
+            .await
+            .unwrap();
+        assert_eq!(fk, 1);
+        read.commit().await.unwrap();
+        existing.close().await.unwrap();
+
+        let expected_ms = i64::try_from(BUSY_TIMEOUT.as_millis()).unwrap();
+        // Open with `open_to_change` first so the test database transitions
+        // from WAL to rollback journal mode before `open_to_read` opens it
+        // read-only with `journal_mode = DELETE`.
+        let rw = open_to_change(&db).await.unwrap();
+        let mut w = rw.begin_read().await.unwrap();
+        let rw_busy: i64 = sqlx::query_scalar("PRAGMA busy_timeout")
+            .fetch_one(&mut *w)
+            .await
+            .unwrap();
+        assert_eq!(rw_busy, expected_ms);
+        w.commit().await.unwrap();
+        rw.close().await;
+
+        let ro = open_to_read(&db).await.unwrap();
+        let mut r = ro.begin_read().await.unwrap();
+        let ro_busy: i64 = sqlx::query_scalar("PRAGMA busy_timeout")
+            .fetch_one(&mut *r)
+            .await
+            .unwrap();
+        assert_eq!(ro_busy, expected_ms);
+        r.commit().await.unwrap();
+        ro.close().await;
     }
 }

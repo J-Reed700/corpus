@@ -19,8 +19,7 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
+import { useActiveModels, useDownloadedModels } from '@/features/model';
 import type { ActiveModels, ModelRef } from '@/lib/bindings';
 import type { RoleId } from '@/shared/settings/roleConfig';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';

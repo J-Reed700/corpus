@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files/hooks/useLibraryDocumentsQuery';
+import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files';
 import { VaultAPI, type ApiClient } from '@/lib/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';

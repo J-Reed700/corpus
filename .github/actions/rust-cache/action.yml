@@ -3,8 +3,13 @@ description: Swatinem/rust-cache, with the workspace's build profiles in its key
 
 inputs:
   key:
-    description: Separates this job's cache from the others.
-    required: true
+    description: Optional suffix added to the automatic job-based cache key.
+    required: false
+    default: ''
+  shared-key:
+    description: Optional shared cache key used across multiple jobs instead of the automatic job-based key.
+    required: false
+    default: ''
   save-if:
     description: Whether this run may save a cache.
     required: true
@@ -30,8 +35,9 @@ runs:
         awk '/^\[/ { on = /^\[profile[.]/ } on && NF && !/^#/' Cargo.toml > "$dir/config.toml"
         test -s "$dir/config.toml" || { echo "::error::no [profile.*] tables found in Cargo.toml"; exit 1; }
 
-    - uses: Swatinem/rust-cache@v2
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         key: ${{ inputs.key }}
+        shared-key: ${{ inputs.shared-key }}
         save-if: ${{ inputs.save-if }}
         cache-on-failure: true

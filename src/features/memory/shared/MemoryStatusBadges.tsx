@@ -1,9 +1,11 @@
 import type { MemoryCatalogItemDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
-import { memoryStatusLabels } from '@/shared/memory/formatters';
+import { type MemoryStatusLabel, memoryStatusLabels } from '@/shared/memory/formatters';
 
-const TONE_CLASS = {
+const TONE_CLASS: Record<MemoryStatusLabel, string> = {
   Replaced: 'bg-[hsl(var(--text-primary)/0.06)] text-text-tertiary',
+  Resolved: 'bg-[hsl(var(--text-primary)/0.06)] text-text-tertiary',
+  Forgotten: 'bg-[hsl(var(--text-primary)/0.06)] text-text-tertiary',
   Scheduled: 'bg-[hsl(var(--accent)/0.12)] text-[hsl(var(--accent))]',
   Expired: 'bg-[hsl(var(--warning)/0.16)] text-[hsl(var(--warning-fg))]',
 };
@@ -11,7 +13,7 @@ const TONE_CLASS = {
 export function MemoryStatusBadges({
   item,
 }: {
-  item: Pick<MemoryCatalogItemDto, 'validFrom' | 'validUntil' | 'supersededBy'>;
+  item: Pick<MemoryCatalogItemDto, 'state' | 'forgotten' | 'validFrom' | 'validUntil' | 'supersededBy'>;
 }) {
   return memoryStatusLabels(item).map((label) => (
     <span

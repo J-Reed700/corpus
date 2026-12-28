@@ -1,9 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { formatSourceForReader } from '@/features/learning/sources/sourceReaderFormat';
-import { ArticleText } from '@/features/reading/components/ArticleText';
-import { articleBlocks } from '@/features/reading/model/articleBlocks';
-import { blocksWithin } from '@/features/reading/model/inlineMarkdown';
+import { articleBlocks, ArticleText, blocksWithin } from '@/features/reading';
 
 /** How much of the saved text the preview shows, in whole blocks, before the reader takes over. */
 const PREVIEW_CHARS = 900;

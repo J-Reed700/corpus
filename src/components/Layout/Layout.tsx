@@ -22,10 +22,9 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
-import { IndexingStatusRail } from '@/features/files/components/IndexingStatus/IndexingStatusRail';
+import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
-import { DownloadsDrawerOnDemand } from '@/features/model/components/Downloads/DownloadsDrawerOnDemand';
-import { HeaderDownloadsIndicator } from '@/features/model/components/Downloads/HeaderDownloadsIndicator';
+import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
@@ -310,7 +309,7 @@ export function Layout() {
 
       {/* The page: one lit sheet set into the chrome. */}
       <div className="relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-bg shadow-sheet">
-        <Outlet key={location.pathname} />
+        <Outlet />
       </div>
 
       {/* Downloads UI. The single IPC listener lives in App.tsx; this only reads the store. */}

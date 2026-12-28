@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useJournalNote } from '@/features/journal/hooks/useJournalNote';
+import { deferred } from '@/tests/deferred';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 const api = vi.hoisted(() => ({
@@ -81,6 +82,37 @@ describe('useJournalNote autosave', () => {
     expect(deleted).toBe(false);
     expect(result.current.saveError).toBe('page is locked');
     expect(result.current.activeNote?.id).toBe('bread');
+  });
+
+  it.each(['deleteActiveNote', 'deletePage'] as const)('does not bring a page back when a late autosave lands after %s', async (remove) => {
+    const { result } = mount();
+    await waitFor(() => expect(result.current.activeNote?.id).toBe('bread'));
+    const removal = deferred<{ ok: true; data: null }>();
+    const write = deferred<{ ok: true; data: WorkspaceNote }>();
+    const reread = deferred<{ ok: true; data: { notes: WorkspaceNote[] } }>();
+    api.deleteWorkspaceNote.mockReturnValueOnce(removal.promise);
+    api.updateWorkspaceNote.mockReturnValueOnce(write.promise);
+    // Held back so the list shows only what the editor itself put there.
+    api.listWorkspaceNotes.mockImplementation(() => reread.promise);
+    let deleted!: Promise<boolean>;
+    act(() => { deleted = remove === 'deletePage' ? result.current.deletePage('bread') : result.current.deleteActiveNote(); });
+    await waitFor(() => expect(api.deleteWorkspaceNote).toHaveBeenCalled());
+    act(() => result.current.updateNote((note) => ({ ...note, content: 'One more line.' })));
+    await waitFor(() => expect(api.updateWorkspaceNote).toHaveBeenCalledTimes(1));
+
+    await act(async () => { removal.resolve({ ok: true, data: null }); });
+    await waitFor(() => expect(result.current.pages.map((p) => p.id)).toEqual(['soup']));
+    await act(async () => {
+      write.resolve({ ok: true, data: page('bread', { revision: 1 }) });
+      // Long enough for the query cache to notify the hook.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(result.current.pages.map((p) => p.id)).toEqual(['soup']);
+
+    await act(async () => {
+      reread.resolve({ ok: true, data: { notes: [page('soup')] } });
+      await deleted;
+    });
   });
 
   it('reports a journal whose pages could not be read', async () => {

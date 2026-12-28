@@ -9,6 +9,8 @@
 
 # Upstream llama.cpp tag compiled by .github/workflows/llama-build.yml.
 llama_cpp_tag v0.7.0
+# Immutable commit SHA that llama_cpp_tag must resolve to.
+llama_cpp_commit 620d2225cc436ab0b001e3200e590e3b286ef9ab
 # GitHub release holding the binaries. Bump the -rN suffix to rebuild the
 # same llama.cpp tag; published releases are never overwritten.
 release llama/v0.7.0-r3

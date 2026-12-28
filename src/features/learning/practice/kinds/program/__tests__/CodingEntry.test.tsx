@@ -14,9 +14,10 @@ import { CodingEntry, type CodingBuildChoice } from '../CodingEntry';
 import { programApi } from '../programApi';
 import { programSession } from './fixtures';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api', () => ({ default: {}, VaultAPI: {} }));
+vi.mock('@/lib/apiResult', () => {
   let count = 0;
-  return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, default: {}, VaultAPI: {} };
+  return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, isConflict: () => false };
 });
 
 vi.mock('../programApi', () => ({ programApi: { startBuild: vi.fn() } }));

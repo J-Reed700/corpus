@@ -911,6 +911,51 @@ fn read_token_file_reads_valid_token_and_rejects_empty_or_oversized() {
     assert!(read_token_file(&oversized).is_err());
 }
 
+#[test]
+fn read_token_file_errors_never_leak_local_filesystem_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir_str = temp.path().display().to_string();
+
+    let missing = temp.path().join("missing-secret.tok");
+    let missing_err = read_token_file(&missing).unwrap_err().to_string();
+    assert!(!missing_err.contains(&dir_str), "leaked dir: {missing_err}");
+    assert!(
+        !missing_err.contains("missing-secret.tok"),
+        "leaked filename: {missing_err}"
+    );
+
+    let dir_err = read_token_file(temp.path()).unwrap_err().to_string();
+    assert!(!dir_err.contains(&dir_str), "leaked dir: {dir_err}");
+
+    let empty = temp.path().join("empty-secret.tok");
+    std::fs::write(&empty, "  \n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&empty, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let empty_err = read_token_file(&empty).unwrap_err().to_string();
+    assert!(!empty_err.contains(&dir_str), "leaked dir: {empty_err}");
+    assert!(
+        !empty_err.contains("empty-secret.tok"),
+        "leaked filename: {empty_err}"
+    );
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let shared = temp.path().join("world-readable.tok");
+        std::fs::write(&shared, "secret-token").unwrap();
+        std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let shared_err = read_token_file(&shared).unwrap_err().to_string();
+        assert!(!shared_err.contains(&dir_str), "leaked dir: {shared_err}");
+        assert!(
+            !shared_err.contains("world-readable.tok"),
+            "leaked filename: {shared_err}"
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn read_token_file_accepts_owner_only_modes_and_rejects_shared_modes() {

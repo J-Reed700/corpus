@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { Cpu, GitBranch, Library, Paperclip, RefreshCw, Scissors, ScrollText } from 'lucide-react';
 
 import type { useComposer } from '@/features/chat/hooks/useComposer';
-import type { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
+import type { useDownloadedModels } from '@/features/model';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { toast } from '@/stores/toastStore';

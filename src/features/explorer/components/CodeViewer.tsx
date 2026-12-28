@@ -21,6 +21,8 @@ import { rangeHighlight, rangeHighlightField, revealLines, setRangeHighlight } f
 import { activeTextSelection, textPicking } from '@/lib/code/textPicking';
 import { viewerTheme } from '@/lib/code/viewerTheme';
 
+import './explorer.css';
+
 export interface CodeContextMenuInfo {
   x: number;
   y: number;

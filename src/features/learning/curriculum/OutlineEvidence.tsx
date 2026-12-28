@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 
 import type { OutlineEvidenceQuery } from '@/features/learning/api/evidenceQueries';
-import { CitationCard } from '@/features/reading/citations';
+import { CitationCard } from '@/features/reading';
 import type { LearningOutlineCitationDto } from '@/lib/bindings';
 
 export function OutlineEvidenceStatus({ report }: { report: OutlineEvidenceQuery }) {

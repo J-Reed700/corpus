@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 
 import { isTauri } from '@tauri-apps/api/core';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import { registerShutdownHold } from '@/lib/shutdownHolds';
+import { closeCurrentWindow } from '@/shared/runtime/nativeWindow';
 import { registerReloadGuard } from '@/shared/runtime/reloadGuard';
 import { toast } from '@/stores/toastStore';
 
@@ -35,7 +35,7 @@ async function confirmUnsavedForAllFolders(): Promise<boolean> {
 async function askThenClose(): Promise<void> {
   if (!(await confirmUnsavedForAllFolders())) return;
   try {
-    await getCurrentWindow().close();
+    await closeCurrentWindow();
   } catch (error) {
     toast.error("Couldn't close the window", { message: error instanceof Error ? error.message : String(error) });
   }

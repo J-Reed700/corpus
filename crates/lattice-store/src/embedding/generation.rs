@@ -157,6 +157,38 @@ pub async fn count_chunks_with_content(db: &Database) -> Result<i64> {
     Ok(count)
 }
 
+/// Delete one bounded batch of superseded `embedding_generation_vectors` rows
+/// whose `model_identity` no longer matches the active embedding generation.
+///
+/// Called iteratively by idle maintenance (yielding between batches) so
+/// switching embedding models does not permanently retain hundreds of megabytes
+/// of old float32 BLOBs in `lattice.db` and every local backup.
+pub async fn prune_superseded_batch(
+    db: &Database,
+    active_identity: &str,
+    batch_size: i64,
+) -> Result<u64> {
+    if batch_size <= 0 {
+        return Ok(0);
+    }
+    let mut tx = db.begin_write().await?;
+    let deleted = sqlx::query(
+        "DELETE FROM embedding_generation_vectors \
+         WHERE rowid IN (\
+             SELECT rowid FROM embedding_generation_vectors \
+             WHERE model_identity != ? \
+             LIMIT ?\
+         )",
+    )
+    .bind(active_identity)
+    .bind(batch_size)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(deleted)
+}
+
 /// Never restore vectors from another model, even if dimensions happen to match.
 pub async fn restore(
     db: &Database,
@@ -289,5 +321,40 @@ mod tests {
             .unwrap();
         assert!(end.entries.is_empty());
         assert!(end.cursor.is_empty());
+    }
+
+    #[tokio::test]
+    async fn prune_superseded_batch_deletes_only_old_identities_in_bounded_batches() {
+        let (db, pool) = database().await;
+        for (model, chunk) in [
+            ("old-1", "a"),
+            ("old-1", "b"),
+            ("old-2", "a"),
+            ("active", "a"),
+            ("active", "b"),
+        ] {
+            sqlx::query("INSERT INTO embedding_generation_vectors (model_identity, chunk_id, content_hash, embedding, dimension) VALUES (?, ?, 'h', ?, 2)")
+                .bind(model)
+                .bind(chunk)
+                .bind(embedding_encoding::encode_embedding(&[1.0, 0.0]))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        let first = prune_superseded_batch(&db, "active", 2).await.unwrap();
+        assert_eq!(first, 2);
+        let second = prune_superseded_batch(&db, "active", 2).await.unwrap();
+        assert_eq!(second, 1);
+        let third = prune_superseded_batch(&db, "active", 2).await.unwrap();
+        assert_eq!(third, 0);
+
+        let remaining: Vec<String> = sqlx::query_scalar(
+            "SELECT model_identity FROM embedding_generation_vectors ORDER BY chunk_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(remaining, vec!["active".to_string(), "active".to_string()]);
     }
 }

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
-import { useIndexingStatusQuery } from '@/features/files/hooks/useIndexingStatusQuery';
-import { useFlashcardDecks } from '@/features/learning/recall/flashcards/useFlashcards';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
+import { useIndexingStatusQuery } from '@/features/files/shell';
+import { useFlashcardDecks } from '@/features/learning/shell';
+import { useDownloadState } from '@/features/model/shell';
 import type { ActivitySnapshotDto } from '@/lib/bindings';
 
 import { readIris, type IrisReading } from '../model/irisReading';

@@ -17,12 +17,12 @@ export interface RecentReviewsProps {
 }
 
 const SOURCE_PILL_TONES: Record<ReviewSourceKindDto, string> = {
-  document: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  document_comparison: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  folder_baseline: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  folder_comparison: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  document: 'bg-accent-muted text-accent',
+  document_comparison: 'bg-success-muted text-success-fg',
+  folder_baseline: 'bg-warning-muted text-warning-fg',
+  folder_comparison: 'bg-warning-muted text-warning-fg',
   git: 'bg-surface-raised text-text-secondary',
-  change_request: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  change_request: 'bg-surface-sunken text-text-primary ring-1 ring-inset ring-border-subtle',
 };
 
 /** What a review holds, in one line: its size, and the discussions still open. */

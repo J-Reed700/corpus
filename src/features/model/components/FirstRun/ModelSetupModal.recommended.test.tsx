@@ -4,14 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { router } from '@/routes';
+import { navigateApp } from '@/shared/navigation/appNavigator';
 
 import { ModelSetupModal } from './ModelSetupModal';
 
 const mocks = vi.hoisted(() => ({
   api: { checkFirstRunStatus: vi.fn(), recommendChatModels: vi.fn(), downloadDefaultEmbeddingModel: vi.fn(), downloadModel: vi.fn() },
 }));
-vi.mock('@/routes', () => ({ router: { navigate: vi.fn() } }));
+vi.mock('@/shared/navigation/appNavigator', () => ({ navigateApp: vi.fn() }));
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({ useModelCatalog: () => ({ systemCapabilities: null, compatibleModels: [] }) }));
 vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
@@ -80,7 +80,7 @@ beforeEach(() => {
   mocks.api.recommendChatModels.mockReset().mockResolvedValue({ ok: true, data: recommendations() });
   mocks.api.downloadDefaultEmbeddingModel.mockReset().mockResolvedValue({ ok: true, data: 'embed-job' });
   mocks.api.downloadModel.mockReset().mockResolvedValue({ ok: true, data: { id: 'chat-job' } });
-  vi.mocked(router.navigate).mockReset();
+  vi.mocked(navigateApp).mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -196,7 +196,7 @@ describe('ModelSetupModal recommended list', () => {
     await cards();
     fireEvent.click(screen.getByRole('button', { name: 'See all models' }));
     expect(props.onDismiss).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith('/settings?tab=models');
+    expect(navigateApp).toHaveBeenCalledWith('/settings?tab=models');
     expect(props.onComplete).toHaveBeenCalled();
   });
 });

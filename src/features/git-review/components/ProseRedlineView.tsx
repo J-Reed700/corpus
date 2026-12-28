@@ -283,11 +283,11 @@ export function ProseRedlineView({
                       isSelected
                         ? 'border-accent bg-accent/10'
                         : row.kind === 'added'
-                          ? 'border-emerald-500/45 hover:bg-emerald-500/5'
+                          ? 'border-success/45 hover:bg-success-muted/40'
                           : row.kind === 'deleted'
-                            ? 'border-rose-500/45 hover:bg-rose-500/5'
+                            ? 'border-danger/45 hover:bg-danger-muted/40'
                             : row.kind === 'changed'
-                              ? 'border-amber-500/40 hover:bg-[hsl(var(--text-primary)/0.025)]'
+                              ? 'border-warning/40 hover:bg-[hsl(var(--text-primary)/0.025)]'
                               : 'border-transparent hover:bg-[hsl(var(--text-primary)/0.025)]',
                     )}
                   >
@@ -313,7 +313,7 @@ export function ProseRedlineView({
                           isSelected
                             ? 'font-medium text-accent'
                             : row.kind === 'deleted'
-                              ? 'text-rose-600/70 dark:text-rose-400/70'
+                              ? 'text-danger-fg/75'
                               : 'text-text-muted/55 group-hover:text-text-secondary',
                         )}
                       >
@@ -335,7 +335,7 @@ export function ProseRedlineView({
                             return (
                               <ins
                                 key={runIndex}
-                                className="rounded-[2px] bg-emerald-500/12 px-0.5 text-emerald-700 underline decoration-emerald-500/40 decoration-1 underline-offset-2 dark:text-emerald-300"
+                                className="rounded-[2px] bg-success-muted px-0.5 text-success-fg underline decoration-success/45 decoration-1 underline-offset-2"
                               >
                                 {run.text}
                               </ins>
@@ -345,7 +345,7 @@ export function ProseRedlineView({
                             return (
                               <del
                                 key={runIndex}
-                                className="rounded-[2px] bg-rose-500/12 px-0.5 text-rose-700 line-through decoration-rose-500/60 dark:text-rose-300"
+                                className="rounded-[2px] bg-danger-muted px-0.5 text-danger-fg line-through decoration-danger/60"
                               >
                                 {run.text}
                               </del>

@@ -10,5 +10,7 @@ mod turns;
 pub use attachments::reconcile_orphaned_attachments;
 pub use download_sessions::{reconcile_orphaned_sessions, reconcile_stale_downloads};
 pub use library_sweeps::{open_gate_if_owner, LibrarySweeps};
-pub use model_files::reconcile_orphaned_files;
+pub use model_files::{
+    reconcile_orphaned_files, sweep_stale_model_part_files, STALE_MODEL_PART_MAX_AGE,
+};
 pub use turns::{reconcile_interrupted_verifications, reconcile_stuck_turns};

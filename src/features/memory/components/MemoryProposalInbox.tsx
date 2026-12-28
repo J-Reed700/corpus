@@ -21,6 +21,7 @@ export function MemoryProposalInbox() {
   const { acceptOwnerProposals } = useHubControlMutations();
 
   const proposals = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const hasIndividualPending = Object.values(pendingById).some(Boolean);
   const ownerSafeCount = proposals.filter(
     (p) => p.provenanceTrust === 'owner' && p.evidenceTrust === 'owner',
   ).length;
@@ -28,6 +29,10 @@ export function MemoryProposalInbox() {
   const handleAcceptOwnerSafe = async () => {
     try {
       const res = await acceptOwnerProposals.mutateAsync();
+      if (res.acceptedCount === 0 && res.skippedCount === 0) {
+        toast.info('No pending proposals from your devices to accept');
+        return;
+      }
       const accepted = `Accepted ${proposalCount(res.acceptedCount)} from your devices`;
       if (res.skippedCount > 0) {
         toast.warning(accepted, {
@@ -87,7 +92,7 @@ export function MemoryProposalInbox() {
           <Button
             size="sm"
             variant="outline"
-            disabled={acceptOwnerProposals.isPending}
+            disabled={acceptOwnerProposals.isPending || hasIndividualPending}
             onClick={() => void handleAcceptOwnerSafe()}
           >
             <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
@@ -185,7 +190,7 @@ export function MemoryProposalInbox() {
               <div className="mt-3 flex items-center gap-2">
                 <Button
                   size="sm"
-                  disabled={Boolean(pendingAction)}
+                  disabled={Boolean(pendingAction) || acceptOwnerProposals.isPending}
                   onClick={() => accept(p.id)}
                 >
                   <Check className="mr-1 h-3.5 w-3.5" />
@@ -194,7 +199,7 @@ export function MemoryProposalInbox() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={Boolean(pendingAction)}
+                  disabled={Boolean(pendingAction) || acceptOwnerProposals.isPending}
                   onClick={() => reject(p.id)}
                 >
                   <X className="mr-1 h-3.5 w-3.5" />
