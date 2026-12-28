@@ -171,6 +171,9 @@ lopdf = { version = "0.44", default-features = false }   # builds synthetic PDF 
 md5 = "0.7"        # checksum fixtures in embedding/metadata integration tests
 tokio = { workspace = true, features = ["test-util"] }   # paused clocks for the stream-timeout tests
 
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1.1", features = ["time"] }   # processor time in the performance example
+
 
 [features]
 default = ["custom-protocol", "learning-labs"]
