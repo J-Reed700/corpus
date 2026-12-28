@@ -40,6 +40,18 @@ pub const GENERAL_SPACE_ID: &str = "space_general";
 pub struct MemoryBulkOutcome {
     pub updated_ids: Vec<String>,
     pub skipped_ids: Vec<String>,
+    /// How many of the updated ones a restore brought back for no chat to use.
+    pub restored_unused: u32,
+}
+
+/// What one command left behind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryCommandOutcome {
+    /// The memory's id, or the replacement's after a correction.
+    pub item_id: String,
+    /// A restore brought the memory back for no chat to use. It has no chat of its
+    /// own, and sharing it as before would have let more people read it.
+    pub restored_unused: bool,
 }
 
 /// Trims user-authored memory text and holds it to the single-message limit.
@@ -140,13 +152,15 @@ pub async fn create_standalone_memory(
     Ok(item_id)
 }
 
-/// Applies one command to any memory by id. Returns the id that now carries the
-/// memory: the replacement after a correction, otherwise the same one.
-pub async fn apply_global_command(db: &Database, cmd: &KnowledgeCommand) -> Result<String> {
+/// Applies one command to any memory by id.
+pub async fn apply_global_command(
+    db: &Database,
+    cmd: &KnowledgeCommand,
+) -> Result<MemoryCommandOutcome> {
     let mut tx = db.begin_write().await?;
-    let item_id = apply_command_tx(&mut tx, cmd, &now_utc_millis()).await?;
+    let outcome = apply_command_tx(&mut tx, cmd, &now_utc_millis()).await?;
     tx.commit().await?;
-    Ok(item_id)
+    Ok(outcome)
 }
 
 /// Applies a bulk action to one batch of memories in one transaction.
@@ -176,7 +190,12 @@ pub async fn apply_bulk_batch(
         // Both errors are raised before the command writes anything, so the
         // rest of the batch can go on in the same transaction.
         match apply_command_tx(&mut tx, &cmd, &now).await {
-            Ok(_) => outcome.updated_ids.push(id.clone()),
+            Ok(applied) => {
+                outcome.updated_ids.push(id.clone());
+                outcome.restored_unused = outcome
+                    .restored_unused
+                    .saturating_add(u32::from(applied.restored_unused));
+            }
             Err(AppError::NotFound(_) | AppError::PermissionDenied(_)) => {
                 outcome.skipped_ids.push(id.clone());
             }
@@ -187,7 +206,37 @@ pub async fn apply_bulk_batch(
     Ok(outcome)
 }
 
-async fn apply_command_tx(tx: &mut WriteTx, cmd: &KnowledgeCommand, now: &str) -> Result<String> {
+async fn apply_command_tx(
+    tx: &mut WriteTx,
+    cmd: &KnowledgeCommand,
+    now: &str,
+) -> Result<MemoryCommandOutcome> {
+    let item_id = change_memory_tx(tx, cmd, now).await?;
+    let restored_unused =
+        matches!(cmd, KnowledgeCommand::Restore { .. }) && used_by_no_chat_tx(tx, &item_id).await?;
+    Ok(MemoryCommandOutcome {
+        item_id,
+        restored_unused,
+    })
+}
+
+/// Whether a memory is kept to a hidden conversation, which no chat reads.
+async fn used_by_no_chat_tx(tx: &mut WriteTx, memory_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS( \
+             SELECT 1 FROM conversation_memory_items i \
+             JOIN conversations c ON c.id = i.conversation_id \
+             JOIN conversation_memory_attributes a ON a.item_id = i.id \
+             WHERE i.id = ? AND c.is_system_ledger = 1 AND a.scope_kind = 'conversation')",
+    )
+    .bind(memory_id)
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+/// Returns the id that now carries the memory: the replacement after a
+/// correction, otherwise the same one.
+async fn change_memory_tx(tx: &mut WriteTx, cmd: &KnowledgeCommand, now: &str) -> Result<String> {
     match cmd {
         KnowledgeCommand::Correct {
             memory_id,

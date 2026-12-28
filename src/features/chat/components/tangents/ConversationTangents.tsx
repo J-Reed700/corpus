@@ -8,7 +8,7 @@ import type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
 import { useConversationTangentsQuery, useCreateTangentMutation } from '@/features/chat/hooks/useConversationTangents';
 import { useRenameConversation } from '@/features/chat/hooks/useRenameConversation';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { CitationVisibilityToggle } from '@/features/reading/components/CitationVisibilityToggle';
+import { CitationVisibilityToggle } from '@/features/reading';
 import { cn } from '@/lib/utils';
 import { toast } from '@/stores/toastStore';
 import { quotedLines } from '@/utils/codeRange';

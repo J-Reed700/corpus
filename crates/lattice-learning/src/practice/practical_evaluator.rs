@@ -11,7 +11,7 @@ use lattice_core::application::services::model_contract::shape::{
     Authored, Each, Fields, Form, New, STATEMENTS,
 };
 use lattice_core::application::services::model_contract::shown::{
-    Drawn, Kind, Scope, Showing, Told,
+    Drawn, Kind, Picked, Scope, Showing, Told,
 };
 use lattice_core::application::services::model_contract::{Contract, ContractId};
 use lattice_core::{application::ports::LLMPort, shared::error::Result};
@@ -198,9 +198,24 @@ impl Answered for PracticalEvaluator {
         input.says(showing, true)
     }
 
-    fn accept(_input: &Input, file: &Content) -> std::result::Result<(), Refusal> {
+    fn accept_for(
+        input: &Input,
+        of: &Picked<EvaluatorFile>,
+        file: &Content,
+    ) -> std::result::Result<(), Refusal> {
         if file.content.trim().is_empty() {
             return Err(Refusal("Write the content of this file.".into()));
+        }
+        if let Some(path) = input
+            .files
+            .iter()
+            .find(|entry| entry.at == of.reference)
+            .map(|entry| entry.path.0.as_str())
+        {
+            if path.ends_with(".py") {
+                check_python_line_quotes(path, &file.content)
+                    .map_err(|error| Refusal(error.to_string()))?;
+            }
         }
         Ok(())
     }
@@ -301,8 +316,8 @@ pub(super) async fn generate(
             &call,
         )
         .await?;
-        if !(1..=16).contains(&found.items.len()) {
-            return Err(invalid("Return 1–16 independent evaluator files."));
+        if found.items.is_empty() {
+            return Err(invalid("Return at least one independent evaluator file."));
         }
         found
             .items

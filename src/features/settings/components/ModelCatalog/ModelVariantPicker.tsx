@@ -3,9 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Check, ExternalLink } from 'lucide-react';
 
 import { Button, Input } from '@/components/ui';
-import { useShownFits } from '@/features/model/hooks/useModelFits';
-import { useModelVariantsQuery } from '@/features/model/hooks/useModelVariantsQuery';
-import { fitLabel } from '@/features/model/utils/fitText';
+import { fitLabel, useModelVariantsQuery, useShownFits } from '@/features/model';
 import { cn } from '@/lib/utils';
 import type { ModelMetadata } from '@/types/modelCatalog';
 

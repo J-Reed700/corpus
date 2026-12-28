@@ -60,13 +60,21 @@ impl TurnBudget {
                 .fixed_parts(system_prompt, message, tool_schema_tokens, today)
                 .with_history(HistoryCharge::Measured(history))
         } else {
-            // The string path sends the date line ahead of the message.
-            let current_input = format!("{}\n\n{message}", render::render_date_line(today));
+            // The string path sends what was read under its heading, then the
+            // date line and the message under its label, and the rule for
+            // material with the system prompt.
+            let current_input = format!(
+                "{}\n\n{}\n\n{}\n{message}",
+                render::EVIDENCE_LABEL,
+                render::render_date_line(today),
+                render::CURRENT_MESSAGE_LABEL,
+            );
             BudgetRequest::new(
                 system_entries
                     .iter()
                     .map(|entry| llm.count_tokens(entry))
-                    .sum(),
+                    .sum::<usize>()
+                    + llm.count_tokens(render::SUPPORTING_MATERIAL_RULE),
                 tool_schema_tokens,
                 llm.count_tokens(&current_input),
             )
@@ -137,19 +145,25 @@ mod tests {
     struct Window(usize);
 
     #[async_trait::async_trait]
-    impl LLMPort for Window {
+    impl lattice_core::application::ports::CompletionPort for Window {
         async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
             Ok(CompletionResponse::from_text(String::new()))
         }
-        fn model_name(&self) -> &str {
-            "window"
-        }
-        fn max_context_tokens(&self) -> usize {
-            self.0
-        }
+
         async fn is_ready(&self) -> Result<bool> {
             Ok(true)
         }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for Window {
+        fn model_name(&self) -> &str {
+            "window"
+        }
+
+        fn max_context_tokens(&self) -> usize {
+            self.0
+        }
+
         fn enforces(
             &self,
             _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -157,6 +171,12 @@ mod tests {
             false
         }
     }
+
+    impl lattice_core::application::ports::TokenCounting for Window {}
+
+    impl lattice_core::application::ports::BackendTelemetry for Window {}
+
+    impl lattice_core::application::ports::PromptCacheControl for Window {}
 
     /// A long chat whose string history fills the window.
     fn long_history(llm: &dyn LLMPort) -> Vec<String> {

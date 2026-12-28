@@ -10,8 +10,8 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::application::ports::llm_port::{
-    CompletionInput, ContentPart, ImagePart, InferencePriority, SamplingOverride, ThinkingMode,
-    TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
+    message_framing_tokens, CompletionInput, ContentPart, ImagePart, InferencePriority,
+    SamplingOverride, ThinkingMode,
 };
 use crate::application::ports::LLMPort;
 use crate::application::services::completion_input::attach_images_to_last_user;
@@ -124,6 +124,10 @@ pub struct CallOptions {
     pub no_time_limit: bool,
     pub reasoning_effort: Option<String>,
     pub thinking: ThinkingMode,
+    /// Optional per-request RNG seed forwarded to backends that support it
+    /// (e.g., llama.cpp), overriding a pinned server seed when multi-sample
+    /// diversity is required.
+    pub seed: Option<u32>,
     /// Ask for first-token log-probabilities when supported by the backend.
     pub want_logprobs: bool,
 }
@@ -233,7 +237,10 @@ pub fn retrieval_depth(
 const PASSAGE_SEPARATOR_TOKENS: usize = 1;
 
 /// The cost a passage is charged when carried, its separator included.
-pub fn passage_tokens(llm: &dyn LLMPort, passage: &EvidencePassage) -> usize {
+pub fn passage_tokens(
+    llm: &dyn crate::application::ports::TokenCounting,
+    passage: &EvidencePassage,
+) -> usize {
     llm.count_tokens(&passage.render()) + PASSAGE_SEPARATOR_TOKENS
 }
 
@@ -245,7 +252,11 @@ struct Planned {
     history_tokens: usize,
 }
 
-fn message_tokens(llm: &dyn LLMPort, role: &str, content: &str) -> usize {
+fn message_tokens(
+    llm: &dyn crate::application::ports::TokenCounting,
+    role: &str,
+    content: &str,
+) -> usize {
     llm.count_tokens(role) + llm.count_tokens(content) + MESSAGE_FRAMING_TOKENS
 }
 
@@ -489,7 +500,7 @@ pub async fn measure(
         return Ok(estimated);
     }
     let input = assemble(request, &carried(request.evidence(), &prepared.kept));
-    let framing = TEMPLATE_TOKENS_PER_MESSAGE * input.len() + TEMPLATE_TOKENS_FOR_ANSWER;
+    let framing = message_framing_tokens(input.len());
     match llm.count_tokens_exact(&prompt_text(&input)).await {
         Ok(tokens) => Ok(Measured {
             prompt_tokens: tokens + framing + image_tokens(request.images()),

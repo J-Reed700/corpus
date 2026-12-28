@@ -1,6 +1,6 @@
-//! One watched folder: what is new in it, and importing that.
+//! One watched folder: what is new or changed in it, and importing that.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -15,7 +15,7 @@ use crate::use_cases::IndexRuns;
 use lattice_core::domain::value_objects::FileFormat;
 use lattice_core::domain::watched_file::{FileStamp, ReadFile};
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::fs::plainly_spelled;
+use lattice_core::shared::fs::{resolved, resolved_or_ancestor};
 use lattice_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use lattice_store::watched_files::WatchedFileRepository;
 
@@ -49,6 +49,20 @@ pub(super) struct WatchedFolder {
 struct DueFile {
     path: PathBuf,
     stamp: FileStamp,
+    /// The document it became when it was last read.
+    document_id: Option<String>,
+}
+
+impl DueFile {
+    /// The file with the document it became, if it is due given what is on
+    /// record.
+    fn if_due(self, on_record: &HashMap<String, ReadFile>) -> Option<Self> {
+        let read = on_record.get(self.path.to_str()?);
+        ReadFile::is_due(read, self.stamp).then(|| Self {
+            document_id: read.and_then(|read| read.document_id.clone()),
+            ..self
+        })
+    }
 }
 
 /// How a look at the folder ended.
@@ -139,7 +153,7 @@ impl WatchedFolder {
             return Ok(Look::Done);
         }
         if let Err(error) = self.embedding.ensure_ready().await {
-            tracing::info!(%error, files = due.len(), "New files wait for an embedding model");
+            tracing::info!(%error, files = due.len(), "Files wait for an embedding model");
             return Ok(Look::NoModel);
         }
         while !due.is_empty() && self.import(&mut due).await? {}
@@ -154,11 +168,7 @@ impl WatchedFolder {
             let batch: Vec<DueFile> = found.by_ref().take(LOOKUP_BATCH).collect();
             let paths: Vec<&str> = batch.iter().filter_map(|file| file.path.to_str()).collect();
             let on_record = self.files.find(&paths).await?;
-            due.extend(batch.into_iter().filter(|file| {
-                file.path
-                    .to_str()
-                    .is_some_and(|path| ReadFile::is_due(on_record.get(path), file.stamp))
-            }));
+            due.extend(batch.into_iter().filter_map(|file| file.if_due(&on_record)));
         }
         Ok(due)
     }
@@ -188,38 +198,59 @@ impl WatchedFolder {
                 run.yield_to_import();
                 return Ok(true);
             }
-            let Some(DueFile { path, stamp }) = due.pop_front() else {
+            let Some(file) = due.pop_front() else {
                 return Ok(true);
             };
-            // Re-check under the run lock so a file finished by a cancelling
-            // watcher or overlapping pass is never imported a second time.
-            if let Some(path_str) = path.to_str() {
-                let on_record = self.files.find(&[path_str]).await?;
-                if !ReadFile::is_due(on_record.get(path_str), stamp) {
-                    continue;
-                }
-            }
-            let document_id = match run.index(&path, &strategy).await {
-                Ok(indexed) => {
-                    // If the file grew or changed while being read (e.g., a
-                    // slow copy that paused past the debounce window), leave
-                    // it unrecorded so the next watcher event re-imports the
-                    // finished contents.
-                    if self::stamp(&path).is_some_and(|after| after != stamp) {
-                        continue;
-                    }
-                    Some(indexed.document_id)
-                }
-                Err(error) if is_about_the_file(&error) => None,
-                // Not on record, so the next full look tries it again.
+            // Look again now that no other run can be importing it: a
+            // cancelling watcher or overlapping pass may have finished this
+            // file since.
+            let on_record = self.files.find(file.path.to_str().as_slice()).await?;
+            let Some(file) = file.if_due(&on_record) else {
+                continue;
+            };
+            // Held while the file is imported, so it is not unloaded as idle
+            // midway. Without one the import below says so.
+            let _model = self.embedding.ensure_ready().await;
+            let indexed = match self.document_to_update(&file).await? {
+                Some(earlier) => run.index_new_version(&file.path, &strategy, earlier).await,
+                None => run.index(&file.path, &strategy).await.map(Some),
+            };
+            let document_id = match indexed {
+                Ok(Some(indexed)) => Some(indexed.document_id),
+                // The user removed the document, so the file stays out of the
+                // library; or the document keeps the last text the file had.
+                Ok(None) => file.document_id,
+                Err(error) if is_about_the_file(&error) => file.document_id,
+                // Not on record as read, so the next full look tries it again.
                 Err(_) => continue,
             };
-            if let Some(path) = path.to_str() {
-                self.files
-                    .save(path, &ReadFile { stamp, document_id })
-                    .await?;
+            if let Some(path) = file.path.to_str() {
+                // Its stamp from before it was read, so a file that changed
+                // meanwhile, as a slow copy does, stays due and brings the
+                // same document up to date.
+                let read = ReadFile {
+                    stamp: file.stamp,
+                    document_id,
+                };
+                self.files.save(path, &read).await?;
             }
         }
+    }
+
+    /// The document to bring up to date with an edited file. `None` when the
+    /// file never became one, or when that document also stands for something
+    /// the edit did not touch: the file then becomes a document of its own.
+    async fn document_to_update<'a>(&self, file: &'a DueFile) -> Result<Option<&'a str>> {
+        let (Some(document_id), Some(path)) = (file.document_id.as_deref(), file.path.to_str())
+        else {
+            return Ok(None);
+        };
+        let others = self.files.other_sources(document_id, path).await?;
+        // A file that was renamed leaves its old path on record.
+        let shared = others.in_app
+            || blocking(move || Ok(others.files.iter().any(|path| Path::new(path).exists())))
+                .await?;
+        Ok((!shared).then_some(document_id))
     }
 }
 
@@ -242,35 +273,6 @@ pub(super) fn open_folder(root: &Path, plan: &WatchPlan) -> Result<FolderFiles> 
         )));
     }
     Ok(FolderFiles::new(root, true, None, &plan.exclude_patterns).leaving_out(left_out))
-}
-
-fn resolved(folder: &Path) -> std::io::Result<PathBuf> {
-    folder.canonicalize().map(plainly_spelled)
-}
-
-/// Canonicalize `path`, or when it does not exist yet canonicalize its longest
-/// existing ancestor and re-append the missing tail so symlinked prefixes
-/// (such as `/var` → `/private/var`) still match canonicalized watched roots.
-pub(super) fn resolved_or_ancestor(path: &Path) -> PathBuf {
-    if let Ok(canon) = resolved(path) {
-        return canon;
-    }
-    let mut tail = Vec::new();
-    let mut cursor = path;
-    while let Some(name) = cursor.file_name() {
-        tail.push(name.to_os_string());
-        let Some(parent) = cursor.parent() else {
-            return path.to_path_buf();
-        };
-        if let Ok(mut canon) = resolved(parent) {
-            for part in tail.into_iter().rev() {
-                canon.push(part);
-            }
-            return canon;
-        }
-        cursor = parent;
-    }
-    path.to_path_buf()
 }
 
 fn files_at(folder: &FolderFiles, change: Change) -> Result<Vec<DueFile>> {
@@ -297,7 +299,11 @@ fn files_at(folder: &FolderFiles, change: Change) -> Result<Vec<DueFile>> {
         .filter(|path| is_document(path))
         .filter_map(|path| {
             let stamp = stamp(&path)?;
-            Some(DueFile { path, stamp })
+            Some(DueFile {
+                path,
+                stamp,
+                document_id: None,
+            })
         })
         .collect())
 }
@@ -309,7 +315,7 @@ fn is_document(path: &Path) -> bool {
 }
 
 /// `None` for a file that is gone again.
-fn stamp(path: &Path) -> Option<FileStamp> {
+pub(super) fn stamp(path: &Path) -> Option<FileStamp> {
     let metadata = path.metadata().ok()?;
     let modified_ms =
         metadata

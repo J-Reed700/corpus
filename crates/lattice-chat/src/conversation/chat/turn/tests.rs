@@ -1,5 +1,5 @@
 //! Stage tests against a fake runtime: no database, no model, no container.
-use super::assemble::{PlannedRequest, RenderedPrompt};
+use super::assemble::{without_memory, PlannedRequest, RenderedPrompt};
 use super::prepare::PreparedTurn;
 use super::research::{self, AssembledTurn, ResearchJournal, ResearchRound, Rounds};
 use super::*;
@@ -7,8 +7,9 @@ use crate::conversation::chat::test_runtime::{FakeRuntime, Scripted};
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use lattice_core::application::ports::turn_source::SourcePassage;
+use lattice_core::application::ports::turn_source::{ContextBlock, SourcePassage};
 use lattice_core::application::ports::LLMPort;
+use lattice_core::application::services::context_assembler::{render, RankedEvidence};
 use lattice_core::shared::error::AppError;
 use std::sync::Mutex;
 
@@ -18,20 +19,26 @@ struct Unanswering {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for Unanswering {
+impl lattice_core::application::ports::CompletionPort for Unanswering {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         self.asked.notify_one();
         std::future::pending().await
     }
-    fn model_name(&self) -> &str {
-        "unanswering"
-    }
-    fn max_context_tokens(&self) -> usize {
-        8192
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for Unanswering {
+    fn model_name(&self) -> &str {
+        "unanswering"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        8192
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -39,6 +46,12 @@ impl LLMPort for Unanswering {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for Unanswering {}
+
+impl lattice_core::application::ports::BackendTelemetry for Unanswering {}
+
+impl lattice_core::application::ports::PromptCacheControl for Unanswering {}
 
 fn prompt() -> RenderedPrompt {
     RenderedPrompt {
@@ -693,22 +706,29 @@ impl crate::conversation::chat::ports::ChatTools for LibraryTools {
 struct ToolCalling;
 
 #[async_trait::async_trait]
-impl LLMPort for ToolCalling {
+impl lattice_core::application::ports::CompletionPort for ToolCalling {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         unreachable!("only offered tools")
     }
-    fn model_name(&self) -> &str {
-        "tool-calling"
-    }
-    fn max_context_tokens(&self) -> usize {
-        32_768
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for ToolCalling {
+    fn model_name(&self) -> &str {
+        "tool-calling"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        32_768
+    }
+
     fn supports_tool_calling(&self) -> bool {
         true
     }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -716,6 +736,12 @@ impl LLMPort for ToolCalling {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for ToolCalling {}
+
+impl lattice_core::application::ports::BackendTelemetry for ToolCalling {}
+
+impl lattice_core::application::ports::PromptCacheControl for ToolCalling {}
 
 /// A folder that offers one tool of its own.
 #[derive(Debug)]
@@ -756,8 +782,8 @@ impl lattice_core::application::ports::turn_source::TurnSourcePort for Folder {
         _max_chars: usize,
         _tools_offered: bool,
         _question: Option<&str>,
-    ) -> Result<String> {
-        Ok(String::new())
+    ) -> Result<ContextBlock> {
+        Ok(ContextBlock::default())
     }
     async fn execute_tool(
         &self,
@@ -825,8 +851,8 @@ impl lattice_core::application::ports::turn_source::TurnSourcePort for Course {
         tool.into()
     }
     fn add_tools(&self, _tools: &mut Vec<lattice_core::application::ports::ToolDefinition>) {}
-    async fn context_block(&self, _: usize, _: bool, _: Option<&str>) -> Result<String> {
-        Ok("Course: Search.".into())
+    async fn context_block(&self, _: usize, _: bool, _: Option<&str>) -> Result<ContextBlock> {
+        Ok(ContextBlock::material("Course: Search."))
     }
     async fn passages(&self, _question: &str, _max_chars: usize) -> Result<Vec<SourcePassage>> {
         Ok(vec![passage("chunk-1", "Fusion sums reciprocal ranks.")])
@@ -881,7 +907,7 @@ fn rendered_with_flags(
     let carried = super::carry::CarriedMaterial {
         attachments: TurnAttachments::default(),
         pictures: Default::default(),
-        source_context: Some("Course: Search.".into()),
+        source_context: Some(ContextBlock::material("Course: Search.")),
         source_passages: passages,
         attachment_names: Vec::new(),
         attachment_ids: Vec::new(),
@@ -1424,22 +1450,29 @@ fn zero_claim_turns_skip_background_verification_with_immediate_metadata() {
 struct WithoutTools;
 
 #[async_trait::async_trait]
-impl LLMPort for WithoutTools {
+impl lattice_core::application::ports::CompletionPort for WithoutTools {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         unreachable!("only prompt rendering")
     }
-    fn model_name(&self) -> &str {
-        "no-tools"
-    }
-    fn max_context_tokens(&self) -> usize {
-        32_768
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for WithoutTools {
+    fn model_name(&self) -> &str {
+        "no-tools"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        32_768
+    }
+
     fn supports_tool_calling(&self) -> bool {
         false
     }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -1447,6 +1480,12 @@ impl LLMPort for WithoutTools {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for WithoutTools {}
+
+impl lattice_core::application::ports::BackendTelemetry for WithoutTools {}
+
+impl lattice_core::application::ports::PromptCacheControl for WithoutTools {}
 
 #[test]
 fn render_prompt_omits_tool_call_orders_when_no_document_tools_are_offered() {
@@ -1738,4 +1777,33 @@ async fn conclude_handles_cancelled_partial_and_failed_outcomes_cleanly() {
         .as_str()
         .unwrap()
         .contains("Provider rate limit"));
+}
+
+/// With bounded memory off there is no assembler, and what was read still
+/// travels ahead of the question, never as part of it.
+#[test]
+fn without_memory_the_evidence_is_still_set_apart_from_the_question() {
+    let evidence = [RankedEvidence {
+        label: "Source".into(),
+        content: "fn main() {}".into(),
+        rank: 1.0,
+    }];
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
+    let input = without_memory("Be brief.", &[], &evidence, "What is this?", today);
+
+    let [CompletionInput::Message {
+        content: system, ..
+    }, CompletionInput::Message { content: last, .. }] = input.as_slice()
+    else {
+        panic!("a system prompt and one message: {input:?}");
+    };
+    assert!(system.starts_with("Be brief."));
+    assert!(system.contains(render::SUPPORTING_MATERIAL_RULE));
+    let (read, asked) = last
+        .split_once(render::CURRENT_MESSAGE_LABEL)
+        .expect("the question is labelled");
+    assert!(read.starts_with(render::EVIDENCE_LABEL));
+    assert!(read.contains("fn main() {}"));
+    assert!(read.contains("2026-10-12"));
+    assert_eq!(asked.trim(), "What is this?");
 }

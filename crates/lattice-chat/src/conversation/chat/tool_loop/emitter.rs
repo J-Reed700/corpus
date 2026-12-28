@@ -72,6 +72,27 @@ impl<'a> StreamEmitter<'a> {
         self.send(pieces)
     }
 
+    /// Discards the partial output streamed during a failed attempt so a
+    /// provider-level retry starts with a clean bubble and clean `written`
+    /// buffer, honoring `LLMPort::complete_with_retry_progress`'s reset contract.
+    pub(super) fn reset_retry(&self) -> Result<()> {
+        *self.round.lock().unwrap_or_else(PoisonError::into_inner) =
+            Splitter::new(self.markers.clone());
+        let had_written = {
+            let mut written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
+            let non_empty = !written.is_empty();
+            written.clear();
+            non_empty
+        };
+        if had_written {
+            self.emit(ChatStreamEventDto {
+                status: Some("retry_reset".to_owned()),
+                ..ChatStreamEventDto::new(&self.conversation_id, &self.request_id)
+            })?;
+        }
+        Ok(())
+    }
+
     /// Discards pre-tool filler from a tool-calling round so stopping during
     /// tool execution or a later round does not save it as the answer.
     pub(super) fn discard_round_partial(&self) {

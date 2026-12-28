@@ -220,6 +220,7 @@ pub struct HubHostStatusDto {
     pub allow_hosts: Vec<String>,
     pub allow_origins: Vec<String>,
     pub default_vault_sensitivity: String,
+    pub mcp_endpoint: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

@@ -3,7 +3,14 @@ name: Release
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['.github/workflows/release.yml']
+    paths:
+      - '.github/workflows/release.yml'
+      - 'crates/lattice-desktop/tauri*.conf.json'
+      - 'crates/lattice-desktop/entitlements.plist'
+      - 'crates/lattice-desktop/Info.plist'
+      - 'crates/lattice-desktop/windows-app.manifest'
+      - 'crates/lattice-desktop/build.rs'
+      - 'crates/lattice-desktop/build_support/sidecar_guard.rs'
 
 concurrency:
   group: release-${{ github.ref }}
@@ -25,17 +32,34 @@ jobs:
           - { name: macOS-Apple-Silicon, os: macos-15, bundles: dmg, pattern: '*.dmg' }
           - { name: Ubuntu-24.04-x64, os: ubuntu-24.04, bundles: deb, pattern: '*.deb' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Verify version parity across manifests
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re, sys, tomllib
+          tauri = json.load(open("crates/lattice-desktop/tauri.conf.json", encoding="utf-8"))["version"]
+          cargo = tomllib.load(open("crates/lattice-desktop/Cargo.toml", "rb"))["package"]["version"]
+          pkg = json.load(open("package.json", encoding="utf-8"))["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", tauri):
+              sys.exit(f"Invalid version format in tauri.conf.json: {tauri!r}")
+          if not (tauri == cargo == pkg):
+              sys.exit(
+                  f"Version mismatch across manifests: tauri.conf.json={tauri}, "
+                  f"crates/lattice-desktop/Cargo.toml={cargo}, package.json={pkg}"
+              )
+          print(f"Version parity verified: {tauri}")
+          PY
       - name: Linux desktop dependencies
         if: runner.os == 'Linux'
         run: |
@@ -46,15 +70,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh --strict
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Cache Tauri's bundling tools
         if: runner.os == 'Windows'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~\AppData\Local\tauri
           key: tauri-tools-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: tauri-tools-${{ runner.os }}-
-      # The pinned values come from the tauri-cli version's nsis/mod.rs; update them with the CLI.
+      # The pinned assets come from the tauri-cli version's nsis/mod.rs; verify with SHA-256.
       - name: Fetch Tauri's NSIS tools through the GitHub API
         if: runner.os == 'Windows'
         shell: pwsh
@@ -68,7 +92,7 @@ jobs:
             Write-Host 'NSIS tools already present'
             return
           }
-          function Get-Asset($tag, $repo, $pattern, $sha1) {
+          function Get-Asset($tag, $repo, $pattern, $sha256) {
             for ($attempt = 1; $attempt -le 5; $attempt++) {
               gh release download $tag --repo $repo --pattern $pattern --dir $env:RUNNER_TEMP --clobber | Out-Host
               if ($LASTEXITCODE -eq 0) { break }
@@ -76,16 +100,16 @@ jobs:
               Start-Sleep -Seconds 15
             }
             $file = Join-Path $env:RUNNER_TEMP $pattern
-            $actual = (Get-FileHash -Algorithm SHA1 $file).Hash
-            if ($actual -ine $sha1) { throw "$pattern SHA1 $actual does not match $sha1" }
+            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+            if ($actual -ine $sha256) { throw "$pattern SHA256 $actual does not match $sha256" }
             return $file
           }
           if (Test-Path $nsis) { Remove-Item -Recurse -Force $nsis }
           New-Item -ItemType Directory -Force $tools | Out-Null
-          $zip = Get-Asset 'nsis-3.11' 'tauri-apps/binary-releases' 'nsis-3.11.zip' 'EF7FF767E5CBD9EDD22ADD3A32C9B8F4500BB10D'
+          $zip = Get-Asset 'nsis-3.11' 'tauri-apps/binary-releases' 'nsis-3.11.zip' 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1'
           Expand-Archive -Path $zip -DestinationPath $tools -Force
           Rename-Item (Join-Path $tools 'nsis-3.11') 'NSIS'
-          $utils = Get-Asset 'nsis_tauri_utils-v0.5.3' 'tauri-apps/nsis-tauri-utils' 'nsis_tauri_utils.dll' '75197FEE3C6A814FE035788D1C34EAD39349B860'
+          $utils = Get-Asset 'nsis_tauri_utils-v0.5.3' 'tauri-apps/nsis-tauri-utils' 'nsis_tauri_utils.dll' '5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709'
           New-Item -ItemType Directory -Force (Split-Path $dll) | Out-Null
           Copy-Item $utils $dll
           foreach ($required in 'makensis.exe', 'Bin\makensis.exe', 'Include\MUI2.nsh') {
@@ -93,13 +117,39 @@ jobs:
           }
       - name: Build the installer
         if: runner.os != 'Windows'
+        shell: bash
         env:
           STATIC_VCRUNTIME: 'true'
-        run: npm run tauri -- build --ci --bundles ${{ matrix.bundles }}
+          LATTICE_BUILD_REVISION: ${{ github.run_number }}
+          LATTICE_GIT_SHA: ${{ github.sha }}
+          RELEASE_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          RELEASE_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          RELEASE_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          RELEASE_APPLE_ID: ${{ secrets.APPLE_ID }}
+          RELEASE_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          RELEASE_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            if [[ -n "$RELEASE_APPLE_CERTIFICATE" && -n "$RELEASE_APPLE_SIGNING_IDENTITY" ]]; then
+              export APPLE_CERTIFICATE="$RELEASE_APPLE_CERTIFICATE"
+              export APPLE_CERTIFICATE_PASSWORD="$RELEASE_APPLE_CERTIFICATE_PASSWORD"
+              export APPLE_SIGNING_IDENTITY="$RELEASE_APPLE_SIGNING_IDENTITY"
+              if [[ -n "$RELEASE_APPLE_ID" && -n "$RELEASE_APPLE_PASSWORD" && -n "$RELEASE_APPLE_TEAM_ID" ]]; then
+                export APPLE_ID="$RELEASE_APPLE_ID"
+                export APPLE_PASSWORD="$RELEASE_APPLE_PASSWORD"
+                export APPLE_TEAM_ID="$RELEASE_APPLE_TEAM_ID"
+              fi
+            else
+              export APPLE_SIGNING_IDENTITY="-"
+            fi
+          fi
+          npm run tauri -- build --ci --bundles ${{ matrix.bundles }}
       - name: Build the Windows binaries
         if: runner.os == 'Windows'
         env:
           STATIC_VCRUNTIME: 'true'
+          LATTICE_BUILD_REVISION: ${{ github.run_number }}
+          LATTICE_GIT_SHA: ${{ github.sha }}
         run: npm run tauri -- build --ci --no-bundle
       - name: Stage the Visual C++ runtime the binaries import
         if: runner.os == 'Windows'
@@ -110,13 +160,25 @@ jobs:
           if (-not $vs) { throw 'Visual Studio was not found.' }
           $redist = Get-ChildItem (Join-Path $vs 'VC\Redist\MSVC') -Directory | Where-Object { $_.Name -match '^\d+\.' } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
           if (-not $redist) { throw "No VC\Redist\MSVC version under $vs" }
-          $crt = Get-ChildItem (Join-Path $redist.FullName 'x64') -Directory -Filter 'Microsoft.VC14*.CRT' | Select-Object -First 1
-          if (-not $crt) { throw "No Microsoft.VC14*.CRT folder under $($redist.FullName)d" }
+          $crtParent = Join-Path $redist.FullName 'x64'
+          $crt = Get-ChildItem $crtParent -Directory -Filter 'Microsoft.VC14*.CRT' | Select-Object -First 1
+          if (-not $crt) { throw "No Microsoft.VC14*.CRT folder under $crtParent" }
           $dumpbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
           if (-not $dumpbin) { throw 'dumpbin.exe was not found.' }
           $desktop = 'crates/lattice-desktop'
-          $target = (cargo metadata --format-version 1 --no-deps --manifest-path "$desktop/Cargo.toml" | ConvertFrom-Json).target_directory
-          $shipped = @(Get-Item (Join-Path $target 'release\lattice-desktop.exe')) + @(Get-ChildItem (Join-Path $desktop 'binaries') -Include '*.exe', '*.dll' -Recurse)
+          $meta = cargo metadata --format-version 1 --no-deps --manifest-path "$desktop/Cargo.toml" | ConvertFrom-Json
+          $target = $meta.target_directory
+          $desktopPkg = $meta.packages | Where-Object { $_.name -eq 'lattice-desktop' } | Select-Object -First 1
+          $shippedBinNames = @($desktopPkg.targets | Where-Object {
+            ($_.kind -contains 'bin') -and (-not $_.'required-features' -or $_.'required-features'.Count -eq 0)
+          } | ForEach-Object { "$($_.name).exe" })
+          foreach ($requiredBin in @('lattice-desktop.exe', 'lattice-hub.exe')) {
+            if ($shippedBinNames -notcontains $requiredBin) {
+              throw "Expected shipped binary $requiredBin was not found in lattice-desktop Cargo metadata"
+            }
+          }
+          $shippedBins = @($shippedBinNames | ForEach-Object { Get-Item (Join-Path $target "release\$_") })
+          $shipped = $shippedBins + @(Get-ChildItem (Join-Path $desktop 'binaries') -Include '*.exe', '*.dll' -Recurse)
           Write-Host "Redist: $($crt.FullName)"
           $stage = Join-Path $desktop 'vcredist'
           if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -148,7 +210,7 @@ jobs:
         env:
           STATIC_VCRUNTIME: 'true'
         shell: pwsh
-        run: npm run tauri -- build --ci --bundles nsis --config (Resolve-Path crates/lattice-desktop/tauri.release.conf.json).Path
+        run: npm run tauri -- bundle --ci --bundles nsis --config (Resolve-Path crates/lattice-desktop/tauri.release.conf.json).Path
       - name: Locate the installer
         id: bundle
         shell: bash
@@ -169,15 +231,24 @@ jobs:
           $process = Start-Process $env:INSTALLER -ArgumentList '/S' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "The installer exited with code $($process.ExitCode)." }
           $installed = $null
+          $exe = $null
           foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Lattice'), (Join-Path $env:LOCALAPPDATA 'Programs\Lattice'), (Join-Path $env:ProgramFiles 'Lattice'))) {
             if (-not (Test-Path $dir)) { continue }
-            $exe = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(lattice-llama-server|uninstall)' } | Select-Object -First 1
-            if ($exe) { $installed = $dir; break }
+            $candidate = Join-Path $dir 'lattice-desktop.exe'
+            if (Test-Path $candidate) { $exe = Get-Item $candidate; $installed = $dir; break }
           }
-          if (-not $installed) { throw 'The installer finished but the Lattice executable was not found.' }
+          if (-not $installed) { throw 'The installer finished but lattice-desktop.exe was not found.' }
           Write-Host "Installed $($exe.FullName)"
-          if (-not (Get-ChildItem $installed -Filter 'lattice-llama-server*.exe')) { throw "No lattice-llama-server*.exe in $installed" }
-          if (-not (Test-Path (Join-Path $installed 'resources\learning-python'))) { throw "resources\learning-python is missing from $installed" }
+          foreach ($requiredFile in @(
+            'lattice-hub.exe',
+            'lattice-llama-server.exe',
+            'lattice-llama-server-cpu.exe',
+            'resources\learning-python\runtime-manifest.json'
+          )) {
+            if (-not (Test-Path (Join-Path $installed $requiredFile))) {
+              throw "$requiredFile is missing from $installed"
+            }
+          }
           # Every import must resolve beside the binary, or be a Windows system DLL.
           # The runner has the redist installed system-wide, so redist DLLs must sit beside the binary.
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -216,27 +287,34 @@ jobs:
           mount="$RUNNER_TEMP/lattice-dmg"
           mkdir -p "$mount"
           hdiutil attach "$INSTALLER" -mountpoint "$mount" -nobrowse -readonly
-          status=0
-          codesign --verify --deep --strict --verbose=2 "$mount/Lattice.app" || status=$?
-          hdiutil detach "$mount"
-          exit $status
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
+          app="$mount/Lattice.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          test -x "$app/Contents/MacOS/lattice-desktop"
+          test -x "$app/Contents/MacOS/lattice-hub"
+          test -x "$app/Contents/MacOS/lattice-llama-server"
+          test -f "$app/Contents/Resources/resources/learning-python/runtime-manifest.json"
+          node scripts/verify-learning-python.mjs "$app/Contents/Resources/resources/learning-python"
       - name: Smoke check the installer (Linux)
         if: runner.os == 'Linux'
         env:
           INSTALLER: ${{ steps.bundle.outputs.file }}
         run: |
-          dpkg-deb --info "$INSTALLER"
+          dpkg-deb --info "$INSTALLER" | tee info.txt
+          grep -E 'Recommends:.*libvulkan1' info.txt
           dpkg-deb --contents "$INSTALLER" | tee contents.txt
-          grep -E ' (\./)?usr/bin/[^/]+$' contents.txt | grep -v llama-server
+          grep -E ' (\./)?usr/bin/lattice-desktop$' contents.txt
+          grep -E ' (\./)?usr/bin/lattice-hub$' contents.txt
           grep -E ' (\./)?usr/bin/lattice-llama-server$' contents.txt
           grep -E ' (\./)?usr/bin/lattice-llama-server-cpu$' contents.txt
+          grep -E 'resources/learning-python/runtime-manifest\.json$' contents.txt
           # Debian's llama.cpp-tools owns /usr/bin/llama-server; dpkg refuses
           # two packages that install the same file.
           if grep -E ' (\./)?usr/bin/llama-server' contents.txt; then
             echo "::error::The package installs an unprefixed llama-server, which clashes with llama.cpp-tools"
             exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.name }}
           path: ${{ steps.bundle.outputs.file }}
@@ -249,25 +327,51 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: installer-*
           path: installers
           merge-multiple: true
+      - name: Verify version parity and generate checksums
+        id: meta
+        shell: bash
+        run: |
+          version="$(python3 - <<'PY'
+          import json, re, sys, tomllib
+          tauri = json.load(open("crates/lattice-desktop/tauri.conf.json", encoding="utf-8"))["version"]
+          cargo = tomllib.load(open("crates/lattice-desktop/Cargo.toml", "rb"))["package"]["version"]
+          pkg = json.load(open("package.json", encoding="utf-8"))["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", tauri):
+              sys.exit(f"Invalid version format in tauri.conf.json: {tauri!r}")
+          if not (tauri == cargo == pkg):
+              sys.exit(
+                  f"Version mismatch across manifests: tauri.conf.json={tauri}, "
+                  f"crates/lattice-desktop/Cargo.toml={cargo}, package.json={pkg}"
+              )
+          print(tauri)
+          PY
+          )"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          (cd installers && sha256sum * > ../SHA256SUMS.txt)
+          cat SHA256SUMS.txt
+      - name: Attest installer build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'installers/*'
       - name: Create the draft release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_NUMBER: ${{ github.run_number }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          version="$(jq -r .version crates/lattice-desktop/tauri.conf.json)"
-          tag="app/v${version}-r${RUN_NUMBER}"
-          (cd installers && sha256sum * > ../SHA256SUMS.txt)
-          cat SHA256SUMS.txt
+          tag="app/v${VERSION}-r${RUN_NUMBER}"
           {
-            echo "Lattice $version, built from commit \`$GITHUB_SHA\`."
+            echo "Lattice $VERSION, built from commit \`$GITHUB_SHA\`."
             echo
             echo "| File | For |"
             echo "|---|---|"
@@ -287,5 +391,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$GITHUB_SHA" \
-            --title "Lattice $version (r$RUN_NUMBER)" \
+            --title "Lattice $VERSION (r$RUN_NUMBER)" \
             --notes-file notes.md

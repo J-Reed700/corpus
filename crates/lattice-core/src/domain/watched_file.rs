@@ -1,5 +1,5 @@
 //! A file in a folder the user asked Lattice to watch, and when it is due to
-//! be imported.
+//! be read.
 
 /// A file's size and modification time: a change to either means its content
 /// may have changed.
@@ -14,22 +14,15 @@ pub struct FileStamp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadFile {
     pub stamp: FileStamp,
-    /// The document it became, or `None` when it held nothing to index.
+    /// The document it became, or `None` while it has held nothing to index.
     pub document_id: Option<String>,
 }
 
 impl ReadFile {
-    /// Whether a file stamped `now` should be imported, given what is on
-    /// record about it.
-    ///
-    /// One that became a document is never due again, even if that document
-    /// is gone: the user removed it. One that could not be indexed is due
-    /// once it has changed.
+    /// Whether a file stamped `now` should be read, given what is on record
+    /// about it: one that is new, or has changed since.
     pub fn is_due(on_record: Option<&Self>, now: FileStamp) -> bool {
-        match on_record {
-            None => true,
-            Some(read) => read.document_id.is_none() && read.stamp != now,
-        }
+        on_record.is_none_or(|read| read.stamp != now)
     }
 }
 
@@ -46,23 +39,15 @@ mod tests {
         modified_ms: 2_000,
     };
 
-    fn read(document_id: Option<&str>) -> ReadFile {
-        ReadFile {
+    #[test]
+    fn a_file_is_due_until_it_has_been_read_and_again_once_it_changes() {
+        let read = ReadFile {
             stamp: BEFORE,
-            document_id: document_id.map(str::to_owned),
-        }
-    }
+            document_id: Some("doc".into()),
+        };
 
-    #[test]
-    fn a_file_is_due_until_it_has_been_read() {
         assert!(ReadFile::is_due(None, BEFORE));
-        assert!(!ReadFile::is_due(Some(&read(Some("doc"))), BEFORE));
-        assert!(!ReadFile::is_due(Some(&read(None)), BEFORE));
-    }
-
-    #[test]
-    fn only_a_file_that_could_not_be_indexed_is_due_again_when_it_changes() {
-        assert!(ReadFile::is_due(Some(&read(None)), AFTER));
-        assert!(!ReadFile::is_due(Some(&read(Some("doc"))), AFTER));
+        assert!(!ReadFile::is_due(Some(&read), BEFORE));
+        assert!(ReadFile::is_due(Some(&read), AFTER));
     }
 }

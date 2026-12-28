@@ -25,7 +25,8 @@ pub(super) const PLANNER_OUTPUT_TOKENS: u32 = 384;
 
 /// The chat template's role markers and turn delimiters around the two
 /// messages, which the tokenizer is not asked to count.
-const TEMPLATE_FRAMING_TOKENS: usize = 32;
+const TEMPLATE_FRAMING_TOKENS: usize =
+    lattice_core::application::ports::llm_port::message_framing_tokens(2);
 
 /// Characters of each document's opening a compact row shows. Enough to tell
 /// an introduction from a change log or a chapter. Rows are compact while the

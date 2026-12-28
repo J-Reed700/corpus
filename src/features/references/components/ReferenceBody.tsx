@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
-import { CitationHoverCard } from '@/features/reading/components/CitationHoverCard';
-import { useCitationInteractions } from '@/features/reading/hooks/useCitationInteractions';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import {
+  CitationHoverCard,
+  useCitationDisplayStore,
+  useCitationInteractions,
+  useReaderStore,
+} from '@/features/reading';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type { SourceWithMetadata } from '@/types/conversation';
 import type { BookmarkPayload } from '@/utils/chatBookmarks';

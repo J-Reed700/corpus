@@ -4,8 +4,8 @@ import { Eye, EyeOff } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useActivitySnapshot } from '@/features/activity/api';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
+import { useActivitySnapshot } from '@/features/activity';
+import { useDownloadState } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';

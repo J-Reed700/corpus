@@ -8,36 +8,35 @@ use crate::features::tags::generator::{
 use crate::features::tags::repository::TagRepository;
 use crate::infrastructure::persistence::repositories::DocumentRepositoryImpl;
 use lattice_core::application::ports::llm_port::InferencePriority;
-use lattice_core::application::ports::{LoadedChatModelPort, RepositoryPort, TagServiceTrait};
+use lattice_core::application::ports::{LLMPort, RepositoryPort, TagServiceTrait};
 use lattice_core::application::services::completion_input::{complete_text, TextCall};
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::Database;
 use std::sync::Arc;
 use tracing::warn;
 
-/// Generates tags with the loaded chat model and applies them through the tag service.
+/// Generates tags with the chat model it is handed and applies them through the tag service.
 #[derive(Clone)]
 pub struct TagGenerationService {
     database: Database,
     tag_service: Arc<dyn TagServiceTrait>,
-    model_provider: Arc<dyn LoadedChatModelPort>,
 }
 
 impl TagGenerationService {
-    pub fn new(
-        database: Database,
-        tag_service: Arc<dyn TagServiceTrait>,
-        model_provider: Arc<dyn LoadedChatModelPort>,
-    ) -> Self {
+    pub fn new(database: Database, tag_service: Arc<dyn TagServiceTrait>) -> Self {
         Self {
             database,
             tag_service,
-            model_provider,
         }
     }
 
     /// Suggest up to `max_tags` tags for one document.
-    pub async fn generate_tags(&self, document_id: &str, max_tags: usize) -> Result<Vec<String>> {
+    pub async fn generate_tags(
+        &self,
+        llm: &dyn LLMPort,
+        document_id: &str,
+        max_tags: usize,
+    ) -> Result<Vec<String>> {
         if max_tags == 0 {
             return Err(AppError::InvalidInput("Max tags must be at least 1".into()));
         }
@@ -62,10 +61,7 @@ impl TagGenerationService {
         };
 
         let user_message = TagGenerator::build_user_message(&content, &metadata, max_tags);
-        let llm = self.model_provider.current_model().ok_or_else(|| {
-            AppError::AiModelsNotInstalled("Default chat model not installed".to_string())
-        })?;
-        let response = suggest_tags(llm.as_ref(), &user_message).await?;
+        let response = suggest_tags(llm, &user_message).await?;
 
         if response.trim().is_empty() {
             return Ok(Vec::new());
@@ -80,7 +76,11 @@ impl TagGenerationService {
     }
 
     /// Tag up to `max_documents` untagged documents; returns how many were tagged.
-    pub async fn auto_tag_all_documents(&self, max_documents: usize) -> Result<usize> {
+    pub async fn auto_tag_all_documents(
+        &self,
+        llm: &dyn LLMPort,
+        max_documents: usize,
+    ) -> Result<usize> {
         const DEFAULT_MAX_TAGS: usize = 5;
 
         if max_documents == 0 {
@@ -94,7 +94,10 @@ impl TagGenerationService {
 
         let mut tagged_count = 0;
         for document_id in untagged_ids {
-            let tags = match self.generate_tags(&document_id, DEFAULT_MAX_TAGS).await {
+            let tags = match self
+                .generate_tags(llm, &document_id, DEFAULT_MAX_TAGS)
+                .await
+            {
                 Ok(tags) => tags,
                 Err(error) => {
                     warn!(
@@ -135,10 +138,7 @@ impl TagGenerationService {
 
 /// The model's tag suggestions for one document. Labels are upkeep: they
 /// wait behind anyone chatting.
-async fn suggest_tags(
-    llm: &dyn lattice_core::application::ports::LLMPort,
-    user_message: &str,
-) -> Result<String> {
+async fn suggest_tags(llm: &dyn LLMPort, user_message: &str) -> Result<String> {
     complete_text(
         llm,
         user_message,
@@ -161,20 +161,26 @@ mod tests {
     struct Recorder(Mutex<Vec<CompletionRequest>>);
 
     #[async_trait]
-    impl lattice_core::application::ports::LLMPort for Recorder {
+    impl lattice_core::application::ports::CompletionPort for Recorder {
         async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
             self.0.lock().await.push(request.clone());
             Ok(CompletionResponse::from_text("rust, ownership"))
         }
-        fn model_name(&self) -> &str {
-            "recorder"
-        }
-        fn max_context_tokens(&self) -> usize {
-            4096
-        }
+
         async fn is_ready(&self) -> Result<bool> {
             Ok(true)
         }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for Recorder {
+        fn model_name(&self) -> &str {
+            "recorder"
+        }
+
+        fn max_context_tokens(&self) -> usize {
+            4096
+        }
+
         fn enforces(
             &self,
             _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -182,6 +188,12 @@ mod tests {
             false
         }
     }
+
+    impl lattice_core::application::ports::TokenCounting for Recorder {}
+
+    impl lattice_core::application::ports::BackendTelemetry for Recorder {}
+
+    impl lattice_core::application::ports::PromptCacheControl for Recorder {}
 
     #[tokio::test]
     #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -205,14 +217,6 @@ mod tests {
         ));
     }
 
-    struct NoModel;
-
-    impl LoadedChatModelPort for NoModel {
-        fn current_model(&self) -> Option<Arc<dyn lattice_core::application::ports::LLMPort>> {
-            None
-        }
-    }
-
     async fn service() -> TagGenerationService {
         let pool = sqlx::sqlite::SqlitePoolOptions::new()
             .max_connections(1)
@@ -222,33 +226,31 @@ mod tests {
         TagGenerationService::new(
             Database::new(pool),
             Arc::new(crate::features::tags::mocks::MockTagService::new()),
-            Arc::new(NoModel),
         )
     }
 
     #[tokio::test]
     async fn asking_for_no_tags_is_refused() {
-        let refused = service().await.generate_tags("doc-1", 0).await;
+        let refused = service()
+            .await
+            .generate_tags(&Recorder::default(), "doc-1", 0)
+            .await;
 
         assert!(matches!(refused, Err(AppError::InvalidInput(_))));
     }
 
     #[tokio::test]
     async fn auto_tagging_no_documents_is_refused() {
-        let refused = service().await.auto_tag_all_documents(0).await;
+        let refused = service()
+            .await
+            .auto_tag_all_documents(&Recorder::default(), 0)
+            .await;
 
         assert!(matches!(refused, Err(AppError::InvalidInput(_))));
     }
 
     #[tokio::test]
     async fn auto_tagging_above_one_hundred_documents_processes_all_requested() {
-        struct LoadedRecorder(Arc<Recorder>);
-        impl LoadedChatModelPort for LoadedRecorder {
-            fn current_model(&self) -> Option<Arc<dyn lattice_core::application::ports::LLMPort>> {
-                Some(self.0.clone())
-            }
-        }
-
         let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
@@ -280,14 +282,13 @@ mod tests {
         .await
         .unwrap();
 
-        let recorder = Arc::new(Recorder::default());
+        let recorder = Recorder::default();
         let svc = TagGenerationService::new(
             Database::new(pool),
             Arc::new(crate::features::tags::mocks::MockTagService::new()),
-            Arc::new(LoadedRecorder(recorder.clone())),
         );
 
-        let tagged = svc.auto_tag_all_documents(115).await.unwrap();
+        let tagged = svc.auto_tag_all_documents(&recorder, 115).await.unwrap();
         assert_eq!(tagged, 115);
         assert_eq!(recorder.0.lock().await.len(), 115);
     }

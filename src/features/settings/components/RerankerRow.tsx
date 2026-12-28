@@ -1,11 +1,13 @@
 import { useIsMutating } from '@tanstack/react-query';
 
 import { Button, SettingsRow } from '@/components/ui';
-import { InlineDownloadStatus } from '@/features/model/components/Downloads/InlineDownloadStatus';
-import { InstalledDownload } from '@/features/model/components/Downloads/InstalledDownload';
-import { useDownloadPhase } from '@/features/model/hooks/useDownloadPhase';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import { latestDownloadFor } from '@/features/model/utils/downloadPhase';
+import {
+  InlineDownloadStatus,
+  InstalledDownload,
+  latestDownloadFor,
+  useDownloadPhase,
+  useDownloadState,
+} from '@/features/model';
 
 import { describeReranker, formatDownloadSize } from './rerankerStatus';
 import {

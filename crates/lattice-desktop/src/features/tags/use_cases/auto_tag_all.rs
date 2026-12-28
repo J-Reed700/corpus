@@ -2,6 +2,7 @@
 
 use crate::features::tags::dto::{AutoTagRequestDto, AutoTagResponseDto};
 use crate::features::tags::tag_generation::TagGenerationService;
+use lattice_core::application::ports::LLMPort;
 use lattice_core::shared::error::Result;
 use std::sync::Arc;
 
@@ -17,10 +18,14 @@ impl AutoTagAllDocumentsUseCase {
     }
 
     /// Execute the use case
-    pub async fn execute(&self, request: AutoTagRequestDto) -> Result<AutoTagResponseDto> {
+    pub async fn execute(
+        &self,
+        llm: &dyn LLMPort,
+        request: AutoTagRequestDto,
+    ) -> Result<AutoTagResponseDto> {
         let tagged_count = self
             .generation
-            .auto_tag_all_documents(request.max_documents)
+            .auto_tag_all_documents(llm, request.max_documents)
             .await?;
 
         Ok(AutoTagResponseDto {

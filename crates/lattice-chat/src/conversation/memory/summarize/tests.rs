@@ -1,3 +1,5 @@
+use lattice_core::application::ports::TokenCounting as _;
+
 use super::*;
 use lattice_core::domain::conversation::memory::SourceRole;
 
@@ -73,7 +75,7 @@ fn the_target_follows_what_is_folded_and_the_pool_is_its_ceiling() {
 struct Window(usize);
 
 #[async_trait::async_trait]
-impl LLMPort for Window {
+impl lattice_core::application::ports::CompletionPort for Window {
     async fn complete(
         &self,
         _request: &lattice_core::application::ports::llm_port::CompletionRequest,
@@ -82,15 +84,21 @@ impl LLMPort for Window {
     > {
         unreachable!("sizing makes no call")
     }
-    fn model_name(&self) -> &str {
-        "window"
-    }
-    fn max_context_tokens(&self) -> usize {
-        self.0
-    }
+
     async fn is_ready(&self) -> lattice_core::shared::error::Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for Window {
+    fn model_name(&self) -> &str {
+        "window"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        self.0
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -98,6 +106,12 @@ impl LLMPort for Window {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for Window {}
+
+impl lattice_core::application::ports::BackendTelemetry for Window {}
+
+impl lattice_core::application::ports::PromptCacheControl for Window {}
 
 /// A step filled with as much new text as it is given room for, beside a
 /// running summary at its target, still fits the window it is sent to.
@@ -447,6 +461,50 @@ async fn a_shrink_that_cannot_be_read_leaves_the_summary_too_large() {
         result,
         Err(CompactionError::SummaryTooLarge { .. })
     ));
+}
+
+#[tokio::test]
+async fn an_empty_candidate_regenerates_with_a_fresh_fold_instead_of_shrinking_empty_text() {
+    let model = ScriptedModel::new()
+        .on_request::<MemoryFold>(|_, nth| {
+            if nth == 0 {
+                // First fold returns an empty summary (no lines inserted).
+                reply(edit(
+                    serde_json::json!([]),
+                    serde_json::json!([]),
+                    serde_json::json!([]),
+                ))
+            } else {
+                // Regeneration runs MemoryFold again and produces a valid summary.
+                reply(edit(
+                    serde_json::json!([]),
+                    serde_json::json!([{"after": "start", "with": "Harbour opens at six."}]),
+                    serde_json::json!([]),
+                ))
+            }
+        })
+        .on_request::<MemoryShrink>(|_, _| {
+            panic!("MemoryShrink must never be called on an empty candidate")
+        });
+    let passages = [message(1, "The harbour opens at six.")];
+
+    let fitted = fold_summary(
+        &model,
+        &Deadline::new(None, None),
+        None,
+        &passages,
+        &[],
+        &[],
+        32,
+        &words,
+    )
+    .await
+    .unwrap();
+
+    assert!(fitted.regenerated);
+    assert_eq!(fitted.text, "Harbour opens at six.");
+    assert_eq!(model.count::<MemoryFold>(), 2);
+    assert_eq!(model.count::<MemoryShrink>(), 0);
 }
 
 #[test]

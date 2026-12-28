@@ -39,6 +39,52 @@ impl JobStore {
         Ok(())
     }
 
+    /// Deletes one bounded batch of terminal jobs of the named `kinds`,
+    /// finished before `finished_before_ms` (falling back to `created_at` when
+    /// `finished_at` is null), skipping any job whose retry chain still has a
+    /// live (`pending` or `running`) descendant.
+    ///
+    /// Deleting a job also deletes every row that cascades from it, and some
+    /// finished jobs are read later as results or receipts. So a kind not named
+    /// here is kept: name one only when nothing reads its finished rows.
+    pub async fn prune_terminal_batch(
+        &self,
+        kinds: &[&str],
+        finished_before_ms: i64,
+        batch_size: i64,
+    ) -> Result<u64> {
+        if batch_size <= 0 {
+            return Ok(0);
+        }
+        let kinds =
+            serde_json::to_string(kinds).map_err(|e| AppError::Serialization(e.to_string()))?;
+        let mut tx = self.db.begin_write().await?;
+        let deleted = sqlx::query(
+            "DELETE FROM jobs \
+             WHERE rowid IN (\
+                 SELECT j.rowid FROM jobs j \
+                 WHERE j.status IN ('completed', 'failed', 'cancelled', 'interrupted') \
+                   AND j.kind IN (SELECT value FROM json_each(?)) \
+                   AND COALESCE(j.finished_at, j.created_at) < ? \
+                   AND NOT EXISTS (\
+                       SELECT 1 FROM jobs child \
+                       WHERE child.retry_of_job_id = j.id \
+                         AND child.status IN ('pending', 'running')\
+                   ) \
+                 ORDER BY COALESCE(j.finished_at, j.created_at) ASC \
+                 LIMIT ?\
+             )",
+        )
+        .bind(kinds)
+        .bind(finished_before_ms)
+        .bind(batch_size)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        tx.commit().await?;
+        Ok(deleted)
+    }
+
     pub async fn submit(&self, job: &NewJob) -> Result<Admitted> {
         let mut tx = self.db.begin_write().await?;
         let admitted = Self::submit_in(&mut tx, job).await?;

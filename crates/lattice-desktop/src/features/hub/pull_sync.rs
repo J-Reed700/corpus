@@ -68,7 +68,6 @@ pub struct PullSyncJobPayload {
 pub struct HubPullSyncService {
     database: Database,
     content_storage: Arc<dyn ContentAddressedStoragePort>,
-    data_dir: PathBuf,
     pull_tmp_dir: PathBuf,
     max_blob_bytes: u64,
     allow_insecure_http: bool,
@@ -84,7 +83,6 @@ impl HubPullSyncService {
         Self {
             database,
             content_storage,
-            data_dir: data_dir.to_path_buf(),
             pull_tmp_dir: data_dir.join(PULL_TMP_DIR_NAME),
             max_blob_bytes: DEFAULT_MAX_BLOB_BYTES,
             allow_insecure_http: false,
@@ -138,16 +136,10 @@ impl HubPullSyncService {
         .await?;
 
         let result = self.run_loops(&client, state, disconnect_on_complete).await;
-        match &result {
-            Err(err) => {
-                let _ = pull_sync_store::mark_sync_failed(&self.database, &err.to_string()).await;
-            }
-            Ok(_) if disconnect_on_complete => {
-                if let Err(error) = spoke_token::clean_up(&self.database, &self.data_dir).await {
-                    tracing::warn!(%error, "Could not remove the token of a disconnected Hub");
-                }
-            }
-            Ok(_) => {}
+        if let Err(err) = &result {
+            let sanitized = err.user_facing_message();
+            tracing::warn!(raw_error = %err, "Hub pull sync failed");
+            let _ = pull_sync_store::mark_sync_failed(&self.database, &sanitized).await;
         }
         result
     }
@@ -158,8 +150,15 @@ impl HubPullSyncService {
         mut state: PullSyncState,
         disconnect_on_complete: bool,
     ) -> std::result::Result<PullSyncState, PullSyncError> {
+        // Protocol convergence bound: cap full scope-change rescans per sync
+        // invocation so continuous concurrent admin grant edits cannot loop
+        // indefinitely while still permitting a start-of-pass reset plus
+        // multiple mid-pass rescans.
+        const MAX_SCOPE_RESTARTS: u8 = 3;
+
         let mut hub_instance_id = state.hub_instance_id.clone();
-        let mut scope_restarted = false;
+        let mut scope_restarts: u8 = 0;
+        let mut cursor_restarted = false;
 
         let omitted = loop {
             let mut omitted: u64 = 0;
@@ -167,10 +166,26 @@ impl HubPullSyncService {
             // Capture the caller's scope snapshot BEFORE Phase 1 runs so any
             // grant change before OR during this sync pass resets cursors cleanly
             // instead of silently saving an end-of-pass fingerprint.
-            let start_probe = client
+            let start_probe = match client
                 .fetch_memory_sync_page(state.memory_cursor.as_deref(), 1)
                 .await
-                .map_err(PullSyncError::Spoke)?;
+            {
+                Ok(page) => page,
+                Err(SpokeError::InvalidCursor(_))
+                    if state.memory_cursor.is_some() && !cursor_restarted =>
+                {
+                    tracing::warn!(
+                        "Hub rejected stale memory sync cursor; \
+                         resetting memory cursor for a full resync"
+                    );
+                    pull_sync_store::reset_memory_cursor(&self.database).await?;
+                    cursor_restarted = true;
+                    state.memory_cursor = None;
+                    state.memories_complete = false;
+                    continue;
+                }
+                Err(err) => return Err(PullSyncError::Spoke(err)),
+            };
             pull_sync_store::record_hub_instance_id(&self.database, &start_probe.hub_instance_id)
                 .await?;
             if let Some(ref prev) = hub_instance_id {
@@ -188,7 +203,7 @@ impl HubPullSyncService {
             let start_fp = compute_scope_fingerprint(&start_probe.scope_summary);
             if state.last_scope_fingerprint.as_deref() != Some(start_fp.as_str()) {
                 let should_reset = (state.doc_cursor.is_some() || state.memory_cursor.is_some())
-                    && !scope_restarted;
+                    && scope_restarts < MAX_SCOPE_RESTARTS;
                 pull_sync_store::update_scope_fingerprint_and_maybe_reset(
                     &self.database,
                     &start_fp,
@@ -197,7 +212,7 @@ impl HubPullSyncService {
                 .await?;
                 state.last_scope_fingerprint = Some(start_fp.clone());
                 if should_reset {
-                    scope_restarted = true;
+                    scope_restarts = scope_restarts.saturating_add(1);
                     state.doc_cursor = None;
                     state.docs_complete = false;
                     state.memory_cursor = None;
@@ -274,14 +289,32 @@ impl HubPullSyncService {
             // Ledger updates (including explicit `forgotten`/`resolved`/`superseded`
             // tombstones and reactivations) commit atomically with `memory_cursor`.
             let mut last_scope_summary = None;
+            let mut needs_memory_resync = false;
             while !state.memories_complete {
-                let page = client
+                let page = match client
                     .fetch_memory_sync_page(
                         state.memory_cursor.as_deref(),
                         DEFAULT_MEMORY_SYNC_LIMIT,
                     )
                     .await
-                    .map_err(PullSyncError::Spoke)?;
+                {
+                    Ok(page) => page,
+                    Err(SpokeError::InvalidCursor(_))
+                        if state.memory_cursor.is_some() && !cursor_restarted =>
+                    {
+                        tracing::warn!(
+                            "Hub rejected stale memory sync cursor mid-pass; \
+                             resetting memory cursor for a full resync"
+                        );
+                        pull_sync_store::reset_memory_cursor(&self.database).await?;
+                        cursor_restarted = true;
+                        state.memory_cursor = None;
+                        state.memories_complete = false;
+                        needs_memory_resync = true;
+                        break;
+                    }
+                    Err(err) => return Err(PullSyncError::Spoke(err)),
+                };
                 if page.hub_instance_id != resolved_instance_id {
                     return Err(HubError::InvalidQuery(format!(
                         "hub instance identity changed during memory sync (expected {resolved_instance_id}, got {})",
@@ -316,25 +349,63 @@ impl HubPullSyncService {
                 last_scope_summary = Some(page.scope_summary);
                 state.memories_complete = complete;
             }
+            if needs_memory_resync {
+                continue;
+            }
 
-            let end_scope_summary = last_scope_summary.unwrap_or(start_probe.scope_summary);
+            // When Phase 2 was skipped because `memories_complete` was already
+            // true, re-probe scope summary so grant changes during Phase 1 are
+            // still detected before completion or disconnect.
+            let end_scope_summary = match last_scope_summary {
+                Some(summary) => summary,
+                None => {
+                    let end_probe = client
+                        .fetch_memory_sync_page(state.memory_cursor.as_deref(), 1)
+                        .await
+                        .map_err(PullSyncError::Spoke)?;
+                    if end_probe.hub_instance_id != resolved_instance_id {
+                        return Err(HubError::InvalidQuery(format!(
+                            "hub instance identity changed during scope verification (expected {resolved_instance_id}, got {})",
+                            end_probe.hub_instance_id
+                        ))
+                        .into());
+                    }
+                    end_probe.scope_summary
+                }
+            };
             let end_fp = compute_scope_fingerprint(&end_scope_summary);
-            if end_fp != start_fp && !scope_restarted {
-                // Scope changed mid-pass: reset cursors and re-scan so items
-                // exposed mid-pass are never skipped.
+            if end_fp != start_fp {
+                if scope_restarts < MAX_SCOPE_RESTARTS {
+                    // Scope changed mid-pass: reset cursors and re-scan so items
+                    // exposed mid-pass are never skipped.
+                    pull_sync_store::update_scope_fingerprint_and_maybe_reset(
+                        &self.database,
+                        &end_fp,
+                        true,
+                    )
+                    .await?;
+                    state.last_scope_fingerprint = Some(end_fp);
+                    scope_restarts = scope_restarts.saturating_add(1);
+                    state.doc_cursor = None;
+                    state.docs_complete = false;
+                    state.memory_cursor = None;
+                    state.memories_complete = false;
+                    continue;
+                }
                 pull_sync_store::update_scope_fingerprint_and_maybe_reset(
                     &self.database,
                     &end_fp,
                     true,
                 )
                 .await?;
-                state.last_scope_fingerprint = Some(end_fp);
-                scope_restarted = true;
-                state.doc_cursor = None;
-                state.docs_complete = false;
-                state.memory_cursor = None;
-                state.memories_complete = false;
-                continue;
+                tracing::warn!(
+                    restarts = scope_restarts,
+                    disconnect_on_complete,
+                    "Hub scope kept changing across maximum rescan attempts; aborting pass with reset cursors"
+                );
+                return Err(PullSyncError::ScopeUnstable {
+                    disconnect_on_complete,
+                });
             }
 
             pull_sync_store::reconcile_scope_revocations(
@@ -366,7 +437,15 @@ impl HubPullSyncService {
         )
         .await?
         {
-            SyncCompletion::Completed(state) => Ok(*state),
+            SyncCompletion::Completed {
+                state,
+                disconnected_credential_ref,
+            } => {
+                if let Some(old_ref) = disconnected_credential_ref {
+                    spoke_token::discard_async(PathBuf::from(old_ref)).await;
+                }
+                Ok(*state)
+            }
             SyncCompletion::ChangesNotSent(changes) => Err(PullSyncError::ChangesNotSent(changes)),
         }
     }
@@ -583,6 +662,11 @@ enum PullSyncError {
     Incomplete {
         omitted: u64,
     },
+    /// The hub's grant scope kept changing across all rescan passes, so
+    /// completing (or disconnecting) could leave newly granted items behind.
+    ScopeUnstable {
+        disconnect_on_complete: bool,
+    },
     /// The hub has not heard of memory changes made here, and would never hear
     /// of them once this machine has disconnected.
     ChangesNotSent(ChangesNotSent),
@@ -611,11 +695,57 @@ impl std::fmt::Display for PullSyncError {
                  here. Everything on it was copied. Try again once the Hub has them, or choose Hub \
                  mode to disconnect without sending them."
             ),
+            Self::ScopeUnstable {
+                disconnect_on_complete: true,
+            } => write!(
+                f,
+                "Still connected to the hub: access scope changed repeatedly during pull sync. \
+                 Retry disconnect once hub grants stabilize."
+            ),
+            Self::ScopeUnstable {
+                disconnect_on_complete: false,
+            } => write!(
+                f,
+                "Pull sync stopped because hub access scope changed repeatedly during sync. \
+                 Retry once hub grants stabilize."
+            ),
         }
     }
 }
 
 impl PullSyncError {
+    /// Returns a sanitized error message safe to persist in
+    /// `hub_pull_sync_state.last_error` and display in the webview (stripping
+    /// raw SQLite schema details and local filesystem paths).
+    ///
+    /// `HubError::Internal` is this device failing to read or save what was
+    /// copied, in its database or in a file, so the message names neither.
+    fn user_facing_message(&self) -> String {
+        match self {
+            Self::Hub(hub_err @ HubError::Internal(_)) => {
+                match crate::features::hub::commands::map_hub_err(hub_err.clone()) {
+                    AppError::DatabaseBusy(_) => {
+                        "Lattice was busy with other work and could not save what it copied. \
+                         Please try again."
+                            .to_owned()
+                    }
+                    _ => "Could not save what was copied on this device. Check that its disk has \
+                          free space, then try again."
+                        .to_owned(),
+                }
+            }
+            Self::Hub(hub_err) => {
+                let app_err = crate::features::hub::commands::map_hub_err(hub_err.clone());
+                lattice_core::shared::ipc::ApiError::sanitized_reason(app_err)
+            }
+            Self::Spoke(SpokeError::Io(raw)) => {
+                tracing::warn!(error = %raw, "Local file I/O failure during Hub pull sync");
+                "Could not read or save a local file during sync.".to_owned()
+            }
+            other => other.to_string(),
+        }
+    }
+
     fn into_hub_error(self) -> HubError {
         match self {
             Self::Spoke(SpokeError::Unauthorized) => {
@@ -628,11 +758,12 @@ impl PullSyncError {
             Self::Spoke(SpokeError::InvalidToken) => {
                 HubError::InvalidQuery("invalid bearer token header".into())
             }
+            Self::Spoke(SpokeError::InvalidCursor(_)) => HubError::InvalidCursor,
             Self::Spoke(other) => HubError::Internal(other.to_string()),
             Self::Hub(err) => err,
-            unfinished @ (Self::Incomplete { .. } | Self::ChangesNotSent(_)) => {
-                HubError::Internal(unfinished.to_string())
-            }
+            unfinished @ (Self::Incomplete { .. }
+            | Self::ChangesNotSent(_)
+            | Self::ScopeUnstable { .. }) => HubError::Internal(unfinished.to_string()),
         }
     }
 
@@ -657,7 +788,13 @@ impl PullSyncError {
                 | HubError::PayloadTooLarge { .. }
                 | HubError::FeatureDisabled),
             ) => AppError::InvalidData(err.to_string()),
+            Self::Hub(HubError::Internal(_)) => {
+                AppError::ServiceNotAvailable(self.user_facing_message())
+            }
             Self::Hub(err) => AppError::ServiceNotAvailable(err.to_string()),
+            unstable @ Self::ScopeUnstable { .. } => {
+                AppError::ServiceNotAvailable(unstable.to_string())
+            }
             // They may arrive in a moment, and then the job can finish.
             Self::ChangesNotSent(ref unsent) if unsent.all_queued => {
                 AppError::ServiceNotAvailable(self.to_string())
@@ -707,5 +844,39 @@ impl TempPartGuard {
 impl Drop for TempPartGuard {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pull_sync_error_sanitizes_internal_db_schema_and_local_io_paths() {
+        let db_msg = PullSyncError::Hub(HubError::Internal(
+            "failed to query hub_pulled_memories: no such table: hub_pulled_memories".into(),
+        ))
+        .user_facing_message();
+        assert!(db_msg.starts_with("Could not save"), "got: {db_msg}");
+        assert!(
+            !db_msg.contains("hub_pulled_memories") && !db_msg.contains("no such table"),
+            "schema detail leaked: {db_msg}"
+        );
+
+        let busy_msg = PullSyncError::Hub(HubError::Internal(
+            "failed to begin write tx: database is locked".into(),
+        ))
+        .user_facing_message();
+        assert!(busy_msg.starts_with("Lattice was busy"), "got: {busy_msg}");
+        assert!(!busy_msg.contains("write tx"));
+
+        let io_msg = PullSyncError::Spoke(SpokeError::Io(
+            "failed to open /Users/alice/.lattice/hub_pull_tmp/blob.part: permission denied".into(),
+        ))
+        .user_facing_message();
+        assert!(
+            !io_msg.contains("/Users/alice") && !io_msg.contains("blob.part"),
+            "filesystem path leaked: {io_msg}"
+        );
     }
 }

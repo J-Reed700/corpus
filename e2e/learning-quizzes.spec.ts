@@ -10,10 +10,11 @@ import { installLearningStudioBackend } from "./helpers/learningStudioBackend";
  */
 
 async function openCourse(page: Page) {
-  await installLearningStudioBackend(page);
+  const backend = await installLearningStudioBackend(page);
   await page.goto("/studio");
   await page.getByRole("button", { name: /Reasoning from field observations/ }).click();
   await expect(page.getByRole("navigation", { name: "Module workspace" })).toBeVisible();
+  return backend;
 }
 
 async function unsupported(page: Page) {
@@ -133,7 +134,7 @@ test('quiz cards support visual pairing and pointer sorting in light and dark', 
 });
 
 test("take a lesson quiz, learn why points were lost, retake with fresh questions and pass", async ({ page }) => {
-  await openCourse(page);
+  const { quizGrading } = await openCourse(page);
   const callout = page.getByRole("region", { name: "Check what stuck from “Compare observations”" });
   await expect(callout.getByText("Not taken", { exact: true })).toBeVisible();
   await expect(callout.getByText("Best: not taken yet")).toBeVisible();
@@ -143,9 +144,10 @@ test("take a lesson quiz, learn why points were lost, retake with fresh question
   await expect(page.getByText("Keys are shown after you submit. You can pause and resume any time.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit answers" })).toBeDisabled();
   await answerFirstForm(page);
+  const firstGrading = quizGrading.holdNext();
   await submit(page);
 
-  // Keyed answers are graded at once; the written one is pending, never a fail.
+  // Keyed answers are graded at once; the written one stays pending until the gate releases, never a fail.
   const verdict = page.locator("#quiz-result-heading");
   await expect(verdict).toHaveText(/Result pending/);
   await expect(verdict).toBeFocused();
@@ -154,7 +156,8 @@ test("take a lesson quiz, learn why points were lost, retake with fresh question
   await expect(page.getByText("You chose B; the key is A. It can: the period alone changes the count.")).toBeVisible();
   await expect(page.getByText("2 of 3 pairs matched").first()).toBeVisible();
 
-  // The grading job finishes: a verdict, and the reasons for every lost point.
+  // Release the grading gate: a verdict, and the reasons for every lost point.
+  firstGrading.release();
   await expect(verdict).toHaveText(/Not passed yet/, { timeout: 10_000 });
   const why = page.locator("details").filter({ hasText: "Why this lost points" });
   await expect(why).toHaveAttribute("open", "");

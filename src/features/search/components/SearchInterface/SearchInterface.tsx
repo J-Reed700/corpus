@@ -5,9 +5,9 @@ import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'r
 
 import { Button, PageHeader, Tabs, TabsList, TabsTrigger, TooltipProvider } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { openDocumentFile, openFilePath } from '@/features/files/hooks/useLibraryDocumentActions';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { fromSearchResult, type ResolvedReaderTarget } from '@/features/reading/model/sourceAdapter';
+import { openDocumentFile, openFilePath } from '@/features/files';
+import { fromSearchResult, type ResolvedReaderTarget } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useMediaQuery } from '@/hooks/useMediaQuery';

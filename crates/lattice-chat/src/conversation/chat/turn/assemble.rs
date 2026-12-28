@@ -11,7 +11,10 @@ use crate::conversation::chat::retrieval::source_names::name_sources;
 use crate::conversation::chat::retrieval::WEB_SOURCE_PREFIX;
 use lattice_core::application::ports::llm_port::CompletionInput;
 use lattice_core::application::ports::{LLMPort, ToolDefinition};
-use lattice_core::application::services::context_assembler::{render, InlineEvidence};
+use lattice_core::application::services::completion_input::from_context;
+use lattice_core::application::services::context_assembler::{
+    render, EvidenceWording, RankedEvidence,
+};
 use std::collections::HashSet;
 
 /// The rendered prompt and the numbered sources it cites.
@@ -64,7 +67,7 @@ impl RenderedPrompt {
     /// Drop the sources of the evidence the request could not carry: a
     /// passage the model was not shown is not a source of its answer, and the
     /// trace should not count it as read.
-    fn keep_evidence(&mut self, kept: usize) {
+    fn keep_evidence_indices(&mut self, kept_indices: &[usize]) {
         let Some(message) = &self.message else {
             return;
         };
@@ -77,7 +80,7 @@ impl RenderedPrompt {
                 .collect()
         };
         let pages_before = web_pages(&self.sources);
-        message.keep_sources(kept, &mut self.sources);
+        message.keep_sources_for_indices(kept_indices, &mut self.sources);
         if self.sources.len() == before {
             return;
         }
@@ -457,31 +460,45 @@ pub(super) async fn plan_request(
         .with_recall_embedding(container.get_or_load_embedding().await.ok());
     // Counted as sent: the JSON `parameters` of every tool are prompt text the
     // model reads, and on a 4k-token local window they are a large share of it.
-    let tool_schema_tokens = if tools.is_empty() {
-        0
+    // Use exact tokenization when the backend provides one so tool schemas are
+    // never undercounted against the window.
+    let (tool_schema_tokens, tool_schemas_exact) = if tools.is_empty() {
+        (0, true)
     } else {
-        turn.llm.count_tokens(&tool_loop::tool_schema_text(&tools))
+        let schema_text = tool_loop::tool_schema_text(&tools);
+        if turn.llm.counts_tokens_exactly() {
+            match turn.llm.count_tokens_exact(&schema_text).await {
+                Ok(exact) => (exact, true),
+                Err(_) => (turn.llm.count_tokens(&schema_text), false),
+            }
+        } else {
+            (turn.llm.count_tokens(&schema_text), false)
+        }
     };
     let picture_tokens = prompt.pictures.tokens;
     // Read once, so a compaction retry and every tool round carry the same day.
     let today = chrono::Local::now().date_naive();
-    // The message without its evidence is what the plan charges as fixed;
-    // the evidence is charged after the history and cut, lowest-ranked first,
-    // if the request will not fit.
-    let inline_message = prompt
+    // Route all untrusted KB/web/attachment/tangent passages through
+    // ContextAssembler's `document_evidence` slot (rendered before
+    // `[current message]` and sanitized against delimiter spoofing), keeping
+    // `[current message]` strictly to the trusted turn frame and user input.
+    let document_evidence = prompt
         .message
         .as_ref()
-        .filter(|message| message.items() > 0);
-    let bare_message = inline_message.map(|message| message.render(0));
-    let render_kept =
-        |keep: usize| inline_message.map_or_else(String::new, |message| message.render(keep));
-    let inline_evidence = inline_message.map(|message| InlineEvidence {
-        items: message.items(),
-        render: &render_kept,
-    });
-    let current_input = bare_message
-        .as_deref()
-        .unwrap_or(prompt.enhanced_message.as_str());
+        .map(TurnMessage::document_evidence)
+        .unwrap_or_default();
+    // The frame speaks for the evidence it travels with, so the assembler
+    // words it again once it knows what fits.
+    let input_for = prompt
+        .message
+        .as_ref()
+        .map(|message| move |kept: &[usize]| message.render_trusted_frame(kept));
+    let wording = input_for.as_ref().map(|input| input as EvidenceWording<'_>);
+    let every_item: Vec<usize> = (0..document_evidence.len()).collect();
+    let current_input = match wording {
+        Some(input_for) => input_for(&every_item),
+        None => prompt.enhanced_message.clone(),
+    };
     let memory_turn = memory_context::prepare_memory_turn(
         || async {
             let memory_turn = memory_context::build_memory_plan_for_query(
@@ -491,17 +508,21 @@ pub(super) async fn plan_request(
                 &turn.conv_id,
                 memory_context::TurnPrompt {
                     system_policy: &system_policy,
-                    current_input,
-                    inline_evidence,
+                    current_input: &current_input,
+                    input_for_evidence: wording,
+                    inline_evidence: None,
                     // The attached pictures ride with every round as the
                     // tool schemas do, and like them are not in the plan's
                     // text, so both are charged as fixed tokens.
                     tool_schema_tokens: tool_schema_tokens + picture_tokens,
-                    document_evidence: Vec::new(),
+                    tool_schemas_exact,
+                    document_evidence: document_evidence.clone(),
                     replay: Some(super::super::replay::Replay {
                         conv_service: &turn.conv_service,
                         names: &turn.names,
                         source: turn.source.as_ref(),
+                        context_tokens: turn.llm.max_context_tokens(),
+                        chars_per_token: turn.llm.chars_per_token(),
                     }),
                 },
                 turn.settings.llm.bounded_conversation_memory,
@@ -539,20 +560,19 @@ pub(super) async fn plan_request(
         },
     )
     .await?;
-    let carried = inline_message
-        .zip(memory_turn.as_ref())
-        .map(|(message, memory_turn)| {
-            (
-                memory_turn.plan.accounting.inline_evidence_kept,
-                message.items(),
-            )
-        });
-    if let Some((kept, items)) = carried.filter(|(kept, items)| kept < items) {
-        info!(
-            conversation_id = turn.conv_id.as_str(),
-            kept, items, "Cut the turn's lowest-ranked evidence to fit the model's window"
-        );
-        prompt.keep_evidence(kept);
+    if let (Some(message), Some(memory_turn)) = (prompt.message.as_ref(), memory_turn.as_ref()) {
+        let items = message.items();
+        if items > 0 {
+            let kept_indices = &memory_turn.plan.kept_document_evidence_indices;
+            let kept = kept_indices.iter().filter(|&&idx| idx < items).count();
+            if kept < items {
+                info!(
+                    conversation_id = turn.conv_id.as_str(),
+                    kept, items, "Cut the turn's lowest-ranked evidence to fit the model's window"
+                );
+                prompt.keep_evidence_indices(kept_indices);
+            }
+        }
     }
 
     let mut planned = match memory_turn {
@@ -569,16 +589,12 @@ pub(super) async fn plan_request(
             summary_refold: memory_turn.plan.summary_refold,
         },
         None => PlannedRequest {
-            // The date leads the final message here too, never the system
-            // prompt: that would change the head of the request every day.
-            input: lattice_core::application::services::completion_input::from_context(
+            input: without_memory(
                 &plain_system_prompt,
                 &turn.context,
-                &format!(
-                    "{}\n\n{}",
-                    render::render_date_line(today),
-                    prompt.enhanced_message
-                ),
+                &document_evidence,
+                &current_input,
+                today,
             ),
             tools,
             max_output_tokens: turn.budget.output_tokens,
@@ -591,6 +607,31 @@ pub(super) async fn plan_request(
     // pictures go with it: images ahead of the text, captions after it.
     prompt.pictures.apply(&mut planned.input);
     Ok(planned)
+}
+
+/// The request with bounded memory off, in the shape the assembler gives one:
+/// what was read ahead of, and apart from, what is asked. The date leads the
+/// final message here too, never the system prompt: that would change the head
+/// of the request every day.
+pub(super) fn without_memory(
+    system_prompt: &str,
+    context: &[String],
+    evidence: &[RankedEvidence],
+    current_input: &str,
+    today: chrono::NaiveDate,
+) -> Vec<CompletionInput> {
+    let mut ranked: Vec<&RankedEvidence> = evidence.iter().collect();
+    ranked.sort_by(|a, b| b.rank.total_cmp(&a.rank));
+    let blocks: Vec<String> = ranked.into_iter().map(RankedEvidence::block).collect();
+    let mut last = render::FinalUserMessage::new(current_input, today);
+    last.evidence = render::render_evidence(&blocks);
+    // The memory policy is not sent on this path; its rule for material is.
+    let context: Vec<String> = context
+        .iter()
+        .cloned()
+        .chain([render::SUPPORTING_MATERIAL_RULE.to_owned()])
+        .collect();
+    from_context(system_prompt, &context, &last.text())
 }
 
 const DOCUMENT_TOOL_NAMES: &[&str] = &["get_document", "semantic_search"];
@@ -737,7 +778,7 @@ pub(super) fn offered_tools(
     // URL exfiltration.
     let tool_definitions = build_llm_tool_definitions(
         container,
-        llm,
+        llm.as_ref(),
         tool_preferences,
         custom_tools,
         grounding.can_open_pages,

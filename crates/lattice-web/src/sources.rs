@@ -8,11 +8,14 @@
 //! whether one is stored.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use lattice_core::application::contracts::settings::{KeyServiceDto, SourcesStatusDto};
 use lattice_core::application::ports::{CredentialsPort, SettingsRepositoryPort};
 use lattice_core::domain::sourcing::KeyService;
 use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::runtime::background::BackgroundTasks;
+use tokio::runtime::Handle;
 
 use crate::services::web::WebService;
 
@@ -61,6 +64,27 @@ pub async fn reload(
     let with_keys: Vec<&str> = keys.keys().map(|service| service.keyring_id()).collect();
     tracing::info!(keys = ?with_keys, "Source finders registered");
     web.apply_sourcing(sourcing, keys);
+}
+
+/// The first [`reload`] after launch, in the background. Searches made before
+/// it ends wait for it; a load that fails, or is refused because the app is
+/// closing, releases them onto the finders in force.
+///
+/// Takes the runtime's handle because the app calls this from a Tauri setup
+/// hook, on a thread with no ambient runtime.
+pub fn load_at_launch(
+    web: Arc<WebService>,
+    settings: Arc<dyn SettingsRepositoryPort>,
+    credentials: Arc<dyn CredentialsPort>,
+    background: &BackgroundTasks,
+    runtime: &Handle,
+) {
+    // Taken before the spawn, so no search gets in ahead of the task.
+    let searches_wait = web.defer_searches();
+    let _ = background.spawn_on(runtime, async move {
+        let _searches_wait = searches_wait;
+        reload(&web, settings.as_ref(), credentials.as_ref()).await;
+    });
 }
 
 /// Stores `key` for `service` in the keyring and re-registers the finders.

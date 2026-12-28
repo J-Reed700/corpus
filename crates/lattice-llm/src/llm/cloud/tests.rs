@@ -1663,3 +1663,125 @@ fn anthropic_and_google_coalesce_non_native_tool_calls_with_preceding_assistant_
     assert_eq!(gmsgs[1]["tool_calls"][0]["id"], "c1");
     assert_eq!(gmsgs[1]["tool_calls"][1]["id"], "c2");
 }
+
+#[test]
+fn openai_parse_reply_surfaces_incomplete_details_reason_for_content_filter() {
+    use lattice_core::application::ports::llm_port::Finish;
+    let filtered = parse_completion(
+        LLMProvider::Openai,
+        json!({
+            "status": "incomplete",
+            "incomplete_details": {"reason": "content_filter"},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "Partial"}]}]
+        }),
+    )
+    .unwrap();
+    assert_eq!(filtered.finish_reason, "content_filter");
+    assert_eq!(filtered.finish(), Finish::Filtered);
+
+    let truncated = parse_completion(
+        LLMProvider::Openai,
+        json!({
+            "status": "incomplete",
+            "incomplete_details": {"reason": "max_output_tokens"},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "Half"}]}]
+        }),
+    )
+    .unwrap();
+    assert_eq!(truncated.finish_reason, "max_output_tokens");
+    assert_eq!(truncated.finish(), Finish::CutOff);
+}
+
+#[test]
+fn openai_and_google_clamp_unsupported_reasoning_effort_levels() {
+    assert_eq!(
+        openai_body("gpt-5.1", Some("max"))["reasoning"]["effort"],
+        "high"
+    );
+    assert_eq!(
+        openai_body("gpt-5.1", Some("xhigh"))["reasoning"]["effort"],
+        "high"
+    );
+    assert_eq!(
+        openai_body("gpt-5.2", Some("xhigh"))["reasoning"]["effort"],
+        "xhigh"
+    );
+    assert_eq!(
+        openai_body("o3", Some("max"))["reasoning"]["effort"],
+        "high"
+    );
+    assert_eq!(
+        openai_body("o3", Some("xhigh"))["reasoning"]["effort"],
+        "high"
+    );
+    assert_eq!(
+        openai_body("o3", Some("minimal"))["reasoning"]["effort"],
+        "low"
+    );
+
+    let google_body = |effort: &str| {
+        let settings = LLMSettingsDto {
+            provider: LLMProvider::Google,
+            model: "gemini-2.5-flash".into(),
+            ..Default::default()
+        };
+        CloudLlm::new(&settings, "test".into(), Some(settings.max_tokens))
+            .unwrap()
+            .uncut_body(
+                &legacy::completion(legacy::Completion {
+                    reasoning_effort: Some(effort.into()),
+                    ..Default::default()
+                }),
+                false,
+            )
+            .unwrap()
+    };
+    assert_eq!(google_body("xhigh")["reasoning_effort"], "high");
+    assert_eq!(google_body("max")["reasoning_effort"], "high");
+    assert_eq!(google_body("minimal")["reasoning_effort"], "low");
+    assert_eq!(google_body("none")["reasoning_effort"], "none");
+}
+
+#[test]
+fn anthropic_normalizes_assistant_first_and_consecutive_user_tool_result_sequences() {
+    let settings = LLMSettingsDto {
+        provider: LLMProvider::Anthropic,
+        model: "claude-sonnet-4-6".into(),
+        ..Default::default()
+    };
+    let anthropic = CloudLlm::new(&settings, "test".into(), Some(settings.max_tokens)).unwrap();
+    let request = legacy::completion(legacy::Completion {
+        input: vec![
+            CompletionInput::Message {
+                role: "assistant".into(),
+                content: "Earlier summary".into(),
+            },
+            CompletionInput::ToolCall {
+                id: "c1".into(),
+                name: "search".into(),
+                arguments: json!({"q": "x"}),
+            },
+            CompletionInput::ToolResult {
+                id: "c1".into(),
+                output: "result payload".into(),
+            },
+            CompletionInput::Message {
+                role: "user".into(),
+                content: "Answer now.".into(),
+            },
+        ],
+        ..Default::default()
+    });
+    let body = anthropic.uncut_body(&request, false).unwrap();
+    let msgs = body["messages"].as_array().unwrap();
+    assert_eq!(msgs[0]["role"], "user");
+    assert_eq!(msgs[1]["role"], "assistant");
+    assert_eq!(msgs[2]["role"], "user");
+    assert_eq!(
+        msgs[2]["content"],
+        json!([
+            {"type": "tool_result", "tool_use_id": "c1", "content": "result payload"},
+            {"type": "text", "text": "Answer now."}
+        ])
+    );
+}

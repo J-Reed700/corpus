@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/IconButton';
 import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ChatPanel } from '@/features/chat/components/ChatPanel';
-import { DeleteConversationDialog } from '@/features/chat/components/DeleteConversationDialog';
-import { ScopedConversationProvider } from '@/features/chat/components/tangents/TangentConversation';
-import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
+import {
+  ChatPanel,
+  conversationUiStore,
+  DeleteConversationDialog,
+  ScopedConversationProvider,
+} from '@/features/chat';
 import type { LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
 

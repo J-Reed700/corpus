@@ -4,7 +4,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { listen } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
-import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
+import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape';
 import VaultAPI, { type ApiClient } from '@/lib/api';
 import { failureToError } from '@/lib/errorHandling';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';

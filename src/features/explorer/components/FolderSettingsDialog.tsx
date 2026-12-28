@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { GENERAL_SPACE_ID, useSpacesQuery } from '@/features/spaces';
 
 
 /** What the dialog edits: a row of "Your folders", or the folder open now. */

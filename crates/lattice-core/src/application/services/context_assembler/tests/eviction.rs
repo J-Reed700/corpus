@@ -89,13 +89,14 @@ fn final_overflow_eviction_reports_source_sequences_and_keeps_user_prefixes_out_
             role: "system".into(),
             content: "Policy.".into(),
         },
-        summary: None,
         recent: recent
             .iter()
             .map(|message| (message.sequence, render::render_recent(message)))
             .collect(),
         last: render::FinalUserMessage::new(QUESTION, day()),
+        evidence_blocks: Vec::new(),
         inline: None,
+        input_for_evidence: None,
     };
     let total_input = builder.measure(&layout, 0);
     let oldest_cost = builder.count_input(&render::render_recent(&recent[0]));
@@ -158,4 +159,31 @@ fn a_recalled_passage_too_long_for_the_room_is_passed_over_and_named() {
         "documents get the room recall did not use"
     );
     assert_eq!(plan.retrieval.selected_message_ids, ["m4"]);
+}
+
+/// Once a document does not fit, no weaker one is read in its place, and the
+/// live input speaks of what is carried.
+#[test]
+fn a_document_that_does_not_fit_takes_the_weaker_ones_with_it() {
+    let recent = vec![message(1, SourceRole::User, "Question.")];
+    let wording: EvidenceWording<'_> = &|carried: &[usize]| format!("carried {carried:?}");
+    let ranked = |label: &str, content: String, rank: f32| RankedEvidence {
+        label: label.into(),
+        content,
+        rank,
+    };
+    let mut base = request(None, &recent, 2_400);
+    base.current_input = "carried [0, 1, 2]";
+    base.input_for_evidence = Some(wording);
+    base.document_evidence = vec![
+        ranked("first", "one ".repeat(20), 3.0),
+        ranked("second", "two ".repeat(5_000), 2.0),
+        ranked("third", "three ".repeat(20), 1.5),
+    ];
+
+    let plan = assembler().assemble(&base).expect("plan");
+    let (_, last) = last_message(&plan);
+    assert_eq!(plan.kept_document_evidence_indices, vec![0]);
+    assert!(last.ends_with("carried [0]"), "{last}");
+    assert!(!last.contains("three "), "{last}");
 }

@@ -88,9 +88,18 @@ fn spaced(value: &str) -> String {
 }
 
 /// Whether `quote` appears verbatim in `text` once whitespace is normalised.
+/// Non-adjacent cited spans joined with `" […] "` are verified piece by piece.
 pub fn verbatim(text: &str, quote: &str) -> bool {
-    let quote = spaced(quote);
-    !quote.is_empty() && spaced(text).contains(&quote)
+    let haystack = spaced(text);
+    let mut saw_part = false;
+    for part in quote.split(" […] ") {
+        let part = spaced(part);
+        if part.is_empty() || !haystack.contains(&part) {
+            return false;
+        }
+        saw_part = true;
+    }
+    saw_part
 }
 
 /// A short, stable name for the rubric a grade was given against.

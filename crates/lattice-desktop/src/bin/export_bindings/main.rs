@@ -200,6 +200,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             lattice::features::hub::plugin::hub_preview_memory_access,
             lattice::features::hub::plugin::hub_list_vaults,
             lattice::features::hub::plugin::hub_preview_sensitivity_change,
+            lattice::features::hub::plugin::hub_preview_default_sensitivity_change,
             lattice::features::hub::plugin::hub_set_space_sensitivity,
             lattice::features::hub::plugin::hub_set_default_vault_sensitivity,
             lattice::features::hub::plugin::hub_set_uplink_space,
@@ -510,6 +511,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             lattice::interfaces::commands::indexing::rename_document,
             lattice::features::file::plugin::commands::get_file_path_by_id,
             lattice::features::file::plugin::commands::get_indexed_folders,
+            lattice::features::file::plugin::commands::get_folder_documents,
             lattice::features::file::plugin::commands::get_indexing_activities,
             lattice::features::file::plugin::commands::get_recent_documents,
             // Credentials Plugin (7 commands)

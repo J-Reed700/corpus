@@ -157,7 +157,9 @@ fn main() {
     // The app, and only the app, keeps its files in the user's ~/.lattice;
     // a test or an eval gets a scratch home unless it sets LATTICE_HOME.
     lattice_core::shared::fs::roots::use_the_users_home();
-    // SAFETY: this is still the process's one thread.
+    // SAFETY: both set environment variables, which is only sound here while
+    // this is still the process's one thread (before any runtime or helper
+    // thread spawns).
     #[allow(unsafe_code)]
     unsafe {
         lattice::features::transcription::engine::prefer_float_weights();

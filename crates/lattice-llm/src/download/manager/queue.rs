@@ -1,6 +1,8 @@
 //! Queue draining: promote pending downloads while concurrency slots are free.
 
 use super::state::DownloadManagerService;
+use super::task::send_terminal_event;
+use lattice_core::application::ports::download_manager::DownloadEvent;
 use lattice_core::domain::download::DownloadError;
 use tracing::{debug, error, trace};
 
@@ -47,8 +49,9 @@ impl DownloadManagerService {
                         self.auth_tokens.write().await.remove(&id);
 
                         // Mark the download as failed in database since it was popped from queue
+                        let message = format!("Failed to start: {}", e);
                         if let Ok(Some(mut session)) = self.repository.get(&id).await {
-                            if let Err(fail_err) = session.fail(format!("Failed to start: {}", e)) {
+                            if let Err(fail_err) = session.fail(message.clone()) {
                                 error!(
                                     download_id = %id,
                                     error = %fail_err,
@@ -60,6 +63,18 @@ impl DownloadManagerService {
                                     error = %update_err,
                                     "Failed to update download status in database"
                                 );
+                            } else {
+                                // No worker ran, so nothing else announces it,
+                                // and reconciliation waits for an announcement.
+                                send_terminal_event(
+                                    &self.event_tx,
+                                    &self.shutdown,
+                                    DownloadEvent::Failed {
+                                        id: id.clone(),
+                                        error: message,
+                                    },
+                                )
+                                .await;
                             }
                         }
 

@@ -110,7 +110,7 @@ fn has_internal_lattice_segment(path: &Path) -> bool {
 }
 
 fn folder_index_state(folder: &IndexedFolder) -> CorpusIndexState {
-    if folder.document_count > 0 || folder.last_scan.is_some() {
+    if folder.document_count > 0 {
         CorpusIndexState::Indexed
     } else {
         CorpusIndexState::NotIndexed
@@ -150,7 +150,7 @@ impl CorpusCatalogPort for LibraryCorpusAdapter {
                     exists,
                     pinned: false,
                     entry_count,
-                    last_activity_at: folder.last_scan.or(Some(folder.created_at)),
+                    last_activity_at: folder.last_indexed_at,
                     index_status: CorpusIndexSummaryDto {
                         state,
                         files_total,
@@ -188,6 +188,10 @@ mod tests {
             Ok(self.folders.clone())
         }
 
+        async fn folder_documents(&self, _folder: &str) -> Result<Vec<String>> {
+            Ok(Vec::new())
+        }
+
         async fn indexing_activities(&self, _limit: usize) -> Result<Vec<IndexingActivity>> {
             Ok(Vec::new())
         }
@@ -216,14 +220,11 @@ mod tests {
         }
     }
 
-    fn folder(path: &Path, count: i64, last_scan: Option<&str>) -> IndexedFolder {
+    fn folder(path: &Path, count: i64, last_indexed_at: Option<&str>) -> IndexedFolder {
         IndexedFolder {
             path: path.to_string_lossy().into_owned(),
-            recursive: true,
-            enabled: true,
-            last_scan: last_scan.map(str::to_string),
             document_count: count,
-            created_at: "2026-04-01T00:00:00Z".to_string(),
+            last_indexed_at: last_indexed_at.map(str::to_string),
         }
     }
 
@@ -311,9 +312,6 @@ mod tests {
         assert!(!missing.capabilities.open_in_explorer);
         assert!(missing.capabilities.in_vault_search);
         assert_eq!(missing.index_status.state, CorpusIndexState::NotIndexed);
-        assert_eq!(
-            missing.last_activity_at.as_deref(),
-            Some("2026-04-01T00:00:00Z")
-        );
+        assert_eq!(missing.last_activity_at, None);
     }
 }

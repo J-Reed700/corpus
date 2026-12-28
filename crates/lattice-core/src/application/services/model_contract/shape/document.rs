@@ -14,13 +14,27 @@ pub(super) struct Document {
     pub closed: bool,
 }
 
-/// The first JSON object in `text`, as far as it was written. `None` when no
-/// JSON object begins in it.
+/// The first substantive JSON object in `text`, as far as it was written.
+///
+/// Empty or malformed `{...}` snippets in model preamble prose (such as `{}`
+/// or `{"foo": invalid}`) do not short-circuit parsing when a populated JSON
+/// object follows later in `text`; an empty object is returned only if no
+/// populated JSON object appears anywhere in `text`. `None` when no JSON object
+/// begins in `text`.
 pub(super) fn read(text: &str) -> Option<Document> {
-    text.bytes()
-        .enumerate()
-        .filter(|(_, byte)| *byte == b'{')
-        .find_map(|(at, _)| object_at(text, at))
+    let mut fallback: Option<Document> = None;
+    for (at, _) in text.bytes().enumerate().filter(|(_, byte)| *byte == b'{') {
+        let Some(document) = object_at(text, at) else {
+            continue;
+        };
+        if !document.fields.is_empty() || document.open_list.is_some() {
+            return Some(document);
+        }
+        if fallback.is_none() {
+            fallback = Some(document);
+        }
+    }
+    fallback
 }
 
 /// The first JSON object in `text` as a [`Value::Object`], including any

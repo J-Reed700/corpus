@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 
-import { listenForTurnEnds } from '@/features/chat/hooks/useTurnEnds';
+import { listenForTurnEnds } from '@/features/chat/shell';
 import { invalidateCourseTurnEffects, invalidateLearningTangents } from '@/features/learning/api/learningInvalidation';
 import type { LearningTangentDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';

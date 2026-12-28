@@ -114,7 +114,8 @@ impl<T> Packed<T> {
         places
     }
 
-    fn cost_of(&self, place: usize) -> usize {
+    /// The token cost recorded for the item at `place`, or zero when out of range.
+    pub fn cost_of(&self, place: usize) -> usize {
         self.items.get(place).map_or(0, |(_, cost)| *cost)
     }
 

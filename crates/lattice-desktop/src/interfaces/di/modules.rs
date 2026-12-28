@@ -39,5 +39,6 @@ pub use ai::AIModule;
 pub use file_ops::FileOpsModule;
 pub use indexing::IndexingModule;
 pub use library::LibraryModule;
+pub(crate) use search::saved_vector_space;
 pub use search::SearchModule;
 pub use system::SystemModule;

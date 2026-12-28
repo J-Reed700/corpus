@@ -971,7 +971,8 @@ async fn a_card_asked_in_one_turn_is_rated_in_the_next_by_the_name_it_had() {
         .await
         .context_block(4_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
     assert!(
         block.contains(&format!("- {name}\n  What does BM25 score?")),
         "{block}"
@@ -1409,7 +1410,8 @@ async fn each_turn_carries_the_cards_due_and_the_replies_since_the_last_check() 
         .await
         .context_block(4_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
 
     assert!(
         block.contains("Course: A generic learning program."),
@@ -1439,7 +1441,8 @@ async fn each_turn_shows_the_next_due_cards_by_name_and_never_their_answers() {
         .await
         .context_block(4_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
 
     assert!(block.contains("- [c1]\n  What does k flatten?"), "{block}");
     assert!(!block.contains(&card), "{block}");
@@ -1451,6 +1454,7 @@ async fn each_turn_shows_the_next_due_cards_by_name_and_never_their_answers() {
             .context_block(4_000, false, None)
             .await
             .unwrap()
+            .text()
             .contains("- [c1]"),
         "a turn without tools cannot rate one"
     );
@@ -1468,7 +1472,8 @@ async fn a_turn_shows_a_few_due_cards_and_counts_them_all() {
         .await
         .context_block(4_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
 
     assert!(block.contains("Cards due now: 7."), "{block}");
     assert_eq!(block.matches("- [c").count(), 5, "{block}");
@@ -1485,7 +1490,13 @@ fn a_chat_opened_from_a_lesson_names_it_and_a_turn_without_tools_says_so() {
         )),
         ..TurnFacts::default()
     };
-    let block = render_context(&facts, false, 4_000);
+    let context = render_context(&facts, false, 4_000);
+    // Names and objectives are written from the course's sources, so they are
+    // not sent as the app's words.
+    for read in ["Fusion", "When to tune k"] {
+        assert!(!context.instructions.contains(read), "{read}");
+    }
+    let block = context.text();
     assert!(
         block.contains("opened from the lesson Ranking › Fusion"),
         "{block}"
@@ -1496,10 +1507,10 @@ fn a_chat_opened_from_a_lesson_names_it_and_a_turn_without_tools_says_so() {
         "{block}"
     );
     assert!(block.contains("cannot call tools"), "{block}");
-    let with_tools = render_context(&facts, true, 4_000);
+    let with_tools = render_context(&facts, true, 4_000).text();
     assert!(with_tools.contains("read_lesson"), "{with_tools}");
     assert!(with_tools.contains("search_course"), "{with_tools}");
-    assert!(render_context(&facts, true, 12).chars().count() <= 12);
+    assert!(render_context(&facts, true, 12).text().chars().count() <= 12);
 }
 
 #[tokio::test]
@@ -1559,7 +1570,8 @@ async fn a_section_is_read_by_the_name_the_turn_s_facts_or_a_read_showed() {
         .await
         .context_block(4_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
     assert!(
         facts.contains(
             "Sections of Module 0 › Lesson 0-0: Fusion [e1], Kneading [e2], Proofing [e3]."
@@ -2010,7 +2022,8 @@ async fn no_tool_result_shows_an_id() {
             .await
             .context_block(4_000, true, None)
             .await
-            .unwrap(),
+            .unwrap()
+            .text(),
     ]
     .join(
         "
@@ -2043,7 +2056,7 @@ fn the_tutor_s_prompt_and_tool_schemas_are_pinned() {
     let digest = Sha256::digest(format!("{}\u{0}{schemas}", templates.join("\u{0}")));
     assert_eq!(
         format!("{digest:x}"),
-        "ab8f53804317a35ae5bf6d53e52884906b14e1242628e75fc4fbcb2402773c59"
+        "baa6ef8021a5dfb84330a8bfb60a7d198b437fa751784441198212f71d4c81cd"
     );
 }
 

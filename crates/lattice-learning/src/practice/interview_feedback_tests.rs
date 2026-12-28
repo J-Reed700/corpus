@@ -673,3 +673,59 @@ fn the_review_request_shows_what_the_model_is_told_and_nothing_internal() {
     };
     holds::<ClosingReview>(&input, &marks);
 }
+
+#[tokio::test]
+async fn identical_learner_turns_get_distinct_sentence_handles() -> Result<()> {
+    let (evidence, mut session) = fixture(&[4, 2]);
+    let repeated = session.turns[1].clone();
+    let mut second = repeated;
+    second.id = "turn-repeated".into();
+    second.ordinal = session.turns.len() as i64;
+    session.turns.push(second);
+
+    let model = model(
+        |sent, _| {
+            let task = task_of(sent);
+            let transcript = task["transcript"].as_array().unwrap();
+            let first_turn = transcript[1]["content"].as_str().unwrap();
+            let second_turn = transcript[2]["content"].as_str().unwrap();
+            let first_handle = first_turn
+                .lines()
+                .next()
+                .unwrap()
+                .strip_prefix('[')
+                .unwrap()
+                .split_once(']')
+                .unwrap()
+                .0;
+            let second_handle = second_turn
+                .lines()
+                .next()
+                .unwrap()
+                .strip_prefix('[')
+                .unwrap()
+                .split_once(']')
+                .unwrap()
+                .0;
+            assert_ne!(
+                first_handle, second_handle,
+                "identical learner turns must not collide on UnitRef handles"
+            );
+            entries(&task, |criterion| {
+                Some(if criterion["title"] == "Evidence and reasoning" {
+                    json!({
+                        "level": level_of(criterion, 4),
+                        "learnerQuotes": [second_handle],
+                        "feedback": "Cited the repeated learner turn cleanly."
+                    })
+                } else {
+                    unobserved("Not observed.")
+                })
+            })
+        },
+        |_, _| review("Preserve intended effects.", &["q1"], &["e1"]),
+    );
+    let result = close(&model, &evidence, &session).await?;
+    assert!(result.content.contains("I preserve the intended effect."));
+    Ok(())
+}

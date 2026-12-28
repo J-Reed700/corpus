@@ -17,7 +17,7 @@ use lattice_core::shared::markdown_math::{formulas_as_words, inline_math_spans, 
 use lattice_core::shared::text::segmentation::CodeFence;
 use lattice_core::shared::text::{
     capitalised_words, has_digit, is_heading, item_marker_end, lowercase_words,
-    normalize_whitespace, padded_lowercase, MONTH_MARKERS, NEGATION_MARKERS,
+    normalize_whitespace, padded_lowercase, MONTH_MARKERS, NEGATION_MARKERS, QUALIFIER_MARKERS,
 };
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -288,6 +288,63 @@ struct Copying {
     drops_marker: bool,
 }
 
+/// Whether `text` uses ASCII English letters only (punctuation such as en-dashes
+/// or curly quotes is allowed). Non-ASCII scripts (Spanish/French/German accents,
+/// CJK, Cyrillic, etc.) always escalate to the LLM judge because English-only
+/// negation and qualifier lists cannot detect inversions in other languages.
+fn is_ascii_english_wording(text: &str) -> bool {
+    text.chars()
+        .all(|c| !c.is_alphabetic() || c.is_ascii_alphabetic())
+}
+
+/// Common English sentence-starting function words that are routinely
+/// capitalized only because they open a sentence, never as proper nouns.
+const SENTENCE_STARTER_STOPWORDS: &[&str] = &[
+    "the",
+    "a",
+    "an",
+    "this",
+    "that",
+    "these",
+    "those",
+    "it",
+    "in",
+    "on",
+    "at",
+    "for",
+    "to",
+    "from",
+    "by",
+    "with",
+    "as",
+    "if",
+    "when",
+    "while",
+    "after",
+    "before",
+    "during",
+    "although",
+    "however",
+    "therefore",
+    "moreover",
+    "furthermore",
+    "also",
+    "and",
+    "but",
+    "or",
+    "so",
+    "some",
+    "many",
+    "most",
+    "all",
+    "each",
+    "every",
+    "both",
+    "such",
+    "there",
+    "here",
+];
+
 fn compare_wording(
     claim: &str,
     cited_source_indices: &[usize],
@@ -295,6 +352,9 @@ fn compare_wording(
     cache: &mut HashMap<usize, PassageWording>,
 ) -> Copying {
     let mut copying = Copying::default();
+    if !is_ascii_english_wording(claim) {
+        return copying;
+    }
     let claim_runs = word_runs(&lowercase_words(claim));
     if claim_runs.is_empty() {
         return copying;
@@ -313,24 +373,36 @@ fn compare_wording(
         {
             continue;
         }
-        copying.near_verbatim = true;
-        copying.drops_marker |= wording
+        let matching_sentences: Vec<&str> = wording
             .sentences
             .iter()
             .filter(|(_, runs)| !runs.is_disjoint(&claim_runs))
-            .any(|(sentence, _)| drops_a_marker(claim, sentence));
+            .map(|(sentence, _)| sentence.as_str())
+            .collect();
+        if matching_sentences
+            .iter()
+            .any(|sentence| !is_ascii_english_wording(sentence))
+        {
+            continue;
+        }
+        copying.near_verbatim = true;
+        copying.drops_marker |= matching_sentences
+            .into_iter()
+            .any(|sentence| drops_a_marker(claim, sentence));
     }
     copying
 }
 
 /// Whether `sentence`, which the claim copies, carries something the claim
-/// left out: a negation, a number, a weekday or month, or a capitalised name.
-/// The whole sentence is read, since the part that was cut may hold the "not".
+/// left out: a negation, a conditional/modal/temporal qualifier, a number,
+/// a weekday or month, a mid-sentence capitalised name, or a sentence-initial
+/// proper noun / content subject.
 fn drops_a_marker(claim: &str, sentence: &str) -> bool {
     let claim_padded = padded_lowercase(claim);
     let sentence_padded = padded_lowercase(sentence);
     if NEGATION_MARKERS
         .iter()
+        .chain(QUALIFIER_MARKERS)
         .chain(MONTH_MARKERS)
         .chain(WEEKDAY_MARKERS)
         .chain(NUMBER_WORDS)
@@ -343,7 +415,19 @@ fn drops_a_marker(claim: &str, sentence: &str) -> bool {
     let dropped_number = lowercase_words(sentence)
         .into_iter()
         .any(|word| has_digit(&word) && !claim_words.contains(&word));
-    dropped_number || capitalised_words(sentence).any(|word| !claim_words.contains(&word))
+    let dropped_leading_name = sentence
+        .split(|ch: char| !ch.is_alphanumeric())
+        .find(|word| !word.is_empty())
+        .filter(|word| {
+            word.chars().count() > 1 && word.chars().next().is_some_and(char::is_uppercase)
+        })
+        .map(str::to_lowercase)
+        .is_some_and(|first| {
+            !SENTENCE_STARTER_STOPWORDS.contains(&first.as_str()) && !claim_words.contains(&first)
+        });
+    dropped_number
+        || dropped_leading_name
+        || capitalised_words(sentence).any(|word| !claim_words.contains(&word))
 }
 
 /// Every run of [`COPIED_RUN_WORDS`] consecutive words, or the whole text as
@@ -497,9 +581,11 @@ pub(in crate::conversation::chat) fn split_sentence_spans_in(
         });
         let next_char = text.get(next_pos..).and_then(|rest| rest.chars().next());
         let ends_line = ch == '\n';
+        let is_cjk_stop = matches!(ch, '。' | '！' | '？');
         let ends_stop = !inside_fence
-            && matches!(ch, '.' | '!' | '?')
-            && !next_char.is_some_and(|next| next.is_alphanumeric() || next == '.');
+            && (is_cjk_stop
+                || (matches!(ch, '.' | '!' | '?')
+                    && !next_char.is_some_and(|next| next.is_alphanumeric() || next == '.')));
 
         if ends_line || ends_stop {
             let span_end = if ends_line { cursor } else { next_pos };
@@ -531,7 +617,7 @@ fn is_claim_candidate(sentence: &str) -> bool {
     if s.len() < MIN_CLAIM_CHARS && marked::numbers(s).is_empty() {
         return false;
     }
-    if s.ends_with('?') {
+    if s.ends_with('?') || s.ends_with('？') {
         return false;
     }
     // The app's own notes, appended when the model hit a limit. The splitter

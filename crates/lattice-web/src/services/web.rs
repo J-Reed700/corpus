@@ -243,6 +243,17 @@ impl WebService {
             .replace(registry, settings, keys.into_keys().collect());
     }
 
+    /// See [`SourcingService::defer_searches`].
+    pub(crate) fn defer_searches(&self) -> tokio_util::sync::DropGuard {
+        self.sourcing.defer_searches()
+    }
+
+    /// Returns once no first registration of the user's finders is pending.
+    #[cfg(test)]
+    pub(crate) async fn finders_registered(&self) {
+        self.sourcing.registered().await;
+    }
+
     /// The finders in force, for tests that route against them.
     #[cfg(test)]
     pub(crate) fn sourcing_lineup(&self) -> Arc<crate::services::sourcing::Lineup> {
@@ -286,9 +297,14 @@ pub fn public_web_client() -> Result<Client> {
 
 /// The single builder behind every client that reads the public web, taking
 /// the request timeout a path needs.
+///
+/// Explicitly disables system proxies (`.no_proxy()`): when a proxy is active,
+/// `reqwest` delegates DNS resolution to the proxy, completely bypassing
+/// `PublicOnlyResolver` (CWE-918).
 pub(crate) fn build_public_client(timeout: Duration) -> Result<Client> {
     identity::client_builder()
         .timeout(timeout)
+        .no_proxy()
         .redirect(redirect_policy())
         .dns_resolver(Arc::new(PublicOnlyResolver))
         .build()
@@ -304,6 +320,7 @@ pub(crate) fn build_public_client(timeout: Duration) -> Result<Client> {
 fn build_hop_client(timeout: Duration) -> Result<Client> {
     identity::client_builder()
         .timeout(timeout)
+        .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .dns_resolver(Arc::new(PublicOnlyResolver))
         .build()

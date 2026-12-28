@@ -3,10 +3,13 @@ import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } 
 import * as Popover from '@radix-ui/react-popover';
 import { Check, Cloud, HardDrive, Network, Settings2 } from 'lucide-react';
 
-import { useActiveModels } from '@/features/model/hooks/useActiveModels';
-import { useCloudModelCatalogs } from '@/features/model/hooks/useCloudModels';
-import { useDownloadedModels } from '@/features/model/hooks/useDownloadedModels';
-import { degradedReasonFor, useLoadedModels } from '@/features/model/hooks/useLoadedModels';
+import {
+  degradedReasonFor,
+  useActiveModels,
+  useCloudModelCatalogs,
+  useDownloadedModels,
+  useLoadedModels,
+} from '@/features/model';
 import type { ChatModelChoice } from '@/lib/bindings';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import {

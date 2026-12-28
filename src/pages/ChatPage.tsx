@@ -1,5 +1,5 @@
 import { ChatView } from '@/features/chat';
-import { useGenerateConversationFlashcardDeck } from '@/features/learning/recall/flashcards/useFlashcards';
+import { useGenerateConversationFlashcardDeck } from '@/features/learning/shell';
 import { toast } from '@/stores/toastStore';
 
 /**

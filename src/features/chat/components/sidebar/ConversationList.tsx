@@ -38,7 +38,7 @@ import type { useConversationSynthesis } from '@/features/chat/components/sideba
 import type { ConversationExportActions } from '@/features/chat/hooks/useConversationExport';
 import { useForkLineage } from '@/features/chat/hooks/useForkLineage';
 import { useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
-import { normalizeHexColor } from '@/features/spaces/model/spaces';
+import { normalizeHexColor } from '@/features/spaces';
 import { cn } from '@/lib/utils';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

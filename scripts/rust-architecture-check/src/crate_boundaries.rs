@@ -1,10 +1,10 @@
 //! Per-crate dependency and import boundaries: the Memory Hub crates (design
 //! doc `docs/design/2026-12-20-memory-hub.md` §3), `lattice-core`,
 //! `lattice-sync`, and the engine crates (`lattice-llm`, `lattice-audio`,
-//! `lattice-indexing`, `lattice-store`, `lattice-chat`, `lattice-review`,
-//! `lattice-web`), which must build without the desktop shell, unauthorized
-//! `tauri` crates, or heavy crates owned by another adapter/engine (`candle-*`,
-//! `gix`).
+//! `lattice-backup`, `lattice-explorer`, `lattice-indexing`, `lattice-store`,
+//! `lattice-chat`, `lattice-review`, `lattice-web`), which must build without
+//! the desktop shell, unauthorized `tauri` crates, or heavy crates owned by
+//! another adapter/engine (`candle-*`, `gix`).
 //!
 //! Each rule is enforced on both the crate's `Cargo.toml` (all dependency
 //! tables, including `dev-dependencies`, `build-dependencies`, `target.*`,
@@ -261,6 +261,26 @@ const RULES: &[CrateRule] = &[
         forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
         allowed_imports: &[],
         reason: "lattice-sync is a standalone service and may not depend on any lattice-* crate, tauri*, candle-*, or git adapter crates",
+    },
+    CrateRule {
+        crate_name: "lattice-backup",
+        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["tauri-", "candle-"],
+        allowed_packages: &[],
+        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["tauri_", "candle_"],
+        allowed_imports: &[],
+        reason: "lattice-backup may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+    },
+    CrateRule {
+        crate_name: "lattice-explorer",
+        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["tauri-", "candle-"],
+        allowed_packages: &[],
+        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["tauri_", "candle_"],
+        allowed_imports: &[],
+        reason: "lattice-explorer may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
     },
 ];
 
@@ -1032,6 +1052,8 @@ use tauri_utils::platform::current_exe;
             "lattice-review",
             "lattice-web",
             "lattice-sync",
+            "lattice-backup",
+            "lattice-explorer",
         ] {
             let rule = rule_for(crate_name);
             let deps: Vec<String> = forbidden_manifest_deps(manifest, rule)
@@ -1135,7 +1157,13 @@ use candle_nn::VarBuilder;
 use gix::Repository;
 use imara_diff::Diff;
 "#;
-        for name in ["lattice-chat", "lattice-review", "lattice-web"] {
+        for name in [
+            "lattice-backup",
+            "lattice-chat",
+            "lattice-explorer",
+            "lattice-review",
+            "lattice-web",
+        ] {
             let deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for(name))
                 .into_iter()
                 .map(|(_, pkg)| pkg)

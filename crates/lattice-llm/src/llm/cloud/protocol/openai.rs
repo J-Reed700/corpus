@@ -165,6 +165,19 @@ impl CompletionProtocol for OpenAi {
             input_tokens,
             &reasoning_parts,
         );
+        // Responses API sets `status: "incomplete"` for both `max_output_tokens`
+        // and `content_filter`; surface `incomplete_details.reason` so callers
+        // distinguish safety filtering from output-limit truncation instead of
+        // retrying a content filter with 2x max_output_tokens.
+        if response.finish_reason.eq_ignore_ascii_case("incomplete") {
+            if let Some(detail) = field(field(&value, "incomplete_details"), "reason")
+                .as_str()
+                .map(str::trim)
+                .filter(|reason| !reason.is_empty())
+            {
+                response.finish_reason = detail.to_owned();
+            }
+        }
         // OpenAI replays its output items one by one.
         response.replay = blocks
             .iter()
@@ -250,19 +263,36 @@ fn base_model(id: &str) -> &str {
 
 /// What, if anything, belongs in the Responses API's `reasoning` block. Only
 /// models with reasoning controls get one: others reject the whole request
-/// with a 400. There is no "off": a request for none is clamped to `minimal`
-/// (gpt-5) or `low` (o-series).
+/// with a 400. Clamps unsupported levels (such as `"none"` or Anthropic's
+/// `"max"` / `"xhigh"`) to the nearest level each OpenAI family accepts.
 fn reasoning_effort<'a>(model: &str, effort: Option<&'a str>) -> Option<&'a str> {
     let effort = effort?;
     let model = base_model(model);
-    let floor = if model.starts_with("gpt-5") || model.starts_with("gpt-6") {
-        "minimal"
-    } else if model.starts_with('o') {
-        "low"
-    } else {
-        return None;
-    };
-    Some(if effort == "none" { floor } else { effort })
+    if model.starts_with("gpt-5") || model.starts_with("gpt-6") {
+        let supports_xhigh = model.starts_with("gpt-6")
+            || model
+                .strip_prefix("gpt-5.")
+                .and_then(|rest| rest.split(['-', '.']).next())
+                .and_then(|minor| minor.parse::<u32>().ok())
+                .is_some_and(|minor| minor >= 2);
+        return Some(match effort {
+            "none" | "minimal" => "minimal",
+            "low" => "low",
+            "medium" => "medium",
+            "xhigh" if supports_xhigh => "xhigh",
+            "high" | "xhigh" | "max" => "high",
+            other => other,
+        });
+    }
+    if model.starts_with('o') {
+        return Some(match effort {
+            "none" | "minimal" | "low" => "low",
+            "medium" => "medium",
+            "high" | "xhigh" | "max" => "high",
+            other => other,
+        });
+    }
+    None
 }
 
 // OpenAI's model list has no endpoint capabilities. Recognize chat families,

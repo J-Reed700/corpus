@@ -69,7 +69,15 @@ impl SpokeTokenProvider for EnvOrFileTokenProvider {
         if let Some(reference) = credential_ref {
             let trimmed = reference.trim();
             if !trimmed.is_empty() {
-                return read_token_file(Path::new(trimmed));
+                let path = PathBuf::from(trimmed);
+                return tokio::task::spawn_blocking(move || read_token_file(&path))
+                    .await
+                    .map_err(|err| {
+                        tracing::error!(%err, "Spoke token file reader task failed");
+                        AppError::InvalidState(
+                            "The Hub token file could not be read. Enter the token again.".into(),
+                        )
+                    })?;
             }
         }
         Err(AppError::InvalidState(
@@ -86,27 +94,39 @@ impl SpokeTokenProvider for EnvOrFileTokenProvider {
 /// Reads a bearer token from `path`, rejecting group/other permissions on Unix
 /// (allowing owner-only modes such as `0400` and `0600`) via `fstat` on the
 /// opened file descriptor (no path-based TOCTOU).
+///
+/// Never includes local filesystem paths in returned errors so IPC callers
+/// (such as `hub_test_hub_connection`) cannot leak `data_dir` or token file names.
 pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
     use std::io::Read;
 
-    let file = std::fs::File::open(path).map_err(|err| AppError::FileRead {
-        path: path.display().to_string(),
-        reason: format!("Failed to open token file: {err}"),
+    let file = std::fs::File::open(path).map_err(|err| {
+        tracing::warn!(path = %path.display(), %err, "Failed to open Hub token file");
+        AppError::InvalidState(
+            "The Hub token file could not be opened. Check that it is there and that you may read it, or enter the token again."
+                .into(),
+        )
     })?;
-    let meta = file.metadata().map_err(|err| AppError::FileRead {
-        path: path.display().to_string(),
-        reason: format!("Failed to stat token file: {err}"),
+    let meta = file.metadata().map_err(|err| {
+        tracing::warn!(path = %path.display(), %err, "Failed to stat Hub token file");
+        AppError::InvalidState(
+            "The Hub token file could not be read. Enter the token again.".into(),
+        )
     })?;
     if !meta.is_file() {
-        return Err(AppError::InvalidInput(format!(
-            "Token file {} is not a regular file",
-            path.display()
-        )));
+        tracing::warn!(path = %path.display(), "Hub token path is not a regular file");
+        return Err(AppError::InvalidInput(
+            "The Hub token file is not a regular file.".into(),
+        ));
     }
     if meta.len() > MAX_TOKEN_FILE_BYTES {
+        tracing::warn!(
+            path = %path.display(),
+            bytes = meta.len(),
+            "Hub token file exceeds maximum size"
+        );
         return Err(AppError::InvalidInput(format!(
-            "Token file {} exceeds maximum size of {MAX_TOKEN_FILE_BYTES} bytes",
-            path.display()
+            "The Hub token file is larger than {MAX_TOKEN_FILE_BYTES} bytes, so it is not a token."
         )));
     }
     #[cfg(unix)]
@@ -114,10 +134,13 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
         use std::os::unix::fs::PermissionsExt;
         let mode = meta.permissions().mode() & 0o777;
         if mode & 0o077 != 0 {
+            tracing::warn!(
+                path = %path.display(),
+                mode = format_args!("{mode:04o}"),
+                "Hub token file grants group or other permissions"
+            );
             return Err(AppError::PermissionDenied(format!(
-                "Token file {} must not grant group or other permissions (found {:04o})",
-                path.display(),
-                mode
+                "The Hub token file must be readable by its owner only (its mode is {mode:04o})."
             )));
         }
     }
@@ -126,14 +149,16 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
     // Read one byte past the cap to detect concurrent file growth after fstat.
     file.take(MAX_TOKEN_FILE_BYTES + 1)
         .read_to_string(&mut raw)
-        .map_err(|err| AppError::FileRead {
-            path: path.display().to_string(),
-            reason: format!("Failed to read token file: {err}"),
+        .map_err(|err| {
+            tracing::warn!(path = %path.display(), %err, "Failed to read Hub token file");
+            AppError::InvalidState(
+                "The Hub token file could not be read. Enter the token again.".into(),
+            )
         })?;
     if raw.len() as u64 > MAX_TOKEN_FILE_BYTES {
+        tracing::warn!(path = %path.display(), "Hub token file grew beyond maximum size");
         return Err(AppError::InvalidInput(format!(
-            "Token file {} exceeds maximum size of {MAX_TOKEN_FILE_BYTES} bytes",
-            path.display()
+            "The Hub token file is larger than {MAX_TOKEN_FILE_BYTES} bytes, so it is not a token."
         )));
     }
 
@@ -141,10 +166,10 @@ pub fn read_token_file(path: &Path) -> Result<Zeroizing<String>> {
     let leading = raw.len().saturating_sub(raw.trim_start().len());
     let trimmed_len = raw.trim().len();
     if trimmed_len == 0 {
-        return Err(AppError::InvalidInput(format!(
-            "Token file {} is empty",
-            path.display()
-        )));
+        tracing::warn!(path = %path.display(), "Hub token file is empty");
+        return Err(AppError::InvalidInput(
+            "The Hub token file is empty. Enter the token again.".into(),
+        ));
     }
     raw.truncate(leading.saturating_add(trimmed_len));
     if leading > 0 {

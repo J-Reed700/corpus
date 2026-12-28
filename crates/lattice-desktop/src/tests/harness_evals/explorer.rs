@@ -11,7 +11,9 @@ use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use lattice_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
+use lattice_core::application::ports::turn_source::{
+    ContextBlock, TurnSourcePolicy, TurnSourcePort,
+};
 use lattice_core::application::ports::{LLMPort, ToolDefinition};
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::model_contract::reply::{self, Markers, Piece, Place};
@@ -82,7 +84,7 @@ impl TurnSourcePort for RecordingExplorerTurn {
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         self.inner
             .context_block(max_chars, tools_offered, question)
             .await
@@ -203,7 +205,7 @@ struct ScriptedToolModel {
 }
 
 #[async_trait]
-impl LLMPort for ScriptedToolModel {
+impl lattice_core::application::ports::CompletionPort for ScriptedToolModel {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         let reply = self
             .replies
@@ -213,18 +215,25 @@ impl LLMPort for ScriptedToolModel {
             .expect("scripted Explorer reply");
         Ok(reply)
     }
-    fn model_name(&self) -> &str {
-        "scripted-explorer"
-    }
-    fn max_context_tokens(&self) -> usize {
-        32_768
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for ScriptedToolModel {
+    fn model_name(&self) -> &str {
+        "scripted-explorer"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        32_768
+    }
+
     fn supports_tool_calling(&self) -> bool {
         true
     }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -232,6 +241,12 @@ impl LLMPort for ScriptedToolModel {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for ScriptedToolModel {}
+
+impl lattice_core::application::ports::BackendTelemetry for ScriptedToolModel {}
+
+impl lattice_core::application::ports::PromptCacheControl for ScriptedToolModel {}
 
 #[tokio::test]
 async fn explorer_production_harness_executes_real_tools_and_resolves_file_refs() -> Result<()> {

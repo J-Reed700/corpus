@@ -7,16 +7,18 @@ use super::round3_tests::{
 };
 use crate::features::hub::audit_log::BatchedAuditLog;
 use crate::features::hub::memory_forwarding::{
-    HubMemoryForwardJobHandler, HUB_MEMORY_FORWARD_JOB_KIND,
+    HubMemoryForwardJobHandler, MemoryForwardAction, MemoryForwardJobPayload,
+    HUB_MEMORY_FORWARD_JOB_KIND,
 };
 use crate::features::hub::repository::{grant_store, proposal_store, spoke_store};
 use crate::features::hub::spoke_trigger::JobRuntimeSpokeTrigger;
 use crate::infrastructure::persistence::memory_ledger::{self, CorrectParams};
 use lattice_core::application::ports::{HubSpokeTriggerPort, MemoryRevisionForwardKind};
 use lattice_core::shared::persistence::Database;
-use lattice_core::shared::runtime::jobs::JobRuntime;
+use lattice_core::shared::runtime::jobs::{JobRuntime, NewJob};
 use lattice_hub::domain::{
-    Capability, CapabilitySet, Grant, GrantableSensitivity, InstanceId, VaultSelector,
+    Capability, CapabilitySet, Grant, GrantableSensitivity, InstanceId, RevisionAction,
+    VaultSelector,
 };
 use sqlx::SqlitePool;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -401,4 +403,158 @@ async fn a_memory_that_got_there_after_a_later_version_of_it_is_forgotten_there(
     assert!(waiting[0].contains("Works in Tromsø"), "{waiting:?}");
     assert_only_asks(&waiting[1..], "forget", &remote_id);
     device.stop().await;
+}
+
+#[tokio::test]
+async fn a_memory_whose_space_becomes_restricted_while_sent_is_withdrawn() {
+    let device = Connected::start().await;
+    device.network.keep_answers(true);
+    device.learn_first_memory().await;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while device.waiting().await.is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the Hub must get the memory before the space becomes restricted");
+    device.network.keep_answers(false);
+
+    sqlx::query("UPDATE conversation_spaces SET sensitivity = 'restricted' WHERE id = 'sp_shared'")
+        .execute(&device.spoke_pool)
+        .await
+        .unwrap();
+
+    device.network.deliver_answers();
+    device.settle().await;
+
+    assert!(
+        device.waiting().await.is_empty(),
+        "proposal must be withdrawn when space turns restricted in flight"
+    );
+    assert!(
+        spoke_store::lookup_forwarded_target(&device.spoke_db, "m1")
+            .await
+            .unwrap()
+            .is_none(),
+        "forwarded proposal link must be cleared after withdrawal"
+    );
+    let state: String = sqlx::query_scalar("SELECT state FROM hub_proposals")
+        .fetch_one(&device.hub_pool)
+        .await
+        .unwrap();
+    assert_eq!(state, "rejected");
+    device.stop().await;
+}
+
+#[tokio::test]
+async fn retrying_remember_after_interrupted_restricted_withdrawal_finishes_taking_it_back() {
+    let device = Connected::start().await;
+    device.learn_first_memory().await;
+    device.settle().await;
+    assert_eq!(device.waiting().await.len(), 1);
+    assert!(
+        spoke_store::lookup_forwarded_target(&device.spoke_db, "m1")
+            .await
+            .unwrap()
+            .is_some(),
+        "memory must have a recorded forwarded proposal before retry"
+    );
+
+    // Space becomes Restricted while the forwarded proposal is still recorded
+    // locally (simulating an interrupted post-remember withdrawal).
+    sqlx::query("UPDATE conversation_spaces SET sensitivity = 'restricted' WHERE id = 'sp_shared'")
+        .execute(&device.spoke_pool)
+        .await
+        .unwrap();
+
+    let requested = serde_json::to_value(MemoryForwardJobPayload {
+        memory_item_id: "m1".to_owned(),
+        action: MemoryForwardAction::Remember,
+        revision_nonce: None,
+        hub_url: None,
+    })
+    .unwrap();
+    device
+        .jobs
+        .submit(&NewJob {
+            kind: HUB_MEMORY_FORWARD_JOB_KIND.to_owned(),
+            subject_id: Some("m1".to_owned()),
+            operation_id: "hub.memory_forward:m1:retry-restricted".to_owned(),
+            payload_hash: "retry-restricted".to_owned(),
+            requested,
+            progress_total: 1,
+            message: "Retry interrupted restricted withdrawal".to_owned(),
+        })
+        .await
+        .unwrap();
+    device.settle().await;
+
+    assert!(
+        device.waiting().await.is_empty(),
+        "retry must complete withdrawal of the restricted memory proposal"
+    );
+    assert!(
+        spoke_store::lookup_forwarded_target(&device.spoke_db, "m1")
+            .await
+            .unwrap()
+            .is_none(),
+        "forwarded proposal link must be cleared after retry withdrawal"
+    );
+    device.stop().await;
+}
+
+#[tokio::test]
+async fn an_interrupted_correction_that_may_no_longer_be_shared_is_taken_back() {
+    for no_longer_shared in [
+        "UPDATE conversation_spaces SET sensitivity = 'restricted' WHERE id = 'sp_shared'",
+        "UPDATE conversation_memory_attributes SET scope_kind = 'conversation', scope_key = NULL",
+    ] {
+        let (device, remote_id) = Connected::with_an_accepted_memory().await;
+        let corrected = device.correct("m1", "Works in Bergen").await;
+        device.settle().await;
+        assert_only_asks(&device.waiting().await, "Works in Bergen", &remote_id);
+
+        // The run that sent it stopped before it looked at this again.
+        sqlx::query(no_longer_shared)
+            .execute(&device.spoke_pool)
+            .await
+            .unwrap();
+        let requested = serde_json::to_value(MemoryForwardJobPayload {
+            memory_item_id: corrected.clone(),
+            action: MemoryForwardAction::Revise {
+                target_remote_memory_id: remote_id,
+                revision: RevisionAction::Correct {
+                    statement: "Works in Bergen".to_owned(),
+                },
+            },
+            revision_nonce: None,
+            hub_url: None,
+        })
+        .unwrap();
+        device
+            .jobs
+            .submit(&NewJob {
+                kind: HUB_MEMORY_FORWARD_JOB_KIND.to_owned(),
+                subject_id: Some(corrected.clone()),
+                operation_id: "hub.memory_forward:retry-correction".to_owned(),
+                payload_hash: "retry-correction".to_owned(),
+                requested,
+                progress_total: 1,
+                message: "Retry an interrupted correction".to_owned(),
+            })
+            .await
+            .unwrap();
+        device.settle().await;
+
+        // Neither the new text nor a request to forget the earlier one.
+        let waiting = device.waiting().await;
+        assert!(waiting.is_empty(), "{no_longer_shared}: {waiting:?}");
+        assert!(
+            spoke_store::lookup_forwarded_target(&device.spoke_db, &corrected)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        device.stop().await;
+    }
 }

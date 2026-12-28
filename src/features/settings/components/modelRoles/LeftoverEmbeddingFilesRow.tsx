@@ -12,7 +12,7 @@ import { FolderX } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui';
-import { useLeftoverEmbeddingFiles } from '@/features/model/hooks/useLeftoverEmbeddingFiles';
+import { useLeftoverEmbeddingFiles } from '@/features/model';
 import { formatBytes } from '@/utils/formatters';
 
 /** The folders the leftovers sit in, each once. */

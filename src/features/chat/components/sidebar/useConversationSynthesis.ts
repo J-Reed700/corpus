@@ -6,8 +6,7 @@ import {
   MessageSquareShare,
 } from 'lucide-react';
 
-import { runSynthesis } from '@/features/journal/synthesis/runSynthesis';
-import { useActiveSynthesis } from '@/features/journal/synthesis/synthesisPanel';
+import { runSynthesis, useActiveSynthesis } from '@/features/journal/shell';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

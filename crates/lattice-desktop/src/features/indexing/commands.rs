@@ -30,11 +30,11 @@ use std::sync::Arc;
 /// report the same text for the same cause.
 pub(crate) async fn require_embedding_ready(
     loaded: AppResult<Arc<dyn EmbeddingPort>>,
-) -> AppResult<()> {
+) -> AppResult<Arc<dyn EmbeddingPort>> {
     lattice_core::application::ports::require_loaded_ready(loaded).await
 }
 
-async fn ensure_embedding_ready(container: &Container) -> AppResult<()> {
+async fn ensure_embedding_ready(container: &Container) -> AppResult<Arc<dyn EmbeddingPort>> {
     require_embedding_ready(container.get_or_load_embedding().await).await
 }
 
@@ -43,12 +43,12 @@ struct ContainerEmbedding<'a>(&'a Container);
 
 #[async_trait::async_trait]
 impl EmbeddingReadiness for ContainerEmbedding<'_> {
-    async fn ensure_ready(&self) -> AppResult<()> {
+    async fn ensure_ready(&self) -> AppResult<Arc<dyn EmbeddingPort>> {
         ensure_embedding_ready(self.0).await
     }
 }
 
-pub(crate) use lattice_indexing::ports::{chunk_tokens_for, DEFAULT_CHUNK_TOKENS};
+use lattice_indexing::ports::{chunk_tokens_for, DEFAULT_CHUNK_TOKENS};
 
 /// The chunk size and file-type filter the user's indexing settings ask for,
 /// or the defaults when the settings cannot be read.
@@ -254,11 +254,12 @@ pub(crate) async fn index_single_file(
         )));
     }
 
-    // 2. Ensure embedding service is loaded before indexing starts.
-    // Indexing use cases read from the shared embedding cache.
-    if let Err(e) = indexing.embedding.ensure_ready().await {
-        return Err(IndexFileFailure::from_app_error(e));
-    }
+    // 2. Ensure embedding service is loaded before indexing starts, and hold
+    // it until the file is indexed.
+    let _model = match indexing.embedding.ensure_ready().await {
+        Ok(model) => model,
+        Err(e) => return Err(IndexFileFailure::from_app_error(e)),
+    };
 
     if let Some(space) = &space {
         if let Err(e) = ensure_space_exists(space.scope, space.id).await {
@@ -344,10 +345,12 @@ pub async fn index_directory_impl(
         );
     }
 
-    // 2. Ensure embedding service is loaded before indexing starts.
-    if let Err(e) = ensure_embedding_ready(container).await {
-        return ApiResult::from_result::<AppError>(Err(e));
-    }
+    // 2. Ensure embedding service is loaded before indexing starts, and hold
+    // it until the directory is indexed.
+    let _model = match ensure_embedding_ready(container).await {
+        Ok(model) => model,
+        Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
+    };
 
     let document_scope = container.document_scope();
     if let Some(space_id) = requested_space_id.as_deref() {
@@ -400,10 +403,12 @@ pub async fn reindex_document_impl(
 ) -> ApiResult<IndexFileResponseDto> {
     tracing::info!(document_id = %document_id, "Command: reindex_document - ENTRY");
 
-    // 1. Ensure embedding service is loaded before reindexing starts.
-    if let Err(e) = ensure_embedding_ready(container).await {
-        return ApiResult::from_result::<AppError>(Err(e));
-    }
+    // 1. Ensure embedding service is loaded before reindexing starts, and
+    // hold it until the document is reindexed.
+    let _model = match ensure_embedding_ready(container).await {
+        Ok(model) => model,
+        Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
+    };
 
     // 2. Execute use case
     let use_case = container.reindex_document_use_case();

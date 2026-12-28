@@ -11,7 +11,7 @@ use std::sync::Arc;
 struct RetriesOnce;
 
 #[async_trait::async_trait]
-impl LLMPort for RetriesOnce {
+impl lattice_core::application::ports::CompletionPort for RetriesOnce {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         Ok(CompletionResponse::from_text("unused"))
     }
@@ -29,6 +29,12 @@ impl LLMPort for RetriesOnce {
         Ok(CompletionResponse::from_text("all it takes."))
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for RetriesOnce {
     fn model_name(&self) -> &str {
         "retrying"
     }
@@ -37,9 +43,6 @@ impl LLMPort for RetriesOnce {
         8192
     }
 
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -47,6 +50,12 @@ impl LLMPort for RetriesOnce {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for RetriesOnce {}
+
+impl lattice_core::application::ports::BackendTelemetry for RetriesOnce {}
+
+impl lattice_core::application::ports::PromptCacheControl for RetriesOnce {}
 
 #[tokio::test]
 async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_retried_text() {
@@ -56,7 +65,7 @@ async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_ret
         captured.lock().unwrap().push(event);
         Ok(())
     });
-    let emitter = StreamEmitter::new(
+    let mut emitter = StreamEmitter::new(
         &sink,
         "conversation",
         "request",
@@ -77,13 +86,30 @@ async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_ret
     )
     .await
     .unwrap();
-    let shown: String = events
-        .lock()
-        .unwrap()
-        .iter()
-        .filter_map(|event| event.content.clone())
-        .collect();
-    assert_eq!(shown, "Hello all it takes.");
+    let captured_events = events.lock().unwrap().clone();
+    assert!(
+        captured_events
+            .iter()
+            .any(|event| event.status.as_deref() == Some("retry_reset")),
+        "mid-stream retry must emit a retry_reset event: {captured_events:?}"
+    );
+    // Replaying the stream with retry_reset clears attempt 1's partial text so
+    // only attempt 2's reply appears (never "Hello all it takes." or "<tool_c").
+    let mut replayed = String::new();
+    for event in &captured_events {
+        if event.status.as_deref() == Some("retry_reset") {
+            replayed.clear();
+        }
+        if let Some(content) = event.content.as_deref() {
+            replayed.push_str(content);
+        }
+    }
+    assert_eq!(replayed, "all it takes.");
+    assert_eq!(
+        emitter.finish_cancelled().as_deref(),
+        Some("all it takes."),
+        "emitter.written must not retain attempt 1 partial text across retry"
+    );
 }
 
 #[test]
@@ -104,4 +130,29 @@ fn reasoning_progress_streams_past_24k_chars_while_throttling_small_deltas() {
         .expect("third large chunk emits past 24k");
     assert_eq!(third.chars().count(), 30_001);
     assert_eq!(progress.text().map(|t| t.chars().count()), Some(30_001));
+}
+
+#[test]
+fn reasoning_progress_coalesces_long_traces_to_linear_ipc_volume() {
+    let mut progress = ReasoningProgress::new();
+    let chunk = "x".repeat(160);
+    let mut emits = 0usize;
+    let mut total_emitted_chars = 0usize;
+
+    for _ in 0..200 {
+        if let Some(snapshot) = progress.push(&chunk) {
+            emits += 1;
+            total_emitted_chars += snapshot.chars().count();
+        }
+    }
+
+    // Full 32K trace is retained losslessly for finalization.
+    assert_eq!(progress.text().map(|t| t.chars().count()), Some(32_000));
+    // Constant 160-char emits would send 200 snapshots totaling 3.2M chars;
+    // geometric stride scaling keeps volume linear (< 10x trace length).
+    assert!(emits < 50, "expected logarithmic emit count, got {emits}");
+    assert!(
+        total_emitted_chars < 32_000 * 10,
+        "expected O(R) IPC volume, got {total_emitted_chars} chars"
+    );
 }

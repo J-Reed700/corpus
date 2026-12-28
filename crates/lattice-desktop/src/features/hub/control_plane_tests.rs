@@ -227,7 +227,7 @@ async fn vault_sensitivity_change_bumps_scope_generation_and_reports_impact() {
     assert!(gen_after_space > gen_before);
 
     // Updating default_vault_sensitivity must also bump hub_scope_state.generation!
-    vaults::hub_set_default_vault_sensitivity_impl(&db, "sensitive".into())
+    vaults::hub_set_default_vault_sensitivity_impl(&db, "sensitive".into(), vec![])
         .await
         .unwrap();
     let gen_after_default: i64 =
@@ -440,44 +440,55 @@ async fn a_saved_token_is_never_sent_to_another_hub() {
             spoke_config(url, token),
         )
     };
-    let first = "https://hub.example.com";
+    let first = "https://hub.example.com/hub-a";
     save(Some(first), Some("first-token")).await.unwrap();
 
-    // Another address needs its own token, for a save and for a test.
+    // Another address — including a different reverse-proxy path prefix on the
+    // same host — needs its own token, for a save and for a test.
     for other in [
         "https://other.example.com",
-        "https://hub.example.com:8443",
-        "http://hub.example.com",
+        "https://hub.example.com:8443/hub-a",
+        "http://hub.example.com/hub-a",
+        "https://hub.example.com/hub-b",
+        "https://hub.example.com/hub-b/mcp",
+        "https://hub.example.com",
+        "https://hub.example.com/hub-a/nested",
     ] {
-        assert!(matches!(
-            save(Some(other), None).await,
-            Err(AppError::InvalidInput(_))
-        ));
-        assert!(matches!(
-            host_spoke::hub_test_hub_connection_impl(
-                &db,
-                &SavedTokens,
-                Some(other.to_owned()),
-                None
-            )
-            .await,
-            Err(AppError::InvalidInput(_))
-        ));
+        assert!(
+            matches!(
+                save(Some(other), None).await,
+                Err(AppError::InvalidInput(_))
+            ),
+            "expected token isolation refusal when saving {other}"
+        );
+        assert!(
+            matches!(
+                host_spoke::hub_test_hub_connection_impl(
+                    &db,
+                    &SavedTokens,
+                    Some(other.to_owned()),
+                    None
+                )
+                .await,
+                Err(AppError::InvalidInput(_))
+            ),
+            "expected token isolation refusal when testing {other}"
+        );
     }
     let status = host_spoke::hub_get_spoke_status_impl(&db, &SavedTokens)
         .await
         .unwrap();
     assert_eq!(status.hub_url.as_deref(), Some(first), "nothing was saved");
 
-    // The same Hub keeps its token, also under another path.
-    let status = save(Some("https://hub.example.com/lattice/"), None)
-        .await
-        .unwrap();
-    assert!(status.has_credential);
-    assert_eq!(
-        status.hub_url.as_deref(),
-        Some("https://hub.example.com/lattice")
-    );
+    // The same Hub keeps its token across trailing slashes and `/mcp` suffix.
+    for same in [
+        "https://hub.example.com/hub-a/",
+        "https://hub.example.com/hub-a/mcp",
+        "https://hub.example.com/hub-a/mcp/",
+    ] {
+        let status = save(Some(same), None).await.unwrap();
+        assert!(status.has_credential, "expected token retained for {same}");
+    }
 
     // Clearing the address deletes the saved token immediately so it can never
     // be inherited by a different Hub (even after switching via LATTICE_HUB_TOKEN).
@@ -926,7 +937,7 @@ async fn host_settings_refuse_entries_the_server_could_not_start_with() {
         ));
     }
     // Set in another part of the settings, while this form was open.
-    vaults::hub_set_default_vault_sensitivity_impl(&db, "sensitive".into())
+    vaults::hub_set_default_vault_sensitivity_impl(&db, "sensitive".into(), vec![])
         .await
         .unwrap();
     let saved = host_spoke::hub_save_host_config_impl(
@@ -1120,4 +1131,275 @@ async fn a_sensitivity_change_counts_personal_memories_and_shared_documents() {
         both,
         "each could now read the shared document"
     );
+}
+
+#[tokio::test]
+async fn switching_reverse_proxy_hub_prefix_cancels_jobs_and_masks_stale_pull_sync() {
+    use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus};
+
+    let (db, _pool) = setup().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let jobs = JobRuntime::with_poll_interval(db.clone(), Duration::from_secs(60));
+
+    host_spoke::hub_save_spoke_config_impl(
+        &db,
+        tmp.path(),
+        &SavedTokens,
+        Some(&jobs),
+        spoke_config(Some("https://proxy.example.com/hub-a"), Some("tok-a")),
+    )
+    .await
+    .unwrap();
+
+    // Queue a live pull sync job and record a failed pull-sync state for Hub A.
+    let job_id = host_spoke::hub_start_pull_sync_impl(&db, Arc::clone(&jobs), false)
+        .await
+        .unwrap();
+    pull_sync_store::begin_or_resume_sync(&db, "https://proxy.example.com/hub-a", false)
+        .await
+        .unwrap();
+    pull_sync_store::mark_sync_failed(&db, "Hub A error")
+        .await
+        .unwrap();
+
+    // Switching to Hub B under a different path prefix with a new token cancels
+    // Hub A's live job and masks Hub A's stale pull-sync status to `idle`.
+    let status = host_spoke::hub_save_spoke_config_impl(
+        &db,
+        tmp.path(),
+        &SavedTokens,
+        Some(&jobs),
+        spoke_config(Some("https://proxy.example.com/hub-b"), Some("tok-b")),
+    )
+    .await
+    .unwrap();
+
+    let cancelled = jobs.store().get(&job_id).await.unwrap();
+    assert_eq!(cancelled.status, JobStatus::Cancelled);
+    assert_eq!(status.pull_sync.state, "idle");
+    assert_eq!(status.pull_sync.hub_url, None);
+    assert_eq!(status.pull_sync.last_error, None);
+    assert_eq!(status.pull_sync.docs_synced, 0);
+}
+
+#[tokio::test]
+async fn raising_space_to_restricted_disarms_auto_push_and_blocks_re_enabling() {
+    let (db, pool) = setup().await;
+    insert_space(&pool, "sp_work", "Work", "personal").await;
+
+    vaults::hub_set_uplink_space_impl(&db, "sp_work".into(), true)
+        .await
+        .unwrap();
+    let before = vaults::hub_list_vaults_impl(&db).await.unwrap();
+    assert!(
+        before
+            .vaults
+            .iter()
+            .find(|v| v.space_id == "sp_work")
+            .unwrap()
+            .auto_push_enabled
+    );
+
+    // Raising to Restricted clears `hub_uplink_spaces.enabled = 0` atomically.
+    vaults::hub_set_space_sensitivity_impl(&db, "sp_work".into(), "restricted".into(), vec![])
+        .await
+        .unwrap();
+    let restricted = vaults::hub_list_vaults_impl(&db).await.unwrap();
+    assert!(
+        !restricted
+            .vaults
+            .iter()
+            .find(|v| v.space_id == "sp_work")
+            .unwrap()
+            .auto_push_enabled
+    );
+
+    // Cannot enable Auto-push while Restricted.
+    assert!(matches!(
+        vaults::hub_set_uplink_space_impl(&db, "sp_work".into(), true).await,
+        Err(AppError::InvalidInput(_))
+    ));
+
+    // Lowering back to Personal does NOT silently re-arm Auto-push.
+    vaults::hub_set_space_sensitivity_impl(&db, "sp_work".into(), "personal".into(), vec![])
+        .await
+        .unwrap();
+    let lowered = vaults::hub_list_vaults_impl(&db).await.unwrap();
+    assert!(
+        !lowered
+            .vaults
+            .iter()
+            .find(|v| v.space_id == "sp_work")
+            .unwrap()
+            .auto_push_enabled
+    );
+}
+
+#[tokio::test]
+async fn lowering_default_vault_sensitivity_requires_confirmation_for_gaining_clients() {
+    let (db, pool) = setup().await;
+    insert_space(&pool, "sp_work", "Work", "personal").await;
+    vaults::hub_set_default_vault_sensitivity_impl(&db, "restricted".into(), vec![])
+        .await
+        .unwrap();
+
+    // `all_reader` has `All` vaults + `Personal` ceiling -> gains unfiled access.
+    let all_reader = clients::hub_create_client_impl(
+        &db,
+        HubCreateClientRequestDto {
+            name: "All Reader".into(),
+            preset: None,
+            grant: Some(HubGrantDto {
+                read_vaults_mode: "all".into(),
+                read_vault_ids: vec![],
+                read_ceiling: Some("personal".into()),
+                include_personal_memory: false,
+                write_vaults_mode: "only".into(),
+                write_vault_ids: vec![],
+                capabilities: vec!["search".into(), "read".into()],
+                auto_accept_pool_memory: false,
+            }),
+        },
+    )
+    .await
+    .unwrap();
+    // `scoped_reader` has `Only([sp_work])` -> never reads unfiled documents.
+    let _scoped_reader = clients::hub_create_client_impl(
+        &db,
+        HubCreateClientRequestDto {
+            name: "Scoped Reader".into(),
+            preset: None,
+            grant: Some(HubGrantDto {
+                read_vaults_mode: "only".into(),
+                read_vault_ids: vec!["sp_work".into()],
+                read_ceiling: Some("sensitive".into()),
+                include_personal_memory: false,
+                write_vaults_mode: "only".into(),
+                write_vault_ids: vec![],
+                capabilities: vec!["search".into(), "read".into()],
+                auto_accept_pool_memory: false,
+            }),
+        },
+    )
+    .await
+    .unwrap();
+
+    let preview = vaults::hub_preview_default_sensitivity_change_impl(&db, "personal".into())
+        .await
+        .unwrap();
+    assert_eq!(preview.current_sensitivity, "restricted");
+    assert_eq!(preview.next_sensitivity, "personal");
+    let gaining_ids: Vec<&str> = preview
+        .gaining_read
+        .iter()
+        .map(|client| client.id.as_str())
+        .collect();
+    assert_eq!(gaining_ids, vec![all_reader.client_id.as_str()]);
+
+    // Unconfirmed request is refused and leaves DB unchanged.
+    assert!(matches!(
+        vaults::hub_set_default_vault_sensitivity_impl(&db, "personal".into(), vec![]).await,
+        Err(AppError::InvalidInput(_))
+    ));
+    let still_restricted = control_store::load_host_settings(&db)
+        .await
+        .unwrap()
+        .default_vault_sensitivity;
+    assert_eq!(still_restricted.as_str(), "restricted");
+
+    // Confirmed request succeeds and bumps `hub_scope_state.generation`.
+    let gen_before: i64 = sqlx::query_scalar("SELECT generation FROM hub_scope_state WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let applied = vaults::hub_set_default_vault_sensitivity_impl(
+        &db,
+        "personal".into(),
+        vec![all_reader.client_id.clone()],
+    )
+    .await
+    .unwrap();
+    assert_eq!(applied.next_sensitivity, "personal");
+    assert_eq!(
+        control_store::load_host_settings(&db)
+            .await
+            .unwrap()
+            .default_vault_sensitivity
+            .as_str(),
+        "personal"
+    );
+    let gen_after: i64 = sqlx::query_scalar("SELECT generation FROM hub_scope_state WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(gen_after > gen_before);
+}
+
+#[tokio::test]
+async fn audit_export_replaces_target_atomically_and_sanitizes_io_errors() {
+    let (db, _pool) = setup().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let export_path = tmp.path().join("audit.jsonl");
+    std::fs::write(&export_path, "previous contents").unwrap();
+
+    let count = audit::hub_export_audit_jsonl_impl(&db, None, &export_path)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    assert_eq!(std::fs::read_to_string(&export_path).unwrap(), "");
+    let entries: Vec<String> = std::fs::read_dir(tmp.path())
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(entries, vec!["audit.jsonl".to_owned()]);
+
+    // Failing to persist over a directory returns a sanitized error without
+    // leaking the local directory path, and leaves no stray temp files behind.
+    let dir_target = tmp.path().join("sub_dir");
+    std::fs::create_dir(&dir_target).unwrap();
+    let err = audit::hub_export_audit_jsonl_impl(&db, None, &dir_target)
+        .await
+        .unwrap_err();
+    let msg = lattice_core::shared::ipc::ApiError::sanitized_reason(err);
+    assert!(
+        !msg.contains(&tmp.path().display().to_string()),
+        "export error leaked local path: {msg}"
+    );
+    let remaining: Vec<String> = std::fs::read_dir(tmp.path())
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        remaining.len(),
+        2,
+        "stray temp file left behind: {remaining:?}"
+    );
+}
+
+#[tokio::test]
+async fn host_status_maps_wildcard_bind_addresses_to_loopback_mcp_endpoint() {
+    let (db, _pool) = setup().await;
+    let controller = HubHostController::new();
+    for (bind_addr, expected_endpoint) in [
+        ("0.0.0.0:7420", "http://127.0.0.1:7420/mcp"),
+        ("[::]:7420", "http://[::1]:7420/mcp"),
+        ("127.0.0.1:7425", "http://127.0.0.1:7425/mcp"),
+    ] {
+        let saved = host_spoke::hub_save_host_config_impl(
+            &db,
+            &controller,
+            HubSaveHostConfigRequestDto {
+                enabled: false,
+                auto_start: false,
+                bind_addr: bind_addr.into(),
+                allow_hosts: vec![],
+                allow_origins: vec![],
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(saved.status.mcp_endpoint, expected_endpoint, "{bind_addr}");
+    }
 }

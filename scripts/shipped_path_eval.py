@@ -268,10 +268,11 @@ def letters_and_digits(text):
     return re.sub(r"\W+", "", normalize(text))
 
 
-def cited_quotes(answer, marks):
-    """What `answer` puts in quotation marks and cites, in whole phrases: a quote is cited when one of
-    `marks` begins right after its closing mark, past at most one of `.,;:` and spaces on that line."""
-    starts = {at for at, _ in marks}
+def cited_quote_spans(answer, marks):
+    """Yield `(span, source_numbers)` for each quoted phrase immediately followed by one or more
+    resolved source markers in `marks`, past at most one of `.,;:` and spaces on that line."""
+    by_start = {at: number for at, number in marks}
+    ordered_marks = sorted(marks, key=lambda pair: pair[0])
     text = (answer or "").replace("\u201c", '"').replace("\u201d", '"')
     line_start = 0
     for line in text.splitlines(keepends=True):
@@ -281,21 +282,61 @@ def cited_quotes(answer, marks):
             offsets.append(offsets[-1] + len(part) + 1)
         for index in range(1, len(parts) - 1, 2):
             quoted, after = parts[index], parts[index + 1]
-            if offsets[index + 1] + re.match(r"[.,;:]?\s*", after).end() in starts:
+            first_at = offsets[index + 1] + re.match(r"[.,;:]?\s*", after).end()
+            if first_at in by_start:
+                numbers = [by_start[first_at]]
+                cursor = first_at
+                for at, number in ordered_marks:
+                    if at <= cursor:
+                        continue
+                    between = text[cursor:at]
+                    # Collect adjacent chained markers like "[s1][s2]" or "[s1], [s2]".
+                    if re.fullmatch(r"\[s?\d+\][,;\s]*", between):
+                        if number not in numbers:
+                            numbers.append(number)
+                        cursor = at
+                    else:
+                        break
                 for span in re.split(r"\.\.\.|\u2026|\[\w{2,}\]", re.sub(r"\[(\w)\]", r"\1", quoted)):
                     if len(span.split()) >= MIN_QUOTE_WORDS:
-                        yield span.strip()
+                        yield span.strip(), numbers
         line_start += len(line)
 
 
-def invented_quotes(answer, evidence, marks):
-    """Cited quotes that no passage the turn read holds, word for word.
+def cited_quotes(answer, marks):
+    """What `answer` puts in quotation marks and cites, in whole phrases."""
+    for span, _ in cited_quote_spans(answer, marks):
+        yield span
 
-    A rubric asks for the facts it names, so a right ticket inside a sentence
-    no document contains passes it. Nothing but the passages decides this.
+
+def invented_quotes(answer, evidence, marks, citation_map=None):
+    """Cited quotes not held word-for-word by the specifically cited source(s).
+
+    When evidence entries carry `citation_id` or `document_id`, each quote is
+    verified against the passage(s) of the `[sN]` source(s) attached to it rather
+    than all evidence concatenated, catching cross-source misattribution.
     """
-    passages = letters_and_digits(" ".join(entry.get("content") or "" for entry in evidence or []))
-    return [span for span in cited_quotes(answer, marks) if letters_and_digits(span) not in passages]
+    entries = list(evidence or [])
+    has_citation_ids = any("citation_id" in entry for entry in entries)
+    has_doc_ids = any("document_id" in entry for entry in entries)
+    all_passages = letters_and_digits(" ".join(entry.get("content") or "" for entry in entries))
+    invented = []
+    for span, numbers in cited_quote_spans(answer, marks):
+        if has_citation_ids:
+            scoped = [entry for entry in entries if entry.get("citation_id") in numbers]
+            if not scoped and citation_map:
+                doc_ids = {citation_map[str(n)] for n in numbers if str(n) in citation_map}
+                scoped = [entry for entry in entries if entry.get("document_id") in doc_ids]
+            haystack = letters_and_digits(" ".join(entry.get("content") or "" for entry in scoped))
+        elif citation_map and has_doc_ids:
+            doc_ids = {citation_map[str(n)] for n in numbers if str(n) in citation_map}
+            scoped = [entry for entry in entries if entry.get("document_id") in doc_ids]
+            haystack = letters_and_digits(" ".join(entry.get("content") or "" for entry in scoped))
+        else:
+            haystack = all_passages
+        if letters_and_digits(span) not in haystack:
+            invented.append(span)
+    return invented
 
 
 def mechanical(rubric, turn):
@@ -320,7 +361,7 @@ def mechanical(rubric, turn):
     else:
         abstention_ok = not did_abstain or (bool(groups) and not missing)
     expected_cited = [doc for doc in expected if doc in cited_docs]
-    invented = invented_quotes(answer, turn.get("evidence"), marks)
+    invented = invented_quotes(answer, turn.get("evidence"), marks, citation_map)
     passed = (
         turn.get("error") is None
         and bool(answer.strip())
@@ -337,6 +378,7 @@ def mechanical(rubric, turn):
         "cited_ids": cited,
         "invalid_citations": invalid,
         "invented_quotes": invented,
+        "abstain_citations": cited if expect_abstain else [],
         "cited_document_ids": cited_docs,
         "expected_cited": expected_cited,
         "expected_in_evidence": [doc for doc in expected if doc in supplied],

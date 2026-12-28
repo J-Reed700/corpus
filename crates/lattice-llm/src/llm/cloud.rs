@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use lattice_core::application::services::model_contract::shape::Schema;
 use lattice_core::application::{
     contracts::settings::LLMSettingsDto,
-    ports::llm_port::{CompletionRequest, CompletionResponse, LLMPort},
+    ports::llm_port::{CompletionRequest, CompletionResponse, LLMPort, RequestSize},
 };
 use lattice_core::domain::models::vision::VisionGeometry;
 use lattice_core::shared::error::WithCauses;
@@ -137,6 +137,7 @@ impl CloudLlm {
     async fn post(
         &self,
         body: &Value,
+        size: RequestSize,
         deadline: Option<Instant>,
         bound_body: bool,
         resend: &mut Resend<'_>,
@@ -178,7 +179,9 @@ impl CloudLlm {
                 return Ok((response, sent));
             }
             // Avoid echoing provider bodies which can contain submitted user text.
-            if status == reqwest::StatusCode::BAD_REQUEST {
+            if status == reqwest::StatusCode::BAD_REQUEST
+                || status == reqwest::StatusCode::PAYLOAD_TOO_LARGE
+            {
                 let error = status_error(self.protocol, status, &Value::Null);
                 let raw_reply = lattice_core::shared::http::read_json_bounded::<Value>(
                     response,
@@ -211,6 +214,24 @@ impl CloudLlm {
                     Some(status),
                 ) {
                     return Err(typed);
+                }
+                if rejection::is_size_refusal(Some(status.as_u16()), kind, reason) {
+                    let texts = rejection::request_texts(body);
+                    let sanitized = rejection::sanitized_message(reason, &texts);
+                    let code = status.as_u16();
+                    let account = match (kind.is_empty(), sanitized.is_empty()) {
+                        (false, false) => format!("HTTP {code} ({kind}): {sanitized}"),
+                        (false, true) => format!("HTTP {code} ({kind})"),
+                        (true, false) => format!("HTTP {code}: {sanitized}"),
+                        (true, true) => format!("HTTP {code}"),
+                    };
+                    return Err(rejection::rejected(
+                        self.protocol.shown_name(),
+                        false,
+                        &account,
+                        Some((size, self.context_window)),
+                        true,
+                    ));
                 }
                 return Err(error);
             }
@@ -250,13 +271,17 @@ impl CloudLlm {
     async fn send_with_fallback(
         &self,
         body: &Value,
+        size: RequestSize,
         deadline: Option<Instant>,
         bound_body: bool,
         resend: &mut Resend<'_>,
     ) -> Result<(reqwest::Response, Instant)> {
-        match self.post(body, deadline, bound_body, resend).await {
+        match self.post(body, size, deadline, bound_body, resend).await {
             Err(error) => match self.protocol.resend_after(&error, body) {
-                Some(rewritten) => self.post(&rewritten, deadline, bound_body, resend).await,
+                Some(rewritten) => {
+                    self.post(&rewritten, size, deadline, bound_body, resend)
+                        .await
+                }
                 None => Err(error),
             },
             sent => sent,
@@ -268,6 +293,7 @@ impl CloudLlm {
     /// The whole answer at once.
     async fn complete_whole(&self, fitted: &Fitted<'_>) -> Result<CompletionResponse> {
         let budget = fitted.response_budget();
+        let size = fitted.size();
         let deadline = fitted
             .request()
             .wall_clock_budget()
@@ -281,7 +307,7 @@ impl CloudLlm {
         .with_scheduler(&self.scheduler);
         loop {
             let (response, _) = self
-                .send_with_fallback(&body, deadline, true, &mut resend)
+                .send_with_fallback(&body, size, deadline, true, &mut resend)
                 .await?;
             match read_bounded_json(
                 response,
@@ -316,6 +342,7 @@ impl CloudLlm {
         on_retry: Option<&RetrySink<'_>>,
     ) -> Result<CompletionResponse> {
         let budget = fitted.response_budget();
+        let size = fitted.size();
         let request = fitted.request();
         let deadline = request
             .wall_clock_budget()
@@ -331,7 +358,7 @@ impl CloudLlm {
             .within_time_budget(async {
                 loop {
                     let (response, sent) = self
-                        .send_with_fallback(&body, deadline, false, &mut resend)
+                        .send_with_fallback(&body, size, deadline, false, &mut resend)
                         .await?;
                     let delivered = AtomicBool::new(false);
                     let text = |piece: String| {

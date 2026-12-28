@@ -5,6 +5,7 @@
 //! reads, under the prompts the replay measured
 //! (evals/grounding/claim-classes/replay_classes.py).
 use super::*;
+use crate::application::ports::llm_port::ThinkingMode;
 use crate::application::services::model_contract::ask::{
     self, Alone, Answered as Asked, Plain, Refusal, Says, Settled,
 };
@@ -456,6 +457,32 @@ fn class_call(sampling: SamplingOverride) -> CallOptions {
     }
 }
 
+/// Deterministic, non-zero per-sample seed so multi-sample knowledge checks
+/// still vary across samples on local backends started with a pinned `--seed`.
+fn knowledge_sample_seed(statement: &str, sample_index: u32) -> u32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in statement.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    (hash | 1).wrapping_add(sample_index.wrapping_mul(2))
+}
+
+/// How one multi-sample knowledge check call is sent: thinking disabled so
+/// reasoning providers do not strip `temperature: 0.7`, and a distinct seed per
+/// sample so pinned local servers produce independent draws.
+fn knowledge_sample_call(statement: &str, sample_index: u32) -> CallOptions {
+    CallOptions {
+        priority: InferencePriority::Verification,
+        sampling: Some(KNOWLEDGE_SAMPLING),
+        no_time_limit: true,
+        thinking: ThinkingMode::Off,
+        reasoning_effort: Some("none".into()),
+        seed: Some(knowledge_sample_seed(statement, sample_index)),
+        ..CallOptions::default()
+    }
+}
+
 /// The consistency judge's user message: the passages, then the statement.
 fn consistency_prompt(statement: &str, passages: &[String]) -> String {
     let evidence = passages
@@ -499,10 +526,9 @@ impl ClaimChecker<'_> {
             room: self.max_output_tokens,
         };
         let mut samples = Vec::new();
-        for _ in 0..KNOWLEDGE_SAMPLES {
-            let sample = self
-                .ask_class::<Knowledge>(&input, KNOWLEDGE_SAMPLING)
-                .await;
+        for sample_index in 0..KNOWLEDGE_SAMPLES {
+            let call = knowledge_sample_call(statement, sample_index);
+            let sample = self.ask_class_with::<Knowledge>(&input, &call).await;
             match sample {
                 Judgment::Judged(sample) => {
                     samples.push(sample);
@@ -545,7 +571,19 @@ impl ClaimChecker<'_> {
         C::Answer: Single,
     {
         let call = class_call(sampling);
-        match ask::ask::<C>(self.llm, &Plain, &mut Scope::for_question(), input, &call).await {
+        self.ask_class_with::<C>(input, &call).await
+    }
+
+    async fn ask_class_with<C>(
+        &self,
+        input: &C::Input,
+        call: &CallOptions,
+    ) -> ClassJudgment<<C::Answer as Shape>::Statement>
+    where
+        C: Asked,
+        C::Answer: Single,
+    {
+        match ask::ask::<C>(self.llm, &Plain, &mut Scope::for_question(), input, call).await {
             Ok(Settled::Answered(value)) => Judgment::Judged(value),
             Ok(Settled::Unanswered(why)) => Judgment::of_error(ask::failed(&why)),
             Err(error) => Judgment::of_error(error),

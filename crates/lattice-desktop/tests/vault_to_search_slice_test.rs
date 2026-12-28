@@ -42,7 +42,7 @@ use lattice_core::application::contracts::settings::SettingsDto;
 use lattice_core::application::ports::{
     ChunkRepositoryPort, ContentAddressedStoragePort, ContentExtractionPort, DocumentRepository,
     DocumentRepositoryPort, EmbeddingPort, EmbeddingRepositoryPort, FileStoragePort,
-    SettingsReaderPort, TextSearchPort, VectorSearchPort,
+    SettingsReaderPort, TextSearchPort, UnavailableEmbedding, VectorSearchPort,
 };
 use lattice_core::shared::error::Result as AppResult;
 use lattice_core::shared::fs::SweepGate;
@@ -61,8 +61,9 @@ struct ReadyEmbedding;
 
 #[async_trait]
 impl EmbeddingReadiness for ReadyEmbedding {
-    async fn ensure_ready(&self) -> AppResult<()> {
-        Ok(())
+    async fn ensure_ready(&self) -> AppResult<Arc<dyn EmbeddingPort>> {
+        // The pipeline embeds through its own port; this is only held.
+        Ok(Arc::new(UnavailableEmbedding::not_installed()))
     }
 }
 

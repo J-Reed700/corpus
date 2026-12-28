@@ -893,3 +893,75 @@ async fn google_array_wrapped_400_classifies_structured_output_refusal() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn cloud_http_400_context_overflow_emits_prompt_exceeds_window_for_recovery() {
+    for (provider, model, path, body) in [
+        (
+            LLMProvider::Anthropic,
+            "claude-sonnet-4-6",
+            "/v1/messages",
+            json!({
+                "type": "error",
+                "error": {
+                    "type": "invalid_request_error",
+                    "message": "prompt is too long: 210000 tokens > 200000 maximum"
+                }
+            }),
+        ),
+        (
+            LLMProvider::Openai,
+            "gpt-5.1",
+            "/v1/responses",
+            json!({
+                "error": {
+                    "type": "invalid_request_error",
+                    "code": "context_length_exceeded",
+                    "message": "Your input exceeds the context window of this model."
+                }
+            }),
+        ),
+        (
+            LLMProvider::Google,
+            "gemini-2.5-flash",
+            "/v1beta/openai/chat/completions",
+            json!([{
+                "error": {
+                    "code": 400,
+                    "status": "INVALID_ARGUMENT",
+                    "message": "The input token count (1050000) exceeds the maximum number of tokens allowed (1048576)."
+                }
+            }]),
+        ),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let settings = LLMSettingsDto {
+            provider,
+            model: model.into(),
+            context_window: 32_768,
+            ..Default::default()
+        };
+        let mut client =
+            CloudLlm::new(&settings, "test-secret".into(), Some(settings.max_tokens)).unwrap();
+        client.endpoint = format!("{}{path}", server.uri());
+
+        let error = client.complete(&structured()).await.unwrap_err();
+        assert!(
+            matches!(
+                error,
+                AppError::PromptExceedsWindow {
+                    counted_exactly: false,
+                    window: 32_768,
+                    ..
+                }
+            ),
+            "{provider:?} should emit PromptExceedsWindow on context overflow, got: {error:?}"
+        );
+    }
+}

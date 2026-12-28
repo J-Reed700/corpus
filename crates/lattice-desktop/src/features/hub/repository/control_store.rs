@@ -552,7 +552,7 @@ pub async fn load_host_settings(db: &Database) -> HubResult<HubHostSettingsRow> 
 }
 
 /// Saves how the in-app server runs and whom it lets in. The level of documents
-/// in no space is left alone: it is changed by [`set_default_vault_sensitivity`]
+/// in no space is left alone: it is changed through `sensitivity::set_default_vault_sensitivity`
 /// only, so that saving a form opened earlier cannot put an older level back.
 pub async fn save_host_config(db: &Database, config: &HubHostConfig) -> HubResult<()> {
     let hosts_json = serde_json::to_string(&config.allow_hosts)
@@ -597,30 +597,6 @@ pub async fn set_host_enabled(db: &Database, enabled: bool) -> HubResult<()> {
         .execute(&mut *tx)
         .await
         .map_err(|e| HubError::Internal(format!("failed to switch the hub host: {e}")))?;
-    tx.commit()
-        .await
-        .map_err(|e| HubError::Internal(format!("failed to commit write tx: {e}")))?;
-    Ok(())
-}
-
-/// Updates only `default_vault_sensitivity` (firing the scope-generation trigger).
-pub async fn set_default_vault_sensitivity(
-    db: &Database,
-    sensitivity: Sensitivity,
-) -> HubResult<()> {
-    let now = Utc::now().to_rfc3339();
-    let mut tx = db
-        .begin_write()
-        .await
-        .map_err(|e| HubError::Internal(format!("failed to begin write tx: {e}")))?;
-    sqlx::query(
-        "UPDATE hub_host_settings SET default_vault_sensitivity = ?, updated_at = ? WHERE id = 1",
-    )
-    .bind(sensitivity.as_str())
-    .bind(&now)
-    .execute(&mut *tx)
-    .await
-    .map_err(|e| HubError::Internal(format!("failed to update default sensitivity: {e}")))?;
     tx.commit()
         .await
         .map_err(|e| HubError::Internal(format!("failed to commit write tx: {e}")))?;

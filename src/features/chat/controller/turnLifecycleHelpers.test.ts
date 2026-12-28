@@ -295,6 +295,34 @@ describe('applyTurnStreamPayload', () => {
     expect(ui().optimisticMessages.get(ASSISTANT_TEMP)?.images?.map(image => image.ref)).toEqual(['img-1']);
   });
 
+  it('clears optimistic streamed text and buffered parts on retry_reset', () => {
+    conversationUiStore.setState({
+      optimisticMessages: new Map([[ASSISTANT_TEMP, {
+        ...placeholder(),
+        content: 'Partial failed attempt ',
+        reply: [{ type: 'text', text: 'Partial failed attempt ' }],
+      }]]),
+    });
+    const resetParts = vi.fn();
+    const enqueuePart = vi.fn();
+    applyTurnStreamPayload({
+      payload: event({ status: 'retry_reset' }),
+      requestId: REQUEST,
+      requestConversationId: CHAT,
+      assistantTempId: ASSISTANT_TEMP,
+      streamState: freshStreamState(),
+      ownsTurn: () => true,
+      queryClient,
+      enqueuePart,
+      resetParts,
+      stopListening: vi.fn(),
+    });
+    expect(resetParts).toHaveBeenCalledTimes(1);
+    expect(enqueuePart).not.toHaveBeenCalled();
+    expect(ui().optimisticMessages.get(ASSISTANT_TEMP)?.content).toBe('');
+    expect(ui().optimisticMessages.get(ASSISTANT_TEMP)?.reply).toEqual([]);
+  });
+
   it('keeps a capture and a check that land before the response for the response to apply', () => {
     const streamState = freshStreamState();
     expect(apply(captured, { streamState }).stopListening).not.toHaveBeenCalled();

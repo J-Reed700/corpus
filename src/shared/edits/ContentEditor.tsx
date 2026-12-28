@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { isConflict, newId } from '@/lib/api';
+import { isConflict, newId } from '@/lib/apiResult';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { toast } from '@/stores/toastStore';
 

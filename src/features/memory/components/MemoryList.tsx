@@ -12,6 +12,7 @@ import {
   formatMemoryKind,
   formatMemoryOrigin,
   formatShortDate,
+  isMemoryReplaced,
   isPrivateScope,
 } from '@/shared/memory/formatters';
 import { SensitivityBadge } from '@/shared/memory/SensitivityBadge';
@@ -185,7 +186,6 @@ function MemoryRow({
             <span>· {formatMemoryOrigin(item.origin)}</span>
             <span className="tabular-nums">· {formatShortDate(item.learnedAt)}</span>
             {item.verifiedAt && <span className="text-[hsl(var(--success-fg))]">· Checked</span>}
-            {item.forgotten && <span className="text-text-tertiary">· Forgotten</span>}
           </span>
           <span className="mt-1.5 block text-sm font-medium leading-snug break-words text-text-primary">
             {item.label}
@@ -206,7 +206,7 @@ function MemoryRow({
               Check
             </Button>
           )}
-          {item.forgotten && !item.supersededBy && (
+          {item.forgotten && !isMemoryReplaced(item) && (
             <Button
               type="button"
               size="sm"

@@ -19,6 +19,8 @@ pub struct Replay<'a> {
     pub conv_service: &'a Arc<dyn ConversationServiceTrait>,
     pub names: &'a TurnNames,
     pub source: Option<&'a TurnSource>,
+    pub context_tokens: usize,
+    pub chars_per_token: f64,
 }
 
 impl Replay<'_> {
@@ -59,7 +61,12 @@ impl Replay<'_> {
                 .then(|| {
                     TurnWorkSummary::from_metadata(&metadata)
                         .filter(|summary| summary.stop_reason.is_some())
-                        .and_then(|summary| summary.render_for_continuation())
+                        .and_then(|summary| {
+                            summary.render_for_context_window(
+                                self.context_tokens,
+                                self.chars_per_token,
+                            )
+                        })
                 })
                 .flatten();
             if ReplyText::stored(&saved.content, &metadata).is_some() {

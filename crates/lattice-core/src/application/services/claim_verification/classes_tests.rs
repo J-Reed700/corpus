@@ -13,6 +13,8 @@ use std::sync::Mutex;
 /// What a scripted model does with its next request.
 pub(super) enum Reply {
     Text(String),
+    /// A reply accompanied by first-token log-probabilities.
+    WithLogprobs(String, Vec<(String, f32)>),
     /// A reply, and the output tokens the backend reports for it.
     Counted(String, u64),
     Cut(String),
@@ -39,11 +41,15 @@ impl Scripted {
 }
 
 #[async_trait]
-impl LLMPort for Scripted {
+impl crate::application::ports::CompletionPort for Scripted {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         self.sent.lock().unwrap().push(request.clone());
         match self.replies.lock().unwrap().pop_front() {
             Some(Reply::Text(text)) => Ok(CompletionResponse::from_text(text)),
+            Some(Reply::WithLogprobs(text, logprobs)) => Ok(CompletionResponse {
+                first_token_logprobs: Some(logprobs),
+                ..CompletionResponse::from_text(text)
+            }),
             Some(Reply::Counted(text, tokens)) => Ok(CompletionResponse {
                 output_tokens: tokens,
                 ..CompletionResponse::from_text(text)
@@ -57,15 +63,21 @@ impl LLMPort for Scripted {
             )),
         }
     }
-    fn model_name(&self) -> &str {
-        "scripted-9b"
-    }
-    fn max_context_tokens(&self) -> usize {
-        8_192
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl crate::application::ports::ModelCapabilities for Scripted {
+    fn model_name(&self) -> &str {
+        "scripted-9b"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        8_192
+    }
+
     fn enforces(
         &self,
         _schema: &crate::application::services::model_contract::shape::Schema,
@@ -73,6 +85,12 @@ impl LLMPort for Scripted {
         false
     }
 }
+
+impl crate::application::ports::TokenCounting for Scripted {}
+
+impl crate::application::ports::BackendTelemetry for Scripted {}
+
+impl crate::application::ports::PromptCacheControl for Scripted {}
 
 pub(super) fn checker(llm: &Scripted, policy: CheckPolicy) -> ClaimChecker<'_> {
     ClaimChecker::new(llm, SamplingOverride::deterministic(), 512, policy)
@@ -564,4 +582,38 @@ async fn verdict_schema_orders_reason_before_verdict_and_uses_1024_token_budget(
         .collect();
     assert_eq!(keys, vec!["reason", "verdict"]);
     assert!(keys[0] < keys[1]);
+}
+
+#[tokio::test]
+async fn knowledge_samples_disable_thinking_and_vary_per_sample_seed() {
+    use crate::application::ports::llm_port::ThinkingMode;
+    use std::collections::HashSet;
+
+    let llm = Scripted::new(vec![
+        answer("true_common"),
+        answer("true_common"),
+        answer("true_common"),
+    ]);
+    let _ = judged(
+        checker(&llm, CheckPolicy::Knowledge)
+            .check_knowledge(
+                "HTTP GET retrieves a resource.",
+                None,
+                KnowledgeStopRule::Unanimity,
+            )
+            .await,
+    );
+    let sent = llm.sent();
+    assert_eq!(sent.len(), usize::try_from(KNOWLEDGE_SAMPLES).unwrap());
+    let mut seeds = HashSet::new();
+    for req in &sent {
+        assert_eq!(req.thinking, ThinkingMode::Off);
+        assert_eq!(req.reasoning_effort.as_deref(), Some("none"));
+        assert_eq!(req.sampling.and_then(|s| s.temperature), Some(0.7));
+        let seed = req
+            .seed
+            .expect("each knowledge sample sets an explicit seed");
+        assert!(seeds.insert(seed), "duplicate sample seed {seed}");
+    }
+    assert_eq!(seeds.len(), sent.len());
 }

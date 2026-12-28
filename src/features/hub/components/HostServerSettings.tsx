@@ -31,7 +31,8 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
   const allowOrigins = draft.allowOrigins ?? host.allowOrigins.join(', ');
 
   const isRunning = host.state === 'running';
-  const mcpUrl = `http://${host.boundAddr ?? host.configuredBindAddr}/mcp`;
+  const isMutating = startHost.isPending || stopHost.isPending || saveHostConfig.isPending;
+  const mcpUrl = host.mcpEndpoint;
   const autoStart = saveHostConfig.isPending
     ? (saveHostConfig.variables?.autoStart ?? host.autoStart)
     : host.autoStart;
@@ -98,7 +99,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       >
         <Switch
           checked={isRunning}
-          disabled={startHost.isPending || stopHost.isPending}
+          disabled={isMutating}
           onCheckedChange={(checked) => void handleToggle(checked)}
           aria-label="Run Memory Hub in this app"
         />
@@ -116,7 +117,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       >
         <Switch
           checked={autoStart}
-          disabled={saveHostConfig.isPending}
+          disabled={isMutating}
           onCheckedChange={(checked) => void handleAutoStart(checked)}
           aria-label="Start automatically with Lattice"
         />
@@ -196,7 +197,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
             <div className="flex justify-end">
               <Button
                 size="sm"
-                disabled={saveHostConfig.isPending}
+                disabled={isMutating}
                 onClick={() => void handleSaveNetwork()}
               >
                 Save host settings

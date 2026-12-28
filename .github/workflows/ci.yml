@@ -6,15 +6,19 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 # Cancel in-flight runs for the same ref when a new commit lands, except on
 # main. A main run waits hours for macOS runners, so the next merge used to
 # cancel it before the Intel desktop job could save main's Rust cache. On main
 # the running run finishes; only a run still waiting its turn is replaced.
-# A branch named *-reds (Linux) or *-reds-windows proves new tests fail before
-# their fix: each commit runs to the end, and only the tests run.
+# A draft PR branch named *-reds (Linux) or *-reds-windows proves new tests
+# fail before their fix: each commit runs to the end, only the tests run, and
+# `reds-guard` fails deliberately so a bypass run can never look mergeable.
 concurrency:
-  group: ci-${{ (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) }}
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows'))) }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -23,7 +27,7 @@ env:
   # same available runtime, including the path used after extraction.
   # sidecar-binaries.yml pins the same version.
   VULKAN_RUNTIME_VERSION: 1.4.363.0
-  REDS: ${{ (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) }}
+  REDS: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) }}
 
 jobs:
   # A pull request runs only the jobs its files can affect. Any doubt, an
@@ -39,32 +43,42 @@ jobs:
       web: ${{ steps.paths.outputs.web }}
       process: ${{ steps.paths.outputs.process }}
       all: ${{ steps.paths.outputs.all }}
+      reds: ${{ steps.paths.outputs.reds }}
       rust_packages: ${{ steps.crates.outputs.packages }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         continue-on-error: true
       - id: paths
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          fail_safe() { echo rust=true >> "$GITHUB_OUTPUT"; echo web=true >> "$GITHUB_OUTPUT"; echo process=true >> "$GITHUB_OUTPUT"; echo all=true >> "$GITHUB_OUTPUT"; }
+          reds=false
+          if [ "$EVENT" = "pull_request" ] && [ "$IS_DRAFT" = "true" ] && [[ "$HEAD_REF" == *-reds || "$HEAD_REF" == *-reds-windows ]]; then
+            reds=true
+          fi
+          fail_safe() { echo rust=true >> "$GITHUB_OUTPUT"; echo web=true >> "$GITHUB_OUTPUT"; echo process=true >> "$GITHUB_OUTPUT"; echo all=true >> "$GITHUB_OUTPUT"; echo reds=false >> "$GITHUB_OUTPUT"; }
           if [ "$EVENT" != "pull_request" ]; then fail_safe; exit 0; fi
           if ! gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[] | .filename, (.previous_filename // empty)' > files.txt; then
             fail_safe; exit 0
           fi
-          python3 - <<'PYCODE' || fail_safe
+          REDS_ACTIVE="$reds" python3 - <<'PYCODE' || fail_safe
           import os
           files = [line.strip() for line in open('files.txt') if line.strip()]
           rust_dirs = ('crates/', 'scripts/', 'evals/', '.cargo/', '.config/')
-          rust_names = {'Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml', 'clippy.toml', 'rustfmt.toml', 'deny.toml', 'src/lib/bindings.ts', 'src/shared/ipc/routes.generated.ts'}
+          rust_only_root = {'Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml', 'clippy.toml', 'rustfmt.toml', 'deny.toml'}
+          rust_names = rust_only_root | {'src/lib/bindings.ts', 'src/shared/ipc/routes.generated.ts'}
           web_dirs = ('src/', 'e2e/', 'public/', 'scripts/')
           def is_rust(f):
               if f.startswith('evals/') and 'results' in f.split('/'):
                   return False
               return f.startswith(rust_dirs) or f in rust_names
           def is_web(f):
+              if f in rust_only_root:
+                  return False
               return f.startswith(web_dirs) or ('/' not in f and not f.endswith('.md'))
           def is_quiet(f):
               return f.startswith(('docs/', 'evals/')) or f.endswith('.md')
@@ -74,7 +88,7 @@ jobs:
           every = not files or len(files) >= 3000 or any(f.startswith('.github/') or not (is_rust(f) or is_web(f) or is_quiet(f)) for f in files)
           open('rust-files.txt', 'w').write(''.join(f + '\n' for f in files if is_rust(f)))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              print('rust=' + str(rust).lower(), 'web=' + str(web).lower(), 'process=' + str(process).lower(), 'all=' + str(every).lower(), sep=chr(10), file=out)
+              print('rust=' + str(rust).lower(), 'web=' + str(web).lower(), 'process=' + str(process).lower(), 'all=' + str(every).lower(), 'reds=' + os.environ['REDS_ACTIVE'], sep=chr(10), file=out)
           PYCODE
 
       - id: crates
@@ -89,10 +103,26 @@ jobs:
             echo "packages=--workspace" >> "$GITHUB_OUTPUT"
           fi
 
+  # Draft *-reds PRs intentionally skip lint, audit, build and smoke checks to
+  # prove new tests fail before their fix. Fail this gate job so a bypass run
+  # can never appear green or mergeable.
+  reds-guard:
+    name: block merge of -reds bypass runs
+    needs: changes
+    if: ${{ needs.changes.outputs.reds == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail deliberately while -reds bypass mode is active
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          echo "::error::Branch '$HEAD_REF' is running in draft -reds mode, which skips required lint, audit, build, and smoke checks. Mark the PR ready for review (or rename the branch) so the full CI suite runs."
+          exit 1
+
   rust-lint:
     name: cargo fmt and clippy (${{ matrix.os }})
     needs: changes
-    if: ${{ !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
+    if: ${{ needs.changes.outputs.reds != 'true' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -103,9 +133,9 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
           components: clippy, rustfmt
@@ -122,10 +152,12 @@ jobs:
             librsvg2-dev \
             patchelf
 
+      # Restore the shared dev cache saved by rust-check on main without saving
+      # separate multi-GB rust-lint caches that crowd out Intel and NSIS caches.
       - uses: ./.github/actions/rust-cache
         with:
-          key: rust-lint
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: rust-dev
+          save-if: 'false'
 
       - name: Create build placeholders for source checks
         shell: bash
@@ -162,21 +194,20 @@ jobs:
   process-macos:
     name: bound process (macOS)
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && needs.changes.outputs.process == 'true' }}
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.reds != 'true' && needs.changes.outputs.process == 'true' }}
     runs-on: macos-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
           components: clippy
 
       - uses: ./.github/actions/rust-cache
         with:
-          key: process-macos
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
@@ -191,11 +222,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true' }}
     runs-on: ${{ matrix.os }}
-    # Intel source checks precede publication of its first sidecar. This
-    # debug-only override cannot produce a release bundle; the package job
-    # below builds and verifies a real sidecar instead.
     env:
-      LATTICE_ALLOW_UNPINNED_SIDECAR: ${{ matrix.os == 'macos-15-intel' && '1' || '0' }}
       # Backtraces keep file and line. Full debug info made the cache too big
       # to keep and the test build too big for the Ubuntu runner's memory.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -208,16 +235,16 @@ jobs:
       # A draft runs Ubuntu only; marking it ready runs Windows too.
       matrix:
         os: >-
-          ${{ fromJSON((endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows'))
+          ${{ fromJSON(needs.changes.outputs.reds == 'true'
           && (endsWith(github.head_ref, '-reds-windows') && '["windows-latest"]' || '["ubuntu-24.04"]')
           || (github.event.pull_request.draft && '["ubuntu-24.04"]'
           || (github.event_name == 'push' && '["ubuntu-24.04", "windows-latest", "macos-latest", "macos-15-intel"]'
           || '["ubuntu-24.04", "windows-latest"]'))) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
           components: clippy, rustfmt
@@ -249,7 +276,7 @@ jobs:
       # past GitHub's 10 GB, which evicted main's, so every job started cold.
       - uses: ./.github/actions/rust-cache
         with:
-          key: rust-check
+          shared-key: rust-dev
           save-if: ${{ github.ref == 'refs/heads/main' && runner.os != 'macOS' }}
 
       # Debug builds accept empty sidecars; the sidecar-binaries job checks
@@ -275,7 +302,7 @@ jobs:
 
       - name: Page file for four test-build jobs
         if: matrix.os == 'windows-latest'
-        uses: al-cheb/configure-pagefile-action@v1.5
+        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
         with:
           minimum-size: 24GB
           maximum-size: 24GB
@@ -331,7 +358,7 @@ jobs:
 
       - name: Upload the Windows test build's timings
         if: always() && matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-test-build-timings
           path: target/cargo-timings/cargo-timing.html
@@ -371,6 +398,10 @@ jobs:
         if: runner.os == 'Linux'
         run: nohup bash scripts/ci/sample_memory.sh "$RUNNER_TEMP/test-memory.tsv" > /dev/null 2>&1 &
 
+      - name: Sample the stacks of slow tests
+        if: runner.os == 'macOS'
+        run: nohup bash scripts/ci/sample_slow_tests.sh "$RUNNER_TEMP/slow-tests" > /dev/null 2>&1 &
+
       - name: All desktop Rust unit, command and integration tests
         working-directory: crates/lattice-desktop
         env:
@@ -386,15 +417,23 @@ jobs:
 
       - name: Upload the memory samples
         if: ${{ !cancelled() && runner.os == 'Linux' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-test-memory
           path: ${{ runner.temp }}/test-memory.tsv
           if-no-files-found: warn
 
+      - name: Upload the stacks of slow tests
+        if: ${{ failure() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-slow-test-stacks-${{ matrix.os }}
+          path: ${{ runner.temp }}/slow-tests
+          if-no-files-found: warn
+
       - name: Upload the test timings
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-test-timings-${{ matrix.os }}
           path: target/nextest/ci/junit.xml
@@ -418,7 +457,7 @@ jobs:
 
       - name: Upload the generated bindings when the committed ones are stale
         if: ${{ !cancelled() && steps.generated-bindings.outputs.stale == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generated-bindings
           path: ${{ runner.temp }}/generated-bindings/
@@ -449,7 +488,7 @@ jobs:
   desktop-compatibility:
     name: Desktop compatibility (${{ matrix.name }})
     needs: changes
-    if: ${{ !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && github.event.pull_request.draft != true && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true') }}
+    if: ${{ needs.changes.outputs.reds != 'true' && github.event.pull_request.draft != true && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true') }}
     runs-on: ${{ matrix.os }}
     # No cap of our own. A cold Intel release build runs 75-95 minutes, and a
     # job cancelled at a cap never saves its Rust cache, so main never got a
@@ -473,15 +512,15 @@ jobs:
           {"name": "macOS-Apple-Silicon", "os": "macos-15", "intel": false},
           {"name": "macOS-Intel", "os": "macos-15-intel", "intel": true}' || '')) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Linux desktop dependencies
@@ -491,7 +530,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libvulkan1 xvfb
       - name: Windows Vulkan loader
         if: runner.os == 'Windows'
-        uses: jakoch/install-vulkan-sdk-action@v1.6.0
+        uses: jakoch/install-vulkan-sdk-action@37effcfa045411f8bfbbda26df2fd1b3bf3436fa # v1.6.0
         with:
           vulkan_version: ${{ env.VULKAN_RUNTIME_VERSION }}
           install_runtime_only: true
@@ -505,7 +544,7 @@ jobs:
       - if: matrix.intel
         uses: ./.github/actions/rust-cache
         with:
-          key: desktop-compatibility-${{ matrix.name }}
+          key: ${{ matrix.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Not on Intel: its restored cache holds the shipped profile, and another profile changes every fingerprint.
       - name: Faster release build for pull requests
@@ -515,38 +554,19 @@ jobs:
           echo "CARGO_PROFILE_RELEASE_LTO=false" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - name: Fetch verified published sidecars
-        if: ${{ !matrix.intel }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh --strict
-      - name: Build and execute Intel sidecar candidate
-        if: matrix.intel
-        run: bash crates/lattice-desktop/scripts/build-intel-macos-sidecar.sh
-      - name: Pin verified Intel candidate for this CI bundle only
-        if: matrix.intel
-        shell: bash
-        run: |
-          python3 - <<'PYCODE'
-          import hashlib
-          from pathlib import Path
-          root = Path('crates/lattice-desktop')
-          binary = root / 'binaries/lattice-llama-server-x86_64-apple-darwin'
-          lock = root / 'scripts/llama-server.lock'
-          lines = [line for line in lock.read_text().splitlines()
-                   if not (line.startswith('sha256 ') and line.endswith(' ' + binary.name))]
-          lines.append(f'sha256 {hashlib.sha256(binary.read_bytes()).hexdigest()} {binary.name}')
-          lock.write_text('\n'.join(lines) + '\n')
-          PYCODE
       - run: npm ci
       - name: Cache Tauri's bundling tools
         if: runner.os == 'Windows'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~\AppData\Local\tauri
           key: tauri-tools-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: tauri-tools-${{ runner.os }}-
-      # The pinned values come from the tauri-cli version's nsis/mod.rs; update them with the CLI.
+      # The pinned assets come from the tauri-cli version's nsis/mod.rs; verify with SHA-256.
       - name: Fetch Tauri's NSIS tools through the GitHub API
         if: runner.os == 'Windows'
         shell: pwsh
@@ -560,7 +580,7 @@ jobs:
             Write-Host 'NSIS tools already present'
             return
           }
-          function Get-Asset($tag, $repo, $pattern, $sha1) {
+          function Get-Asset($tag, $repo, $pattern, $sha256) {
             for ($attempt = 1; $attempt -le 5; $attempt++) {
               gh release download $tag --repo $repo --pattern $pattern --dir $env:RUNNER_TEMP --clobber | Out-Host
               if ($LASTEXITCODE -eq 0) { break }
@@ -568,16 +588,16 @@ jobs:
               Start-Sleep -Seconds 15
             }
             $file = Join-Path $env:RUNNER_TEMP $pattern
-            $actual = (Get-FileHash -Algorithm SHA1 $file).Hash
-            if ($actual -ine $sha1) { throw "$pattern SHA1 $actual does not match $sha1" }
+            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+            if ($actual -ine $sha256) { throw "$pattern SHA256 $actual does not match $sha256" }
             return $file
           }
           if (Test-Path $nsis) { Remove-Item -Recurse -Force $nsis }
           New-Item -ItemType Directory -Force $tools | Out-Null
-          $zip = Get-Asset 'nsis-3.11' 'tauri-apps/binary-releases' 'nsis-3.11.zip' 'EF7FF767E5CBD9EDD22ADD3A32C9B8F4500BB10D'
+          $zip = Get-Asset 'nsis-3.11' 'tauri-apps/binary-releases' 'nsis-3.11.zip' 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1'
           Expand-Archive -Path $zip -DestinationPath $tools -Force
           Rename-Item (Join-Path $tools 'nsis-3.11') 'NSIS'
-          $utils = Get-Asset 'nsis_tauri_utils-v0.5.3' 'tauri-apps/nsis-tauri-utils' 'nsis_tauri_utils.dll' '75197FEE3C6A814FE035788D1C34EAD39349B860'
+          $utils = Get-Asset 'nsis_tauri_utils-v0.5.3' 'tauri-apps/nsis-tauri-utils' 'nsis_tauri_utils.dll' '5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709'
           New-Item -ItemType Directory -Force (Split-Path $dll) | Out-Null
           Copy-Item $utils $dll
           foreach ($required in 'makensis.exe', 'Bin\makensis.exe', 'Include\MUI2.nsh') {
@@ -602,7 +622,7 @@ jobs:
           python3 crates/lattice-desktop/scripts/smoke_llama_cpu.py "$binary" "$RUNNER_TEMP/stories260K.gguf" | tee e2e-results/desktop/reports/cpu-generation.json
       - name: Upload results, screenshots and native logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-compatibility-${{ matrix.name }}
           path: |
@@ -615,11 +635,11 @@ jobs:
   repository-barrier:
     name: architecture boundary checks
     needs: changes
-    if: ${{ !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
+    if: ${{ needs.changes.outputs.reds != 'true' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
       - run: cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
@@ -637,18 +657,18 @@ jobs:
   dependency-audit:
     name: Dependency vulnerability audit
     needs: changes
-    if: ${{ !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
+    if: ${{ needs.changes.outputs.reds != 'true' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: 1.100.0
       - name: Install cargo-audit through the GitHub API
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          AUDIT_VERSION: 0.22.2
+          AUDIT_VERSION: 0.23.0
         run: |
           asset="cargo-audit-x86_64-unknown-linux-gnu-v$AUDIT_VERSION.tgz"
           cd "$RUNNER_TEMP"
@@ -657,30 +677,48 @@ jobs:
             [ "$attempt" -lt 5 ] || exit 1
             sleep 15
           done
-          echo "ab28a1bdb54db4d5d8ad5981cf1f959410370b3d28250dbd35f6a44248620e39  $asset" | sha256sum --check
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  $asset" | sha256sum --check
           tar -xzf "$asset" --strip-components=1 -C "$(dirname "$(command -v cargo)")" "cargo-audit-x86_64-unknown-linux-gnu-v$AUDIT_VERSION/cargo-audit"
           cargo audit --version
       - name: Desktop advisories
         working-directory: crates/lattice-desktop
         run: cargo audit --deny yanked --file ../../Cargo.lock
+      - name: Install cargo-deny through the GitHub API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DENY_VERSION: 0.22.3
+        run: |
+          asset="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4 5; do
+            gh release download "$DENY_VERSION" --repo EmbarkStudios/cargo-deny --pattern "$asset" --clobber && break
+            [ "$attempt" -lt 5 ] || exit 1
+            sleep 15
+          done
+          echo "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  $asset" | sha256sum --check
+          tar -xzf "$asset" --strip-components=1 -C "$(dirname "$(command -v cargo)")" "cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl/cargo-deny"
+          cargo deny --version
+      - name: Licenses, registries and version requirements
+        run: cargo deny --locked check bans licenses sources
 
   frontend:
     name: frontend checks (type-check, lint, build)
     needs: changes
-    if: ${{ needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true' }}
+    if: ${{ needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true' }}
     # Playwright 1.58 does not support Ubuntu 26.04, which ubuntu-latest is now.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: npm vulnerability audit
         if: env.REDS != 'true'
@@ -719,6 +757,7 @@ jobs:
   frontend-tests:
     name: frontend tests (${{ matrix.shard }}/3)
     needs: changes
+    # Rust changes too: some of these tests read files under crates/.
     if: ${{ needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
@@ -726,16 +765,16 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: Unit tests (shard ${{ matrix.shard }}/3)
         env:
@@ -744,7 +783,7 @@ jobs:
 
       - name: Upload vitest blob
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-blob-${{ matrix.shard }}
           path: .vitest-reports/
@@ -758,19 +797,19 @@ jobs:
     if: ${{ needs.frontend-tests.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: Download vitest blobs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: vitest-blob-*
           merge-multiple: true
@@ -781,7 +820,7 @@ jobs:
 
       - name: Upload frontend coverage report
         if: always() && env.REDS != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-coverage
           path: coverage/
@@ -793,7 +832,7 @@ jobs:
   browser-smoke:
     name: browser smoke (${{ matrix.slice }})
     needs: changes
-    if: ${{ !(endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true') }}
+    if: ${{ needs.changes.outputs.reds != 'true' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.all == 'true') }}
     # Playwright 1.58 does not support Ubuntu 26.04, which ubuntu-latest is now.
     runs-on: ubuntu-24.04
     strategy:
@@ -813,10 +852,10 @@ jobs:
             browser: webkit
             args: --project=webkit-smoke --shard=3/3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
@@ -833,7 +872,7 @@ jobs:
 
       - name: Upload browser reports and failure artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-results-${{ matrix.slice }}
           path: |
@@ -860,13 +899,20 @@ jobs:
         run: |
           gh cache list --limit 1000 --json id,key,ref,createdAt,sizeInBytes > caches.json
           python3 - <<'PYCODE'
-          import json, subprocess
+          import json, re, subprocess
           caches = json.load(open('caches.json'))
           doomed = [c for c in caches if c['ref'].startswith('refs/pull/')]
+          def cache_group(key):
+              # Swatinem/rust-cache keys end with two 8-hex-char hashes
+              # (`-<env_hash>-<lock_hash>`). Strip both so toolchain/profile
+              # bumps prune the old cache instead of creating orphaned groups.
+              if key.startswith('v0-rust-'):
+                  return re.sub(r'(?:-[0-9a-f]{8}){1,2}$', '', key)
+              return key.rsplit('-', 1)[0]
           groups = {}
           for c in caches:
               if c['ref'] == 'refs/heads/main':
-                  groups.setdefault(c['key'].rsplit('-', 1)[0], []).append(c)
+                  groups.setdefault(cache_group(c['key']), []).append(c)
           for group in groups.values():
               group.sort(key=lambda c: c['createdAt'], reverse=True)
               doomed.extend(group[1:])

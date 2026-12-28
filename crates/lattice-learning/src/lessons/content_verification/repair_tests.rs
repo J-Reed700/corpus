@@ -1,4 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+use lattice_core::application::ports::{ModelCapabilities as _, TokenCounting as _};
+
 use super::super::sections::Gap;
 use super::super::tests::repair_script;
 use super::*;
@@ -52,7 +54,7 @@ struct Recording {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for Recording {
+impl lattice_core::application::ports::CompletionPort for Recording {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         if request.schema().is_none() {
             return Ok(CompletionResponse::from_text("Draft reasoning."));
@@ -61,18 +63,21 @@ impl LLMPort for Recording {
         let answer = self.answers.lock().unwrap().pop_front().unwrap_or_default();
         Ok(CompletionResponse::from_text(scripted(request, answer)))
     }
-    fn model_name(&self) -> &str {
-        "recording"
-    }
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-    fn max_context_tokens(&self) -> usize {
-        128_000
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for Recording {
+    fn model_name(&self) -> &str {
+        "recording"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        128_000
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -80,6 +85,16 @@ impl LLMPort for Recording {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for Recording {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for Recording {}
+
+impl lattice_core::application::ports::PromptCacheControl for Recording {}
 
 fn recording(answers: Vec<String>) -> Recording {
     Recording {
@@ -107,7 +122,7 @@ struct SmallWindow {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for SmallWindow {
+impl lattice_core::application::ports::CompletionPort for SmallWindow {
     async fn complete(
         &self,
         request: &lattice_core::application::ports::llm_port::CompletionRequest,
@@ -133,18 +148,21 @@ impl LLMPort for SmallWindow {
             )),
         )
     }
-    fn model_name(&self) -> &str {
-        "small-window"
-    }
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-    fn max_context_tokens(&self) -> usize {
-        self.window
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for SmallWindow {
+    fn model_name(&self) -> &str {
+        "small-window"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        self.window
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -152,6 +170,16 @@ impl LLMPort for SmallWindow {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for SmallWindow {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for SmallWindow {}
+
+impl lattice_core::application::ports::PromptCacheControl for SmallWindow {}
 
 fn schema() -> Value {
     json!({"type":"object","properties":{"blocks":{"type":"array","items":{"type":"object"}},"questions":{"type":"array","items":{"type":"object"}}}})
@@ -462,22 +490,25 @@ struct Narrow {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for Narrow {
+impl lattice_core::application::ports::CompletionPort for Narrow {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         self.inner.complete(request).await
     }
-    fn model_name(&self) -> &str {
-        "narrow"
-    }
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-    fn max_context_tokens(&self) -> usize {
-        self.window
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for Narrow {
+    fn model_name(&self) -> &str {
+        "narrow"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        self.window
+    }
+
     fn enforces(
         &self,
         schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -485,6 +516,16 @@ impl LLMPort for Narrow {
         self.inner.enforces(schema)
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for Narrow {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for Narrow {}
+
+impl lattice_core::application::ports::PromptCacheControl for Narrow {}
 
 #[tokio::test]
 async fn a_failed_claim_whose_evidence_does_not_fit_is_charged_and_not_asked_while_the_others_are(
@@ -1955,6 +1996,68 @@ async fn bundling_other_failed_claims_into_one_entry_is_refused_and_reasked_sepa
         "{:?}",
         messages(&sent[2])
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn neighbor_section_context_scales_with_window_and_yields_to_evidence() -> Result<()> {
+    use lattice_core::application::services::model_contract::ask::Answered;
+
+    let long_neighbor = "Neighboring explanation detail about kiln damping. ".repeat(120);
+    assert!(
+        long_neighbor.chars().count() > 5_000,
+        "fixture must exceed old 800/3,600 char limits"
+    );
+    let far_practice = "Far guided practice exercise note. ".repeat(40);
+    let candidate = json!({
+        "blocks": [
+            {"kind": "explanation", "title": "Neighbor", "body": long_neighbor, "citations": []},
+            {"kind": "worked_example", "title": "Target", "body": FIRST_OLD, "citations": []},
+            {"kind": "guided_practice", "title": "Far", "body": far_practice, "citations": []}
+        ],
+        "questions": []
+    });
+    let llm = recording(Vec::new());
+    let ledger = rewriting(&llm, FIRST_OLD, &[("c1", FIRST_OLD)]).await?;
+    let context = json!({
+        "requirements": {},
+        "candidate": candidate,
+        "failedClaims": [{
+            "unit": 1usize,
+            "claimId": "c1",
+            "statement": FIRST_OLD,
+            "sentence": FIRST_OLD,
+            "evidence": ["ev-1"]
+        }],
+        "evidence": [passage_row("ev-1", "Clay loses water below red heat.")],
+        "executions": [],
+        "repairHistory": []
+    });
+    let input = section_input(
+        &llm,
+        &ledger,
+        (&context, &candidate),
+        (1, "/blocks/1"),
+        (&Default::default(), false, 1_000),
+    )?;
+
+    // Wide room preserves the full 5,000+ char neighbor context without arbitrary char caps.
+    let wide = SectionRepair::within(&input, 20_000).unwrap();
+    assert_eq!(wide.sections.0[0]["context"], long_neighbor.trim());
+    assert!(wide.sections.0[1].get("context").is_none());
+    assert_eq!(wide.sections.0[2]["context"], far_practice.trim());
+
+    // Zero room strips context bodies cleanly so skeleton stays minimal.
+    let bare = SectionRepair::within(&input, 0).unwrap();
+    assert!(bare.sections.0.iter().all(|s| s.get("context").is_none()));
+
+    // Tight room reserves evidence first and fits only what remains into neighbor context.
+    let evidence_cost = input.passages.cost_of(0);
+    let tight = SectionRepair::within(&input, evidence_cost + 60).unwrap();
+    assert_eq!(tight.items.len(), 1);
+    let trimmed = tight.sections.0[0]["context"].as_str().unwrap_or_default();
+    assert!(!trimmed.is_empty() && trimmed.len() < long_neighbor.len());
+    assert!(tight.sections.0[2].get("context").is_none());
     Ok(())
 }
 

@@ -4,7 +4,7 @@ import { Columns3, Loader2, MessageCircleQuestion, NotebookPen, Quote } from 'lu
 import { createPortal } from 'react-dom';
 
 import { ACTION_HEADING_CLASS, ACTION_ROW_CLASS, ACTION_SURFACE_CLASS } from '@/features/chat/components/actions/actionSurface';
-import { useQuickCapture } from '@/features/journal/hooks/useQuickCapture';
+import { useQuickCapture } from '@/features/journal/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { conversationDraftKey, readDraft } from '@/shared/drafts/drafts';

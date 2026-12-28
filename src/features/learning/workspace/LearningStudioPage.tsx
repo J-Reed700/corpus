@@ -31,9 +31,9 @@ import {
   usePrepareLearningModule,
 } from '@/features/learning/workspace/useLearningStudio';
 import { useStudioNavigationGuard } from '@/features/learning/workspace/useStudioNavigationGuard';
-import { ReaderPane } from '@/features/reading/components/ReaderPane';
-import { useReaderRoom } from '@/features/reading/hooks/useReaderRoom';
-import { useStopSpeechOnChange } from '@/features/speech/hooks/useSpeech';
+import { useReaderRoom } from '@/features/reading';
+import { ReaderPane } from '@/features/reading/viewers';
+import { useStopSpeechOnChange } from '@/features/speech';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { flushPendingSaves } from '@/lib/pendingSaves';
 import type { StudyDestination } from '@/lib/studyActivity';

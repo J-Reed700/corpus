@@ -7,7 +7,7 @@
 # installs is already there:
 #   1. With winget: Visual Studio 2022 Build Tools (C++ workload), Git (its
 #      bash runs the sidecar fetch script), Python 3, Node.js LTS and rustup.
-#   2. Rust stable when rustc is older than the build needs.
+#   2. Rust (pinned in rust-toolchain.toml) when missing or older than the build needs.
 #   3. npm ci, and the pinned llama-server sidecar.
 #   4. A release build with the NSIS installer, installed silently for the
 #      current user, then opened.
@@ -28,8 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $RepoSlug = 'J-Reed700/lattice'
-# wasmtime 48 declares rust-version 1.95, the highest in Cargo.lock.
-$MinRust = [version]'1.95.0'
+$DefaultRustChannel = '1.100.0'
 
 function Write-Step([string]$Text) { Write-Host ''; Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok([string]$Text) { Write-Host "  ok       $Text" -ForegroundColor Green }
@@ -65,6 +64,18 @@ if (-not $Root -or -not (Test-Path (Join-Path $Root 'crates\lattice-desktop\taur
     exit $LASTEXITCODE
 }
 Set-Location $Root
+
+function Get-PinnedRustChannel {
+    $file = Join-Path $Root 'rust-toolchain.toml'
+    if (Test-Path $file) {
+        foreach ($line in Get-Content $file) {
+            if ($line -match '^\s*channel\s*=\s*"([^"]+)"') { return $Matches[1] }
+        }
+    }
+    return $DefaultRustChannel
+}
+$RustChannel = Get-PinnedRustChannel
+$MinRust = if ($RustChannel -match '^\d+\.\d+\.\d+$') { [version]$RustChannel } else { [version]$DefaultRustChannel }
 
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
     Stop-Setup "Lattice builds on x64 Windows only (the pinned llama-server has no ARM64 build)."
@@ -224,14 +235,31 @@ function Get-RustVersion {
 
 function Confirm-Rust {
     Update-SessionPath
-    $have = Get-RustVersion
-    if ($have -and $have -ge $MinRust -and (Test-Command cargo)) { Write-Ok "Rust $have"; return }
-    if ($have) { Write-Missing "Rust $MinRust or newer (found $have)" } else { Write-Missing 'Rust' }
-    $script:NeedsWork = $true
-    if ($Mode -eq 'check') { return }
-    if (-not (Test-Command rustup)) { Install-WithWinget 'Rustlang.Rustup' }
-    Invoke-Native 'rustup' { rustup toolchain install stable --profile minimal }
-    $env:RUSTUP_TOOLCHAIN = 'stable'
+    $have = $null
+    if (Test-Command rustup) {
+        # Check installed toolchains before running rustc so `-Check` does not
+        # trigger an automatic rustup download via rust-toolchain.toml.
+        $ErrorActionPreference = 'Continue'
+        $installed = @(& rustup toolchain list 2>$null | Where-Object { $_ -match "^$([regex]::Escape($RustChannel))(-|\s|$)" })
+        $ErrorActionPreference = 'Stop'
+        if ($installed.Count -gt 0) {
+            $have = Get-RustVersion
+            if ($have -and $have -ge $MinRust -and (Test-Command cargo)) { Write-Ok "Rust $have (pinned $RustChannel)"; return }
+        }
+        if ($have) { Write-Missing "Rust toolchain $RustChannel from rust-toolchain.toml (found $have)" } else { Write-Missing "Rust toolchain $RustChannel (from rust-toolchain.toml)" }
+        $script:NeedsWork = $true
+        if ($Mode -eq 'check') { return }
+        # Leave the user's default toolchain alone; rust-toolchain.toml selects this pin inside the repo.
+        Invoke-Native 'rustup' { rustup toolchain install $RustChannel --profile minimal }
+    } else {
+        $have = Get-RustVersion
+        if ($have -and $have -ge $MinRust -and (Test-Command cargo)) { Write-Ok "Rust $have"; return }
+        if ($have) { Write-Missing "Rust $MinRust or newer (found $have)" } else { Write-Missing "Rust $RustChannel" }
+        $script:NeedsWork = $true
+        if ($Mode -eq 'check') { return }
+        Install-WithWinget 'Rustlang.Rustup'
+        Invoke-Native 'rustup' { rustup toolchain install $RustChannel --profile minimal }
+    }
     $have = Get-RustVersion
     if (-not $have -or $have -lt $MinRust) { Stop-Setup "rustc $have is still older than $MinRust." }
     Write-Ok "Rust $have"
@@ -336,8 +364,8 @@ function Install-App {
     $exe = $null
     foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Lattice'), (Join-Path $env:LOCALAPPDATA 'Programs\Lattice'), (Join-Path $env:ProgramFiles 'Lattice'))) {
         if (-not (Test-Path $dir)) { continue }
-        $exe = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(lattice-llama-server|uninstall)' } | Select-Object -First 1
-        if ($exe) { break }
+        $candidate = Join-Path $dir 'lattice-desktop.exe'
+        if (Test-Path $candidate) { $exe = Get-Item $candidate; break }
     }
     if (-not $exe) { Stop-Setup 'The installer finished but the Lattice executable was not found.' }
     Write-Ok "Installed $($exe.FullName)"

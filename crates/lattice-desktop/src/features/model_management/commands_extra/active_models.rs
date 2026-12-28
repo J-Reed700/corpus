@@ -230,6 +230,9 @@ pub async fn set_active_embedding_model_impl(
         }
         Err(e) => return Err(embedding_activation_failed(&validated_model_id, e)),
     };
+    // Until the switch is saved, the vectors prepared below belong to no model
+    // the app knows: the lock keeps maintenance from removing them as stale.
+    let _switch = container.engines().embedding_switch.lock().await;
     let load_identity = identity.clone();
     let model = container
         .open_embedding_for_activation(&candidate, load_identity)

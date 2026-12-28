@@ -12,12 +12,14 @@ import { useState } from 'react';
 import { Eye } from 'lucide-react';
 
 import { Button, Switch } from '@/components/ui';
-import { DownloadFailure } from '@/features/model/components/Downloads/DownloadFailure';
-import { InlineDownloadStatus } from '@/features/model/components/Downloads/InlineDownloadStatus';
-import { useDownloadPhase } from '@/features/model/hooks/useDownloadPhase';
-import { useDownloadActions } from '@/features/model/hooks/useDownloads';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import { latestDownloadFor } from '@/features/model/utils/downloadPhase';
+import {
+  DownloadFailure,
+  InlineDownloadStatus,
+  latestDownloadFor,
+  useDownloadActions,
+  useDownloadPhase,
+  useDownloadState,
+} from '@/features/model';
 import type { DownloadedVisionDto, JsonValue } from '@/lib/bindings';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';

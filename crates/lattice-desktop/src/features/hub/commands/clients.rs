@@ -172,7 +172,7 @@ pub async fn hub_update_client_grant_impl(
 
 /// The address a client on this computer connects to. A server that listens on
 /// every network (`0.0.0.0`, `[::]`) is reached here through loopback.
-fn mcp_endpoint(bind_addr: &str) -> String {
+pub(crate) fn mcp_endpoint(bind_addr: &str) -> String {
     let reachable = match bind_addr.parse::<SocketAddr>() {
         Ok(addr) if addr.ip().is_unspecified() => {
             let loopback: IpAddr = match addr {

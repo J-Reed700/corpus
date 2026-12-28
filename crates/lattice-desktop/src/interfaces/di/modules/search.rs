@@ -8,7 +8,9 @@ use std::sync::Arc;
 use crate::features::search::use_cases::{HybridSearchUseCase, SemanticSearchUseCase};
 
 // Application Ports
-use lattice_core::application::ports::{DocumentRepository, VectorSearchPort};
+use lattice_core::application::ports::{
+    DocumentMetadataMutationPort, DocumentRepository, VectorSearchPort,
+};
 
 // Service Traits
 use crate::features::search::trait_def::SearchEnrichmentServiceTrait;
@@ -19,8 +21,8 @@ use crate::features::embedding::llama_cpp::{
     resolve_prefixes, space_identity, EmbeddingModelFacts, EmbeddingServerStarter,
     LlamaEmbeddingService,
 };
-use crate::features::embedding::service::DynamicEmbedding;
 use crate::features::search::di::{BackfillModelLoader, VectorSpace};
+use lattice_core::application::ports::active_models::ActiveModels;
 use lattice_core::application::ports::{EmbeddingPort, SettingsRepositoryPort};
 use lattice_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
 
@@ -45,7 +47,7 @@ impl SearchModule {
         database: Database,
         core: Arc<CoreModule>,
         settings_repo: &dyn SettingsRepositoryPort,
-        model_provider: Arc<dyn lattice_core::application::ports::LoadedEmbeddingModelPort>,
+        embedding: Arc<dyn EmbeddingPort>,
         embedding_starter: Arc<dyn EmbeddingServerStarter>,
         rerank_starter: Arc<
             dyn crate::features::search::engine::llama_reranker::RerankServerStarter,
@@ -72,7 +74,7 @@ impl SearchModule {
             database,
             usearch_index_path,
             models_path,
-            Arc::new(DynamicEmbedding::new(model_provider)),
+            embedding,
             active_dim,
             compression,
             vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
@@ -141,6 +143,10 @@ impl SearchModule {
 
     pub fn document_repo(&self) -> &Arc<dyn DocumentRepository> {
         &self.search.document_repo
+    }
+
+    pub fn document_metadata_mutator(&self) -> &Arc<dyn DocumentMetadataMutationPort> {
+        &self.search.document_metadata_mutator
     }
 }
 
@@ -276,6 +282,20 @@ fn vector_space(
         identity: Some(index_identity(model, facts)),
         backfill_model: Some(backfill_model),
     }
+}
+
+/// The vector space of the embedding model saved as active, without loading it.
+/// `None` when there is none, or none that can load.
+pub(crate) async fn saved_vector_space(
+    active_models: &dyn ActiveModels,
+    starter: &dyn EmbeddingServerStarter,
+) -> lattice_core::shared::error::Result<Option<String>> {
+    let Some(model) = active_models.get_active_embedding_model().await? else {
+        return Ok(None);
+    };
+    Ok(active_facts(&model, starter)
+        .await
+        .map(|facts| index_identity(&model, &facts)))
 }
 
 /// The vector-space identity the active model reports once loaded: its GGUF

@@ -5,7 +5,10 @@ use super::dto::FileIndexingOptionsDto;
 use super::items::BatchItem;
 use super::worker::{ItemImporter, ItemResult};
 use crate::features::indexing::dto::{ChunkingStrategyDto, IndexFileRequestDto};
-use crate::features::indexing::use_cases::{index_file::ImportOutcome, IndexFileUseCase};
+use crate::features::indexing::use_cases::{
+    index_file::{Destination, ImportOutcome},
+    IndexFileUseCase,
+};
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use lattice_core::application::ports::{document_scope::DocumentScopePort, EmbeddingPort};
@@ -96,19 +99,24 @@ impl FileImporter {
 #[async_trait]
 impl ItemImporter for FileImporter {
     async fn prepare(&self, _context: &JobContext) -> Result<()> {
-        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await).await
+        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await)
+            .await?;
+        Ok(())
     }
 
     async fn import(&self, context: &JobContext, item: &BatchItem) -> Result<ItemResult> {
         let request: FileImportRequest = serde_json::from_value(context.job().requested.clone())?;
         let index_request = self.index_request(&request, item)?;
+        // Held for this file, so the model is not unloaded as idle midway.
+        // Without one the import says so.
+        let _model = (self.load_embedding)().await;
+        let destination = request
+            .owner_conversation_id
+            .as_deref()
+            .map_or(Destination::Library, Destination::Conversation);
         let imported = self
             .index_file
-            .import(
-                index_request,
-                request.owner_conversation_id.as_deref(),
-                &|| context.is_cancelled(),
-            )
+            .import(index_request, destination, &|| context.is_cancelled())
             .await;
         // Whether this item still has to stamp the document as the
         // conversation's attachment; a new document is committed with its

@@ -45,10 +45,11 @@ pub async fn generate_tags_impl(
     container: &Container,
     request: GenerateTagsRequestDto,
 ) -> Result<GenerateTagsResponseDto> {
-    container.default_chat_llm().await?;
+    // Held for the run: a model in use is not unloaded as idle.
+    let llm = container.default_chat_llm().await?;
 
     let use_case = container.generate_tags_use_case();
-    use_case.execute(request).await
+    use_case.execute(llm.as_ref(), request).await
 }
 
 pub async fn generate_tags_ddd(
@@ -79,10 +80,11 @@ pub async fn auto_tag_all_documents_ddd(
     container: State<'_, Container>,
     request: AutoTagRequestDto,
 ) -> Result<AutoTagResponseDto> {
-    container.default_chat_llm().await?;
+    // Held for the run: a model in use is not unloaded as idle.
+    let llm = container.default_chat_llm().await?;
 
     let use_case = container.auto_tag_all_documents_use_case();
-    let response = use_case.execute(request).await?;
+    let response = use_case.execute(llm.as_ref(), request).await?;
 
     Ok(response)
 }

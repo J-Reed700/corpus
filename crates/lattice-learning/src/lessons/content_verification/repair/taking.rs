@@ -169,76 +169,35 @@ pub(super) fn section_input(
     })
 }
 
-// Bounded neighbour-section excerpts (~900 tokens total at ~4 chars/token) so
-// surrounding context fits beside the `SectionRepair` target section, history,
-// and packed evidence passages within the repair prompt window (`repair/contract.rs`).
-const MAX_CONTEXT_SECTION_CHARS: usize = 800;
-const MAX_TOTAL_SECTION_CONTEXT_CHARS: usize = 3_600;
-
-/// Kind, title, and bounded surrounding body context of each block in the
-/// lesson so claim repair sees adjacent explanations and contrasts without
-/// duplicating the target section already shown in `candidate`.
+/// Kind, title, and surrounding body context of each block in the lesson so
+/// claim repair sees adjacent explanations and contrasts without duplicating
+/// the target section already shown in `candidate`. Token-budget packing
+/// happens in [`SectionRepair::within`] after required evidence passages are
+/// reserved, so wide windows keep full neighbor context without fixed char caps.
 fn section_context(candidate: &Value, field: &str, unit: usize) -> Vec<Value> {
-    use crate::dto::LearningBlockKind;
-
     let Some(blocks) = candidate.get("blocks").and_then(Value::as_array) else {
         return Vec::new();
     };
-    let mut entries: Vec<Value> = blocks
+    blocks
         .iter()
-        .map(|block| json!({"kind": block.get("kind"), "title": block.get("title")}))
-        .collect();
-    let mut order: Vec<usize> = (0..blocks.len())
-        .filter(|&index| !(field == "blocks" && index == unit))
-        .collect();
-    // Prioritize immediate neighbors first, then contrast/explanation/worked_example/recap.
-    order.sort_by_key(|&index| {
-        let neighbor = field == "blocks" && index.abs_diff(unit) == 1;
-        let kind = blocks
-            .get(index)
-            .and_then(|block| block.get("kind"))
-            .and_then(Value::as_str)
-            .and_then(LearningBlockKind::parse);
-        let rank = if neighbor {
-            0
-        } else if matches!(
-            kind,
-            Some(
-                LearningBlockKind::Contrast
-                    | LearningBlockKind::Explanation
-                    | LearningBlockKind::WorkedExample
-                    | LearningBlockKind::Recap
-            )
-        ) {
-            1
-        } else {
-            2
-        };
-        (rank, index)
-    });
-    let mut remaining = MAX_TOTAL_SECTION_CONTEXT_CHARS;
-    for index in order {
-        if remaining == 0 {
-            break;
-        }
-        let Some(body) = blocks
-            .get(index)
-            .and_then(|block| block.get("body"))
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-        else {
-            continue;
-        };
-        let allowance = remaining.min(MAX_CONTEXT_SECTION_CHARS);
-        let excerpt = lattice_core::shared::text::safe_truncate(body, allowance);
-        let used = excerpt.chars().count();
-        remaining = remaining.saturating_sub(used);
-        if let Some(object) = entries.get_mut(index).and_then(Value::as_object_mut) {
-            object.insert("context".into(), Value::String(excerpt));
-        }
-    }
-    entries
+        .enumerate()
+        .map(|(index, block)| {
+            let mut entry = json!({"kind": block.get("kind"), "title": block.get("title")});
+            if !(field == "blocks" && index == unit) {
+                if let Some(body) = block
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                {
+                    if let Some(object) = entry.as_object_mut() {
+                        object.insert("context".into(), Value::String(body.to_owned()));
+                    }
+                }
+            }
+            entry
+        })
+        .collect()
 }
 
 /// The entries taken so far: one section's rows with each correction made.

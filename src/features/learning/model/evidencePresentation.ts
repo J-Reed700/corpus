@@ -1,4 +1,4 @@
-import type { AnchoredOccurrence } from '@/features/reading/citations';
+import type { AnchoredOccurrence } from '@/features/reading';
 import type { LearningCitationDto, LearningClaimEvidenceDto, LearningClaimPartDto, LearningEvidencePassageDto, LearningLessonEvidenceDto, LearningOutlineCitationDto, LearningOutlineCitationTarget, LearningOutlineEvidenceDto } from '@/lib/bindings';
 import type { ClaimVerdict } from '@/types/conversation';
 

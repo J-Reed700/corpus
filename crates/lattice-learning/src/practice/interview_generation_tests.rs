@@ -402,7 +402,7 @@ impl RecordingLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for RecordingLlm {
+impl lattice_core::application::ports::CompletionPort for RecordingLlm {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         let mut requests = self
             .requests
@@ -417,18 +417,21 @@ impl LLMPort for RecordingLlm {
         requests.push(request.clone());
         Ok(CompletionResponse::from_text(answer))
     }
-    fn model_name(&self) -> &str {
-        "recording-test"
-    }
-    fn max_context_tokens(&self) -> usize {
-        131_072
-    }
-    fn count_tokens(&self, text: &str) -> usize {
-        text.split_whitespace().count()
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for RecordingLlm {
+    fn model_name(&self) -> &str {
+        "recording-test"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        131_072
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -436,6 +439,16 @@ impl LLMPort for RecordingLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for RecordingLlm {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.split_whitespace().count()
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for RecordingLlm {}
+
+impl lattice_core::application::ports::PromptCacheControl for RecordingLlm {}
 
 #[test]
 fn the_plan_prompt_fits_each_round_to_the_target_role() {
@@ -623,7 +636,7 @@ struct InterviewLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for InterviewLlm {
+impl lattice_core::application::ports::CompletionPort for InterviewLlm {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         if request.schema().is_none() {
             return Ok(CompletionResponse::from_text(
@@ -676,18 +689,21 @@ impl LLMPort for InterviewLlm {
         };
         Ok(CompletionResponse::from_text(response.to_string()))
     }
-    fn model_name(&self) -> &str {
-        "interview-test"
-    }
-    fn max_context_tokens(&self) -> usize {
-        self.window.unwrap_or(131_072)
-    }
-    fn count_tokens(&self, text: &str) -> usize {
-        text.split_whitespace().count()
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for InterviewLlm {
+    fn model_name(&self) -> &str {
+        "interview-test"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        self.window.unwrap_or(131_072)
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -695,6 +711,16 @@ impl LLMPort for InterviewLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for InterviewLlm {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.split_whitespace().count()
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for InterviewLlm {}
+
+impl lattice_core::application::ports::PromptCacheControl for InterviewLlm {}
 
 #[tokio::test]
 async fn prompt_only_interview_keeps_private_signals_out_of_public_material() -> Result<()> {
@@ -1498,6 +1524,49 @@ mod evaluator {
             ["checks.py"]
         );
         assert_eq!(model.count::<CustomEvaluator>(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_python_evaluator_file_with_unterminated_quote_is_repaired_in_loop() -> Result<()> {
+        let model = writing(|path, earlier| {
+            Some(if path == "checks.py" && earlier == 0 {
+                "def test_ok():\n    assert False, \"unterminated\n".to_owned()
+            } else {
+                check(path)
+            })
+        });
+        let checks = generate(
+            &model,
+            "Fire the bowls.",
+            &starter(),
+            &runtime(&["checks.py", "helpers.py"]),
+        )
+        .await?;
+        assert_eq!(checks.len(), 2);
+        assert_eq!(checks[0].content, check("checks.py"));
+        let sent = model.sent();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(shown(&sent[1]), [("e1".to_owned(), "checks.py".to_owned())]);
+        assert!(sent[1].prompt().contains("unterminated string literal"));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn custom_evaluator_accepts_more_than_sixteen_files() -> Result<()> {
+        let items: Vec<Value> = (0..18)
+            .map(|i| {
+                json!({
+                    "path": format!("checks_{i}.py"),
+                    "content": format!("assert {i} == {i}\n")
+                })
+            })
+            .collect();
+        let body = json!({ "items": items }).to_string();
+        let model =
+            ScriptedModel::new().on_request::<CustomEvaluator>(move |_, _| reply(body.clone()));
+        let checks = generate(&model, "Fire the bowls.", &starter(), &runtime(&[])).await?;
+        assert_eq!(checks.len(), 18);
         Ok(())
     }
 }

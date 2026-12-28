@@ -520,6 +520,119 @@ async fn a_memory_forgotten_here_can_be_restored_after_the_hub_forgets_it_too() 
 }
 
 #[tokio::test]
+async fn forget_requested_here_resets_after_hub_restores_so_later_withdrawal_takes_effect() {
+    let (db, pool, _jobs) = connected_device().await;
+    let local_restored = pull(&db, &pool, "r_cycle").await;
+    let local_kept_forgotten = pull(&db, &pool, "r_cycle_forgotten").await;
+
+    let forget_flag = |remote: &'static str| {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT forget_requested_here FROM hub_pulled_memories WHERE remote_memory_id = ?",
+        )
+        .bind(remote)
+        .fetch_one(&pool)
+    };
+    let withdrawn_flag = |remote: &'static str| {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT withdrawn_by_hub FROM hub_pulled_memories WHERE remote_memory_id = ?",
+        )
+        .bind(remote)
+        .fetch_one(&pool)
+    };
+
+    for (local, remote) in [
+        (&local_restored, "r_cycle"),
+        (&local_kept_forgotten, "r_cycle_forgotten"),
+    ] {
+        // Step 1: Spoke forgets locally and records forget_requested_here = 1.
+        forget(&db, local).await;
+        spoke_store::record_forget_requested_here(&db, local, remote)
+            .await
+            .unwrap();
+
+        // Step 2: Syncing while the Hub is still at the SAME active revision keeps
+        // `forget_requested_here = 1` so a pending proposal isn't lost.
+        sync(&db, remote, "active", "2026-12-01T00:00:00.000Z").await;
+        assert!(forget_flag(remote).await.unwrap(), "{remote}");
+
+        // Step 3: Hub accepts the forget proposal -> local stays restorable (`withdrawn_by_hub = 0`).
+        sync(&db, remote, "forgotten", "2026-12-03T00:00:00.000Z").await;
+        assert!(!withdrawn_flag(remote).await.unwrap(), "{remote}");
+    }
+
+    // User restores `local_restored` before Hub restores; leaves `local_kept_forgotten` forgotten.
+    restore(&db, &local_restored).await.unwrap();
+    assert!(is_active(&pool, &local_restored).await);
+
+    // Step 4: Hub restores both memories (newer `active` revision) ->
+    // `forget_requested_here` MUST reset to 0 on BOTH (while preserving local forget on the second).
+    sync(&db, "r_cycle", "active", "2026-12-05T00:00:00.000Z").await;
+    sync(
+        &db,
+        "r_cycle_forgotten",
+        "active",
+        "2026-12-05T00:00:00.000Z",
+    )
+    .await;
+    assert!(is_active(&pool, &local_restored).await);
+    assert!(!is_active(&pool, &local_kept_forgotten).await);
+    assert!(
+        !forget_flag("r_cycle").await.unwrap(),
+        "restored Hub revision must clear forget_requested_here"
+    );
+    assert!(
+        !forget_flag("r_cycle_forgotten").await.unwrap(),
+        "locally forgotten copy must also clear forget_requested_here on newer active Hub revision"
+    );
+
+    // User now restores the second copy too.
+    restore(&db, &local_kept_forgotten).await.unwrap();
+    assert!(is_active(&pool, &local_kept_forgotten).await);
+
+    // Step 5: Hub later genuinely withdraws both memories -> Spoke forgets them
+    // and marks `withdrawn_by_hub = 1` so local restore is refused.
+    for (local, remote) in [
+        (&local_restored, "r_cycle"),
+        (&local_kept_forgotten, "r_cycle_forgotten"),
+    ] {
+        sync(&db, remote, "forgotten", "2026-12-06T00:00:00.000Z").await;
+        assert!(!is_active(&pool, local).await, "{remote}");
+        assert!(withdrawn_flag(remote).await.unwrap(), "{remote}");
+        assert!(matches!(
+            restore(&db, local).await,
+            Err(AppError::PermissionDenied(_))
+        ));
+    }
+}
+
+/// The Hub's owner may edit a memory before answering the request to forget it.
+/// The answer is still the one this device asked for, and reading it twice does
+/// not turn it into a withdrawal.
+#[tokio::test]
+async fn a_forget_asked_for_here_outlasts_an_edit_on_the_hub() {
+    let (db, pool, _jobs) = connected_device().await;
+    let forgotten = pull(&db, &pool, "r_edited").await;
+    let restored = pull(&db, &pool, "r_edited_restored").await;
+    let both = [(&forgotten, "r_edited"), (&restored, "r_edited_restored")];
+    for (local, remote) in both {
+        forget(&db, local).await;
+        spoke_store::record_forget_requested_here(&db, local, remote)
+            .await
+            .unwrap();
+    }
+    restore(&db, &restored).await.unwrap();
+
+    for (_, remote) in both {
+        sync(&db, remote, "active", "2026-12-03T00:00:00.000Z").await;
+        sync(&db, remote, "forgotten", "2026-12-04T00:00:00.000Z").await;
+        sync(&db, remote, "forgotten", "2026-12-04T00:00:00.000Z").await;
+    }
+    assert!(is_active(&pool, &restored).await);
+    restore(&db, &forgotten).await.unwrap();
+    assert!(is_active(&pool, &forgotten).await);
+}
+
+#[tokio::test]
 async fn the_hub_is_asked_to_forget_only_what_is_still_forgotten() {
     let (db, pool, jobs) = connected_device().await;
     let undone = pull(&db, &pool, "r_undone").await;
@@ -666,7 +779,7 @@ async fn a_device_stays_connected_until_the_hub_has_its_memory_changes() {
     jobs.cancel(&job).await.unwrap();
     assert!(matches!(
         finish().await.unwrap(),
-        SyncCompletion::Completed(_)
+        SyncCompletion::Completed { .. }
     ));
     assert_eq!(role().await, spoke_store::SpokeRole::Hub);
 }

@@ -17,8 +17,28 @@ class ChatRagEvalTests(unittest.TestCase):
         }
         selected, context = chat_rag_eval.render_context(["b", "a", "b"], documents, 5)
         self.assertEqual(selected, ["b", "a"])
-        self.assertIn("[1] Document: Beta", context)
-        self.assertIn("[2] Document: Alpha", context)
+        self.assertIn("[s1] Document: Beta", context)
+        self.assertIn("[s2] Document: Alpha", context)
+        self.assertNotIn("Document ID:", context)
+
+    def test_render_prompt_is_single_pass_and_brace_safe(self):
+        rendered = chat_rag_eval.render_prompt(
+            chat_rag_eval.DEFAULT_RAG_PROMPT,
+            "Code: def f(x): return {'k': '{question}'}",
+            "What does f return?",
+        )
+        self.assertIn("{'k': '{question}'}", rendered)
+        self.assertIn("Question: What does f return?", rendered)
+
+    def test_extract_answer_text_handles_reasoning_content(self):
+        answer, reasoning_chars = chat_rag_eval.extract_answer_text(
+            {"content": "It is 14 days [s1].", "reasoning_content": "checking passage"}
+        )
+        self.assertEqual(answer, "It is 14 days [s1].")
+        self.assertEqual(reasoning_chars, len("checking passage"))
+        self.assertEqual(chat_rag_eval.extract_citations(answer), [1])
+        with self.assertRaisesRegex(RuntimeError, "removing reasoning"):
+            chat_rag_eval.extract_answer_text({"content": "", "reasoning_content": "thought only"})
 
     def test_answer_requires_supported_valid_citation(self):
         query = {"id": "q", "relevance": {"a": 3}}

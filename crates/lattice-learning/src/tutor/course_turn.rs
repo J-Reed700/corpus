@@ -12,7 +12,7 @@ use crate::repository::LearningRepository;
 use async_trait::async_trait;
 use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::ports::turn_source::{
-    SourcePassage, TurnSourcePolicy, TurnSourcePort,
+    ContextBlock, SourcePassage, TurnSourcePolicy, TurnSourcePort,
 };
 use lattice_core::application::ports::ToolDefinition;
 use lattice_core::application::services::model_contract::kept::TurnNames;
@@ -244,7 +244,7 @@ impl TurnSourcePort for CourseTurn {
         max_chars: usize,
         tools_offered: bool,
         _question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         let block = prompt::render_context(&self.facts().await, tools_offered, max_chars);
         self.keep_names().await?;
         Ok(block)

@@ -1,6 +1,8 @@
 //! Tests for the claim judge: verdict parsing, evidence assembly and the
 //! sequential judging of evidence split over calls.
 
+use lattice_core::application::ports::TokenCounting as _;
+
 use super::super::lexical::{lexical_pass as lexical_pass_over, LexicalClaim};
 use super::super::test_support::{reply, source};
 use super::*;
@@ -40,14 +42,52 @@ fn logprobs_name_the_verdict_and_its_probability() {
     // Normalised over the three labels: 0.7 / 0.95.
     assert!((p - 0.7 / 0.95).abs() < 1e-4, "{p}");
 
-    // Split spellings of one label add up.
+    // Split spellings of one label add up (using disambiguated prefixes).
     let (verdict, _) = verdict_from_logprobs(&[
-        ("un".into(), (0.3f32).ln()),
         ("uns".into(), (0.3f32).ln()),
+        ("unsup".into(), (0.3f32).ln()),
         ("supported".into(), (0.4f32).ln()),
     ])
     .unwrap();
     assert_eq!(verdict, ClaimVerdict::Unsupported);
+}
+
+#[test]
+fn ambiguous_short_prefixes_and_low_raw_mass_do_not_produce_logprob_verdicts() {
+    for bogus in [
+        "Su",
+        "Sure",
+        "Con",
+        "Consistent",
+        "Considering",
+        "Un",
+        "Under",
+        "Unfortunately",
+        "unsure",
+    ] {
+        assert!(
+            verdict_from_logprobs(&[(bogus.into(), (0.95f32).ln())]).is_none(),
+            "ambiguous token {bogus:?} must not match a verdict label"
+        );
+    }
+    // Single stray label token with low raw probability mass must not renormalize to 1.0.
+    assert!(verdict_from_logprobs(&[
+        ("uns".into(), (0.08f32).ln()),
+        ("The".into(), (0.07f32).ln()),
+        ("A".into(), (0.06f32).ln()),
+    ])
+    .is_none());
+}
+
+#[test]
+fn a_token_too_short_to_name_a_label_still_counts_against_the_verdict() {
+    let (verdict, p) = verdict_from_logprobs(&[
+        ("supported".into(), (0.51f32).ln()),
+        ("Un".into(), (0.49f32).ln()),
+    ])
+    .unwrap();
+    assert_eq!(verdict, ClaimVerdict::Supported);
+    assert!((p - 0.51).abs() < 1e-4, "{p}");
 }
 
 #[test]
@@ -339,7 +379,7 @@ impl RecordingLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for RecordingLlm {
+impl lattice_core::application::ports::CompletionPort for RecordingLlm {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         self.seen.lock().unwrap().push(request.clone());
         Ok(CompletionResponse {
@@ -349,6 +389,12 @@ impl LLMPort for RecordingLlm {
         })
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for RecordingLlm {
     fn model_name(&self) -> &str {
         "recording-judge"
     }
@@ -357,13 +403,6 @@ impl LLMPort for RecordingLlm {
         8192
     }
 
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -371,6 +410,16 @@ impl LLMPort for RecordingLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for RecordingLlm {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for RecordingLlm {}
+
+impl lattice_core::application::ports::PromptCacheControl for RecordingLlm {}
 
 fn one_request() -> (Vec<LexicalClaim>, [SourceDto; 1]) {
     let sources = [source(
@@ -452,8 +501,8 @@ async fn the_verdict_carries_its_probability_and_a_quote_from_the_page() {
     let Some(ClaimJudgment::Judged(outcome)) = judgments.get(&0) else {
         panic!("judged: {judgments:?}");
     };
-    // The logprobs outrank the reply text, which said "supported".
     assert_eq!(outcome.verdict, ClaimVerdict::Contradicted);
+    assert!(!outcome.uncertain);
     assert!((outcome.confidence.unwrap() - 0.8).abs() < 1e-4);
     assert!(outcome
         .quote
@@ -469,7 +518,7 @@ struct PartAwareLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for PartAwareLlm {
+impl lattice_core::application::ports::CompletionPort for PartAwareLlm {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         *self.calls.lock().unwrap() += 1;
         let holds_marker = request.input().iter().any(|input| {
@@ -485,6 +534,12 @@ impl LLMPort for PartAwareLlm {
         })
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for PartAwareLlm {
     fn model_name(&self) -> &str {
         "part-aware-judge"
     }
@@ -493,13 +548,6 @@ impl LLMPort for PartAwareLlm {
         8192
     }
 
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -507,6 +555,16 @@ impl LLMPort for PartAwareLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for PartAwareLlm {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for PartAwareLlm {}
+
+impl lattice_core::application::ports::PromptCacheControl for PartAwareLlm {}
 
 fn part(text: &str) -> ClaimEvidence {
     ClaimEvidence {
@@ -619,7 +677,7 @@ struct OrderingLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for OrderingLlm {
+impl lattice_core::application::ports::CompletionPort for OrderingLlm {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         let text = request.user_text().to_string();
         let claim = if text.contains("Claim A") { "A" } else { "B" };
@@ -634,6 +692,12 @@ impl LLMPort for OrderingLlm {
         ))
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for OrderingLlm {
     fn model_name(&self) -> &str {
         "ordering-judge"
     }
@@ -642,13 +706,6 @@ impl LLMPort for OrderingLlm {
         8192
     }
 
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -656,6 +713,16 @@ impl LLMPort for OrderingLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for OrderingLlm {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for OrderingLlm {}
+
+impl lattice_core::application::ports::PromptCacheControl for OrderingLlm {}
 
 /// Every claim's best part goes first, so claims after one citing a long page
 /// do not wait on all of its parts.
@@ -713,11 +780,17 @@ async fn a_failed_part_stops_the_claims_later_parts() {
 struct LargeWindow;
 
 #[async_trait::async_trait]
-impl LLMPort for LargeWindow {
+impl lattice_core::application::ports::CompletionPort for LargeWindow {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         Ok(CompletionResponse::from_text("supported"))
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for LargeWindow {
     fn model_name(&self) -> &str {
         "large-window"
     }
@@ -726,13 +799,6 @@ impl LLMPort for LargeWindow {
         131_072
     }
 
-    fn count_tokens(&self, text: &str) -> usize {
-        text.len() / 4
-    }
-
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -740,6 +806,16 @@ impl LLMPort for LargeWindow {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for LargeWindow {
+    fn count_tokens(&self, text: &str) -> usize {
+        text.len() / 4
+    }
+}
+
+impl lattice_core::application::ports::BackendTelemetry for LargeWindow {}
+
+impl lattice_core::application::ports::PromptCacheControl for LargeWindow {}
 
 /// A part is what the judge's window holds beside the claim and the answer.
 /// No reading-speed estimate shrinks it and no time budget is divided among
@@ -775,6 +851,55 @@ fn a_long_best_sentence_is_quoted_whole() {
     let evidence = found(evidence_for(&claims[0], &sources, WIDE));
 
     assert_eq!(evidence.quote.as_deref(), Some(sentence.as_str()));
+}
+
+/// Regression for eval pair `cp-082`: English claim contradicted by a Spanish
+/// verbatim quote sharing zero English stems must remain `Contradicted`.
+#[test]
+fn cross_lingual_contradiction_with_verbatim_quote_stands_in_founded() {
+    let claim =
+        "The late-delivery penalty also applies when the delay is caused by a port closure.";
+    let spanish_quote =
+        "La penalización no se aplica cuando el retraso se debe a un cierre del puerto.";
+    let outcome = JudgeOutcome {
+        verdict: ClaimVerdict::Contradicted,
+        quote: Some(spanish_quote.into()),
+        reason: Some("The contract states the penalty does not apply on port closure.".into()),
+        confidence: Some(0.96),
+        uncertain: false,
+    };
+    let checked = founded(claim, ClaimJudgment::Judged(outcome));
+    let ClaimJudgment::Judged(kept) = checked else {
+        panic!("expected judged outcome, got {checked:?}");
+    };
+    assert_eq!(kept.verdict, ClaimVerdict::Contradicted);
+    assert_eq!(kept.quote.as_deref(), Some(spanish_quote));
+}
+
+#[test]
+fn tally_ranks_confident_contradiction_above_low_confidence_support_and_keeps_it_past_unusable() {
+    let mut tally = Tally::default();
+    tally.record(ClaimJudgment::Judged(JudgeOutcome {
+        verdict: ClaimVerdict::Supported,
+        quote: Some("Weak match.".into()),
+        reason: Some("Uncertain.".into()),
+        confidence: Some(0.55),
+        uncertain: true,
+    }));
+    tally.record(ClaimJudgment::Judged(JudgeOutcome {
+        verdict: ClaimVerdict::Contradicted,
+        quote: Some("The passage explicitly rules this out.".into()),
+        reason: Some("Direct conflict.".into()),
+        confidence: Some(0.99),
+        uncertain: false,
+    }));
+    // A subsequent unusable part must not erase the confirmed contradiction.
+    tally.record(ClaimJudgment::Unusable);
+    let ClaimJudgment::Judged(winner) = tally.finish() else {
+        panic!("expected confirmed contradiction to survive");
+    };
+    assert_eq!(winner.verdict, ClaimVerdict::Contradicted);
+    assert_eq!(winner.confidence, Some(0.99));
 }
 
 mod session_talk {

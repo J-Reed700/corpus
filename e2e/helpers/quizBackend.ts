@@ -14,6 +14,13 @@ import type {
   LearningQuizSettingsDto,
   LearningQuizStatusDto,
 } from "../../src/lib/bindings";
+import { gate } from "../fixtures/shell";
+
+declare global {
+  interface Window {
+    __latticeWaitForQuizGrade?: (formId: string) => Promise<void>;
+  }
+}
 
 /**
  * The quiz side of the Learning Studio fixture (quizzes design §6.3): banks
@@ -65,13 +72,18 @@ export function quizBackend() {
   ];
 
   return function create(context: Context) {
+    let clock = Date.parse("2026-10-20T09:30:00Z");
+    const nextTick = () => {
+      clock += 1_000;
+      return clock;
+    };
     const state = {
       settings: { quizPass: 0.7, testPass: 0.75, examPass: 0.75, writtenAnswers: true } as LearningQuizSettingsDto,
       banks: new Map<string, "not_prepared" | "preparing" | "ready">([[`lesson:${context.lessonId}`, "ready"]]),
       forms: new Map<string, LearningAssessmentFormDto>(),
       keys: new Map<string, Authored>(),
       drawn: new Map<string, number>(),
-      gradeAt: new Map<string, number>(),
+      pendingGrade: new Set<string>(),
       reported: [] as string[],
       recall: [] as string[],
       overrides: [] as string[],
@@ -181,7 +193,7 @@ export function quizBackend() {
               fullCreditIncludes: "Names a second place or time where the count would differ.", sourceQuote: "the limits of the sample", sourceVersionId: "source-version-field-notes-1",
               sourceNumber: 1, sourceSupport: { relation: "quotes", anchors: [{ exact: "the limits of the sample", span: null }] } },
         ],
-        graderModel: "Configured local model", rubricVersion: "rubric-1", gradedAt: Date.now(),
+        graderModel: "Configured local model", rubricVersion: "rubric-1", gradedAt: nextTick(),
       };
     };
     const score = (form: LearningAssessmentFormDto) => {
@@ -195,10 +207,10 @@ export function quizBackend() {
       submission.gradingJobId = submission.pendingItems ? `quiz-grading-${form.id}` : null;
       submission.graderModel = submission.itemResults.some((result) => result.rationale) ? "Configured local model" : null;
     };
-    // The grading job: a written answer is graded a moment after submission, on the next read.
+    // The grading job: written answers complete deterministically once the test gate releases.
     const finishGrading = (form: LearningAssessmentFormDto) => {
-      const at = state.gradeAt.get(form.id);
-      if (!form.submission || !form.submission.pendingItems || at === undefined || Date.now() < at) return;
+      if (!form.submission || !form.submission.pendingItems || !state.pendingGrade.has(form.id)) return;
+      state.pendingGrade.delete(form.id);
       for (const result of form.submission.itemResults) {
         if (result.gradeStatus !== "pending") continue;
         const authored = state.keys.get(result.itemId)!;
@@ -222,8 +234,9 @@ export function quizBackend() {
       prepare_learning_quiz_bank: (args: unknown) => {
         const { scope, operationId } = request<{ scope: LearningQuizScopeDto; operationId: string }>(args);
         state.banks.set(scopeKey(scope), "ready");
+        const stamp = nextTick();
         return { id: `quiz-bank-${scopeKey(scope)}`, programId: context.programId, operationId, kind: "quiz_bank", payloadSha256: "fixture", baseRevisionNumber: 0, status: "completed",
-          progressCompleted: 3, progressTotal: 3, progressMessage: "Questions ready", activity: null, resultId: null, error: null, retryOfJobId: null, createdAt: Date.now(), startedAt: Date.now(), finishedAt: Date.now() } as LearningGenerationJob;
+          progressCompleted: 3, progressTotal: 3, progressMessage: "Questions ready", activity: null, resultId: null, error: null, retryOfJobId: null, createdAt: stamp, startedAt: stamp, finishedAt: stamp } as LearningGenerationJob;
       },
       start_learning_quiz: (args: unknown) => {
         const { formId, scope, mode, retakeOfFormId } = request<{ formId: string; scope: LearningQuizScopeDto; mode: "graded" | "practice"; retakeOfFormId: string | null }>(args);
@@ -238,17 +251,25 @@ export function quizBackend() {
           state.keys.set(item.id, authored);
           return item;
         });
+        const stamp = nextTick();
         const form: LearningAssessmentFormDto = {
           id: formId, programId: context.programId, blueprintId: `blueprint-${scopeKey(scope)}`, blueprintRevision: 1, retakeOfFormId, status: "active", revision: 0,
           title: scope.kind === "lesson" ? context.lessonTitle : scope.kind === "module" ? context.moduleTitle : "Course exam", instructions: "", expectedMinutes: 12,
           purpose: scope.kind === "lesson" ? "checkpoint" : scope.kind === "module" ? "module_test" : "cumulative",
           passingScore: scope.kind === "lesson" ? state.settings.quizPass : state.settings.testPass, feedbackTiming: "after_submission", sourceVersionIds: [],
-          modelName: null, items, createdAt: Date.now(), updatedAt: Date.now(), submittedAt: null, submission: null, scope, mode,
+          modelName: null, items, createdAt: stamp, updatedAt: stamp, submittedAt: null, submission: null, scope, mode,
         } as LearningAssessmentFormDto;
         state.forms.set(formId, form);
         return form;
       },
-      get_learning_assessment_form: (args: unknown) => { const form = formOf(args); finishGrading(form); return form; },
+      get_learning_assessment_form: async (args: unknown) => {
+        const form = formOf(args);
+        if (state.pendingGrade.has(form.id)) {
+          await window.__latticeWaitForQuizGrade?.(form.id);
+          finishGrading(form);
+        }
+        return form;
+      },
       save_learning_assessment_response: (args: unknown) => {
         const { expectedRevision, response } = request<{ expectedRevision: number; response: Record<string, unknown> }>(args);
         const form = formOf(args);
@@ -265,20 +286,20 @@ export function quizBackend() {
         // Answering a paused quiz resumes it.
         form.status = "active";
         form.revision += 1;
-        form.updatedAt = Date.now();
+        form.updatedAt = nextTick();
         return form;
       },
       interrupt_learning_assessment_form: (args: unknown) => {
         const form = formOf(args);
         if (form.status !== "active") throw new Error("Only an open quiz can be paused.");
-        form.status = "interrupted"; form.revision += 1; form.updatedAt = Date.now();
+        form.status = "interrupted"; form.revision += 1; form.updatedAt = nextTick();
         return form;
       },
       submit_learning_assessment_form: (args: unknown) => {
         const form = formOf(args);
         if (form.status === "submitted") return form;
         form.status = "submitted";
-        form.submittedAt = Date.now();
+        form.submittedAt = nextTick();
         form.revision += 1;
         const itemResults: LearningAssessmentItemResultDto[] = form.items.map((item) => {
           const authored = state.keys.get(item.id)!;
@@ -291,17 +312,23 @@ export function quizBackend() {
         form.submission = { score: 0, passed: null, gradeStatus: "deterministic", graderModel: null, graderDisagreement: [], feedback: "", itemResults, submittedAt: form.submittedAt,
           scoreWithoutOverrides: null, pendingItems: 0, gradingJobId: null } as LearningAssessmentFormDto["submission"];
         score(form);
-        state.gradeAt.set(form.id, Date.now() + 1500);
+        if (form.submission?.pendingItems) state.pendingGrade.add(form.id);
         return form;
       },
-      resume_learning_quiz_grading: (args: unknown) => { const form = formOf(args); state.gradeAt.set(form.id, Date.now() + 500); score(form); return form; },
+      resume_learning_quiz_grading: (args: unknown) => {
+        const form = formOf(args);
+        if (form.submission?.pendingItems) state.pendingGrade.add(form.id);
+        score(form);
+        return form;
+      },
       contest_learning_quiz_grade: (args: unknown) => {
         const { itemId, note } = request<{ itemId: string; note: string }>(args);
         const form = formOf(args);
         const result = form.submission!.itemResults.find((entry) => entry.itemId === itemId)!;
         state.contests.push({ itemId, note });
+        const stamp = nextTick();
         result.contest = { id: `contest-${itemId}`, status: "upheld", note, firstScore: result.pointsEarned, regradeScore: result.pointsEarned, regradeReason: "The answer still names no second sample.",
-          firstRationale: result.rationale!, regradeRationale: result.rationale!, responseToNote: "Your note says the example was implied; the question asks for one to be named.", createdAt: Date.now(), decidedAt: Date.now() };
+          firstRationale: result.rationale!, regradeRationale: result.rationale!, responseToNote: "Your note says the example was implied; the question asks for one to be named.", createdAt: stamp, decidedAt: stamp };
         return form;
       },
       override_learning_quiz_grade: (args: unknown) => {
@@ -332,7 +359,50 @@ export function quizBackend() {
 
 export type QuizBackend = ReturnType<typeof quizBackend>;
 
+export interface QuizGradingControl {
+  /** Hold the next submitted quiz's written-answer grading until the returned gate is released. */
+  holdNext(): ReturnType<typeof gate>;
+}
+
+const quizGradingByPage = new WeakMap<
+  Page,
+  {
+    holds: Array<ReturnType<typeof gate>>;
+    activeByForm: Map<string, ReturnType<typeof gate>>;
+  }
+>();
+
 /** Puts `quizBackend()` on the page as `window.__LATTICE_QUIZ_BACKEND__` for the Learning Studio mock. */
-export async function installQuizBackend(page: Page) {
+export async function installQuizBackend(page: Page): Promise<QuizGradingControl> {
+  let controlState = quizGradingByPage.get(page);
+  if (!controlState) {
+    const state = {
+      holds: [] as Array<ReturnType<typeof gate>>,
+      activeByForm: new Map<string, ReturnType<typeof gate>>(),
+    };
+    quizGradingByPage.set(page, state);
+    controlState = state;
+    await page.exposeFunction("__latticeWaitForQuizGrade", async (formId: string) => {
+      let held = state.activeByForm.get(formId);
+      if (!held && state.holds.length > 0) {
+        held = state.holds.shift()!;
+        state.activeByForm.set(formId, held);
+      }
+      if (held) {
+        await held.released;
+        state.activeByForm.delete(formId);
+      }
+    });
+  } else {
+    controlState.holds.length = 0;
+    controlState.activeByForm.clear();
+  }
   await page.addInitScript({ content: `window.__LATTICE_QUIZ_BACKEND__ = (${quizBackend.toString()})();` });
+  return {
+    holdNext() {
+      const nextGate = gate();
+      controlState.holds.push(nextGate);
+      return nextGate;
+    },
+  };
 }

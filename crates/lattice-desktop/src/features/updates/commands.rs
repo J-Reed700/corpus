@@ -35,9 +35,9 @@ pub async fn check_for_updates(container: State<'_, Container>) -> Result<Update
 ///
 /// # Version Information
 ///
-/// - **version**: Semantic version string (major.minor.patch)
-/// - **buildDate**: Optional build date string (currently not populated)
-/// - **commitHash**: Optional commit hash string (currently not populated)
+/// - **version**: Semantic version string (`major.minor.patch`, with `-r<rev>` for CI release builds)
+/// - **buildDate**: Optional build/commit ISO-8601 timestamp embedded at build time
+/// - **commitHash**: Optional short git commit SHA embedded at build time
 ///
 /// # Architecture
 ///

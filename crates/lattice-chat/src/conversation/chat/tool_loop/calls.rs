@@ -47,6 +47,7 @@ use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::contracts::web::FetchUrlContentOutput;
 use lattice_core::application::ports::llm_port::CompletionInput;
 use lattice_core::application::ports::ToolDefinition;
+use lattice_core::application::services::context_assembler::render::neutralize_tool_result_note;
 use lattice_core::application::services::harness::turn_work_summary::TurnWorkSummary;
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::tool_handles::{CallView, SourceResult, ToolHandles};
@@ -181,6 +182,33 @@ pub(super) async fn run_tool_bounded<T>(
             Err(_) => ToolRun::TimedOut,
         },
         () = cancelled => ToolRun::Cancelled,
+    }
+}
+
+/// Run one tool call against a shared absolute deadline, short-circuiting
+/// immediately without starting the call if the turn is already stopped or the
+/// deadline has already passed.
+pub(super) async fn run_tool_until<T>(
+    tool: impl std::future::Future<Output = T>,
+    deadline: Instant,
+    cancel: &CancellationToken,
+) -> ToolRun<T> {
+    if cancel.is_cancelled() {
+        return ToolRun::Cancelled;
+    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return ToolRun::TimedOut;
+    }
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => ToolRun::Cancelled,
+        finished = tokio::time::timeout_at(tokio::time::Instant::from_std(deadline), tool) => {
+            match finished {
+                Ok(result) => ToolRun::Finished(result),
+                Err(_) => ToolRun::TimedOut,
+            }
+        }
     }
 }
 
@@ -522,14 +550,16 @@ impl<'a> ToolCalls<'a> {
         }
         // A fetch can sit in a site's queue, then its HTTP timeout, then the
         // browser fallback. Stop and the turn's deadline must not wait for
-        // all three.
-        let remaining = self.scope.clock.remaining()?;
+        // all three, and later `buffered` waves must share the same absolute
+        // deadline rather than each receiving a fresh timeout window.
+        let _ = self.scope.clock.remaining()?;
+        let deadline = self.scope.clock.deadline();
         // Boxed one by one rather than mapped by a closure: a closure over
         // the borrowed plans makes the future's `Send` depend on a
         // higher-ranked lifetime the compiler cannot prove.
         let mut runs = Vec::with_capacity(planned.len());
         for plan in planned {
-            runs.push(self.run_planned(plan, remaining).boxed());
+            runs.push(self.run_planned(plan, deadline).boxed());
         }
         // `buffered`, not `buffer_unordered`: outcomes come back in the order
         // the calls were made.
@@ -542,19 +572,12 @@ impl<'a> ToolCalls<'a> {
     async fn run_planned(
         &self,
         plan: &Planned<'_>,
-        remaining: Duration,
+        deadline: Instant,
     ) -> Option<ToolRun<Result<FunctionResult>>> {
         let Planned::Run(pending) = plan else {
             return None;
         };
-        Some(
-            run_tool_bounded(
-                self.execute_one(pending),
-                remaining,
-                self.scope.cancel.cancelled(),
-            )
-            .await,
-        )
+        Some(run_tool_until(self.execute_one(pending), deadline, self.scope.cancel).await)
     }
 
     async fn execute_one(&self, pending: &Pending<'_>) -> Result<FunctionResult> {
@@ -647,10 +670,7 @@ impl<'a> ToolCalls<'a> {
                 if failed {
                     self.memo.record_failure(&tool, &arguments, Some(&output));
                 }
-                input.push(CompletionInput::ToolResult {
-                    id: id.clone(),
-                    output,
-                });
+                input.push(tool_result(&id, &output));
                 return Ok(RoundCallObservation {
                     id,
                     tool,
@@ -695,10 +715,7 @@ impl<'a> ToolCalls<'a> {
                 );
                 self.memo
                     .record_failure(tool, &arguments, Some(&error_text));
-                input.push(CompletionInput::ToolResult {
-                    id: id.clone(),
-                    output: format!("Tool failed: {error}"),
-                });
+                input.push(tool_result(&id, &format!("Tool failed: {error}")));
                 if let Some(url) = page_read_target(tool, &arguments) {
                     self.fetch_memory.record_failure(url, &error_text);
                 }
@@ -816,10 +833,7 @@ impl<'a> ToolCalls<'a> {
                 .record_failure(tool, &arguments, result.error_message.as_deref());
         }
         self.labels.keep(&id, rendered.passages, rendered.legend);
-        input.push(CompletionInput::ToolResult {
-            id: id.clone(),
-            output: rendered.text,
-        });
+        input.push(tool_result(&id, &rendered.text));
         if let Err(error) = record_tool_document_references(
             self.scope.conv_service,
             self.scope.conv_id,
@@ -910,6 +924,15 @@ fn document_part_sized_to(arguments: &serde_json::Value, allowance: usize) -> se
         );
     }
     arguments
+}
+
+/// A tool's result for the transcript, its text unable to pose as the note the
+/// loop appends to one.
+fn tool_result(id: &str, output: &str) -> CompletionInput {
+    CompletionInput::ToolResult {
+        id: id.to_owned(),
+        output: neutralize_tool_result_note(output),
+    }
 }
 
 #[cfg(test)]

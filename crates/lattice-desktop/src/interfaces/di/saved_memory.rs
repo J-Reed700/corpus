@@ -17,6 +17,9 @@ impl Container {
                 return;
             }
         };
+        if item.forgotten || item.state != "active" {
+            return;
+        }
         let Some(evidence) = item.evidence.into_iter().next() else {
             return;
         };

@@ -10,7 +10,7 @@ use super::written_calls::{run_written_calls, WrittenCalls};
 use super::{answer_was_cut_short, StreamEmitter, CUT_SHORT_NOTE, DECLINED_NOTE};
 use crate::conversation::chat::cancellation::cancelled_error;
 use crate::conversation::chat::turn_record::{StepGuard, TurnRecorder, TurnStepKind};
-use lattice_core::application::ports::llm_port::CompletionResponse;
+use lattice_core::application::ports::llm_port::{CompletionResponse, Finish};
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::model_contract::conversation::Conversation;
 use lattice_core::shared::error::Result;
@@ -83,10 +83,11 @@ pub(super) async fn generate<'r>(
             }
             Ok(())
         };
-        // A provider-level retry is its own step, so the answer bubble keeps its text;
-        // a half marker the failed attempt left is text, and the retry starts a new round.
+        // A provider-level retry discards the previous attempt's partial draft
+        // (`LLMPort::complete_with_retry_progress` reset contract): clear the
+        // emitter buffer and notify the stream consumer to reset its bubble.
         let on_retry = |attempt: usize| {
-            emitter.flush()?;
+            emitter.reset_retry()?;
             *filter.lock().unwrap_or_else(PoisonError::into_inner) =
                 LeakedCallFilter::new(written_calls);
             if let Ok(mut progress) = reasoning_progress.lock() {
@@ -168,7 +169,9 @@ pub(super) async fn generate<'r>(
         emitter.content(CUT_SHORT_NOTE)?;
         response.text.push_str(CUT_SHORT_NOTE);
     }
-    if response.finish_reason == "refusal" && !response.text.trim().is_empty() {
+    if matches!(response.finish(), Finish::Declined | Finish::Filtered)
+        && !response.text.trim().is_empty()
+    {
         emitter.content(DECLINED_NOTE)?;
         response.text.push_str(DECLINED_NOTE);
     }
@@ -189,6 +192,13 @@ pub(super) fn thinking_label(iteration: usize) -> &'static str {
 /// Batch token-sized reasoning deltas before emitting a replacement step so
 /// React does not rerender once per token, then let the completed provider
 /// value replace this capture before the step is persisted.
+///
+/// Wire-compatible `O(R)` coalescing: because `TurnStepDto` replaces the step
+/// payload in place over IPC, emitting every constant-size delta copies `O(R^2)`
+/// bytes across a long reasoning trace. Scaling both the char stride and timer
+/// interval proportionally to the already-emitted length keeps total IPC bytes
+/// `O(R)` while preserving immediate feedback on short traces and exact final
+/// reasoning when generation completes.
 struct ReasoningProgress {
     text: String,
     chars: usize,
@@ -199,6 +209,9 @@ struct ReasoningProgress {
 impl ReasoningProgress {
     const MIN_EMIT_CHARS: usize = 160;
     const MAX_EMIT_DELAY: Duration = Duration::from_millis(120);
+    /// Emit again once accumulated reasoning grows by at least 1/8th (12.5%) of
+    /// what was already sent, bounding cumulative IPC volume to `<= ~9 * R`.
+    const GROWTH_DIVISOR: usize = 8;
 
     fn new() -> Self {
         Self {
@@ -214,10 +227,16 @@ impl ReasoningProgress {
             self.chars = self.chars.saturating_add(delta.chars().count());
             self.text.push_str(delta);
         }
+        if self.chars == self.last_sent_chars || self.text.trim().is_empty() {
+            return None;
+        }
+        let min_chars = Self::MIN_EMIT_CHARS.max(self.last_sent_chars / Self::GROWTH_DIVISOR);
+        let scaled_delay_ms = (self.last_sent_chars / Self::GROWTH_DIVISOR) as u64;
+        let max_delay = Self::MAX_EMIT_DELAY.max(Duration::from_millis(scaled_delay_ms));
         let should_emit = self.last_sent_chars == 0
-            || self.chars.saturating_sub(self.last_sent_chars) >= Self::MIN_EMIT_CHARS
-            || self.last_sent_at.elapsed() >= Self::MAX_EMIT_DELAY;
-        if !should_emit || self.text.trim().is_empty() {
+            || self.chars.saturating_sub(self.last_sent_chars) >= min_chars
+            || self.last_sent_at.elapsed() >= max_delay;
+        if !should_emit {
             return None;
         }
         self.last_sent_chars = self.chars;

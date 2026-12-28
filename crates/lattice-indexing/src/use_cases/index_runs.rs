@@ -1,6 +1,7 @@
 //! One run over a list of files at a time: its progress, Pause and Stop, and
 //! whose turn it is.
 
+use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -9,13 +10,13 @@ use tokio::sync::{Mutex, MutexGuard};
 
 use crate::dto::{ChunkingStrategyDto, IndexFileRequestDto, IndexFileResponseDto};
 use crate::engine::IndexingState;
-use crate::ports::FileIndexPipeline;
+use crate::ports::FolderIndexPipeline;
 use lattice_core::shared::error::{AppError, Result};
 
 /// The runs that import many files. They share one progress state and one pair
 /// of Pause and Stop buttons, so they take turns.
 pub struct IndexRuns {
-    pipeline: Arc<dyn FileIndexPipeline>,
+    pipeline: Arc<dyn FolderIndexPipeline>,
     state: Arc<IndexingState>,
     turn: Mutex<()>,
     /// Imports the user asked for that are waiting for their turn.
@@ -23,7 +24,7 @@ pub struct IndexRuns {
 }
 
 impl IndexRuns {
-    pub fn new(pipeline: Arc<dyn FileIndexPipeline>, state: Arc<IndexingState>) -> Self {
+    pub fn new(pipeline: Arc<dyn FolderIndexPipeline>, state: Arc<IndexingState>) -> Self {
         Self {
             pipeline,
             state,
@@ -124,22 +125,39 @@ impl IndexRun<'_> {
         path: &Path,
         chunking_strategy: &ChunkingStrategyDto,
     ) -> Result<IndexFileResponseDto> {
+        self.track(path, |path| {
+            self.runs.pipeline.submit(request(path, chunking_strategy))
+        })
+        .await
+    }
+
+    /// [`Self::index`] for a file that has changed since it became
+    /// `document_id`; `None` when that document is gone, and nothing was
+    /// imported.
+    pub async fn index_new_version(
+        &self,
+        path: &Path,
+        chunking_strategy: &ChunkingStrategyDto,
+        document_id: &str,
+    ) -> Result<Option<IndexFileResponseDto>> {
+        self.track(path, |path| {
+            self.runs
+                .pipeline
+                .submit_new_version(document_id, request(path, chunking_strategy))
+        })
+        .await
+    }
+
+    async fn track<T, F>(&self, path: &Path, attempt: impl FnOnce(String) -> F) -> Result<T>
+    where
+        F: Future<Output = Result<T>>,
+    {
         let state = &self.runs.state;
         let path_text = path.to_string_lossy().to_string();
         state.set_current_file(path_text.clone());
         // Whatever this attempt comes to replaces what the last one did.
         state.clear_failure(&path_text);
-        let result = self
-            .runs
-            .pipeline
-            .submit(IndexFileRequestDto {
-                path: path_text,
-                chunking_strategy: chunking_strategy.clone(),
-                tags: None,
-                metadata: None,
-                space_id: None,
-            })
-            .await;
+        let result = attempt(path_text).await;
         match &result {
             Ok(_) => state.file_processed(),
             Err(error) => {
@@ -169,6 +187,16 @@ impl IndexRun<'_> {
         self.outcome = RunOutcome::Failed;
         self.runs.state.resume();
         self.runs.state.error(error.to_string());
+    }
+}
+
+fn request(path: String, chunking_strategy: &ChunkingStrategyDto) -> IndexFileRequestDto {
+    IndexFileRequestDto {
+        path,
+        chunking_strategy: chunking_strategy.clone(),
+        tags: None,
+        metadata: None,
+        space_id: None,
     }
 }
 

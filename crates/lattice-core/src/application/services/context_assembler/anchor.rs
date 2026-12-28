@@ -8,8 +8,9 @@ use crate::application::ports::llm_port::CompletionInput;
 use crate::domain::conversation::memory::SummaryRefold;
 
 /// The working summary as the assembler may carry it: where it ends (when that
-/// can be placed), the rendered message, and its cost.
-pub(super) type SummaryCandidate = (Option<i64>, CompletionInput, usize);
+/// can be placed), the rendered pre-`[current message]` data section, and its
+/// token cost.
+pub(super) type SummaryCandidate = (Option<i64>, String, usize);
 
 /// The recent turns chosen for a request, oldest first.
 pub(super) struct RecentWindow {
@@ -59,10 +60,10 @@ impl ContextAssembler {
             .rev()
             .take_while(|(sequence, _, _)| *sequence > anchored_after)
         {
-            if tokens + cost > recent_pool && !messages.is_empty() {
+            if tokens + cost > remaining {
                 break;
             }
-            if tokens + cost > remaining && !messages.is_empty() {
+            if tokens + cost > recent_pool && !messages.is_empty() {
                 break;
             }
             tokens += cost;

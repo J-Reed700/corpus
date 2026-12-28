@@ -129,6 +129,8 @@ impl WebService {
         start: Instant,
         read: PageRead,
     ) -> std::result::Result<ReadPage, ArchiveMiss> {
+        // The user's switch for the archive arrives with their finders.
+        self.sourcing.registered().await;
         if self.wayback.is_off() {
             return Err(ArchiveMiss::not_asked("The archive fallback is off"));
         }
@@ -149,6 +151,7 @@ impl WebService {
         read: PageRead,
     ) -> Result<ReadPage> {
         check_url_host(parsed)?;
+        self.sourcing.registered().await;
         if self.wayback.is_off() {
             return Err(AppError::InvalidInput(
                 "A dated read comes from the Internet Archive, and the archive fallback is off"

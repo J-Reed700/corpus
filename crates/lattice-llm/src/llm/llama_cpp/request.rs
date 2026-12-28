@@ -91,6 +91,9 @@ impl LlamaCppLlm {
             ),
             ("repeat_penalty".into(), json!(profile.repeat_penalty)),
         ]);
+        if let Some(seed) = request.seed {
+            body.insert("seed".into(), json!(seed));
+        }
         // Do not send DRY sampling on initial attempts: llama.cpp scans prompt
         // tokens too, so low-threshold DRY garbles verbatim quotes, URLs, code,
         // and identifiers. DRY is activated only when retrying a confirmed

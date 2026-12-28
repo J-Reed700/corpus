@@ -111,25 +111,19 @@ pub async fn get_file_path_by_id(
     }
 }
 
-/// Retrieves all folders currently being watched for indexing
-///
-/// Returns a list of all folders in the watch list with their configuration and statistics.
-/// For each folder, includes the document count, last scan time, and whether the folder
-/// is enabled for monitoring.
-///
-/// # Errors
-///
-/// * `AppError::Other` - Failed to fetch indexed folders from database
-/// * `AppError::Other` - Failed to count documents for a folder
-///
-/// # Security
-///
-/// - **SQL Injection Prevention (CWE-89)**: Uses parameterized queries for document count
-/// - **No Authorization Required**: Listing watch folders is a read-only operation
+/// The watched folders, each with how many documents its files became.
 pub async fn get_indexed_folders(
     container: State<'_, Container>,
 ) -> Result<Vec<IndexedFolder>, AppError> {
     container.file_library().indexed_folders().await
+}
+
+/// The ids of the documents that files in the watched folder `path` became.
+pub async fn get_folder_documents(
+    container: State<'_, Container>,
+    path: String,
+) -> Result<Vec<String>, AppError> {
+    container.file_library().folder_documents(&path).await
 }
 
 /// Retrieves recent indexing activities with configurable limit

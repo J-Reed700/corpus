@@ -5,13 +5,20 @@
 //! memory and unloads idle models to make room; nothing in use is unloaded,
 //! and nothing is refused on that estimate.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 
 use lattice_core::application::contracts::settings::LLMSettingsDto;
 use lattice_core::application::ports::llm_port::{InvalidationCause, ModelRole, RequestLoad};
 use lattice_core::application::ports::{LLMPort, LoadedChatModelPort};
 use lattice_core::domain::models::model_ref::ModelRef;
 use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::runtime::background::BackgroundTasks;
+
+/// Default idle window after which an unused LLM server (Chat, Learning,
+/// Utility, Router) is unloaded to reclaim RAM/VRAM. Reloads transparently on
+/// the next request.
+pub const DEFAULT_LLM_IDLE_TTL: Duration = Duration::from_secs(10 * 60);
 
 use crate::llm::engine::factory::{CreatedLlm, LocalServerOptions, ServerFacts};
 use crate::llm::engine::sidecar_manager::{
@@ -687,6 +694,104 @@ impl LlmInstances {
             evicted.push((name, bytes));
         }
         evicted
+    }
+
+    /// Unload every idle LLM instance that has been unused for at least
+    /// `idle_ttl`, returning the number of instances evicted. Active (pinned)
+    /// instances are never evicted.
+    pub async fn reap_idle(&self, idle_ttl: Duration) -> usize {
+        let now = chrono::Utc::now();
+        let evicted = self
+            .pool
+            .evict_idle_older_than(ModelKey::server, idle_ttl, now);
+        if evicted.is_empty() {
+            return 0;
+        }
+        let count = evicted.len();
+        let mut exits = Vec::new();
+        {
+            let mut last_default = self
+                .last_default
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            for (key, stats, loaded) in evicted {
+                if last_default.as_ref() == Some(&key) {
+                    *last_default = None;
+                }
+                tracing::info!(
+                    model = %key.model,
+                    instance_id = stats.instance_id,
+                    gpu_bytes = ?loaded.gpu_bytes,
+                    idle_for_ms = (now - stats.last_used_at).num_milliseconds().max(0),
+                    reason = "idle_ttl",
+                    "model.evicted"
+                );
+                exits.extend(
+                    loaded
+                        .server
+                        .as_ref()
+                        .and_then(|server| server.exit.clone()),
+                );
+                // `loaded` drops here outside the pool lock, stopping its sidecar.
+            }
+        }
+        self.moved();
+        futures::future::join_all(exits.into_iter().map(ServerExit::after_release)).await;
+        count
+    }
+
+    /// Spawn an event-driven background reaper that unloads idle LLM instances
+    /// after `idle_ttl`. Parks with zero wakeups whenever no models are loaded.
+    pub fn spawn_idle_reaper(self: &Arc<Self>, idle_ttl: Duration, background: &BackgroundTasks) {
+        let weak: Weak<Self> = Arc::downgrade(self);
+        let mut changes = self.changes();
+        let cancel = background.token();
+        let _ = background.spawn(async move {
+            loop {
+                let Some(instances) = weak.upgrade() else {
+                    break;
+                };
+                let next_wait = instances.pool.next_idle_deadline(
+                    ModelKey::server,
+                    idle_ttl,
+                    chrono::Utc::now(),
+                );
+                drop(instances);
+
+                match next_wait {
+                    None => {
+                        // Zero loaded models: sleep until a load event or shutdown.
+                        tokio::select! {
+                            biased;
+                            _ = cancel.cancelled() => break,
+                            changed = changes.changed() => {
+                                if changed.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    Some(delay) => {
+                        let sleep_for = delay.max(Duration::from_secs(1));
+                        tokio::select! {
+                            biased;
+                            _ = cancel.cancelled() => break,
+                            changed = changes.changed() => {
+                                if changed.is_err() {
+                                    break;
+                                }
+                            }
+                            _ = tokio::time::sleep(sleep_for) => {
+                                let Some(instances) = weak.upgrade() else {
+                                    break;
+                                };
+                                let _ = instances.reap_idle(idle_ttl).await;
+                            }
+                        }
+                    }
+                }
+            }
+        });
     }
 }
 

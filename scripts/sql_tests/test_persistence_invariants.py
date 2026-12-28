@@ -140,7 +140,7 @@ class PersistenceInvariantTests(unittest.TestCase):
         expected_gone = (
             "idx_conversation_summaries_conversation_id", "idx_document_space_memberships_document_space",
             "idx_document_tags_composite", "idx_favorites_document_id", "idx_mentions_name",
-            "idx_models_model_id", "idx_recent_documents_document_id", "idx_tags_name", "idx_watch_folders_path",
+            "idx_models_model_id", "idx_recent_documents_document_id", "idx_tags_name",
         )
         for index in expected_gone:
             self.assertIsNone(self.db.execute(

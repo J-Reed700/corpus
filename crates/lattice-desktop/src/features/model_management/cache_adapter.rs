@@ -36,7 +36,23 @@ use lattice_core::shared::persistence::Database;
 /// Cache-key schema version.
 ///
 /// Bump this when cached payload semantics change to avoid stale result reuse.
-const CACHE_KEY_VERSION: &str = "v6";
+pub(crate) const CACHE_KEY_VERSION: &str = "v6";
+
+/// Prune one bounded batch of expired `model_catalog_cache` entries or rows
+/// written under a superseded cache-key version prefix (e.g. `v1:`..`v5:`).
+pub async fn prune_expired_or_superseded_batch(
+    database: &Database,
+    now_unix_secs: i64,
+    batch_size: i64,
+) -> Result<u64, AppError> {
+    super::repository::delete_expired_or_superseded_batch(
+        database,
+        now_unix_secs,
+        CACHE_KEY_VERSION,
+        batch_size,
+    )
+    .await
+}
 
 /// Model catalog cache adapter.
 ///
@@ -443,5 +459,54 @@ mod tests {
         // Cache stats should be 0 (no caching for get_model_by_id)
         let stats = cache.get_stats().await.unwrap();
         assert_eq!(stats.total_entries, 0);
+    }
+
+    #[tokio::test]
+    async fn prune_expired_or_superseded_batch_drops_expired_and_old_version_prefixes() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let db = Database::new(pool);
+        super::super::repository::initialize_cache_schema(&db)
+            .await
+            .unwrap();
+
+        let now = 2_000_000_000_i64;
+        super::super::repository::store_results_json(
+            &db,
+            "v5:llama:10",
+            "[]",
+            now - 10,
+            now + 3600,
+        )
+        .await
+        .unwrap();
+        super::super::repository::store_results_json(
+            &db,
+            &format!("{CACHE_KEY_VERSION}:expired:10"),
+            "[]",
+            now - 7200,
+            now - 10,
+        )
+        .await
+        .unwrap();
+        super::super::repository::store_results_json(
+            &db,
+            &format!("{CACHE_KEY_VERSION}:fresh:10"),
+            "[]",
+            now - 10,
+            now + 3600,
+        )
+        .await
+        .unwrap();
+
+        let pruned = prune_expired_or_superseded_batch(&db, now, 50)
+            .await
+            .unwrap();
+        assert_eq!(pruned, 2);
+
+        let stats = super::super::repository::cache_stats(&db, now)
+            .await
+            .unwrap();
+        assert_eq!(stats.total_entries, 1);
+        assert_eq!(stats.valid_entries, 1);
     }
 }

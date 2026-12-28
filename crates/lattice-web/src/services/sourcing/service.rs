@@ -2,7 +2,7 @@
 //! router, run, fuse, and report every finder's outcome (design §3.3, §3.6).
 
 use std::collections::{BTreeSet, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use lattice_core::application::contracts::settings::SourcingSettingsDto;
@@ -17,6 +17,7 @@ use lattice_core::domain::sourcing::{
     Reach, SiteHome, SourceNeed, SourcingPolicy, SubjectHint,
 };
 use lattice_core::shared::error::{AppError, Result};
+use tokio_util::sync::{CancellationToken, DropGuard};
 use url::Url;
 
 use super::cache::ProviderPageCache;
@@ -52,6 +53,9 @@ pub(crate) struct SourcingService {
     /// Where scoped sites live now; without it (tests that script the
     /// finders alone) a scope is searched as asked.
     homes: Option<Arc<SiteHomes>>,
+    /// Cancelled once the user's finders are first registered. Unset where
+    /// nothing registers them after launch.
+    first_load: OnceLock<CancellationToken>,
 }
 
 /// The registered finders and what gates them: the user's sourcing settings
@@ -114,6 +118,7 @@ impl SourcingService {
             owner: None,
             http: None,
             homes: None,
+            first_load: OnceLock::new(),
         }
     }
 
@@ -128,6 +133,19 @@ impl SourcingService {
         keys: BTreeSet<KeyService>,
     ) {
         *self.lineup.write() = Arc::new(Lineup::new(registry, settings, keys));
+    }
+
+    /// Makes searches wait from this call until the returned guard drops.
+    pub(crate) fn defer_searches(&self) -> DropGuard {
+        let first_load = self.first_load.get_or_init(CancellationToken::new);
+        first_load.clone().drop_guard()
+    }
+
+    /// Returns once no first registration of the user's finders is pending.
+    pub(crate) async fn registered(&self) {
+        if let Some(first_load) = self.first_load.get() {
+            first_load.cancelled().await;
+        }
     }
 
     /// The finders in force now.
@@ -177,6 +195,7 @@ impl SourcingService {
             (None, _) => None,
         };
         need.scope = site.as_ref().map(|site| site.home().clone());
+        self.registered().await;
         let lineup = self.lineup();
         let entries: Vec<FinderEntry> = lineup
             .registry

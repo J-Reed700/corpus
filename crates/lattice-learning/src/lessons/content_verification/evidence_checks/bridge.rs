@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[async_trait::async_trait]
-    impl LLMPort for Said {
+    impl lattice_core::application::ports::CompletionPort for Said {
         async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
             let (_, user) = crate::lessons::structured_call::task_messages(request);
             self.heard.lock().unwrap().push(user.to_owned());
@@ -241,15 +241,21 @@ mod tests {
                 self.replies.lock().unwrap().pop_front().unwrap_or_default(),
             ))
         }
-        fn model_name(&self) -> &str {
-            "said-fixture"
-        }
-        fn max_context_tokens(&self) -> usize {
-            8_192
-        }
+
         async fn is_ready(&self) -> Result<bool> {
             Ok(true)
         }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for Said {
+        fn model_name(&self) -> &str {
+            "said-fixture"
+        }
+
+        fn max_context_tokens(&self) -> usize {
+            8_192
+        }
+
         fn enforces(
             &self,
             _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -257,6 +263,12 @@ mod tests {
             false
         }
     }
+
+    impl lattice_core::application::ports::TokenCounting for Said {}
+
+    impl lattice_core::application::ports::BackendTelemetry for Said {}
+
+    impl lattice_core::application::ports::PromptCacheControl for Said {}
 
     fn passage(source: &str, text: &str, start_byte: usize) -> EvidencePassage {
         EvidencePassage {
@@ -373,7 +385,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_part_of_the_lesson_s_own_is_named_in_the_reason() {
+    async fn a_part_of_the_lesson_s_own_is_named_in_the_reason_and_guarded_when_specific() {
         let statement = "A rule set of 48 checks has 12 that fail, which is 25%.";
         let reply = reply(json!([
             stated("A rule set of 48 checks"),
@@ -381,12 +393,24 @@ mod tests {
         ]));
         let pending = pending(statement);
         let (outcome, _) = asked(&pending, &Labels::new(), vec![reply.clone(), reply]).await;
-        let (judgment, _) = weigh(outcome, &pending, states_a_specific);
-        let judged = judged(judgment);
-        assert_eq!(judged.verdict, ClaimVerdict::Supported);
-        assert!(judged.reason.unwrap().contains(
+        // Under a caller guard that allows the lesson's own figures, the own
+        // part stands and is named in the reason.
+        let (permitted, _) = weigh(outcome.clone(), &pending, |_| false);
+        let permitted = judged(permitted);
+        assert_eq!(permitted.verdict, ClaimVerdict::Supported);
+        assert!(permitted.reason.unwrap().contains(
             "The lesson's own figures, not in the passages: has 12 that fail, which is 25%."
         ));
+
+        // Under `states_a_specific` (stated sections with no givens), an
+        // unverified figure mislabelled as `own` is guarded as `SpecificMissing`.
+        let (guarded, parts) = weigh(outcome, &pending, states_a_specific);
+        let guarded = judged(guarded);
+        assert_eq!(guarded.verdict, ClaimVerdict::Unsupported);
+        assert_eq!(
+            kinds(&parts),
+            vec![PartKind::Stated, PartKind::SpecificMissing]
+        );
     }
 
     /// The five planted rows of design 4.5, as the model answered them, through

@@ -4,10 +4,10 @@
 //! its own while `auto_index_new_files` is on: a pass over the whole folder
 //! first, which picks up what was added while nothing was watching, then each
 //! change as the file system reports it. What a file became is kept in
-//! `watched_files`, so a pass imports only what is new.
+//! `watched_files`, so a pass reads only what is new or has changed.
 //!
-//! A file is imported once. One deleted from disk stays in the library, and
-//! one the user removed from the library stays out of it.
+//! An edited file updates the document it became. One deleted from disk stays
+//! in the library, and one the user removed from the library stays out of it.
 
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -75,7 +75,7 @@ impl WatchPlan {
 fn deduplicate_folders(folders: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut resolved: Vec<PathBuf> = folders
         .into_iter()
-        .map(|folder| follow::resolved_or_ancestor(&folder))
+        .map(|folder| lattice_core::shared::fs::resolved_or_ancestor(&folder))
         .collect();
     resolved.sort_by_key(|path| path.components().count());
     let mut unique: Vec<PathBuf> = Vec::with_capacity(resolved.len());

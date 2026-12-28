@@ -476,3 +476,25 @@ async fn an_archived_copy_is_kept_under_its_archive_key() {
     );
     assert_eq!(cache.get("https://example.test/a").await, None);
 }
+
+#[tokio::test]
+async fn writes_within_budget_track_usage_in_memory_without_rescanning_directory() {
+    let dir = TempDir::new().unwrap();
+    let clock = TestClock::new();
+    let cache = cache(&dir, &clock);
+
+    for index in 0..40 {
+        let url = format!("https://example.test/tracked/{index}");
+        cache.remember_page(&url, &page(&url, &clock)).await;
+    }
+
+    // Only the initial write scans the directory to hydrate existing usage;
+    // the remaining 39 writes stay under budget with zero directory rescans.
+    assert_eq!(
+        cache.sweep_count.load(std::sync::atomic::Ordering::Relaxed),
+        1
+    );
+    let usage = cache.usage.lock().expect("usage initialized");
+    assert_eq!(usage.entries, 40);
+    assert!(usage.bytes > 0);
+}

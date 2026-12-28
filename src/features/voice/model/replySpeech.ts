@@ -1,4 +1,4 @@
-import { speechSentences } from '@/features/speech/model/speechText';
+import { speechSentences } from '@/features/speech';
 
 /** Sentences after the first gather up to this many characters, as read-aloud's do. */
 const GATHER_CHARS = 220;

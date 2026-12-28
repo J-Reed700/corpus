@@ -28,7 +28,14 @@ pub const LOCK_PATH: &str = "scripts/llama-server.lock";
 
 const FETCH_FIX: &str = "fix: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh";
 /// Keys every lock carries exactly once, besides the `sha256` lines.
-const LOCK_KEYS: [&str; 5] = ["llama_cpp_tag", "release", "repo", "macos_min", "glibc_max"];
+const LOCK_KEYS: [&str; 6] = [
+    "llama_cpp_tag",
+    "llama_cpp_commit",
+    "release",
+    "repo",
+    "macos_min",
+    "glibc_max",
+];
 /// Lock keys whose value is a dotted version. `verify_llama_binaries.py`
 /// applies the same rule, so a lock is valid for both parsers or for neither.
 const LOCK_VERSION_KEYS: [&str; 2] = ["macos_min", "glibc_max"];
@@ -86,6 +93,12 @@ pub fn parse_lock(text: &str) -> Result<SidecarLock, String> {
     if let Some(missing) = LOCK_KEYS.iter().find(|key| !values.contains_key(*key)) {
         return Err(format!("missing required key `{missing}`"));
     }
+    let commit = values.get("llama_cpp_commit").copied().unwrap_or_default();
+    if !is_git_commit_hex(commit) {
+        return Err(format!(
+            "llama_cpp_commit must be a lowercase 40-digit hex SHA, got `{commit}`"
+        ));
+    }
     for key in LOCK_VERSION_KEYS {
         let value = values.get(key).copied().unwrap_or_default();
         if parse_version(value).is_none() {
@@ -105,6 +118,10 @@ pub fn parse_lock(text: &str) -> Result<SidecarLock, String> {
 
 fn is_sha256_hex(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn is_git_commit_hex(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// A dotted version of one to three numbers, padded so that `13.3` and
@@ -480,9 +497,11 @@ mod tests {
     const PRIMARY_BIN: &str = "binaries/lattice-llama-server";
     const CPU_BIN: &str = "binaries/lattice-llama-server-cpu";
 
+    const SAMPLE_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
     fn lock_text(extra: &str) -> String {
         format!(
-            "# comment\n\nllama_cpp_tag b1\nrelease llama/b1-r1\nrepo o/r\n\
+            "# comment\n\nllama_cpp_tag b1\nllama_cpp_commit {SAMPLE_COMMIT}\nrelease llama/b1-r1\nrepo o/r\n\
              macos_min 13.3\nglibc_max 2.35\n{extra}"
         )
     }
@@ -563,7 +582,15 @@ mod tests {
             assert!(err.contains(expected), "{extra:?}: {err}");
         }
         let err = parse_lock("llama_cpp_tag b1\n").unwrap_err();
-        assert!(err.contains("missing required key `release`"), "{err}");
+        assert!(
+            err.contains("missing required key `llama_cpp_commit`"),
+            "{err}"
+        );
+        let err = parse_lock(&lock_text("").replace(SAMPLE_COMMIT, "not-a-sha")).unwrap_err();
+        assert!(err.contains("lowercase 40-digit hex SHA"), "{err}");
+        let err = parse_lock(&lock_text("").replace(SAMPLE_COMMIT, &SAMPLE_COMMIT.to_uppercase()))
+            .unwrap_err();
+        assert!(err.contains("lowercase 40-digit hex SHA"), "{err}");
     }
 
     /// The Python verifier and this parser must accept exactly the same locks.

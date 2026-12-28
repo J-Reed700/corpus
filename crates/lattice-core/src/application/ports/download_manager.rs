@@ -131,6 +131,13 @@ pub trait DownloadManager: Send + Sync {
     /// Process pending queue items if concurrency slots are available.
     async fn process_pending_queue(&self) -> Result<(), DownloadError>;
 
+    /// Notification fired whenever a download is enqueued or an active
+    /// concurrency slot is released, allowing callers to promote the queue
+    /// event-driven with zero idle polling.
+    fn queue_notify(&self) -> Option<Arc<tokio::sync::Notify>> {
+        None
+    }
+
     fn subscribe_to_events(&self) -> Arc<RwLock<Option<mpsc::Receiver<DownloadEvent>>>>;
 }
 

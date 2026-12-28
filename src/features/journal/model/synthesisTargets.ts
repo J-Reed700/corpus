@@ -18,6 +18,35 @@ const UNTITLED_BY_KIND: Record<SynthesisCitationDto['kind'], string> = {
   note: 'Untitled page',
 };
 
+export interface WeekCandidateCounts {
+  conversations: number;
+  references: number;
+  notes: number;
+  total: number;
+}
+
+/**
+ * "6 conversations · 4 saved passages · 2 journal pages" — real counts only,
+ * zero parts omitted, singulars correct.
+ */
+export function describeWeekCandidates(counts: WeekCandidateCounts): string {
+  const parts: string[] = [];
+  if (counts.conversations > 0) {
+    parts.push(
+      `${counts.conversations} conversation${counts.conversations === 1 ? '' : 's'}`,
+    );
+  }
+  if (counts.references > 0) {
+    parts.push(
+      `${counts.references} saved passage${counts.references === 1 ? '' : 's'}`,
+    );
+  }
+  if (counts.notes > 0) {
+    parts.push(`${counts.notes} journal page${counts.notes === 1 ? '' : 's'}`);
+  }
+  return parts.join(' · ');
+}
+
 /**
  * Monday-anchored page title, e.g. "Week of Sep 1". Stable for a whole week,
  * so a second run in the same week appends to the same page.

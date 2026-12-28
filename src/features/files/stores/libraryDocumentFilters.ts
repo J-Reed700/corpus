@@ -77,19 +77,10 @@ export interface LibraryFilterState {
    * that never scope to a theme (and the store's own tests) omit it.
    */
   themes?: Array<{ id: string; memberDocumentIds: string[] }>;
+  /** The documents of the scoped folder, for `scope.kind === 'folder'`. Optional as `themes` is. */
+  folderDocumentIds?: string[];
   scope: LibraryScope;
 }
-
-const normalizeFolderPath = (value: string): string => {
-  const normalized = value.replace(/\\/g, '/').replace(/\/+$/, '');
-  return normalized.toLowerCase();
-};
-
-const isInsideFolder = (filePath: string, folderPath: string): boolean => {
-  const file = filePath.replace(/\\/g, '/').toLowerCase();
-  const folder = normalizeFolderPath(folderPath);
-  return folder.length > 0 && file.startsWith(`${folder}/`);
-};
 
 export const filterLibraryDocuments = (
   documents: DocumentMetadata[],
@@ -121,7 +112,9 @@ export const filterLibraryDocuments = (
     const theme = state.themes?.find((candidate) => candidate.id === scopeId);
     scopedDocIds = new Set<string>(theme?.memberDocumentIds ?? []);
   }
-  const scopedFolder = state.scope.kind === 'folder' ? state.scope.path : null;
+  if (state.scope.kind === 'folder') {
+    scopedDocIds = new Set<string>(state.folderDocumentIds ?? []);
+  }
 
   return documents.filter(doc => {
     const normalizedFileName = normalizeToken(doc.fileName);
@@ -132,9 +125,7 @@ export const filterLibraryDocuments = (
       state.filterBySource === 'all' ||
       (state.filterBySource === 'web' && doc.web) ||
       (state.filterBySource === 'local' && !doc.web);
-    const matchesScope =
-      (!scopedDocIds || scopedDocIds.has(doc.id)) &&
-      (!scopedFolder || isInsideFolder(doc.filePath, scopedFolder));
+    const matchesScope = !scopedDocIds || scopedDocIds.has(doc.id);
     return matchesQuery && matchesTypeFilter(doc, state.filterByType) && matchesSource && matchesScope;
   });
 };

@@ -18,8 +18,11 @@ mod anchor;
 pub mod budget;
 pub mod plan;
 pub mod render;
+mod wording;
 
-use crate::application::ports::llm_port::CompletionInput;
+use crate::application::ports::llm_port::{
+    CompletionInput, TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
+};
 use crate::domain::conversation::memory::{MemoryItem, MemorySnapshot, SourceMessage};
 use crate::shared::error::{AppError, Result};
 
@@ -30,6 +33,7 @@ pub use budget::{
 };
 pub use plan::{ContextAccounting, ContextPlan, RecallDiagnostics, SelectedPassage};
 pub use render::MEMORY_USE_POLICY;
+pub use wording::EvidenceWording;
 
 /// Counts tokens for the active continuation model.
 pub type TokenCounter = std::sync::Arc<dyn Fn(&str) -> usize + Send + Sync>;
@@ -44,6 +48,13 @@ pub struct RankedEvidence {
     pub content: String,
     /// Higher is better. Ties break on insertion order.
     pub rank: f32,
+}
+
+impl RankedEvidence {
+    /// The item as the supporting-material section carries it.
+    pub fn block(&self) -> String {
+        format!("- {}\n{}", self.label, self.content)
+    }
 }
 
 /// Evidence the caller renders into the current message itself.
@@ -72,6 +83,9 @@ pub struct ContextRequest<'a> {
     /// The user's message for this turn, exactly as submitted. With
     /// `inline_evidence`, the message as it reads with none of that evidence.
     pub current_input: &'a str,
+    /// For a message whose words depend on the `document_evidence` carried;
+    /// `current_input` is then the one for all of it.
+    pub input_for_evidence: Option<EvidenceWording<'a>>,
     /// Evidence rendered into the current message, when the caller has any.
     pub inline_evidence: Option<InlineEvidence<'a>>,
     /// Cost of the tool schemas actually being sent.
@@ -136,7 +150,8 @@ impl ContextAssembler {
         BudgetRequest::new(
             self.count_input(&policy),
             tool_schema_tokens,
-            self.count_input(&last.tail_message()),
+            self.count_input(&last.tail_message())
+                .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER),
         )
     }
 
@@ -197,12 +212,19 @@ impl ContextAssembler {
             fixed_messages(request.system_policy, request.current_input, request.today);
 
         let policy_tokens = self.count_input(&policy_message);
-        let current_tokens = self.count_input(&last.tail_message());
-
-        let allocation = BudgetAllocation::plan(
-            &request.capacity,
-            &BudgetRequest::new(policy_tokens, request.tool_schema_tokens, current_tokens),
-        )?;
+        let plan_for = |input_tokens: usize| {
+            BudgetAllocation::plan(
+                &request.capacity,
+                &BudgetRequest::new(policy_tokens, request.tool_schema_tokens, input_tokens),
+            )
+        };
+        // The longest wording is reserved. When that does not fit beside the
+        // rest, eviction can still reach the wording with no evidence.
+        let (longest, bare) = self.input_costs(request);
+        let (allocation, current_tokens) = match plan_for(longest) {
+            Ok(allocation) => (allocation, longest),
+            Err(_) => (plan_for(bare)?, bare),
+        };
         let mut accounting =
             ContextAccounting::from_allocation(&allocation, &request.capacity.model_identity);
         accounting.fixed_policy = policy_tokens;
@@ -225,7 +247,15 @@ impl ContextAssembler {
             .unwrap_or(0);
 
         // --- 4. validate mandatory capacity, borrowing if needed ----------
-        let ceiling = allocation.mandatory_ceiling_with_turn_reserved(newest_turn_tokens);
+        // Only reserve the newest turn when that turn itself can fit in the
+        // window; an oversized single historical turn is omitted after
+        // compaction rather than starving active constraints into a deadlock.
+        let reserved_turn_tokens = if newest_turn_tokens <= allocation.available {
+            newest_turn_tokens
+        } else {
+            0
+        };
+        let ceiling = allocation.mandatory_ceiling_with_turn_reserved(reserved_turn_tokens);
         if memory_tokens > allocation.mandatory_memory {
             if memory_tokens > ceiling {
                 // A real finite-context limit. Not resolved by dropping the
@@ -261,13 +291,13 @@ impl ContextAssembler {
             .snapshot
             .filter(|snapshot| snapshot.is_usable())
             .and_then(|snapshot| {
-                let message = render::render_summary(snapshot.summary.as_deref()?)?;
-                let cost = self.count_input(&message);
-                Some((snapshot.summary_through_sequence, message, cost))
+                let section = render::render_summary(snapshot.summary.as_deref()?)?;
+                let cost = self.section_cost(&section);
+                Some((snapshot.summary_through_sequence, section, cost))
             });
         let recent_pool = allocation
             .recent_history
-            .max(newest_turn_tokens)
+            .max(reserved_turn_tokens)
             .min(remaining);
         let anchor::RecentWindow {
             messages: recent_messages,
@@ -297,7 +327,7 @@ impl ContextAssembler {
             });
 
         // --- 6. working summary --------------------------------------------
-        let summary_message = Self::select_working_summary(
+        let summary_section = Self::select_working_summary(
             request,
             summary,
             oldest_kept_sequence,
@@ -312,31 +342,26 @@ impl ContextAssembler {
 
         // --- 8. document and web evidence ----------------------------------
         let inline = request.inline_evidence.filter(|inline| inline.items > 0);
-        let (evidence_section, optional_memory_ids) = self.select_ranked_evidence(
-            request,
-            prepared,
-            inline,
-            current_tokens,
-            remaining,
-            &mut last,
-            &mut accounting,
-        );
+        let (evidence_section, kept_evidence_blocks) =
+            self.select_ranked_evidence(request, prepared, inline, remaining, &mut accounting);
 
         // --- 9. render, query-dependent material last ----------------------
+        last.summary = summary_section;
         last.recalled = recalled_section;
         last.memory = memory_section;
         last.evidence = evidence_section;
         let mut layout = Layout {
             policy: policy_message,
-            summary: summary_message,
             recent: recent_messages,
             last,
+            evidence_blocks: kept_evidence_blocks,
             inline: inline.map(|inline| InlineCut {
                 evidence: inline,
                 kept: inline.items,
-                bare: request.current_input,
             }),
+            input_for_evidence: request.input_for_evidence,
         };
+        layout.reword_input();
         accounting.total_input = self.measure(&layout, request.tool_schema_tokens);
 
         // Counting the serialized result can exceed the budget even after the
@@ -344,11 +369,13 @@ impl ContextAssembler {
         // estimates. Optional material is evicted in rank order until it fits.
         let evicted_sequences =
             self.evict_until_fits(&mut layout, &mut accounting, request.tool_schema_tokens);
-        // Overflow eviction drops the evidence section whole, and the optional
-        // memory went with it.
-        if layout.last.evidence.is_some() {
-            used_memory_ids.extend(optional_memory_ids);
-        }
+        used_memory_ids.extend(
+            layout
+                .evidence_blocks
+                .iter()
+                .filter_map(|entry| entry.optional_memory_id.clone()),
+        );
+        let kept_document_evidence_indices = layout.document_indices();
         let dropped_unprocessed = dropped_unprocessed
             || evicted_sequences
                 .iter()
@@ -373,6 +400,7 @@ impl ContextAssembler {
             summary_refold,
             max_output_tokens: allocation.output_reserved,
             used_memory_ids,
+            kept_document_evidence_indices,
         })
     }
 
@@ -431,24 +459,24 @@ impl ContextAssembler {
     /// from the first turn.
     fn select_working_summary(
         request: &ContextRequest<'_>,
-        summary: Option<(Option<i64>, CompletionInput, usize)>,
+        summary: Option<(Option<i64>, String, usize)>,
         oldest_kept_sequence: i64,
         summary_budget: usize,
         remaining: &mut usize,
         accounting: &mut ContextAccounting,
-    ) -> Option<CompletionInput> {
+    ) -> Option<String> {
         let window_reaches_start = request.recent_reaches_start
             && request
                 .recent
                 .first()
                 .is_none_or(|first| oldest_kept_sequence == first.sequence);
-        let (_, message, cost) = summary.filter(|_| !window_reaches_start)?;
+        let (_, section, cost) = summary.filter(|_| !window_reaches_start)?;
         // Dropped whole rather than sliced: cutting a summary mid-clause
         // can invert a condition it was describing.
         if cost <= summary_budget.min(*remaining) {
             accounting.summary = cost;
             *remaining -= cost;
-            Some(message)
+            Some(section)
         } else {
             accounting.evicted.push("summary".into());
             None
@@ -532,29 +560,24 @@ impl ContextAssembler {
         (recalled_section, retrieval)
     }
 
-    /// Evidence the caller rendered into the current message is carried
-    /// whole while the request fits, and has the first claim on what the
-    /// history left: it is what this turn answers from, and the saved
-    /// memory below is optional context. Being charged here rather than as
-    /// part of the message is what lets it give way, lowest-ranked first,
-    /// instead of refusing the turn.
+    /// Document, web, saved-memory, and inline evidence all render inside the
+    /// pre-`[current message]` supporting-material section, never inside
+    /// `[current message]`. Untrusted evidence gets whatever room the history
+    /// left and gives way lowest-ranked first instead of refusing the turn.
     fn select_ranked_evidence(
         &self,
         request: &ContextRequest<'_>,
         prepared: Option<&crate::application::ports::conversation_memory::PreparedMemory>,
         inline: Option<InlineEvidence<'_>>,
-        current_tokens: usize,
         remaining: usize,
-        last: &mut render::FinalUserMessage,
         accounting: &mut ContextAccounting,
-    ) -> (Option<String>, Vec<String>) {
-        let mut inline_tokens = 0usize;
-        if let Some(inline) = inline {
-            last.set_input((inline.render)(inline.items));
-            inline_tokens = self
-                .count_input(&last.tail_message())
-                .saturating_sub(current_tokens);
-        }
+    ) -> (Option<String>, Vec<KeptEvidenceBlock>) {
+        let inline_text = inline.map(|inline| (inline.render)(inline.items));
+        let inline_tokens = inline_text
+            .as_deref()
+            .filter(|text| !text.is_empty())
+            .map_or(0, |text| self.section_cost(text));
+
         let optional: Vec<RankedEvidence> = prepared
             .into_iter()
             .flat_map(|p| &p.optional)
@@ -565,15 +588,23 @@ impl ContextAssembler {
                 rank: 1.0 / (index + 1) as f32,
             })
             .collect();
-        let mut optional_memory_ids = Vec::new();
-        let mut evidence: Vec<&RankedEvidence> =
-            request.document_evidence.iter().chain(&optional).collect();
-        evidence.sort_by(|a, b| {
-            b.rank
-                .partial_cmp(&a.rank)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let mut evidence_blocks = Vec::new();
+        let mut evidence: Vec<(Option<usize>, &RankedEvidence)> = request
+            .document_evidence
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| (Some(idx), item))
+            .chain(optional.iter().map(|item| (None, item)))
+            .collect();
+        let finite_rank = |rank: f32| {
+            if rank.is_finite() {
+                rank
+            } else {
+                f32::NEG_INFINITY
+            }
+        };
+        evidence.sort_by(|(_, a), (_, b)| finite_rank(b.rank).total_cmp(&finite_rank(a.rank)));
+
+        let mut kept_blocks = Vec::new();
         let mut evidence_tokens = 0usize;
         // Everything the history left, not only the evidence share: room a
         // memory pool reserved and did not use goes to saved memories and ranked
@@ -581,27 +612,39 @@ impl ContextAssembler {
         // fit was taken above, so a document only gets room no recalled passage
         // could use.
         let evidence_pool = remaining.saturating_sub(inline_tokens);
-        for item in evidence {
-            let block = format!("- {}\n{}", item.label, item.content);
+        // Documents are cut from the lowest rank up: once one does not fit, no
+        // weaker one is read in its place. Saved memories, which rank below
+        // them all, may still use the room left.
+        let mut documents_cut = false;
+        for (doc_index, item) in evidence {
+            let block = item.block();
             let cost = self.count(&block) + MESSAGE_FRAMING_TOKENS;
-            if evidence_tokens + cost > evidence_pool {
+            let is_document = doc_index.is_some();
+            if (is_document && documents_cut) || evidence_tokens + cost > evidence_pool {
+                documents_cut |= is_document;
                 accounting.evicted.push(format!("evidence:{}", item.label));
                 continue;
             }
             evidence_tokens += cost;
-            if item.label == SAVED_MEMORY_LABEL {
+            let optional_memory_id = if doc_index.is_none() && item.label == SAVED_MEMORY_LABEL {
                 accounting.optional_selected_count += 1;
-                optional_memory_ids.extend(prepared_memory_id(&item.content));
-            }
-            evidence_blocks.push(block);
+                prepared_memory_id(&item.content)
+            } else {
+                None
+            };
+            kept_blocks.push(KeptEvidenceBlock {
+                label: item.label.clone(),
+                block,
+                doc_index,
+                optional_memory_id,
+            });
         }
-        let evidence_section = render::render_evidence(&evidence_blocks);
-        if let Some(section) = &evidence_section {
-            accounting.document_evidence = self.section_cost(section);
-        }
-        accounting.document_evidence += inline_tokens;
+        let evidence_section = render_combined_evidence(&kept_blocks, inline_text.as_deref());
+        accounting.document_evidence = evidence_section
+            .as_deref()
+            .map_or(0, |section| self.section_cost(section));
         accounting.inline_evidence_kept = inline.map_or(0, |inline| inline.items);
-        (evidence_section, optional_memory_ids)
+        (evidence_section, kept_blocks)
     }
 
     /// A section of the final message, priced as the message it would be on
@@ -610,17 +653,17 @@ impl ContextAssembler {
         self.count(section) + MESSAGE_FRAMING_TOKENS
     }
 
-    /// The whole request as it would be sent, tool schemas included.
+    /// The whole request as it would be sent, tool schemas and reply framing included.
     fn measure(&self, layout: &Layout, tool_schema_tokens: usize) -> usize {
         let history: usize = layout
-            .summary
+            .recent
             .iter()
-            .chain(layout.recent.iter().map(|(_, message)| message))
-            .map(|message| self.count_input(message))
+            .map(|(_, message)| self.count_input(message))
             .sum();
         self.count_input(&layout.policy)
             .saturating_add(history)
             .saturating_add(self.count_input(&layout.last.render()))
+            .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER)
             .saturating_add(tool_schema_tokens)
     }
 
@@ -662,48 +705,74 @@ impl ContextAssembler {
 
     /// Drop optional material, lowest value first, until the request fits.
     ///
-    /// The order is fixed and deliberate: document evidence, then the
-    /// evidence rendered into the current message, lowest-ranked item first,
-    /// then recalled passages, then the summary, then the oldest recent
-    /// messages. Returned source sequences let the caller flag any unprocessed
-    /// originals removed here. The system policy, active memory, the newest
-    /// turn and the current input are preserved.
+    /// The order is fixed and deliberate: ranked document/saved-memory evidence
+    /// (lowest-ranked item first), then inline evidence (lowest-ranked item
+    /// first), then recalled passages, then the summary, then the oldest recent
+    /// messages (including an oversized lone turn so compaction can recover it
+    /// rather than deadlocking the conversation). Returned source sequences let
+    /// the caller flag any unprocessed originals removed here. The system
+    /// policy, active memory, and the current input are preserved.
     fn evict_until_fits(
         &self,
         layout: &mut Layout,
         accounting: &mut ContextAccounting,
         tool_schema_tokens: usize,
     ) -> Vec<i64> {
-        if !accounting.fits() {
-            if let Some(section) = layout.last.evidence.take() {
-                accounting.document_evidence = accounting
-                    .document_evidence
-                    .saturating_sub(self.section_cost(&section));
-                accounting.evicted.push("overflow:evidence".into());
-                accounting.total_input = self.measure(layout, tool_schema_tokens);
-            }
-        }
-        // One item at a time, so a window that holds most of the turn's
-        // evidence still carries most of it. Only the final message changes,
-        // so only it is counted again.
-        if let Some(cut) = layout.inline.as_mut() {
-            let carried = cut.kept;
+        let mut inline_text = layout
+            .inline
+            .as_ref()
+            .filter(|cut| cut.kept > 0)
+            .map(|cut| (cut.evidence.render)(cut.kept));
+        if !accounting.fits() && !layout.evidence_blocks.is_empty() {
             let mut last_tokens = self.count_input(&layout.last.render());
-            while !accounting.fits() && cut.kept > 0 {
-                cut.kept -= 1;
-                layout.last.set_input(if cut.kept == 0 {
-                    cut.bare.to_owned()
-                } else {
-                    (cut.evidence.render)(cut.kept)
-                });
+            while !accounting.fits() {
+                let Some(dropped) = layout.evidence_blocks.pop() else {
+                    break;
+                };
+                if dropped.optional_memory_id.is_some() {
+                    accounting.optional_selected_count =
+                        accounting.optional_selected_count.saturating_sub(1);
+                }
+                accounting
+                    .evicted
+                    .push(format!("overflow:evidence:{}", dropped.label));
+                layout.reword_input();
+                layout.last.evidence =
+                    render_combined_evidence(&layout.evidence_blocks, inline_text.as_deref());
+                accounting.document_evidence = layout
+                    .last
+                    .evidence
+                    .as_deref()
+                    .map_or(0, |section| self.section_cost(section));
                 let tokens = self.count_input(&layout.last.render());
                 accounting.total_input = accounting
                     .total_input
                     .saturating_sub(last_tokens)
                     .saturating_add(tokens);
-                accounting.document_evidence = accounting
-                    .document_evidence
-                    .saturating_sub(last_tokens.saturating_sub(tokens));
+                last_tokens = tokens;
+            }
+        }
+        // One item at a time, so a window that holds most of the turn's
+        // evidence still carries most of it. Evidence lives strictly in
+        // `last.evidence` before `[current message]`, never in `last.input`.
+        if let Some(cut) = layout.inline.as_mut() {
+            let carried = cut.kept;
+            let mut last_tokens = self.count_input(&layout.last.render());
+            while !accounting.fits() && cut.kept > 0 {
+                cut.kept -= 1;
+                inline_text = (cut.kept > 0).then(|| (cut.evidence.render)(cut.kept));
+                layout.last.evidence =
+                    render_combined_evidence(&layout.evidence_blocks, inline_text.as_deref());
+                accounting.document_evidence = layout
+                    .last
+                    .evidence
+                    .as_deref()
+                    .map_or(0, |section| self.section_cost(section));
+                let tokens = self.count_input(&layout.last.render());
+                accounting.total_input = accounting
+                    .total_input
+                    .saturating_sub(last_tokens)
+                    .saturating_add(tokens);
                 last_tokens = tokens;
             }
             if cut.kept < carried {
@@ -720,23 +789,31 @@ impl ContextAssembler {
             accounting.evicted.push("overflow:recall".into());
             accounting.total_input = self.measure(layout, tool_schema_tokens);
         }
-        if !accounting.fits() && layout.summary.take().is_some() {
+        if !accounting.fits() && layout.last.summary.take().is_some() {
             accounting.summary = 0;
             accounting.evicted.push("overflow:summary".into());
             accounting.total_input = self.measure(layout, tool_schema_tokens);
         }
 
         // Track source identity through final eviction, too. This pass can
-        // remove a message that survived the initial selection; the caller must
-        // compact before sending if that original is above the watermark.
+        // remove a message that survived the initial selection, including an
+        // oversized lone recent turn; the caller must compact before sending if
+        // that original is above the watermark.
         let mut evicted_sequences = Vec::new();
-        while !accounting.fits() && layout.recent.len() > 1 {
-            let (sequence, removed) = layout.recent.remove(0);
-            let cost = self.count_input(&removed);
+        let mut drop_count = 0usize;
+        for (sequence, candidate) in &layout.recent {
+            if accounting.fits() {
+                break;
+            }
+            let cost = self.count_input(candidate);
             accounting.total_input = accounting.total_input.saturating_sub(cost);
             accounting.recent_history = accounting.recent_history.saturating_sub(cost);
             accounting.evicted.push("overflow:recent".into());
-            evicted_sequences.push(sequence);
+            evicted_sequences.push(*sequence);
+            drop_count += 1;
+        }
+        if drop_count > 0 {
+            layout.recent.drain(..drop_count);
         }
         evicted_sequences
     }
@@ -750,26 +827,50 @@ struct MandatoryMemorySelection {
     tokens: usize,
 }
 
+/// One ranked evidence block carried inside `FinalUserMessage::evidence`,
+/// retaining its source provenance so overflow eviction drops lowest-ranked
+/// items one by one and reports exactly what survived.
+struct KeptEvidenceBlock {
+    label: String,
+    block: String,
+    doc_index: Option<usize>,
+    optional_memory_id: Option<String>,
+}
+
+fn render_combined_evidence(
+    blocks: &[KeptEvidenceBlock],
+    inline_text: Option<&str>,
+) -> Option<String> {
+    let mut all = Vec::with_capacity(blocks.len() + usize::from(inline_text.is_some()));
+    for entry in blocks {
+        all.push(entry.block.clone());
+    }
+    if let Some(text) = inline_text.filter(|text| !text.is_empty()) {
+        all.push(text.to_owned());
+    }
+    render::render_evidence(&all)
+}
+
 /// A plan's messages before they are flattened, kept in parts so overflow
 /// eviction removes material by what it is rather than by matching text a
 /// user could also have typed.
 struct Layout<'a> {
     policy: CompletionInput,
-    summary: Option<CompletionInput>,
     /// Verbatim turns, oldest first, beside their source sequence.
     recent: Vec<(i64, CompletionInput)>,
     last: render::FinalUserMessage,
-    /// Evidence rendered into the current message, when there is any.
+    /// Ranked evidence blocks inside `last.evidence`, highest-ranked first.
+    evidence_blocks: Vec<KeptEvidenceBlock>,
+    /// Evidence supplied via `InlineEvidence`, rendered into `last.evidence`.
     inline: Option<InlineCut<'a>>,
+    /// How `last`'s input reads for the documents among `evidence_blocks`.
+    input_for_evidence: Option<EvidenceWording<'a>>,
 }
 
-/// The current message's own evidence, and how much of it the request still
-/// carries.
+/// The caller-rendered evidence and how many items the request still carries.
 struct InlineCut<'a> {
     evidence: InlineEvidence<'a>,
     kept: usize,
-    /// The message with none of it.
-    bare: &'a str,
 }
 
 /// The system policy and the final message as they stand before anything
@@ -796,9 +897,8 @@ fn fixed_messages(
 
 impl Layout<'_> {
     fn into_messages(self) -> Vec<CompletionInput> {
-        let mut messages = Vec::with_capacity(self.recent.len() + 3);
+        let mut messages = Vec::with_capacity(self.recent.len() + 2);
         messages.push(self.policy);
-        messages.extend(self.summary);
         messages.extend(self.recent.into_iter().map(|(_, message)| message));
         messages.push(self.last.render());
         messages
@@ -821,18 +921,14 @@ fn prepared_memory_id(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Per-message provider framing, in tokens.
-///
-/// Every provider spends something on role delimiters and message boundaries.
-/// The exact number is provider-specific and not exposed; four is deliberately
-/// a small over-estimate, and the safety margin covers the rest. Counting zero
-/// here is what makes a prompt that "fits" get rejected by the API.
-pub const MESSAGE_FRAMING_TOKENS: usize = 4;
+/// Per-message provider framing, in tokens, unified with
+/// [`TEMPLATE_TOKENS_PER_MESSAGE`].
+pub const MESSAGE_FRAMING_TOKENS: usize = TEMPLATE_TOKENS_PER_MESSAGE;
 
-/// A token counter that estimates ~1.3 tokens per whitespace-separated word.
-///
-/// For callers with no provider tokenizer. Plans built with it must report
-/// [`TokenAccounting::Estimated`], because they are.
+/// Test-only token counter that estimates ~1.3 tokens per whitespace-separated
+/// word. Restricted to `#[cfg(test)]` because whitespace splitting undercounts
+/// CJK, code, and dense JSON; production callers must use `LLMPort::count_tokens`.
+#[cfg(test)]
 pub fn estimating_counter() -> TokenCounter {
     std::sync::Arc::new(|text: &str| {
         let words = text.split_whitespace().count();

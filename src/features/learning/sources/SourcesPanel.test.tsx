@@ -332,7 +332,7 @@ describe('Learning Studio Sources workspace', () => {
     expect(await screen.findByText(/Reload the latest version/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Reload sources' }));
     await waitFor(() => expect(mocks.workspace).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 
   it('treats a message that merely says the source changed as a plain error with Try again', async () => {

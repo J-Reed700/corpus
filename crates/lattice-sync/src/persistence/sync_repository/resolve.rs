@@ -4,7 +4,7 @@
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use super::PgSyncRepository;
+use super::{DELETE_HEAD_SQL, PgSyncRepository};
 use crate::error::{AppError, AppResult};
 use crate::sync::types::{ConflictResolution, SyncAction};
 
@@ -202,36 +202,12 @@ impl PgSyncRepository {
                 let (applied_version, op_action, op_title, op_content, op_hash) =
                     match incoming_action {
                         SyncAction::Delete => {
-                            let version = sqlx::query_scalar::<_, i64>(
-                                r#"
-                                INSERT INTO document_heads (
-                                  user_id,
-                                  path,
-                                  title,
-                                  content,
-                                  content_hash,
-                                  version,
-                                  last_modified_device_id,
-                                  updated_at,
-                                  deleted_at,
-                                  deleted_by_device_id
-                                )
-                                VALUES ($1, $2, NULL, NULL, NULL, 1, $3, now(), now(), $3)
-                                ON CONFLICT (user_id, path)
-                                DO UPDATE SET
-                                  version = document_heads.version + 1,
-                                  last_modified_device_id = EXCLUDED.last_modified_device_id,
-                                  updated_at = now(),
-                                  deleted_at = now(),
-                                  deleted_by_device_id = EXCLUDED.deleted_by_device_id
-                                RETURNING version
-                                "#,
-                            )
-                            .bind(user_id)
-                            .bind(&conflict.path)
-                            .bind(device.id)
-                            .fetch_one(tx.as_mut())
-                            .await?;
+                            let version = sqlx::query_scalar::<_, i64>(DELETE_HEAD_SQL)
+                                .bind(user_id)
+                                .bind(&conflict.path)
+                                .bind(device.id)
+                                .fetch_one(tx.as_mut())
+                                .await?;
                             (version, SyncAction::Delete, None, None, None)
                         }
                         SyncAction::Create | SyncAction::Update => {

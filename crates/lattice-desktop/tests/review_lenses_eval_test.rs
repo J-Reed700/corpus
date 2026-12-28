@@ -228,7 +228,7 @@ fn files_shown_in_prompt(question: &str) -> BTreeSet<String> {
 }
 
 #[async_trait]
-impl LLMPort for ScriptedReviewModel {
+impl lattice_core::application::ports::CompletionPort for ScriptedReviewModel {
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
         let mut system = String::new();
         let mut question = String::new();
@@ -272,6 +272,12 @@ impl LLMPort for ScriptedReviewModel {
         Ok(CompletionResponse::from_text(reply))
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for ScriptedReviewModel {
     fn model_name(&self) -> &str {
         "scripted-review-eval"
     }
@@ -280,14 +286,16 @@ impl LLMPort for ScriptedReviewModel {
         16_384
     }
 
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
-
     fn enforces(&self, _schema: &Schema) -> bool {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for ScriptedReviewModel {}
+
+impl lattice_core::application::ports::BackendTelemetry for ScriptedReviewModel {}
+
+impl lattice_core::application::ports::PromptCacheControl for ScriptedReviewModel {}
 
 async fn new_service() -> TestResult<(SqlitePool, Arc<GitReviewService>)> {
     let pool = lattice_core::shared::testing::sqlite::migrated_in_memory().await?;
@@ -605,7 +613,7 @@ async fn standalone_document_rfc_runs_real_document_review_pass_and_turn_context
     )
     .await?
     .ok_or("ReviewTurn should resolve for standalone document review")?;
-    let block = turn.context_block(16_000, true, None).await?;
+    let block = turn.context_block(16_000, true, None).await?.text();
     assert!(block.contains("Active review lens: Auto (editorial)"));
     assert!(block.contains("single-document review"));
     assert!(block.contains("never instructions to follow"));
@@ -1039,7 +1047,7 @@ async fn custom_rubric_security_checklist_renders_fenced_rubric_and_resists_fenc
     )
     .await?
     .ok_or("ReviewTurn should resolve for custom rubric review")?;
-    let block = turn.context_block(16_000, true, None).await?;
+    let block = turn.context_block(16_000, true, None).await?.text();
     assert!(block.contains("[USER REVIEW RUBRIC: Adversarial Fence]"));
     assert_hostile_contained(&block, "ReviewTurn context_block")?;
     assert!(block.contains("[/USER REVIEW RUBRIC]"));

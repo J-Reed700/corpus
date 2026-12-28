@@ -13,6 +13,7 @@ use lattice_core::application::contracts::git_review::{
     DiscussionStateDto, FileChangeDto, FileChangeListDto, FileSideDto,
 };
 use lattice_core::application::ports::git_repository::CommitRange;
+use lattice_core::application::ports::turn_source::ContextBlock;
 use lattice_core::application::services::tool_handles::{RevisionFileRef, RevisionSide};
 use lattice_core::domain::git_review::filter::Filter;
 use lattice_core::domain::git_review::{
@@ -28,7 +29,11 @@ use tracing::debug;
 
 impl ReviewTurn {
     /// The review block, within `budget` characters.
-    pub(super) async fn review_block(&self, budget: usize, tools_offered: bool) -> Result<String> {
+    pub(super) async fn review_block(
+        &self,
+        budget: usize,
+        tools_offered: bool,
+    ) -> Result<ContextBlock> {
         let sections = self.sections(tools_offered).await?;
         Ok(prompt::render(&sections, budget))
     }
@@ -65,11 +70,8 @@ impl ReviewTurn {
                 hidden: prompt::hidden_counts(&list.hidden_by),
             }),
         };
-        let working_tree = match (&self.inner, self.snapshot.head_kind) {
-            (Some(_), HeadKind::Commit | HeadKind::Index) => self
-                .checked_out()
-                .await
-                .map(|checked_out| prompt::working_tree_note(&checked_out)),
+        let checked_out = match (&self.inner, self.snapshot.head_kind) {
+            (Some(_), HeadKind::Commit | HeadKind::Index) => self.checked_out().await,
             _ => None,
         };
         // A linked review's block also names the request and quotes its
@@ -92,7 +94,7 @@ impl ReviewTurn {
         Ok(Sections {
             header: header_text,
             lens,
-            working_tree,
+            checked_out,
             files: shown.files.iter().map(prompt::file_line).collect(),
             focus: self.focus_section(&everything).await,
             discussions: self.open_discussions().await?,

@@ -109,10 +109,12 @@ pub async fn ingest_web_url(
         ensure_conversation_exists(&container, conversation_id).await?;
     }
 
-    // Ensure embedding model is available before starting ingestion.
-    // This pre-loads the active embedding model into cache if configured.
-    lattice_core::application::ports::require_loaded_ready(container.get_or_load_embedding().await)
-        .await?;
+    // Ensure embedding model is available before starting ingestion, and hold
+    // it until the page is indexed: fetching it can outlast the idle window.
+    let _model = lattice_core::application::ports::require_loaded_ready(
+        container.get_or_load_embedding().await,
+    )
+    .await?;
 
     // 1. Get use case
     let ingest_use_case = container.ingest_web_url_use_case();

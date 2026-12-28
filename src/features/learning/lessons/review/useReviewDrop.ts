@@ -1,8 +1,7 @@
 import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
-import { pollAttachmentImport } from '@/features/chat/model/attachmentImportPoll';
+import { pollAttachmentImport, useChatFileDrop } from '@/features/chat';
 
 /** Something dropped or pasted on the review screen, ready for the Add a source sheet. */
 export type DroppedSource =

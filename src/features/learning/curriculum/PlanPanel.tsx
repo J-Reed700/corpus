@@ -27,7 +27,7 @@ import { jobKindLabel, shownPhase } from '@/features/learning/lessons/lessonPrep
 import { LessonPreparationStatus } from '@/features/learning/lessons/LessonPreparationProgress';
 import { CheckerAccuracy } from '@/features/learning/lessons/review/CheckerAccuracy';
 import { VerifierAuditSwitch } from '@/features/learning/lessons/review/VerifierAuditSwitch';
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import type {
   LearningCurriculumLesson,
   LearningCurriculumOperation,

@@ -384,13 +384,115 @@ pub(super) const CONFINEMENT: &str =
 
 pub(super) const ENTRIES: &str = "Answer with one entry for each failed sentence: a failed claim names its entry (entry) and the labels of its sentence (sentence), and an entry's edits correct that sentence for every failed claim that names the entry.";
 
+/// Packs neighbor section `"context"` bodies into `budget_tokens` in priority
+/// order (immediate neighbors first, then contrast/explanation/worked_example/recap,
+/// then remaining blocks) so neighbor context scales with the model's context
+/// window without ever starving required evidence passages.
+fn pack_section_contexts(sections: &[Value], part: &str, budget_tokens: usize) -> Vec<Value> {
+    use crate::dto::LearningBlockKind;
+    use lattice_core::application::ports::llm_port::{
+        chars_within_tokens, estimate_tokens, DEFAULT_CHARS_PER_TOKEN,
+    };
+
+    const CONTEXT_FIELD_OVERHEAD_TOKENS: usize = 4;
+    const MIN_PARTIAL_CONTEXT_TOKENS: usize = 8;
+
+    let mut entries: Vec<Value> = sections
+        .iter()
+        .map(|entry| {
+            let mut stripped = entry.clone();
+            if let Some(object) = stripped.as_object_mut() {
+                object.shift_remove("context");
+            }
+            stripped
+        })
+        .collect();
+    if budget_tokens == 0 {
+        return entries;
+    }
+
+    let target_unit = part
+        .strip_prefix("/blocks/")
+        .and_then(|rest| rest.parse::<usize>().ok());
+    let mut order: Vec<usize> = sections
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            entry
+                .get("context")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(|_| index)
+        })
+        .collect();
+    order.sort_by_key(|&index| {
+        let neighbor = target_unit.is_some_and(|unit| index.abs_diff(unit) == 1);
+        let kind = sections
+            .get(index)
+            .and_then(|entry| entry.get("kind"))
+            .and_then(Value::as_str)
+            .and_then(LearningBlockKind::parse);
+        let rank = if neighbor {
+            0
+        } else if matches!(
+            kind,
+            Some(
+                LearningBlockKind::Contrast
+                    | LearningBlockKind::Explanation
+                    | LearningBlockKind::WorkedExample
+                    | LearningBlockKind::Recap
+            )
+        ) {
+            1
+        } else {
+            2
+        };
+        (rank, index)
+    });
+
+    let mut remaining = budget_tokens;
+    for index in order {
+        if remaining <= CONTEXT_FIELD_OVERHEAD_TOKENS {
+            break;
+        }
+        let Some(body) = sections
+            .get(index)
+            .and_then(|entry| entry.get("context"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        else {
+            continue;
+        };
+        let cost = estimate_tokens(body).saturating_add(CONTEXT_FIELD_OVERHEAD_TOKENS);
+        if cost <= remaining {
+            if let Some(object) = entries.get_mut(index).and_then(Value::as_object_mut) {
+                object.insert("context".into(), Value::String(body.to_owned()));
+            }
+            remaining = remaining.saturating_sub(cost);
+        } else if remaining >= CONTEXT_FIELD_OVERHEAD_TOKENS + MIN_PARTIAL_CONTEXT_TOKENS {
+            let text_tokens = remaining - CONTEXT_FIELD_OVERHEAD_TOKENS;
+            let char_budget = chars_within_tokens(text_tokens, DEFAULT_CHARS_PER_TOKEN);
+            let excerpt = lattice_core::shared::text::safe_truncate(body, char_budget);
+            if !excerpt.is_empty() {
+                if let Some(object) = entries.get_mut(index).and_then(Value::as_object_mut) {
+                    object.insert("context".into(), Value::String(excerpt));
+                }
+            }
+            break;
+        }
+    }
+    entries
+}
+
 impl Answered for SectionRepair {
     type Answer = Each<Failed, Correction>;
     const ALONE: Alone = Alone::Pending;
 
     fn within(input: &Input, room: usize) -> Option<Input> {
         let needs: Vec<Vec<usize>> = input.items.iter().map(Failed::needs).collect();
-        let items = input
+        let items: Vec<Failed> = input
             .passages
             .for_owners(room, &needs)
             .into_iter()
@@ -413,7 +515,19 @@ impl Answered for SectionRepair {
                 })
             })
             .collect();
+        let kept_places: BTreeSet<usize> = items.iter().flat_map(Failed::places).collect();
+        let passages_cost: usize = kept_places
+            .iter()
+            .map(|place| input.passages.cost_of(*place))
+            .sum();
+        let context_room = room.saturating_sub(passages_cost);
+        let sections = Told(pack_section_contexts(
+            &input.sections.0,
+            input.part.value(),
+            context_room,
+        ));
         Some(Input {
+            sections,
             items,
             ..input.clone()
         })

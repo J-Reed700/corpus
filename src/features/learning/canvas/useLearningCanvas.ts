@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/lib/apiResult';
 import type {
   CreateLearningCanvasRequestDto,
   CreateLearningCanvasSnapshotRequestDto,

@@ -6,7 +6,7 @@ import { StatusLine } from '@/features/learning/practice/shared/StatusLine';
 import { SavedSourceCitations } from '@/features/learning/sources/SavedSourceCitations';
 import { useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
 import { useSavedSourceReader } from '@/features/learning/sources/useSavedSourceReader';
-import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
+import { useReaderClosesWithOwner } from '@/features/reading';
 import type { LearningPracticeCitationDto, LearningSourceLibraryItemDto, SupportDto } from '@/lib/bindings';
 
 function dateLabel(value: number) {

@@ -5,12 +5,8 @@ import { ChevronDown, ChevronRight, ExternalLink, Library, Trash2 } from 'lucide
 
 import { useApi } from '@/contexts/ApiContext';
 import { useConversationSourceFiling } from '@/features/chat/hooks/useConversationSourceFiling';
-import { openDocumentFile } from '@/features/files/hooks/useLibraryDocumentActions';
-import {
-  fromConversationLinkedDocument,
-  fromConversationWebSource,
-} from '@/features/reading/model/sourceAdapter';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import { openDocumentFile } from '@/features/files';
+import { fromConversationLinkedDocument, fromConversationWebSource, useReaderStore } from '@/features/reading';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
 import type { SourceWithMetadata } from '@/types/conversation';

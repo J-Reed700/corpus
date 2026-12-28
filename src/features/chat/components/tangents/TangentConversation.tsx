@@ -10,7 +10,7 @@ import { deriveMessageMetadata } from '@/features/chat/controller/messageMetadat
 import { reconcilePersistedMessages } from '@/features/chat/controller/optimisticMessages';
 import { useTurnEnds } from '@/features/chat/hooks/useTurnEnds';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useStopSpeechOnChange } from '@/features/speech/hooks/useSpeech';
+import { useStopSpeechOnChange } from '@/features/speech';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { ConversationSnapshotProvider, useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState, RegenerateOptions } from '@/shared/conversations/conversationsStore.types';
@@ -59,6 +59,10 @@ export function ScopedConversationProvider({
   const conversations = useMemo<Conversation[]>(
     () => (detailQuery.data ? [{ ...detailQuery.data, messages: persisted.slice(inheritedCount) }] : []),
     [detailQuery.data, inheritedCount, persisted],
+  );
+  const conversationsById = useMemo(
+    () => new Map(conversations.map((conversation) => [conversation.id, conversation] as const)),
+    [conversations],
   );
   const scopedQueryError = messagesQuery.error ?? detailQuery.error ?? bookmarksQuery.error;
   const scopedActionError = useConversationUiStore((state) => state.scopedErrors.get(id) ?? null);
@@ -111,6 +115,7 @@ export function ScopedConversationProvider({
       optimisticMessages: scopedOptimisticMessages,
       activeConversationId: id,
       conversations,
+      conversationsById,
       lastMessageSources: metadata.sources,
       messageVerification: metadata.verification,
       messageRetrieval: metadata.retrieval,
@@ -154,6 +159,7 @@ export function ScopedConversationProvider({
     bookmarks,
     composerDraft,
     conversations,
+    conversationsById,
     handleClearScopedError,
     id,
     metadata,

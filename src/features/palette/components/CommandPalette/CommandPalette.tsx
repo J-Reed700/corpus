@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { useCommandPalette } from '@/features/palette/hooks/useCommandPalette'
-import type { ResolvedReaderTarget } from '@/features/reading/model/sourceAdapter'
+import type { ResolvedReaderTarget } from '@/features/reading'
 
 const CommandPaletteDialog = lazy(async () => ({
   default: (await import('./CommandPaletteDialog')).CommandPaletteDialog,
@@ -12,7 +12,7 @@ const KeyboardShortcutsModal = lazy(async () => ({
 }))
 
 const FilePreviewModal = lazy(async () => ({
-  default: (await import('@/features/reading/components/FilePreviewModal')).FilePreviewModal,
+  default: (await import('@/features/reading/viewers')).FilePreviewModal,
 }))
 
 /**

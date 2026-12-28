@@ -33,22 +33,25 @@ impl Drop for FakeLlm {
 }
 
 #[async_trait::async_trait]
-impl LLMPort for FakeLlm {
+impl lattice_core::application::ports::CompletionPort for FakeLlm {
     async fn complete(&self, _: &CompletionRequest) -> Result<CompletionResponse> {
         Ok(CompletionResponse::from_text(self.name.clone()))
     }
-    fn model_name(&self) -> &str {
-        &self.name
-    }
-    fn max_context_tokens(&self) -> usize {
-        8_704
-    }
-    fn pace(&self) -> Option<Pace> {
-        Some(FAKE_PACE)
-    }
+
     async fn is_ready(&self) -> Result<bool> {
         Ok(true)
     }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for FakeLlm {
+    fn model_name(&self) -> &str {
+        &self.name
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        8_704
+    }
+
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -56,6 +59,16 @@ impl LLMPort for FakeLlm {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for FakeLlm {}
+
+impl lattice_core::application::ports::BackendTelemetry for FakeLlm {
+    fn pace(&self) -> Option<Pace> {
+        Some(FAKE_PACE)
+    }
+}
+
+impl lattice_core::application::ports::PromptCacheControl for FakeLlm {}
 
 /// A budget that answers from `answer`, given whether the watched model has
 /// been unloaded, and counts how often it was asked.
@@ -1557,4 +1570,50 @@ fn loaded_llm_gpu_bytes_respects_dedicated_gpu_and_slot_buffers() {
         dedicated_4_slots,
         resident_bytes_of(&path, 8_192, ServerBuffers::chat(false).for_dedicated_gpu())
     );
+}
+
+#[tokio::test]
+async fn idle_reaper_evicts_unpinned_models_and_preserves_pinned_holders() {
+    let dir = tempfile::tempdir().unwrap();
+    let local_idle = local_model(&dir, "idle-chat", 1);
+    let local_busy = local_model(&dir, "busy-chat", 1);
+    let instances = LlmInstances::new();
+    let unloaded_idle = Arc::new(AtomicBool::new(false));
+    let unloaded_busy = Arc::new(AtomicBool::new(false));
+
+    let acquired_idle = acquire_local(
+        &instances,
+        &FakeBudget::always(fits()),
+        &local_idle,
+        None,
+        &unloaded_idle,
+    )
+    .await
+    .unwrap();
+    drop(acquired_idle);
+
+    let acquired_busy = acquire_local(
+        &instances,
+        &FakeBudget::always(fits()),
+        &local_busy,
+        Some(Holder {
+            role: ModelRole::Chat,
+            work: "active-turn".into(),
+        }),
+        &unloaded_busy,
+    )
+    .await
+    .unwrap();
+    let _pinned = acquired_busy.into_port();
+
+    // Fresh idle model stays under a long TTL.
+    assert_eq!(instances.reap_idle(Duration::from_secs(600)).await, 0);
+    assert!(!unloaded_idle.load(Ordering::SeqCst));
+
+    // With zero TTL, the unpinned model is evicted while the pinned model stays alive.
+    assert_eq!(instances.reap_idle(Duration::ZERO).await, 1);
+    assert!(unloaded_idle.load(Ordering::SeqCst));
+    assert!(!unloaded_busy.load(Ordering::SeqCst));
+    assert_eq!(instances.snapshot().len(), 1);
+    assert_eq!(instances.snapshot()[0].name, "busy-chat");
 }

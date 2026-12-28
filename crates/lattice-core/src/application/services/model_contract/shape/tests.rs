@@ -594,6 +594,39 @@ fn document_starts_at_the_first_brace_that_begins_an_object() {
 }
 
 #[test]
+fn document_skips_empty_or_malformed_preamble_objects_before_populated_json() {
+    let from_empty = document::read("Note: {} is empty. Answer: {\"k\": \"v\"}").unwrap();
+    assert!(from_empty.closed);
+    assert_eq!(from_empty.fields["k"], json!("v"));
+
+    let from_malformed =
+        document::read("Example: {\"foo\": bad}\n\n{\"k\": \"v\", \"n\": 2}").unwrap();
+    assert!(from_malformed.closed);
+    assert_eq!(from_malformed.fields["k"], json!("v"));
+    assert_eq!(from_malformed.fields["n"], json!(2));
+
+    // When no populated object follows, an empty object is still returned.
+    let only_empty = document::read("  {}  ").unwrap();
+    assert!(only_empty.closed);
+    assert!(only_empty.fields.is_empty());
+}
+
+#[test]
+fn lead_reader_normalizes_case_and_markdown_emphasis() {
+    with_showing(1, 0, |showing| {
+        for opening in ["**YES**", "`No:`", "_Yes_.", "**no**."] {
+            let reply = format!("{opening}\nExplanation line.\ns1");
+            let read =
+                <Lead<Verdict, Sheet> as Single>::read(&written(&reply, Ended::Complete), showing);
+            assert!(
+                matches!(read, Settled::Answered(_)),
+                "expected lead answer for {opening:?}, got {read:?}"
+            );
+        }
+    });
+}
+
+#[test]
 fn document_is_none_when_no_object_begins() {
     for text in ["", "no braces", "{", "{ nope", "[1, 2]", "} {"] {
         assert!(document::read(text).is_none(), "{text:?}");
@@ -2096,7 +2129,6 @@ fn lead_reasons() {
     with_showing(3, 0, |showing| {
         for (text, ended, want) in [
             ("maybe\nwords\ns1", Ended::Complete, Why::NotRead),
-            ("Yes\nwords\ns1", Ended::Complete, Why::NotRead),
             ("", Ended::Complete, Why::NotRead),
             ("yes\nwords\ns99", Ended::Complete, Why::Unplaced),
             ("yes\nwords\n[[s1]]", Ended::Complete, Why::Unplaced),

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
+import { useSplitDrag } from '@/components/ui/useSplitDrag';
 import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
@@ -55,10 +56,8 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
   const showCitations = useCitationDisplayStore((state) => state.visible);
 
   const [isFocused, setIsFocused] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const paneRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
   const source = session ? session.citations[session.index] ?? null : null;
   const isOpen = Boolean(source);
@@ -111,15 +110,28 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
     [rowWidth, availableWidth]
   );
   const dockedWidth = Math.min(storedWidth, maxWidth);
-  const paneWidth = isFocused
-    ? Math.max(dockedWidth, availableWidth - READER_FOCUSED_CHAT_WIDTH)
-    : dockedWidth;
+  const focusedWidth = Math.max(dockedWidth, availableWidth - READER_FOCUSED_CHAT_WIDTH);
+  const paneWidth = isFocused ? focusedWidth : dockedWidth;
+  // Keep aria-valuemax >= aria-valuenow even when focus mode expands past maxWidth.
+  const ariaMaxWidth = isFocused ? Math.max(maxWidth, focusedWidth) : maxWidth;
   const canDock = availableWidth >= READER_MIN_CHAT_WIDTH + READER_MIN_WIDTH;
 
   const applyWidth = useCallback(
-    (px: number) => setStoredWidth(Math.min(maxWidth, Math.max(READER_MIN_WIDTH, px))),
+    (px: number) => {
+      // Manual drag/keyboard resize exits focused mode so the pane tracks the user's width.
+      setIsFocused(false);
+      setStoredWidth(Math.min(maxWidth, Math.max(READER_MIN_WIDTH, px)));
+    },
     [maxWidth, setStoredWidth]
   );
+
+  const { dragging: isDragging, pointerProps } = useSplitDrag({
+    width: paneWidth,
+    min: READER_MIN_WIDTH,
+    max: ariaMaxWidth,
+    side: -1,
+    onMove: applyWidth,
+  });
 
   const handleLocationResolved = useCallback(
     (chunkId: string, label: string) => {
@@ -150,41 +162,6 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isOpen, canDock, close]);
-
-  // A drag that crosses the answer must not select it.
-  useEffect(() => {
-    if (!isDragging) return;
-    const previous = document.body.style.userSelect;
-    document.body.style.userSelect = 'none';
-    return () => {
-      document.body.style.userSelect = previous;
-    };
-  }, [isDragging]);
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: paneWidth };
-    setIsDragging(true);
-  };
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (drag?.pointerId !== event.pointerId) return;
-    // The reader is on the right edge: dragging towards the answer widens it.
-    applyWidth(drag.startWidth - (event.clientX - drag.startX));
-  };
-
-  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (drag?.pointerId !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    dragRef.current = null;
-    setIsDragging(false);
-  };
 
   const handleHandleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowLeft') {
@@ -236,15 +213,12 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize source reader"
-        aria-valuenow={Math.round(paneWidth)}
+        aria-valuenow={Math.round(Math.min(ariaMaxWidth, Math.max(READER_MIN_WIDTH, paneWidth)))}
         aria-valuemin={READER_MIN_WIDTH}
-        aria-valuemax={Math.round(maxWidth)}
+        aria-valuemax={Math.round(ariaMaxWidth)}
         tabIndex={0}
         className="reader-pane-handle"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        {...pointerProps}
         onDoubleClick={() => applyWidth(READER_DEFAULT_WIDTH)}
         onKeyDown={handleHandleKeyDown}
       />

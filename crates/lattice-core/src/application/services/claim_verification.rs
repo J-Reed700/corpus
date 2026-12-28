@@ -71,7 +71,8 @@ use reading::{
     strip_wrapping_quotes, without_field_emphasis,
 };
 pub use reading::{
-    parse_judge_explanation, parse_verdict_word, verdict_from_logprobs, JudgeExplanation,
+    label_of_token, parse_judge_explanation, parse_verdict_word, verdict_from_logprobs,
+    JudgeExplanation, MIN_LABEL_PROBABILITY_MASS,
 };
 
 /// Judgments and the output tokens the model spent writing them, across
@@ -126,13 +127,12 @@ impl ClaimVerdict {
     }
 }
 
-/// The words of `passage` that `quote` stands for; `None` for a blank quote or
-/// one `passage` does not hold.
+/// The words of `passage` that `quote` stands for, from the first part of it
+/// to the last ([`same_text::find_parts`]); `None` for a blank quote or one
+/// `passage` does not hold.
 pub fn quote_in<'p>(passage: &'p str, quote: &str) -> Option<&'p str> {
-    if quote.trim().is_empty() {
-        return None;
-    }
-    same_text::find(passage, quote).and_then(|(start, end)| passage.get(start..end))
+    let parts = same_text::find_parts(passage, quote)?;
+    passage.get(parts.first()?.0..parts.last()?.1)
 }
 
 /// A strict `verdict` on a claim's page in the acceptance policy's words.
@@ -184,6 +184,10 @@ impl CheckPolicy {
 }
 pub const MIN_VERDICT_CONFIDENCE: f32 = 0.75;
 
+/// Why a `Supported` verdict is left uncertain when its quote cannot be found.
+pub const QUOTE_NOT_FOUND_REASON: &str =
+    "The checker cited a source quote that does not appear in the passage.";
+
 /// The tokens a durable check keeps for each claim's answer: the reason, the
 /// passage it cites and the verdict. Evidence fills what the window leaves
 /// past it, alone or in a batch.
@@ -227,10 +231,11 @@ pub struct JudgeOutcome {
     /// Probability of `verdict` among the three labels, from the first token's
     /// log-probabilities. `None` when the provider does not report them.
     pub confidence: Option<f32>,
-    /// The strict policy recorded `Unsupported` in place of an answer the
-    /// judge was unsure of: its first token below the confidence floor, or
-    /// disagreeing with the verdict its text gives. `confidence` is then the
-    /// first token's, which may be high.
+    /// The verdict is not to be relied on, and callers withhold it: the judge's
+    /// first token was below the confidence floor or disagreed with the verdict
+    /// its text gives (`confidence` is then the first token's, which may be
+    /// high), or the quote it rests on is not in the passage
+    /// ([`QUOTE_NOT_FOUND_REASON`]).
     pub uncertain: bool,
 }
 
@@ -378,8 +383,10 @@ impl Asked for ClaimCheck {
     fn says(input: &CheckInput, _showing: &mut Showing<'_>) -> Result<Says> {
         let mut says = Says::new(input.render.system.clone(), input.render.prompt.clone());
         if input.render.strict {
+            // Reserve the durable answer room during prompt budgeting while
+            // letting generation use any unused input headroom in the window.
             says.output_fills_window = true;
-            says.output_tokens = 1;
+            says.output_tokens = ANSWER_ROOM_TOKENS;
         } else {
             says.output_tokens = usize::try_from(input.render.max_output_tokens).unwrap_or(0);
         }
@@ -657,13 +664,20 @@ fn parse_claim_reply(
         return read_reasoned(text, passages);
     }
     let text = without_field_emphasis(text);
-    let written = parse_verdict_word(&text);
-    let decided = logprobs
-        .and_then(verdict_from_logprobs)
-        .map(|(verdict, p)| (verdict, Some(p)))
-        .or_else(|| written.map(|verdict| (verdict, None)));
-    let Some((verdict, confidence)) = decided else {
+    let Some(written_verdict) = parse_verdict_word(&text) else {
         return Err(unreadable("the reply holds no verdict"));
+    };
+    let (verdict, confidence, uncertain) = match logprobs.and_then(verdict_from_logprobs) {
+        Some((lp_verdict, p)) if lp_verdict == written_verdict => {
+            (written_verdict, Some(p), p < MIN_VERDICT_CONFIDENCE)
+        }
+        Some((_, p)) => {
+            // First-token logprobs disagreed with the written verdict word.
+            // Never silently override the written text; keep the written
+            // verdict and mark the outcome uncertain so callers withhold it.
+            (written_verdict, Some(p), true)
+        }
+        None => (written_verdict, None, false),
     };
     let evidence = ClaimEvidence {
         text: render.evidence_text.clone(),
@@ -672,21 +686,31 @@ fn parse_claim_reply(
     let mut explanation = parse_judge_explanation(&text, &evidence, verdict);
     if let Some(passages) = locations {
         explanation.quote = located_quote(&text, passages);
+        explanation.quote_invented = false;
+    }
+    if verdict == ClaimVerdict::Contradicted && explanation.reason.is_none() {
+        return Err(unreadable("a contradiction needs a factual explanation"));
+    }
+    // A `Supported` verdict whose quote is not in the passage has nothing shown
+    // to rest on. It stands as written, uncertain, with no quote put in its place.
+    let unquoted = verdict == ClaimVerdict::Supported && explanation.quote_invented;
+    if unquoted {
+        explanation.reason = Some(QUOTE_NOT_FOUND_REASON.to_string());
     }
     let cites = matches!(
         verdict,
         ClaimVerdict::Supported | ClaimVerdict::Contradicted
     );
-    if verdict == ClaimVerdict::Contradicted && explanation.reason.is_none() {
-        return Err(unreadable("a contradiction needs a factual explanation"));
-    }
     // The quote is what the verdict rests on. An unsupported claim rests on
     // nothing, and showing the nearest sentence beside it would read as
-    // though it did.
+    // though it did. An invented quote is likewise never replaced with a
+    // lexical fallback.
     let quote = if cites {
-        explanation
-            .quote
-            .or_else(|| render.chat_policy.then(|| evidence.quote.clone()).flatten())
+        explanation.quote.or_else(|| {
+            (!explanation.quote_invented && render.chat_policy)
+                .then(|| evidence.quote.clone())
+                .flatten()
+        })
     } else {
         None
     };
@@ -695,7 +719,7 @@ fn parse_claim_reply(
         quote,
         reason: explanation.reason,
         confidence,
-        uncertain: false,
+        uncertain: uncertain || unquoted,
     })
 }
 

@@ -3,10 +3,13 @@
 //! Defined here so the indexing engine, watched folders, and desktop command /
 //! vault adapters share one contract without depending on `lattice-desktop`.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 
 use crate::dto::{IndexFileRequestDto, IndexFileResponseDto};
 use crate::use_cases::{DeleteDocumentUseCase, IndexFileUseCase};
+use lattice_core::application::ports::EmbeddingPort;
 use lattice_core::shared::error::Result;
 
 /// Chunk size used when the user's indexing settings cannot be read.
@@ -21,12 +24,14 @@ pub fn chunk_tokens_for(chunk_size: u32) -> usize {
 
 /// The embedding model must be loaded and ready before a file is indexed.
 ///
-/// Deliberately a one-method port rather than a `Container` or an
-/// `EmbeddingPort`: the index path only needs the readiness gate.
+/// Deliberately a one-method port rather than a `Container`: the index path
+/// only needs the readiness gate.
 #[async_trait]
 pub trait EmbeddingReadiness: Send + Sync {
-    /// Load the active model if needed and verify it is ready.
-    async fn ensure_ready(&self) -> Result<()>;
+    /// Load the active model if needed and verify it is ready. Keep the
+    /// returned port while the file is indexed: a model no one holds can be
+    /// unloaded as idle, and the pipeline checks it is the same one throughout.
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>>;
 }
 
 /// The half of the indexing pipeline the single-file path drives: one file
@@ -42,6 +47,30 @@ pub trait FileIndexPipeline: Send + Sync {
 impl FileIndexPipeline for IndexFileUseCase {
     async fn submit(&self, request: IndexFileRequestDto) -> Result<IndexFileResponseDto> {
         self.execute(request).await
+    }
+}
+
+/// [`FileIndexPipeline`] for a run over a folder, which also meets files that
+/// were indexed before and have changed since.
+#[async_trait]
+pub trait FolderIndexPipeline: FileIndexPipeline {
+    /// Index the file as the new version of `document_id`; `None` when that
+    /// document is gone, and nothing was imported.
+    async fn submit_new_version(
+        &self,
+        document_id: &str,
+        request: IndexFileRequestDto,
+    ) -> Result<Option<IndexFileResponseDto>>;
+}
+
+#[async_trait]
+impl FolderIndexPipeline for IndexFileUseCase {
+    async fn submit_new_version(
+        &self,
+        document_id: &str,
+        request: IndexFileRequestDto,
+    ) -> Result<Option<IndexFileResponseDto>> {
+        self.execute_new_version(document_id, request).await
     }
 }
 

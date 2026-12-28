@@ -133,6 +133,34 @@ fn a_claim_too_large_whole_is_split_by_passages_into_numbered_parts() {
     assert!(planned.oversize.is_empty());
 }
 
+/// [`Chars`], with the line that says which part an item is counted too.
+struct Labelled<'a>(Chars<'a>);
+
+const LABEL: usize = 8;
+
+impl Sizer for Labelled<'_> {
+    fn fits(&self, items: &[Item]) -> bool {
+        self.needed(items) <= self.0.budget
+    }
+    fn needed(&self, items: &[Item]) -> usize {
+        let labels = items.iter().filter(|item| item.part.is_some()).count();
+        self.0.needed(items) + labels * LABEL
+    }
+}
+
+#[test]
+fn every_part_fits_with_the_line_that_says_which_part_it_is() {
+    // Two passages of 50 take 206 without the line and 214 with it.
+    let claims = vec![claim("a", &[50, 50, 50])];
+    let sizer = Labelled(Chars {
+        claims: &claims,
+        budget: 210,
+    });
+    let planned = plan(&claims, &sizer);
+    assert!(planned.batches.iter().all(|batch| sizer.fits(batch)));
+    assert_eq!(planned.batches.len(), 3);
+}
+
 #[test]
 fn a_passage_too_large_beside_its_section_is_sent_with_its_paragraph() {
     // 1 + 150 + 100 + 5 = 256 > 200, but 1 + 150 + 10 + 5 = 166 fits.

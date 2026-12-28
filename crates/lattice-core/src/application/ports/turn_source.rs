@@ -55,6 +55,37 @@ pub struct SourcePassage {
     pub source: SourceDto,
 }
 
+/// What a source, or the turn's attached files, puts into the prompt, split by
+/// who wrote it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContextBlock {
+    /// The app's own rules for reading the material. They travel with the
+    /// reader's message and are followed, so nothing read from a file or a
+    /// repository, names included, belongs here.
+    pub instructions: String,
+    /// What was read. It travels as untrusted supporting material.
+    pub material: String,
+}
+
+impl ContextBlock {
+    /// A block with no rules of its own.
+    pub fn material(material: impl Into<String>) -> Self {
+        Self {
+            instructions: String::new(),
+            material: material.into(),
+        }
+    }
+
+    /// Both parts as one text, for a message that does not separate them.
+    pub fn text(&self) -> String {
+        [self.instructions.as_str(), self.material.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+}
+
 /// A source tool's result when it carries passages: each is shown under the
 /// number the turn gives it. Any other result is plain text.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -83,14 +114,15 @@ pub trait TurnSourcePort: Send + Sync + std::fmt::Debug {
 
     /// The prompt block, at most about `max_chars` long, with what the source
     /// finds for `question` (`None` on a closed-book turn, which searches
-    /// nothing). Fails when the block cannot be written, or the names it
-    /// gives cannot be kept: the turn fails rather than running without it.
+    /// nothing) and the rules for reading it, apart. Fails when the block
+    /// cannot be written, or the names it gives cannot be kept: the turn fails
+    /// rather than running without it.
     async fn context_block(
         &self,
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String>;
+    ) -> Result<ContextBlock>;
 
     /// What the source found for `question` to number with the library's
     /// passages, best first, at most about `max_chars` long. A source that

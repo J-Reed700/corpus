@@ -18,8 +18,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 
 import { Button, Input, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
-import { IndexingActivitySection } from '@/features/files/components/IndexingStatus/IndexingActivitySection';
-import { useIndexedFoldersActions } from '@/features/files/hooks/useIndexedFoldersQuery';
+import { IndexingActivitySection, useIndexedFoldersActions } from '@/features/files';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
@@ -121,7 +120,7 @@ export function IndexingTab() {
       <SettingsSection title="Behavior">
         <SettingsRow
           label="Auto-index new files"
-          hint="Import files as they appear in the folders below. Each file is imported once."
+          hint="Import files as they appear in the folders below, and update them when you edit them."
           htmlFor="autoIndex"
         >
           <Switch

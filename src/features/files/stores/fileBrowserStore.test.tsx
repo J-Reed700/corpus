@@ -174,7 +174,7 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
     expect(filtered[0]?.id).toBe('1');
   });
 
-  it('should scope results to a folder path', () => {
+  it('should scope results to the documents of a folder', () => {
     renderHook(() => useFileBrowserStore());
     const documents: DocumentMetadata[] = [
       {
@@ -200,6 +200,7 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
       filterBySource: current.filterBySource,
       contentSearchMatches: current.contentSearchMatches,
       customCollections: [],
+      folderDocumentIds: ['1'],
       scope: current.scope,
     });
     expect(filtered).toHaveLength(1);

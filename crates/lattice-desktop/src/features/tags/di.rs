@@ -4,8 +4,9 @@
 //! Composition roots (see `interfaces::di::modules::LibraryModule`) hold the
 //! resulting [`TagsDi`] struct and expose getters that delegate into it.
 //!
-//! AI-powered tag use cases (generate, auto-tag-all) depend on a model provider
-//! and are built via [`build_ai`]; they live in the AI composition root.
+//! AI-powered tag use cases (generate, auto-tag-all) run on a chat model their
+//! caller holds and are built via [`build_ai`]; they live in the AI composition
+//! root.
 
 use std::sync::Arc;
 
@@ -19,7 +20,6 @@ use crate::features::tags::use_cases::{
     UpdateTagUseCase,
 };
 use crate::interfaces::di::Container;
-use lattice_core::application::ports::LoadedChatModelPort;
 use lattice_core::application::ports::TagServiceTrait;
 
 #[derive(Clone)]
@@ -55,24 +55,16 @@ pub fn build(tag_service: Arc<dyn TagServiceTrait>) -> TagsDi {
     }
 }
 
-/// AI-powered tag wiring: generation reads the currently-loaded model and writes
-/// through the shared tag service.
+/// AI-powered tag wiring: generation runs on the model its caller holds and
+/// writes through the shared tag service.
 #[derive(Clone)]
 pub struct AiTagsDi {
     pub generate_tags_use_case: Arc<GenerateTagsUseCase>,
     pub auto_tag_all_documents_use_case: Arc<AutoTagAllDocumentsUseCase>,
 }
 
-pub fn build_ai(
-    database: Database,
-    tag_service: Arc<dyn TagServiceTrait>,
-    model_provider: Arc<dyn LoadedChatModelPort>,
-) -> AiTagsDi {
-    let generation = Arc::new(TagGenerationService::new(
-        database,
-        tag_service,
-        model_provider,
-    ));
+pub fn build_ai(database: Database, tag_service: Arc<dyn TagServiceTrait>) -> AiTagsDi {
+    let generation = Arc::new(TagGenerationService::new(database, tag_service));
 
     AiTagsDi {
         generate_tags_use_case: Arc::new(GenerateTagsUseCase::new(generation.clone())),
@@ -128,7 +120,7 @@ mod tests {
     use crate::infrastructure::persistence::repositories::DocumentRepository;
     use async_trait::async_trait;
     use lattice_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-    use lattice_core::application::ports::{LLMPort, RepositoryPort};
+    use lattice_core::application::ports::RepositoryPort;
     use lattice_core::domain::entities::{chunk::Chunk, Document};
     use lattice_core::domain::value_objects::Checksum;
     use lattice_core::shared::error::Result;
@@ -136,19 +128,25 @@ mod tests {
     struct Suggests;
 
     #[async_trait]
-    impl LLMPort for Suggests {
+    impl lattice_core::application::ports::CompletionPort for Suggests {
         async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
             Ok(CompletionResponse::from_text("rust, ownership"))
         }
-        fn model_name(&self) -> &str {
-            "suggests"
-        }
-        fn max_context_tokens(&self) -> usize {
-            4096
-        }
+
         async fn is_ready(&self) -> Result<bool> {
             Ok(true)
         }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for Suggests {
+        fn model_name(&self) -> &str {
+            "suggests"
+        }
+
+        fn max_context_tokens(&self) -> usize {
+            4096
+        }
+
         fn enforces(
             &self,
             _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -157,13 +155,11 @@ mod tests {
         }
     }
 
-    struct Loaded;
+    impl lattice_core::application::ports::TokenCounting for Suggests {}
 
-    impl LoadedChatModelPort for Loaded {
-        fn current_model(&self) -> Option<Arc<dyn LLMPort>> {
-            Some(Arc::new(Suggests))
-        }
-    }
+    impl lattice_core::application::ports::BackendTelemetry for Suggests {}
+
+    impl lattice_core::application::ports::PromptCacheControl for Suggests {}
 
     #[tokio::test]
     async fn auto_tagging_applies_tags_only_when_the_document_lock_is_free() {
@@ -190,7 +186,7 @@ mod tests {
             .unwrap();
         let tag_service = build_service(database.clone());
         let tags = build(tag_service.clone());
-        let ai = build_ai(database, tag_service, Arc::new(Loaded));
+        let ai = build_ai(database, tag_service);
 
         let held = tags
             .tag_service
@@ -200,7 +196,7 @@ mod tests {
         let auto_tag = ai.auto_tag_all_documents_use_case.clone();
         let mut tagging = tokio::spawn(async move {
             auto_tag
-                .execute(AutoTagRequestDto { max_documents: 10 })
+                .execute(&Suggests, AutoTagRequestDto { max_documents: 10 })
                 .await
         });
 

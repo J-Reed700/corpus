@@ -65,6 +65,8 @@ pub async fn list_memory_sync_entries(
         });
     };
 
+    let decoded_cursor = q.cursor.as_ref().map(decode_sync_seq_cursor).transpose()?;
+
     let include_personal =
         scope.include_personal_memory() && ceiling >= GrantableSensitivity::PERSONAL;
     let ceiling_rank = sensitivity_rank(ceiling.as_sensitivity());
@@ -96,6 +98,10 @@ pub async fn list_memory_sync_entries(
     qb.push(" AND ");
     qb.push(MEMORY_STATE_READY_FILTER_SQL);
     push_memory_scope(&mut qb, scope, ceiling)?;
+    if let Some((after_sync_seq, _)) = decoded_cursor {
+        qb.push(" AND i.sync_seq >= ");
+        qb.push_bind(after_sync_seq);
+    }
 
     // Arm 2: standalone tombstones (forgotten, hard-deleted, conversation-deleted,
     // or un-shared). Deduplicated per `item_id` (most recent visible tombstone)
@@ -125,9 +131,17 @@ pub async fn list_memory_sync_entries(
                  ON t.scope_kind = 'space' AND cs_ht.id = t.scope_key \
              LEFT JOIN conversation_spaces cs_src \
                  ON t.scope_kind = 'personal' AND cs_src.id = t.source_space_id \
-             WHERE 1 = 1 AND ( \
-                 (t.scope_kind = 'space' AND cs_ht.id IS NOT NULL AND (",
+             WHERE 1 = 1",
     );
+    // Safe pushdown: `ROW_NUMBER()` selects the maximum `t.sync_seq` per
+    // `item_id`. Any `item_id` whose max tombstone `sync_seq` is `< after_sync_seq`
+    // is excluded by the outer cursor predicate anyway, while any `item_id` with
+    // at least one tombstone `>= after_sync_seq` retains its true maximum row.
+    if let Some((after_sync_seq, _)) = decoded_cursor {
+        qb.push(" AND t.sync_seq >= ");
+        qb.push_bind(after_sync_seq);
+    }
+    qb.push(" AND ( (t.scope_kind = 'space' AND cs_ht.id IS NOT NULL AND (");
     qb.push(sensitivity_rank_sql(SensitivityAlias::TombstoneSpace));
     qb.push(") <= ");
     qb.push_bind(ceiling_rank);
@@ -163,8 +177,7 @@ pub async fn list_memory_sync_entries(
     push_memory_scope(&mut qb, scope, ceiling)?;
     qb.push(") ) AS feed WHERE 1 = 1");
 
-    if let Some(ref cursor) = q.cursor {
-        let (after_sync_seq, after_id) = decode_sync_seq_cursor(cursor)?;
+    if let Some((after_sync_seq, ref after_id)) = decoded_cursor {
         qb.push(" AND (feed.sync_seq > ");
         qb.push_bind(after_sync_seq);
         qb.push(" OR (feed.sync_seq = ");

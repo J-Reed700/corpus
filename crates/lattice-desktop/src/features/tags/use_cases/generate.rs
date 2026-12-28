@@ -2,6 +2,7 @@
 
 use crate::features::tags::dto::{GenerateTagsRequestDto, GenerateTagsResponseDto};
 use crate::features::tags::tag_generation::TagGenerationService;
+use lattice_core::application::ports::LLMPort;
 use lattice_core::shared::error::Result;
 use std::sync::Arc;
 
@@ -19,11 +20,12 @@ impl GenerateTagsUseCase {
     /// Execute the use case
     pub async fn execute(
         &self,
+        llm: &dyn LLMPort,
         request: GenerateTagsRequestDto,
     ) -> Result<GenerateTagsResponseDto> {
         let tags = self
             .generation
-            .generate_tags(&request.document_id, request.max_tags)
+            .generate_tags(llm, &request.document_id, request.max_tags)
             .await?;
 
         Ok(GenerateTagsResponseDto {

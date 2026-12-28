@@ -12,13 +12,18 @@ mod snapshots;
 
 const RECONCILIATION_BATCH_SIZE: usize = 64;
 const RECONCILIATION_ACTIVE_POLL: std::time::Duration = std::time::Duration::from_secs(5);
-const RECONCILIATION_IDLE_POLL: std::time::Duration = std::time::Duration::from_secs(30);
+const RECONCILIATION_RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_secs(30);
 
-fn reconciliation_poll_delay(page_len: usize, failed: bool) -> std::time::Duration {
-    if !failed && page_len == RECONCILIATION_BATCH_SIZE {
-        RECONCILIATION_ACTIVE_POLL
+/// Returns when to run the next reconciliation sweep, or `None` to park with
+/// zero idle polling until a terminal download event or domain bus lag wakes
+/// reconciliation again.
+fn reconciliation_poll_delay(page_len: usize, failed: bool) -> Option<std::time::Duration> {
+    if failed {
+        Some(RECONCILIATION_RETRY_BACKOFF)
+    } else if page_len > 0 {
+        Some(RECONCILIATION_ACTIVE_POLL)
     } else {
-        RECONCILIATION_IDLE_POLL
+        None
     }
 }
 use tracing::Instrument;
@@ -141,7 +146,11 @@ impl DownloadEventBridge {
         // matches the session state.
         let bridge_startup_ts = chrono::Utc::now();
         let mut reconciliation_cursor: Option<String> = None;
-        let mut reconciliation_tick = Box::pin(tokio::time::sleep(std::time::Duration::ZERO));
+        // Run one reconciliation sweep on startup to catch crash/restart
+        // leftovers, then park (`None`) until a terminal manager event or bus
+        // lag signals that reconciliation may be needed again.
+        let mut reconciliation_sleep: Option<std::pin::Pin<Box<tokio::time::Sleep>>> =
+            Some(Box::pin(tokio::time::sleep(std::time::Duration::ZERO)));
 
         // Run two concurrent event loops:
         // STREAM A: Infrastructure events from DownloadManager (mpsc).
@@ -167,7 +176,12 @@ impl DownloadEventBridge {
                 biased;
                 // Finish any in-flight handler before observing shutdown here.
                 _ = cancel.cancelled() => break,
-                _ = &mut reconciliation_tick => {
+                _ = async {
+                    match &mut reconciliation_sleep {
+                        Some(sleep) => sleep.await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
                     match self.repository
                         .list_terminal_sessions_needing_reconciliation(
                             reconciliation_cursor.as_deref(),
@@ -177,18 +191,13 @@ impl DownloadEventBridge {
                     {
                         Ok(sessions) if sessions.is_empty() => {
                             reconciliation_cursor = None;
-                            reconciliation_tick.as_mut().reset(
-                                tokio::time::Instant::now()
-                                    + reconciliation_poll_delay(0, false),
-                            );
+                            reconciliation_sleep = reconciliation_poll_delay(0, false)
+                                .map(|delay| Box::pin(tokio::time::sleep(delay)));
                         }
                         Ok(sessions) => {
                             if sessions.len() == RECONCILIATION_BATCH_SIZE {
                                 reconciliation_cursor = sessions.last().map(|session| session.id().to_string());
                             } else {
-                                // This page exhausted the current backlog. Keep
-                                // the fallback, but stop querying an idle DB on
-                                // every short poll interval.
                                 reconciliation_cursor = None;
                             }
                             let delay = reconciliation_poll_delay(sessions.len(), false);
@@ -227,15 +236,14 @@ impl DownloadEventBridge {
                                         .await;
                                 }
                             }
-                            reconciliation_tick.as_mut().reset(tokio::time::Instant::now() + delay);
+                            reconciliation_sleep =
+                                delay.map(|d| Box::pin(tokio::time::sleep(d)));
                         }
                         Err(error) => {
                             tracing::error!(%error, "Failed to reconcile terminal download sessions");
                             reconciliation_cursor = None;
-                            reconciliation_tick.as_mut().reset(
-                                tokio::time::Instant::now()
-                                    + reconciliation_poll_delay(0, true),
-                            );
+                            reconciliation_sleep = reconciliation_poll_delay(0, true)
+                                .map(|delay| Box::pin(tokio::time::sleep(delay)));
                         }
                     }
                 }
@@ -243,7 +251,16 @@ impl DownloadEventBridge {
                 maybe_event = event_rx.recv() => {
                     match maybe_event {
                         Some(manager_event) => {
+                            let terminal = is_terminal_manager_event(&manager_event);
                             self.handle_infrastructure_event(manager_event).await;
+                            // Schedule one follow-up verification if a terminal
+                            // event just fired, in case DownloadSaga lags or
+                            // hits a transient DB error.
+                            if terminal && reconciliation_sleep.is_none() {
+                                reconciliation_sleep = Some(Box::pin(tokio::time::sleep(
+                                    RECONCILIATION_ACTIVE_POLL,
+                                )));
+                            }
                         }
                         None => {
                             // mpsc Sender side has dropped — the manager
@@ -282,15 +299,18 @@ impl DownloadEventBridge {
                         }
                         // Slow consumer dropped events. Critical events
                         // like ModelDownloadCompleted may be among them —
-                        // log loudly. Tracked as a P1 follow-up: split
-                        // high-volume Progress events off this bus so
-                        // critical state events never get evicted.
+                        // log loudly and trigger a reconciliation pass.
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                             tracing::warn!(
                                 dropped = n,
                                 "DownloadEventBridge lagged behind producer on domain bus; \
                                  events dropped — frontend may miss state transitions"
                             );
+                            if reconciliation_sleep.is_none() {
+                                reconciliation_sleep = Some(Box::pin(tokio::time::sleep(
+                                    RECONCILIATION_ACTIVE_POLL,
+                                )));
+                            }
                         }
                         // Domain bus closed — STREAM B is gone for good
                         // but STREAM A may still have work. Stop polling

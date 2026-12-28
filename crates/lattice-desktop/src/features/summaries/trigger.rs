@@ -129,6 +129,7 @@ impl SummaryTrigger {
         }
         if let Err(error) = hook.use_case.forget(document_id).await {
             tracing::warn!(%error, document_id, "Could not remove document summaries");
+            hook.wake.notify_one();
         }
     }
 }
@@ -144,11 +145,40 @@ impl DocumentIndexObserver for SummaryTrigger {
     }
 }
 
+/// Compute how long to wait until the next deferred summary retry (if any),
+/// returning `None` when the queue is completely empty so the worker parks
+/// with zero polling wakeups.
+async fn next_summary_wait(database: &Database) -> Option<std::time::Duration> {
+    const ERROR_RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_secs(10);
+    match super::repository::next_deferred_retry_at(database).await {
+        Ok(Some(retry_at_secs)) => {
+            let now_secs = chrono::Utc::now().timestamp();
+            let remaining = retry_at_secs.saturating_sub(now_secs).max(1);
+            Some(std::time::Duration::from_secs(
+                u64::try_from(remaining).unwrap_or(1),
+            ))
+        }
+        Ok(None) => None,
+        Err(error) => {
+            tracing::warn!(%error, "Could not read next deferred summary retry time");
+            Some(ERROR_RETRY_BACKOFF)
+        }
+    }
+}
+
 async fn run(hook: Arc<Hook>) {
+    const ERROR_RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_secs(10);
     loop {
         if hook.cancel.is_cancelled() {
             break;
         }
+        // Register wake interest BEFORE draining cleanups / queue work so a
+        // concurrent `notify_document_indexed` or `notify_document_deleted`
+        // cannot be missed between reading an empty queue and sleeping.
+        let notified = hook.wake.notified();
+        tokio::pin!(notified);
+        notified.as_mut().enable();
+
         let cleanup_result = {
             let _operation = tokio::select! {
                 biased;
@@ -162,10 +192,12 @@ async fn run(hook: Arc<Hook>) {
             tokio::select! {
                 biased;
                 _ = hook.cancel.cancelled() => break,
-                _ = tokio::time::sleep(std::time::Duration::from_secs(10)) => {},
+                _ = &mut notified => {},
+                _ = tokio::time::sleep(ERROR_RETRY_BACKOFF) => {},
             }
             continue;
         }
+        let mut had_error = false;
         match super::repository::next_work(&hook.database).await {
             Ok(Some((id, revision))) => {
                 let _operation = tokio::select! {
@@ -203,13 +235,26 @@ async fn run(hook: Arc<Hook>) {
                 }
             }
             Ok(None) => {}
-            Err(error) => tracing::warn!(%error, "Could not read summary queue"),
+            Err(error) => {
+                tracing::warn!(%error, "Could not read summary queue");
+                had_error = true;
+            }
         }
+        let sleep_delay = if had_error {
+            Some(ERROR_RETRY_BACKOFF)
+        } else {
+            next_summary_wait(&hook.database).await
+        };
         tokio::select! {
             biased;
             _ = hook.cancel.cancelled() => break,
-            _ = hook.wake.notified() => {},
-            _ = tokio::time::sleep(std::time::Duration::from_secs(10)) => {},
+            _ = &mut notified => {},
+            _ = async {
+                match sleep_delay {
+                    Some(delay) => tokio::time::sleep(delay).await,
+                    None => std::future::pending::<()>().await,
+                }
+            } => {},
         }
     }
 }
@@ -236,7 +281,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl LLMPort for GatedLlm {
+    impl lattice_core::application::ports::CompletionPort for GatedLlm {
         async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
             self.started.notify_one();
             self.release.notified().await;
@@ -245,20 +290,18 @@ mod tests {
             ))
         }
 
+        async fn is_ready(&self) -> Result<bool> {
+            Ok(true)
+        }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for GatedLlm {
         fn model_name(&self) -> &str {
             "gated"
         }
 
         fn max_context_tokens(&self) -> usize {
             8192
-        }
-
-        fn count_tokens(&self, text: &str) -> usize {
-            text.split_whitespace().count()
-        }
-
-        async fn is_ready(&self) -> Result<bool> {
-            Ok(true)
         }
 
         fn enforces(
@@ -268,6 +311,16 @@ mod tests {
             false
         }
     }
+
+    impl lattice_core::application::ports::TokenCounting for GatedLlm {
+        fn count_tokens(&self, text: &str) -> usize {
+            text.split_whitespace().count()
+        }
+    }
+
+    impl lattice_core::application::ports::BackendTelemetry for GatedLlm {}
+
+    impl lattice_core::application::ports::PromptCacheControl for GatedLlm {}
 
     struct UnitEmbedder;
 
@@ -443,5 +496,29 @@ mod tests {
         trigger.clear_post_index_hook();
         background.close();
         background.wait().await;
+    }
+
+    #[tokio::test]
+    async fn next_summary_wait_parks_when_empty_and_schedules_deferred_retry() {
+        let db = test_db().await;
+        assert_eq!(next_summary_wait(&db).await, None);
+
+        super::super::repository::enqueue_work(&db, "doc-1")
+            .await
+            .unwrap();
+        let (doc_id, rev) = super::super::repository::next_work(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(doc_id, "doc-1");
+        super::super::repository::defer_work(&db, &doc_id, &rev)
+            .await
+            .unwrap();
+
+        let wait = next_summary_wait(&db).await;
+        assert!(
+            wait.is_some_and(|d| d >= Duration::from_secs(1) && d <= Duration::from_secs(65)),
+            "expected ~60s deferred wait, got {wait:?}"
+        );
     }
 }

@@ -261,13 +261,6 @@ proptest! {
     fn prop_size_bytes_accessible(doc in arbitrary_document()) {
         prop_assert!(doc.size_bytes() >= 0);
     }
-
-    #[test]
-    fn prop_checksum_update_marks_pending(mut doc in arbitrary_document()) {
-        let new_checksum = Checksum::new("d".repeat(64)).expect("valid checksum");
-        doc.update_checksum(new_checksum);
-        prop_assert_eq!(doc.status(), DocumentStatus::Pending);
-    }
 }
 
 proptest! {

@@ -70,6 +70,15 @@ pub const TEMPLATE_TOKENS_PER_MESSAGE: usize = 8;
 /// to spare.
 pub const TEMPLATE_TOKENS_FOR_ANSWER: usize = 16;
 
+/// Unified template framing overhead in tokens for a request with
+/// `message_count` messages: per-message role/boundary framing plus the
+/// assistant reply-opening header.
+pub const fn message_framing_tokens(message_count: usize) -> usize {
+    TEMPLATE_TOKENS_PER_MESSAGE
+        .saturating_mul(message_count)
+        .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER)
+}
+
 /// Tokens in `chars` characters at `chars_per_token`, rounded up.
 pub fn tokens_for_chars(chars: usize, chars_per_token: f64) -> usize {
     if chars == 0 {
@@ -84,7 +93,7 @@ pub fn tokens_for_chars(chars: usize, chars_per_token: f64) -> usize {
 }
 
 /// Estimated tokens in `text`, for code with no model port in reach. With a
-/// port, use [`LLMPort::count_tokens`]: it is calibrated against the backend.
+/// port, use [`TokenCounting::count_tokens`]: it is calibrated against the backend.
 pub fn estimate_tokens(text: &str) -> usize {
     tokens_for_chars(text.chars().count(), DEFAULT_CHARS_PER_TOKEN)
 }
@@ -141,12 +150,13 @@ pub struct ToolDefinition {
     pub parameters: serde_json::Value,
 }
 
-/// Port for LLM generation.
+/// Core LLM completion execution and readiness probe.
 ///
-/// Implementations must be thread-safe, report the window they were started
-/// with, and fail a request rather than truncate it silently.
+/// Simple completion callers that only execute requests and check service
+/// readiness depend on `CompletionPort` rather than the full [`LLMPort`]
+/// supertrait.
 #[async_trait]
-pub trait LLMPort: Send + Sync {
+pub trait CompletionPort: Send + Sync {
     /// One completion. Native tool IDs and results, usage, the finish reason
     /// and the provider's replay items all survive the round trip.
     async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse>;
@@ -197,49 +207,24 @@ pub trait LLMPort: Send + Sync {
         Ok(response)
     }
 
+    /// Whether the service is ready to answer: `Ok(false)` when it is not
+    /// (model not loaded, server unreachable), `Err` when the check itself
+    /// failed.
+    async fn is_ready(&self) -> Result<bool>;
+}
+
+/// Read-only model identity, context window, and declared capability flags.
+///
+/// Capability inspectors, window guards, and tool builders depend on
+/// `ModelCapabilities` without pulling in completion, telemetry, or cache
+/// controls.
+pub trait ModelCapabilities: Send + Sync {
     /// The name of the underlying model (e.g. "llama3.1:8b", "claude-sonnet"),
     /// for logs and diagnostics.
     fn model_name(&self) -> &str;
 
     /// The context window, in tokens, that prompt and answer share.
     fn max_context_tokens(&self) -> usize;
-
-    /// Characters per token this backend's tokenizer averages.
-    ///
-    /// Starts at [`DEFAULT_CHARS_PER_TOKEN`]; a scheduled backend calibrates it
-    /// against the prompt tokens the server reports.
-    fn chars_per_token(&self) -> f64 {
-        DEFAULT_CHARS_PER_TOKEN
-    }
-
-    /// Estimate the number of tokens in a text string.
-    ///
-    /// Used for context window management: `ceil(chars / chars_per_token)`.
-    /// An approximation; [`Self::count_tokens_exact`] asks the backend's own
-    /// tokenizer where one is reachable.
-    fn count_tokens(&self, text: &str) -> usize {
-        tokens_for_chars(text.chars().count(), self.chars_per_token())
-    }
-
-    /// Tokens in `text` as the backend's own tokenizer counts them, where it
-    /// can be asked; otherwise the estimate. [`Self::counts_tokens_exactly`]
-    /// says which.
-    ///
-    /// For budget decisions that are final, not for every count: it may cost
-    /// a round trip to the server.
-    async fn count_tokens_exact(&self, text: &str) -> Result<usize> {
-        Ok(self.count_tokens(text))
-    }
-
-    /// Whether [`Self::count_tokens_exact`] reaches a real tokenizer.
-    fn counts_tokens_exactly(&self) -> bool {
-        false
-    }
-
-    /// Whether the service is ready to answer: `Ok(false)` when it is not
-    /// (model not loaded, server unreachable), `Err` when the check itself
-    /// failed.
-    async fn is_ready(&self) -> Result<bool>;
 
     /// Whether this backend accepts `tools` and returns native tool calls.
     ///
@@ -291,7 +276,49 @@ pub trait LLMPort: Send + Sync {
     fn provider_name(&self) -> &str {
         "unknown"
     }
+}
 
+/// Token estimation and backend-native exact token counting.
+///
+/// Prompt packagers, context assemblers, and budget helpers depend only on
+/// `TokenCounting` rather than full inference completion.
+#[async_trait]
+pub trait TokenCounting: Send + Sync {
+    /// Characters per token this backend's tokenizer averages.
+    ///
+    /// Starts at [`DEFAULT_CHARS_PER_TOKEN`]; a scheduled backend calibrates it
+    /// against the prompt tokens the server reports.
+    fn chars_per_token(&self) -> f64 {
+        DEFAULT_CHARS_PER_TOKEN
+    }
+
+    /// Estimate the number of tokens in a text string.
+    ///
+    /// Used for context window management: `ceil(chars / chars_per_token)`.
+    /// An approximation; [`Self::count_tokens_exact`] asks the backend's own
+    /// tokenizer where one is reachable.
+    fn count_tokens(&self, text: &str) -> usize {
+        tokens_for_chars(text.chars().count(), self.chars_per_token())
+    }
+
+    /// Tokens in `text` as the backend's own tokenizer counts them, where it
+    /// can be asked; otherwise the estimate. [`Self::counts_tokens_exactly`]
+    /// says which.
+    ///
+    /// For budget decisions that are final, not for every count: it may cost
+    /// a round trip to the server.
+    async fn count_tokens_exact(&self, text: &str) -> Result<usize> {
+        Ok(self.count_tokens(text))
+    }
+
+    /// Whether [`Self::count_tokens_exact`] reaches a real tokenizer.
+    fn counts_tokens_exactly(&self) -> bool {
+        false
+    }
+}
+
+/// Runtime backend liveness, measured throughput pace, and scheduler load.
+pub trait BackendTelemetry: Send + Sync {
     /// Whether the process behind this port is still there to answer. Cheap:
     /// no network round trip. The role caches drop a port that says no, so a
     /// local server that crashed is started again on the next request instead
@@ -315,7 +342,30 @@ pub trait LLMPort: Send + Sync {
     fn requests(&self) -> Option<RequestLoad> {
         None
     }
+}
 
+/// Typed prompt-cache lease guard held by [`CacheHold`].
+///
+/// Dropping a `CacheLease` releases the underlying backend cache hold (for
+/// example, a llama-server slot reservation), without erasing types behind
+/// `dyn Any`.
+pub trait CacheLease: Send + Sync {}
+
+/// A hold from [`PromptCacheControl::hold_cache`]; dropping it lets the hold go.
+pub struct CacheHold {
+    _lease: Box<dyn CacheLease>,
+}
+
+impl CacheHold {
+    pub fn new(lease: impl CacheLease + 'static) -> Self {
+        Self {
+            _lease: Box::new(lease),
+        }
+    }
+}
+
+/// Prompt KV-cache slot pinning and prefix-reuse control.
+pub trait PromptCacheControl: Send + Sync {
     /// Keeps the cached prompt of requests sent under `key` for the caller
     /// until the hold drops, where the backend keeps prompts per slot: work
     /// nobody waits on runs elsewhere or after. Every request the holder sends
@@ -335,17 +385,21 @@ pub trait LLMPort: Send + Sync {
     }
 }
 
-/// A hold from [`LLMPort::hold_cache`]; dropping it lets the hold go.
-pub struct CacheHold {
-    _hold: Box<dyn std::any::Any + Send + Sync>,
+/// Full-stack port for LLM generation, composing the orthogonal sub-traits
+/// [`CompletionPort`], [`ModelCapabilities`], [`TokenCounting`],
+/// [`BackendTelemetry`], and [`PromptCacheControl`].
+///
+/// Implementations must be thread-safe, report the window they were started
+/// with, and fail a request rather than truncate it silently. Narrow consumers
+/// should depend only on the orthogonal sub-trait(s) they actually use.
+pub trait LLMPort:
+    CompletionPort + ModelCapabilities + TokenCounting + BackendTelemetry + PromptCacheControl
+{
 }
 
-impl CacheHold {
-    pub fn new(hold: impl std::any::Any + Send + Sync) -> Self {
-        Self {
-            _hold: Box::new(hold),
-        }
-    }
+impl<T> LLMPort for T where
+    T: CompletionPort + ModelCapabilities + TokenCounting + BackendTelemetry + PromptCacheControl
+{
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -682,19 +736,43 @@ pub enum Finish {
     Filtered,
 }
 
-/// Fragments of a finish reason that mean the reply stopped at its output limit.
-const CUT_OFF_MARKERS: [&str; 4] = ["length", "max_tokens", "max_output_tokens", "incomplete"];
+/// Fragments of a finish reason that mean the reply stopped at its output or
+/// context limit (OpenAI/llama.cpp `length`/`incomplete`/`max_output_tokens`,
+/// Anthropic `max_tokens`/`model_context_window_exceeded`, Gemini `MAX_TOKENS`).
+const CUT_OFF_MARKERS: [&str; 5] = [
+    "length",
+    "max_tokens",
+    "max_output_tokens",
+    "incomplete",
+    "model_context_window_exceeded",
+];
+
+/// Fragments of a finish reason that mean a safety/policy filter blocked the
+/// reply (OpenAI `content_filter`, Gemini `SAFETY`/`RECITATION`/
+/// `PROHIBITED_CONTENT`/`BLOCKLIST`/`SPII`/`IMAGE_SAFETY`).
+const FILTERED_MARKERS: [&str; 7] = [
+    "content_filter",
+    "safety",
+    "recitation",
+    "prohibited_content",
+    "blocklist",
+    "spii",
+    "image_safety",
+];
 
 impl Finish {
     /// What a provider's finish reason says, compared without case.
     pub fn of(reason: &str) -> Self {
-        let reason = reason.to_ascii_lowercase();
-        if CUT_OFF_MARKERS.iter().any(|marker| reason.contains(marker)) {
-            Self::CutOff
-        } else if reason.contains("content_filter") {
+        let reason = reason.trim().to_ascii_lowercase();
+        if FILTERED_MARKERS
+            .iter()
+            .any(|marker| reason.contains(marker))
+        {
             Self::Filtered
-        } else if reason == "refusal" {
+        } else if reason == "refusal" || reason.contains("refusal") {
             Self::Declined
+        } else if CUT_OFF_MARKERS.iter().any(|marker| reason.contains(marker)) {
+            Self::CutOff
         } else {
             Self::Complete
         }

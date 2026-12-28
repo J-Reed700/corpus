@@ -202,7 +202,7 @@ impl ReindexDocumentUseCase {
         let quality_score = metadata_extractor.calculate_quality_score(
             &content,
             file_metadata.size_bytes(),
-            file_metadata.modified_at(),
+            *document.modified_at(),
         );
 
         // Count words
@@ -324,7 +324,7 @@ impl ReindexDocumentUseCase {
         }
         embedding::ops::delete_by_document_id(&mut tx, &id).await?;
         document::ops::save(&mut tx, document).await?;
-        embedding::ops::save_batch(&mut tx, entries).await?;
+        embedding::ops::save_batch(&mut tx, &entries).await?;
         tx.commit().await?;
         Ok(())
     }

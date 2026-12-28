@@ -271,10 +271,13 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
     let sweep_gate_for_cleanup = Arc::clone(&sweep_gate);
     background.spawn(async move {
         use super::startup_reconciliation::{
-            reconcile_orphaned_files, reconcile_orphaned_sessions,
+            reconcile_orphaned_files, reconcile_orphaned_sessions, sweep_stale_model_part_files,
+            STALE_MODEL_PART_MAX_AGE,
         };
 
-        match reconcile_orphaned_sessions(reconcile_repo, model_repo_for_cleanup.clone()).await {
+        match reconcile_orphaned_sessions(reconcile_repo.clone(), model_repo_for_cleanup.clone())
+            .await
+        {
             Ok(count) if count > 0 => {
                 tracing::info!("Cleaned up {} orphaned session(s) on startup", count);
             }
@@ -301,6 +304,27 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
             }
             Err(e) => {
                 tracing::error!("Failed to clean orphaned model files: {}", e);
+            }
+        }
+
+        match sweep_stale_model_part_files(
+            reconcile_repo,
+            &model_dir_for_cleanup,
+            &sweep_gate_for_cleanup,
+            STALE_MODEL_PART_MAX_AGE,
+        )
+        .await
+        {
+            Ok(count) if count > 0 => {
+                tracing::info!(
+                    count,
+                    "Cleaned up {} stale model .part file(s) on startup",
+                    count
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!("Failed to sweep stale model .part files: {}", e);
             }
         }
     });
@@ -445,20 +469,36 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
 
     // Queue promotion must not run inside the event consumer: a full bounded
     // event channel would otherwise deadlock the consumer on its own sends.
+    // Driven by `DownloadManager::queue_notify()` so idle periods wake zero times.
     let queue_manager = download_manager.clone();
     let queue_cancel = shutdown_token.clone();
-    background.spawn(async move {
-        loop {
-            tokio::select! {
-                biased;
-                _ = queue_cancel.cancelled() => break,
-                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+    if let Some(queue_notify) = queue_manager.queue_notify() {
+        background.spawn(async move {
+            const RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_secs(5);
+            loop {
+                // Register interest BEFORE draining so a concurrent enqueue or
+                // slot release cannot be missed between draining and parking.
+                let notified = queue_notify.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+
+                let failed = match queue_manager.process_pending_queue().await {
+                    Ok(()) => false,
+                    Err(error) => {
+                        tracing::warn!(%error, "Download queue promotion failed");
+                        true
+                    }
+                };
+
+                tokio::select! {
+                    biased;
+                    _ = queue_cancel.cancelled() => break,
+                    _ = &mut notified => {}
+                    _ = tokio::time::sleep(RETRY_BACKOFF), if failed => {}
+                }
             }
-            if let Err(error) = queue_manager.process_pending_queue().await {
-                tracing::warn!(%error, "Download queue promotion failed");
-            }
-        }
-    });
+        });
+    }
 
     let download_state =
         crate::features::download::commands::DownloadCommandState::new(download_manager);
@@ -484,8 +524,23 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
 
     let summaries_enabled = read_summary_tier_flag(container.settings_repository().as_ref()).await;
 
+    super::idle_maintenance::spawn_idle_maintenance(
+        super::idle_maintenance::IdleMaintenanceContext {
+            database: container.database().clone(),
+            data_dir: container.core.data_dir().to_path_buf(),
+            jobs: Arc::clone(container.jobs()),
+            runtime_index: container.search.runtime_index(),
+            embedding_switch: Arc::clone(&container.engines().embedding_switch),
+            saved_embedding: Arc::new(super::idle_maintenance::ActiveModelSpace {
+                active_models: container.active_models(),
+                starter: Arc::clone(&container.engines().embedding_starter),
+            }),
+        },
+        &background,
+    );
+
     let embedding_state = crate::features::embedding::commands::EmbeddingState::new(
-        container.embedding_runtime.clone(),
+        container.embedding_runtime().clone(),
     );
     app_handle.manage(container);
     tracing::info!("DI container registered in Tauri state");
@@ -499,20 +554,7 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
         if let Some(controller) =
             app_handle.try_state::<crate::features::hub::runtime_host::HubHostController>()
         {
-            if let Ok(host_cfg) =
-                crate::features::hub::repository::control_store::load_host_settings(
-                    container.database(),
-                )
-                .await
-            {
-                if host_cfg.enabled && host_cfg.auto_start {
-                    if let Err(error) =
-                        crate::features::hub::di::start_in_app_host(&container, &controller).await
-                    {
-                        tracing::warn!(%error, "Failed to auto-start in-app Memory Hub host");
-                    }
-                }
-            }
+            crate::features::hub::di::maybe_auto_start_in_app_host(&container, &controller).await;
         }
     } else {
         tracing::warn!("prewarm: Container missing from Tauri state immediately after manage()");

@@ -24,7 +24,7 @@ use lattice_core::shared::persistence::Database;
 use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus, JobStore, NewJob};
 use sha2::{Digest, Sha256};
 use std::net::SocketAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use url::Url;
 
@@ -77,6 +77,9 @@ pub fn compose_host_status(
         ),
         HubHostRuntimeState::Failed { message } => ("failed".to_owned(), None, None, Some(message)),
     };
+    let mcp_endpoint = crate::features::hub::commands::clients::mcp_endpoint(
+        bound_addr.as_deref().unwrap_or(&settings.bind_addr),
+    );
     HubHostStatusDto {
         state,
         bound_addr,
@@ -88,6 +91,7 @@ pub fn compose_host_status(
         allow_hosts: settings.allow_hosts,
         allow_origins: settings.allow_origins,
         default_vault_sensitivity: settings.default_vault_sensitivity.as_str().to_owned(),
+        mcp_endpoint,
     }
 }
 
@@ -188,6 +192,7 @@ pub async fn hub_save_host_config_impl(
     }
     let _ = probe_policy;
 
+    let guard = controller.lock_lifecycle().await;
     let previous = control_store::load_host_settings(db)
         .await
         .map_err(map_hub_err)?;
@@ -208,9 +213,10 @@ pub async fn hub_save_host_config_impl(
     let runtime = if saved.enabled {
         controller.status().await
     } else {
-        controller.stop(UI_DRAIN).await
+        controller.stop_with_guard(&guard, UI_DRAIN).await
     };
     let restart = HostRestart::after(&runtime, &previous, &saved);
+    drop(guard);
     Ok(SavedHostConfig {
         status: compose_host_status(runtime, saved),
         restart,
@@ -221,13 +227,15 @@ pub async fn hub_stop_host_impl(
     db: &Database,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
-    let runtime = controller.stop(UI_DRAIN).await;
+    let guard = controller.lock_lifecycle().await;
+    let runtime = controller.stop_with_guard(&guard, UI_DRAIN).await;
     control_store::set_host_enabled(db, false)
         .await
         .map_err(map_hub_err)?;
     let settings = control_store::load_host_settings(db)
         .await
         .map_err(map_hub_err)?;
+    drop(guard);
     Ok(compose_host_status(runtime, settings))
 }
 
@@ -256,24 +264,45 @@ pub async fn hub_get_spoke_status_impl(
         // repository-barrier-allow: the token is a file outside the database, and this reports whether it is there.
         .is_some_and(|p| Path::new(p).is_file());
 
-    let (sync_state, last_error) = if queued_or_running {
-        ("running".to_owned(), None)
-    } else if pull_sync.state == "running" {
-        // Its job is gone, so nothing will ever finish it.
-        (
-            "failed".to_owned(),
-            Some("The last sync stopped before it finished. Start it again.".to_owned()),
-        )
-    } else {
-        (pull_sync.state, pull_sync.last_error)
+    let sync_matches_configured_hub = match (
+        settings.hub_url.as_deref(),
+        pull_sync
+            .hub_url
+            .as_deref()
+            .and_then(|raw| Url::parse(raw).ok()),
+    ) {
+        (Some(configured), Some(synced)) => is_same_hub(configured, &synced),
+        (_, None) => true,
+        (None, Some(_)) => false,
     };
 
-    Ok(HubSpokeStatusDto {
-        role: settings.role.as_str().to_owned(),
-        hub_url: settings.hub_url,
-        has_credential: tokens.overrides_saved() || has_file,
-        memory_forwarding: settings.memory_forwarding.as_str().to_owned(),
-        pull_sync: HubPullSyncStatusDto {
+    let pull_sync_dto = if !queued_or_running && !sync_matches_configured_hub {
+        HubPullSyncStatusDto {
+            state: "idle".to_owned(),
+            hub_url: None,
+            docs_complete: false,
+            memories_complete: false,
+            disconnect_on_complete: false,
+            docs_synced: 0,
+            docs_deduped: 0,
+            memories_synced: 0,
+            memories_deduped: 0,
+            last_error: None,
+            completed_at: None,
+        }
+    } else {
+        let (sync_state, last_error) = if queued_or_running {
+            ("running".to_owned(), None)
+        } else if pull_sync.state == "running" {
+            // Its job is gone, so nothing will ever finish it.
+            (
+                "failed".to_owned(),
+                Some("The last sync stopped before it finished. Start it again.".to_owned()),
+            )
+        } else {
+            (pull_sync.state, pull_sync.last_error)
+        };
+        HubPullSyncStatusDto {
             state: sync_state,
             hub_url: pull_sync.hub_url,
             docs_complete: pull_sync.docs_complete,
@@ -285,8 +314,21 @@ pub async fn hub_get_spoke_status_impl(
             memories_deduped: pull_sync.memories_deduped,
             last_error,
             completed_at: pull_sync.completed_at,
-        },
+        }
+    };
+
+    Ok(HubSpokeStatusDto {
+        role: settings.role.as_str().to_owned(),
+        hub_url: settings.hub_url,
+        has_credential: tokens.overrides_saved() || has_file,
+        memory_forwarding: settings.memory_forwarding.as_str().to_owned(),
+        pull_sync: pull_sync_dto,
     })
+}
+
+struct SaveConnectionOutcome {
+    cancelled_jobs: Vec<String>,
+    replaced_credential_ref: Option<String>,
 }
 
 pub async fn hub_save_spoke_config_impl(
@@ -296,9 +338,9 @@ pub async fn hub_save_spoke_config_impl(
     jobs: Option<&Arc<JobRuntime>>,
     request: HubSaveSpokeConfigRequestDto,
 ) -> Result<HubSpokeStatusDto> {
-    let cancelled_jobs = save_connection(db, data_dir, tokens, request).await?;
+    let outcome = save_connection(db, data_dir, tokens, request).await?;
     if let Some(jobs) = jobs {
-        for job_id in &cancelled_jobs {
+        for job_id in &outcome.cancelled_jobs {
             jobs.cancelled(job_id).await;
         }
         // A new token, or forwarding switched on again, may be all they needed.
@@ -307,8 +349,8 @@ pub async fn hub_save_spoke_config_impl(
             tracing::warn!(%error, "Could not queue unsent memory changes for the Hub again");
         }
     }
-    if let Err(error) = spoke_token::clean_up(db, data_dir).await {
-        tracing::warn!(%error, "Could not remove the token of a replaced Hub connection");
+    if let Some(old_ref) = outcome.replaced_credential_ref {
+        spoke_token::discard_async(PathBuf::from(old_ref)).await;
     }
     hub_get_spoke_status_impl(db, tokens).await
 }
@@ -321,7 +363,7 @@ async fn save_connection(
     data_dir: &Path,
     tokens: &dyn SpokeTokenProvider,
     request: HubSaveSpokeConfigRequestDto,
-) -> Result<Vec<String>> {
+) -> Result<SaveConnectionOutcome> {
     let role = match request.role.trim() {
         "hub" => SpokeRole::Hub,
         "spoke" => SpokeRole::Spoke,
@@ -352,9 +394,7 @@ async fn save_connection(
                 .into(),
         ));
     }
-    let mut tx = db.begin_write().await?;
-    let existing = spoke_store::load_spoke_settings_in(tx.reading()).await?;
-    let (hub_url, allow_insecure_http, same_hub) = match request
+    let parsed_hub_url = match request
         .hub_url
         .as_deref()
         .map(str::trim)
@@ -363,68 +403,82 @@ async fn save_connection(
         Some(raw) => {
             let parsed = Url::parse(raw)
                 .map_err(|e| AppError::InvalidInput(format!("Invalid hub URL '{raw}': {e}")))?;
-            let same_hub = existing
-                .hub_url
-                .as_deref()
-                .is_some_and(|saved| is_same_hub(saved, &parsed));
-            // The opt-in to plain `http://` belongs to one Hub too.
-            let allow_insecure_http = existing.allow_insecure_http && same_hub;
-            SpokeHttpClient::validate_hub_url(&parsed, allow_insecure_http)
-                .map_err(|e| AppError::InvalidInput(e.to_string()))?;
-            if new_token.is_none() {
-                ensure_token_belongs_to(&parsed, &existing, tokens)?;
-            }
-            (
-                Some(raw.trim_end_matches('/').to_owned()),
-                allow_insecure_http,
-                same_hub,
-            )
+            Some((raw.trim_end_matches('/').to_owned(), parsed))
         }
-        None => (None, false, false),
+        None => None,
     };
 
-    let written = new_token
-        .map(|token| spoke_token::write_new(data_dir, token))
-        .transpose()?;
-    let target_changed =
-        role != SpokeRole::Spoke || hub_url.is_none() || (existing.hub_url.is_some() && !same_hub);
-    let settings = SpokeSettings {
-        role,
-        hub_url,
-        // Never keep a prior Hub's credential file when clearing the URL or
-        // switching to a different Hub.
-        credential_ref: match &written {
-            Some(path) => Some(path.display().to_string()),
-            None if same_hub => existing.credential_ref,
-            None => None,
-        },
-        memory_forwarding,
-        allow_insecure_http,
+    let written = match new_token {
+        Some(token) => Some(spoke_token::write_new_async(data_dir, token).await?),
+        None => None,
     };
-    let saved = match spoke_store::save_spoke_settings_in(&mut tx, &settings).await {
-        Ok(()) => {
-            let cancelled = if target_changed {
-                spoke_store::cancel_live_spoke_jobs_in(
-                    &mut tx,
-                    &[
-                        HUB_UPLINK_JOB_KIND,
-                        HUB_MEMORY_FORWARD_JOB_KIND,
-                        HUB_PULL_SYNC_JOB_KIND,
-                    ],
-                )
-                .await
-            } else {
-                Ok(Vec::new())
-            };
-            match cancelled {
-                Ok(ids) => tx.commit().await.map(|()| ids).map_err(AppError::from),
-                Err(error) => Err(error),
+
+    let saved = async {
+        let mut tx = db.begin_write().await?;
+        let existing = spoke_store::load_spoke_settings_in(tx.reading()).await?;
+        let (hub_url, allow_insecure_http, same_hub) = match parsed_hub_url {
+            Some((normalized_raw, parsed)) => {
+                let same_hub = existing
+                    .hub_url
+                    .as_deref()
+                    .is_some_and(|saved| is_same_hub(saved, &parsed));
+                // The opt-in to plain `http://` belongs to one Hub too.
+                let allow_insecure_http = existing.allow_insecure_http && same_hub;
+                SpokeHttpClient::validate_hub_url(&parsed, allow_insecure_http)
+                    .map_err(|e| AppError::InvalidInput(e.to_string()))?;
+                if new_token.is_none() {
+                    ensure_token_belongs_to(&parsed, &existing, tokens)?;
+                }
+                (Some(normalized_raw), allow_insecure_http, same_hub)
             }
-        }
-        Err(error) => Err(error),
-    };
-    if let (Err(_), Some(path)) = (&saved, &written) {
-        spoke_token::discard(path);
+            None => (None, false, false),
+        };
+
+        let previous_credential_ref = existing.credential_ref.clone();
+        let target_changed = role != SpokeRole::Spoke
+            || hub_url.is_none()
+            || (existing.hub_url.is_some() && !same_hub);
+        let settings = SpokeSettings {
+            role,
+            hub_url,
+            // Never keep a prior Hub's credential file when clearing the URL or
+            // switching to a different Hub.
+            credential_ref: match &written {
+                Some(path) => Some(path.display().to_string()),
+                None if same_hub => existing.credential_ref,
+                None => None,
+            },
+            memory_forwarding,
+            allow_insecure_http,
+        };
+        let replaced_credential_ref = if previous_credential_ref != settings.credential_ref {
+            previous_credential_ref
+        } else {
+            None
+        };
+        spoke_store::save_spoke_settings_in(&mut tx, &settings).await?;
+        let cancelled = if target_changed {
+            spoke_store::cancel_live_spoke_jobs_in(
+                &mut tx,
+                &[
+                    HUB_UPLINK_JOB_KIND,
+                    HUB_MEMORY_FORWARD_JOB_KIND,
+                    HUB_PULL_SYNC_JOB_KIND,
+                ],
+            )
+            .await?
+        } else {
+            Vec::new()
+        };
+        tx.commit().await.map_err(AppError::from)?;
+        Ok::<SaveConnectionOutcome, AppError>(SaveConnectionOutcome {
+            cancelled_jobs: cancelled,
+            replaced_credential_ref,
+        })
+    }
+    .await;
+    if let (Err(_), Some(path)) = (&saved, written) {
+        spoke_token::discard_async(path).await;
     }
     saved
 }

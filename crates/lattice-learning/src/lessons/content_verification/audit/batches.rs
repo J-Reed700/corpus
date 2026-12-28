@@ -95,11 +95,14 @@ pub(crate) fn plan(claims: &[AuditClaim], sizer: &dyn Sizer) -> Planned {
 
 /// The parts of a claim too large for one request, or why it has none.
 fn split(index: usize, claim: &AuditClaim, sizer: &dyn Sizer) -> Result<Vec<Item>, Oversize> {
+    // A part's request says which part it is, so it is measured saying so. How
+    // many there are is known only at the end: at most one for each passage.
+    let most = claim.passages.len();
     let item = |passages: Vec<usize>, context| Item {
         claim: index,
         passages,
         context,
-        part: None,
+        part: (most > 1).then_some((most, most)),
     };
     if claim.passages.is_empty() {
         let reduced = item(Vec::new(), Context::Paragraph);
@@ -141,10 +144,8 @@ fn split(index: usize, claim: &AuditClaim, sizer: &dyn Sizer) -> Result<Vec<Item
         parts.push(item(group, Context::Unit));
     }
     let of = parts.len();
-    if of > 1 {
-        for (position, part) in parts.iter_mut().enumerate() {
-            part.part = Some((position + 1, of));
-        }
+    for (position, part) in parts.iter_mut().enumerate() {
+        part.part = (of > 1).then_some((position + 1, of));
     }
     Ok(parts)
 }

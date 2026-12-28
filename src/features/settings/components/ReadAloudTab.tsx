@@ -8,24 +8,28 @@ import { useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Pause, Volume2 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { Button, PageHeader, SettingsRow, SettingsSection } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { DownloadFailure } from '@/features/model/components/Downloads/DownloadFailure';
-import { InlineDownloadStatus } from '@/features/model/components/Downloads/InlineDownloadStatus';
-import { InstalledDownload } from '@/features/model/components/Downloads/InstalledDownload';
-import { useAggregatedDownloads } from '@/features/model/hooks/useAggregatedDownloads';
-import { useDownloadPhase } from '@/features/model/hooks/useDownloadPhase';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import { useRemoveDownloadedModel } from '@/features/model/hooks/useRemoveDownloadedModel';
+import {
+  DownloadFailure,
+  InlineDownloadStatus,
+  InstalledDownload,
+  useAggregatedDownloads,
+  useDownloadPhase,
+  useDownloadState,
+  useRemoveDownloadedModel,
+} from '@/features/model';
 import {
   SPEECH_STATUS_QUERY_KEY,
+  SPEEDS,
   stopSpeaking,
   useSpeaker,
   useSpeechPlayback,
+  useSpeechPrefsStore,
   useSpeechStatusQuery,
-} from '@/features/speech/hooks/useSpeech';
-import { SPEEDS, useSpeechPrefsStore } from '@/features/speech/stores/speechPrefsStore';
+} from '@/features/speech';
 import type { SpeechAccentDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
 import { useToastStore } from '@/stores/toastStore';
@@ -132,7 +136,12 @@ function DownloadRow({
 }
 
 export function ReadAloudTab() {
-  const { voice, speed, setVoice, setSpeed } = useSpeechPrefsStore();
+  const { voice, speed, setVoice, setSpeed } = useSpeechPrefsStore(useShallow((state) => ({
+    voice: state.voice,
+    speed: state.speed,
+    setVoice: state.setVoice,
+    setSpeed: state.setSpeed,
+  })));
   const speak = useSpeaker();
   const playback = useSpeechPlayback();
   const { data: speech, isError, refetch, isFetchedAfterMount } = useSpeechStatusQuery({

@@ -46,7 +46,7 @@ sidecar whose checksum does not match the lock.
 
 ## Bumping llama.cpp or rebuilding
 
-1. In `scripts/llama-server.lock`, set `llama_cpp_tag` (for a rebuild, keep it), set `release` to `llama/<llama_cpp_tag>-r<N>` with a new `N`, and delete the `sha256` lines.
+1. In `scripts/llama-server.lock`, set `llama_cpp_tag` and its dereferenced 40-char commit SHA `llama_cpp_commit` (for a rebuild, keep both), set `release` to `llama/<llama_cpp_tag>-r<N>` with a new `N`, and delete the `sha256` lines.
    From a checkout of that upstream tag, run `python3 crates/lattice-desktop/scripts/update-llama-architectures.py /path/to/llama.cpp`. Commit the generated `scripts/llama-architectures.txt` with the pin. Download compatibility checks inspect the selected GGUF header against this list; a test rejects a manifest from a different engine tag. Recognizing an architecture does not guarantee enough memory or support for every quantization.
 2. Optional dry run: run **Build llama-server sidecar binaries** from the Actions tab on your branch. It builds and verifies all six binaries without publishing. Pull requests that touch the pipeline do the same automatically.
 3. Commit the lock, then push the matching tag: `git tag llama/<llama_cpp_tag>-r<N> && git push origin llama/<llama_cpp_tag>-r<N>`. The workflow checks that the tag equals the lock's `release` and publishes the release.
