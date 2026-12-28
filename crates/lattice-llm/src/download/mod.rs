@@ -9,6 +9,7 @@ pub mod download_repository;
 pub mod engine;
 pub mod events;
 pub mod manager;
+mod proxy_resolver;
 pub mod vision_projector;
 
 #[cfg(test)]

@@ -46,7 +46,7 @@ use lattice_core::application::ports::EmbeddingPort;
 use lattice_core::application::ports::SearchServiceTrait;
 #[cfg(test)]
 use lattice_core::application::ports::{
-    ChunkRepositoryPort, DocumentRepository, EmbeddingRepositoryPort, MentionRepositoryPort,
+    ChunkRepositoryPort, DocumentRepositoryPort, EmbeddingRepositoryPort, MentionRepositoryPort,
 };
 
 /// Mock dependency injection container for testing
@@ -100,8 +100,8 @@ impl MockAppContainer {
     // Repository accessors (trait objects for polymorphism)
 
     /// Get document repository as trait object (DDD port)
-    pub fn documents(&self) -> Arc<dyn DocumentRepository> {
-        Arc::clone(&self.document_repo) as Arc<dyn DocumentRepository>
+    pub fn documents(&self) -> Arc<dyn DocumentRepositoryPort> {
+        Arc::clone(&self.document_repo) as Arc<dyn DocumentRepositoryPort>
     }
 
     /// Get document repository as concrete type (for test inspection)
@@ -193,20 +193,22 @@ impl Default for MockAppContainer {
 }
 
 #[cfg(test)]
-pub(super) async fn save_test_document(
-    repo: &dyn DocumentRepository,
+async fn save_test_document(
+    repo: &dyn DocumentRepositoryPort,
     file_path: &str,
     file_name: &str,
     mime_type: &str,
     size_bytes: i64,
     checksum: &str,
 ) -> lattice_core::domain::entities::Document {
-    let validated_path =
-        lattice_core::shared::types::ValidatedFilePath::new(std::path::PathBuf::from(file_path))
-            .unwrap();
-    let checksum_vo =
-        lattice_core::domain::value_objects::checksum::Checksum::new(checksum.to_string()).unwrap();
-    let mut doc = lattice_core::domain::entities::Document::new(
+    use lattice_core::domain::entities::Document;
+    use lattice_core::domain::value_objects::Checksum;
+    use lattice_core::shared::types::ValidatedFilePath;
+    use std::path::PathBuf;
+
+    let validated_path = ValidatedFilePath::new(PathBuf::from(file_path)).unwrap();
+    let checksum_vo = Checksum::new(checksum.to_string()).unwrap();
+    let mut doc = Document::new(
         validated_path,
         file_name.to_string(),
         mime_type.to_string(),
@@ -490,7 +492,7 @@ mod tests_basic {
         let container = MockAppContainer::new();
 
         // This demonstrates that we can pass trait objects to functions
-        async fn save_and_find(repo: &dyn DocumentRepository) -> bool {
+        async fn create_and_find(repo: &dyn DocumentRepositoryPort) -> bool {
             let doc = save_test_document(
                 repo,
                 "/poly.txt",
@@ -508,7 +510,7 @@ mod tests_basic {
         }
 
         let repo = container.documents();
-        let found = save_and_find(repo.as_ref()).await;
+        let found = create_and_find(repo.as_ref()).await;
         assert!(found);
     }
 }
