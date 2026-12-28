@@ -426,9 +426,11 @@ fn test_concurrent_add_no_desync() {
 
     let state = index.state.read();
     assert_eq!(state.id_to_key.len(), 10);
-    assert_eq!(state.key_to_id.len(), 10);
+    assert_eq!(state.entries.len(), 10);
     for (id, &key) in &state.id_to_key {
-        assert_eq!(state.key_to_id.get(&key), Some(id));
+        let entry = state.entries.get(&key).unwrap();
+        assert_eq!(&entry.id, id);
+        assert!(Arc::ptr_eq(&entry.id, id));
     }
 }
 
@@ -776,20 +778,24 @@ fn chunks_for_one_document_share_interned_document_id_arc_across_insert_and_relo
     {
         let state = index.state.read();
         let (key_arc, _) = state.document_to_keys.get_key_value("doc-shared").unwrap();
-        let m1 = state.metadata.get("emb_1").unwrap();
-        let m2 = state.metadata.get("emb_2").unwrap();
-        assert!(Arc::ptr_eq(key_arc, &m1.document_id));
-        assert!(Arc::ptr_eq(key_arc, &m2.document_id));
+        let k1 = state.id_to_key["emb_1"];
+        let k2 = state.id_to_key["emb_2"];
+        let m1 = state.entries.get(&k1).unwrap();
+        let m2 = state.entries.get(&k2).unwrap();
+        assert!(Arc::ptr_eq(key_arc, m1.document_id.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(key_arc, m2.document_id.as_ref().unwrap()));
     }
     drop(index);
 
     let reloaded = USearchVectorIndex::open_or_create(4, index_path).unwrap();
     let state = reloaded.state.read();
     let (key_arc, _) = state.document_to_keys.get_key_value("doc-shared").unwrap();
-    let m1 = state.metadata.get("emb_1").unwrap();
-    let m2 = state.metadata.get("emb_2").unwrap();
-    assert!(Arc::ptr_eq(key_arc, &m1.document_id));
-    assert!(Arc::ptr_eq(key_arc, &m2.document_id));
+    let k1 = state.id_to_key["emb_1"];
+    let k2 = state.id_to_key["emb_2"];
+    let m1 = state.entries.get(&k1).unwrap();
+    let m2 = state.entries.get(&k2).unwrap();
+    assert!(Arc::ptr_eq(key_arc, m1.document_id.as_ref().unwrap()));
+    assert!(Arc::ptr_eq(key_arc, m2.document_id.as_ref().unwrap()));
 }
 
 #[test]
@@ -1107,7 +1113,7 @@ fn search_excluded_skips_denied_documents_and_preserves_recall_for_allowed_docs(
             .is_empty()
     );
 
-    // An unattributed vector (absent from key_to_document) must fail closed
+    // An unattributed vector (missing document_id) must fail closed
     // for both empty and non-empty deny-sets.
     index
         .add_embedding("e_unattributed".into(), vec![1.0, 0.0, 0.0])
@@ -1115,7 +1121,7 @@ fn search_excluded_skips_denied_documents_and_preserves_recall_for_allowed_docs(
     {
         let mut state = index.state.write();
         let key = state.id_to_key["e_unattributed"];
-        state.key_to_document.remove(&key);
+        state.entries.get_mut(&key).unwrap().document_id = None;
     }
     let empty_denied = HashSet::new();
     let with_empty =

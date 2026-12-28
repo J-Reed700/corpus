@@ -6,16 +6,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use parking_lot::RwLock;
 
-use lattice_core::application::ports::{
-    DocumentRepository, DocumentRepositoryPort, RepositoryPort,
-};
+use lattice_core::application::ports::{DocumentRepositoryPort, RepositoryPort};
 use lattice_core::domain::entities::Document;
 use lattice_core::shared::error::{AppError, Result};
 
 /// Mock document repository for testing with DDD ports.
 ///
-/// Implements `RepositoryPort<Document>`, `DocumentRepositoryPort`, and
-/// `DocumentRepository` for comprehensive testing without database dependencies.
+/// Implements both `RepositoryPort<Document>` and `DocumentRepositoryPort`
+/// for comprehensive testing without database dependencies.
 pub struct MockDocumentRepository {
     documents: Arc<RwLock<HashMap<String, Document>>>,
     paths: Arc<RwLock<HashMap<String, String>>>, // file_path -> id
@@ -201,5 +199,3 @@ impl DocumentRepositoryPort for MockDocumentRepository {
             .ok_or_else(|| AppError::NotFound(format!("Document not found: {document_id}")))
     }
 }
-
-impl DocumentRepository for MockDocumentRepository {}

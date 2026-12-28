@@ -13,7 +13,7 @@ use lattice_core::shared::runtime::background::BackgroundTasks;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{mpsc, Mutex, RwLock};
+use tokio::sync::{mpsc, Mutex, Notify, RwLock};
 use tokio::task::JoinHandle;
 
 /// Why a running download task is being told to stop. Pause and cancel are
@@ -42,6 +42,9 @@ pub struct DownloadManagerService {
     /// Serializes registration with queue promotion so a batch cannot become
     /// observable until every one of its sessions exists.
     pub(super) queue_gate: Arc<Mutex<()>>,
+    /// Wakes the background queue promoter whenever an item is queued or an
+    /// active transfer releases its concurrency slot.
+    pub(super) queue_notify: Arc<Notify>,
     pub(super) max_concurrent_downloads: usize,
     pub(super) event_tx: mpsc::Sender<DownloadEvent>,
     pub(super) event_rx: Arc<RwLock<Option<mpsc::Receiver<DownloadEvent>>>>,
@@ -69,6 +72,7 @@ impl DownloadManagerService {
             active_downloads: Arc::new(RwLock::new(HashMap::new())),
             download_queue: Arc::new(RwLock::new(VecDeque::new())),
             queue_gate: Arc::new(Mutex::new(())),
+            queue_notify: Arc::new(Notify::new()),
             max_concurrent_downloads: 2,
             event_tx,
             event_rx: Arc::new(RwLock::new(Some(event_rx))),

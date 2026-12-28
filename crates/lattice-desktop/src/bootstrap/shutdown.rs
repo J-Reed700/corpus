@@ -295,6 +295,29 @@ pub fn graceful_shutdown(app_handle: &tauri::AppHandle) {
                     "Database connection pool status before close"
                 );
 
+                // Truncate the WAL before closing so bulk writes from this
+                // session do not remain on disk between launches.
+                match tokio::time::timeout(
+                    Duration::from_secs(2),
+                    database.wal_checkpoint_truncate(),
+                )
+                .await
+                {
+                    Ok(Ok((busy, log, checkpointed))) => tracing::debug!(
+                        busy,
+                        log,
+                        checkpointed,
+                        "WAL checkpointed and truncated before shutdown"
+                    ),
+                    Ok(Err(error)) => tracing::debug!(
+                        %error,
+                        "WAL truncate checkpoint skipped during shutdown"
+                    ),
+                    Err(_) => tracing::debug!(
+                        "WAL truncate checkpoint timed out during shutdown; proceeding to close"
+                    ),
+                }
+
                 match tokio::time::timeout(DB_CLOSE_TIMEOUT, database.close()).await {
                     Ok(_) => tracing::info!("Database connections closed successfully"),
                     Err(_) => tracing::warn!(

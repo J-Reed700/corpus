@@ -67,3 +67,14 @@ tokio = { workspace = true, features = ["test-util"] }
 [features]
 # Exposes Whisper e2e helpers for `lattice-desktop` integration tests.
 test-support = ["lattice-core/test-support"]
+
+# Both Candle env tests run `harness = false` so `fn main()` executes on the
+# process's single OS thread (no libtest worker threads) before calling
+# `prefer_float_weights()` / `limit_candle_threads()`.
+[[test]]
+name = "candle_float_weights"
+harness = false
+
+[[test]]
+name = "candle_threads"
+harness = false

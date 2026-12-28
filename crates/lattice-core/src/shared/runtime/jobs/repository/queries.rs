@@ -4,6 +4,16 @@ use crate::shared::error::{AppError, Result};
 use crate::shared::persistence::Page;
 use sqlx::SqliteConnection;
 
+/// Result of a single collapsed dispatcher sweep across all registered job kinds.
+pub(in super::super) struct DueSweep {
+    /// Pending job IDs due now across all requested kinds, ordered by
+    /// `(rank ASC NULLS LAST, created_at ASC, rowid ASC)`.
+    pub(in super::super) due_ids: Vec<String>,
+    /// Earliest future `retry_not_before` timestamp (Unix milliseconds) among
+    /// deferred pending jobs of the requested kinds, or `None` when none wait.
+    pub(in super::super) next_retry_not_before_ms: Option<i64>,
+}
+
 impl JobStore {
     pub async fn get(&self, id: &str) -> Result<JobRecord> {
         let mut read = self.db.begin_read().await?;
@@ -162,5 +172,63 @@ impl JobStore {
             .await?;
         read.commit().await?;
         Ok(code.flatten().as_deref() == Some(STOPPED_THE_APP))
+    }
+
+    /// Whether any job of any kind is currently pending or running.
+    pub async fn has_pending_or_running(&self) -> Result<bool> {
+        let mut read = self.db.begin_read().await?;
+        let exists: i64 =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM jobs WHERE status IN (?, ?) LIMIT 1)")
+                .bind(JobStatus::Pending.as_str())
+                .bind(JobStatus::Running.as_str())
+                .fetch_one(&mut *read)
+                .await?;
+        read.commit().await?;
+        Ok(exists != 0)
+    }
+
+    /// Finds all pending jobs due now across every registered kind in `kinds`
+    /// plus the earliest future `retry_not_before` timestamp among deferred
+    /// jobs, in a single read transaction (collapsing what used to be one
+    /// query per kind).
+    pub(in super::super) async fn due_sweep(&self, kinds: &[String]) -> Result<DueSweep> {
+        if kinds.is_empty() {
+            return Ok(DueSweep {
+                due_ids: Vec::new(),
+                next_retry_not_before_ms: None,
+            });
+        }
+        let kinds_json =
+            serde_json::to_string(kinds).map_err(|e| AppError::Serialization(e.to_string()))?;
+        let stamp = now();
+        let mut read = self.db.begin_read().await?;
+        let due_ids: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM jobs \
+             WHERE kind IN (SELECT value FROM json_each(?)) \
+               AND status = ? \
+               AND (retry_not_before IS NULL OR retry_not_before <= ?) \
+             ORDER BY coalesce(rank, 9223372036854775807), created_at, rowid",
+        )
+        .bind(&kinds_json)
+        .bind(JobStatus::Pending.as_str())
+        .bind(stamp)
+        .fetch_all(&mut *read)
+        .await?;
+        let next_retry_not_before_ms: Option<i64> = sqlx::query_scalar(
+            "SELECT MIN(retry_not_before) FROM jobs \
+             WHERE kind IN (SELECT value FROM json_each(?)) \
+               AND status = ? \
+               AND retry_not_before > ?",
+        )
+        .bind(&kinds_json)
+        .bind(JobStatus::Pending.as_str())
+        .bind(stamp)
+        .fetch_one(&mut *read)
+        .await?;
+        read.commit().await?;
+        Ok(DueSweep {
+            due_ids,
+            next_retry_not_before_ms,
+        })
     }
 }

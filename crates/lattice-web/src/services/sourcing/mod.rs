@@ -22,6 +22,7 @@ mod service;
 pub(crate) use health::HealthBook;
 pub(crate) use home::{HopReader, SiteHomes};
 pub(crate) use owner::OwnerResolver;
+pub use owner_cache_repository::prune_expired_batch as prune_expired_owner_cache_batch;
 #[cfg(test)]
 pub(crate) use service::Lineup;
 pub(crate) use service::{Search, SourcingService};

@@ -84,6 +84,37 @@ impl<K: PartialEq, V: Clone + CachedModel> ModelCache<K, V> {
         state.entry = None;
     }
 
+    /// Evict the cached entry when no load is currently in flight and
+    /// `predicate` accepts the cached value. Returns the evicted value so the
+    /// caller drops it outside the cache lock.
+    pub fn evict_if(&self, predicate: impl FnOnce(&V) -> bool) -> Option<V> {
+        let _load_guard = self.load_lock.try_lock().ok()?;
+        let evicted = {
+            let mut state = self.state.write().unwrap_or_else(|p| p.into_inner());
+            let should_evict = state
+                .entry
+                .as_ref()
+                .is_some_and(|(_, value)| predicate(value));
+            if !should_evict {
+                return None;
+            }
+            state.entry.take().map(|(_, value)| value)
+        };
+        if evicted.is_some() {
+            moved(&self.changed);
+        }
+        evicted
+    }
+
+    /// Whether a cached entry is currently present.
+    pub fn is_populated(&self) -> bool {
+        self.state
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .entry
+            .is_some()
+    }
+
     pub fn get(&self, key: &K, generation: u64) -> Option<V> {
         let state = self.state.read().unwrap_or_else(|p| p.into_inner());
         if state.generation != generation {

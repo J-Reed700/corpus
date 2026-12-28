@@ -61,6 +61,13 @@ pub struct IndexManifest {
     /// Vectors the index held when it was saved.
     pub vector_count: usize,
     pub stamp: SourceStamp,
+    /// True when the saved index's key membership was verified against SQLite
+    /// at `stamp` (either by a full rebuild with unchanged end-stamp or by a
+    /// verified flush). When true, a matching cold launch skips the full-corpus
+    /// `hydrate_content` scan because any SQLite insert/delete/swap moves
+    /// `stamp.write_counter`.
+    #[serde(default)]
+    pub membership_verified: bool,
 }
 
 /// Why a persisted index could not be trusted, for the startup log.
@@ -115,7 +122,14 @@ impl IndexManifest {
             config,
             vector_count,
             stamp,
+            membership_verified: false,
         }
+    }
+
+    #[must_use]
+    pub fn with_membership_verified(mut self, verified: bool) -> Self {
+        self.membership_verified = verified;
+        self
     }
 
     /// `None` when the persisted index can be used as it stands.

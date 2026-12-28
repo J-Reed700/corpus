@@ -388,6 +388,129 @@ where
         evicted
     }
 
+    /// Unload every idle server whose most recent use across all of its keys
+    /// is at least `max_idle` older than `now`. Servers with any active
+    /// `in_flight` lease (live or retired) are never evicted.
+    ///
+    /// Returns the evicted `(key, stats, value)` tuples so the caller drops
+    /// `Arc<V>` outside the pool lock.
+    pub fn evict_idle_older_than<S: Eq + Hash>(
+        &self,
+        server: impl Fn(&K) -> S,
+        max_idle: std::time::Duration,
+        now: DateTime<Utc>,
+    ) -> Vec<(K, EntryStats<H>, Arc<V>)> {
+        let mut state = self.lock();
+        state
+            .retired
+            .retain(|(_, value, usage)| usage.in_flight() > 0 && value.strong_count() > 0);
+        let busy: HashSet<S> = state
+            .live
+            .iter()
+            .filter(|(_, slot)| slot.usage.in_flight() > 0)
+            .map(|(key, _)| server(key))
+            .chain(
+                state
+                    .retired
+                    .iter()
+                    .filter(|(_, value, usage)| usage.in_flight() > 0 && value.strong_count() > 0)
+                    .map(|(key, ..)| server(key)),
+            )
+            .collect();
+
+        // Group idle live keys by their backing server, tracking the latest
+        // `last_used_at` across all clients sharing that server.
+        let mut by_server: HashMap<S, (DateTime<Utc>, Vec<K>)> = HashMap::new();
+        for (key, slot) in &state.live {
+            let id = server(key);
+            if busy.contains(&id) {
+                continue;
+            }
+            let used_at = slot.usage.last_used().1;
+            let entry = by_server.entry(id).or_insert((used_at, Vec::new()));
+            if used_at > entry.0 {
+                entry.0 = used_at;
+            }
+            entry.1.push(key.clone());
+        }
+
+        let mut evicted = Vec::new();
+        for (latest_use, keys) in by_server.into_values() {
+            let idle_for = now
+                .signed_duration_since(latest_use)
+                .to_std()
+                .unwrap_or(std::time::Duration::ZERO);
+            if idle_for < max_idle {
+                continue;
+            }
+            for key in keys {
+                if let Some(slot) = state.live.remove(&key) {
+                    evicted.push((key, slot.usage.stats(false), slot.value));
+                }
+            }
+        }
+        evicted
+    }
+
+    /// Time until the next live server could become eligible for idle eviction
+    /// under `max_idle`, or `None` when no live instances exist.
+    pub fn next_idle_deadline<S: Eq + Hash>(
+        &self,
+        server: impl Fn(&K) -> S,
+        max_idle: std::time::Duration,
+        now: DateTime<Utc>,
+    ) -> Option<std::time::Duration> {
+        let state = self.lock();
+        if state.live.is_empty() {
+            return None;
+        }
+        let busy: HashSet<S> = state
+            .live
+            .iter()
+            .filter(|(_, slot)| slot.usage.in_flight() > 0)
+            .map(|(key, _)| server(key))
+            .chain(
+                state
+                    .retired
+                    .iter()
+                    .filter(|(_, value, usage)| usage.in_flight() > 0 && value.strong_count() > 0)
+                    .map(|(key, ..)| server(key)),
+            )
+            .collect();
+
+        let mut latest_per_idle_server: HashMap<S, DateTime<Utc>> = HashMap::new();
+        for (key, slot) in &state.live {
+            let id = server(key);
+            if busy.contains(&id) {
+                continue;
+            }
+            let used_at = slot.usage.last_used().1;
+            latest_per_idle_server
+                .entry(id)
+                .and_modify(|prev| {
+                    if used_at > *prev {
+                        *prev = used_at;
+                    }
+                })
+                .or_insert(used_at);
+        }
+
+        let earliest_idle_remaining = latest_per_idle_server
+            .into_values()
+            .map(|used_at| {
+                let elapsed = now
+                    .signed_duration_since(used_at)
+                    .to_std()
+                    .unwrap_or(std::time::Duration::ZERO);
+                max_idle.saturating_sub(elapsed)
+            })
+            .min();
+
+        // If all currently live servers are busy, re-check after `max_idle`
+        // (no busy-polling while a long generation runs).
+        Some(earliest_idle_remaining.unwrap_or(max_idle))
+    }
+
     /// Every instance loaded now: those handed out, then retired ones still
     /// pinned.
     pub fn snapshot(&self) -> Vec<Entry<K, V, H>> {

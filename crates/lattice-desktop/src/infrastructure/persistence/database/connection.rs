@@ -12,8 +12,8 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Readers run side by side in WAL mode and each connection keeps its own page cache, so this
-/// bounds memory.
-const READER_MAX_CONNECTIONS: u32 = 8;
+/// bounds memory (4 readers × 8 MiB + 1 writer × 16 MiB = 48 MiB ceiling, down from 180 MiB).
+const READER_MAX_CONNECTIONS: u32 = 4;
 
 /// Writers serialize through a dedicated single-connection pool so reading spikes
 /// never starve write transactions.
@@ -22,11 +22,22 @@ const WRITER_MAX_CONNECTIONS: u32 = 1;
 /// One connection stays open so the first unit after a quiet spell does not pay for opening it.
 const MIN_CONNECTIONS: u32 = 1;
 
-/// An idle connection closes and gives back its cache.
-const IDLE_TIMEOUT: Duration = Duration::from_secs(600);
+/// An idle connection closes and gives back its cache quickly after burst reads.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// A connection is replaced so the optimize at open runs again in a long session.
 const MAX_LIFETIME: Duration = Duration::from_secs(1800);
+
+/// Physical WAL file size ceiling (64 MiB): SQLite truncates the `-wal` file
+/// after checkpoints once it exceeds this bound instead of letting bulk
+/// indexing or migrations leave a multi-hundred-MiB WAL on disk indefinitely.
+const JOURNAL_SIZE_LIMIT_BYTES: &str = "67108864";
+
+/// Per-reader SQLite page cache budget (8 MiB, negative = KiB).
+const READER_CACHE_SIZE_KIB: &str = "-8000";
+
+/// Writer SQLite page cache budget (16 MiB, negative = KiB).
+const WRITER_CACHE_SIZE_KIB: &str = "-16000";
 
 /// The rows ANALYZE reads per index when optimize refreshes statistics, SQLite's recommended
 /// bound, which keeps it short on a large library.
@@ -167,7 +178,7 @@ impl DatabaseConnection {
             .pragma("foreign_keys", "ON")
             .pragma("journal_mode", "WAL")
             .pragma("synchronous", "NORMAL")
-            .pragma("cache_size", "-20000")
+            .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES)
             .pragma("temp_store", "MEMORY")
             .pragma("mmap_size", "268435456")
             .analysis_limit(ANALYSIS_LIMIT)
@@ -215,7 +226,7 @@ impl DatabaseConnection {
             .pragma("foreign_keys", "ON") // Enable foreign keys
             .pragma("journal_mode", "WAL") // Write-ahead logging for better concurrency
             .pragma("synchronous", "NORMAL") // Balance between safety and speed
-            .pragma("cache_size", "-20000") // 20MB cache
+            .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES) // Cap retained WAL size at 64 MiB
             .pragma("temp_store", "MEMORY") // Use memory for temp tables
             .pragma("mmap_size", "268435456") // 256MB mapped database cache
             .analysis_limit(ANALYSIS_LIMIT)
@@ -288,11 +299,14 @@ impl DatabaseConnection {
         // and would abort `SqliteConnection::close()` before worker shutdown.
         let writer_options = connect_options
             .clone()
+            .pragma("auto_vacuum", "INCREMENTAL")
+            .pragma("cache_size", WRITER_CACHE_SIZE_KIB)
             .pragma("optimize", "0x10002")
             .optimize_on_close(true, Some(ANALYSIS_LIMIT));
         let writer_pool = writer_pool_options().connect_with(writer_options).await?;
         let reader_options = connect_options
             .clone()
+            .pragma("cache_size", READER_CACHE_SIZE_KIB)
             .pragma("query_only", "ON")
             .optimize_on_close(false, None);
         let reader_pool = reader_pool_options().connect_lazy_with(reader_options);
@@ -410,7 +424,14 @@ mod tests {
                     .fetch_one(&mut *conn)
                     .await
                     .unwrap(),
-                -20_000
+                -8_000
+            );
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>("PRAGMA journal_size_limit")
+                    .fetch_one(&mut *conn)
+                    .await
+                    .unwrap(),
+                67_108_864
             );
             assert_eq!(
                 sqlx::query_scalar::<_, i64>("PRAGMA temp_store")
@@ -443,6 +464,27 @@ mod tests {
                 .await
                 .unwrap(),
             0
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA cache_size")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            -16_000
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA journal_size_limit")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            67_108_864
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA auto_vacuum")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            2
         );
         writer.commit().await.unwrap();
 

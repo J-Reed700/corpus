@@ -177,12 +177,47 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
     if pruned > 0 {
         tracing::info!(pruned, "Dropped summaries from a previous embedding model");
     }
+    let summary_path = summary_index_path(container.core.data_dir(), &identity);
     let index = tier
         .shared_index(
-            summary_index_path(container.core.data_dir(), &identity),
+            summary_path.clone(),
             container.search.vector_search().dimension(),
         )
         .await?;
+    // Reclaim superseded `summaries-*.usearch` files left behind by previous
+    // embedding models once the active summary index has opened cleanly.
+    if let (Some(dir), Some(active_stem)) = (
+        summary_path.parent().map(Path::to_path_buf),
+        summary_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(str::to_owned),
+    ) {
+        container.core.background().spawn(async move {
+            const SUPERSEDED_SUMMARY_INDEX_MAX_AGE: std::time::Duration =
+                std::time::Duration::from_secs(24 * 60 * 60);
+            match try_blocking("gc superseded summary indexes", move || {
+                Ok(
+                    crate::infrastructure::vector_index::gc_superseded_vector_indexes(
+                        &dir,
+                        "summaries-",
+                        &active_stem,
+                        SUPERSEDED_SUMMARY_INDEX_MAX_AGE,
+                    ),
+                )
+            })
+            .await
+            {
+                Ok(removed) if removed > 0 => {
+                    tracing::info!(removed, "Removed superseded summary vector index file(s)");
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "Failed to sweep superseded summary vector indexes");
+                }
+            }
+        });
+    }
     tier.trigger().register_post_index_hook(
         Arc::new(GenerateDocumentSummariesUseCase::new(
             true,

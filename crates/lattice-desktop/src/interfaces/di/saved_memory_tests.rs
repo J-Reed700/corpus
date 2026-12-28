@@ -101,7 +101,7 @@ async fn accepted_hub_proposals_are_indexed_for_semantic_recall() -> anyhow::Res
     let embedder: Arc<dyn EmbeddingPort> = Arc::new(OneMeaning);
     let loaded = Arc::clone(&embedder);
     container
-        .embedding_runtime
+        .embedding_runtime()
         .get_or_load(|| async { Ok(loaded) })
         .await?;
     let mut tx = db.begin_write().await?;

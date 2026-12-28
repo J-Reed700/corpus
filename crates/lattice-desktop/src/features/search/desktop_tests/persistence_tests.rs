@@ -670,3 +670,33 @@ async fn a_quiet_index_is_not_flushed_before_its_time() {
     assert!(!path.exists());
     assert!(persistence.flush_if_dirty().await.unwrap());
 }
+
+#[tokio::test]
+async fn verified_manifest_reuses_without_scanning_chunks_on_launch() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("verified.usearch");
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    for i in 0..4 {
+        add_chunk(&pool, i).await;
+    }
+
+    let (first, outcome) = start(&db, &pool, &path).await;
+    assert!(outcome.rebuilt());
+    let manifest = read_manifest(&path).unwrap();
+    assert!(
+        manifest.membership_verified,
+        "rebuilt manifest must certify key membership"
+    );
+    drop(first);
+
+    let (second, outcome) = start(&db, &pool, &path).await;
+    assert_eq!(
+        outcome,
+        StartupPath::Reused {
+            vectors: 4,
+            hydrated: 4
+        }
+    );
+    assert_eq!(second.count(), 4);
+}
