@@ -81,15 +81,11 @@ impl MemoryFolders {
             .collect()
     }
 
-    /// Every folder whose memories a chat on `project` reads: itself and those
-    /// inside it, so sharing saved before a parent was listed stays shared.
+    /// Every folder whose memories a chat on `project` reads: the ones that are
+    /// part of it, so sharing saved before a parent was listed stays shared. A
+    /// folder off the list is a project of its own, and reads no other it holds.
     pub fn read_by(&self, project: &str) -> Vec<String> {
-        let mut folders: BTreeSet<&str> = self
-            .known
-            .iter()
-            .map(String::as_str)
-            .filter(|folder| Path::new(folder).starts_with(project))
-            .collect();
+        let mut folders: BTreeSet<&str> = self.in_project(project).into_iter().collect();
         folders.insert(project);
         folders.into_iter().map(str::to_owned).collect()
     }
@@ -132,6 +128,17 @@ mod tests {
         assert_eq!(all.name_of("/ab"), "ab");
         assert_eq!(all.name_of("/a"), "A");
         assert_eq!(all.read_by("/a"), ["/a"]);
+    }
+
+    #[test]
+    fn a_folder_off_the_list_does_not_read_the_projects_inside_it() {
+        let all = folders(
+            &[("/code/a", "A"), ("/code/b", "B")],
+            &["/code", "/code/a/x"],
+        );
+        assert_eq!(all.read_by("/code"), ["/code"]);
+        assert_eq!(all.read_by("/code/a"), ["/code/a", "/code/a/x"]);
+        assert_eq!(all.read_by("/never/seen"), ["/never/seen"]);
     }
 
     #[test]

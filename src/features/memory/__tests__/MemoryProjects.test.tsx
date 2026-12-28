@@ -247,11 +247,46 @@ describe('with hundreds of projects and courses', () => {
       expect.objectContaining({ folderRoot: '/work/client-001' }),
     ));
 
-    // One that only its memories still name joins the list, in its place, with the counts.
+    // One that only its memories still name joins the sidebar, in its place, with the counts.
     finish({ ok: true, data: many });
     const views = screen.getByRole('complementary', { name: 'Memory views' });
     expect((await within(views).findAllByRole('button', { name: /client-/ })).map((row) => row.textContent)).toEqual(
       ['client-0001', 'client-0011', 'client-0021'],
     );
+  });
+});
+
+describe('a folder taken off the Explorer’s list that still holds memories', () => {
+  // `/work` holds the listed project the memory was learned in.
+  const off = { ...counted, byFolder: [{ root: '/work', name: 'work', activeCount: 1 }, ...counted.byFolder] };
+  const withUnlisted = () => page({
+    memoryGetSummaryCounts: ok(off),
+    memoryListTargets: ok(targetsOf(counted)),
+    memoryGetDetail: ok({ item: learned, source: { ...source, folderRoot: '/work/lattice/docs' }, revisions: [] }),
+    memoryCreate: ok({ itemId: 'm2', restoredUnused: false }),
+  } as never);
+
+  it('is shown in the sidebar, but neither offered nor taken for where a memory was learned', async () => {
+    withUnlisted();
+    const views = await screen.findByRole('complementary', { name: 'Memory views' });
+    expect(await within(views).findByRole('button', { name: /^work/ })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Prefers small PRs'));
+    await user.click(await screen.findByRole('combobox', { name: 'Change memory scope' }));
+    const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(options[2]).toBe('latticeProject · /work/lattice');
+    expect(options).not.toContain('workProject · /work');
+  });
+
+  it('is not what a new memory is given to', async () => {
+    const { api } = withUnlisted();
+    const views = await screen.findByRole('complementary', { name: 'Memory views' });
+    fireEvent.click(await within(views).findByRole('button', { name: /^work/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remember' }));
+    fireEvent.change(await screen.findByLabelText('Statement'), { target: { value: 'Uses pnpm' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remember' }));
+    await waitFor(() => expect(api.memoryCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Uses pnpm', scope: 'personal', folderRoot: null }),
+    ));
   });
 });

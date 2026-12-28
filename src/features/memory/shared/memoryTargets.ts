@@ -82,7 +82,12 @@ export interface MemoryTarget {
 
 /** Everything a memory can be shared with besides Personal and its own chat. */
 export interface MemoryTargets {
-  /** By kind, each in the order its list arrives in. */
+  /** What can be chosen, by kind, each in the order its list arrives in. */
+  offered: MemoryTarget[];
+  /**
+   * Those, and the folders taken off the Explorer's list that still hold
+   * memories: these can be looked at, but nothing new is given to them.
+   */
   all: MemoryTarget[];
   /** False until the lists have arrived, so nothing is called missing early. */
   loaded: boolean;
@@ -111,18 +116,20 @@ export function memoryTargets(
     kind: TargetKind, value: ScopeValue, name: string, path: string | null = null, sensitivity: string | null = null,
   ): MemoryTarget => ({ kind, value, name, path, sensitivity, activeCount: held.get(value) ?? 0 });
 
-  const listed = new Set(lists?.folders.map((folder) => folder.root));
-  // A folder taken off the Explorer's list keeps its memories; only the counts know of it.
-  const unlisted = lists ? (counts?.byFolder ?? []).filter((folder) => !listed.has(folder.root)) : [];
-  const folders = [...(lists?.folders ?? []), ...unlisted].map(({ root, name }) =>
-    target('project', folderScope(root), name, root));
+  const project = ({ root, name }: { root: string; name: string }) => target('project', folderScope(root), name, root);
+  const folders = (lists?.folders ?? []).map(project);
+  const others = [
+    ...(lists?.courses ?? []).map((course) => target('course', courseScope(course.programId), course.title)),
+    ...(lists?.spaces ?? []).map((space) =>
+      target('space', spaceScope(space.spaceId), space.spaceName, null, space.sensitivity)),
+  ];
+  const listed = new Set(folders.map((folder) => folder.path));
+  // Only the counts know of a folder that is off the list.
+  const unlisted = lists ? (counts?.byFolder ?? []).filter((folder) => !listed.has(folder.root)).map(project) : [];
+  const offered = [...folders, ...others];
   return {
-    all: [
-      ...(unlisted.length > 0 ? folders.sort(byNameThenPath) : folders),
-      ...(lists?.courses ?? []).map((course) => target('course', courseScope(course.programId), course.title)),
-      ...(lists?.spaces ?? []).map((space) =>
-        target('space', spaceScope(space.spaceId), space.spaceName, null, space.sensitivity)),
-    ],
+    offered,
+    all: unlisted.length > 0 ? [...[...folders, ...unlisted].sort(byNameThenPath), ...others] : offered,
     loaded: lists !== undefined,
   };
 }
@@ -156,14 +163,13 @@ const isWithin = (folder: string, parent: string): boolean =>
   folder === parent ||
   (folder.startsWith(parent) && (/[\\/]$/.test(parent) || /^[\\/]/.test(folder.slice(parent.length))));
 
-/** The project or course a memory's chat is about, where it is one that can be chosen. */
-export function sourceTarget(targets: MemoryTarget[], source: MemorySourceDto | null): MemoryTarget | null {
+/** The project or course a memory's chat is about, out of those that can be chosen. */
+export function sourceTarget(offered: MemoryTarget[], source: MemorySourceDto | null): MemoryTarget | null {
   if (!source) return null;
   const { folderRoot, programId } = source;
   if (folderRoot !== null) {
-    // The chat may be on a folder inside its project, which is the outermost one holding it.
-    const holding = targets.filter(({ path }) => path !== null && isWithin(folderRoot, path));
-    return holding.sort((a, b) => (a.path ?? '').length - (b.path ?? '').length)[0] ?? null;
+    // The chat may be on a folder inside its project. No listed project holds another.
+    return offered.find(({ path }) => path !== null && isWithin(folderRoot, path)) ?? null;
   }
-  return programId === null ? null : (targets.find(({ value }) => value === courseScope(programId)) ?? null);
+  return programId === null ? null : (offered.find(({ value }) => value === courseScope(programId)) ?? null);
 }

@@ -11,7 +11,7 @@ import { ConversationSidebar } from '@/features/chat/components/ConversationSide
 import { ConversationSpotlight } from '@/features/chat/components/ConversationSpotlight';
 import type { CreateFlashcardsAction } from '@/features/chat/components/sidebar/ConversationList';
 import { fetchDocumentFileName, useLinkDocumentToSpaceMutation } from '@/features/chat/hooks/useDocumentLinkRequest';
-import { showConversation } from '@/features/chat/hooks/useOpenConversation';
+import { readTangentParent, showConversation } from '@/features/chat/hooks/useOpenConversation';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { useDownloadedModels } from '@/features/model';
 import { useReaderRoom } from '@/features/reading';
@@ -115,9 +115,18 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       // A chat that finished loading after the reader left must not pull them away.
       if (!mountedRef.current || sentOnRef.current === conversation.id) return;
       sentOnRef.current = conversation.id;
-      showConversation(conversation, navigate, { replace: true });
+      const show = (parent: Conversation | null) => showConversation(conversation, parent, navigate, { replace: true });
+      const parentId = conversation.tangentParentId;
+      const known = parentId && queryClient.getQueryData<Conversation>(conversationKeys.detail(parentId));
+      if (!parentId || known) {
+        show(known || null);
+        return;
+      }
+      void readTangentParent(api, conversation).then((parent) => {
+        if (parent !== undefined && mountedRef.current) show(parent);
+      });
     },
-    [navigate],
+    [api, navigate, queryClient],
   );
   const selectingConversationRef = useRef<string | null>(null);
   const creatingRef = useRef(false);

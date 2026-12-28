@@ -34,7 +34,13 @@ export function useRequestedThread({
     if (!listed && refreshing) return;
     conversationUiStore.setState({ requestedThread: null });
     onOpenChat?.();
-    if (listed) select(requested.id);
-    else toast.error("That chat isn't in this list", { message: 'It may have been archived or deleted.' });
+    if (listed) {
+      select(requested.id);
+      return;
+    }
+    // A tangent asked for with it would otherwise wait for a parent that never comes.
+    conversationUiStore.setState((state) =>
+      state.requestedTangent?.parentId === requested.id ? { requestedTangent: null } : state);
+    toast.error("That chat isn't in this list", { message: 'It may have been archived or deleted.' });
   }, [loaded, onOpenChat, refreshing, requested, scope, select, threads]);
 }

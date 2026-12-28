@@ -78,12 +78,12 @@ export function MemoryScopeSelect({
   const recent = useMemoryViewStore((state) => state.recent);
   const used = useMemoryViewStore((state) => state.used);
 
-  const { all } = targets;
+  const { offered } = targets;
   const kinds = useMemo(
     () => TARGET_KINDS
-      .map((each) => ({ ...each, count: all.filter((target) => target.kind === each.kind).length }))
+      .map((each) => ({ ...each, count: offered.filter((target) => target.kind === each.kind).length }))
       .filter(({ count }) => count > 0),
-    [all],
+    [offered],
   );
 
   const options = useMemo(() => {
@@ -93,7 +93,7 @@ export function MemoryScopeSelect({
         ? [{ value: 'conversation', label: conversationLabel, indicator: <MessageSquare size={14} aria-hidden="true" /> }]
         : []),
     ];
-    const offered = kind === null ? all : all.filter((target) => target.kind === kind);
+    const narrowed = kind === null ? offered : offered.filter((target) => target.kind === kind);
     const query = search.trim().toLowerCase();
     if (query !== '') {
       const words = query.split(/\s+/);
@@ -101,13 +101,13 @@ export function MemoryScopeSelect({
         ...(kind === null
           ? general.filter((option) => words.every((word) => option.label.toLowerCase().includes(word)))
           : []),
-        ...searchTargets(offered, search).map((target) => targetOption(target)),
+        ...searchTargets(narrowed, search).map((target) => targetOption(target)),
       ];
     }
-    if (kind !== null) return offered.map((target) => targetOption(target));
+    if (kind !== null) return narrowed.map((target) => targetOption(target));
 
-    const home = sourceTarget(all, source);
-    const byValue = new Map(all.map((target) => [target.value, target]));
+    const home = sourceTarget(offered, source);
+    const byValue = new Map(offered.map((target) => [target.value, target]));
     const latest = recent.flatMap((each) => byValue.get(each) ?? []).filter((target) => target !== home);
     // Each is listed once: those put first are left out below.
     const first = new Set([...(home ? [home] : []), ...latest]);
@@ -116,13 +116,14 @@ export function MemoryScopeSelect({
       ...(home ? [targetOption(home, 'Learned in')] : []),
       ...latest.map((target) => targetOption(target, 'Recently used')),
       ...kinds.flatMap((each) =>
-        all
+        offered
           .filter((target) => target.kind === each.kind && !first.has(target))
           .map((target) => targetOption(target, each.many))),
     ];
-  }, [all, conversationLabel, kind, kinds, recent, search, source]);
+  }, [offered, conversationLabel, kind, kinds, recent, search, source]);
 
-  const chosen = all.find((target) => target.value === value);
+  // It may be a folder that is off the Explorer's list, which is named but not offered.
+  const chosen = targets.all.find((target) => target.value === value);
   const valueLabel =
     value === ''
       ? undefined

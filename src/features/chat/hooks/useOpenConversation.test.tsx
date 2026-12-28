@@ -19,8 +19,9 @@ beforeEach(() => {
   conversationUiStore.setState({ requestedThread: null, requestedTangent: null });
 });
 
-async function open(answer: unknown) {
-  const api = createTestApi({ getConversation: vi.fn().mockResolvedValue(answer) });
+async function open(answer: unknown, parent: unknown = answer) {
+  const getConversation = vi.fn(async (id: string) => (id === 'c1' ? answer : parent));
+  const api = createTestApi({ getConversation: getConversation as never });
   let address = '';
   const Probe = () => {
     const here = useLocation();
@@ -52,12 +53,38 @@ describe('useOpenConversation', () => {
     expect(conversationUiStore.getState().requestedThread).toEqual({ id: 'c1', scope: '/work/app' });
   });
 
+  const parentOf = (bindings: Record<string, unknown>) => ({
+    ok: true, data: { conversation: { id: 'p1', ...bindings } },
+  });
+
   it('opens a tangent of an Explorer thread beside its parent', async () => {
-    await open(found({ explorerRoot: '/work/app', tangentParentId: 'p1' }));
+    const tangent = found({ explorerRoot: '/work/app', tangentParentId: 'p1' });
+    expect(await open(tangent, parentOf({ explorerRoot: '/work/app' }))).toBe('/explorer?root=%2Fwork%2Fapp');
     expect(conversationUiStore.getState()).toMatchObject({
       requestedThread: { id: 'p1', scope: '/work/app' },
       requestedTangent: { parentId: 'p1', tangentId: 'c1', handedOff: true },
     });
+  });
+
+  it('opens a tangent about code in a review in the review, though only its parent is bound to it', async () => {
+    const tangent = found({ explorerRoot: '/work/app', reviewId: null, tangentParentId: 'p1' });
+    expect(await open(tangent, parentOf({ explorerRoot: '/work/app', reviewId: 'r1' }))).toBe('/review?review=r1');
+    expect(conversationUiStore.getState()).toMatchObject({
+      requestedThread: { id: 'p1', scope: 'r1' },
+      requestedTangent: { parentId: 'p1', tangentId: 'c1', handedOff: true },
+    });
+  });
+
+  it('leaves a tangent of a Chat conversation to Chat', async () => {
+    expect(await open(found({ tangentParentId: 'p1' }), parentOf({}))).toBe('/chat?conversationId=c1');
+    expect(conversationUiStore.getState().requestedTangent).toBeNull();
+  });
+
+  it('goes nowhere when the parent of a tangent cannot be read', async () => {
+    const tangent = found({ explorerRoot: '/work/app', tangentParentId: 'p1' });
+    expect(await open(tangent, { ok: false, error: 'database is locked' })).toBe('/memory');
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(conversationUiStore.getState()).toMatchObject({ requestedThread: null, requestedTangent: null });
   });
 
   it.each([
@@ -101,9 +128,11 @@ describe('useRequestedThread', () => {
     expect(select).toHaveBeenCalledExactlyOnceWith('t3');
   });
 
-  it('says so when the thread is not there', () => {
+  it('says so when the thread is not there, and drops the tangent asked for with it', () => {
     const { select } = host({});
+    conversationUiStore.setState({ requestedTangent: { parentId: 'gone', tangentId: 'x', handedOff: true } });
     ask('gone');
+    expect(conversationUiStore.getState().requestedTangent).toBeNull();
     expect(select).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(conversationUiStore.getState().requestedThread).toBeNull();

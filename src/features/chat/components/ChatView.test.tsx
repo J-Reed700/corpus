@@ -403,6 +403,21 @@ describe('ChatView', () => {
       expect(address()).toBe('/explorer?root=%2Fnotes');
     });
 
+    it('sends a link to a tangent about code in a review on to the review, not to its folder', async () => {
+      h.store = makeStore({
+        selectConversation: vi.fn(async (id: string) => {
+          queryClient.setQueryData(conversationKeys.detail(id), { id, explorerRoot: '/notes', reviewId: null, tangentParentId: 'p1' });
+          queryClient.setQueryData(conversationKeys.detail('p1'), { id: 'p1', explorerRoot: '/notes', reviewId: 'r1' });
+        }),
+      });
+      renderView('/chat?conversationId=t1');
+      await waitFor(() => expect(address()).toBe('/review?review=r1'));
+      expect(h.uiSetState).toHaveBeenCalledWith({
+        requestedThread: { id: 'p1', scope: 'r1' },
+        requestedTangent: { parentId: 'p1', tangentId: 't1', handedOff: true },
+      });
+    });
+
     it('sends on a bound chat it only learns about by opening it', async () => {
       h.store = makeStore({
         selectConversation: vi.fn(async (id: string) => {

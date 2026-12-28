@@ -539,11 +539,15 @@ async fn load_source_on(
         if !visited.insert(id.clone()) {
             continue;
         }
+        // A tangent about code in a review is bound to the folder only; the
+        // review it is shown in is its parent's.
         let found: Option<MemorySourceRecord> = sqlx::query_as(
             "SELECT c.id AS conversation_id, c.title, c.explorer_root AS folder_root, \
-                    c.review_id, c.program_id, p.title AS program_title \
+                    COALESCE(c.review_id, parent.review_id) AS review_id, \
+                    c.program_id, p.title AS program_title \
              FROM conversation_memory_items i \
              JOIN conversations c ON c.id = i.conversation_id \
+             LEFT JOIN conversations parent ON parent.id = c.tangent_parent_id \
              LEFT JOIN learning_programs p ON p.id = c.program_id \
              WHERE i.id = ? AND c.is_system_ledger = 0",
         )

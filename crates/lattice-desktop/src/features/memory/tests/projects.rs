@@ -281,6 +281,56 @@ async fn a_memory_says_which_chat_it_was_learned_in_even_once_corrected() {
 }
 
 #[tokio::test]
+async fn a_chat_on_a_folder_off_the_list_reads_no_project_inside_it() {
+    let (db, pool) = projects().await;
+    // Opened once and taken off the list; the projects inside it are still on it.
+    folder_chat(&pool, "broad", "/work").await;
+    insert_chat_memory(&pool, "inside", "lattice", "preference").await;
+    insert_chat_memory(&pool, "own", "broad", "preference").await;
+
+    let readable = readable_in(&db, "broad").await;
+    assert!(readable.contains("own") && !readable.contains("inside"));
+    let readable = readable_in(&db, "web").await;
+    assert!(readable.contains("inside") && !readable.contains("own"));
+    assert_eq!(
+        project(&item(&db, "inside").await),
+        ("folder", Some("/work/lattice"), Some("Lattice"))
+    );
+}
+
+#[tokio::test]
+async fn a_memory_of_a_code_tangent_names_the_review_it_is_shown_in() {
+    let (db, pool) = projects().await;
+    folder_chat(&pool, "thread", "/work/lattice").await;
+    folder_chat(&pool, "tangent", "/work/lattice").await;
+    for sql in [
+        "INSERT INTO git_reviews (id, root, title, comparison_json, created_at, updated_at) \
+         VALUES ('review', '/work/lattice', 'Review', '{}', 1, 1)",
+        "UPDATE conversations SET review_id = 'review' WHERE id = 'thread'",
+        "UPDATE conversations SET tangent_parent_id = 'thread' WHERE id = 'tangent'",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    insert_chat_memory(&pool, "fact", "tangent", "preference").await;
+
+    let review = || async {
+        commands::memory_get_detail_impl(&db, "fact".into())
+            .await
+            .unwrap()
+            .source
+            .unwrap()
+            .review_id
+    };
+    assert_eq!(review().await.as_deref(), Some("review"));
+    // Made a conversation of its own, it is an Explorer thread of the folder.
+    sqlx::query("UPDATE conversations SET tangent_parent_id = NULL WHERE id = 'tangent'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(review().await, None);
+}
+
+#[tokio::test]
 async fn every_count_is_how_many_memories_its_view_lists() {
     let (db, pool) = projects().await;
     insert_space(&pool, "sp_work", "Work", "personal").await;

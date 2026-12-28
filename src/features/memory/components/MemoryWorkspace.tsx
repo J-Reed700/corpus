@@ -155,7 +155,7 @@ export function MemoryWorkspace() {
     () => memoryTargets(targetsQuery.data, countsQuery.data),
     [targetsQuery.data, countsQuery.data],
   );
-  // A new memory starts out shared with whatever the list is showing.
+  // A new memory starts out shared with whatever the list is showing, if that can be chosen.
   const viewScope: ScopeValue | null =
     view.kind === 'space'
       ? spaceScope(view.spaceId)
@@ -596,7 +596,7 @@ export function MemoryWorkspace() {
           if (editingItem) setSelectedId(itemId);
         }}
         targets={targets}
-        defaultScope={viewScope}
+        defaultScope={targets.offered.some((target) => target.value === viewScope) ? viewScope : null}
         editingItem={editingItem}
       />
     </div>
