@@ -34,8 +34,8 @@ export function homeLibrary() {
       document('doc-songbirds', 'Field recordings of songbirds.pdf', 'pdf', 5),
     ],
     folders: [
-      { path: '/home/test/Notes', recursive: true, enabled: true, lastScan: daysAgo(0), documentCount: 2, createdAt: daysAgo(30) },
-      { path: '/home/test/Archive', recursive: false, enabled: true, lastScan: daysAgo(5), documentCount: 1, createdAt: daysAgo(30) },
+      { path: '/home/test/Notes', documentCount: 2, lastIndexedAt: daysAgo(0) },
+      { path: '/home/test/Archive', documentCount: 1, lastIndexedAt: daysAgo(5) },
     ] satisfies IndexedFolder[],
     conversations: [
       conversation('chat-bread', 'Bread baking', 'space_general', 1, 'An autolyse rests flour and water before the salt goes in.'),

@@ -55,6 +55,7 @@ import { SavedSearchNameDialog } from './SavedSearchNameDialog';
 import { SelectionBar } from './SelectionBar';
 import { TreeView } from './TreeView';
 import { TypeFacets } from './TypeFacets';
+import { useFolderScope } from './useFolderScope';
 import { useLibraryCollections } from './useLibraryCollections';
 import { useLibraryContentSearch } from './useLibraryContentSearch';
 import { useLibraryDeletion } from './useLibraryDeletion';
@@ -162,6 +163,7 @@ export function FileBrowser() {
       setScope({ kind: 'all' });
     }
   }, [activeCorpusSource, corpusProviderErrors.length, corpusSourcesQuery.isSuccess, scope.kind, setScope]);
+  useFolderScope({ scope, setScope });
   const {
     savedSearchNameDialogMode,
     savedSearchNameDialogValue,

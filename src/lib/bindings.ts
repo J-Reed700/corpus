@@ -3943,6 +3943,14 @@ async getIndexedFolders() : Promise<Result<IndexedFolder[], ApiError>> {
     else return { status: "error", error: e  as any };
 }
 },
+async getFolderDocuments(path: string) : Promise<Result<string[], ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:file|get_folder_documents", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getIndexingActivities(limit: number) : Promise<Result<IndexingActivity[], ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:file|get_indexing_activities", { limit }) };
@@ -9695,7 +9703,22 @@ paused: boolean;
  */
 failures: IndexingFailure[] }
 export type IndexStatus = "idle" | "scanning" | "processing" | "complete" | "error" | "cancelled"
-export type IndexedFolder = { path: string; recursive: boolean; enabled: boolean; lastScan: string | null; documentCount: number; createdAt: string }
+/**
+ * A folder the user asked Lattice to watch.
+ */
+export type IndexedFolder = {
+/**
+ * The folder as the user chose it.
+ */
+path: string;
+/**
+ * Documents in the library that files in the folder became.
+ */
+documentCount: number;
+/**
+ * When the newest of them was indexed.
+ */
+lastIndexedAt: string | null }
 export type IndexingActivity = { id: string; action: string; filePath: string; status: string; timestamp: string; details: string | null }
 /**
  * One file that failed during the current indexing run.
@@ -15438,6 +15461,7 @@ export type CommandArgs = {
 	get_favorites: void;
 	get_file_metadata: { path: string };
 	get_file_path_by_id: { fileId: string };
+	get_folder_documents: { path: string };
 	get_function_stats: void;
 	get_huggingface_token_status: void;
 	get_index_progress: void;
@@ -16036,6 +16060,7 @@ export type CommandResults = {
 	get_favorites: FavoriteDocument[];
 	get_file_metadata: FileMetadataDto;
 	get_file_path_by_id: string;
+	get_folder_documents: string[];
 	get_function_stats: RegistryStats;
 	get_huggingface_token_status: HfTokenStatus;
 	get_index_progress: IndexProgress;

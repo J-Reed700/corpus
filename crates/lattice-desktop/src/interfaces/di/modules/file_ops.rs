@@ -22,6 +22,7 @@ use crate::features::extraction::use_cases::{
 // Application Ports
 use lattice_core::application::ports::{
     DocumentRepository, DocumentRepositoryPort, FileStoragePort, FileSystemPort,
+    SettingsRepositoryPort,
 };
 
 // Service Traits
@@ -51,6 +52,7 @@ impl FileOpsModule {
     pub async fn new(
         database: Database,
         core: Arc<CoreModule>,
+        settings: Arc<dyn SettingsRepositoryPort>,
         extraction_workers: crate::features::indexing::engine::extraction::ExtractionWorkers,
         tag_service: Arc<dyn TagServiceTrait>,
         web_archive: Arc<dyn ArticleArchive>,
@@ -83,7 +85,7 @@ impl FileOpsModule {
         let document_repo =
             Arc::new(DocumentRepositoryImpl::new(database.clone())) as Arc<dyn DocumentRepository>;
 
-        let library = Arc::new(SqliteFileLibrary::new(database.clone()));
+        let library = Arc::new(SqliteFileLibrary::new(database.clone(), settings));
         // Previews of PDFs and office files parse under the same worker bound
         // as indexing, which builds its extractor from the same workers.
         // ReadFileContentUseCase checks available-memory admission before calling it.

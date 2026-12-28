@@ -195,6 +195,7 @@
     "file:allow-get-file-path-by-id",
     "file:allow-show-in-folder",
     "file:allow-get-indexed-folders",
+    "file:allow-get-folder-documents",
     "file:allow-get-indexing-activities",
     "file:allow-get-recent-documents",
     "file:allow-get-document",

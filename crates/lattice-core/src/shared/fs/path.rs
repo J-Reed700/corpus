@@ -23,6 +23,41 @@ pub fn validate_path(path: &Path) -> Result<String> {
     path_to_string(path)
 }
 
+/// `path` as the file system reports it: symlinks followed and names as they
+/// are on disk.
+///
+/// # Errors
+///
+/// When nothing is there, or it can't be read.
+pub fn resolved(path: &Path) -> std::io::Result<PathBuf> {
+    path.canonicalize().map(plainly_spelled)
+}
+
+/// Canonicalize `path`, or when it does not exist yet canonicalize its longest
+/// existing ancestor and re-append the missing tail so symlinked prefixes
+/// (such as `/var` → `/private/var`) still match canonicalized roots.
+pub fn resolved_or_ancestor(path: &Path) -> PathBuf {
+    if let Ok(canon) = resolved(path) {
+        return canon;
+    }
+    let mut tail = Vec::new();
+    let mut cursor = path;
+    while let Some(name) = cursor.file_name() {
+        tail.push(name.to_os_string());
+        let Some(parent) = cursor.parent() else {
+            return path.to_path_buf();
+        };
+        if let Ok(mut canon) = resolved(parent) {
+            for part in tail.into_iter().rev() {
+                canon.push(part);
+            }
+            return canon;
+        }
+        cursor = parent;
+    }
+    path.to_path_buf()
+}
+
 /// A path spelled the way a person writes it, for messages and logs: Windows
 /// canonicalisation yields a verbatim `\\?\` path, which nobody should have to
 /// read and many Win32 programs reject.

@@ -2,7 +2,6 @@
 
 use crate::infrastructure::security::FileAccessConfig;
 use lattice_core::application::ports::SettingsRepositoryPort;
-use lattice_core::shared::persistence::Database;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -10,7 +9,6 @@ use std::sync::{Arc, OnceLock};
 /// the Container (startup) and the settings side effects (every write).
 pub(crate) struct AllowedRoots {
     settings_repo: Arc<dyn SettingsRepositoryPort>,
-    database: Database,
     data_dir: PathBuf,
     app_owned_roots: Vec<PathBuf>,
     file_access_config: Arc<FileAccessConfig>,
@@ -21,14 +19,12 @@ pub(crate) struct AllowedRoots {
 impl AllowedRoots {
     pub(crate) fn new(
         settings_repo: Arc<dyn SettingsRepositoryPort>,
-        database: Database,
         data_dir: PathBuf,
         app_owned_roots: Vec<PathBuf>,
         file_access_config: Arc<FileAccessConfig>,
     ) -> Self {
         Self {
             settings_repo,
-            database,
             data_dir,
             app_owned_roots,
             file_access_config,
@@ -65,20 +61,6 @@ impl AllowedRoots {
             if !indexed.is_empty() {
                 user_roots.push(PathBuf::from(indexed));
             }
-        }
-
-        // Folders being watched are also legitimately readable, and the watch
-        // list is authoritative in the database rather than in settings.
-        match crate::infrastructure::persistence::repositories::file_library::watch_folder_paths(
-            &self.database,
-        )
-        .await
-        {
-            Ok(paths) => user_roots.extend(paths.into_iter().map(PathBuf::from)),
-            Err(e) => tracing::warn!(
-                error = %e,
-                "could not read watch folders while recomputing allowed roots"
-            ),
         }
 
         for candidate in user_roots {

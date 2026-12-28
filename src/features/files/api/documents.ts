@@ -243,14 +243,13 @@ export const documentApi = {
     return { ok: true, data: normalizeIndexingStats(result.data) };
   },
 
-  /**
-   * Lists all folders that have been indexed.
-   * Returns folder paths with document counts and last indexed timestamps.
-   *
-   * @returns Array of IndexedFolder objects
-   */
+  /** The watched folders, each with how many documents its files became. */
   getIndexedFolders: async (): Promise<ApiResult<IndexedFolder[]>> =>
     apiCall('get_indexed_folders'),
+
+  /** The ids of the documents that files in the watched folder `path` became. */
+  getFolderDocuments: async (path: string): Promise<ApiResult<string[]>> =>
+    apiCall('get_folder_documents', { path }),
 
   /**
    * Retrieves recent indexing activity history.

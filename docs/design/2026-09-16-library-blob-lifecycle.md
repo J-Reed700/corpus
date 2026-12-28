@@ -163,7 +163,8 @@ so archive and manifest always agree.
 - `reindex_web_archive` command and its binding. `pause_indexing` and
   `resume_indexing` keep only the `IndexingState` flag.
 - `remove_indexed_folder` command, `FileLibraryPort::remove_folder`, and their
-  frontend wrapper. `watch_folders` stays (read by allowed roots).
+  frontend wrapper. `watch_folders` stayed for a while (allowed roots read it)
+  and was dropped once the settings became the only list of watched folders.
 
 ## Verification
 

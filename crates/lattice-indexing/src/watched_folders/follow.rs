@@ -15,7 +15,7 @@ use crate::use_cases::IndexRuns;
 use lattice_core::domain::value_objects::FileFormat;
 use lattice_core::domain::watched_file::{FileStamp, ReadFile};
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::fs::plainly_spelled;
+use lattice_core::shared::fs::{resolved, resolved_or_ancestor};
 use lattice_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use lattice_store::watched_files::WatchedFileRepository;
 
@@ -245,35 +245,6 @@ pub(super) fn open_folder(root: &Path, plan: &WatchPlan) -> Result<FolderFiles> 
         )));
     }
     Ok(FolderFiles::new(root, true, None, &plan.exclude_patterns).leaving_out(left_out))
-}
-
-fn resolved(folder: &Path) -> std::io::Result<PathBuf> {
-    folder.canonicalize().map(plainly_spelled)
-}
-
-/// Canonicalize `path`, or when it does not exist yet canonicalize its longest
-/// existing ancestor and re-append the missing tail so symlinked prefixes
-/// (such as `/var` → `/private/var`) still match canonicalized watched roots.
-pub(super) fn resolved_or_ancestor(path: &Path) -> PathBuf {
-    if let Ok(canon) = resolved(path) {
-        return canon;
-    }
-    let mut tail = Vec::new();
-    let mut cursor = path;
-    while let Some(name) = cursor.file_name() {
-        tail.push(name.to_os_string());
-        let Some(parent) = cursor.parent() else {
-            return path.to_path_buf();
-        };
-        if let Ok(mut canon) = resolved(parent) {
-            for part in tail.into_iter().rev() {
-                canon.push(part);
-            }
-            return canon;
-        }
-        cursor = parent;
-    }
-    path.to_path_buf()
 }
 
 fn files_at(folder: &FolderFiles, change: Change) -> Result<Vec<DueFile>> {
