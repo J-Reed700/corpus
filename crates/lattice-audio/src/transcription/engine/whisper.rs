@@ -509,8 +509,6 @@ pub fn direct_whisper_port(dir: PathBuf) -> Arc<dyn TranscriptionPort> {
     #[async_trait]
     impl TranscriptionPort for DirectWhisperPort {
         async fn transcribe(&self, audio: &Path) -> Result<Transcript, AppError> {
-            prefer_float_weights();
-            limit_candle_threads();
             let resolved = ResolvedModel {
                 model_id: "e2e-whisper".to_string(),
                 name: "e2e-whisper".to_string(),
@@ -528,8 +526,6 @@ pub fn direct_whisper_port(dir: PathBuf) -> Arc<dyn TranscriptionPort> {
         }
 
         async fn transcribe_samples(&self, samples: Vec<f32>) -> Result<Transcript, AppError> {
-            prefer_float_weights();
-            limit_candle_threads();
             let resolved = ResolvedModel {
                 model_id: "e2e-whisper".to_string(),
                 name: "e2e-whisper".to_string(),
