@@ -620,6 +620,20 @@ jobs:
             -o "$RUNNER_TEMP/stories260K.gguf"
           binary="$(node --input-type=module -e "import fs from 'node:fs'; const m=JSON.parse(fs.readFileSync('e2e-results/desktop/manifest.json')); console.log(m.sidecar)")"
           python3 crates/lattice-desktop/scripts/smoke_llama_cpu.py "$binary" "$RUNNER_TEMP/stories260K.gguf" | tee e2e-results/desktop/reports/cpu-generation.json
+      # Startup, import, search and memory on a made-up library. Pull requests
+      # only: the numbers are for comparing one with another, and those all
+      # build with the faster profile above.
+      - name: Measure speed and memory
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          CARGO_TARGET_DIR: target/desktop-e2e
+        run: |
+          cargo build --locked --release -p lattice-desktop --example performance
+          reports=e2e-results/desktop/reports
+          mkdir -p "$reports"
+          target/desktop-e2e/release/examples/performance build "$RUNNER_TEMP/library" | tee "$reports/performance-import.json"
+          target/desktop-e2e/release/examples/performance measure "$RUNNER_TEMP/library" | tee "$reports/performance.json"
       - name: Upload results, screenshots and native logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

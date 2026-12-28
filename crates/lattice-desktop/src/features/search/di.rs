@@ -142,8 +142,9 @@ pub async fn build_with_compression(
         let bg_marker = reembed_marker.clone();
         let bg_cancel = background.token();
         let bg_generation = generation.clone();
-        background.spawn(async move {
+        let spawned = background.spawn(async move {
             if bg_cancel.is_cancelled() {
+                bg_runtime.mark_startup_failed("vector index startup was cancelled");
                 return;
             }
             let loaded_count = match bg_runtime
@@ -250,6 +251,9 @@ pub async fn build_with_compression(
                 settle_reembed_marker(marker, Some((final_count, total_usize)));
             }
         });
+        if spawned.is_none() {
+            runtime_index.mark_startup_failed("background task admission closed");
+        }
     } else if let Some(marker) = reembed_marker.as_deref().filter(|m| m.exists()) {
         settle_reembed_marker(marker, None);
     }
