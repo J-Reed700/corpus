@@ -809,6 +809,7 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
         TurnPrompt {
             system_policy: "You are helpful.",
             current_input: &whole,
+            input_for_evidence: None,
             inline_evidence: None,
             tool_schema_tokens: 600,
             tool_schemas_exact: false,
@@ -833,6 +834,7 @@ async fn evidence_rendered_into_the_message_is_cut_to_fit_instead_of_refusing_th
         TurnPrompt {
             system_policy: "You are helpful.",
             current_input: bare,
+            input_for_evidence: None,
             inline_evidence: Some(InlineEvidence {
                 items: 20,
                 render: &render,

@@ -1,13 +1,14 @@
 //! What a review turn tells the model about the change (design §10.4, §10.5).
 //!
-//! One block, in this order: the rules for answering and for pointing at
-//! lines, a note when the folder's files are not the reviewed head, and then,
-//! in a fence, what was read from the repository: what is compared and how big
+//! One block, in two parts the turn sends apart. The app's own words: the
+//! rules for answering and for pointing at lines, and a rule when the folder's
+//! files are not the reviewed head. And what was read, the user's review rubric
+//! and, in a fence, what came from the repository: what is compared and how big
 //! it is, the changed files, the file in focus as a diff (the selected lines
-//! first), the open discussions and the versions already named. The rules come
-//! first and the repository's words after them, fenced and called data: paths,
-//! code, commit messages and comments are written by whoever wrote the change,
-//! and none of them may be taken for the app's own instructions. Every cut is
+//! first), the open discussions and the versions already named. The
+//! repository's words are never among the app's, and are fenced and called
+//! data: paths, code, commit messages and comments are written by whoever wrote
+//! the change, and none of them may be taken for the app's own instructions. Every cut is
 //! said, never silent: a list that stops says how many it left out, and a
 //! diff that stops says where to read on.
 //!
@@ -37,7 +38,7 @@ pub(crate) const REVIEW_TEMPLATE: &str = "Answer the user's question about the c
      what it does, whether it is right, how it fits the code around it, and what to improve. Explain from the change, \
      the files and what you know; teaching how the code works, or a concept it uses, needs no source and no \
      citation. Point at the change's code by the bracketed name of a version of a file and its lines, as the review's rules below describe. \
-     Bracketed labels like [s1] belong only to the labelled library or web passages in this message: put \
+     Bracketed labels like [s1] belong only to labelled library or web passages you are given: put \
      one after a claim such a passage supports, and never on these instructions or on your own \
      explanation; the versions of the reviewed files have names like [r2], and the folder's files like [f2], given where a file is shown.\n\nContext:\n{context}\n\nQuestion: {question}\n\nAnswer:";
 
@@ -68,10 +69,9 @@ pub(super) const BLOCK_SHARE_PERCENT: usize = 60;
 /// review's folder is open beside the chat. That block was written to stand
 /// alone, with rules of its own for answering, so it says which rules decide.
 pub(super) const FOLDER_NOTE: &str =
-    "The folder this review was made in is open beside the chat as well. What follows is the \
-     folder's own block, which was written to stand alone: its notes on how to answer are for \
-     the folder's files, and where they differ from the rules above about the change, the \
-     rules above decide.";
+    "The folder this review was made in is open beside the chat as well. What follows are the \
+     folder's own rules, which were written to stand alone: they are for the folder's files, \
+     and where they differ from the rules above about the change, the rules above decide.";
 
 /// Changed files named in the block before the rest are counted instead.
 pub(super) const FILES_LISTED: usize = 150;
@@ -360,14 +360,11 @@ fn join_and(parts: &[String]) -> Option<String> {
     }
 }
 
-/// The note that the folder's files are not the reviewed head. `checked_out`
-/// says what is: "where `main` is checked out".
-pub(super) fn working_tree_note(checked_out: &str) -> String {
-    format!(
-        "The folder tools read the files on disk, {checked_out}, not the reviewed head. \
-         Use read_version to read the head."
-    )
-}
+/// The rule when the folder's files are not the reviewed head. What is checked
+/// out instead is named by the repository, so it goes with what was read.
+pub(super) const WORKING_TREE_NOTE: &str =
+    "The folder tools read the files on disk, not the reviewed head. Use read_version to read \
+     the head.";
 
 /// One changed file as a line: `M src/a.rs +12 −3 [viewed]`.
 pub(super) fn file_line(file: &FileChangeDto) -> String {

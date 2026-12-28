@@ -12,8 +12,9 @@ use lattice_core::application::ports::conversation_memory::{
 use lattice_core::application::ports::llm_port::chars_within_tokens;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::context_assembler::{
-    BudgetAllocation, ContextAssembler, ContextPlan, ContextRequest, InlineEvidence, ModelCapacity,
-    RankedEvidence, TokenAccounting, TokenCounter, MESSAGE_FRAMING_TOKENS,
+    BudgetAllocation, ContextAssembler, ContextPlan, ContextRequest, EvidenceWording,
+    InlineEvidence, ModelCapacity, RankedEvidence, TokenAccounting, TokenCounter,
+    MESSAGE_FRAMING_TOKENS,
 };
 use lattice_core::domain::conversation::memory::{MemorySnapshot, SourceMessage};
 use lattice_core::shared::error::{AppError, Result};
@@ -119,6 +120,7 @@ pub async fn build_memory_plan(
         TurnPrompt {
             system_policy,
             current_input,
+            input_for_evidence: None,
             inline_evidence: None,
             tool_schema_tokens,
             tool_schemas_exact: false,
@@ -137,6 +139,8 @@ pub struct TurnPrompt<'a> {
     pub system_policy: &'a str,
     /// The message as it reads with none of `inline_evidence`.
     pub current_input: &'a str,
+    /// See [`ContextRequest::input_for_evidence`].
+    pub input_for_evidence: Option<EvidenceWording<'a>>,
     /// The evidence the caller rendered into the message; the assembler cuts
     /// it, lowest-ranked first, before it refuses a request that does not fit.
     pub inline_evidence: Option<InlineEvidence<'a>>,
@@ -169,6 +173,7 @@ pub async fn build_memory_plan_for_query(
     let TurnPrompt {
         system_policy,
         current_input,
+        input_for_evidence,
         inline_evidence,
         tool_schema_tokens,
         tool_schemas_exact,
@@ -299,6 +304,7 @@ pub async fn build_memory_plan_for_query(
         conversation_id,
         system_policy,
         current_input,
+        input_for_evidence,
         inline_evidence,
         tool_schema_tokens,
         snapshot: Some(&snapshot),
@@ -323,6 +329,7 @@ pub async fn build_memory_plan_for_query(
                 conversation_id: request.conversation_id,
                 system_policy: request.system_policy,
                 current_input: request.current_input,
+                input_for_evidence: request.input_for_evidence,
                 inline_evidence: request.inline_evidence,
                 tool_schema_tokens: scaled_tool_tokens,
                 snapshot: request.snapshot,

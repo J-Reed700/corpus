@@ -177,7 +177,7 @@ async fn logprob_text_disagreement_marks_outcome_uncertain_without_overriding_te
 }
 
 #[tokio::test]
-async fn invented_quote_downgrades_chat_supported_verdict_instead_of_substituting_lexical_quote() {
+async fn an_unfound_quote_leaves_a_supported_verdict_uncertain_and_unquoted() {
     let llm = Scripted::new(vec![Reply::Text(
         "supported\nReason: The passage says so.\nSource quote: This fabricated sentence is nowhere in the passage."
             .into(),
@@ -192,8 +192,10 @@ async fn invented_quote_downgrades_chat_supported_verdict_instead_of_substitutin
     let ClaimJudgment::Judged(outcome) = judgment else {
         panic!("expected judged outcome, got {judgment:?}");
     };
-    assert_eq!(outcome.verdict, ClaimVerdict::Unsupported);
+    assert_eq!(outcome.verdict, ClaimVerdict::Supported);
+    assert!(outcome.uncertain);
     assert_eq!(outcome.quote, None);
+    assert_eq!(outcome.reason.as_deref(), Some(QUOTE_NOT_FOUND_REASON));
 }
 
 #[tokio::test]

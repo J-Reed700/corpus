@@ -632,7 +632,8 @@ mod model_tools {
             false,
             &prompt::FolderPassages::default(),
         )
-        .unwrap();
+        .unwrap()
+        .text();
         assert!(
             block.contains("Files named so far in this conversation:\n[f1] src/main.rs\n"),
             "{block}"
@@ -673,7 +674,7 @@ mod model_tools {
                 end_line: 12,
             }),
         };
-        let block = prompt::render_context(
+        let context = prompt::render_context(
             &scope,
             &names(),
             Some(&focus),
@@ -683,6 +684,12 @@ mod model_tools {
             &prompt::FolderPassages::default(),
         )
         .unwrap();
+        // The rules are sent as the app's own words, so nothing read from the
+        // folder, names included, is in them.
+        for read in ["long.txt", "line 10", "README.md"] {
+            assert!(!context.instructions.contains(read), "{read}");
+        }
+        let block = context.text();
         assert!(
             block.contains("Top level: src/, .gitignore, logo.png, README.md"),
             "{block}"
@@ -722,7 +729,8 @@ mod model_tools {
                 false,
                 &prompt::FolderPassages::default(),
             )
-            .unwrap();
+            .unwrap()
+            .text();
             assert!(!block.contains("Open file"), "{open_path}: {block}");
             assert!(block.contains("You cannot open other files this turn"));
         }
@@ -745,7 +753,8 @@ mod model_tools {
             false,
             &prompt::FolderPassages::default(),
         )
-        .unwrap();
+        .unwrap()
+        .text();
         assert!(block.len() <= 3_000, "{}", block.len());
         assert!(
             block.contains("not shown for length. read_file reads on from line"),
@@ -820,14 +829,13 @@ fn the_folder_template_cites_only_numbered_passages() {
     assert_eq!(FOLDER_POLICY.evidence_template, Some(FOLDER_TEMPLATE));
     assert!(!FOLDER_TEMPLATE.contains("Cite every factual statement"));
     assert!(!FOLDER_TEMPLATE.contains("using only the provided context"));
-    assert!(FOLDER_TEMPLATE.contains(
-        "Bracketed labels like [s1] belong only to the labelled library or web passages"
-    ));
+    assert!(FOLDER_TEMPLATE
+        .contains("Bracketed labels like [s1] belong only to labelled library or web passages"));
     assert!(FOLDER_TEMPLATE.contains("{context}") && FOLDER_TEMPLATE.contains("{question}"));
     use sha2::{Digest, Sha256};
     assert_eq!(
         format!("{:x}", Sha256::digest(FOLDER_TEMPLATE)),
-        "47b4ef6f1b2da4f1e209b8dcede0fb8f7efd1154fa70c09e716605cce71f4d01",
+        "69afcf00407e16697f8834f4c357b246908959ef9ff4c146a448d2ef17037526",
         "the folder's template is as it was before the tutor, but for how it names passages and files"
     );
 }

@@ -53,7 +53,7 @@ async fn a_small_review_is_the_rules_then_its_header_and_files_in_a_fence() {
     bound_chat(&h, &review).await;
     let turn = open_turn(&h, None, None).await;
 
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     let data = format!(
         "Reviewing \"{}\" in {}: main (`0000000` Commit 1) → feat (`0000000`, 1 commit). \
@@ -66,8 +66,7 @@ async fn a_small_review_is_the_rules_then_its_header_and_files_in_a_fence() {
         repository_of(&h),
     );
     assert!(
-        block
-            .starts_with("How to answer about the change:\n- The fenced block below was read from"),
+        block.starts_with("How to answer about the change:\n- The fenced block holding the change"),
         "{block}"
     );
     assert!(
@@ -91,24 +90,35 @@ async fn the_block_says_when_the_folders_files_are_not_the_reviewed_head() {
 
     let block = turn.context_block(20_000, true, None).await.unwrap();
 
+    let (rules, material) = (&block.instructions, &block.material);
     assert!(
-        block.contains(
+        rules.contains(
             "which a bracketed name like [k3] gives.\n\n\
-             The folder tools read the files on disk, where `feat` is checked out, not the \
-             reviewed head. Use read_version to read the head.\n\n\
+             The folder tools read the files on disk, not the reviewed head. Use read_version \
+             to read the head.\n\n\
+             The folder this review was made in is open beside the chat as well."
+        ),
+        "{rules}"
+    );
+    // The branch is the repository's word, so it is not among the app's.
+    assert!(!rules.contains("`feat`"), "{rules}");
+    assert!(
+        material.starts_with(
+            "The files on disk are where `feat` is checked out.\n\n\
              The change under review, as read from"
         ),
-        "{block}"
+        "{material}"
     );
     assert!(
-        block.contains("- The folder's tools read the files on disk, whose names look like [f2]")
+        rules.contains("- The folder's tools read the files on disk, whose names look like [f2]")
     );
-    assert!(block.contains("FOLDER BLOCK"), "the folder's block follows");
     assert!(
-        block
-            .contains("```\n\nThe folder this review was made in is open beside the chat as well.")
-            && block.contains("the rules above decide.\nFOLDER BLOCK"),
-        "the folder's own block is introduced, and the review's rules decide: {block}"
+        material.contains("```\n\nFOLDER BLOCK"),
+        "the folder's block follows: {material}"
+    );
+    assert!(
+        rules.ends_with("the rules above decide.\nFOLDER RULES"),
+        "the folder's own rules are introduced, and the review's rules decide: {rules}"
     );
 }
 
@@ -131,7 +141,7 @@ async fn a_review_of_the_files_on_disk_has_no_such_note() {
     let folder: Arc<dyn TurnSourcePort> = Arc::new(FakeFolder);
     let turn = open_turn(&h, None, Some(folder)).await;
 
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     assert!(
         block.contains(&format!(
@@ -142,7 +152,7 @@ async fn a_review_of_the_files_on_disk_has_no_such_note() {
         )),
         "{block}"
     );
-    assert!(!block.contains("The folder tools read the files on disk, where"));
+    assert!(!block.contains("not the reviewed head"));
 }
 
 #[tokio::test]
@@ -152,7 +162,7 @@ async fn the_focused_file_is_shown_as_a_diff_with_the_selection_and_the_versions
     let focus = focus_on(&review, "a.rs", (2, 2));
     let turn = open_turn(&h, Some(&focus), None).await;
 
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     let diff = [
         "In focus: a.rs: base [r1] head [r2]",
@@ -217,7 +227,7 @@ async fn open_discussions_and_drafts_are_listed_with_names_the_tools_take() {
     focus.visible_paths = vec!["a.rs".to_owned(), "c.md".to_owned()];
     let turn = open_turn(&h, Some(&focus), None).await;
 
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     let expected = "\n\nOpen discussions:\n\
          [k1] [r2:2-3] must_fix (you): \"This overflows when `a` is large\" · 1 reply\n\
@@ -251,12 +261,12 @@ async fn discussions_in_files_off_screen_are_left_out_when_the_page_says_what_it
     // The focused column is another file, and c.md is not on screen.
     let focus = focus_on(&review, "a.rs", (2, 2));
     let turn = open_turn(&h, Some(&focus), None).await;
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
     assert!(!block.contains("Open discussions"), "{block}");
 
     // With no focus at all, the review's open discussions are all there is.
     let turn = open_turn(&h, None, None).await;
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
     assert!(
         block.contains("Open discussions:\n[k1] [r1:1] nit (you): \"Retitle\""),
         "{block}"
@@ -289,7 +299,7 @@ async fn a_resolved_discussion_is_not_listed_as_open() {
         .unwrap();
 
     let turn = open_turn(&h, None, None).await;
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     assert!(!block.contains("Open discussions"), "{block}");
 }
@@ -326,7 +336,7 @@ async fn a_block_that_cannot_hold_every_file_says_how_many_it_left_out() {
     let h = sixty_new_files().await;
     let turn = open_turn(&h, None, None).await;
 
-    let block = turn.context_block(3_000, true, None).await.unwrap();
+    let block = turn.context_block(3_000, true, None).await.unwrap().text();
 
     let listed = block.matches("\nA f").count();
     assert!(listed > 0 && listed < 60, "{listed}: {block}");
@@ -349,11 +359,12 @@ async fn a_review_with_no_folder_beside_it_has_all_of_the_room_for_itself() {
     let alone = open_turn(&h, None, None).await;
     let beside_a_folder = open_turn(&h, None, Some(Arc::new(FakeFolder))).await;
 
-    let all = alone.context_block(3_000, true, None).await.unwrap();
+    let all = alone.context_block(3_000, true, None).await.unwrap().text();
     let share = beside_a_folder
         .context_block(3_000, true, None)
         .await
-        .unwrap();
+        .unwrap()
+        .text();
 
     let listed = |block: &str| block.matches("\nA f").count();
     assert!(
@@ -384,7 +395,7 @@ async fn a_block_after_a_refresh_says_how_much_changed_since_the_round_before() 
     assert_eq!(outcome.review.snapshot.sequence, 2);
 
     let turn = open_turn(&h, None, None).await;
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     assert!(
         block.contains(" Round 2; since round 1, 1 file changed.\n"),
@@ -412,7 +423,7 @@ async fn a_file_that_has_no_text_to_diff_says_why_in_the_focus() {
     let focus = focus_on(&review, "logo.bin", (1, 1));
     let turn = open_turn(&h, Some(&focus), None).await;
 
-    let block = turn.context_block(20_000, true, None).await.unwrap();
+    let block = turn.context_block(20_000, true, None).await.unwrap().text();
 
     assert!(
         block.contains(
@@ -458,7 +469,11 @@ async fn a_version_keeps_the_name_it_was_first_shown_under() {
         .await,
     );
     assert!(again.starts_with("[r2] a.rs (head)"), "{again}");
-    let block = later.context_block(20_000, true, None).await.unwrap();
+    let block = later
+        .context_block(20_000, true, None)
+        .await
+        .unwrap()
+        .text();
     assert!(
         block.contains(
             "Versions named so far in this conversation:\n[r3] c.md, head version, this round\n[r2] a.rs, head version, this round\n[r1] a.rs, base version, this round"

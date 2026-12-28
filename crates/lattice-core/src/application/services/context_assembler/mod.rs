@@ -18,6 +18,7 @@ mod anchor;
 pub mod budget;
 pub mod plan;
 pub mod render;
+mod wording;
 
 use crate::application::ports::llm_port::{
     CompletionInput, TEMPLATE_TOKENS_FOR_ANSWER, TEMPLATE_TOKENS_PER_MESSAGE,
@@ -32,6 +33,7 @@ pub use budget::{
 };
 pub use plan::{ContextAccounting, ContextPlan, RecallDiagnostics, SelectedPassage};
 pub use render::MEMORY_USE_POLICY;
+pub use wording::EvidenceWording;
 
 /// Counts tokens for the active continuation model.
 pub type TokenCounter = std::sync::Arc<dyn Fn(&str) -> usize + Send + Sync>;
@@ -46,6 +48,13 @@ pub struct RankedEvidence {
     pub content: String,
     /// Higher is better. Ties break on insertion order.
     pub rank: f32,
+}
+
+impl RankedEvidence {
+    /// The item as the supporting-material section carries it.
+    pub fn block(&self) -> String {
+        format!("- {}\n{}", self.label, self.content)
+    }
 }
 
 /// Evidence the caller renders into the current message itself.
@@ -74,6 +83,9 @@ pub struct ContextRequest<'a> {
     /// The user's message for this turn, exactly as submitted. With
     /// `inline_evidence`, the message as it reads with none of that evidence.
     pub current_input: &'a str,
+    /// For a message whose words depend on the `document_evidence` carried;
+    /// `current_input` is then the one for all of it.
+    pub input_for_evidence: Option<EvidenceWording<'a>>,
     /// Evidence rendered into the current message, when the caller has any.
     pub inline_evidence: Option<InlineEvidence<'a>>,
     /// Cost of the tool schemas actually being sent.
@@ -200,14 +212,19 @@ impl ContextAssembler {
             fixed_messages(request.system_policy, request.current_input, request.today);
 
         let policy_tokens = self.count_input(&policy_message);
-        let current_tokens = self
-            .count_input(&last.tail_message())
-            .saturating_add(TEMPLATE_TOKENS_FOR_ANSWER);
-
-        let allocation = BudgetAllocation::plan(
-            &request.capacity,
-            &BudgetRequest::new(policy_tokens, request.tool_schema_tokens, current_tokens),
-        )?;
+        let plan_for = |input_tokens: usize| {
+            BudgetAllocation::plan(
+                &request.capacity,
+                &BudgetRequest::new(policy_tokens, request.tool_schema_tokens, input_tokens),
+            )
+        };
+        // The longest wording is reserved. When that does not fit beside the
+        // rest, eviction can still reach the wording with no evidence.
+        let (longest, bare) = self.input_costs(request);
+        let (allocation, current_tokens) = match plan_for(longest) {
+            Ok(allocation) => (allocation, longest),
+            Err(_) => (plan_for(bare)?, bare),
+        };
         let mut accounting =
             ContextAccounting::from_allocation(&allocation, &request.capacity.model_identity);
         accounting.fixed_policy = policy_tokens;
@@ -342,7 +359,9 @@ impl ContextAssembler {
                 evidence: inline,
                 kept: inline.items,
             }),
+            input_for_evidence: request.input_for_evidence,
         };
+        layout.reword_input();
         accounting.total_input = self.measure(&layout, request.tool_schema_tokens);
 
         // Counting the serialized result can exceed the budget even after the
@@ -356,12 +375,7 @@ impl ContextAssembler {
                 .iter()
                 .filter_map(|entry| entry.optional_memory_id.clone()),
         );
-        let mut kept_document_evidence_indices: Vec<usize> = layout
-            .evidence_blocks
-            .iter()
-            .filter_map(|entry| entry.doc_index)
-            .collect();
-        kept_document_evidence_indices.sort_unstable();
+        let kept_document_evidence_indices = layout.document_indices();
         let dropped_unprocessed = dropped_unprocessed
             || evicted_sequences
                 .iter()
@@ -598,10 +612,16 @@ impl ContextAssembler {
         // fit was taken above, so a document only gets room no recalled passage
         // could use.
         let evidence_pool = remaining.saturating_sub(inline_tokens);
+        // Documents are cut from the lowest rank up: once one does not fit, no
+        // weaker one is read in its place. Saved memories, which rank below
+        // them all, may still use the room left.
+        let mut documents_cut = false;
         for (doc_index, item) in evidence {
-            let block = format!("- {}\n{}", item.label, item.content);
+            let block = item.block();
             let cost = self.count(&block) + MESSAGE_FRAMING_TOKENS;
-            if evidence_tokens + cost > evidence_pool {
+            let is_document = doc_index.is_some();
+            if (is_document && documents_cut) || evidence_tokens + cost > evidence_pool {
+                documents_cut |= is_document;
                 accounting.evicted.push(format!("evidence:{}", item.label));
                 continue;
             }
@@ -716,6 +736,7 @@ impl ContextAssembler {
                 accounting
                     .evicted
                     .push(format!("overflow:evidence:{}", dropped.label));
+                layout.reword_input();
                 layout.last.evidence =
                     render_combined_evidence(&layout.evidence_blocks, inline_text.as_deref());
                 accounting.document_evidence = layout
@@ -842,6 +863,8 @@ struct Layout<'a> {
     evidence_blocks: Vec<KeptEvidenceBlock>,
     /// Evidence supplied via `InlineEvidence`, rendered into `last.evidence`.
     inline: Option<InlineCut<'a>>,
+    /// How `last`'s input reads for the documents among `evidence_blocks`.
+    input_for_evidence: Option<EvidenceWording<'a>>,
 }
 
 /// The caller-rendered evidence and how many items the request still carries.

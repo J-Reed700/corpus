@@ -11,7 +11,10 @@ use crate::conversation::chat::retrieval::source_names::name_sources;
 use crate::conversation::chat::retrieval::WEB_SOURCE_PREFIX;
 use lattice_core::application::ports::llm_port::CompletionInput;
 use lattice_core::application::ports::{LLMPort, ToolDefinition};
-use lattice_core::application::services::context_assembler::render;
+use lattice_core::application::services::completion_input::from_context;
+use lattice_core::application::services::context_assembler::{
+    render, EvidenceWording, RankedEvidence,
+};
 use std::collections::HashSet;
 
 /// The rendered prompt and the numbered sources it cites.
@@ -484,14 +487,19 @@ pub(super) async fn plan_request(
         .as_ref()
         .map(TurnMessage::document_evidence)
         .unwrap_or_default();
-    let trusted_frame = prompt
+    // The frame speaks for the evidence it travels with, so the assembler
+    // words it again once it knows what fits.
+    let input_for = prompt
         .message
         .as_ref()
-        .map(TurnMessage::render_trusted_frame);
-    let current_input = trusted_frame
-        .as_deref()
-        .unwrap_or(prompt.enhanced_message.as_str());
-    let mut memory_turn = memory_context::prepare_memory_turn(
+        .map(|message| move |kept: &[usize]| message.render_trusted_frame(kept));
+    let wording = input_for.as_ref().map(|input| input as EvidenceWording<'_>);
+    let every_item: Vec<usize> = (0..document_evidence.len()).collect();
+    let current_input = match wording {
+        Some(input_for) => input_for(&every_item),
+        None => prompt.enhanced_message.clone(),
+    };
+    let memory_turn = memory_context::prepare_memory_turn(
         || async {
             let memory_turn = memory_context::build_memory_plan_for_query(
                 records.as_ref(),
@@ -500,7 +508,8 @@ pub(super) async fn plan_request(
                 &turn.conv_id,
                 memory_context::TurnPrompt {
                     system_policy: &system_policy,
-                    current_input,
+                    current_input: &current_input,
+                    input_for_evidence: wording,
                     inline_evidence: None,
                     // The attached pictures ride with every round as the
                     // tool schemas do, and like them are not in the plan's
@@ -551,37 +560,19 @@ pub(super) async fn plan_request(
         },
     )
     .await?;
-    let cut_indices = match (prompt.message.as_ref(), memory_turn.as_mut()) {
-        (Some(message), Some(memory_turn)) => {
-            let items = message.items();
-            if items > 0 {
-                let kept_indices = &memory_turn.plan.kept_document_evidence_indices;
-                let kept = kept_indices.iter().filter(|&&idx| idx < items).count();
-                if kept < items {
-                    info!(
-                        conversation_id = turn.conv_id.as_str(),
-                        kept,
-                        items,
-                        "Cut the turn's lowest-ranked evidence to fit the model's window"
-                    );
-                    let cut_frame = message.render_trusted_frame_for_kept(kept_indices);
-                    apply_evidence_cut_frame(
-                        &mut memory_turn.plan.messages,
-                        current_input,
-                        &cut_frame,
-                    );
-                    Some(kept_indices.clone())
-                } else {
-                    None
-                }
-            } else {
-                None
+    if let (Some(message), Some(memory_turn)) = (prompt.message.as_ref(), memory_turn.as_ref()) {
+        let items = message.items();
+        if items > 0 {
+            let kept_indices = &memory_turn.plan.kept_document_evidence_indices;
+            let kept = kept_indices.iter().filter(|&&idx| idx < items).count();
+            if kept < items {
+                info!(
+                    conversation_id = turn.conv_id.as_str(),
+                    kept, items, "Cut the turn's lowest-ranked evidence to fit the model's window"
+                );
+                prompt.keep_evidence_indices(kept_indices);
             }
         }
-        _ => None,
-    };
-    if let Some(kept_indices) = cut_indices {
-        prompt.keep_evidence_indices(&kept_indices);
     }
 
     let mut planned = match memory_turn {
@@ -598,16 +589,12 @@ pub(super) async fn plan_request(
             summary_refold: memory_turn.plan.summary_refold,
         },
         None => PlannedRequest {
-            // The date leads the final message here too, never the system
-            // prompt: that would change the head of the request every day.
-            input: lattice_core::application::services::completion_input::from_context(
+            input: without_memory(
                 &plain_system_prompt,
                 &turn.context,
-                &format!(
-                    "{}\n\n{}",
-                    render::render_date_line(today),
-                    prompt.enhanced_message
-                ),
+                &document_evidence,
+                &current_input,
+                today,
             ),
             tools,
             max_output_tokens: turn.budget.output_tokens,
@@ -620,6 +607,31 @@ pub(super) async fn plan_request(
     // pictures go with it: images ahead of the text, captions after it.
     prompt.pictures.apply(&mut planned.input);
     Ok(planned)
+}
+
+/// The request with bounded memory off, in the shape the assembler gives one:
+/// what was read ahead of, and apart from, what is asked. The date leads the
+/// final message here too, never the system prompt: that would change the head
+/// of the request every day.
+pub(super) fn without_memory(
+    system_prompt: &str,
+    context: &[String],
+    evidence: &[RankedEvidence],
+    current_input: &str,
+    today: chrono::NaiveDate,
+) -> Vec<CompletionInput> {
+    let mut ranked: Vec<&RankedEvidence> = evidence.iter().collect();
+    ranked.sort_by(|a, b| b.rank.total_cmp(&a.rank));
+    let blocks: Vec<String> = ranked.into_iter().map(RankedEvidence::block).collect();
+    let mut last = render::FinalUserMessage::new(current_input, today);
+    last.evidence = render::render_evidence(&blocks);
+    // The memory policy is not sent on this path; its rule for material is.
+    let context: Vec<String> = context
+        .iter()
+        .cloned()
+        .chain([render::SUPPORTING_MATERIAL_RULE.to_owned()])
+        .collect();
+    from_context(system_prompt, &context, &last.text())
 }
 
 const DOCUMENT_TOOL_NAMES: &[&str] = &["get_document", "semantic_search"];
@@ -834,110 +846,4 @@ pub(super) fn offered_tools(
     // set emit a deterministic tool-schema prefix.
     turn_tools.sort_by(|a, b| a.name.cmp(&b.name));
     turn_tools
-}
-
-/// Replaces the `[current message]` body of the final user message in-place
-/// when `ContextAssembler` evicted one or more `document_evidence` items,
-/// preserving every pre-`[current message]` section untouched without
-/// duplicating content.
-fn apply_evidence_cut_frame(
-    messages: &mut [CompletionInput],
-    original_frame: &str,
-    cut_frame: &str,
-) {
-    let Some(CompletionInput::Message { role, content }) = messages.last_mut() else {
-        return;
-    };
-    if role != "user" {
-        return;
-    }
-    let expected_suffix = format!("{}\n{}", render::CURRENT_MESSAGE_LABEL, original_frame);
-    if let Some(prefix) = content.strip_suffix(&expected_suffix) {
-        let mut updated = String::with_capacity(
-            prefix.len() + render::CURRENT_MESSAGE_LABEL.len() + 1 + cut_frame.len(),
-        );
-        updated.push_str(prefix);
-        updated.push_str(render::CURRENT_MESSAGE_LABEL);
-        updated.push('\n');
-        updated.push_str(cut_frame);
-        *content = updated;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::conversation::chat::prompt_settings::normalize_prompt_settings;
-    use lattice_core::application::contracts::settings::LLMPromptSettingsDto;
-
-    #[test]
-    fn apply_evidence_cut_frame_updates_current_message_without_duplicating_evidence() {
-        let frame = MessageFrame {
-            prompt_settings: normalize_prompt_settings(LLMPromptSettingsDto::default()),
-            question: "What does the policy require?".into(),
-            is_greeting: false,
-            source: None,
-            tangent_focus: None,
-            flags: SearchFlags::from_preferences(None),
-            deep_research_searches: None,
-            web_search_error: None,
-            kb_unavailable_reason: None,
-            kb_attempted: true,
-            sufficiency: None,
-            document_tools_available: true,
-        };
-        let msg = TurnMessage::new(frame).with_library(vec![
-            (1, "[1] Document: a.md\nContent: kept passage".into()),
-            (2, "[2] Document: b.md\nContent: evicted passage".into()),
-        ]);
-
-        let original_frame = msg.render_trusted_frame();
-        assert!(!original_frame.contains("Context window:"));
-
-        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 27).expect("valid date");
-        let mut final_msg = render::FinalUserMessage::new(&original_frame, today);
-        final_msg.evidence = render::render_evidence(&[
-            "Knowledge Base passage:\n[1] Document: a.md\nContent: kept passage".to_string(),
-        ]);
-
-        let mut messages = vec![
-            CompletionInput::Message {
-                role: "system".into(),
-                content: "policy".into(),
-            },
-            final_msg.render(),
-        ];
-
-        let cut_frame = msg.render_trusted_frame_for_kept(&[0]);
-        apply_evidence_cut_frame(&mut messages, &original_frame, &cut_frame);
-
-        let Some(CompletionInput::Message { role, content }) = messages.last() else {
-            panic!("expected final user message");
-        };
-        assert_eq!(role, "user");
-        assert_eq!(
-            content
-                .lines()
-                .filter(|line| *line == render::EVIDENCE_LABEL)
-                .count(),
-            1,
-            "supporting material header must not be duplicated: {content}"
-        );
-        assert_eq!(
-            content
-                .lines()
-                .filter(|line| *line == render::CURRENT_MESSAGE_LABEL)
-                .count(),
-            1,
-            "current message header must not be duplicated: {content}"
-        );
-        assert!(
-            content.contains("kept passage"),
-            "kept evidence must remain intact: {content}"
-        );
-        assert!(
-            content.contains("Context window: Lower-ranked evidence"),
-            "cut notice must be signaled under [current message]: {content}"
-        );
-    }
 }

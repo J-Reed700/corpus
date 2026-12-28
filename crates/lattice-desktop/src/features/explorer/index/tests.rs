@@ -1334,8 +1334,9 @@ mod model {
         let block = turn
             .context_block(4_000, true, Some("where is the retry backoff scheduled?"))
             .await
-            .unwrap();
-        let closed_book = turn.context_block(4_000, false, None).await.unwrap();
+            .unwrap()
+            .text();
+        let closed_book = turn.context_block(4_000, false, None).await.unwrap().text();
         assert!(!closed_book.contains("Passages from the folder"));
         assert!(block.len() <= 4_000, "{}", block.len());
         assert!(block.contains("Passages from the folder"), "{block}");
@@ -1348,10 +1349,10 @@ mod model {
             block.contains("] open.txt ("),
             "the open file keeps its place"
         );
+        // The passages close what was read.
         let passages_at = block.find("Passages from the folder").unwrap();
-        let rules_at = block.find("How to answer about the folder").unwrap();
         assert!(
-            rules_at - passages_at <= 2_000,
+            block.len() - passages_at <= 2_000,
             "passages take at most half"
         );
 
@@ -1376,7 +1377,8 @@ mod model {
         let block = turn
             .context_block(4_000, true, Some("anything"))
             .await
-            .unwrap();
+            .unwrap()
+            .text();
         assert!(!block.contains("Passages from the folder"), "{block}");
         assert!(!block.contains("search_folder"));
         let mut tool_list = Vec::new();
@@ -1391,7 +1393,8 @@ mod model {
             false,
             &FolderPassages::default(),
         )
-        .unwrap();
+        .unwrap()
+        .text();
         assert!(!empty.contains("Passages from the folder"));
         manager.close().await;
     }

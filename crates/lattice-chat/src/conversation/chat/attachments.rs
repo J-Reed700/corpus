@@ -14,6 +14,7 @@ use tracing::{info, warn};
 use crate::conversation::chat::ports::ChatStorage;
 use crate::conversation::ConversationServiceTrait;
 use lattice_core::application::contracts::sources::SourceDto;
+use lattice_core::application::ports::turn_source::ContextBlock;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::domain::entities::document::Document;
 use lattice_core::shared::text::{build_excerpt, safe_truncate};
@@ -22,19 +23,24 @@ use super::document_text::truncate_to_token_budget;
 use super::retrieval::infer_category;
 use super::retrieval::source_names::marker;
 
-/// Appended to an attachment the window could not hold, so the model reports a
-/// partial read as partial instead of answering as though it saw the end, and
-/// can read it: `get_document` with the attachment's number.
+/// Marks, in an attachment's own text, where the window could not hold more.
+const TRUNCATED_MARKER: &str = "\n\n[Attachment truncated here]";
+
+/// What the model does about an attachment the window could not hold, so it
+/// reports a partial read as partial instead of answering as though it saw the
+/// end, and can read it: `get_document` with the attachment's number.
 fn truncation_note(label: &str) -> String {
     let how = if label.is_empty() {
-        "Call list_attachments, then get_document with its name,".to_string()
+        "An attachment marked as truncated did not fit the context window. Call \
+         list_attachments, then get_document with its name, to read it"
+            .to_string()
     } else {
-        format!("Call get_document with document {label}")
+        format!(
+            "Attachment {label} was truncated: the rest did not fit the context window. Call \
+             get_document with document {label} to read it"
+        )
     };
-    format!(
-        "\n\n[Attachment truncated here: the rest did not fit the context window. {how} to \
-         read it, and say so if the answer depends on a part you have not read.]"
-    )
+    format!("{how}, and say so if the answer depends on a part you have not read.")
 }
 
 /// One attached file, as far as the window allowed it in.
@@ -132,17 +138,20 @@ impl TurnAttachments {
 
     /// The prompt section, numbered with the citation ids the turn's final
     /// `sources` ended up with. Call after `name_sources`, so the model's
-    /// `[s2]` is the source the reader's 2 opens.
-    pub(super) fn render(&self, sources: &[SourceDto]) -> Option<String> {
+    /// `[s2]` is the source the reader's 2 opens. The app's rules are apart
+    /// from the files' names and text, which are not rules.
+    pub(super) fn render(&self, sources: &[SourceDto]) -> Option<ContextBlock> {
         if self.is_empty() {
             return None;
         }
 
-        let mut section = String::from(
-            "Attached Files (the reader attached these to this message; they are \
-this turn's primary material — read them before the results below, and do not \
-say a file is missing when it is listed here):\n",
-        );
+        let mut rules = vec![
+            "The files the reader attached to this message are listed under \"Attached \
+             Files\". They are this turn's primary material: read them before other results, \
+             and do not say a file is missing when it is listed there."
+                .to_string(),
+        ];
+        let mut section = String::from("Attached Files:\n");
 
         for attached in &self.documents {
             let citation = sources
@@ -154,28 +163,38 @@ say a file is missing when it is listed here):\n",
                 Some(id) => format!("{} ", marker(id)),
                 None => String::new(),
             };
+            let cut = if attached.truncated {
+                let note = truncation_note(label.trim_end());
+                if !rules.contains(&note) {
+                    rules.push(note);
+                }
+                TRUNCATED_MARKER
+            } else {
+                ""
+            };
             section.push_str(&format!(
-                "\n{label}Attached file: {}\nContent: {}{}\n",
-                attached.source.file_name,
-                attached.source.content,
-                if attached.truncated {
-                    truncation_note(label.trim_end())
-                } else {
-                    String::new()
-                },
+                "\n{label}Attached file: {}\nContent: {}{cut}\n",
+                attached.source.file_name, attached.source.content,
             ));
         }
 
         if !self.unreadable.is_empty() {
+            rules.push(
+                "A file listed as attached but not read arrived and could not be read. Say so \
+                 — do not claim no file was attached."
+                    .to_string(),
+            );
             section.push_str(&format!(
                 "\nAttached but not read this turn (still importing, no text could be \
-extracted, or no room was left in the context window): {}. Say that this file \
-arrived and could not be read — do not claim no file was attached.\n",
+extracted, or no room was left in the context window): {}.\n",
                 self.unreadable.join(", ")
             ));
         }
 
-        Some(section)
+        Some(ContextBlock {
+            instructions: rules.join("\n"),
+            material: section,
+        })
     }
 }
 
@@ -429,9 +448,13 @@ mod tests {
         let mut numbered = source("notes.txt", "chunk-1", "the whole file");
         numbered.citation_id = Some(4);
 
-        let rendered = attachments(vec![attached], Vec::new())
+        let block = attachments(vec![attached], Vec::new())
             .render(&[numbered])
             .expect("an attachment renders a section");
+        // A file's name and text are not the app's words.
+        assert!(!block.instructions.contains("notes.txt"));
+        assert!(!block.instructions.contains("the whole file"));
+        let rendered = block.text();
 
         assert!(rendered.contains("[s4] Attached file: notes.txt"));
         assert!(rendered.contains("the whole file"));
@@ -446,11 +469,15 @@ mod tests {
             truncated: true,
         };
 
-        let rendered = attachments(vec![attached], Vec::new())
+        let block = attachments(vec![attached], Vec::new())
             .render(&[])
             .expect("an attachment renders a section");
+        assert!(!block.instructions.contains("book.txt"));
+        assert!(block
+            .material
+            .contains("chapter one\n\n[Attachment truncated here]"));
+        let rendered = block.text();
 
-        assert!(rendered.contains("Attachment truncated here"));
         assert!(
             rendered.contains("Call list_attachments, then get_document with its name, to read it"),
             "{rendered}"
@@ -468,7 +495,8 @@ mod tests {
             Vec::new(),
         )
         .render(&[])
-        .expect("an attachment renders a section");
+        .expect("an attachment renders a section")
+        .instructions;
         assert!(
             rendered.contains("Call get_document with document [s2] to read it"),
             "{rendered}"
@@ -480,7 +508,8 @@ mod tests {
     fn an_unreadable_attachment_is_still_named() {
         let rendered = attachments(Vec::new(), vec!["scan.pdf".to_string()])
             .render(&[])
-            .expect("an unreadable attachment still renders a section");
+            .expect("an unreadable attachment still renders a section")
+            .text();
 
         assert!(rendered.contains("scan.pdf"));
         assert!(rendered.contains("do not claim no file was attached"));
@@ -492,7 +521,10 @@ mod tests {
     fn a_file_that_did_not_finish_importing_is_named_too() {
         let pending = TurnAttachments::still_importing(&["late.txt".to_string()]);
 
-        let rendered = pending.render(&[]).expect("a pending attachment renders");
+        let rendered = pending
+            .render(&[])
+            .expect("a pending attachment renders")
+            .text();
 
         assert!(!pending.is_empty());
         assert!(rendered.contains("late.txt"));

@@ -681,6 +681,70 @@ async fn omitting_a_substantive_clause_or_figure_from_parts_is_refused_and_repai
     assert_eq!(llm.sent().len(), 2);
 }
 
+/// Coverage is counted by characters: a claim that writes no spaces between
+/// words, and one whose joining words the stop list does not know, are read as
+/// an English one is.
+#[tokio::test]
+async fn coverage_of_a_claim_is_measured_in_any_language() {
+    const CHINESE: &str = "该引擎由惠普公司于1985年开发，能把图像中的文字转换为文本。";
+    const GERMAN: &str =
+        "Der Lexer zerlegt den Quelltext in Token, und der Parser baut daraus einen Baum.";
+    // The claim, the parts the judge gives, and what is named back to it.
+    let rows: [(&str, &[&str], Option<&str>); 5] = [
+        (
+            CHINESE,
+            &["该引擎由惠普公司于1985年开发", "能把图像中的文字转换为文本"],
+            None,
+        ),
+        (
+            CHINESE,
+            &["该引擎由惠普公司于", "年开发", "能把图像中的文字转换为文本"],
+            Some("\"1985\""),
+        ),
+        (
+            CHINESE,
+            &["该引擎由惠普公司于1985年开发"],
+            Some("\"能把图像中的文字转换为文本\""),
+        ),
+        (
+            GERMAN,
+            &[
+                "Der Lexer zerlegt den Quelltext in Token",
+                "der Parser baut daraus einen Baum",
+            ],
+            None,
+        ),
+        (
+            GERMAN,
+            &["Der Lexer zerlegt den Quelltext in Token"],
+            Some("\"und der Parser baut daraus einen Baum\""),
+        ),
+    ];
+    for (claim, parts, named) in rows {
+        let given: Vec<Value> = parts
+            .iter()
+            .map(|words| unplaced(words, "specific_missing"))
+            .collect();
+        let llm = Scripted::new(vec![
+            reply(json!(given)),
+            reply(json!([unplaced(claim, "specific_missing")])),
+        ]);
+        let answered = checker(&llm, CheckPolicy::Bridge)
+            .check_bridge(claim, &passages())
+            .await;
+        assert_eq!(judged(answered).outcome(), Outcome::Unproven);
+        let sent = llm.sent();
+        match named {
+            None => assert_eq!(sent.len(), 1, "{claim}"),
+            Some(named) => {
+                assert_eq!(sent.len(), 2, "{claim}");
+                let told = conversation(&sent[1]);
+                assert!(told.contains(named), "{told}");
+            }
+        }
+    }
+}
+
 #[test]
 fn an_own_part_carrying_an_external_specific_is_downgraded_by_guard() {
     let parts = vec![

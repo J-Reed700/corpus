@@ -80,6 +80,17 @@ fn ambiguous_short_prefixes_and_low_raw_mass_do_not_produce_logprob_verdicts() {
 }
 
 #[test]
+fn a_token_too_short_to_name_a_label_still_counts_against_the_verdict() {
+    let (verdict, p) = verdict_from_logprobs(&[
+        ("supported".into(), (0.51f32).ln()),
+        ("Un".into(), (0.49f32).ln()),
+    ])
+    .unwrap();
+    assert_eq!(verdict, ClaimVerdict::Supported);
+    assert!((p - 0.51).abs() < 1e-4, "{p}");
+}
+
+#[test]
 fn a_reply_that_does_not_open_with_a_label_is_read_as_text() {
     assert!(verdict_from_logprobs(&[
         ("The".into(), (0.9f32).ln()),

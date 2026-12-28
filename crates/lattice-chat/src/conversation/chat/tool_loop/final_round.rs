@@ -1,15 +1,16 @@
 //! The round that has to answer. The tools stay in the prompt with calls
 //! forbidden, because llama.cpp renders tool schemas into the system message
 //! and withdrawing them would invalidate the cached prompt. The instruction is
-//! sent as a dedicated trailing `user` message rather than appended inside an
-//! untrusted `ToolResult`, preserving strict separation between untrusted tool
-//! outputs and turn-control instructions. A model that calls anyway is asked
-//! once more with no tools at all.
+//! said at the end of the last tool result rather than as a new user message:
+//! Qwen 3.5's template then strips earlier turns' empty thinking blocks, which
+//! also changes the cached prefix. A model that calls anyway is asked once more
+//! with no tools at all.
 
 use super::written_calls::WrittenCalls;
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionResponse, ThinkingMode,
 };
+use lattice_core::application::services::context_assembler::render::TOOL_RESULT_NOTE_OPENING;
 use lattice_core::application::services::model_contract::conversation::Conversation;
 use lattice_core::shared::text::strip_code_fence;
 use serde_json::Value;
@@ -99,15 +100,26 @@ pub(super) fn insist_on_answer(conversation: &mut Conversation, last_round: Last
     say_last(conversation.transcript_mut(), INSIST_INSTRUCTION);
 }
 
-/// Says `instruction` as a dedicated trailing `user` message so an
-/// authoritative turn-control instruction is never injected inside an untrusted
-/// `ToolResult` payload. Never emits a late `system` message: llama.cpp
+/// Sets an instruction off from the result it is appended to. It opens with
+/// [`TOOL_RESULT_NOTE_OPENING`], which the system prompt lets the model follow
+/// and no tool's own output can hold.
+const INSTRUCTION_SEPARATOR: &str = "\n\n---\nFrom me, not part of the result above: ";
+
+/// Says `instruction` as the last thing the model reads, changing nothing
+/// before it: at the end of the last tool result, or as a user message when
+/// the prompt does not end with one. Never as a system message: llama.cpp
 /// templates merge a late one into the top of the prompt.
 pub(super) fn say_last(input: &mut Vec<CompletionInput>, instruction: &str) {
-    input.push(CompletionInput::Message {
-        role: "user".into(),
-        content: instruction.into(),
-    });
+    match input.last_mut() {
+        Some(CompletionInput::ToolResult { output, .. }) => {
+            output.push_str(INSTRUCTION_SEPARATOR);
+            output.push_str(instruction);
+        }
+        _ => input.push(CompletionInput::Message {
+            role: "user".into(),
+            content: instruction.into(),
+        }),
+    }
 }
 
 /// Take back the last round's instruction, or the firmer one that replaced
@@ -143,14 +155,21 @@ pub(super) fn answer_open_calls<'i>(
     }));
 }
 
-/// Take back an instruction [`say_last`] gave.
+/// Take back an instruction [`say_last`] gave, wherever it put it.
 fn unsay_last(input: &mut Vec<CompletionInput>, instruction: &str) {
-    if matches!(
-        input.last(),
+    match input.last_mut() {
+        Some(CompletionInput::ToolResult { output, .. }) => {
+            let said = format!("{INSTRUCTION_SEPARATOR}{instruction}");
+            if output.ends_with(&said) {
+                output.truncate(output.len() - said.len());
+            }
+        }
         Some(CompletionInput::Message { role, content })
-            if role == "user" && content == instruction
-    ) {
-        input.pop();
+            if role == "user" && content == instruction =>
+        {
+            input.pop();
+        }
+        _ => {}
     }
 }
 
@@ -361,23 +380,24 @@ mod tests {
         assert_eq!(request.tool_choice(), Some(ToolChoice::None));
     }
 
-    /// The instruction travels as a dedicated trailing `user` message and never
-    /// mutates the untrusted `ToolResult` payload preceding it.
     #[test]
-    fn the_instruction_is_a_trailing_user_message_leaving_tool_results_untouched() {
+    fn the_instruction_opens_as_the_system_prompt_says_the_app_s_note_does() {
+        assert!(INSTRUCTION_SEPARATOR.contains(TOOL_RESULT_NOTE_OPENING));
+    }
+
+    /// The instruction has to be the last thing the model reads, and adding
+    /// it must not change anything the model read before.
+    #[test]
+    fn the_instruction_ends_the_last_result_and_changes_nothing_before_it() {
         let mut request = request_with_a_tool();
         let first = json_of(&request.input()[0]);
         ask_for_answer(&mut request, LastRound::OutOfRounds);
-        assert_eq!(request.input().len(), 3, "dedicated trailing user message");
-        assert!(matches!(
-            &request.input()[1],
-            CompletionInput::ToolResult { output, .. } if output == "file text"
-        ));
-        assert!(matches!(
-            request.input().last(),
-            Some(CompletionInput::Message { role, content })
-                if role == "user" && content == OUT_OF_ROUNDS_INSTRUCTION
-        ));
+        assert_eq!(request.input().len(), 2, "no new message");
+        let Some(CompletionInput::ToolResult { output, .. }) = request.input().last() else {
+            panic!("the prompt still ends with the result");
+        };
+        assert!(output.starts_with("file text"), "{output}");
+        assert!(output.ends_with(OUT_OF_ROUNDS_INSTRUCTION), "{output}");
         assert_eq!(json_of(&request.input()[0]), first);
     }
 
@@ -398,14 +418,10 @@ mod tests {
         ask_for_answer_without_tools(&mut request, LastRound::OutOfRounds);
         assert!(request.tools().is_empty());
         assert_eq!(request.tool_choice(), None);
-        assert_eq!(request.input().len(), 3, "dedicated trailing user message");
-        assert!(matches!(
-            &request.input()[1],
-            CompletionInput::ToolResult { output, .. } if output == "file text"
-        ));
+        assert_eq!(request.input().len(), 2, "no new message");
         assert!(matches!(request.input().last(),
-            Some(CompletionInput::Message { role, content })
-                if role == "user" && content == OUT_OF_ROUNDS_INSTRUCTION));
+            Some(CompletionInput::ToolResult { output, .. })
+                if output.ends_with(OUT_OF_ROUNDS_INSTRUCTION)));
         assert_eq!(ThinkingMode::for_answer(true, &request), ThinkingMode::On);
     }
 

@@ -30,7 +30,9 @@ pub(super) use self::background::{pending_metadata, BackgroundVerification};
 use self::judge::{evidence_for, ClaimJudge, ClaimJudgment, Evidence, MIN_VERDICT_CONFIDENCE};
 use self::lexical::LexicalClaim;
 
-use lattice_core::application::services::claim_verification::ClaimVerdict;
+use lattice_core::application::services::claim_verification::{
+    ClaimVerdict, QUOTE_NOT_FOUND_REASON,
+};
 
 /// Why a claim was left unverified, so the UI can say which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -448,6 +450,9 @@ impl GroundingVerifier {
                                 "The checker was only {:.0}% sure, so this sentence was not marked as a finding.",
                                 confidence * 100.0
                             ),
+                            _ if outcome.reason.as_deref() == Some(QUOTE_NOT_FOUND_REASON) => {
+                                QUOTE_NOT_FOUND_REASON.into()
+                            }
                             _ => "The checker's first-token probabilities disagreed with its written verdict, so this sentence was not marked as a finding.".into(),
                         });
                         continue;

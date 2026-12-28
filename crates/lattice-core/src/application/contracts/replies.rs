@@ -69,25 +69,34 @@ impl SupportDto {
     }
 
     /// Check `quote` against `full_text` with `same_text`: if found, emit
-    /// `Relation::Quotes` with the exact UTF-8 byte span in `full_text`;
-    /// otherwise emit `Relation::Cites`.
+    /// `Relation::Quotes` with one anchor, its exact words and UTF-8 byte span
+    /// in `full_text`, for each part the quote's ellipses leave
+    /// ([`find_parts`](crate::shared::text::same_text::find_parts)); otherwise
+    /// emit `Relation::Cites`.
     pub fn verify_quote(full_text: Option<&str>, quote: &str) -> Self {
         let trimmed = quote.trim();
         if trimmed.is_empty() {
             return Self::default();
         }
-        if let Some((text, (start, end))) = full_text
-            .and_then(|text| crate::shared::text::same_text::find(text, trimmed).map(|s| (text, s)))
-        {
-            if let Some(exact) = text.get(start..end) {
-                return Self {
-                    relation: Relation::Quotes,
-                    anchors: vec![QuoteDto {
-                        exact: exact.to_string(),
-                        span: Some(ByteSpanDto { start, end }),
-                    }],
-                };
-            }
+        let found: Vec<QuoteDto> = full_text
+            .and_then(|text| {
+                let parts = crate::shared::text::same_text::find_parts(text, trimmed)?;
+                parts
+                    .into_iter()
+                    .map(|(start, end)| {
+                        Some(QuoteDto {
+                            exact: text.get(start..end)?.to_string(),
+                            span: Some(ByteSpanDto { start, end }),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !found.is_empty() {
+            return Self {
+                relation: Relation::Quotes,
+                anchors: found,
+            };
         }
         Self {
             relation: Relation::Cites,
@@ -170,6 +179,18 @@ mod support_tests {
         let start = full.find("Exact words").unwrap();
         let end = start + "Exact words matter".len();
         assert_eq!(support.anchors[0].span, Some(ByteSpanDto { start, end }));
+    }
+
+    #[test]
+    fn verify_quote_anchors_each_part_a_quote_s_ellipsis_leaves() {
+        let full = "The mill opened in 1850. Wool was cheap. It closed in 1887.";
+        let support = SupportDto::verify_quote(
+            Some(full),
+            "The mill opened in 1850. […] It closed in 1887.",
+        );
+        assert_eq!(support.relation, Relation::Quotes);
+        let exact: Vec<&str> = support.anchors.iter().map(|a| a.exact.as_str()).collect();
+        assert_eq!(exact, ["The mill opened in 1850", "It closed in 1887"]);
     }
 
     #[test]

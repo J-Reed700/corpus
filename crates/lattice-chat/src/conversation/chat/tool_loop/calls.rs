@@ -47,6 +47,7 @@ use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::contracts::web::FetchUrlContentOutput;
 use lattice_core::application::ports::llm_port::CompletionInput;
 use lattice_core::application::ports::ToolDefinition;
+use lattice_core::application::services::context_assembler::render::neutralize_tool_result_note;
 use lattice_core::application::services::harness::turn_work_summary::TurnWorkSummary;
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::tool_handles::{CallView, SourceResult, ToolHandles};
@@ -669,10 +670,7 @@ impl<'a> ToolCalls<'a> {
                 if failed {
                     self.memo.record_failure(&tool, &arguments, Some(&output));
                 }
-                input.push(CompletionInput::ToolResult {
-                    id: id.clone(),
-                    output,
-                });
+                input.push(tool_result(&id, &output));
                 return Ok(RoundCallObservation {
                     id,
                     tool,
@@ -717,10 +715,7 @@ impl<'a> ToolCalls<'a> {
                 );
                 self.memo
                     .record_failure(tool, &arguments, Some(&error_text));
-                input.push(CompletionInput::ToolResult {
-                    id: id.clone(),
-                    output: format!("Tool failed: {error}"),
-                });
+                input.push(tool_result(&id, &format!("Tool failed: {error}")));
                 if let Some(url) = page_read_target(tool, &arguments) {
                     self.fetch_memory.record_failure(url, &error_text);
                 }
@@ -838,10 +833,7 @@ impl<'a> ToolCalls<'a> {
                 .record_failure(tool, &arguments, result.error_message.as_deref());
         }
         self.labels.keep(&id, rendered.passages, rendered.legend);
-        input.push(CompletionInput::ToolResult {
-            id: id.clone(),
-            output: rendered.text,
-        });
+        input.push(tool_result(&id, &rendered.text));
         if let Err(error) = record_tool_document_references(
             self.scope.conv_service,
             self.scope.conv_id,
@@ -932,6 +924,15 @@ fn document_part_sized_to(arguments: &serde_json::Value, allowance: usize) -> se
         );
     }
     arguments
+}
+
+/// A tool's result for the transcript, its text unable to pose as the note the
+/// loop appends to one.
+fn tool_result(id: &str, output: &str) -> CompletionInput {
+    CompletionInput::ToolResult {
+        id: id.to_owned(),
+        output: neutralize_tool_result_note(output),
+    }
 }
 
 #[cfg(test)]

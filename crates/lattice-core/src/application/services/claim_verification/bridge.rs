@@ -12,7 +12,6 @@
 //! sentence under a handle; a part is the claim's own words and names the
 //! sentences that state, entail or contradict it.
 use super::*;
-use crate::application::services::evidence_retrieval::extract_normalized_tokens;
 use crate::application::services::grounded_generation::{self, CallOptions};
 use crate::application::services::model_contract::ask::{
     self, Alone, Followup, Refusal, Says, Sent, Settled,
@@ -26,7 +25,7 @@ use crate::application::services::model_contract::shown::{
 };
 #[cfg(any(test, feature = "test-support"))]
 use crate::application::services::model_contract::test_support::RenderAnswer;
-use crate::shared::text::has_digit;
+use crate::shared::text::is_stopword;
 use crate::shared::text::segmentation::flowed_sentences;
 
 /// The part-wise judge's instructions: the replay's text (`BRIDGE_SYSTEM` of
@@ -349,62 +348,77 @@ impl ask::Answered for ClaimParts {
         let missing = missing_claim_coverage(&input.statement.0, &read.parts);
         if !missing.is_empty() {
             return Err(Refusal(format!(
-                "Your parts omitted substantive words of the claim ({}). Cover every factual part of the claim in parts.",
-                missing.join(", ")
+                "Your parts left out these words of the claim: \"{}\". Cover every factual part of the claim in parts.",
+                missing.join("\", \"")
             )));
         }
         Ok(())
     }
 }
 
-/// Checks that `parts` cover every digit-bearing token and at least 70% of the
-/// normalized content tokens in `statement`. Returns the omitted tokens when
-/// coverage is insufficient so the model can repair its decomposition.
+/// The share of a claim's letters, stop words aside, that its parts must take.
+/// Parts leave out the words that join them, of which the stop-word list knows
+/// only the English ones, and often a subject they share: a judge's sound reply
+/// among the design's measured rows takes 69%. One of two clauses left out
+/// takes about half.
+const COVERED_LETTERS_PERCENT: usize = 60;
+
+/// The stretches of `statement`, as written, that no part takes, when they
+/// amount to an omission: a figure left out, or more of the letters than
+/// [`COVERED_LETTERS_PERCENT`] allows. Counted by characters, so a claim in a
+/// script that writes no spaces between words is read like any other.
 fn missing_claim_coverage(statement: &str, parts: &[ReadPart]) -> Vec<String> {
-    let mut covered_tokens = std::collections::HashSet::new();
-    let mut covered_digits = std::collections::HashSet::new();
+    let mut covered = vec![false; statement.len()];
     for part in parts {
-        covered_tokens.extend(extract_normalized_tokens(&part.words));
-        for word in part
-            .words
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty() && has_digit(word))
-        {
-            covered_digits.insert(word.to_ascii_lowercase());
+        for (start, end) in same_text::find_all(statement, part.words.trim()) {
+            if let Some(span) = covered.get_mut(start..end) {
+                span.fill(true);
+            }
         }
     }
+    let taken = |at: usize| covered.get(at) == Some(&true);
 
-    let mut missing_digits: Vec<String> = statement
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty() && has_digit(word))
-        .filter(|word| !covered_digits.contains(&word.to_ascii_lowercase()))
-        .map(str::to_owned)
-        .collect();
-    missing_digits.sort();
-    missing_digits.dedup();
-    if !missing_digits.is_empty() {
-        return missing_digits;
+    // Where the claim's letters (stop words aside) and its figures start.
+    let between_words = |c: char| !c.is_alphanumeric();
+    let mut letters = Vec::new();
+    let mut offset = 0;
+    for piece in statement.split_inclusive(between_words) {
+        let word = piece.trim_end_matches(between_words);
+        if !is_stopword(&word.to_lowercase()) {
+            let starts = word.char_indices().filter(|(_, c)| c.is_alphabetic());
+            letters.extend(starts.map(|(at, _)| offset + at));
+        }
+        offset += piece.len();
     }
+    let figures: Vec<usize> = statement
+        .char_indices()
+        .filter(|(_, c)| c.is_numeric())
+        .map(|(at, _)| at)
+        .collect();
 
-    let statement_tokens = extract_normalized_tokens(statement);
-    if statement_tokens.is_empty() {
+    let read = letters.iter().filter(|&&at| taken(at)).count();
+    if figures.iter().all(|&at| taken(at)) && read * 100 >= letters.len() * COVERED_LETTERS_PERCENT
+    {
         return Vec::new();
     }
-    let covered_count = statement_tokens.intersection(&covered_tokens).count();
-    let enough = if statement_tokens.len() <= 2 {
-        covered_count == statement_tokens.len()
-    } else {
-        covered_count.saturating_mul(10) >= statement_tokens.len().saturating_mul(7)
-    };
-    if enough {
-        return Vec::new();
-    }
-    let mut missing: Vec<String> = statement_tokens
-        .difference(&covered_tokens)
-        .cloned()
-        .collect();
-    missing.sort();
-    missing
+    let wanted: std::collections::HashSet<usize> = letters.into_iter().chain(figures).collect();
+    let chars: Vec<(usize, char)> = statement.char_indices().collect();
+    chars
+        .chunk_by(|&(a, _), &(b, _)| taken(a) == taken(b))
+        .filter(|run| {
+            run.iter()
+                .any(|&(at, _)| !taken(at) && wanted.contains(&at))
+        })
+        .filter_map(|run| {
+            let (&(from, _), &(last, c)) = (run.first()?, run.last()?);
+            statement.get(from..last + c.len_utf8())
+        })
+        .map(|stretch| {
+            stretch
+                .trim_matches(|c: char| c.is_whitespace() || ",.;:。、，；：".contains(c))
+                .to_owned()
+        })
+        .collect()
 }
 
 /// Sends each request as [`ask::Plain`] does and adds up the output tokens of every reply.

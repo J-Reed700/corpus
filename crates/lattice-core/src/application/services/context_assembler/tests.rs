@@ -89,6 +89,7 @@ fn request<'a>(
         conversation_id: "c1",
         system_policy: "You are a helpful assistant.",
         current_input: QUESTION,
+        input_for_evidence: None,
         inline_evidence: None,
         tool_schema_tokens: 0,
         snapshot,

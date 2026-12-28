@@ -1,5 +1,5 @@
 //! Stage tests against a fake runtime: no database, no model, no container.
-use super::assemble::{PlannedRequest, RenderedPrompt};
+use super::assemble::{without_memory, PlannedRequest, RenderedPrompt};
 use super::prepare::PreparedTurn;
 use super::research::{self, AssembledTurn, ResearchJournal, ResearchRound, Rounds};
 use super::*;
@@ -7,8 +7,9 @@ use crate::conversation::chat::test_runtime::{FakeRuntime, Scripted};
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use lattice_core::application::ports::turn_source::SourcePassage;
+use lattice_core::application::ports::turn_source::{ContextBlock, SourcePassage};
 use lattice_core::application::ports::LLMPort;
+use lattice_core::application::services::context_assembler::{render, RankedEvidence};
 use lattice_core::shared::error::AppError;
 use std::sync::Mutex;
 
@@ -781,8 +782,8 @@ impl lattice_core::application::ports::turn_source::TurnSourcePort for Folder {
         _max_chars: usize,
         _tools_offered: bool,
         _question: Option<&str>,
-    ) -> Result<String> {
-        Ok(String::new())
+    ) -> Result<ContextBlock> {
+        Ok(ContextBlock::default())
     }
     async fn execute_tool(
         &self,
@@ -850,8 +851,8 @@ impl lattice_core::application::ports::turn_source::TurnSourcePort for Course {
         tool.into()
     }
     fn add_tools(&self, _tools: &mut Vec<lattice_core::application::ports::ToolDefinition>) {}
-    async fn context_block(&self, _: usize, _: bool, _: Option<&str>) -> Result<String> {
-        Ok("Course: Search.".into())
+    async fn context_block(&self, _: usize, _: bool, _: Option<&str>) -> Result<ContextBlock> {
+        Ok(ContextBlock::material("Course: Search."))
     }
     async fn passages(&self, _question: &str, _max_chars: usize) -> Result<Vec<SourcePassage>> {
         Ok(vec![passage("chunk-1", "Fusion sums reciprocal ranks.")])
@@ -906,7 +907,7 @@ fn rendered_with_flags(
     let carried = super::carry::CarriedMaterial {
         attachments: TurnAttachments::default(),
         pictures: Default::default(),
-        source_context: Some("Course: Search.".into()),
+        source_context: Some(ContextBlock::material("Course: Search.")),
         source_passages: passages,
         attachment_names: Vec::new(),
         attachment_ids: Vec::new(),
@@ -1776,4 +1777,33 @@ async fn conclude_handles_cancelled_partial_and_failed_outcomes_cleanly() {
         .as_str()
         .unwrap()
         .contains("Provider rate limit"));
+}
+
+/// With bounded memory off there is no assembler, and what was read still
+/// travels ahead of the question, never as part of it.
+#[test]
+fn without_memory_the_evidence_is_still_set_apart_from_the_question() {
+    let evidence = [RankedEvidence {
+        label: "Source".into(),
+        content: "fn main() {}".into(),
+        rank: 1.0,
+    }];
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
+    let input = without_memory("Be brief.", &[], &evidence, "What is this?", today);
+
+    let [CompletionInput::Message {
+        content: system, ..
+    }, CompletionInput::Message { content: last, .. }] = input.as_slice()
+    else {
+        panic!("a system prompt and one message: {input:?}");
+    };
+    assert!(system.starts_with("Be brief."));
+    assert!(system.contains(render::SUPPORTING_MATERIAL_RULE));
+    let (read, asked) = last
+        .split_once(render::CURRENT_MESSAGE_LABEL)
+        .expect("the question is labelled");
+    assert!(read.starts_with(render::EVIDENCE_LABEL));
+    assert!(read.contains("fn main() {}"));
+    assert!(read.contains("2026-10-12"));
+    assert_eq!(asked.trim(), "What is this?");
 }

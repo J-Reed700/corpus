@@ -11,7 +11,9 @@ use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use lattice_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
+use lattice_core::application::ports::turn_source::{
+    ContextBlock, TurnSourcePolicy, TurnSourcePort,
+};
 use lattice_core::application::ports::{LLMPort, ToolDefinition};
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::application::services::model_contract::reply::{self, Markers, Piece, Place};
@@ -82,7 +84,7 @@ impl TurnSourcePort for RecordingExplorerTurn {
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         self.inner
             .context_block(max_chars, tools_offered, question)
             .await

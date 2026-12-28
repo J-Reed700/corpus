@@ -280,6 +280,23 @@ pub fn parse_judge_explanation(
 /// renormalizing to `1.0` when most probability mass sits on non-label tokens.
 pub const MIN_LABEL_PROBABILITY_MASS: f32 = 0.5;
 
+/// Each label with the opening of it that no ordinary first word shares.
+const LABELS: [(&str, &str, ClaimVerdict); 3] = [
+    ("supported", "supp", ClaimVerdict::Supported),
+    ("contradicted", "contr", ClaimVerdict::Contradicted),
+    ("unsupported", "uns", ClaimVerdict::Unsupported),
+];
+
+/// The first word of `token`, lowercased.
+fn first_word(token: &str) -> String {
+    token
+        .chars()
+        .skip_while(|c| !c.is_alphabetic())
+        .take_while(|c| c.is_alphabetic())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
 /// The label a first token begins, if it begins an unambiguous prefix of one.
 ///
 /// Each label requires a disambiguated prefix (`"supp"`, `"contr"`, `"uns"`)
@@ -288,28 +305,23 @@ pub const MIN_LABEL_PROBABILITY_MASS: f32 = 0.5;
 /// BPE splits such as `"supp"`+`"orted"`, `"contr"`+`"adicted"`, and
 /// `"uns"`+`"upported"` still map accurately.
 pub fn label_of_token(token: &str) -> Option<ClaimVerdict> {
-    let word: String = token
-        .chars()
-        .skip_while(|c| !c.is_alphabetic())
-        .take_while(|c| c.is_alphabetic())
-        .flat_map(char::to_lowercase)
-        .collect();
-    if word.is_empty() {
-        return None;
-    }
-    [
-        ("supported", "supp", ClaimVerdict::Supported),
-        ("contradicted", "contr", ClaimVerdict::Contradicted),
-        ("unsupported", "uns", ClaimVerdict::Unsupported),
-    ]
-    .into_iter()
-    .find(|(label, min_prefix, _)| {
-        word.starts_with(min_prefix) && (label.starts_with(&word) || word.starts_with(label))
-    })
-    .map(|(_, _, verdict)| verdict)
+    let word = first_word(token);
+    LABELS
+        .into_iter()
+        .find(|(label, min_prefix, _)| {
+            word.starts_with(min_prefix) && (label.starts_with(&word) || word.starts_with(label))
+        })
+        .map(|(_, _, verdict)| verdict)
 }
 
-/// The verdict and its probability among the three labels.
+/// Whether `token` may be how a label starts, whichever one.
+fn may_begin_a_label(token: &str) -> bool {
+    let word = first_word(token);
+    !word.is_empty() && LABELS.iter().any(|(label, ..)| label.starts_with(&word))
+}
+
+/// The verdict and its probability among the three labels, a token too short to
+/// say which label it begins counting against every one of them.
 ///
 /// `None` unless the most likely first token begins an unambiguous label prefix
 /// and the combined raw probability mass of the three verdict labels reaches
@@ -322,26 +334,28 @@ pub fn verdict_from_logprobs(alternatives: &[(String, f32)]) -> Option<(ClaimVer
     label_of_token(&top.0)?;
 
     let mut mass: Vec<(ClaimVerdict, f32)> = Vec::new();
+    let mut unnamed = 0.0f32;
     for (token, logprob) in alternatives {
-        if !logprob.is_finite() {
+        let p = logprob.exp();
+        if !logprob.is_finite() || !p.is_finite() {
             continue;
         }
         let Some(verdict) = label_of_token(token) else {
+            if may_begin_a_label(token) {
+                unnamed += p;
+            }
             continue;
         };
-        let p = logprob.exp();
-        if !p.is_finite() {
-            continue;
-        }
         match mass.iter_mut().find(|(known, _)| *known == verdict) {
             Some((_, total)) => *total += p,
             None => mass.push((verdict, p)),
         }
     }
-    let total: f32 = mass.iter().map(|(_, p)| p).sum();
-    if !(total.is_finite() && total >= MIN_LABEL_PROBABILITY_MASS) {
+    let named: f32 = mass.iter().map(|(_, p)| p).sum();
+    if !(named.is_finite() && named >= MIN_LABEL_PROBABILITY_MASS) {
         return None;
     }
+    let total = named + unnamed;
     mass.into_iter()
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(verdict, p)| (verdict, (p / total).clamp(0.0, 1.0)))

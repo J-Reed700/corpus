@@ -231,14 +231,14 @@ impl Recipe {
         }
     }
 
-    /// The desktop composer's shipped defaults (`useComposer.ts`, hybrid mode
-    /// with `strictSources: false`), overlaid with any `tool_preferences` patch
-    /// declared by the recipe (for example `{"strictSources": true}` for a
-    /// strict-only faithfulness run).
+    /// The desktop composer's defaults (`useComposer.ts`) with strict source
+    /// grounding enabled so shipped-path RAG evals continue measuring strict
+    /// document faithfulness and abstention unless a recipe opts into hybrid.
+    /// A recipe's `tool_preferences` are laid over them key by key.
     pub fn tool_preferences(&self) -> Res<ToolPreferences> {
         let mut merged = serde_json::json!({
             "knowledgeBase": false,
-            "strictSources": false,
+            "strictSources": true,
             "webSearch": false,
             "deepResearchMode": false,
             "followupMode": false,

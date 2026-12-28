@@ -33,7 +33,7 @@ use async_trait::async_trait;
 use lattice_core::application::contracts::git_review::GitReviewFocusDto;
 use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use lattice_core::application::ports::turn_source::{
-    SourcePassage, TurnSourcePolicy, TurnSourcePort,
+    ContextBlock, SourcePassage, TurnSourcePolicy, TurnSourcePort,
 };
 use lattice_core::application::ports::ToolDefinition;
 use lattice_core::application::services::model_contract::kept::TurnNames;
@@ -280,7 +280,7 @@ impl TurnSourcePort for ReviewTurn {
         max_chars: usize,
         tools_offered: bool,
         question: Option<&str>,
-    ) -> Result<String> {
+    ) -> Result<ContextBlock> {
         // With the folder's block to follow, the review keeps most of the room
         // and the folder's gets the rest; alone, the review has all of it.
         let share = match &self.inner {
@@ -292,20 +292,28 @@ impl TurnSourcePort for ReviewTurn {
             Some(inner) => {
                 inner
                     .context_block(
-                        max_chars.saturating_sub(block.len() + prompt::FOLDER_NOTE.len() + 2),
+                        max_chars
+                            .saturating_sub(block.text().len() + prompt::FOLDER_NOTE.len() + 2),
                         tools_offered,
                         question,
                     )
                     .await?
             }
-            None => String::new(),
+            None => ContextBlock::default(),
         };
         // The names both blocks gave are kept together, in one write.
         self.names.keep().await?;
-        Ok(if folder.is_empty() {
-            block
-        } else {
-            format!("{block}\n\n{}\n{folder}", prompt::FOLDER_NOTE)
+        if folder == ContextBlock::default() {
+            return Ok(block);
+        }
+        Ok(ContextBlock {
+            instructions: format!(
+                "{}\n\n{}\n{}",
+                block.instructions,
+                prompt::FOLDER_NOTE,
+                folder.instructions
+            ),
+            material: format!("{}\n\n{}", block.material, folder.material),
         })
     }
 
