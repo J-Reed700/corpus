@@ -336,6 +336,7 @@ export async function installTauriMock(page: Page) {
     hub_preview_memory_access: () => [],
     hub_get_document_provenance: () => null,
     memory_list_catalog: () => ({ items: [], nextCursor: null }),
+    memory_list_targets: () => ({ spaces: [], folders: [], courses: [] }),
     memory_get_summary_counts: () => ({
       active: 0,
       personal: 0,
@@ -343,6 +344,8 @@ export async function installTauriMock(page: Page) {
       expiringSoon: 0,
       archived: 0,
       bySpace: [],
+      byFolder: [],
+      byCourse: [],
     }),
     corpus_list_entries: (args) => {
       const request = (args.request ?? {}) as { sourceId?: string; parentPath?: string };

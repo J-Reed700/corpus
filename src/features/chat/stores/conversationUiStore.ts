@@ -15,6 +15,11 @@ export interface ConversationUiState {
    * another owner.
    */
   requestedTangent: { parentId: string; tangentId: string; handedOff?: true } | null;
+  /**
+   * A thread to show on the screen being opened, and what that screen has to be
+   * on first: the folder, review or course (`useRequestedThread`).
+   */
+  requestedThread: { id: string; scope: string } | null;
   inFlightGenerations: Map<string, string>;
   optimisticMessages: Map<string, OptimisticMessage>;
   /**
@@ -56,6 +61,7 @@ export const useConversationUiStore = create<ConversationUiState>(() => ({
   searchQuery: '',
   activeConversationId: null,
   requestedTangent: null,
+  requestedThread: null,
   inFlightGenerations: new Map(),
   optimisticMessages: new Map(),
   liveRetrieval: new Map(),

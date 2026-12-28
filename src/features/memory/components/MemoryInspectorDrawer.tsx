@@ -10,14 +10,7 @@ import {
   X,
 } from 'lucide-react';
 
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui';
+import { Button } from '@/components/ui';
 import { useHubMemoryAccessQuery } from '@/features/hub/api/queries';
 import {
   useIsMemoryCommandRunning,
@@ -26,8 +19,14 @@ import {
 } from '@/features/memory/api/queries';
 import { useCoveringPanel } from '@/features/memory/hooks/useCoveringPanel';
 import { MemoryStatusBadges } from '@/features/memory/shared/MemoryStatusBadges';
+import {
+  type MemoryTargets,
+  NO_SCOPE,
+  scopeFields,
+  scopeValueOf,
+} from '@/features/memory/shared/memoryTargets';
 import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
-import type { MemoryCatalogItemDto, MemorySpaceCountDto } from '@/lib/bindings';
+import type { MemoryCatalogItemDto, MemorySourceDto } from '@/lib/bindings';
 import {
   formatBlockReason,
   formatClientAccess,
@@ -41,20 +40,55 @@ import {
 import { SensitivityBadge } from '@/shared/memory/SensitivityBadge';
 import { toast } from '@/stores/toastStore';
 
+import { MemoryScopeSelect } from './MemoryScopeSelect';
+
 interface MemoryInspectorDrawerProps {
   memoryId: string | null;
-  spaces: MemorySpaceCountDto[];
-  /** False until the spaces list has arrived, so no space is called archived early. */
-  spacesLoaded: boolean;
+  targets: MemoryTargets;
   onClose: () => void;
   onEdit: (item: MemoryCatalogItemDto) => void;
   onOpenConversation: (conversationId: string) => void;
 }
 
+/** The screen the source chat is on, and what it is about there. */
+function describeSource(source: MemorySourceDto): string {
+  const folder = source.folderRoot ? `${source.folderName ?? ''} · ${source.folderRoot}` : null;
+  if (source.reviewId) return folder ? `Review · ${folder}` : 'Review';
+  if (folder) return `Explorer · ${folder}`;
+  if (source.programId) return source.programTitle ? `Course · ${source.programTitle}` : 'Course';
+  return 'Chat';
+}
+
+function describeReach(item: MemoryCatalogItemDto): string {
+  switch (item.scope) {
+    case 'folder':
+      return `Can be used in chats about ${item.folderRoot ?? 'this folder'} and the folders inside it.`;
+    case 'course':
+      return 'Can be used in this course’s tutor chats.';
+    case 'space':
+      return 'Can be used in this space’s chats, but not in chats about a project or a course.';
+    default:
+      return 'Can be used in every chat.';
+  }
+}
+
+/** What to call a scope the lists do not offer. */
+function describeMissingScope(item: MemoryCatalogItemDto, loaded: boolean): string {
+  switch (item.scope) {
+    case 'space':
+      return `Space: ${item.spaceName ?? 'Unknown'}${loaded ? ' (archived)' : ''}`;
+    case 'folder':
+      return `Project: ${item.folderName ?? 'Unknown'}`;
+    case 'course':
+      return `Course: ${item.programTitle ?? 'Unknown'}`;
+    default:
+      return 'Private (not used in any chat)';
+  }
+}
+
 export function MemoryInspectorDrawer({
   memoryId,
-  spaces,
-  spacesLoaded,
+  targets,
   onClose,
   onEdit,
   onOpenConversation,
@@ -68,13 +102,14 @@ export function MemoryInspectorDrawer({
   if (!memoryId) return null;
 
   const item = detailQuery.data?.item;
+  const source = detailQuery.data?.source ?? null;
   const revisions = detailQuery.data?.revisions ?? [];
   const isActive = item ? item.state === 'active' && !item.forgotten : false;
 
   const runAction = async (
     action: string,
-    extras?: { scope?: string | null; spaceId?: string | null },
-    successText?: string,
+    successText: string,
+    scope = NO_SCOPE,
   ) => {
     if (!item) return;
     try {
@@ -82,14 +117,13 @@ export function MemoryInspectorDrawer({
         action,
         memoryId: item.id,
         text: null,
-        scope: extras?.scope ?? null,
-        spaceId: extras?.spaceId ?? null,
+        ...scope,
         validFrom: null,
         validUntil: null,
       });
-      if (successText && restoredUnused) {
+      if (restoredUnused) {
         toast.success(successText, { message: restoredUnusedNote(1) });
-      } else if (successText) {
+      } else {
         toast.success(successText);
       }
     } catch (error) {
@@ -181,7 +215,7 @@ export function MemoryInspectorDrawer({
                       size="sm"
                       variant="outline"
                       disabled={isBusy}
-                      onClick={() => void runAction('verify', undefined, 'Marked as checked')}
+                      onClick={() => void runAction('verify', 'Marked as checked')}
                     >
                       <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                       Verify
@@ -201,7 +235,7 @@ export function MemoryInspectorDrawer({
                     variant="ghost"
                     className="text-text-tertiary hover:text-danger-fg"
                     disabled={isBusy}
-                    onClick={() => void runAction('forget', undefined, 'Memory forgotten')}
+                    onClick={() => void runAction('forget', 'Memory forgotten')}
                   >
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                     Forget
@@ -214,18 +248,18 @@ export function MemoryInspectorDrawer({
                   size="sm"
                   variant="outline"
                   disabled={isBusy}
-                  onClick={() => void runAction('restore', undefined, 'Memory restored')}
+                  onClick={() => void runAction('restore', 'Memory restored')}
                 >
                   <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                   Restore memory
                 </Button>
               )}
 
-              {!item.isSystemLedger && (
+              {source && (
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => onOpenConversation(item.conversationId)}
+                  onClick={() => onOpenConversation(source.conversationId)}
                 >
                   Open chat
                   <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
@@ -233,66 +267,42 @@ export function MemoryInspectorDrawer({
               )}
             </div>
 
+            {source && (
+              <div>
+                <h4 className="text-xxs font-medium uppercase tracking-wider text-text-tertiary">
+                  Learned in
+                </h4>
+                <p className="mt-1.5 text-xs text-text-secondary">{source.title}</p>
+                <p className="mt-0.5 text-xxs break-all text-text-muted">{describeSource(source)}</p>
+              </div>
+            )}
+
             {/* Scope changer */}
             {isActive && (
               <div>
                 <span className="mb-1.5 block text-xxs font-medium uppercase tracking-wider text-text-tertiary">
                   Sharing scope
                 </span>
-                <Select
-                  value={item.scope === 'space' ? `space:${item.spaceId ?? ''}` : item.scope}
+                <MemoryScopeSelect
+                  // Another memory starts with a closed picker and an empty search.
+                  key={item.id}
+                  value={scopeValueOf(item)}
+                  onChange={(value) =>
+                    void runAction('scope', 'Sharing scope changed', scopeFields(value))
+                  }
+                  targets={targets}
+                  label="Change memory scope"
                   disabled={isBusy}
-                  onValueChange={(value) => {
-                    if (value === 'personal') {
-                      void runAction('scope', { scope: 'personal' }, 'Moved to Personal scope');
-                    } else if (value === 'conversation') {
-                      void runAction(
-                        'scope',
-                        { scope: 'conversation' },
-                        'Restricted to source conversation',
-                      );
-                    } else if (value.startsWith('space:')) {
-                      const nextSpaceId = value.slice('space:'.length);
-                      void runAction(
-                        'scope',
-                        { scope: 'space', spaceId: nextSpaceId },
-                        'Updated space scope',
-                      );
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label="Change memory scope">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="personal">Personal (all conversations)</SelectItem>
-                    {item.isSystemLedger ? (
-                      item.scope === 'conversation' && (
-                        <SelectItem value="conversation" disabled>
-                          Private (not used in any chat)
-                        </SelectItem>
-                      )
-                    ) : (
-                      <SelectItem value="conversation">Source conversation only</SelectItem>
-                    )}
-                    {(item.scope === 'folder' || item.scope === 'course') && (
-                      <SelectItem value={item.scope} disabled>
-                        {item.scope === 'folder' ? 'Chats in its folder' : 'Chats in its course'}
-                      </SelectItem>
-                    )}
-                    {item.scope === 'space' && !spaces.some((sp) => sp.spaceId === item.spaceId) && (
-                      <SelectItem value={`space:${item.spaceId ?? ''}`} disabled>
-                        Space: {item.spaceName ?? 'Unknown'}
-                        {spacesLoaded && ' (archived)'}
-                      </SelectItem>
-                    )}
-                    {spaces.map((sp) => (
-                      <SelectItem key={sp.spaceId} value={`space:${sp.spaceId}`}>
-                        Space: {sp.spaceName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  conversationLabel={item.isSystemLedger ? undefined : 'Source conversation only'}
+                  missingLabel={describeMissingScope(item, targets.loaded)}
+                  source={source}
+                />
+                {item.scope !== 'conversation' && (
+                  <p className="mt-1.5 text-xxs break-words text-text-muted">
+                    {describeReach(item)}
+                    {!item.isSystemLedger && ' The chat it was learned in can always use it.'}
+                  </p>
+                )}
               </div>
             )}
 

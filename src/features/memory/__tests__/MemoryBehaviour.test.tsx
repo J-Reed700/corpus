@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { catalogOf, memory, ok, refuse, renderWorkspace, rowLabels } from './support';
+import '@/tests/interactionDom';
+import { catalogOf, memory, ok, refuse, renderWorkspace, rowLabels, targetsOf } from './support';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }));
 vi.mock('@/stores/toastStore', () => ({ toast }));
@@ -288,7 +289,7 @@ describe('what a memory is shown as', () => {
     const item = memory({ id: 'a', label: 'Runs on Sundays', scope: 'space', spaceId: 'sp', spaceName: 'Health' });
     let finish: (value: unknown) => void = () => {};
     renderWorkspace({
-      memoryGetSummaryCounts: vi.fn(() => new Promise((resolve) => { finish = resolve; })) as never,
+      memoryListTargets: vi.fn(() => new Promise((resolve) => { finish = resolve; })) as never,
       memoryListCatalog: catalogOf([item]),
       memoryGetDetail: ok({ item, revisions: [] }),
     });
@@ -299,7 +300,7 @@ describe('what a memory is shown as', () => {
 
     await act(async () => finish({
       ok: true,
-      data: { active: 1, personal: 0, needsVerification: 0, expiringSoon: 0, archived: 0, bySpace: [] },
+      data: targetsOf({}),
     }));
     await waitFor(() => expect(scope).toHaveTextContent('Space: Health (archived)'));
   });
@@ -418,17 +419,13 @@ describe('what a memory is shown as', () => {
       bySpace: [{ spaceId: 'sp_work', spaceName: 'Work', sensitivity: 'personal', activeCount: 1 }],
     };
     const memoryGetSummaryCounts = vi.fn().mockResolvedValue({ ok: true, data: counts });
-    const { queryClient } = renderWorkspace({ memoryGetSummaryCounts });
+    const memoryListTargets = ok(targetsOf(counts));
+    const { queryClient } = renderWorkspace({ memoryGetSummaryCounts, memoryListTargets });
     fireEvent.click(await screen.findByRole('button', { name: /Work/ }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work');
 
-    memoryGetSummaryCounts.mockResolvedValue({
-      ok: true,
-      data: {
-        ...counts,
-        bySpace: [{ spaceId: 'sp_work', spaceName: 'Engineering', sensitivity: 'personal', activeCount: 1 }],
-      },
-    });
+    const renamed = [{ spaceId: 'sp_work', spaceName: 'Engineering', sensitivity: 'personal', activeCount: 1 }];
+    memoryListTargets.mockResolvedValue({ ok: true, data: targetsOf({ bySpace: renamed }) });
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: ['memory'] });
     });
@@ -468,6 +465,8 @@ describe('date-only edits in the composer', () => {
         text: null,
         scope: null,
         spaceId: null,
+        folderRoot: null,
+        programId: null,
         validFrom: null,
         validUntil: new Date(2026, 9, 22, 23, 59, 59, 999).toISOString(),
       });
@@ -592,7 +591,7 @@ describe('the details panel over the list', () => {
   it('leaves Escape to a select that is open above it', async () => {
     narrowWindow();
     await openDetails();
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Change memory scope' }), { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Change memory scope' }));
     await screen.findByRole('listbox');
 
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });

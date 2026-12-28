@@ -5,7 +5,12 @@ import { vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import { MemoryWorkspace } from '@/features/memory/components/MemoryWorkspace';
-import type { MemoryCatalogItemDto, MemoryCatalogRequestDto } from '@/lib/bindings';
+import type {
+  MemoryCatalogItemDto,
+  MemoryCatalogRequestDto,
+  MemorySummaryCountsDto,
+  MemoryTargetsDto,
+} from '@/lib/bindings';
 import { createVaultAPIMock } from '@/tests/mocks/latticeApiMock';
 
 export const memory = (
@@ -19,6 +24,10 @@ export const memory = (
   scope: 'personal',
   spaceId: null,
   spaceName: null,
+  folderRoot: null,
+  folderName: null,
+  programId: null,
+  programTitle: null,
   spaceSensitivity: 'personal',
   origin: 'chat_extracted',
   learnedAt: '2026-12-20T10:00:00Z',
@@ -45,6 +54,13 @@ export const catalogOf = (items: MemoryCatalogItemDto[], pageSize = 100) =>
       data: { items: found.slice(start, end), nextCursor: end < found.length ? String(end) : null },
     };
   });
+
+/** The names in some counts, as the pickers' own request returns them. */
+export const targetsOf = (counts: Partial<MemorySummaryCountsDto>): MemoryTargetsDto => ({
+  spaces: (counts.bySpace ?? []).map(({ spaceId, spaceName, sensitivity }) => ({ spaceId, spaceName, sensitivity })),
+  folders: (counts.byFolder ?? []).map(({ root, name }) => ({ root, name })),
+  courses: (counts.byCourse ?? []).map(({ programId, title }) => ({ programId, title })),
+});
 
 export const rowLabels = () => screen.getAllByTestId('memory-catalog-row').map((row) => row.textContent);
 

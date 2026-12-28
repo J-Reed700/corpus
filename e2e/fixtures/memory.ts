@@ -12,9 +12,13 @@ import { installShell, STAMP, type ShellBackend } from './shell';
 import { serveCommands, type MockArgs } from './tauri';
 
 export const WORK_SPACE = { spaceId: 'space_work', spaceName: 'Work' };
+export const PROJECTS = [
+  { root: '/work/lattice', name: 'lattice' },
+  { root: '/work/other', name: 'other' },
+];
 
 export interface MemoryBackend extends ShellBackend {
-  state: { memories: MemoryCatalogItemDto[]; proposals: HubProposalDto[] };
+  state: { memories: MemoryCatalogItemDto[]; proposals: HubProposalDto[]; projects: { root: string; name: string }[] };
 }
 
 export function memoryItem(overrides: Partial<MemoryCatalogItemDto> & { id: string; label: string }): MemoryCatalogItemDto {
@@ -27,6 +31,10 @@ export function memoryItem(overrides: Partial<MemoryCatalogItemDto> & { id: stri
     scope: 'personal',
     spaceId: null,
     spaceName: null,
+    folderRoot: null,
+    folderName: null,
+    programId: null,
+    programTitle: null,
     spaceSensitivity: 'personal',
     origin: 'manual',
     learnedAt: STAMP,
@@ -81,6 +89,8 @@ function matches(item: MemoryCatalogItemDto, request: MemoryCatalogRequestDto): 
   if (request.lifecycle === 'expiring_soon' && !item.validUntil) return false;
   if (request.scope && request.scope !== 'all' && item.scope !== request.scope) return false;
   if (request.spaceId && item.spaceId !== request.spaceId) return false;
+  if (request.folderRoot && item.folderRoot !== request.folderRoot) return false;
+  if (request.programId && item.programId !== request.programId) return false;
   if (request.kinds?.length && !request.kinds.includes(item.kind)) return false;
   if (request.origins?.length && !request.origins.includes(item.origin)) return false;
   return !request.text || item.label.toLowerCase().includes(request.text.toLowerCase());
@@ -89,7 +99,7 @@ function matches(item: MemoryCatalogItemDto, request: MemoryCatalogRequestDto): 
 /** The memory ledger and proposal queue, held in Node so they survive a reload. */
 export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
   const shell = await installShell(page);
-  const state: MemoryBackend['state'] = { memories: [], proposals: [] };
+  const state: MemoryBackend['state'] = { memories: [], proposals: [], projects: [...PROJECTS] };
   let nextId = 0;
   const newId = () => `mem_${(nextId += 1)}`;
   const find = (id: string) => {
@@ -98,7 +108,7 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
     return item;
   };
 
-  const apply = (request: Pick<MemoryCommandRequestDto, 'action' | 'text' | 'scope' | 'spaceId'>, item: MemoryCatalogItemDto): string => {
+  const apply = (request: Pick<MemoryCommandRequestDto, 'action' | 'text' | 'scope' | 'spaceId' | 'folderRoot'>, item: MemoryCatalogItemDto): string => {
     switch (request.action) {
       case 'verify':
         item.verifiedAt = STAMP;
@@ -113,6 +123,8 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
         item.scope = request.scope ?? item.scope;
         item.spaceId = request.scope === 'space' ? request.spaceId : null;
         item.spaceName = request.scope === 'space' ? WORK_SPACE.spaceName : null;
+        item.folderRoot = request.scope === 'folder' ? request.folderRoot : null;
+        item.folderName = state.projects.find((project) => project.root === item.folderRoot)?.name ?? null;
         return item.id;
       case 'correct': {
         const corrected = memoryItem({ ...item, id: newId(), label: request.text ?? item.label, verifiedAt: STAMP });
@@ -146,7 +158,7 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
     let memoryId: string | null = null;
     if (decision === 'accepted') {
       if (decided.targetMemoryId) {
-        memoryId = apply({ action: decided.reviseAction ?? '', text: decided.statement, scope: null, spaceId: null }, find(decided.targetMemoryId));
+        memoryId = apply({ action: decided.reviseAction ?? '', text: decided.statement, scope: null, spaceId: null, folderRoot: null }, find(decided.targetMemoryId));
       } else {
         memoryId = newId();
         state.memories.unshift(memoryItem({ id: memoryId, label: decided.statement ?? '', origin: 'hub_proposed' }));
@@ -159,6 +171,9 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
     memory_list_catalog: (args) => ({
       items: state.memories.filter((item) => matches(item, args.request as MemoryCatalogRequestDto)),
       nextCursor: null,
+    }),
+    memory_list_targets: () => ({
+      spaces: [{ ...WORK_SPACE, sensitivity: 'personal' }], folders: state.projects, courses: [],
     }),
     memory_get_summary_counts: () => {
       const active = state.memories.filter((item) => !isArchived(item));
@@ -173,11 +188,20 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
           sensitivity: 'personal',
           activeCount: active.filter((item) => item.spaceId === WORK_SPACE.spaceId).length,
         }],
+        byFolder: state.projects.map((project) => ({
+          ...project,
+          activeCount: active.filter((item) => item.folderRoot === project.root).length,
+        })),
+        byCourse: [],
       };
     },
     memory_get_detail: (args) => {
       const item = find(String(args.memoryId));
-      return { item, revisions: revisionsOf(item) };
+      const source = item.isSystemLedger ? null : {
+        conversationId: item.conversationId, title: item.conversationTitle, folderRoot: PROJECTS[0].root,
+        folderName: PROJECTS[0].name, reviewId: null, programId: null, programTitle: null,
+      };
+      return { item, source, revisions: revisionsOf(item) };
     },
     memory_create: (args) => {
       const request = args.request as MemoryCreateRequestDto;
@@ -200,7 +224,7 @@ export async function installMemoryFixture(page: Page): Promise<MemoryBackend> {
       return { itemId: apply(request, find(request.memoryId)) };
     },
     memory_bulk_command: (args) => {
-      const request = args.request as { action: string; memoryIds: string[]; scope: string | null; spaceId: string | null };
+      const request = args.request as { action: string; memoryIds: string[]; scope: string | null; spaceId: string | null; folderRoot: string | null };
       request.memoryIds.forEach((id) => apply({ ...request, text: null }, find(id)));
       return { updatedCount: request.memoryIds.length, skippedIds: [], failure: null };
     },

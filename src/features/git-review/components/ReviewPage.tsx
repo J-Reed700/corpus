@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from 'react-router';
 
 import { SectionLoading } from '@/components/LoadingState';
-import { useRequestedTangentHost } from '@/features/chat';
+import { useRequestedTangentHost, useRequestedThread } from '@/features/chat';
 import { useCodeTangentSurface } from '@/features/code-tangents';
 import { useExplorerIndexCommands } from '@/features/explorer';
 import { registerEditorFlush } from '@/features/file-edit';
@@ -140,8 +140,16 @@ function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   });
   const { actions: chatActions, focusRequest } = useReviewChat({ review: review.data, filter: filter ?? EMPTY_FILTER, threads });
   useCodeTangentSurface(root === null ? null : { root, reviewId, threadId: threads.ensureActive });
-  const openChatForTangent = useCallback(() => setChatOpen(true), [setChatOpen]);
-  useRequestedTangentHost({ threads, onOpenChat: openChatForTangent });
+  const openChat = useCallback(() => setChatOpen(true), [setChatOpen]);
+  useRequestedTangentHost({ threads, onOpenChat: openChat });
+  useRequestedThread({
+    scope: reviewId,
+    threads: threads.threads,
+    loaded: !threads.preparing && !threads.error,
+    refreshing: threads.refreshing,
+    select: threads.select,
+    onOpenChat: openChat,
+  });
   const changeRequestUrl = useLinkedReview()?.changeRequest?.webUrl ?? null;
   const [reference, setReference] = useState<ReferenceRequest | null>(null);
   const { capture } = useZoomFlip(zoom);

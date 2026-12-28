@@ -174,8 +174,11 @@ export function createHubMemoryAPIMock() {
         expiringSoon: 0,
         archived: 0,
         bySpace: [],
+        byFolder: [],
+        byCourse: [],
       },
     }),
+    memoryListTargets: vi.fn().mockResolvedValue({ ok: true, data: { spaces: [], folders: [], courses: [] } }),
     memoryGetDetail: vi.fn().mockResolvedValue({ ok: false, error: 'Not found' }),
     memoryCreate: vi.fn().mockResolvedValue({
       ok: true,

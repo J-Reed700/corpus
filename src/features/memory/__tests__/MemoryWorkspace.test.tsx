@@ -183,18 +183,20 @@ describe('MemoryWorkspace', () => {
       memoryListCatalog: catalogOf([
         memory({ id: 'm1', label: 'One', scope: 'personal' }),
         memory({ id: 'm2', label: 'Two', scope: 'space', spaceId: 'sp', spaceName: 'Health', spaceSensitivity: 'restricted' }),
-        memory({ id: 'm3', label: 'Three', scope: 'folder' }),
-        memory({ id: 'm4', label: 'Four', scope: 'course' }),
+        memory({ id: 'm3', label: 'Three', scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice' }),
+        memory({ id: 'm4', label: 'Four', scope: 'course', programId: 'rust', programTitle: 'Rust' }),
         memory({ id: 'm5', label: 'Five', scope: 'conversation' }),
+        memory({ id: 'm6', label: 'Six', scope: 'conversation', isSystemLedger: true }),
       ]),
     });
     await screen.findByText('One');
     expect(rowLabels()).toEqual([
       expect.stringContaining('Personal'),
       expect.stringMatching(/Health.*Restricted/),
-      expect.stringContaining('Folder chats'),
-      expect.stringContaining('Course chats'),
-      expect.stringContaining('Private'),
+      expect.stringContaining('Project: lattice'),
+      expect.stringContaining('Course: Rust'),
+      expect.stringContaining('Only in “Planning”'),
+      expect.stringContaining('Not used in any chat'),
     ]);
   });
 
@@ -233,7 +235,7 @@ describe('MemoryWorkspace', () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Forgot 1 memory', undefined));
     expect(api.memoryBulkCommand).toHaveBeenCalledWith({
-      action: 'forget', memoryIds: ['tea'], scope: null, spaceId: null,
+      action: 'forget', memoryIds: ['tea'], scope: null, spaceId: null, folderRoot: null, programId: null,
     });
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
   });
@@ -373,7 +375,7 @@ describe('MemoryWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
 
     await waitFor(() => expect(api.memoryApplyCommand).toHaveBeenCalledWith({
-      action: 'correct', memoryId: 'm1', text: 'On sabbatical in Lisbon', scope: null, spaceId: null,
+      action: 'correct', memoryId: 'm1', text: 'On sabbatical in Lisbon', scope: null, spaceId: null, folderRoot: null, programId: null,
       validFrom: '2026-12-01T08:30:00Z', validUntil: '2027-01-15T17:00:00Z',
     }));
     await waitFor(() => expect(api.memoryGetDetail).toHaveBeenCalledWith('m2'));

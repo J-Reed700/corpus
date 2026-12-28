@@ -20,6 +20,7 @@ use std::sync::Mutex;
 
 mod bulk;
 mod corrections;
+mod projects;
 
 /// Records what the ledger changes would send to a Hub.
 #[derive(Default)]
@@ -122,6 +123,8 @@ async fn create(db: &Database, text: &str, scope: &str, space_id: Option<&str>) 
             kind: "preference".into(),
             scope: scope.into(),
             space_id: space_id.map(str::to_owned),
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },
@@ -138,6 +141,8 @@ fn command(action: &str, memory_id: &str) -> MemoryCommandRequestDto {
         text: None,
         scope: None,
         space_id: None,
+        folder_root: None,
+        program_id: None,
         valid_from: None,
         valid_until: None,
     }
@@ -172,6 +177,8 @@ async fn bulk(
             memory_ids: ids.iter().map(|id| (*id).to_owned()).collect(),
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
         },
     )
     .await
@@ -238,6 +245,8 @@ async fn standalone_create_marks_system_ledger_and_supports_full_lifecycle() {
             kind: "preference".into(),
             scope: "space".into(),
             space_id: Some("sp_work".into()),
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },
@@ -284,6 +293,8 @@ async fn standalone_create_marks_system_ledger_and_supports_full_lifecycle() {
             text: Some("Prefer strict Rust clippy lints with -D warnings".into()),
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },
@@ -317,6 +328,8 @@ async fn standalone_create_marks_system_ledger_and_supports_full_lifecycle() {
             text: None,
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },
@@ -340,6 +353,8 @@ async fn standalone_create_marks_system_ledger_and_supports_full_lifecycle() {
             text: None,
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },
@@ -381,6 +396,8 @@ async fn catalog_keyset_pagination_unicode_search_and_bulk_actions() {
                 kind: "user_fact".into(),
                 scope: "personal".into(),
                 space_id: None,
+                folder_root: None,
+                program_id: None,
                 valid_from: None,
                 valid_until: None,
             },
@@ -436,6 +453,8 @@ async fn catalog_keyset_pagination_unicode_search_and_bulk_actions() {
             memory_ids: vec![ids[0].clone(), ids[1].clone(), "missing_id".into()],
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
         },
     )
     .await
@@ -692,6 +711,8 @@ async fn a_memory_that_came_from_no_chat_cannot_be_kept_to_one() {
             memory_ids: vec![typed.clone(), "learned".into(), " ".into()],
             scope: Some("conversation".into()),
             space_id: None,
+            folder_root: None,
+            program_id: None,
         },
     )
     .await
@@ -885,6 +906,8 @@ async fn an_expired_memory_is_archived_and_no_longer_counted() {
             kind: "user_fact".into(),
             scope: "personal".into(),
             space_id: None,
+            folder_root: None,
+            program_id: None,
             valid_from: Some("2020-01-01T00:00:00Z".into()),
             valid_until: Some("2020-01-08T00:00:00Z".into()),
         },
@@ -913,6 +936,8 @@ async fn unusable_input_is_refused() {
             kind: "user_fact".into(),
             scope: scope.into(),
             space_id: space_id.map(str::to_owned),
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: until.map(str::to_owned),
         }

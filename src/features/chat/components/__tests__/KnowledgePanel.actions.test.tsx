@@ -21,7 +21,7 @@ const item = (overrides: Partial<KnowledgeItemDto> = {}): KnowledgeItemDto => ({
   ...overrides,
 } as KnowledgeItemDto);
 
-const respond = (items: KnowledgeItemDto[], hasMore = false, pool = 'space') => ({ ok: true, data: { items, hasMore, pool, lastAnswerMemoryIds: [] } });
+const respond = (items: KnowledgeItemDto[], hasMore = false, pool = 'space', poolName: string | null = null) => ({ ok: true, data: { items, hasMore, pool, poolName, lastAnswerMemoryIds: [] } });
 const requests = () => manageKnowledge.mock.calls.map(([request]) => request);
 
 const renderPanel = (onOpenConversation?: (id: string) => void) => render(
@@ -140,6 +140,20 @@ describe('KnowledgePanel actions', () => {
     expect(screen.getByText(/forgotten/)).toBeInTheDocument();
     expect(screen.getByText(/Not manually verified/)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Correct' })).toHaveLength(1);
+  });
+
+  it('says which project the chat belongs to', async () => {
+    manageKnowledge.mockResolvedValue(respond([item({ scope: 'folder' })], false, 'folder', 'lattice'));
+    renderPanel();
+    await screen.findByText('Basil needs full sun');
+    expect(screen.getByRole('combobox', { name: 'Sharing for Basil needs full sun' })).toHaveTextContent('This folder: lattice');
+  });
+
+  it('offers no source conversation for a memory typed on the Memory page', async () => {
+    manageKnowledge.mockResolvedValue(respond([item({ conversationId: 'manual_memory:space_general' })]));
+    renderPanel(vi.fn());
+    expect(await screen.findByText(/Change its sharing or dates on the Memory page/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open source conversation' })).not.toBeInTheDocument();
   });
 
   it('opens the source conversation of a shared item', async () => {

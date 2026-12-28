@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { surfaceHref } from '@/shared/surfaces';
+import { conversationHref } from '@/shared/conversations/conversationHref';
 import { toast } from '@/stores/toastStore';
 
 export interface RequestedTangentHostThreads {
@@ -84,34 +84,31 @@ export function useRequestedTangentHost({
         }
         const detail = result.data.conversation;
         if (detail.reviewId) {
-          const reviewId = detail.reviewId;
           toast.info('This tangent belongs to a review', {
             action: {
               label: 'Open review',
-              onClick: () => handoff(`/review?review=${encodeURIComponent(reviewId)}`),
+              onClick: () => handoff(conversationHref(detail)),
             },
           });
         } else if (detail.explorerRoot) {
-          const explorerRoot = detail.explorerRoot;
           toast.info('This tangent belongs to an Explorer folder', {
             action: {
               label: 'Open in Explorer',
-              onClick: () => handoff(surfaceHref('explorer', { root: explorerRoot })),
+              onClick: () => handoff(conversationHref(detail)),
             },
           });
         } else if (detail.programId) {
-          const programId = detail.programId;
           toast.info('This tangent belongs to a course’s tutor chat', {
             action: {
               label: 'Open in Studio',
-              onClick: () => handoff(`/studio?${new URLSearchParams({ course: programId, tab: 'tutor' }).toString()}`),
+              onClick: () => handoff(conversationHref(detail)),
             },
           });
         } else {
           toast.info('This tangent belongs to a Chat conversation', {
             action: {
               label: 'Open in Chat',
-              onClick: () => handoff(`/chat?conversationId=${encodeURIComponent(detail.id)}`),
+              onClick: () => handoff(conversationHref(detail)),
             },
           });
         }

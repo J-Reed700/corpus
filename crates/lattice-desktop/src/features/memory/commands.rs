@@ -3,7 +3,7 @@
 use crate::features::memory::dto::{
     MemoryBulkCommandRequestDto, MemoryBulkCommandResultDto, MemoryCatalogPageDto,
     MemoryCatalogRequestDto, MemoryCommandRequestDto, MemoryCreateRequestDto, MemoryDetailDto,
-    MemoryMutationResultDto, MemorySummaryCountsDto,
+    MemoryMutationResultDto, MemorySummaryCountsDto, MemoryTargetsDto,
 };
 use crate::infrastructure::persistence::repositories::memory_page;
 use lattice_core::application::ports::{HubSpokeTriggerPort, MemoryRevisionForwardKind};
@@ -68,6 +68,8 @@ pub async fn memory_list_catalog_impl(
         lifecycle,
         scope,
         space_id: req.space_id,
+        folder_root: req.folder_root,
+        program_id: req.program_id,
         kinds,
         origins,
         cursor,
@@ -80,6 +82,10 @@ pub async fn memory_list_catalog_impl(
 pub async fn memory_get_summary_counts_impl(db: &Database) -> Result<MemorySummaryCountsDto> {
     let counts = memory_page::get_summary_counts(db).await?;
     Ok(counts.into())
+}
+
+pub async fn memory_list_targets_impl(db: &Database) -> Result<MemoryTargetsDto> {
+    Ok(memory_page::list_targets(db).await?.into())
 }
 
 pub async fn memory_get_detail_impl(db: &Database, memory_id: String) -> Result<MemoryDetailDto> {
@@ -98,7 +104,15 @@ pub async fn memory_create_impl(
 ) -> Result<MemoryMutationResultDto> {
     let kind = KnowledgeKind::from_str(&request.kind)
         .map_err(|e| AppError::InvalidInput(e.to_string()))?;
-    let scope = parse_target_scope(&request.scope, request.space_id.as_deref(), false)?;
+    let scope = parse_target_scope(
+        &request.scope,
+        &ScopeKeys {
+            space_id: request.space_id.as_deref(),
+            folder_root: request.folder_root.as_deref(),
+            program_id: request.program_id.as_deref(),
+        },
+        false,
+    )?;
     let item_id = memory_page::create_standalone_memory(
         db,
         &request.text,
@@ -139,7 +153,15 @@ pub async fn memory_apply_command_impl(
                 .scope
                 .as_deref()
                 .ok_or_else(|| AppError::InvalidInput("Scope is required".into()))?;
-            let scope = parse_target_scope(scope_raw, request.space_id.as_deref(), true)?;
+            let scope = parse_target_scope(
+                scope_raw,
+                &ScopeKeys {
+                    space_id: request.space_id.as_deref(),
+                    folder_root: request.folder_root.as_deref(),
+                    program_id: request.program_id.as_deref(),
+                },
+                true,
+            )?;
             KnowledgeCommand::SetScope { memory_id, scope }
         }
         "dates" => KnowledgeCommand::SetDates {
@@ -204,7 +226,15 @@ pub async fn memory_bulk_command_impl(
                 .scope
                 .as_deref()
                 .ok_or_else(|| AppError::InvalidInput("Scope is required".into()))?;
-            let scope = parse_target_scope(scope_raw, request.space_id.as_deref(), true)?;
+            let scope = parse_target_scope(
+                scope_raw,
+                &ScopeKeys {
+                    space_id: request.space_id.as_deref(),
+                    folder_root: request.folder_root.as_deref(),
+                    program_id: request.program_id.as_deref(),
+                },
+                true,
+            )?;
             MemoryBulkAction::SetScope { scope }
         }
         other => {
@@ -263,22 +293,37 @@ pub async fn memory_bulk_command_impl(
     })
 }
 
+/// What a request names for each scope that needs naming.
+struct ScopeKeys<'a> {
+    space_id: Option<&'a str>,
+    folder_root: Option<&'a str>,
+    program_id: Option<&'a str>,
+}
+
 fn parse_target_scope(
     raw: &str,
-    space_id: Option<&str>,
+    keys: &ScopeKeys<'_>,
     allow_conversation: bool,
 ) -> Result<KnowledgeScope> {
+    let named = |key: Option<&str>, missing: &str| {
+        key.map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| AppError::InvalidInput(missing.to_owned()))
+    };
     match raw.trim() {
         "personal" => Ok(KnowledgeScope::Personal),
         "space" => {
-            let sid = space_id
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    AppError::InvalidInput("Space ID is required for space scope".into())
-                })?;
-            Ok(KnowledgeScope::Space(sid.to_owned()))
+            named(keys.space_id, "Space ID is required for space scope").map(KnowledgeScope::Space)
         }
+        // Not trimmed: a folder's name may end in a space.
+        "folder" => keys
+            .folder_root
+            .filter(|root| !root.is_empty())
+            .map(|root| KnowledgeScope::Folder(root.to_owned()))
+            .ok_or_else(|| AppError::InvalidInput("Folder is required for folder scope".into())),
+        "course" => named(keys.program_id, "Course is required for course scope")
+            .map(KnowledgeScope::Course),
         "conversation" if allow_conversation => Ok(KnowledgeScope::Conversation),
         other => Err(AppError::InvalidInput(format!(
             "Unsupported memory scope '{other}'"

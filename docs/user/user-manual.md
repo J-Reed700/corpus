@@ -437,8 +437,9 @@ folder on disk is changed by that, and Lattice never deletes an index unless you
 set from **Settings…** in its **⋯** menu or the sliders button beside **Close
 folder**. The system prompt is used in every chat about the folder in place of
 the space's prompt (leave it empty to use the space's). The space decides which
-library documents the folder's chat can search when you turn library search on,
-and which space memory it reads. Folders start in **General**; changing the
+library documents the folder's chat can search when you turn library search on.
+Memories don't follow it: the folder's chats share their own (see
+[Memory](#memory)). Folders start in **General**; changing the
 space moves the folder's existing threads with it. The folder's own search
 index belongs to the folder, whatever space it's in.
 
@@ -870,22 +871,40 @@ only for reviews you link to one of its requests.
 Memory (⌘9) lists everything Lattice remembers: what it learned from your chats,
 what you added yourself, and what connected apps suggested and you accepted.
 
-- **Remember** adds a memory yourself. Say what kind it is, and whether every
-  chat may use it (**Personal**) or only the chats in one space. **Valid from**
-  and **Valid until** limit when it is used.
+- **Remember** adds a memory yourself. Say what kind it is, and which chats may
+  use it: every chat (**Personal**), or only those about one project, in one
+  space or in one course. **Valid from** and **Valid until** limit when it is
+  used.
 - The views on the left narrow the list to personal memories, those nobody has
-  checked, those about to expire, those you forgot, or one space. **Search
-  memories** and **Filter** work inside the view you are in.
-- Choose a memory to see the words it came from, its earlier versions, and which
-  connected apps can read it.
+  checked, those about to expire, those you forgot, or one project, course or
+  space. Only projects and courses with memories are listed; **Find a project or
+  course** looks through all of them, by name or folder path. Click a heading to
+  fold its list. **Search memories** and **Filter** work inside the view you are
+  in.
+- Choose a memory to see the words it came from, the chat it was learned in, its
+  earlier versions, and which connected apps can read it. **Open chat** goes to
+  that chat wherever it is: Chat, Explorer, Review or a course.
 - **Verify** marks a memory as checked. **Correct** replaces its wording and keeps
-  the old version in its history. **Sharing scope** changes which chats use it.
+  the old version in its history. **Sharing scope** changes which chats use it:
+  type part of a name or folder path to find a project, space or course. The one
+  the memory was learned in and those you used lately come first.
 - **Forget** stops Lattice using a memory, without deleting the messages it came
   from. **Restore**, in **Archived & forgotten**, brings it back for the same
   chats as before. If that space is gone, or Lattice no longer knows who could
   read it, the memory comes back private. A memory your Hub removed cannot be
   restored on this device, unless you were the one who forgot it here.
-- Tick several memories to check, forget or restore them together.
+- Tick several memories to check, move, forget or restore them together.
+
+**Which chats use a memory.** What you say about yourself (facts, preferences and
+goals) is shared where you said it: with the project if the chat was about a
+folder in Explorer, with the course if it was a tutor chat, otherwise with the
+chat's space. Anything else, such as a decision, stays in its chat until you share
+it. A project is a folder you opened in Explorer together with the folders inside
+it; if you opened both a folder and one inside it, they are one project, named
+after the outer one. Chats about a project use its memories and your personal
+ones, not those of the space the folder is in. A shared memory is brought into a
+chat only when it bears on what you ask, and the chat it was learned in can always
+use it.
 
 **Proposals** holds memories that connected apps or your other devices suggest.
 Nothing there is used until you accept it, unless you let an app save memories

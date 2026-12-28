@@ -12,12 +12,15 @@ pub mod catalog;
 mod moved_chats;
 
 pub use catalog::{
-    get_detail, get_summary_counts, list_catalog, MemoryCatalogItemRecord, MemoryCatalogPage,
-    MemoryDetailRecord, MemoryEvidenceRecord, MemoryRevisionRecord, MemorySpaceCountRecord,
-    MemorySummaryCountsRecord,
+    get_detail, get_summary_counts, list_catalog, list_targets, MemoryCatalogItemRecord,
+    MemoryCatalogPage, MemoryCourseCountRecord, MemoryCourseTargetRecord, MemoryDetailRecord,
+    MemoryEvidenceRecord, MemoryFolderCountRecord, MemoryFolderTargetRecord, MemoryRevisionRecord,
+    MemorySourceRecord, MemorySpaceCountRecord, MemorySpaceTargetRecord, MemorySummaryCountsRecord,
+    MemoryTargetsRecord,
 };
 pub use moved_chats::corrections_follow_chats_tx;
 
+use crate::memory_folders::MemoryFolders;
 use crate::memory_ledger::{
     correct_memory_tx, forget_memory_tx, remember_memory_tx, restore_memory_tx, set_dates_tx,
     set_scope_tx, verify_memory_tx, CorrectParams, RememberParams, MEMORY_EFFECTIVE_SCOPE_SQL,
@@ -120,14 +123,15 @@ pub async fn create_standalone_memory(
     let now = now_utc_millis();
 
     let mut tx = db.begin_write().await?;
-    let (space_id, scope_kind, scope_key) = match scope {
-        KnowledgeScope::Personal => (GENERAL_SPACE_ID, "personal", None),
-        KnowledgeScope::Space(id) => (id.as_str(), "space", Some(id.as_str())),
-        KnowledgeScope::Conversation | KnowledgeScope::Pool => {
-            return Err(AppError::InvalidInput(
-                "Choose Personal or a space for this memory".into(),
-            ));
-        }
+    if matches!(scope, KnowledgeScope::Conversation) {
+        return Err(AppError::InvalidInput(
+            "Choose Personal, a space, a project or a course for this memory".into(),
+        ));
+    }
+    let (scope_kind, scope_key) = stored_scope_tx(&mut tx, scope).await?;
+    let space_id = match scope {
+        KnowledgeScope::Space(id) => id.as_str(),
+        _ => GENERAL_SPACE_ID,
     };
     ensure_space_exists_tx(&mut tx, space_id).await?;
     let conv_id = ensure_manual_anchor_tx(&mut tx, space_id, &now).await?;
@@ -138,7 +142,7 @@ pub async fn create_standalone_memory(
             text,
             kind: kind.as_str(),
             scope_kind: Some(scope_kind),
-            scope_key,
+            scope_key: scope_key.as_deref(),
             valid_from: valid_from.as_deref(),
             valid_until: valid_until.as_deref(),
             verified_at: Some(&now),
@@ -278,27 +282,15 @@ async fn change_memory_tx(tx: &mut WriteTx, cmd: &KnowledgeCommand, now: &str) -
             Ok(corrected_id)
         }
         KnowledgeCommand::SetScope { memory_id, scope } => {
-            let (scope_kind, scope_key) = match scope {
-                KnowledgeScope::Conversation => ("conversation", None),
-                KnowledgeScope::Personal => ("personal", None),
-                KnowledgeScope::Space(id) => {
-                    // Checked first: a missing space is the user's choice to
-                    // correct, not a memory for a bulk action to skip.
-                    ensure_space_exists_tx(tx, id).await?;
-                    ("space", Some(id.as_str()))
-                }
-                KnowledgeScope::Pool => {
-                    return Err(AppError::InvalidInput(
-                        "Choose Personal, a space or the memory's own chat".into(),
-                    ));
-                }
-            };
+            // Checked first: a missing target is the user's choice to correct,
+            // not a memory for a bulk action to skip.
+            let (scope_kind, scope_key) = stored_scope_tx(tx, scope).await?;
             let owner = active_owner_tx(tx, memory_id).await?;
             set_scope_tx(
                 tx,
                 memory_id,
                 Some(scope_kind),
-                scope_key,
+                scope_key.as_deref(),
                 &[&owner],
                 now,
                 "user_scope",
@@ -436,6 +428,48 @@ async fn suppress_corrected_text_tx(tx: &mut WriteTx, memory_id: &str) -> Result
     .execute(&mut **tx)
     .await?;
     Ok(())
+}
+
+/// How the ledger stores a scope chosen on the Memory page, once what it names
+/// is known to exist. A folder is stored as the project it is part of, which is
+/// what the page then shows.
+async fn stored_scope_tx(
+    tx: &mut WriteTx,
+    scope: &KnowledgeScope,
+) -> Result<(&'static str, Option<String>)> {
+    match scope {
+        KnowledgeScope::Conversation => Ok(("conversation", None)),
+        KnowledgeScope::Personal => Ok(("personal", None)),
+        KnowledgeScope::Space(id) => {
+            ensure_space_exists_tx(tx, id).await?;
+            Ok(("space", Some(id.clone())))
+        }
+        KnowledgeScope::Folder(root) => {
+            let folders = MemoryFolders::load(&mut *tx).await?;
+            if !folders.is_known(root) {
+                return Err(AppError::InvalidInput(
+                    "That folder is no longer in the Explorer".into(),
+                ));
+            }
+            Ok(("folder", Some(folders.project_of(root).to_owned())))
+        }
+        KnowledgeScope::Course(id) => {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_programs WHERE id = ?)")
+                    .bind(id)
+                    .fetch_one(&mut **tx)
+                    .await?;
+            if !exists {
+                return Err(AppError::InvalidInput(
+                    "That course no longer exists".into(),
+                ));
+            }
+            Ok(("course", Some(id.clone())))
+        }
+        KnowledgeScope::Pool => Err(AppError::InvalidInput(
+            "Choose Personal, a space, a project, a course or the memory's own chat".into(),
+        )),
+    }
 }
 
 async fn ensure_space_exists_tx(tx: &mut WriteTx, space_id: &str) -> Result<()> {

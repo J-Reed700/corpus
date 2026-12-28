@@ -447,6 +447,7 @@
     "hub:allow-hub-sweep-staged-blobs",
     "memory:allow-memory-list-catalog",
     "memory:allow-memory-get-summary-counts",
+    "memory:allow-memory-list-targets",
     "memory:allow-memory-get-detail",
     "memory:allow-memory-create",
     "memory:allow-memory-apply-command",

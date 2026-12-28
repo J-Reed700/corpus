@@ -86,6 +86,10 @@ pub enum KnowledgeScope {
     Pool,
     /// Shared with a specific space/vault ID (`conversation_memory_attributes.scope_kind = 'space'`).
     Space(String),
+    /// Shared with the chats about a project folder, by its path.
+    Folder(String),
+    /// Shared with the tutor chats of a course, by its id.
+    Course(String),
     /// Shared across all non-restricted conversations (`scope_kind = 'personal'`).
     Personal,
 }

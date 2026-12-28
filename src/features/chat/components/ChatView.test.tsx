@@ -58,7 +58,7 @@ vi.mock('@/features/reading/components/ReaderPane', () => ({
 
 function Location() {
   const location = useLocation();
-  return <output data-testid="location">{location.search}</output>;
+  return <output data-testid="location" data-address={location.pathname + location.search}>{location.search}</output>;
 }
 
 const createFlashcards = { run: vi.fn(), runningFor: null };
@@ -79,6 +79,7 @@ const renderView = (url: Entry = '/chat') => {
 };
 
 const search = () => screen.getByTestId('location').textContent;
+const address = () => screen.getByTestId('location').dataset.address;
 
 const makeStore = (overrides: Record<string, unknown> = {}) => ({
   loadConversations: vi.fn().mockResolvedValue(undefined),
@@ -380,14 +381,52 @@ describe('ChatView', () => {
       await waitFor(() => expect(search()).toBe('?keep=1'));
     });
 
-    it('strips a bound-chat deep link instead of looping selectConversation', async () => {
+    it('sends a link to an Explorer thread on to its folder, asking for that thread', async () => {
       h.store = makeStore({
         activeConversationId: 'c1',
         conversations: [{ id: 'x1', explorerRoot: '/notes' }, { id: 'c1' }],
       });
-      renderView('/chat?conversationId=x1&messageId=m1&keep=1');
-      await waitFor(() => expect(search()).toBe('?keep=1'));
+      renderView('/chat?conversationId=x1&messageId=m1');
+      await waitFor(() => expect(address()).toBe('/explorer?root=%2Fnotes'));
+      expect(h.uiSetState).toHaveBeenCalledWith({ requestedThread: { id: 'x1', scope: '/notes' } });
       expect(h.store.selectConversation).not.toHaveBeenCalledWith('x1');
+    });
+
+    it('is not brought back to Chat when the Explorer thread was the open one', async () => {
+      h.store = makeStore({
+        activeConversationId: 'x1',
+        conversations: [{ id: 'x1', explorerRoot: '/notes' }, { id: 'c1' }],
+      });
+      renderView('/chat?conversationId=x1');
+      await waitFor(() => expect(h.store.selectConversation).toHaveBeenCalledWith('c1'));
+      await act(() => Promise.resolve());
+      expect(address()).toBe('/explorer?root=%2Fnotes');
+    });
+
+    it('sends a link to a tangent about code in a review on to the review, not to its folder', async () => {
+      h.store = makeStore({
+        selectConversation: vi.fn(async (id: string) => {
+          queryClient.setQueryData(conversationKeys.detail(id), { id, explorerRoot: '/notes', reviewId: null, tangentParentId: 'p1' });
+          queryClient.setQueryData(conversationKeys.detail('p1'), { id: 'p1', explorerRoot: '/notes', reviewId: 'r1' });
+        }),
+      });
+      renderView('/chat?conversationId=t1');
+      await waitFor(() => expect(address()).toBe('/review?review=r1'));
+      expect(h.uiSetState).toHaveBeenCalledWith({
+        requestedThread: { id: 'p1', scope: 'r1' },
+        requestedTangent: { parentId: 'p1', tangentId: 't1', handedOff: true },
+      });
+    });
+
+    it('sends on a bound chat it only learns about by opening it', async () => {
+      h.store = makeStore({
+        selectConversation: vi.fn(async (id: string) => {
+          queryClient.setQueryData(conversationKeys.detail(id), { id, programId: 'course-1', explorerRoot: null, reviewId: null });
+        }),
+      });
+      renderView('/chat?conversationId=t9');
+      await waitFor(() => expect(address()).toBe('/studio?course=course-1&tab=tutor'));
+      expect(h.uiSetState).toHaveBeenCalledWith({ requestedThread: { id: 't9', scope: 'course-1' } });
     });
   });
 

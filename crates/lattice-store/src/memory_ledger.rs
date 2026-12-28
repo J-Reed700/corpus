@@ -909,8 +909,8 @@ pub async fn set_scope_tx(
     if meta.is_system_ledger && scope_kind == Some("conversation") {
         // No chat could use it, and the user would find it nowhere but here.
         return Err(AppError::PermissionDenied(
-            "This memory doesn't come from a chat, so it can't be kept to one. Choose Personal \
-             or a space."
+            "This memory doesn't come from a chat, so it can't be kept to one. Choose \
+             Personal, a space, a project or a course."
                 .into(),
         ));
     }

@@ -14,6 +14,7 @@ import {
 
 import { EmptyState } from '@/components/EmptyState';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import { useOpenConversation } from '@/features/chat/shell';
 import {
   useHubHostStatusQuery,
   useHubPendingProposalCountQuery,
@@ -24,7 +25,17 @@ import {
   useMemoryCatalogInfiniteQuery,
   useMemoryMutations,
   useMemorySummaryCountsQuery,
+  useMemoryTargetsQuery,
 } from '@/features/memory/api/queries';
+import {
+  courseScope,
+  folderScope,
+  memoryTargets,
+  NO_SCOPE,
+  scopeFields,
+  type ScopeValue,
+  spaceScope,
+} from '@/features/memory/shared/memoryTargets';
 import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -37,6 +48,7 @@ import { MemoryComposerDialog } from './MemoryComposerDialog';
 import { MemoryInspectorDrawer } from './MemoryInspectorDrawer';
 import { MemoryList } from './MemoryList';
 import { MemoryProposalInbox } from './MemoryProposalInbox';
+import { MemoryScopeSelect } from './MemoryScopeSelect';
 import { MemorySidebar, type MemorySidebarView } from './MemorySidebar';
 
 const plural = (count: number) => `${count} memor${count === 1 ? 'y' : 'ies'}`;
@@ -51,10 +63,15 @@ const BULK_WORDING = {
     done: 'Restored',
     skippedBecause: 'A memory replaced by a correction or removed on the Hub can’t be restored.',
   },
+  scope: {
+    done: 'Moved',
+    skippedBecause: 'It changed first, or it came from no chat and so can’t be kept to one.',
+  },
 };
 
 export function MemoryWorkspace() {
   const navigate = useAppNavigate();
+  const openConversation = useOpenConversation();
   const [view, setView] = useState<MemorySidebarView>({ kind: 'active' });
   const [searchText, setSearchText] = useState('');
   const searchQuery = useDebounce(searchText.trim(), 220);
@@ -65,6 +82,7 @@ export function MemoryWorkspace() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MemoryCatalogItemDto | null>(null);
 
+  const targetsQuery = useMemoryTargetsQuery();
   const countsQuery = useMemorySummaryCountsQuery();
   const pendingCountQuery = useHubPendingProposalCountQuery();
   const hostStatusQuery = useHubHostStatusQuery();
@@ -82,12 +100,13 @@ export function MemoryWorkspace() {
             ? 'archived'
             : 'active';
     const scope = view.kind === 'personal' ? 'personal' : 'all';
-    const spaceId = view.kind === 'space' ? view.spaceId : null;
     return {
       text: searchQuery || null,
       lifecycle,
       scope,
-      spaceId,
+      spaceId: view.kind === 'space' ? view.spaceId : null,
+      folderRoot: view.kind === 'folder' ? view.root : null,
+      programId: view.kind === 'course' ? view.programId : null,
       kinds: kindFilter.length > 0 ? kindFilter : null,
       origins: originFilter.length > 0 ? originFilter : null,
       pageSize: 50,
@@ -132,7 +151,19 @@ export function MemoryWorkspace() {
   }, [items, catalogQuery.isPending, catalogQuery.isFetching]);
   const { fetchNextPage } = catalogQuery;
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
-  const spaces = countsQuery.data?.bySpace ?? [];
+  const targets = useMemo(
+    () => memoryTargets(targetsQuery.data, countsQuery.data),
+    [targetsQuery.data, countsQuery.data],
+  );
+  // A new memory starts out shared with whatever the list is showing, if that can be chosen.
+  const viewScope: ScopeValue | null =
+    view.kind === 'space'
+      ? spaceScope(view.spaceId)
+      : view.kind === 'folder'
+        ? folderScope(view.root)
+        : view.kind === 'course'
+          ? courseScope(view.programId)
+          : null;
   const pendingProposals = pendingCountQuery.data ?? 0;
 
   const heading =
@@ -148,7 +179,11 @@ export function MemoryWorkspace() {
               ? 'Expiring soon'
               : view.kind === 'archived'
                 ? 'Archived & forgotten'
-                : (spaces.find((s) => s.spaceId === view.spaceId)?.spaceName ?? view.spaceName);
+                : view.kind === 'folder'
+                  ? view.name
+                  : view.kind === 'course'
+                    ? view.title
+                    : (targets.all.find((target) => target.value === spaceScope(view.spaceId))?.name ?? view.spaceName);
 
   const selectView = (next: MemorySidebarView) => {
     setView(next);
@@ -169,13 +204,12 @@ export function MemoryWorkspace() {
     setter(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
   };
 
-  const handleBulk = async (action: 'verify' | 'forget' | 'restore', memoryIds: string[]) => {
+  const handleBulk = async (action: keyof typeof BULK_WORDING, memoryIds: string[], scope?: ScopeValue) => {
     try {
       const res = await bulkCommand.mutateAsync({
         action,
         memoryIds,
-        scope: null,
-        spaceId: null,
+        ...(scope ? scopeFields(scope) : NO_SCOPE),
       });
       const { done, skippedBecause } = BULK_WORDING[action];
       const unusedNote =
@@ -218,8 +252,7 @@ export function MemoryWorkspace() {
         action,
         memoryId: item.id,
         text: null,
-        scope: null,
-        spaceId: null,
+        ...NO_SCOPE,
         validFrom: null,
         validUntil: null,
       });
@@ -240,6 +273,7 @@ export function MemoryWorkspace() {
         view={view}
         onSelectView={selectView}
         counts={countsQuery.data}
+        targets={targets.all}
         pendingProposals={pendingProposals}
         hostStatus={hostStatusQuery.data}
         spokeStatus={spokeStatusQuery.data}
@@ -254,6 +288,9 @@ export function MemoryWorkspace() {
             <h1 className="font-serif text-xl font-semibold tracking-tight text-text-primary">
               {heading}
             </h1>
+            {view.kind === 'folder' && (
+              <p className="mt-0.5 truncate text-xs text-text-muted">{view.root}</p>
+            )}
           </div>
 
           <Button
@@ -466,7 +503,7 @@ export function MemoryWorkspace() {
         {selected.length > 0 && (
           <div className="pointer-events-none absolute right-6 bottom-5 left-6 flex justify-center">
             <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border-default bg-surface px-3.5 py-2 shadow-lg">
-              <span className="text-xs font-medium text-text-primary tabular-nums">
+              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-text-primary tabular-nums">
                 {selected.length} selected
               </span>
               <div className="mx-1 h-4 w-px bg-border-subtle" />
@@ -504,6 +541,20 @@ export function MemoryWorkspace() {
                   {bulkLabel('Forget', heldIds)}
                 </Button>
               )}
+              {heldIds.length > 0 && (
+                <div className="flex w-36 shrink-0">
+                  <MemoryScopeSelect
+                    // Each choice is carried out at once, so none stays chosen.
+                    value=""
+                    onChange={(scope) => void handleBulk('scope', heldIds, scope)}
+                    targets={targets}
+                    label="Move selected memories to"
+                    placeholder={`${bulkLabel('Move', heldIds)} to…`}
+                    conversationLabel="Only the chat each came from"
+                    disabled={isBusy}
+                  />
+                </div>
+              )}
               {heldIds.length === 0 && restorableIds.length === 0 && (
                 <span className="text-xs text-text-muted">
                   {selected.every(isMemoryReplaced)
@@ -526,16 +577,13 @@ export function MemoryWorkspace() {
 
       <MemoryInspectorDrawer
         memoryId={selectedId}
-        spaces={spaces}
-        spacesLoaded={countsQuery.data !== undefined}
+        targets={targets}
         onClose={() => setSelectedId(null)}
         onEdit={(item) => {
           setEditingItem(item);
           setComposerOpen(true);
         }}
-        onOpenConversation={(conversationId) => {
-          navigate(`/chat?conversationId=${encodeURIComponent(conversationId)}`);
-        }}
+        onOpenConversation={(conversationId) => void openConversation(conversationId)}
       />
 
       <MemoryComposerDialog
@@ -547,8 +595,8 @@ export function MemoryWorkspace() {
         onSaved={(itemId) => {
           if (editingItem) setSelectedId(itemId);
         }}
-        spaces={spaces}
-        defaultSpaceId={view.kind === 'space' ? view.spaceId : null}
+        targets={targets}
+        defaultScope={targets.offered.some((target) => target.value === viewScope) ? viewScope : null}
         editingItem={editingItem}
       />
     </div>

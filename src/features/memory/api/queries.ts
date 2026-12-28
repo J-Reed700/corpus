@@ -25,6 +25,7 @@ export const memoryKeys = {
   all: MEMORY_ROOT_QUERY_KEY,
   catalog: (filter: Omit<MemoryCatalogRequestDto, 'cursor'>) =>
     ['memory', 'catalog', filter] as const,
+  targets: () => ['memory', 'targets'] as const,
   counts: () => ['memory', 'counts'] as const,
   detail: (memoryId: string | null) => ['memory', 'detail', memoryId] as const,
   command: () => ['memory', 'command'] as const,
@@ -62,6 +63,20 @@ export function useMemoryCatalogInfiniteQuery(
   });
 }
 
+/** What memories can be shared with, without waiting for them to be counted. */
+export function useMemoryTargetsQuery() {
+  const api = useApi();
+  return useQuery({
+    queryKey: memoryKeys.targets(),
+    staleTime: ALWAYS_STALE,
+    queryFn: async () => {
+      const res = await api.memoryListTargets();
+      if (!res.ok) throw new Error(res.error);
+      return res.data;
+    },
+  });
+}
+
 export function useMemorySummaryCountsQuery(enabled = true) {
   const api = useApi();
   return useQuery({
@@ -78,6 +93,8 @@ export function useMemorySummaryCountsQuery(enabled = true) {
           expiringSoon: 0,
           archived: 0,
           bySpace: [],
+          byFolder: [],
+          byCourse: [],
         };
       }
       const res = await fn();

@@ -1,8 +1,9 @@
 //! Specta-exported DTOs for the global Memory Workspace (`plugin:memory`).
 
 use crate::infrastructure::persistence::repositories::memory_page::{
-    MemoryCatalogItemRecord, MemoryCatalogPage, MemoryDetailRecord, MemoryEvidenceRecord,
-    MemoryRevisionRecord, MemorySpaceCountRecord, MemorySummaryCountsRecord,
+    MemoryCatalogItemRecord, MemoryCatalogPage, MemoryCourseCountRecord, MemoryDetailRecord,
+    MemoryEvidenceRecord, MemoryFolderCountRecord, MemoryRevisionRecord, MemorySourceRecord,
+    MemorySpaceCountRecord, MemorySummaryCountsRecord, MemoryTargetsRecord,
 };
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,10 @@ pub struct MemoryCatalogRequestDto {
     /// `all` | `personal` | `space` | `conversation` | `folder` | `course`
     pub scope: Option<String>,
     pub space_id: Option<String>,
+    /// Only the memories shared with the project this folder is part of.
+    pub folder_root: Option<String>,
+    /// Only the memories shared with this course.
+    pub program_id: Option<String>,
     pub kinds: Option<Vec<String>>,
     /// `manual` | `chat_extracted` | `hub_proposed` | `hub_pulled`
     pub origins: Option<Vec<String>>,
@@ -61,6 +66,12 @@ pub struct MemoryCatalogItemDto {
     pub scope: String,
     pub space_id: Option<String>,
     pub space_name: Option<String>,
+    /// The project it is shared with, when `scope` is `folder`.
+    pub folder_root: Option<String>,
+    pub folder_name: Option<String>,
+    /// The course it is shared with, when `scope` is `course`.
+    pub program_id: Option<String>,
+    pub program_title: Option<String>,
     pub space_sensitivity: String,
     pub origin: String,
     pub learned_at: String,
@@ -85,6 +96,10 @@ impl From<MemoryCatalogItemRecord> for MemoryCatalogItemDto {
             scope: r.scope,
             space_id: r.space_id,
             space_name: r.space_name,
+            folder_root: r.folder_root,
+            folder_name: r.folder_name,
+            program_id: r.program_id,
+            program_title: r.program_title,
             space_sensitivity: r.space_sensitivity,
             origin: r.origin.as_str().to_owned(),
             learned_at: r.learned_at,
@@ -136,10 +151,39 @@ impl From<MemoryRevisionRecord> for MemoryRevisionDto {
     }
 }
 
+/// The chat a memory was learned in, and what that chat is about.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemorySourceDto {
+    pub conversation_id: String,
+    pub title: String,
+    pub folder_root: Option<String>,
+    pub folder_name: Option<String>,
+    pub review_id: Option<String>,
+    pub program_id: Option<String>,
+    pub program_title: Option<String>,
+}
+
+impl From<MemorySourceRecord> for MemorySourceDto {
+    fn from(r: MemorySourceRecord) -> Self {
+        Self {
+            conversation_id: r.conversation_id,
+            title: r.title,
+            folder_root: r.folder_root,
+            folder_name: r.folder_name,
+            review_id: r.review_id,
+            program_id: r.program_id,
+            program_title: r.program_title,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryDetailDto {
     pub item: MemoryCatalogItemDto,
+    /// `None` when it was typed on the Memory page or came from a connected app.
+    pub source: Option<MemorySourceDto>,
     pub revisions: Vec<MemoryRevisionDto>,
 }
 
@@ -147,6 +191,7 @@ impl From<MemoryDetailRecord> for MemoryDetailDto {
     fn from(d: MemoryDetailRecord) -> Self {
         Self {
             item: d.item.into(),
+            source: d.source.map(Into::into),
             revisions: d.revisions.into_iter().map(Into::into).collect(),
         }
     }
@@ -174,6 +219,42 @@ impl From<MemorySpaceCountRecord> for MemorySpaceCountDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct MemoryFolderCountDto {
+    pub root: String,
+    pub name: String,
+    pub active_count: u32,
+}
+
+impl From<MemoryFolderCountRecord> for MemoryFolderCountDto {
+    fn from(r: MemoryFolderCountRecord) -> Self {
+        Self {
+            root: r.root,
+            name: r.name,
+            active_count: r.active_count,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCourseCountDto {
+    pub program_id: String,
+    pub title: String,
+    pub active_count: u32,
+}
+
+impl From<MemoryCourseCountRecord> for MemoryCourseCountDto {
+    fn from(r: MemoryCourseCountRecord) -> Self {
+        Self {
+            program_id: r.program_id,
+            title: r.title,
+            active_count: r.active_count,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct MemorySummaryCountsDto {
     pub active: u32,
     pub personal: u32,
@@ -181,6 +262,8 @@ pub struct MemorySummaryCountsDto {
     pub expiring_soon: u32,
     pub archived: u32,
     pub by_space: Vec<MemorySpaceCountDto>,
+    pub by_folder: Vec<MemoryFolderCountDto>,
+    pub by_course: Vec<MemoryCourseCountDto>,
 }
 
 impl From<MemorySummaryCountsRecord> for MemorySummaryCountsDto {
@@ -192,6 +275,73 @@ impl From<MemorySummaryCountsRecord> for MemorySummaryCountsDto {
             expiring_soon: r.expiring_soon,
             archived: r.archived,
             by_space: r.by_space.into_iter().map(Into::into).collect(),
+            by_folder: r.by_folder.into_iter().map(Into::into).collect(),
+            by_course: r.by_course.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemorySpaceTargetDto {
+    pub space_id: String,
+    pub space_name: String,
+    pub sensitivity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryFolderTargetDto {
+    pub root: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCourseTargetDto {
+    pub program_id: String,
+    pub title: String,
+}
+
+/// What a memory can be shared with besides Personal and its own chat. Read
+/// without counting memories, so it does not wait for the summary counts.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryTargetsDto {
+    pub spaces: Vec<MemorySpaceTargetDto>,
+    /// The projects in the Explorer.
+    pub folders: Vec<MemoryFolderTargetDto>,
+    pub courses: Vec<MemoryCourseTargetDto>,
+}
+
+impl From<MemoryTargetsRecord> for MemoryTargetsDto {
+    fn from(r: MemoryTargetsRecord) -> Self {
+        Self {
+            spaces: r
+                .spaces
+                .into_iter()
+                .map(|space| MemorySpaceTargetDto {
+                    space_id: space.space_id,
+                    space_name: space.space_name,
+                    sensitivity: space.sensitivity,
+                })
+                .collect(),
+            folders: r
+                .folders
+                .into_iter()
+                .map(|folder| MemoryFolderTargetDto {
+                    root: folder.root,
+                    name: folder.name,
+                })
+                .collect(),
+            courses: r
+                .courses
+                .into_iter()
+                .map(|course| MemoryCourseTargetDto {
+                    program_id: course.program_id,
+                    title: course.title,
+                })
+                .collect(),
         }
     }
 }
@@ -201,10 +351,14 @@ impl From<MemorySummaryCountsRecord> for MemorySummaryCountsDto {
 pub struct MemoryCreateRequestDto {
     pub text: String,
     pub kind: String,
-    /// `personal` or `space`
+    /// `personal`, `space`, `folder` or `course`
     pub scope: String,
     /// Required when `scope == "space"`.
     pub space_id: Option<String>,
+    /// Required when `scope == "folder"`.
+    pub folder_root: Option<String>,
+    /// Required when `scope == "course"`.
+    pub program_id: Option<String>,
     pub valid_from: Option<String>,
     pub valid_until: Option<String>,
 }
@@ -216,9 +370,11 @@ pub struct MemoryCommandRequestDto {
     pub action: String,
     pub memory_id: String,
     pub text: Option<String>,
-    /// `conversation` | `personal` | `space`
+    /// `conversation` | `personal` | `space` | `folder` | `course`
     pub scope: Option<String>,
     pub space_id: Option<String>,
+    pub folder_root: Option<String>,
+    pub program_id: Option<String>,
     pub valid_from: Option<String>,
     pub valid_until: Option<String>,
 }
@@ -241,6 +397,8 @@ pub struct MemoryBulkCommandRequestDto {
     pub memory_ids: Vec<String>,
     pub scope: Option<String>,
     pub space_id: Option<String>,
+    pub folder_root: Option<String>,
+    pub program_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

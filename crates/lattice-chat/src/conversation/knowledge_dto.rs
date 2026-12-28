@@ -128,6 +128,8 @@ pub struct KnowledgeResponseDto {
     pub has_more: bool,
     /// What this chat's pool is: `space`, `folder` or `course`.
     pub pool: String,
+    /// The folder's or course's name, when the pool is one.
+    pub pool_name: Option<String>,
     /// Items supplied in the initial context of the latest completed answer.
     pub last_answer_memory_ids: Vec<String>,
 }

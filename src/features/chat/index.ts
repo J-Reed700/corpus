@@ -45,6 +45,8 @@ export type { BoundChatColumnProps, BoundChatThreads } from '@/features/chat/com
 export { useBoundThread } from '@/features/chat/hooks/useBoundThread';
 export type { BoundThreads, UseBoundThreadOptions } from '@/features/chat/hooks/useBoundThread';
 export { useRenameConversation } from '@/features/chat/hooks/useRenameConversation';
+export { showConversation, useOpenConversation } from '@/features/chat/hooks/useOpenConversation';
+export { useRequestedThread } from '@/features/chat/hooks/useRequestedThread';
 export { useRequestedTangentHost } from '@/features/chat/hooks/useRequestedTangentHost';
 export {
   isReviewHostingRoot,

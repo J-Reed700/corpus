@@ -117,6 +117,7 @@ impl ConversationRepository {
             items,
             has_more,
             pool: chat_pool.kind.name().into(),
+            pool_name: chat_pool.name,
             last_answer_memory_ids,
         })
     }
@@ -140,6 +141,8 @@ impl ConversationRepository {
                 KnowledgeScope::Conversation => (Some("conversation"), None),
                 KnowledgeScope::Pool => (Some(chat_pool.kind.name()), Some(chat_pool.key.as_str())),
                 KnowledgeScope::Space(key) => (Some("space"), Some(key.as_str())),
+                KnowledgeScope::Folder(key) => (Some("folder"), Some(key.as_str())),
+                KnowledgeScope::Course(key) => (Some("course"), Some(key.as_str())),
                 KnowledgeScope::Personal => (Some("personal"), None),
             }
         }

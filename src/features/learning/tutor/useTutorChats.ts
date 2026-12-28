@@ -13,6 +13,10 @@ import type { Conversation } from '@/types/conversation';
 
 export interface TutorChats {
   chats: Conversation[];
+  /** The course's chats have arrived. */
+  loaded: boolean;
+  /** The course's chats are being fetched, the first time or again. */
+  refreshing: boolean;
   /** The chat the shared chat shows: the one picked, else the first listed. */
   active: Conversation | null;
   /** True while a new chat is being made. */
@@ -121,6 +125,8 @@ export function useTutorChats(programId: string, courseTitle: string): TutorChat
 
   return {
     chats,
+    loaded: chatsQuery.isSuccess,
+    refreshing: chatsQuery.isFetching,
     active,
     creating,
     error: error ?? (chatsQuery.isError ? chatsQuery.error.message : null),

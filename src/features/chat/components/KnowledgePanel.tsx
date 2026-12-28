@@ -14,6 +14,7 @@ import {
 import { DatePicker } from '@/components/ui/DatePicker';
 import { useConversationKnowledgeQuery, useManageKnowledgeMutation } from '@/features/chat/hooks/useConversationKnowledge';
 import type { KnowledgeItemDto, KnowledgeRequestDto } from '@/lib/bindings';
+import { isMemoryLedger } from '@/shared/memory/formatters';
 import {
   dateToDay,
   dayToDate,
@@ -37,11 +38,11 @@ const MEMORY_TYPES = [
   { value: 'open_question', label: 'Open question' },
 ] as const;
 
-function ScopeSelectItems({ pool, onChoose }: { pool: string; onChoose?: (value: string) => void }) {
+function ScopeSelectItems({ pool, poolName, onChoose }: { pool: string; poolName: string | null; onChoose?: (value: string) => void }) {
   return (
     <>
       <SelectItem value="conversation" onPointerUp={() => onChoose?.('conversation')}>This conversation</SelectItem>
-      <SelectItem value="pool" onPointerUp={() => onChoose?.('pool')}>This {pool}</SelectItem>
+      <SelectItem value="pool" onPointerUp={() => onChoose?.('pool')}>{poolName ? `This ${pool}: ${poolName}` : `This ${pool}`}</SelectItem>
       <SelectItem value="personal" onPointerUp={() => onChoose?.('personal')}>All conversations</SelectItem>
     </>
   );
@@ -59,6 +60,7 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
   const [until, setUntil] = useState('');
   const query = useConversationKnowledgeQuery(conversationId, offset);
   const pool = query.data?.pool ?? 'space';
+  const poolName = query.data?.poolName ?? null;
   const sharing = (item: KnowledgeItemDto) => item.scope === pool ? 'pool' : item.scope;
   const mutation = useManageKnowledgeMutation((request) => {
     if (request.action === 'remember' || request.action === 'correct') {
@@ -79,7 +81,7 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
       <div>
         <h3 className="text-sm font-medium text-text-primary">Saved knowledge</h3>
         <p className="mt-1 text-xs leading-relaxed text-text-muted">
-          Facts, preferences, and decisions reused in this conversation or {pool}.
+          Facts, preferences, and decisions reused in this conversation or {poolName ? `${pool} ${poolName}` : pool}.
         </p>
       </div>
 
@@ -143,7 +145,7 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <ScopeSelectItems pool={pool} onChoose={setScope} />
+                <ScopeSelectItems pool={pool} poolName={poolName} onChoose={setScope} />
               </SelectContent>
             </Select>
           </div>
@@ -282,7 +284,7 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <ScopeSelectItems pool={pool} />
+                          <ScopeSelectItems pool={pool} poolName={poolName} />
                         </SelectContent>
                       </Select>
                     </div>
@@ -302,8 +304,10 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
 
               {!owned && (
                 <p className="mt-2.5 text-text-muted">
-                  Shared across chats. Open its source conversation to change sharing or dates.
-                  {onOpenConversation && (
+                  {isMemoryLedger(item.conversationId)
+                    ? 'Shared across chats. Change its sharing or dates on the Memory page.'
+                    : 'Shared across chats. Open its source conversation to change sharing or dates.'}
+                  {onOpenConversation && !isMemoryLedger(item.conversationId) && (
                     <Button
                       type="button"
                       variant="outline"

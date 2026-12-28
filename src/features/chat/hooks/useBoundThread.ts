@@ -17,6 +17,8 @@ export interface BoundThreads {
   activeId: string | null;
   /** True while threads are being fetched or the initial thread is being created. */
   preparing: boolean;
+  /** True while the list is being fetched, the first time or again. */
+  refreshing: boolean;
   error: string | null;
   select: (id: string) => void;
   /** Creates and binds a new thread, resolving its id or `null` on failure (with `error` set). */
@@ -238,6 +240,7 @@ export function useBoundThread({
     preparing:
       Boolean(scopeKey) &&
       (threadsQuery.isPending || creating || (autoCreate && !activeId && !error && !threadsQuery.isError)),
+    refreshing: threadsQuery.isFetching,
     error: error ?? (threadsQuery.isError ? threadsQuery.error.message : null),
     select,
     create,

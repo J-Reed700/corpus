@@ -60,6 +60,8 @@ async fn a_memory_saved_on_the_memory_page_is_found_by_meaning() -> anyhow::Resu
             kind: "user_fact".into(),
             scope: "personal".into(),
             space_id: None,
+            folder_root: None,
+            program_id: None,
             valid_from: None,
             valid_until: None,
         },

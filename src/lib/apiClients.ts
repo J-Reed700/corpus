@@ -246,8 +246,8 @@ export const DOMAIN_METHODS = {
     'listLearningTangents', 'createTutorChat', 'deepenLearningSection', 'critiqueLessonResponse',
   ],
   memory: [
-    'memoryListCatalog', 'memoryGetSummaryCounts', 'memoryGetDetail', 'memoryCreate', 'memoryApplyCommand',
-    'memoryBulkCommand',
+    'memoryListCatalog', 'memoryGetSummaryCounts', 'memoryListTargets', 'memoryGetDetail', 'memoryCreate',
+    'memoryApplyCommand', 'memoryBulkCommand',
   ],
   mention: [
     'getMentionsForDocument', 'getBacklinksForMention',

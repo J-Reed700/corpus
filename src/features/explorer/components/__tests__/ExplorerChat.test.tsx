@@ -37,6 +37,7 @@ function threads(
     threads: [{ id: 'thread-1', title: 'Project questions', updatedAt: '2026-10-08T12:00:00Z' }],
     activeId: 'thread-1',
     preparing: false,
+    refreshing: false,
     error: null,
     select: vi.fn(),
     create: vi.fn(),

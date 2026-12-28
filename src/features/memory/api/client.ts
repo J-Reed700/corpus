@@ -17,6 +17,8 @@ export const memoryApi = {
   getSummaryCounts: (): Promise<ApiResult<Wire.MemorySummaryCountsDto>> =>
     apiCall('memory_get_summary_counts'),
 
+  listTargets: (): Promise<ApiResult<Wire.MemoryTargetsDto>> => apiCall('memory_list_targets'),
+
   getDetail: (memoryId: string): Promise<ApiResult<Wire.MemoryDetailDto>> =>
     apiCall('memory_get_detail', { memoryId }),
 
@@ -42,6 +44,7 @@ export const memoryApi = {
 export const memoryVaultClient = {
   memoryListCatalog: memoryApi.listCatalog,
   memoryGetSummaryCounts: memoryApi.getSummaryCounts,
+  memoryListTargets: memoryApi.listTargets,
   memoryGetDetail: memoryApi.getDetail,
   memoryCreate: memoryApi.create,
   memoryApplyCommand: memoryApi.applyCommand,
