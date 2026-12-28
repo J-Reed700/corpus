@@ -24,8 +24,7 @@ Plan 2 to 4 distinct public web searches for company and role interview preparat
         ],
         "properties": {
           "query": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -66,8 +65,7 @@ Plan 2 to 4 distinct public web searches for company and role interview preparat
             "type": "array",
             "description": "A few distinct rewordings of the query, searched when the first searches find little.",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "type": "string"
             }
           },
           "after": {

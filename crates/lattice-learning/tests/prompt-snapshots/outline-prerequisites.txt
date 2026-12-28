@@ -47,7 +47,7 @@ You decide which earlier modules each module of a course outline builds on. A mo
   "include_reasoning": false,
   "sampling": null,
   "thinking": "off",
-  "max_output_tokens": 121346,
+  "max_output_tokens": 121338,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",

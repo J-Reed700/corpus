@@ -2273,7 +2273,7 @@ async fn a_repair_of_a_lesson_the_cuts_left_five_questions_is_not_asked_for_six(
     let recorder = RecordsSchemas {
         inner: &scripted,
         schemas: Mutex::new(Vec::new()),
-        enforcing: false,
+        enforcing: true,
     };
     let sources = references();
     let references = ReferenceCollection::lexical(&sources).unwrap();

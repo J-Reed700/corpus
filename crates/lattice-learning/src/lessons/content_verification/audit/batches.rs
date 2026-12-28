@@ -95,11 +95,16 @@ pub(crate) fn plan(claims: &[AuditClaim], sizer: &dyn Sizer) -> Planned {
 
 /// The parts of a claim too large for one request, or why it has none.
 fn split(index: usize, claim: &AuditClaim, sizer: &dyn Sizer) -> Result<Vec<Item>, Oversize> {
+    // A multi-passage split stamps `Part X of Y` onto every part at the end;
+    // size against the widest possible tag `(n, n)` so stamping never pushes a
+    // part past the model's window.
+    let part_tag =
+        (claim.passages.len() > 1).then_some((claim.passages.len(), claim.passages.len()));
     let item = |passages: Vec<usize>, context| Item {
         claim: index,
         passages,
         context,
-        part: None,
+        part: part_tag,
     };
     if claim.passages.is_empty() {
         let reduced = item(Vec::new(), Context::Paragraph);
@@ -144,6 +149,10 @@ fn split(index: usize, claim: &AuditClaim, sizer: &dyn Sizer) -> Result<Vec<Item
     if of > 1 {
         for (position, part) in parts.iter_mut().enumerate() {
             part.part = Some((position + 1, of));
+        }
+    } else {
+        for part in &mut parts {
+            part.part = None;
         }
     }
     Ok(parts)
