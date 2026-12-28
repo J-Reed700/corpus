@@ -131,7 +131,9 @@ struct LabelMass {
 /// Label probability mass computed using the shipped verifier's own prefix
 /// disambiguation and minimum probability mass threshold.
 fn label_mass(alternatives: &[(String, f32)]) -> Option<LabelMass> {
-    let mut mass = [0.0f32; 3];
+    let mut supported_mass = 0.0f32;
+    let mut unsupported_mass = 0.0f32;
+    let mut contradicted_mass = 0.0f32;
     for (token, logprob) in alternatives {
         if !logprob.is_finite() {
             continue;
@@ -143,15 +145,14 @@ fn label_mass(alternatives: &[(String, f32)]) -> Option<LabelMass> {
         if !p.is_finite() {
             continue;
         }
-        let slot = match verdict {
-            ClaimVerdict::Supported => 0,
-            ClaimVerdict::Unsupported => 1,
-            ClaimVerdict::Contradicted => 2,
+        match verdict {
+            ClaimVerdict::Supported => supported_mass += p,
+            ClaimVerdict::Unsupported => unsupported_mass += p,
+            ClaimVerdict::Contradicted => contradicted_mass += p,
             ClaimVerdict::Unverified => continue,
-        };
-        mass[slot] += p;
+        }
     }
-    let total: f32 = mass.iter().sum();
+    let total = supported_mass + unsupported_mass + contradicted_mass;
     if !(total.is_finite() && total >= MIN_LABEL_PROBABILITY_MASS) {
         return None;
     }
@@ -160,7 +161,9 @@ fn label_mass(alternatives: &[(String, f32)]) -> Option<LabelMass> {
         .filter(|(_, lp)| lp.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .is_some_and(|(token, _)| label_of_token(token).is_some());
-    let [supported, unsupported, contradicted] = mass.map(|p| (p / total).clamp(0.0, 1.0));
+    let supported = (supported_mass / total).clamp(0.0, 1.0);
+    let unsupported = (unsupported_mass / total).clamp(0.0, 1.0);
+    let contradicted = (contradicted_mass / total).clamp(0.0, 1.0);
     Some(LabelMass {
         supported,
         unsupported,
