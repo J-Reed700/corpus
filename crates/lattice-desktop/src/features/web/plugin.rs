@@ -188,7 +188,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // each KeyService) asynchronously post-boot so startup never blocks
             // window display on sequential keychain IPCs.
             let bg_container = container.clone();
-            let _ = container.core.background().spawn(async move {
+            let runtime = tauri::async_runtime::handle();
+            let _ = container.core.background().spawn_on(runtime.inner(), async move {
                 bg_container.reload_source_finders().await;
             });
             // The scheme handler resolves the service from managed state (not the container).

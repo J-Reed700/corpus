@@ -191,7 +191,7 @@ fn row_to_manifest_entry(
     let created_raw: String = row.get("created_at");
     let updated_raw: String = row.get("updated_at");
     Ok(ManifestEntry {
-        filename: sanitize_import_filename(&file_name, &sha256)?,
+        filename: ImportFilename::cleaned(&file_name, &format!("{}.bin", sha256.to_hex())),
         sha256,
         title: file_name,
         mime_type: row.get("mime_type"),
@@ -290,27 +290,4 @@ async fn load_vault_summaries_on(
         });
     }
     Ok(map)
-}
-
-fn sanitize_import_filename(raw: &str, sha256: &ContentDigest) -> HubResult<ImportFilename> {
-    let trimmed = raw.trim();
-    if let Ok(valid) = ImportFilename::new(trimmed.to_owned()) {
-        return Ok(valid);
-    }
-    let cleaned: String = trimmed
-        .chars()
-        .map(|ch| {
-            if matches!(ch, '/' | '\\') || ch.is_control() {
-                '_'
-            } else {
-                ch
-            }
-        })
-        .collect();
-    let cleaned = cleaned.trim();
-    if let Ok(valid) = ImportFilename::new(cleaned.to_owned()) {
-        return Ok(valid);
-    }
-    ImportFilename::new(format!("{}.bin", sha256.to_hex()))
-        .map_err(|err| HubError::Internal(format!("failed to build fallback filename: {err}")))
 }

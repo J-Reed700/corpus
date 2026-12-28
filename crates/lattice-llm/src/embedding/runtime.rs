@@ -18,6 +18,20 @@ const RELOAD_AFTER_FAILURE: Duration = Duration::from_secs(60);
 /// transparently on the next search, chat, or indexing call.
 pub const DEFAULT_EMBEDDING_IDLE_TTL: Duration = Duration::from_secs(5 * 60);
 
+/// Maximum sleep backoff when the embedding port is past `idle_ttl` but cannot
+/// yet be evicted because an external caller still holds a cloned `Arc`.
+const REAPER_BUSY_BACKOFF_CAP: Duration = Duration::from_secs(30);
+
+fn reaper_wait_duration(idle_ttl: Duration, elapsed: Duration, busy_backoff: bool) -> Duration {
+    if busy_backoff && elapsed >= idle_ttl {
+        idle_ttl
+            .min(REAPER_BUSY_BACKOFF_CAP)
+            .max(Duration::from_secs(1))
+    } else {
+        idle_ttl.saturating_sub(elapsed).max(Duration::from_secs(1))
+    }
+}
+
 /// A port that failed to load, with the generation and time it failed at.
 struct FailedLoad {
     generation: u64,
@@ -86,11 +100,13 @@ impl EmbeddingRuntime {
         let mut changes = self.changes();
         let cancel = background.token();
         let _ = background.spawn(async move {
+            let mut busy_backoff = false;
             loop {
                 let Some(runtime) = weak.upgrade() else {
                     break;
                 };
                 if !runtime.cache.is_populated() {
+                    busy_backoff = false;
                     drop(runtime);
                     tokio::select! {
                         biased;
@@ -104,13 +120,17 @@ impl EmbeddingRuntime {
                     continue;
                 }
                 let elapsed = runtime.last_used.lock().elapsed();
-                let wait = idle_ttl.saturating_sub(elapsed).max(Duration::from_secs(1));
+                if elapsed < idle_ttl {
+                    busy_backoff = false;
+                }
+                let wait = reaper_wait_duration(idle_ttl, elapsed, busy_backoff);
                 drop(runtime);
 
                 tokio::select! {
                     biased;
                     _ = cancel.cancelled() => break,
                     changed = changes.changed() => {
+                        busy_backoff = false;
                         if changed.is_err() {
                             break;
                         }
@@ -119,7 +139,8 @@ impl EmbeddingRuntime {
                         let Some(runtime) = weak.upgrade() else {
                             break;
                         };
-                        let _ = runtime.reap_if_idle(idle_ttl);
+                        let reaped = runtime.reap_if_idle(idle_ttl);
+                        busy_backoff = !reaped && runtime.last_used.lock().elapsed() >= idle_ttl;
                     }
                 }
             }
@@ -533,5 +554,24 @@ mod tests {
         assert!(runtime.reap_if_idle(Duration::from_secs(60)));
         assert_eq!(weak.strong_count(), 0);
         assert!(runtime.current_model().is_none());
+    }
+
+    #[test]
+    fn reaper_backs_off_when_past_ttl_but_external_caller_holds_port() {
+        let ttl = Duration::from_secs(5 * 60);
+        assert_eq!(
+            reaper_wait_duration(ttl, Duration::from_secs(60), false),
+            Duration::from_secs(4 * 60)
+        );
+        // Past TTL with active external caller -> backs off to 30s instead of spinning every 1s.
+        assert_eq!(
+            reaper_wait_duration(ttl, Duration::from_secs(6 * 60), true),
+            Duration::from_secs(30)
+        );
+        // Shorter TTL caps backoff at idle_ttl itself.
+        assert_eq!(
+            reaper_wait_duration(Duration::from_secs(10), Duration::from_secs(20), true),
+            Duration::from_secs(10)
+        );
     }
 }

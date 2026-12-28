@@ -1253,6 +1253,27 @@ async fn repeating_a_module_request_returns_the_same_jobs() -> Result<()> {
 }
 
 #[tokio::test]
+async fn repeating_a_module_request_after_the_course_changed_returns_the_same_jobs() -> Result<()> {
+    let pool = pool().await?;
+    let database = Database::new(pool.clone());
+    let program = active_program(&database).await?;
+    let repo = LearningCurriculumRepository::new(database.clone());
+    let request = module_request(&program, 0);
+    let first = repo.start_module_jobs(&request).await?;
+    sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
+        .bind(&program.summary.id)
+        .execute(&pool)
+        .await?;
+    let again = repo.start_module_jobs(&request).await?;
+    assert_eq!(first.len(), 2);
+    assert_eq!(
+        first.iter().map(|j| j.id.clone()).collect::<Vec<_>>(),
+        again.iter().map(|j| j.id.clone()).collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_module_with_nothing_to_prepare_queues_nothing() -> Result<()> {
     let pool = pool().await?;
     let database = Database::new(pool.clone());

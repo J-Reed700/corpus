@@ -337,20 +337,29 @@ pub(crate) async fn prune_settled_batch(
     if batch_size <= 0 {
         return Ok(0);
     }
-    let entity_limit = batch_size.clamp(1, 64);
+    // Streaming page size per read transaction so large histories are scanned
+    // incrementally in bounded memory without capping total entities visited.
+    let page_entity_limit = batch_size.clamp(1, 64);
+    let page_entity_limit_usize = usize::try_from(page_entity_limit).unwrap_or(64);
+    let max_rows = usize::try_from(batch_size).unwrap_or(usize::MAX);
+    let mut to_delete: Vec<String> = Vec::new();
+    let mut cursor: Option<(String, String)> = None;
 
-    let mut read = db.begin_read().await?;
-    let rows = sqlx::query(
-        "SELECT id, kind, content_key, reverts_edit_id, \
-                CASE WHEN outcome_json IS NOT NULL THEN 1 ELSE 0 END AS settled, \
-                created_at \
-         FROM content_edits \
-         WHERE (kind, content_key) IN (\
-             SELECT DISTINCT e.kind, e.content_key \
-             FROM content_edits e \
-             WHERE e.outcome_json IS NOT NULL \
-               AND e.created_at < ? \
-               AND EXISTS (\
+    loop {
+        let mut builder = QueryBuilder::<Sqlite>::new(
+            "SELECT id, kind, content_key, reverts_edit_id, \
+                    CASE WHEN outcome_json IS NOT NULL THEN 1 ELSE 0 END AS settled, \
+                    created_at \
+             FROM content_edits \
+             WHERE (kind, content_key) IN (\
+                 SELECT DISTINCT e.kind, e.content_key \
+                 FROM content_edits e \
+                 WHERE e.outcome_json IS NOT NULL \
+                   AND e.created_at < ",
+        );
+        builder.push_bind(cutoff_ms);
+        builder.push(
+            " AND EXISTS (\
                    SELECT 1 FROM content_edits newer \
                    WHERE newer.kind = e.kind \
                      AND newer.content_key = e.content_key \
@@ -361,69 +370,98 @@ pub(crate) async fn prune_settled_batch(
                    WHERE rev.reverts_edit_id = e.id \
                      AND (\
                          rev.outcome_json IS NULL \
-                         OR rev.created_at >= ? \
-                         OR NOT EXISTS (\
+                         OR rev.created_at >= ",
+        );
+        builder.push_bind(cutoff_ms);
+        builder.push(
+            " OR NOT EXISTS (\
                              SELECT 1 FROM content_edits n2 \
                              WHERE n2.kind = rev.kind \
                                AND n2.content_key = rev.content_key \
                                AND n2.seq > rev.seq\
                          )\
                      )\
-               ) \
-             LIMIT ?\
-         ) \
-         ORDER BY kind ASC, content_key ASC, seq ASC",
-    )
-    .bind(cutoff_ms)
-    .bind(cutoff_ms)
-    .bind(entity_limit)
-    .fetch_all(&mut *read)
-    .await?;
-    read.commit().await?;
-
-    if rows.is_empty() {
-        return Ok(0);
-    }
-
-    let candidates: Vec<PruneCandidate> = rows
-        .into_iter()
-        .map(|row| PruneCandidate {
-            id: row.get("id"),
-            kind: row.get("kind"),
-            content_key: row.get("content_key"),
-            reverts_edit_id: row.get("reverts_edit_id"),
-            settled: row.get::<i64, _>("settled") != 0,
-            created_at: row.get("created_at"),
-        })
-        .collect();
-
-    let max_rows = usize::try_from(batch_size).unwrap_or(usize::MAX);
-    let mut to_delete: Vec<String> = Vec::new();
-    let mut start = 0usize;
-    while start < candidates.len() {
-        let Some(first) = candidates.get(start) else {
-            break;
-        };
-        let mut end = start + 1;
-        while let Some(next) = candidates.get(end) {
-            if next.kind == first.kind && next.content_key == first.content_key {
-                end += 1;
-            } else {
-                break;
-            }
+               )",
+        );
+        if let Some((cursor_kind, cursor_key)) = &cursor {
+            builder.push(" AND (e.kind > ");
+            builder.push_bind(cursor_kind.as_str());
+            builder.push(" OR (e.kind = ");
+            builder.push_bind(cursor_kind.as_str());
+            builder.push(" AND e.content_key > ");
+            builder.push_bind(cursor_key.as_str());
+            builder.push("))");
         }
-        if let Some(group) = candidates.get(start..end) {
-            let entity_ids = select_entity_prunable_ids(group, cutoff_ms);
-            if !entity_ids.is_empty() {
-                if !to_delete.is_empty()
-                    && to_delete.len().saturating_add(entity_ids.len()) > max_rows
-                {
+        builder.push(" ORDER BY e.kind ASC, e.content_key ASC LIMIT ");
+        builder.push_bind(page_entity_limit);
+        builder.push(") ORDER BY kind ASC, content_key ASC, seq ASC");
+
+        let mut read = db.begin_read().await?;
+        let rows = builder.build().fetch_all(&mut *read).await?;
+        read.commit().await?;
+
+        if rows.is_empty() {
+            break;
+        }
+
+        let candidates: Vec<PruneCandidate> = rows
+            .into_iter()
+            .map(|row| PruneCandidate {
+                id: row.get("id"),
+                kind: row.get("kind"),
+                content_key: row.get("content_key"),
+                reverts_edit_id: row.get("reverts_edit_id"),
+                settled: row.get::<i64, _>("settled") != 0,
+                created_at: row.get("created_at"),
+            })
+            .collect();
+
+        let last_entity = candidates
+            .last()
+            .map(|row| (row.kind.clone(), row.content_key.clone()));
+
+        let mut entities_in_page = 0usize;
+        let mut batch_full = false;
+        let mut start = 0usize;
+        while start < candidates.len() {
+            let Some(first) = candidates.get(start) else {
+                break;
+            };
+            let mut end = start + 1;
+            while let Some(next) = candidates.get(end) {
+                if next.kind == first.kind && next.content_key == first.content_key {
+                    end += 1;
+                } else {
                     break;
                 }
-                to_delete.extend(entity_ids);
             }
+            entities_in_page += 1;
+            if let Some(group) = candidates.get(start..end) {
+                let entity_ids = select_entity_prunable_ids(group, cutoff_ms);
+                if !entity_ids.is_empty() {
+                    if !to_delete.is_empty()
+                        && to_delete.len().saturating_add(entity_ids.len()) > max_rows
+                    {
+                        batch_full = true;
+                        break;
+                    }
+                    to_delete.extend(entity_ids);
+                    if to_delete.len() >= max_rows {
+                        batch_full = true;
+                        break;
+                    }
+                }
+            }
+            start = end;
         }
-        start = end;
+
+        if batch_full || entities_in_page < page_entity_limit_usize {
+            break;
+        }
+        let Some(next_cursor) = last_entity else {
+            break;
+        };
+        cursor = Some(next_cursor);
     }
 
     if to_delete.is_empty() {
@@ -529,6 +567,63 @@ mod prune_tests {
         assert_eq!(receipts, 6);
 
         // Second pass finds nothing else to prune.
+        assert_eq!(prune_settled_batch(&db, cutoff, 100).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn prune_settled_batch_advances_cursor_past_more_than_64_two_hop_preserved_revert_chains()
+    {
+        let pool = crate::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let db = Database::new(pool.clone());
+
+        let cutoff = 1_000_000;
+        // 70 entities (>64 SQL page size) each with a 2-hop revert chain anchored
+        // by a recent/latest edit: e1 <- e2 (old, settled) <- e3 (recent, latest).
+        // All 3 edits per entity must be preserved, so none produce prunable IDs.
+        for i in 0..70u32 {
+            let key = format!("chain-{i:03}");
+            let e1 = format!("c-{i:03}-1");
+            let e2 = format!("c-{i:03}-2");
+            let e3 = format!("c-{i:03}-3");
+            insert_raw_edit(&db, &e1, &key, 1, None, true, 100).await;
+            insert_raw_edit(&db, &e2, &key, 2, Some(&e1), true, 200).await;
+            insert_raw_edit(&db, &e3, &key, 3, Some(&e2), true, cutoff + 50).await;
+        }
+
+        // One prunable entity sorting after all 70 chain entities.
+        insert_raw_edit(&db, "zz-1", "zz-prunable", 1, None, true, 100).await;
+        insert_raw_edit(&db, "zz-2", "zz-prunable", 2, None, true, cutoff + 50).await;
+
+        let deleted = prune_settled_batch(&db, cutoff, 100).await.unwrap();
+        assert_eq!(
+            deleted, 1,
+            "cursor must advance past >=64 non-prunable 2-hop chains to prune zz-1"
+        );
+
+        let zz_remaining: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM content_edits WHERE content_key = 'zz-prunable' ORDER BY seq ASC",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(zz_remaining, vec!["zz-2"]);
+
+        // All 70 * 3 = 210 chain edits stay intact.
+        let chain_remaining: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM content_edits WHERE content_key LIKE 'chain-%'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(chain_remaining, 210);
+
+        // Next batch reaches the end cleanly without livelocking.
         assert_eq!(prune_settled_batch(&db, cutoff, 100).await.unwrap(), 0);
     }
 }
