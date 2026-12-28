@@ -5,8 +5,7 @@ import { Check, ChevronDown, CircleDot, CircleHelp, X } from 'lucide-react';
 import { points, shortDate } from '@/features/learning/quizzes/quizCopy';
 import { listNumbers, numberQuotes } from '@/features/learning/quizzes/rationaleHighlights';
 import { SavedSourceCitations } from '@/features/learning/sources/SavedSourceCitations';
-import { CitationCard } from '@/features/reading/citations';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { CitationCard, useCitationDisplayStore } from '@/features/reading';
 import type { LearningCriterionRationaleDto, LearningCriterionVerdict, LearningGradeRationaleDto, LearningSourceDto } from '@/lib/bindings';
 
 const verdictWords: Record<LearningCriterionVerdict, { label: string; icon: ReactNode; className: string }> = {

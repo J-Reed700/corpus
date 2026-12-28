@@ -1,4 +1,4 @@
-import { newId } from '@/lib/api';
+import { newId } from '@/lib/apiResult';
 import type * as Wire from '@/lib/bindings';
 import { studyActivityCall } from '@/lib/studyActivity';
 import type { CommandArgList, CommandName } from '@/shared/ipc/transport';

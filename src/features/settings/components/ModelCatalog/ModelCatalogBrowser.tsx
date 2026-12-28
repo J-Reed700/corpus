@@ -11,9 +11,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ChevronDown, Monitor } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { useModelCatalog } from '@/features/model/hooks/useModelCatalog';
-import { useRecommendedChatModels } from '@/features/model/hooks/useRecommendedChatModels';
-import { useModelCatalogStore } from '@/features/model/stores/modelCatalogStore';
+import { useModelCatalog, useModelCatalogStore, useRecommendedChatModels } from '@/features/model';
 
 import { CatalogManagementSection } from './CatalogManagementSection';
 import { CATALOG_TEXT_BUTTON_CLASS, hasActiveFilters } from './catalogUtils';

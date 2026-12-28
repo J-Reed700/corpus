@@ -3,12 +3,14 @@ import { useMemo, type ReactNode } from 'react';
 import { TiptapViewer } from '@/components/TiptapEditor';
 import { LessonClaimHoverCard } from '@/features/learning/lessons/LessonClaimHoverCard';
 import { citationsByNumber, claimMarkVerdict } from '@/features/learning/model/evidencePresentation';
-import { anchoredOccurrences } from '@/features/reading/citations';
-import { CitationHoverCard } from '@/features/reading/components/CitationHoverCard';
-import { CitationSourcesRow } from '@/features/reading/components/CitationSourcesRow';
-import { useCitationInteractions } from '@/features/reading/hooks/useCitationInteractions';
-import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import {
+  anchoredOccurrences,
+  CitationHoverCard,
+  CitationSourcesRow,
+  useCitationInteractions,
+  useReaderClosesWithOwner,
+  useReaderStore,
+} from '@/features/reading';
 import type { LearningLessonEvidenceDto } from '@/lib/bindings';
 import type { SourceWithMetadata } from '@/types/conversation';
 import { markReply, withoutMarks } from '@/utils/replyPieces';

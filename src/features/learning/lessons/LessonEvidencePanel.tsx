@@ -7,9 +7,7 @@ import { useLessonCitationSources } from '@/features/learning/lessons/useLessonC
 import { checkWords, citationNumbers, citationsByNumber, partOpening, partsOfKind, passageKey, resolutionText, UNSTATED_PARTS, type PartOpening } from '@/features/learning/model/evidencePresentation';
 import { TrustLevelChip } from '@/features/learning/sources/trust/TrustBadge';
 import { sufficiencyNote, verifiedByLevel } from '@/features/learning/sources/trust/trustPresentation';
-import { relationLabel } from '@/features/reading/citations';
-import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
-import { useReaderStore } from '@/features/reading/stores/readerStore';
+import { relationLabel, useReaderClosesWithOwner, useReaderStore } from '@/features/reading';
 import type {
   LearningCitationDto,
   LearningClaimEvidenceDto,

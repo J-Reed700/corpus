@@ -5,7 +5,7 @@ import { Brain, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLearningRecallV2, useReviewLearningRecallCard } from '@/features/learning/portability/useLearningPortability';
 import { isMiss, MAX_ATTEMPTS, RELEARN_GAP } from '@/features/learning/recall/flashcards/retrieval';
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
+import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LearningRecallCardDto, StudyRating } from '@/lib/bindings';
 
 /** A warm-up is short: a few ideas, not a review session. */

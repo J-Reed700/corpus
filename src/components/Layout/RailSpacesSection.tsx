@@ -14,11 +14,8 @@ import {
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
-import { SpaceGlyph } from '@/features/spaces/components/SpaceGlyph';
-import { useCreateSpace } from '@/features/spaces/hooks/useCreateSpace';
-import { openSpacesInOrder } from '@/features/spaces/model/spaces';
+import { useConversationUiStore } from '@/features/chat/shell';
+import { openSpacesInOrder, SpaceGlyph, useCreateSpace, useSpacesQuery } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

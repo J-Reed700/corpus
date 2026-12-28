@@ -1,8 +1,7 @@
 import { CircleCheck, CircleDashed, CircleHelp, CircleX } from 'lucide-react';
 
 import { checkWords, claimMarkVerdict, partsOfKind, resolutionText, UNSTATED_PARTS } from '@/features/learning/model/evidencePresentation';
-import { relationLabel } from '@/features/reading/citations';
-import { SentenceHoverCard, type ClaimHover } from '@/features/reading/components/SentenceHoverCard';
+import { type ClaimHover, relationLabel, SentenceHoverCard } from '@/features/reading';
 import type { LearningCitationDto, LearningClaimEvidenceDto } from '@/lib/bindings';
 import { sanitizeFileName } from '@/utils/sanitize';
 

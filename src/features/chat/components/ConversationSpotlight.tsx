@@ -5,7 +5,7 @@ import { Bookmark, Loader2, MessageSquare, Search } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SPOTLIGHT_PAGE_SIZE, useSpotlightSearch } from '@/features/chat/hooks/useSpotlightSearch';
-import { normalizeHexColor } from '@/features/spaces/model/spaces';
+import { normalizeHexColor } from '@/features/spaces';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationDto, ConversationMessageBookmarkDto } from '@/types';

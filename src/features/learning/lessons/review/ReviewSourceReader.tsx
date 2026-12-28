@@ -1,6 +1,6 @@
 import { useLearningSourceVersion } from '@/features/learning/sources/useLearningSources';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import { fromLearningEvidencePassage } from '@/features/reading/model/sourceAdapter';
+import { fromLearningEvidencePassage } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import type { LearningEvidencePassageDto, SourceRefDto } from '@/lib/bindings';
 
 /** What the reader opens: a source, and the sentence to scroll to and mark. */

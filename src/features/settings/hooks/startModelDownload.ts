@@ -8,7 +8,7 @@
 
 import { type QueryClient } from '@tanstack/react-query';
 
-import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
+import { DOWNLOADS_QUERY_KEY } from '@/features/model';
 import { embeddingBlockReason } from '@/features/settings/components/ModelCatalog/catalogUtils';
 import { VaultAPI, type ApiClient } from '@/lib/api';
 import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';

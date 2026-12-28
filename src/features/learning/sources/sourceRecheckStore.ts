@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 import { invalidateLearningSourceDependents, invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
 import { failureLine } from '@/features/learning/lessons/review/claimReviewCopy';
-import { type ApiClient, isConflict } from '@/lib/api';
+import type { ApiClient } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 import type {
   AddLearningDocumentSourceRequestDto,
   AddLearningTextSourceRequestDto,

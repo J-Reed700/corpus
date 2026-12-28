@@ -9,7 +9,7 @@ import { OutlineCitation } from '@/features/learning/curriculum/OutlineEvidence'
 import type { WorkspaceTab } from '@/features/learning/curriculum/workspaceTabModel';
 import { paceLine } from '@/features/learning/lessons/preparationQueue';
 import { findOutlineCitation } from '@/features/learning/model/evidencePresentation';
-import { CitationVisibilityToggle } from '@/features/reading/components/CitationVisibilityToggle';
+import { CitationVisibilityToggle } from '@/features/reading';
 import type { LearningModuleDto, LearningOutlineCitationDto, LearningOutlineEvidenceDto } from '@/lib/bindings';
 import { EditModeToggle } from '@/shared/edits/EditModeToggle';
 

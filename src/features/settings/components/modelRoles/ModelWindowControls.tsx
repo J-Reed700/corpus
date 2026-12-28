@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { useModelLimits } from '@/features/model/hooks/useModelLimits';
+import { useModelLimits } from '@/features/model';
 import type { ModelRef, ModelWindowDto } from '@/lib/bindings';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';

@@ -9,8 +9,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { Boxes, FolderPlus, X } from 'lucide-react';
 
 import { Button, PageHeader, SettingsRow, SettingsSection } from '@/components/ui';
-import { useModelDownloadPath } from '@/features/model/hooks/useModelDownloadPath';
-import { useModelCatalogStore } from '@/features/model/stores/modelCatalogStore';
+import { useModelCatalogStore, useModelDownloadPath } from '@/features/model';
 import { usePickDirectoryDialog } from '@/features/settings/hooks/usePickDirectoryDialog';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';

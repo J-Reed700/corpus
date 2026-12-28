@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { CalendarClock, Pencil, TriangleAlert } from 'lucide-react';
 
 import { StatusLine, type StatusState } from '@/features/learning/practice/shared/StatusLine';
-import { isConflict } from '@/lib/api';
+import { isConflict } from '@/lib/apiResult';
 import type * as Wire from '@/lib/bindings';
 import { getErrorMessage } from '@/lib/errorUtils';
 

@@ -17,7 +17,7 @@ import { JournalCalendarPopover } from '@/features/journal/components/JournalCal
 import { JournalPickerMenu } from '@/features/journal/components/JournalPickerMenu';
 import { PageList } from '@/features/journal/components/PageList';
 import type { EntryFilter, JournalEntrySummary, UseJournalEntriesResult } from '@/features/journal/hooks/useJournalEntries';
-import { SpacePickerPopover, useOpenSpaces } from '@/features/spaces/components/SpacePickerPopover';
+import { SpacePickerPopover, useOpenSpaces } from '@/features/spaces';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 

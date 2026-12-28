@@ -1,6 +1,6 @@
 import { CircleCheck, CircleDashed, CircleHelp, CircleX } from 'lucide-react';
 
-import { SentenceHoverCard, type ClaimHover } from '@/features/reading/components/SentenceHoverCard';
+import { type ClaimHover, SentenceHoverCard } from '@/features/reading';
 import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
 import { sanitizeFileName } from '@/utils/sanitize';
 

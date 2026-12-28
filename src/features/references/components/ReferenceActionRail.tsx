@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { CitationVisibilityToggle } from '@/features/reading/components/CitationVisibilityToggle';
+import { CitationVisibilityToggle } from '@/features/reading';
 
 interface ReferenceActionRailProps {
   isCaptured: boolean;

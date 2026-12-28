@@ -12,9 +12,8 @@ import { ModeChips } from '@/features/chat/components/composer/ModeChips';
 import { ComposerControls } from '@/features/chat/components/ComposerControls';
 import type { AttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import type { ComposerState } from '@/features/chat/hooks/useComposer';
-import { SpacePickerPopover } from '@/features/spaces/components/SpacePickerPopover';
-import { VOICE_STATUS, VoiceButton } from '@/features/voice/components/VoiceButton';
-import { useVoiceConversation } from '@/features/voice/hooks/useVoiceConversation';
+import { SpacePickerPopover } from '@/features/spaces';
+import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
 import { isUnavailableChatModel } from '@/utils/chatModelSelection';
 import { handleAsyncEvent } from '@/utils/promiseHandlers';
 

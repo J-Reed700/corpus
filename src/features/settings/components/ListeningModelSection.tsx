@@ -11,14 +11,16 @@ import { Check } from 'lucide-react';
 
 import { Button, SettingsRow, SettingsSection } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { DownloadFailure } from '@/features/model/components/Downloads/DownloadFailure';
-import { InlineDownloadStatus } from '@/features/model/components/Downloads/InlineDownloadStatus';
-import { InstalledDownload } from '@/features/model/components/Downloads/InstalledDownload';
-import { useAggregatedDownloads } from '@/features/model/hooks/useAggregatedDownloads';
-import { useDownloadPhase } from '@/features/model/hooks/useDownloadPhase';
-import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import { useRemoveDownloadedModel } from '@/features/model/hooks/useRemoveDownloadedModel';
+import {
+  DownloadFailure,
+  DOWNLOADS_QUERY_KEY,
+  InlineDownloadStatus,
+  InstalledDownload,
+  useAggregatedDownloads,
+  useDownloadPhase,
+  useDownloadState,
+  useRemoveDownloadedModel,
+} from '@/features/model';
 import {
   TRANSCRIPTION_STATUS_QUERY_KEY,
   useTranscriptionStatusQuery,

@@ -687,7 +687,7 @@
 .journal-writing-surface blockquote { border-left-color: hsl(var(--accent)); font-style: italic; color: hsl(var(--text-secondary)); }
 /* Dark mode: the desk is the sunken rung, the page sits one above the canvas. */
 :is(.dark, [data-theme="dark"]) .journal-index { background: hsl(var(--bg)); }
-:is(.dark, [data-theme="dark"]) .journal-desk { background: hsl(var(--surface-sunken)); }
+:is(.dark, [data-theme="dark"]) .journal-desk { background-color: hsl(var(--surface-sunken)); }
 :is(.dark, [data-theme="dark"]) .journal-paper {
   background: hsl(var(--surface));
   border-color: hsl(var(--border-subtle));

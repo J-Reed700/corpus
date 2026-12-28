@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
+import { DOWNLOADS_QUERY_KEY } from '@/features/model';
 import type { RerankerStatusDto } from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Button } from '@/components/ui/button';
-import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
+import type { ExplorerLineRange } from '@/features/explorer';
 import { ElapsedClock } from '@/features/learning/practice/shared/ElapsedClock';
 import type { CodeReviewSeverity } from '@/lib/bindings';
 

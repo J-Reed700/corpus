@@ -17,7 +17,8 @@ vi.mock('@/shared/settings/useSettingsQuery', () => ({
   useSettingsQuery: () => h.settings,
   useUpdateSettingsMutation: () => h.mutation,
 }));
-vi.mock('@/features/files/hooks/useIndexedFoldersQuery', () => ({
+vi.mock('@/features/files/hooks/useIndexedFoldersQuery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/files/hooks/useIndexedFoldersQuery')>()),
   useIndexedFoldersActions: () => ({ addFolder: h.addFolder, removeFolder: h.removeFolder }),
 }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));

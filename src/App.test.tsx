@@ -19,7 +19,7 @@ vi.mock('./features/vault/hooks/useVaultFocusRescan', () => ({ useVaultFocusResc
 vi.mock('./features/vault/hooks/useVaultImportListener', () => ({ useVaultImportListener: () => {} }));
 vi.mock('./features/vault/hooks/useVaultWriteErrorListener', () => ({ useVaultWriteErrorListener: () => {} }));
 vi.mock('./features/model/components/FirstRun', () => ({ FirstRunGate: () => null }));
-vi.mock('./routes', () => ({ router: {} }));
+vi.mock('./routes', () => ({ router: {}, preloadInitialRoute: vi.fn() }));
 vi.mock('react-router/dom', () => ({ RouterProvider: () => <p>App content</p> }));
 
 beforeEach(() => {

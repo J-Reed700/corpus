@@ -6,7 +6,7 @@ import { type UnlistenFn } from '@tauri-apps/api/event';
 import { useApi } from '@/contexts/ApiContext';
 import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
 import { LOADED_MODELS_QUERY_KEY } from '@/features/model/hooks/useLoadedModels';
-import { SPEECH_STATUS_QUERY_KEY } from '@/features/speech/hooks/useSpeech';
+import { SPEECH_STATUS_QUERY_KEY } from '@/features/speech';
 import { TRANSCRIPTION_STATUS_QUERY_KEY } from '@/features/transcription/hooks/useTranscriptionStatus';
 import { VaultAPI, type ApiClient } from '@/lib/api';
 import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/queryClient';

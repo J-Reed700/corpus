@@ -25,8 +25,8 @@ import { findOutlineCitation } from '@/features/learning/model/evidencePresentat
 import { PracticeWorkbenchPanel } from '@/features/learning/practice/PracticeWorkbenchPanel';
 import { useEvidenceWaitsForIndex } from '@/features/learning/sources/useCourseIndexStatus';
 import { SectionTangentBar, StudyTangentSelection } from '@/features/learning/tangents/StudyTangentSelection';
-import { MarkdownViewer } from '@/features/reading/components/viewers/MarkdownViewer';
-import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
+import { useCitationDisplayStore } from '@/features/reading';
+import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LearningLessonDto, LearningOutlineCitationDto, LearningOutlineEvidenceDto, LearningProgramDto } from '@/lib/bindings';
 import { jobErrorToError } from '@/lib/errorHandling';
 import { Editable } from '@/shared/edits/Editable';

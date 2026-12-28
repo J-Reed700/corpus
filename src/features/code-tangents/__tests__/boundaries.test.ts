@@ -83,7 +83,7 @@ describe('the lint rule that keeps them so', () => {
   });
 
   it('turns the order into lint rules', () => {
-    expect(config).toContain('zones: [...FEATURE_LAYER_ZONES, ...IMPORT_ZONES]');
+    expect(config).toMatch(/zones: \[\.\.\.FEATURE_LAYER_ZONES, \.\.\.IMPORT_ZONES[,\]]/);
   });
 
   it('opens Explorer and Review to the index file alone', () => {

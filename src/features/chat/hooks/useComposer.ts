@@ -15,7 +15,7 @@ import type { AttachmentImport } from '@/features/chat/hooks/useAttachmentImport
 import { useComposerToolPreferences } from '@/features/chat/hooks/useComposerToolPreferences';
 import { useSpaceDocuments } from '@/features/chat/hooks/useSpaceDocuments';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
-import { useModelWarmupStore } from '@/features/model/stores/modelWarmupStore';
+import { useModelWarmupStore } from '@/features/model';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
 import { conversationDraftKey, useDraft } from '@/shared/drafts/drafts';

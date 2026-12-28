@@ -4,8 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import { useApi } from '@/contexts/ApiContext';
-import { READ_ALOUD_SETTINGS, useSpeaker } from '@/features/speech/hooks/useSpeech';
-import { speechPlayer } from '@/features/speech/model/speechPlayer';
+import { READ_ALOUD_SETTINGS, speechPlayer, useSpeaker } from '@/features/speech';
 import { describeFailure } from '@/lib/errorHandling';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

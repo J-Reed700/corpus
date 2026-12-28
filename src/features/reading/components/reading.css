@@ -18,7 +18,7 @@
 }
 
 .lattice-pdf-mark {
-  background-color: rgb(255 196 0 / 40%);
+  background-color: hsl(var(--highlight));
   color: transparent;
   border-radius: 2px;
 }

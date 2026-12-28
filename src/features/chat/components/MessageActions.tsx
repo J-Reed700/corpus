@@ -7,7 +7,7 @@ import { AnswerActionsMenu } from '@/features/chat/components/actions/AnswerActi
 import { ModelPickerPopover } from '@/features/chat/components/ModelPickerPopover';
 import { TangentReplyAction, type TangentReplySource } from '@/features/chat/components/tangents/TangentReplyAction';
 import { TangentSelectionContext } from '@/features/chat/components/tangents/TangentSelection';
-import { ListenButton } from '@/features/speech/components/ListenButton';
+import { ListenButton } from '@/features/speech';
 import type { ChatModelChoice } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
 import type { MessageVerificationSummary, SourceWithMetadata } from '@/types/conversation';

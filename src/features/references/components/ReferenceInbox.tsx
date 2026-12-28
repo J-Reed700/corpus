@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bookmark, Copy, PanelLeft, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import { PassageReader } from '@/features/references/components/PassageReader';
 import { ReferenceList } from '@/features/references/components/ReferenceList';
 import { ReferenceReader } from '@/features/references/components/ReferenceReader';

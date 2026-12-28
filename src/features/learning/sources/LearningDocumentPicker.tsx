@@ -4,9 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Search, X } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useSpacesQuery } from '@/features/spaces/api/queries';
-import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
+import { useConversationUiStore } from '@/features/chat';
+import { GENERAL_SPACE_ID, useSpacesQuery } from '@/features/spaces';
 import { learningSpaceDocumentsKey } from '@/shared/queryKeys/learningQueryKeys';
 
 export type LearningDocumentSelection = { id: string; title: string; spaceName: string };

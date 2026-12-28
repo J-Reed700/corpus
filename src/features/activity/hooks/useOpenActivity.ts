@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useDownloadState } from '@/features/model/hooks/useDownloadState';
+import { useDownloadState } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import type { ActivityEntryDto } from '@/lib/bindings';
 import { surfaceHref } from '@/shared/surfaces';

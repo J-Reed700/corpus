@@ -2,6 +2,8 @@ import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 
 import { createBrowserRouter, Navigate } from 'react-router';
 
+import { registerAppNavigator } from '@/shared/navigation/appNavigator';
+
 import {
   ExplorerSectionErrorBoundary,
   FilesSectionErrorBoundary,
@@ -14,13 +16,15 @@ import {
 import { Layout } from './components/Layout';
 import { RootLayout } from './components/RootLayout';
 
+const loadJournalWorkspace = () => import('@/features/journal').then((m) => ({ default: m.JournalWorkspace }));
+
 // Lazy-load every surface so the boot bundle stays small.
 const Dashboard = lazy(() => import('./features/dashboard').then((m) => ({ default: m.Dashboard })));
-const SearchInterface = lazy(() => import('./features/search/components/SearchInterface').then((m) => ({ default: m.SearchInterface })));
-const FileTree = lazy(() => import('./features/files/components/FileTree').then((m) => ({ default: m.FileTree })));
+const SearchInterface = lazy(() => import('./features/search').then((m) => ({ default: m.SearchInterface })));
+const FileTree = lazy(() => import('./features/files/pages').then((m) => ({ default: m.FileTree })));
 const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
-const IngestHub = lazy(() => import('./features/files/components/IngestHub').then((m) => ({ default: m.IngestHub })));
-const JournalWorkspace = lazy(() => import('@/features/journal').then((m) => ({ default: m.JournalWorkspace })));
+const IngestHub = lazy(() => import('./features/files/pages').then((m) => ({ default: m.IngestHub })));
+const JournalWorkspace = lazy(loadJournalWorkspace);
 const ReferenceInbox = lazy(() => import('@/features/references').then((m) => ({ default: m.ReferenceInbox })));
 const ExplorerPage = lazy(() => import('./features/explorer').then((m) => ({ default: m.ExplorerPage })));
 const LearningStudioPage = lazy(() => import('@/features/learning').then((m) => ({ default: m.LearningStudioPage })));
@@ -28,6 +32,19 @@ const ReviewPage = lazy(() => import('./features/git-review').then((m) => ({ def
 const MemoryWorkspace = lazy(() => import('./features/memory').then((m) => ({ default: m.MemoryWorkspace })));
 const ComparePage = lazy(() => import('./features/compare').then((m) => ({ default: m.ComparePage })));
 const Settings = lazy(() => import('./features/settings').then((m) => ({ default: m.Settings })));
+
+/**
+ * Prefetch the landing surface while the native bridge/shutdown handshake
+ * settles so `<RouterProvider>` renders immediately instead of serializing a
+ * lazy chunk download after the splash screen.
+ */
+export function preloadInitialRoute(): void {
+  if (typeof window === 'undefined') return;
+  const first = window.location.pathname.split('/').filter(Boolean)[0] ?? 'journals';
+  if (first === 'journals' || first === 'daily') {
+    void loadJournalWorkspace().catch(() => {});
+  }
+}
 
 const PageLoading = () => (
   // Held back 200 ms: a page's chunk is on disk and usually beats it, and a
@@ -94,3 +111,5 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
+registerAppNavigator((to) => router.navigate(to));

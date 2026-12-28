@@ -20,12 +20,8 @@ import {
   getSourceOpenUrl,
   type JournalSourceSummary,
 } from '@/features/journal/hooks/useJournalSources';
-import { CitationVisibilityToggle } from '@/features/reading/components/CitationVisibilityToggle';
-import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
-import {
-  fromJournalSource,
-  type ResolvedReaderTarget,
-} from '@/features/reading/model/sourceAdapter';
+import { CitationVisibilityToggle, fromJournalSource, type ResolvedReaderTarget } from '@/features/reading';
+import { FilePreviewModal } from '@/features/reading/viewers';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
