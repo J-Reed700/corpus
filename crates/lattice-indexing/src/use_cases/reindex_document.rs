@@ -202,7 +202,7 @@ impl ReindexDocumentUseCase {
         let quality_score = metadata_extractor.calculate_quality_score(
             &content,
             file_metadata.size_bytes(),
-            file_metadata.modified_at(),
+            *document.modified_at(),
         );
 
         // Count words

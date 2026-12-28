@@ -177,6 +177,39 @@ async fn an_edited_file_replaces_the_text_and_keeps_what_the_user_gave_the_docum
     library.assert_tidy().await;
 }
 
+/// The library already holds each text, copied from an older file, so the date
+/// of its copy is wrong on every system.
+#[tokio::test]
+async fn a_document_has_the_date_its_own_file_was_last_modified() {
+    let library = Library::new().await;
+    let saved_on = |request: &IndexFileRequestDto, day: &str| {
+        let date: chrono::DateTime<chrono::Utc> = format!("{day}T09:30:00Z").parse().unwrap();
+        let file = std::fs::File::options()
+            .write(true)
+            .open(&request.path)
+            .unwrap();
+        file.set_modified(date.into()).unwrap();
+        date
+    };
+    for text in ["the first version", "the second version"] {
+        let older = library.write("older.txt", text);
+        saved_on(&older, "2012-01-02");
+        let copied = library.storage.import_file(older.path.as_ref()).await;
+        assert!(copied.unwrap().created);
+    }
+
+    let first = library.write("notes.txt", "the first version");
+    let written = saved_on(&first, "2019-03-04");
+    let id = library.index_file.execute(first).await.unwrap().document_id;
+    assert_eq!(library.document(&id).await.modified_at(), &written);
+
+    let second = library.write("notes.txt", "the second version");
+    let edited = saved_on(&second, "2021-05-06");
+    let updated = library.index_file.execute_new_version(&id, second).await;
+    assert_eq!(updated.unwrap().unwrap().document_id, id);
+    assert_eq!(library.document(&id).await.modified_at(), &edited);
+}
+
 #[tokio::test]
 async fn a_file_saved_without_a_change_is_left_as_it_is() {
     let library = Library::new().await;

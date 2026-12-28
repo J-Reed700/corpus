@@ -274,13 +274,21 @@ impl IndexFileUseCase {
         destination: Destination<'_>,
     ) -> Result<(Document, Vec<EmbeddingWithVector>)> {
         // Heavy work (extraction + chunking + metadata + embeddings) - NO TRANSACTION
-        let lib_path_for_meta = library_path.to_path_buf();
-        let raw_metadata =
-            tokio::task::spawn_blocking(move || FileMetadataFactory::from_path(&lib_path_for_meta))
-                .await
-                .map_err(|e| {
-                    AppError::InternalError(format!("File metadata task failed: {e}"))
-                })??;
+        let copy = library_path.to_path_buf();
+        let original = source_path.to_path_buf();
+        let (raw_metadata, modified_at) = tokio::task::spawn_blocking(move || {
+            let metadata = FileMetadataFactory::from_path(&copy)?;
+            // The date is the original's. The copy can have another: Linux
+            // dates a copy when it is made, and one that was already there came
+            // from another file with the same content. It is the only date left
+            // when the original has gone since it was copied.
+            let modified_at = std::fs::metadata(&original)
+                .and_then(|file| file.modified())
+                .map_or(metadata.modified_at(), Into::into);
+            Ok::<_, AppError>((metadata, modified_at))
+        })
+        .await
+        .map_err(|e| AppError::InternalError(format!("File metadata task failed: {e}")))??;
         // The library copy's name may be a sibling alias or rewritten to be
         // portable; the document keeps the name of the file being imported.
         let display_name = source_path
@@ -293,7 +301,7 @@ impl IndexFileUseCase {
             display_name,
             raw_metadata.mime_type().to_owned(),
             raw_metadata.size_bytes(),
-            raw_metadata.modified_at(),
+            modified_at,
         )?;
         let checksum = Checksum::new(library_hash.to_owned())?;
         // The file can change between the hash that found the document with the

@@ -196,22 +196,6 @@ impl Document {
         self.status = DocumentStatus::Processing;
     }
 
-    /// Update checksum (when file content changes).
-    ///
-    /// Also updates modified_at timestamp and marks as pending.
-    pub fn update_checksum(&mut self, checksum: Checksum) {
-        self.checksum = checksum;
-        self.modified_at = Utc::now();
-        self.status = DocumentStatus::Pending;
-    }
-
-    /// Check if document needs reindexing based on checksum.
-    ///
-    /// Returns true if the provided checksum differs from current.
-    pub fn needs_reindexing(&self, current_checksum: &Checksum) -> bool {
-        &self.checksum != current_checksum
-    }
-
     /// Get error message if indexing failed.
     pub fn error_message(&self) -> Option<&str> {
         self.error_message.as_deref()
@@ -296,15 +280,6 @@ impl Document {
             .map(|chunk| chunk.content())
             .collect::<Vec<_>>()
             .join("\n\n")
-    }
-
-    /// Set document content.
-    ///
-    /// This updates the content and also resets the status to Pending for reindexing.
-    pub fn set_content(&mut self, content: String) {
-        self.content = content;
-        self.status = DocumentStatus::Pending;
-        self.modified_at = Utc::now();
     }
 
     /// Get document ID as string (alias for `id().as_str()`).
@@ -438,11 +413,9 @@ impl Document {
         }
     }
 
-    /// Mark document for reindexing with new content.
+    /// Take the text read again from the same file, and wait to be indexed.
     ///
-    /// Resets the document status to Pending and updates the modified timestamp.
-    /// This is typically called when the file content has changed and needs to be
-    /// reindexed.
+    /// The file itself is the same, so when it was modified stays.
     pub fn reindex(
         &mut self,
         content: String,
@@ -451,7 +424,6 @@ impl Document {
         self.content = content.clone();
         self.word_count = content.split_whitespace().count() as i32;
         self.status = DocumentStatus::Pending;
-        self.modified_at = Utc::now();
 
         let new_chunks = chunking_strategy.chunk(&content, &self.id)?;
         self.chunks = new_chunks;
