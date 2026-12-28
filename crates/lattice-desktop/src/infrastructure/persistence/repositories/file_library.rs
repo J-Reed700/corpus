@@ -3,7 +3,7 @@ use lattice_core::application::contracts::file_library::{IndexedFolder, Indexing
 use lattice_core::application::ports::file_library::FileLibraryPort;
 use lattice_core::application::ports::SettingsRepositoryPort;
 use lattice_core::shared::error::{AppError, Result};
-use lattice_core::shared::fs::resolved;
+use lattice_core::shared::fs::resolved_or_ancestor;
 use lattice_core::shared::persistence::{Database, Page};
 use std::path::{Path, MAIN_SEPARATOR};
 use std::sync::Arc;
@@ -27,12 +27,13 @@ struct FolderScope {
 }
 
 impl FolderScope {
-    /// Files are on record under the folder's resolved path. One that is gone
-    /// has none, so it keeps the path the user chose.
+    /// Files are on record under the folder's resolved path. When a folder is
+    /// missing or unmounted, resolve its longest existing ancestor so a
+    /// symlinked parent (such as `/var` → `/private/var`) still matches.
     fn of(path: String) -> Self {
-        let mut start = resolved(Path::new(&path))
-            .ok()
-            .and_then(|folder| folder.to_str().map(str::to_owned))
+        let mut start = resolved_or_ancestor(Path::new(&path))
+            .to_str()
+            .map(str::to_owned)
             .unwrap_or_else(|| path.clone());
         if !start.ends_with(MAIN_SEPARATOR) {
             start.push(MAIN_SEPARATOR);
@@ -81,7 +82,7 @@ struct ActivityRow {
 impl FileLibraryPort for SqliteFileLibrary {
     async fn indexed_folders(&self) -> Result<Vec<IndexedFolder>> {
         let mut paths = self.settings.get_all().await?.indexing.indexed_paths;
-        paths.retain(|path| !path.is_empty());
+        paths.retain(|path| !path.trim().is_empty());
         if paths.is_empty() {
             return Ok(Vec::new());
         }
@@ -105,6 +106,9 @@ impl FileLibraryPort for SqliteFileLibrary {
     }
 
     async fn folder_documents(&self, folder: &str) -> Result<Vec<String>> {
+        if folder.trim().is_empty() {
+            return Ok(Vec::new());
+        }
         let folder = folder.to_owned();
         let scope = off_runtime(move || FolderScope::of(folder)).await?;
         let mut read = self.db.begin_read().await?;
@@ -282,13 +286,49 @@ mod tests {
         std::os::unix::fs::symlink(&real, &link).unwrap();
         let link = link.to_str().unwrap().to_owned();
         let (pool, library) = library(std::slice::from_ref(&link)).await;
-        let file = resolved(&real).unwrap().join("inside.md");
+        let file = lattice_core::shared::fs::resolved(&real)
+            .unwrap()
+            .join("inside.md");
         record(&pool, file.to_str().unwrap(), Some("inside")).await;
 
         let folders = library.indexed_folders().await.unwrap();
         assert_eq!(folders[0].path, link);
         assert_eq!(folders[0].document_count, 1);
         assert_eq!(library.folder_documents(&link).await.unwrap(), ["inside"]);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_missing_folder_under_a_symlinked_parent_still_finds_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let real_parent = dir.path().join("real");
+        let link_parent = dir.path().join("link");
+        std::fs::create_dir(&real_parent).unwrap();
+        std::os::unix::fs::symlink(&real_parent, &link_parent).unwrap();
+        let missing = link_parent.join("unmounted");
+        let missing_str = missing.to_str().unwrap().to_owned();
+        let (pool, library) = library(std::slice::from_ref(&missing_str)).await;
+        let recorded = lattice_core::shared::fs::resolved(&real_parent)
+            .unwrap()
+            .join("unmounted")
+            .join("inside.md");
+        record(&pool, recorded.to_str().unwrap(), Some("inside")).await;
+
+        let folders = library.indexed_folders().await.unwrap();
+        assert_eq!(folders[0].path, missing_str);
+        assert_eq!(folders[0].document_count, 1);
+        assert_eq!(
+            library.folder_documents(&missing_str).await.unwrap(),
+            ["inside"]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_empty_folder_path_returns_no_documents() {
+        let (pool, library) = library(&[]).await;
+        record(&pool, &abs_str("vault/inside.md"), Some("inside")).await;
+        assert!(library.folder_documents("").await.unwrap().is_empty());
+        assert!(library.folder_documents("   ").await.unwrap().is_empty());
     }
 
     #[tokio::test]

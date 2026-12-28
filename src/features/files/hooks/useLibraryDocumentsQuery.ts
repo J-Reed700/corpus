@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -83,12 +83,22 @@ export function useLibraryDocumentsQuery() {
     ]
   );
 
+  const { refetch: refetchDocuments } = query;
+  const { refetch: refetchFolderDocuments } = folderQuery;
+  const refreshFiles = useCallback(async () => {
+    if (scope.kind === 'folder') {
+      await Promise.all([refetchDocuments(), refetchFolderDocuments()]);
+      return;
+    }
+    await refetchDocuments();
+  }, [refetchDocuments, refetchFolderDocuments, scope.kind]);
+
   return {
     documents,
     filteredDocuments,
     isLoading: query.isLoading || folderQuery.isLoading,
     error: query.error?.message ?? folderQuery.error?.message ?? null,
-    refreshFiles: query.refetch,
+    refreshFiles,
     collections: customCollections,
     collectionsError: collectionsQuery.error?.message ?? null,
     collectionsLoading: collectionsQuery.isLoading,

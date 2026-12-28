@@ -70,14 +70,21 @@ it('shows the documents that came from the chosen folder, wherever the library k
   client.clear();
 });
 
-it('says why a folder’s documents could not be read', async () => {
+it('says why a folder’s documents could not be read, and refresh retries it', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.mocked(VaultAPI.listAllDocuments).mockResolvedValue({ ok: true, data: [imported] });
-  vi.mocked(VaultAPI.getFolderDocuments).mockResolvedValue({ ok: false, error: 'db locked' } as never);
+  vi.mocked(VaultAPI.getFolderDocuments).mockResolvedValueOnce({ ok: false, error: 'db locked' } as never);
   useFileBrowserStore.getState().setScope({ kind: 'folder', path: '/home/ada/Notes' });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const hook = renderHook(() => useLibraryDocumentsQuery(), { wrapper });
   await waitFor(() => expect(hook.result.current.error).toBe('db locked'));
+
+  vi.mocked(VaultAPI.getFolderDocuments).mockResolvedValueOnce({ ok: true, data: ['imported'] });
+  await act(async () => { await hook.result.current.refreshFiles(); });
+  await waitFor(() => {
+    expect(hook.result.current.error).toBeNull();
+    expect(hook.result.current.filteredDocuments).toEqual([imported]);
+  });
   hook.unmount();
   client.clear();
 });

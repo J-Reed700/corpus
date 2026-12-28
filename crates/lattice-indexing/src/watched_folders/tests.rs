@@ -277,7 +277,10 @@ fn duplicate_and_nested_watched_folders_are_deduplicated() {
 
     let plan = WatchPlan::from_settings(settings, &[]);
     assert_eq!(plan.folders.len(), 1);
-    assert_eq!(plan.folders[0], super::follow::resolved_or_ancestor(root));
+    assert_eq!(
+        plan.folders[0],
+        lattice_core::shared::fs::resolved_or_ancestor(root)
+    );
 }
 
 #[cfg(unix)]
