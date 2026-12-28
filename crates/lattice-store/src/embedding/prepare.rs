@@ -73,9 +73,9 @@ async fn flush_single_batch(
 /// a normalized, length-weighted mean of its segments, preserving existing
 /// chunk IDs and citation anchors.
 ///
-/// The text embedded is `contextualized_content` — the context prefix plus the
-/// chunk, exactly what the indexer embedded — so the prefix never has to be
-/// rebuilt from the document row here.
+/// The text embedded is the chunk's stored context prefix plus the chunk,
+/// exactly what the indexer embedded, so the prefix never has to be rebuilt
+/// from the document row here.
 pub async fn prepare(database: &Database, model: &dyn EmbeddingPort) -> Result<usize> {
     let identity = model.model_identity();
     let dimension = model.dimension();
@@ -235,7 +235,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::query("CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, contextualized_content TEXT, document_id TEXT)").execute(&pool).await.unwrap();
+        sqlx::query("CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, context_prefix TEXT, document_id TEXT)").execute(&pool).await.unwrap();
         sqlx::query("CREATE TABLE text_embeddings (chunk_id TEXT, model_name TEXT, dimension INTEGER, embedding BLOB)").execute(&pool).await.unwrap();
         sqlx::query("CREATE TABLE embedding_generation_vectors (model_identity TEXT NOT NULL, chunk_id TEXT NOT NULL REFERENCES text_chunks(id) ON DELETE CASCADE, content_hash TEXT NOT NULL, embedding BLOB NOT NULL, dimension INTEGER NOT NULL, PRIMARY KEY(model_identity, chunk_id))").execute(&pool).await.unwrap();
         sqlx::query("INSERT INTO text_chunks VALUES ('a', 'alpha', NULL, 'doc'), ('b', 'beta', NULL, 'doc')").execute(&pool).await.unwrap();

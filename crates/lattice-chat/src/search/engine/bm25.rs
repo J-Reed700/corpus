@@ -75,14 +75,6 @@ impl BM25Search {
             .collect())
     }
 
-    pub async fn optimize_index(&self) -> Result<()> {
-        super::repository::optimize_chunk_indexes(&self.database).await
-    }
-
-    pub async fn rebuild_index(&self) -> Result<()> {
-        super::repository::rebuild_chunk_indexes(&self.database).await
-    }
-
     pub fn supports_query(query: &str) -> bool {
         !query.trim().is_empty()
     }
@@ -102,83 +94,26 @@ impl BM25SearchTrait for BM25Search {
     ) -> Result<Vec<BM25Result>> {
         self.search_with_filter(query, top_k, min_score).await
     }
-
-    async fn optimize_index(&self) -> Result<()> {
-        self.optimize_index().await
-    }
-
-    async fn rebuild_index(&self) -> Result<()> {
-        self.rebuild_index().await
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::sqlite::SqlitePoolOptions;
+    use lattice_core::shared::testing::sqlite::migrated_in_memory;
     use sqlx::SqlitePool;
 
-    /// The two chunk indexes and the triggers that keep them in step, copied
-    /// from `migrations/20261012090000_fts_header_column.sql`.
-    const FTS_SCHEMA: &str = "
-        CREATE VIRTUAL TABLE chunks_fts USING fts5(
-            chunk_id UNINDEXED,
-            content,
-            header,
-            tokenize='porter unicode61 remove_diacritics 2'
-        );
-        CREATE VIRTUAL TABLE chunks_trigram USING fts5(
-            chunk_id UNINDEXED,
-            content,
-            header,
-            tokenize='trigram'
-        );
-        CREATE TRIGGER chunks_fts_insert AFTER INSERT ON text_chunks BEGIN
-          INSERT INTO chunks_fts(chunk_id, content, header)
-          VALUES(new.id, new.content, new.context_prefix);
-          INSERT INTO chunks_trigram(chunk_id, content, header)
-          VALUES(new.id, new.content, new.context_prefix);
-        END;
-    ";
-
     async fn setup_test_db() -> Result<SqlitePool> {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await?;
-
-        sqlx::raw_sql(
-            "CREATE TABLE documents (
-                id TEXT PRIMARY KEY,
-                file_name TEXT NOT NULL,
-                file_path TEXT,
-                mime_type TEXT,
-                size_bytes INTEGER,
-                created_at TEXT NOT NULL,
-                owner_conversation_id TEXT
-            );
-            CREATE TABLE text_chunks (
-                id TEXT PRIMARY KEY,
-                document_id TEXT NOT NULL,
-                content TEXT NOT NULL,
-                contextualized_content TEXT,
-                context_prefix TEXT,
-                chunk_index INTEGER NOT NULL,
-                FOREIGN KEY (document_id) REFERENCES documents(id)
-            );",
-        )
-        .execute(&pool)
-        .await?;
-        sqlx::raw_sql(FTS_SCHEMA).execute(&pool).await?;
+        let pool = migrated_in_memory().await?;
 
         sqlx::query(
-            "INSERT INTO documents (id, file_name, mime_type, size_bytes, created_at) VALUES
-             ('doc1', 'rust.txt', 'text/plain', 1024, '2024-01-01'),
-             ('doc2', 'python.txt', 'text/plain', 2048, '2024-01-02'),
-             ('doc3', 'ml.txt', 'text/plain', 3072, '2024-01-03'),
-             ('doc4', 'incidents.txt', 'text/plain', 512, '2024-01-04'),
-             ('doc5', 'support-ja.txt', 'text/plain', 512, '2024-01-05'),
-             ('doc6', 'policy-ru.txt', 'text/plain', 512, '2024-01-06')",
+            "INSERT INTO documents
+                (id, file_name, mime_type, size_bytes, created_at, file_path, modified_at, checksum) VALUES
+             ('doc1', 'rust.txt', 'text/plain', 1024, '2024-01-01', '/rust.txt', '2024-01-01', 'sum1'),
+             ('doc2', 'python.txt', 'text/plain', 2048, '2024-01-02', '/python.txt', '2024-01-02', 'sum2'),
+             ('doc3', 'ml.txt', 'text/plain', 3072, '2024-01-03', '/ml.txt', '2024-01-03', 'sum3'),
+             ('doc4', 'incidents.txt', 'text/plain', 512, '2024-01-04', '/incidents.txt', '2024-01-04', 'sum4'),
+             ('doc5', 'support-ja.txt', 'text/plain', 512, '2024-01-05', '/support-ja.txt', '2024-01-05', 'sum5'),
+             ('doc6', 'policy-ru.txt', 'text/plain', 512, '2024-01-06', '/policy-ru.txt', '2024-01-06', 'sum6')",
         )
         .execute(&pool)
         .await?;
@@ -227,8 +162,9 @@ mod tests {
     async fn a_chat_attachment_does_not_take_a_result_slot() {
         let pool = setup_test_db().await.unwrap();
         sqlx::query(
-            "INSERT INTO documents (id, file_name, created_at, owner_conversation_id)
-             VALUES ('attached', 'rust-notes.txt', '2024-02-01', 'some-chat')",
+            "INSERT INTO documents
+                (id, file_name, file_path, size_bytes, modified_at, checksum, owner_conversation_id)
+             VALUES ('attached', 'rust-notes.txt', '/rust-notes.txt', 1, '2024-02-01', 'attached', 'some-chat')",
         )
         .execute(&pool)
         .await
@@ -348,13 +284,9 @@ mod tests {
         }
     }
 
-    /// The schema above is a copy; this one runs the real migration, so the
-    /// shipped triggers are what has to keep the trigram index in step.
     #[tokio::test]
     async fn the_migration_triggers_keep_both_indexes_in_step() {
-        let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
-            .await
-            .unwrap();
+        let pool = migrated_in_memory().await.unwrap();
         sqlx::query(
             "INSERT INTO documents (id, file_path, file_name, size_bytes, modified_at, checksum) \
              VALUES ('doc', '/support.md', 'support.md', 1, CURRENT_TIMESTAMP, 'checksum')",
@@ -398,76 +330,5 @@ mod tests {
             .await
             .unwrap();
         assert!(search.search("中文支持", 10).await.unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn maintenance_commands_cover_both_indexes() {
-        let pool = setup_test_db().await.unwrap();
-        let search = BM25Search::new(Database::new(pool));
-        search.rebuild_index().await.unwrap();
-        search.optimize_index().await.unwrap();
-        assert!(!search
-            .search("日本語サポート", 10)
-            .await
-            .unwrap()
-            .is_empty());
-        assert!(!search.search("programming", 10).await.unwrap().is_empty());
-    }
-
-    async fn pool_with_only_the_words_index() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql(
-            "CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content, header);
-             INSERT INTO chunks_fts(chunk_id, content, header) VALUES ('a', 'alpha', '');",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        pool
-    }
-
-    async fn count_commits(pool: &SqlitePool) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
-        let commits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counted = std::sync::Arc::clone(&commits);
-        let mut connection = pool.acquire().await.unwrap();
-        connection
-            .lock_handle()
-            .await
-            .unwrap()
-            .set_commit_hook(move || {
-                counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                true
-            });
-        commits
-    }
-
-    #[tokio::test]
-    async fn optimizing_commits_nothing_when_the_second_index_cannot_be_optimized() {
-        let pool = pool_with_only_the_words_index().await;
-        let commits = count_commits(&pool).await;
-
-        assert!(BM25Search::new(Database::new(pool))
-            .optimize_index()
-            .await
-            .is_err());
-
-        assert_eq!(commits.load(std::sync::atomic::Ordering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn rebuilding_commits_nothing_when_the_second_index_cannot_be_rebuilt() {
-        let pool = pool_with_only_the_words_index().await;
-        let commits = count_commits(&pool).await;
-
-        assert!(BM25Search::new(Database::new(pool))
-            .rebuild_index()
-            .await
-            .is_err());
-
-        assert_eq!(commits.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 }

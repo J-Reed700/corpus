@@ -178,23 +178,23 @@ async fn keyword_search_in_a_named_space_finds_the_chats_attachment() {
     use crate::search::engine::text_search::SqliteTextSearch;
     use lattice_core::application::ports::UnavailableEmbedding;
     use lattice_index::vector_index::USearchVectorIndex;
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(":memory:")
+    let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
-    sqlx::raw_sql("CREATE TABLE documents(id TEXT, file_name TEXT, file_path TEXT, source_context TEXT);
-        CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT, chunk_index INTEGER, section TEXT, page_number INTEGER, from_ocr BOOLEAN NOT NULL DEFAULT 0);
-        CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-        CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-        CREATE VIRTUAL TABLE chunks_trigram USING fts5(chunk_id UNINDEXED, content, tokenize='trigram');
-        INSERT INTO documents VALUES ('member','Member','/member',NULL),('attached','Attached','/attached',NULL);
-        INSERT INTO text_chunks(id, document_id, content, chunk_index, section, page_number) VALUES ('m1','member','unrelated notes',0,NULL,NULL),
-            ('a1','attached','the quarterly budget forecast',0,NULL,NULL);
-        INSERT INTO chunks_fts SELECT id,content FROM text_chunks;
-        INSERT INTO chunks_trigram SELECT id,content FROM text_chunks;
-        INSERT INTO document_space_memberships VALUES ('member','space_movies');")
-        .execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO documents (id, file_name, file_path, size_bytes, modified_at, checksum) VALUES
+            ('member', 'Member', '/member', 1, CURRENT_TIMESTAMP, 'member'),
+            ('attached', 'Attached', '/attached', 1, CURRENT_TIMESTAMP, 'attached');
+         INSERT INTO text_chunks (id, document_id, content, chunk_index) VALUES
+            ('m1', 'member', 'unrelated notes', 0),
+            ('a1', 'attached', 'the quarterly budget forecast', 0);
+         INSERT INTO conversation_spaces (id, name) VALUES ('space_movies', 'Movies');
+         INSERT INTO document_space_memberships (document_id, space_id)
+         VALUES ('member', 'space_movies');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let db = Database::new(pool.clone());
     let repository = ConversationRepository::new(db.clone());
     // Degraded embedder: the vector branch fails, so only keyword can answer.

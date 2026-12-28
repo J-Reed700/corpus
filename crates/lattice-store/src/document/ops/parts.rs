@@ -11,7 +11,7 @@ use sqlx::{QueryBuilder, SqliteConnection};
 use std::time::Instant;
 use tracing::{info, instrument};
 
-const CHUNK_BATCH_SIZE: usize = rows_per_statement(15, 0);
+const CHUNK_BATCH_SIZE: usize = rows_per_statement(14, 0);
 
 pub async fn fetch_chunks_for_document(
     conn: &mut SqliteConnection,
@@ -24,7 +24,6 @@ pub async fn fetch_chunks_for_document(
             document_id,
             content,
             chunk_index,
-            contextualized_content,
             context_prefix,
             start_char,
             end_char,
@@ -100,7 +99,7 @@ pub async fn save_chunks(tx: &mut WriteTx, doc_id: &str, chunks: &[Chunk]) -> Re
         let mut query_builder = QueryBuilder::new(
             "INSERT INTO text_chunks (
                 id, document_id, content, chunk_index,
-                contextualized_content, context_prefix, start_char, end_char, language, token_count, word_count, has_code, section, page_number, from_ocr
+                context_prefix, start_char, end_char, language, token_count, word_count, has_code, section, page_number, from_ocr
             ) ",
         );
 
@@ -109,7 +108,6 @@ pub async fn save_chunks(tx: &mut WriteTx, doc_id: &str, chunks: &[Chunk]) -> Re
                 .push_bind(doc_id)
                 .push_bind(&model.content)
                 .push_bind(model.chunk_index)
-                .push_bind(&model.contextualized_content)
                 .push_bind(&model.context_prefix)
                 .push_bind(model.start_char)
                 .push_bind(model.end_char)

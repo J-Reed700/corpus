@@ -65,24 +65,4 @@ pub trait BM25SearchTrait: Send + Sync {
         top_k: usize,
         min_score: f32,
     ) -> Result<Vec<BM25Result>>;
-
-    /// Optimize the FTS5 index for better performance
-    ///
-    /// Merges index segments and removes deleted entries.
-    /// Should be called periodically during maintenance.
-    ///
-    /// # Side Effects
-    /// - Optimizes the documents_fts table
-    /// - May temporarily increase memory usage
-    async fn optimize_index(&self) -> Result<()>;
-
-    /// Rebuild the entire FTS5 index from scratch
-    ///
-    /// Useful after schema changes or data corruption.
-    /// More expensive than optimize_index().
-    ///
-    /// # Side Effects
-    /// - Drops and recreates the FTS5 index
-    /// - May take significant time for large datasets
-    async fn rebuild_index(&self) -> Result<()>;
 }

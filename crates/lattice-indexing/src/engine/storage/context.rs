@@ -170,11 +170,11 @@ async fn insert_chunks_and_embeddings(
         .map(|_| Uuid::new_v4().to_string())
         .collect();
 
-    const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(8, 0);
+    const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(7, 0);
     for (batch_idx, chunk_slice) in chunks.chunks(CHUNK_ROWS_PER_INSERT).enumerate() {
         let base = batch_idx * CHUNK_ROWS_PER_INSERT;
         let mut qb = QueryBuilder::new(
-            "INSERT INTO text_chunks (id, document_id, content, contextualized_content, context_prefix, chunk_index, start_char, end_char) ",
+            "INSERT INTO text_chunks (id, document_id, content, context_prefix, chunk_index, start_char, end_char) ",
         );
         qb.push_values(chunk_slice.iter().enumerate(), |mut b, (offset, chunk)| {
             let idx = base + offset;
@@ -182,7 +182,6 @@ async fn insert_chunks_and_embeddings(
             b.push_bind(chunk_id)
                 .push_bind(doc_id)
                 .push_bind(&chunk.original_content)
-                .push_bind(&chunk.contextualized_content)
                 .push_bind(&chunk.context_prefix)
                 .push_bind(idx as i32)
                 .push_bind(chunk.start_idx as i32)

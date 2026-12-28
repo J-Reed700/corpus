@@ -275,15 +275,7 @@ mod tests_basic {
 
         let _chunk1 = container
             .chunks()
-            .create(
-                doc.id().as_str(),
-                "First chunk",
-                None,
-                None,
-                0,
-                Some(0),
-                Some(11),
-            )
+            .create(doc.id().as_str(), "First chunk", None, 0, Some(0), Some(11))
             .await
             .unwrap();
 
@@ -292,7 +284,6 @@ mod tests_basic {
             .create(
                 doc.id().as_str(),
                 "Second chunk",
-                None,
                 None,
                 1,
                 Some(11),
@@ -327,7 +318,7 @@ mod tests_basic {
 
         let chunk = container
             .chunks()
-            .create(doc.id().as_str(), "Test content", None, None, 0, None, None)
+            .create(doc.id().as_str(), "Test content", None, 0, None, None)
             .await
             .unwrap();
 

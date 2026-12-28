@@ -189,13 +189,13 @@ fn detects_external_content_fts_tables() {
             .as_deref(),
         Some("docs")
     );
-    // The schema this app actually ships: no `content=` option at all.
-    assert_eq!(
-        fts_external_content_table(
-            "CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content)"
-        ),
-        None
-    );
+    // The two kinds this app ships: one keeps its own text, one keeps none.
+    for sql in [
+        "CREATE VIRTUAL TABLE conversation_search_fts USING fts5(title, content)",
+        "CREATE VIRTUAL TABLE chunks_fts USING fts5(content, content='', contentless_delete=1)",
+    ] {
+        assert_eq!(fts_external_content_table(sql), None, "{sql}");
+    }
 }
 
 #[tokio::test]

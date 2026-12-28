@@ -213,7 +213,7 @@ impl IndexStorageTrait for MockIndexStorage {
         let chunks: Vec<_> = chunks
             .into_iter()
             .map(|c| crate::engine::chunker::TextChunk {
-                text: c.contextualized_content,
+                text: c.embedding_text(),
                 start_idx: c.start_idx,
                 end_idx: c.end_idx,
                 token_count: c.token_count,
@@ -264,7 +264,7 @@ impl IndexStorageTrait for MockIndexStorage {
         let chunks: Vec<_> = chunks
             .into_iter()
             .map(|c| crate::engine::chunker::TextChunk {
-                text: c.contextualized_content,
+                text: c.embedding_text(),
                 start_idx: c.start_idx,
                 end_idx: c.end_idx,
                 token_count: c.token_count,

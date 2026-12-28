@@ -16,145 +16,12 @@ use lattice_core::shared::persistence::Database;
 use lattice_core::shared::text::fts_query::{strict_tokenize, HEADER_BM25_WEIGHT};
 use std::collections::HashSet;
 
-#[cfg(test)]
-mod scope_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn selected_document_filter_runs_before_limit() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql("CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-            CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-            CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-            CREATE VIRTUAL TABLE chunks_trigram USING fts5(chunk_id UNINDEXED, content, tokenize='trigram');
-            INSERT INTO text_chunks VALUES ('a','other','patent'), ('b','selected','patent manual introduction');
-            INSERT INTO chunks_fts SELECT id,content FROM text_chunks;
-            INSERT INTO chunks_trigram SELECT id,content FROM text_chunks;
-            INSERT INTO document_space_memberships VALUES ('other','space'),('selected','space');")
-            .execute(&pool).await.unwrap();
-        let search = SqliteTextSearch::new(Database::new(pool));
-        let allowed = HashSet::from(["selected".into()]);
-        for space in [None, Some("space")] {
-            let hits = search
-                .search_scoped("patent", 1, space, Some(&allowed))
-                .await
-                .unwrap();
-            assert_eq!(hits.len(), 1);
-            assert_eq!(hits[0].doc_id, "selected");
-        }
-        assert!(search
-            .search_scoped("patent", 1, Some("other_space"), Some(&allowed))
-            .await
-            .unwrap()
-            .is_empty());
-        assert!(search
-            .search_scoped("patent", 1, None, Some(&HashSet::new()))
-            .await
-            .unwrap()
-            .is_empty());
-    }
-
-    /// A space's whole document list arrives here as the allow-list, so it
-    /// must not cost one SQL variable per document: SQLite allows 32,766.
-    #[tokio::test]
-    async fn an_allow_list_larger_than_sqlites_variable_limit_still_searches() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql("CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-            CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-            CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-            CREATE VIRTUAL TABLE chunks_trigram USING fts5(chunk_id UNINDEXED, content, tokenize='trigram');
-            INSERT INTO text_chunks VALUES ('a','other','patent'), ('b','doc-7','patent manual');
-            INSERT INTO chunks_fts SELECT id,content FROM text_chunks;
-            INSERT INTO chunks_trigram SELECT id,content FROM text_chunks;")
-            .execute(&pool).await.unwrap();
-        let allowed: HashSet<String> = (0..40_000).map(|n| format!("doc-{n}")).collect();
-
-        let hits = SqliteTextSearch::new(Database::new(pool))
-            .search_scoped("patent", 5, None, Some(&allowed))
-            .await
-            .unwrap();
-
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].doc_id, "doc-7");
-    }
-
-    /// From a real turn: markdown emphasis made the query look like explicit
-    /// FTS syntax, FTS5 read `- The` as a column filter, and the keyword branch
-    /// failed with "no such column: The" instead of falling back.
-    #[tokio::test]
-    async fn prose_that_fts5_reads_as_a_column_filter_still_searches() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql("CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-            CREATE TABLE documents(id TEXT, owner_conversation_id TEXT);
-            CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-            CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-            INSERT INTO text_chunks VALUES ('a','silo','a giant underground structure of many levels');
-            INSERT INTO chunks_fts SELECT id,content FROM text_chunks;")
-            .execute(&pool).await.unwrap();
-        let search = SqliteTextSearch::new(Database::new(pool));
-
-        let hits = search
-            .search_scoped(
-                "The world and its rules - The Silo is a giant underground structure of **144 levels**",
-                5,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
-
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].doc_id, "silo");
-    }
-
-    #[tokio::test]
-    async fn a_vault_wide_search_leaves_chat_attachments_out_before_the_limit() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql("CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-            CREATE TABLE documents(id TEXT, owner_conversation_id TEXT);
-            CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-            CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-            CREATE VIRTUAL TABLE chunks_trigram USING fts5(chunk_id UNINDEXED, content, tokenize='trigram');
-            INSERT INTO documents VALUES ('library', NULL), ('attached', 'some-chat');
-            INSERT INTO text_chunks VALUES ('a','attached','patent patent patent'), ('l','library','patent manual');
-            INSERT INTO chunks_fts SELECT id,content FROM text_chunks;
-            INSERT INTO chunks_trigram SELECT id,content FROM text_chunks;")
-            .execute(&pool).await.unwrap();
-        let search = SqliteTextSearch::new(Database::new(pool));
-
-        let vault_wide = search.search_scoped("patent", 1, None, None).await.unwrap();
-        assert_eq!(vault_wide.len(), 1);
-        assert_eq!(vault_wide[0].doc_id, "library");
-
-        let allowed = HashSet::from(["attached".to_owned()]);
-        let chat = search
-            .search_scoped("patent", 1, None, Some(&allowed))
-            .await
-            .unwrap();
-        assert_eq!(chat[0].doc_id, "attached");
-    }
-}
-
 /// SQLite-based text search implementation using FTS5
 ///
 /// Uses the chunks_fts and chunks_trigram virtual tables, which are kept in
-/// sync with text_chunks by triggers (see the schema migration).
+/// sync with text_chunks by triggers (see the schema migration). They hold
+/// words but no text: a hit's rowid leads to its passage through
+/// chunk_fts_rowids.
 pub struct SqliteTextSearch {
     database: Database,
     header_weight: f64,
@@ -249,35 +116,157 @@ impl TextSearchPort for SqliteTextSearch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lattice_core::shared::testing::sqlite::migrated_in_memory;
     use sqlx::SqlitePool;
 
-    async fn corpus() -> SqlitePool {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
+    /// A library of one-passage documents, each given as the passage's id, the
+    /// document's id and the text.
+    async fn library(passages: &[(&str, &str, &str)]) -> SqlitePool {
+        let pool = migrated_in_memory().await.unwrap();
+        for (passage, document, content) in passages {
+            sqlx::query(
+                "INSERT INTO documents (id, file_path, file_name, size_bytes, modified_at, checksum)
+                 VALUES (?1, '/' || ?1, ?1, 1, CURRENT_TIMESTAMP, ?1)",
+            )
+            .bind(document)
+            .execute(&pool)
             .await
             .unwrap();
+            sqlx::query(
+                "INSERT INTO text_chunks (id, document_id, content, chunk_index) VALUES (?, ?, ?, 0)",
+            )
+            .bind(passage)
+            .bind(document)
+            .bind(content)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        pool
+    }
+
+    async fn corpus() -> SqlitePool {
+        library(&[
+            (
+                "a",
+                "doc-a",
+                "Incident ERR-4012 raised in 2026 after a 429 response",
+            ),
+            (
+                "b",
+                "doc-b",
+                "日本語サポート時間。担当チームは月曜日から金曜日まで対応します。",
+            ),
+            ("c", "doc-c", "Политика хранения резервных копий"),
+            (
+                "d",
+                "doc-d",
+                "El horario de atención en español incluye los sábados",
+            ),
+        ])
+        .await
+    }
+
+    #[tokio::test]
+    async fn selected_document_filter_runs_before_limit() {
+        let pool = library(&[
+            ("a", "other", "patent"),
+            ("b", "selected", "patent manual introduction"),
+        ])
+        .await;
         sqlx::raw_sql(
-            "CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-             CREATE TABLE documents(id TEXT, owner_conversation_id TEXT);
-             CREATE TABLE document_space_memberships(document_id TEXT, space_id TEXT);
-             CREATE VIRTUAL TABLE chunks_fts USING fts5(
-                chunk_id UNINDEXED, content,
-                tokenize='porter unicode61 remove_diacritics 2');
-             CREATE VIRTUAL TABLE chunks_trigram USING fts5(
-                chunk_id UNINDEXED, content, tokenize='trigram');
-             INSERT INTO text_chunks VALUES
-                ('a','doc-a','Incident ERR-4012 raised in 2026 after a 429 response'),
-                ('b','doc-b','日本語サポート時間。担当チームは月曜日から金曜日まで対応します。'),
-                ('c','doc-c','Политика хранения резервных копий'),
-                ('d','doc-d','El horario de atención en español incluye los sábados');
-             INSERT INTO chunks_fts SELECT id, content FROM text_chunks;
-             INSERT INTO chunks_trigram SELECT id, content FROM text_chunks;",
+            "INSERT INTO conversation_spaces (id, name) VALUES ('space', 'Space');
+             INSERT INTO document_space_memberships (document_id, space_id)
+             VALUES ('other', 'space'), ('selected', 'space');",
         )
         .execute(&pool)
         .await
         .unwrap();
-        pool
+        let search = SqliteTextSearch::new(Database::new(pool));
+        let allowed = HashSet::from(["selected".into()]);
+        for space in [None, Some("space")] {
+            let hits = search
+                .search_scoped("patent", 1, space, Some(&allowed))
+                .await
+                .unwrap();
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].doc_id, "selected");
+        }
+        assert!(search
+            .search_scoped("patent", 1, Some("other_space"), Some(&allowed))
+            .await
+            .unwrap()
+            .is_empty());
+        assert!(search
+            .search_scoped("patent", 1, None, Some(&HashSet::new()))
+            .await
+            .unwrap()
+            .is_empty());
+    }
+
+    /// A space's whole document list arrives here as the allow-list, so it
+    /// must not cost one SQL variable per document: SQLite allows 32,766.
+    #[tokio::test]
+    async fn an_allow_list_larger_than_sqlites_variable_limit_still_searches() {
+        let pool = library(&[("a", "other", "patent"), ("b", "doc-7", "patent manual")]).await;
+        let allowed: HashSet<String> = (0..40_000).map(|n| format!("doc-{n}")).collect();
+
+        let hits = SqliteTextSearch::new(Database::new(pool))
+            .search_scoped("patent", 5, None, Some(&allowed))
+            .await
+            .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].doc_id, "doc-7");
+    }
+
+    /// From a real turn: markdown emphasis made the query look like explicit
+    /// FTS syntax, FTS5 read `- The` as a column filter, and the keyword branch
+    /// failed with "no such column: The" instead of falling back.
+    #[tokio::test]
+    async fn prose_that_fts5_reads_as_a_column_filter_still_searches() {
+        let pool = library(&[("a", "silo", "a giant underground structure of many levels")]).await;
+        let search = SqliteTextSearch::new(Database::new(pool));
+
+        let hits = search
+            .search_scoped(
+                "The world and its rules - The Silo is a giant underground structure of **144 levels**",
+                5,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].doc_id, "silo");
+    }
+
+    #[tokio::test]
+    async fn a_vault_wide_search_leaves_chat_attachments_out_before_the_limit() {
+        let pool = library(&[
+            ("a", "attached", "patent patent patent"),
+            ("l", "library", "patent manual"),
+        ])
+        .await;
+        sqlx::query(
+            "UPDATE documents SET owner_conversation_id = 'some-chat' WHERE id = 'attached'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let search = SqliteTextSearch::new(Database::new(pool));
+
+        let vault_wide = search.search_scoped("patent", 1, None, None).await.unwrap();
+        assert_eq!(vault_wide.len(), 1);
+        assert_eq!(vault_wide[0].doc_id, "library");
+
+        let allowed = HashSet::from(["attached".to_owned()]);
+        let chat = search
+            .search_scoped("patent", 1, None, Some(&allowed))
+            .await
+            .unwrap();
+        assert_eq!(chat[0].doc_id, "attached");
     }
 
     async fn top(query: &str) -> Option<String> {
@@ -337,29 +326,28 @@ mod tests {
     /// the weight applies to `header`, not to `content`.
     #[tokio::test]
     async fn the_header_column_carries_its_own_weight() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
-            .await
-            .unwrap();
-        sqlx::raw_sql(
-            "CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT);
-             CREATE TABLE documents(id TEXT, owner_conversation_id TEXT);
-             CREATE VIRTUAL TABLE chunks_fts USING fts5(
-                chunk_id UNINDEXED, content, header,
-                tokenize='porter unicode61 remove_diacritics 2');
-             INSERT INTO text_chunks VALUES
-                ('titled','doc-titled','quarterly figures for the region'),
-                ('body','doc-body','retention quarterly figures for the region');
-             INSERT INTO chunks_fts VALUES
-                ('titled','quarterly figures for the region','Retention handbook'),
-                ('body','retention quarterly figures for the region','Regional notes');
-             INSERT INTO text_chunks VALUES ('other','doc-other','unrelated words');
-             INSERT INTO chunks_fts VALUES ('other','unrelated words','Misc');",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let pool = library(&[
+            ("titled", "doc-titled", "quarterly figures for the region"),
+            (
+                "body",
+                "doc-body",
+                "retention quarterly figures for the region",
+            ),
+            ("other", "doc-other", "unrelated words"),
+        ])
+        .await;
+        for (passage, prefix) in [
+            ("titled", "Retention handbook"),
+            ("body", "Regional notes"),
+            ("other", "Misc"),
+        ] {
+            sqlx::query("UPDATE text_chunks SET context_prefix = ? WHERE id = ?")
+                .bind(prefix)
+                .bind(passage)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
         let db = Database::new(pool.clone());
         let first = |search: SqliteTextSearch| async move {
             search
@@ -393,30 +381,41 @@ mod tests {
             .is_empty());
     }
 
+    /// Writing to the library goes on after a clear: a passage the indexes no
+    /// longer have can still be changed and deleted.
+    #[tokio::test]
+    async fn a_passage_can_be_changed_and_deleted_after_a_clear() {
+        let pool = corpus().await;
+        let search = SqliteTextSearch::new(Database::new(pool.clone()));
+        search.clear().await.unwrap();
+        assert_eq!(search.count().await.unwrap(), 0);
+
+        sqlx::query("UPDATE text_chunks SET content = 'zirconium' WHERE id = 'a'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM text_chunks WHERE id = 'b'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let hits = search.search("zirconium", 5).await.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].chunk_id, "a");
+        assert_eq!(search.count().await.unwrap(), 1);
+    }
+
     #[tokio::test]
     async fn clearing_leaves_the_words_index_alone_when_the_trigram_index_cannot_be_cleared() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect(":memory:")
+        let pool = library(&[("a", "doc-a", "alpha")]).await;
+        sqlx::query("DROP TABLE chunks_trigram")
+            .execute(&pool)
             .await
             .unwrap();
-        sqlx::raw_sql(
-            "CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, content);
-             INSERT INTO chunks_fts(chunk_id, content) VALUES ('a', 'alpha');",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let search = SqliteTextSearch::new(Database::new(pool));
 
-        assert!(SqliteTextSearch::new(Database::new(pool.clone()))
-            .clear()
-            .await
-            .is_err());
+        assert!(search.clear().await.is_err());
 
-        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chunks_fts")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(rows, 1);
+        assert_eq!(search.count().await.unwrap(), 1);
     }
 }

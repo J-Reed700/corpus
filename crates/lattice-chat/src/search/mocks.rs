@@ -211,14 +211,6 @@ impl BM25SearchTrait for MockBM25Search {
             .take(top_k)
             .collect())
     }
-
-    async fn optimize_index(&self) -> Result<()> {
-        Ok(())
-    }
-
-    async fn rebuild_index(&self) -> Result<()> {
-        Ok(())
-    }
 }
 
 /// A keyword index with nothing in it.

@@ -150,9 +150,8 @@ async fn chunk_text_prefixes_each_part_the_embedder_returns() {
     for (index, chunk) in chunks.iter().enumerate() {
         assert_eq!(chunk.original_content, text);
         assert_eq!(chunk.chunk_index, index);
-        assert_eq!(chunk.context_prefix, "[Document: Web Article]");
         assert_eq!(
-            chunk.contextualized_content,
+            chunk.embedding_text(),
             format!("[Document: Web Article]\n\n{text}")
         );
     }

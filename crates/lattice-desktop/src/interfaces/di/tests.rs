@@ -438,7 +438,7 @@ mod di_integration_tests {
 
             let chunk = container
                 .chunks()
-                .create(doc.id().as_str(), content, None, None, 0, None, None)
+                .create(doc.id().as_str(), content, None, 0, None, None)
                 .await
                 .unwrap();
 

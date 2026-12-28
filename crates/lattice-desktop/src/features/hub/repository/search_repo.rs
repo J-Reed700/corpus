@@ -64,24 +64,26 @@ impl TextSearchPort for HubScopedTextSearch {
         let mut qb = match fts_query.index {
             FtsIndex::Words => QueryBuilder::<Sqlite>::new(
                 "SELECT c.id as chunk_id, c.document_id, c.content, \
-                 bm25(chunks_fts, 0.0, 1.0, ",
+                 bm25(chunks_fts, 1.0, ",
             ),
             FtsIndex::Trigram => QueryBuilder::<Sqlite>::new(
                 "SELECT c.id as chunk_id, c.document_id, c.content, \
-                 bm25(chunks_trigram, 0.0, 1.0, ",
+                 bm25(chunks_trigram, 1.0, ",
             ),
         };
         qb.push_bind(HEADER_BM25_WEIGHT);
         qb.push(match fts_query.index {
             FtsIndex::Words => {
                 ") as score FROM chunks_fts \
-                 JOIN text_chunks c ON chunks_fts.chunk_id = c.id \
+                 JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_fts.rowid \
+                 JOIN text_chunks c ON c.id = ids.chunk_id \
                  JOIN documents d ON d.id = c.document_id \
                  WHERE chunks_fts MATCH "
             }
             FtsIndex::Trigram => {
                 ") as score FROM chunks_trigram \
-                 JOIN text_chunks c ON chunks_trigram.chunk_id = c.id \
+                 JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_trigram.rowid \
+                 JOIN text_chunks c ON c.id = ids.chunk_id \
                  JOIN documents d ON d.id = c.document_id \
                  WHERE chunks_trigram MATCH "
             }

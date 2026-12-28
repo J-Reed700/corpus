@@ -14,8 +14,8 @@ use sqlx::SqliteConnection;
 use std::collections::HashMap;
 
 const IDS_PER_STATEMENT: usize = rows_per_statement(1, 0);
-/// Chunk rows one INSERT takes: fifteen bound fields each.
-pub const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(15, 0);
+/// Chunk rows one INSERT takes: fourteen bound fields each.
+pub const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(14, 0);
 
 pub async fn save(tx: &mut WriteTx, chunk: &ChunkEntity) -> Result<()> {
     let model = ChunkMapper::to_model(chunk)?;
@@ -24,14 +24,13 @@ pub async fn save(tx: &mut WriteTx, chunk: &ChunkEntity) -> Result<()> {
         r#"
         INSERT INTO text_chunks (
             id, document_id, content, chunk_index,
-            contextualized_content, context_prefix, start_char, end_char,
+            context_prefix, start_char, end_char,
             language, token_count, word_count, has_code, section, page_number, from_ocr
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             content = excluded.content,
             chunk_index = excluded.chunk_index,
-            contextualized_content = excluded.contextualized_content,
             context_prefix = excluded.context_prefix,
             start_char = excluded.start_char,
             end_char = excluded.end_char,
@@ -47,7 +46,6 @@ pub async fn save(tx: &mut WriteTx, chunk: &ChunkEntity) -> Result<()> {
     .bind(&model.document_id)
     .bind(&model.content)
     .bind(model.chunk_index)
-    .bind(&model.contextualized_content)
     .bind(&model.context_prefix)
     .bind(model.start_char)
     .bind(model.end_char)
@@ -70,7 +68,7 @@ pub async fn find_by_id(conn: &mut SqliteConnection, id: &str) -> Result<Option<
         r#"
         SELECT
             id, document_id, content, chunk_index,
-            contextualized_content, context_prefix,
+            context_prefix,
             start_char, end_char, language,
             token_count, word_count, has_code, section, page_number, from_ocr
         FROM text_chunks
@@ -93,7 +91,7 @@ pub async fn find_all(conn: &mut SqliteConnection) -> Result<Vec<ChunkEntity>> {
         r#"
         SELECT
             id, document_id, content, chunk_index,
-            contextualized_content, context_prefix,
+            context_prefix,
             start_char, end_char, language,
             token_count, word_count, has_code, section, page_number, from_ocr
         FROM text_chunks
@@ -119,7 +117,7 @@ pub async fn find_by_ids(conn: &mut SqliteConnection, ids: &[String]) -> Result<
             r#"
             SELECT
                 id, document_id, content, chunk_index,
-                contextualized_content, context_prefix,
+                context_prefix,
                 start_char, end_char, language,
                 token_count, word_count, has_code, section, page_number, from_ocr
             FROM text_chunks
@@ -226,7 +224,7 @@ pub async fn find_by_document_limit(
         r#"
         SELECT
             id, document_id, content, chunk_index,
-            contextualized_content, context_prefix,
+            context_prefix,
             start_char, end_char, language,
             token_count, word_count, has_code, section, page_number, from_ocr
         FROM text_chunks
@@ -323,7 +321,7 @@ pub async fn save_batch_optimized(tx: &mut WriteTx, chunks: &[ChunkEntity]) -> R
         let mut query_builder = QueryBuilder::new(
             "INSERT INTO text_chunks (
                 id, document_id, content, chunk_index,
-                contextualized_content, context_prefix, start_char, end_char,
+                context_prefix, start_char, end_char,
                 language, token_count, word_count, has_code, section, page_number, from_ocr
             ) ",
         );
@@ -333,7 +331,6 @@ pub async fn save_batch_optimized(tx: &mut WriteTx, chunks: &[ChunkEntity]) -> R
                 .push_bind(&model.document_id)
                 .push_bind(&model.content)
                 .push_bind(model.chunk_index)
-                .push_bind(&model.contextualized_content)
                 .push_bind(&model.context_prefix)
                 .push_bind(model.start_char)
                 .push_bind(model.end_char)
@@ -350,7 +347,6 @@ pub async fn save_batch_optimized(tx: &mut WriteTx, chunks: &[ChunkEntity]) -> R
             " ON CONFLICT(id) DO UPDATE SET \
              content = excluded.content, \
              chunk_index = excluded.chunk_index, \
-             contextualized_content = excluded.contextualized_content, \
              context_prefix = excluded.context_prefix, \
              start_char = excluded.start_char, \
              end_char = excluded.end_char, \

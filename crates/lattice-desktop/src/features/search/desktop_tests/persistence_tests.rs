@@ -25,7 +25,7 @@ async fn database() -> SqlitePool {
         .await
         .unwrap();
     for statement in [
-        "CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, contextualized_content TEXT, document_id TEXT)",
+        "CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, context_prefix TEXT, document_id TEXT)",
         "CREATE TABLE text_embeddings (id TEXT PRIMARY KEY, chunk_id TEXT, embedding BLOB, model_name TEXT, dimension INTEGER)",
         "CREATE TABLE embedding_generation_vectors (model_identity TEXT, chunk_id TEXT, content_hash TEXT, embedding BLOB, dimension INTEGER, PRIMARY KEY(model_identity, chunk_id))",
         "CREATE TABLE vector_index_state (id INTEGER PRIMARY KEY, write_counter INTEGER NOT NULL DEFAULT 0)",

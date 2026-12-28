@@ -74,9 +74,9 @@ async fn real_model_import_search_and_disk_restart_preserve_results() {
         .bind(doc.id().as_str()).bind(source.to_str().unwrap())
         .execute(&mut *tx).await.unwrap();
     for (chunk, vector) in doc.chunks().iter().zip(&embeddings) {
-        sqlx::query("INSERT INTO text_chunks (id, document_id, content, contextualized_content, chunk_index) VALUES (?, ?, ?, ?, ?)")
+        sqlx::query("INSERT INTO text_chunks (id, document_id, content, context_prefix, chunk_index) VALUES (?, ?, ?, ?, ?)")
             .bind(chunk.id().as_str()).bind(doc.id().as_str()).bind(chunk.content())
-            .bind(chunk.embedding_text()).bind(chunk.chunk_index() as i64)
+            .bind(chunk.context_prefix()).bind(chunk.chunk_index() as i64)
             .execute(&mut *tx).await.unwrap();
         sqlx::query("INSERT INTO text_embeddings (id, chunk_id, embedding, model_name, dimension) VALUES (?, ?, ?, ?, ?)")
             .bind(embedding_encoding::vector_key(chunk.id().as_str())).bind(chunk.id().as_str())

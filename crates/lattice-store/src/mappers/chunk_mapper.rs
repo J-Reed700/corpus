@@ -14,7 +14,6 @@
 //! ## Field Mapping
 //!
 //! The database model contains additional fields not present in the domain entity:
-//! - `contextualized_content` - Used for retrieval augmentation (infrastructure concern)
 //! - `context_prefix` - Context for the chunk (infrastructure concern)
 //! - `start_char`, `end_char` - Character positions (infrastructure concern)
 //!
@@ -41,7 +40,6 @@ pub struct ChunkModel {
     pub content: String,
     pub chunk_index: i64,
     // Infrastructure-only fields (not in domain entity)
-    pub contextualized_content: Option<String>,
     pub context_prefix: Option<String>,
     pub start_char: Option<i64>,
     pub end_char: Option<i64>,
@@ -81,7 +79,6 @@ impl ChunkMapper {
             content: entity.content().to_string(),
             chunk_index: to_sqlite_integer(entity.index(), "chunk_index")?,
             // Infrastructure-only fields - not in domain entity
-            contextualized_content: entity.context_prefix().map(|_| entity.embedding_text()),
             context_prefix: entity.context_prefix().map(str::to_owned),
             start_char: entity
                 .start_char()

@@ -23,7 +23,6 @@ pub trait ChunkRepositoryPort: RepositoryPort<Chunk> + Send + Sync {
         document_id: &str,
         content: &str,
         context_prefix: Option<&str>,
-        contextualized_content: Option<&str>,
         index: usize,
         start_char: Option<i64>,
         end_char: Option<i64>,

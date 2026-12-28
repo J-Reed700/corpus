@@ -48,11 +48,10 @@ async fn table_exists(
 }
 
 /// Deals with the FTS5 indexes after the excluded tables have been emptied.
-/// They are ordinary FTS5 tables kept in sync by triggers on kept tables, so
-/// their content is carried verbatim: a rebuild would only re-derive what is
-/// copied, and a delete would lose text no restore trigger rebuilds. The loop
-/// handles a future external-content index over an excluded table by
-/// rebuilding it.
+/// They are kept in sync by triggers on kept tables, so they are carried
+/// verbatim: a rebuild would only re-derive what is copied, and a delete would
+/// lose text no restore trigger rebuilds. The loop handles a future
+/// external-content index over an excluded table by rebuilding it.
 async fn reconcile_fts_tables(
     tx: &mut WriteTx,
     cleared: &[String],
@@ -65,7 +64,7 @@ async fn reconcile_fts_tables(
     for (name, sql) in rows {
         let Some(sql) = sql else { continue };
         let Some(content_table) = fts_external_content_table(&sql) else {
-            debug!(table = %name, "fts5 index stores its own content; kept verbatim");
+            debug!(table = %name, "fts5 index depends on no other table; kept verbatim");
             continue;
         };
         if !cleared.iter().any(|t| t == &content_table) {

@@ -85,19 +85,17 @@ class FtsMaintenanceTest(unittest.TestCase):
         self.assertIsNone(self.db.execute("SELECT 1 FROM conversation_search_fts_rowids WHERE source_id='renamed-bookmark'").fetchone())
         self.assertEqual(self.matches("conversation_search_fts", "original"), 3)
 
-    def test_rollback_clear_and_rebuild_preserve_mapping(self):
+    def test_rollback_and_clear_preserve_mapping(self):
         rowid = self.db.execute("SELECT fts_rowid FROM chunk_fts_rowids WHERE chunk_id='c1'").fetchone()[0]
         self.db.execute("BEGIN")
         self.db.execute("UPDATE text_chunks SET content='temporary' WHERE id='c1'")
         self.db.rollback()
-        self.assertEqual(self.db.execute("SELECT content FROM chunks_fts WHERE rowid=?", (rowid,)).fetchone()[0], "alpha original")
+        self.assertEqual(self.db.execute("SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH 'alpha original'").fetchall(), [(rowid,)])
         self.db.execute("DELETE FROM chunks_fts")
         self.db.execute("DELETE FROM chunks_trigram")
         self.db.execute("UPDATE text_chunks SET content='after clear' WHERE id='c1'")
         self.assertEqual(self.matches("chunks_fts", "clear"), 1)
-        self.assertEqual(self.db.execute("SELECT count(*) FROM chunks_fts WHERE chunk_id='c1'").fetchone()[0], 1)
-        self.db.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
-        self.db.execute("INSERT INTO chunks_trigram(chunks_trigram) VALUES('rebuild')")
+        self.assertEqual(self.db.execute("SELECT rowid FROM chunks_fts").fetchall(), [(rowid,)])
         self.db.execute("DELETE FROM text_chunks WHERE id='c1'")
         self.assertEqual(self.matches("chunks_fts", "clear"), 0)
 
