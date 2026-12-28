@@ -254,9 +254,11 @@ async fn a_correction_moves_with_the_chat_its_memory_was_learned_in() {
         assert_eq!(moved.evidence.len(), 1);
     }
     apply(&db, "restore", &forgotten).await.unwrap();
+    // A correction forgotten before the chat moved restores privately so moving
+    // the chat never carries a forgotten memory into a new space's audience.
     assert_eq!(
         audience(&db, &forgotten).await,
-        shared_with("space", Some("sp_health"))
+        shared_with("conversation", None)
     );
     assert_eq!(kept_in(&pool, &elsewhere).await, "sp_work");
     assert_eq!(
@@ -307,4 +309,114 @@ async fn a_correction_of_merged_memories_stays_until_all_their_chats_have_moved(
         HashSet::from([corrected, "tea".into(), "chai".into()]),
         "the page shows every memory that was merged"
     );
+}
+
+#[tokio::test]
+async fn restoring_forgotten_correction_after_moving_chat_stays_private_even_at_same_sensitivity() {
+    let (db, pool) = setup().await;
+    insert_space(&pool, "sp_a", "Space A", "personal").await;
+    insert_space(&pool, "sp_b", "Space B", "personal").await;
+    insert_chat(&pool, "chat_x", "sp_a").await;
+    learn(&pool, "orig", "chat_x", "user_fact", "Secret project note").await;
+
+    let corrected = correct(&db, "orig", "Refined secret project note").await;
+    assert_eq!(
+        audience(&db, &corrected).await,
+        shared_with("space", Some("sp_a"))
+    );
+
+    apply(&db, "forget", &corrected).await.unwrap();
+    move_chat(&db, "chat_x", "sp_b").await;
+
+    // The forgotten snapshot must have been cleared rather than rewritten to `sp_b`.
+    let snapshot: (Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT forgotten_scope_kind, forgotten_scope_key, forgotten_space_level \
+         FROM conversation_memory_attributes WHERE item_id = ?",
+    )
+    .bind(&corrected)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(snapshot, (None, None, None));
+
+    // Restoring after the move keeps the memory private (`conversation`), never
+    // exposing it to `sp_b` or any client granted `Only([sp_b])`. No chat uses it
+    // then, so the answer says so.
+    let restored = commands::memory_apply_command_impl(
+        &db,
+        &NoopHubSpokeTrigger,
+        command("restore", &corrected),
+    )
+    .await
+    .unwrap();
+    assert!(restored.restored_unused);
+    assert_eq!(
+        audience(&db, &corrected).await,
+        shared_with("conversation", None)
+    );
+
+    // One that comes back as it was is not counted.
+    insert_chat(&pool, "chat_y", "sp_a").await;
+    learn(&pool, "kept", "chat_y", "user_fact", "Drinks tea").await;
+    apply(&db, "forget", &corrected).await.unwrap();
+    apply(&db, "forget", "kept").await.unwrap();
+    let both = bulk(&db, &NoopHubSpokeTrigger, "restore", &[&corrected, "kept"]).await;
+    assert_eq!((both.updated_count, both.restored_unused_count), (2, 1));
+}
+
+#[tokio::test]
+async fn moving_a_chat_updates_vector_conversation_id_for_moved_corrections() {
+    let (db, pool) = setup().await;
+    insert_space(&pool, "sp_work", "Work", "personal").await;
+    insert_space(&pool, "sp_health", "Health", "sensitive").await;
+    insert_chat(&pool, "chat", "sp_work").await;
+    learn(&pool, "tea", "chat", "preference", "I like tea").await;
+
+    let corrected = correct(&db, "tea", "Prefers oolong tea").await;
+    let detail = item(&db, &corrected).await;
+    let old_conv = detail.conversation_id.clone();
+    assert_eq!(old_conv, "manual_memory:sp_work");
+    let evidence_msg_id = detail.evidence[0].message_id.clone();
+
+    // Attach an embedding vector to the correction's evidence note.
+    let emb_bytes: Vec<u8> = [1.0f32, 0.0f32]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    sqlx::query(
+        "INSERT INTO conversation_memory_vectors \
+            (id, conversation_id, message_id, role, content, embedding, dimension, embedding_model) \
+         VALUES ('vec_1', ?, ?, 'user', 'Prefers oolong tea', ?, 2, 'test-model')",
+    )
+    .bind(&old_conv)
+    .bind(&evidence_msg_id)
+    .bind(&emb_bytes)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    move_chat(&db, "chat", "sp_health").await;
+
+    let vec_conv: String = sqlx::query_scalar(
+        "SELECT conversation_id FROM conversation_memory_vectors WHERE message_id = ?",
+    )
+    .bind(&evidence_msg_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(vec_conv, "manual_memory:sp_health");
+
+    // Deleting the old anchor conversation must NOT cascade-delete the moved vector.
+    sqlx::query("DELETE FROM conversations WHERE id = ?")
+        .bind(&old_conv)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM conversation_memory_vectors WHERE message_id = ?")
+            .bind(&evidence_msg_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(remaining, 1);
 }

@@ -389,19 +389,48 @@ describe('MemoryHubTab', () => {
     expect(api.hubSetSpaceSensitivity).not.toHaveBeenCalled();
   });
 
-  it('asks before changing the level of unfiled documents', async () => {
+  it('previews gaining clients and asks before changing the level of unfiled documents', async () => {
+    const defaultImpact = {
+      spaceId: '',
+      currentSensitivity: 'sensitive',
+      nextSensitivity: 'public',
+      gainingRead: [{ id: 'c1', name: 'Builder' }],
+      losingRead: [],
+    };
     const { api } = renderHubTab({
       hubListVaults: vi.fn().mockResolvedValue({ ok: true, data: restrictedVault }),
+      hubPreviewDefaultSensitivityChange: vi.fn().mockResolvedValue({ ok: true, data: defaultImpact }),
+      hubSetDefaultVaultSensitivity: vi.fn().mockResolvedValue({ ok: true, data: defaultImpact }),
     });
     openTab(/Vaults/);
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Default vault sensitivity' })).toBeEnabled(),
     );
     await choose('Default vault sensitivity', 'Public');
-    expect(await screen.findByText(/will count as Public/)).toBeInTheDocument();
+    expect(await screen.findByText(/will count as Public.*grant read access to: Builder/)).toBeInTheDocument();
     expect(api.hubSetDefaultVaultSensitivity).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /^Change level/ }));
-    await waitFor(() => expect(api.hubSetDefaultVaultSensitivity).toHaveBeenCalledWith('public'));
+    await waitFor(() =>
+      expect(api.hubSetDefaultVaultSensitivity).toHaveBeenCalledWith('public', ['c1']),
+    );
+  });
+
+  it('aborts changing unfiled document sensitivity when preview fails', async () => {
+    const { api } = renderHubTab({
+      hubListVaults: vi.fn().mockResolvedValue({ ok: true, data: restrictedVault }),
+      hubPreviewDefaultSensitivityChange: vi.fn().mockResolvedValue({
+        ok: false,
+        error: 'database is locked',
+      }),
+    });
+    openTab(/Vaults/);
+    const select = await screen.findByRole('combobox', { name: 'Default vault sensitivity' });
+    await waitFor(() => expect(select).toBeEnabled());
+    await choose('Default vault sensitivity', 'Public');
+    await waitFor(() => expect(api.hubPreviewDefaultSensitivityChange).toHaveBeenCalledWith('public'));
+    await waitFor(() => expect(select).toBeEnabled());
+    expect(api.hubSetDefaultVaultSensitivity).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('never passes off a failed load as having no clients or spaces', async () => {
@@ -609,8 +638,8 @@ describe('MemoryHubTab', () => {
     expect(await screen.findByText(/grant read access to: Builder\./)).not.toHaveTextContent('Auto-push');
   });
 
-  it('says sending resumes when the change needs no confirming', async () => {
-    renderHubTab({
+  it('asks before lowering a Restricted space with auto-push still on even when no client gains read access', async () => {
+    const { api } = renderHubTab({
       hubGetSpokeStatus: vi.fn().mockResolvedValue({ ok: true, data: spokeStatus }),
       hubListVaults: vi.fn().mockResolvedValue({ ok: true, data: restrictedPushing }),
       hubPreviewSensitivityChange: vi.fn().mockResolvedValue({
@@ -620,8 +649,11 @@ describe('MemoryHubTab', () => {
     });
     openTab(/Vaults/);
     await choose('Sensitivity for Health', 'Public');
+    expect(await screen.findByRole('dialog')).toHaveTextContent(resumes);
+    expect(api.hubSetSpaceSensitivity).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm change/ }));
     await waitFor(() =>
-      expect(useToastStore.getState().toasts.map((t) => t.message)).toContain(resumes),
+      expect(api.hubSetSpaceSensitivity).toHaveBeenCalledWith('sp_health', 'public', []),
     );
   });
 
@@ -744,7 +776,7 @@ describe('MemoryHubTab', () => {
     const running = {
       state: 'running', boundAddr: '127.0.0.1:7420', startedAt: '2026-12-20T00:00:00Z', error: null,
       enabled: true, autoStart: false, configuredBindAddr: '127.0.0.1:7420', allowHosts: [], allowOrigins: [],
-      defaultVaultSensitivity: 'personal',
+      defaultVaultSensitivity: 'personal', mcpEndpoint: 'http://127.0.0.1:7420/mcp',
     };
     const hubGetHostStatus = vi.fn().mockResolvedValue({ ok: true, data: running });
     renderHubTab({
@@ -826,5 +858,148 @@ describe('MemoryHubTab', () => {
     fireEvent.change(urlInput, { target: { value: 'https://hub-b.example' } });
     expect(tokenInput).toHaveValue('');
     expect(screen.queryByText('Token saved')).not.toBeInTheDocument();
+  });
+
+  it('treats distinct reverse-proxy path prefixes as different Hubs while normalizing /mcp', async () => {
+    const proxyRunning = {
+      ...spokeStatus,
+      hubUrl: 'https://proxy.example.com/hub-a',
+      hasCredential: true,
+      pullSync: {
+        ...spokeStatus.pullSync,
+        state: 'running',
+        hubUrl: 'https://proxy.example.com/hub-a',
+      },
+    };
+    const { api } = renderHubTab({
+      hubGetSpokeStatus: vi.fn().mockResolvedValue({ ok: true, data: proxyRunning }),
+      hubSaveSpokeConfig: vi.fn().mockResolvedValue({ ok: true, data: proxyRunning }),
+    });
+    const urlInput = await screen.findByLabelText('Hub URL');
+    expect(screen.getByText('Token saved')).toBeInTheDocument();
+
+    // Same reverse-proxy base path with `/mcp` suffix is the same Hub.
+    fireEvent.change(urlInput, { target: { value: 'https://proxy.example.com/hub-a/mcp/' } });
+    expect(screen.getByText('Token saved')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
+    await waitFor(() => expect(api.hubSaveSpokeConfig).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Stop the sync?')).not.toBeInTheDocument();
+
+    // Different reverse-proxy prefix on the same origin is a different Hub.
+    fireEvent.change(urlInput, { target: { value: 'https://proxy.example.com/hub-b' } });
+    expect(screen.queryByText('Token saved')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save connection' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
+    expect(await screen.findByText('Stop the sync?')).toBeInTheDocument();
+    expect(api.hubSaveSpokeConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('masks stale pull-sync status from a previous Hub and uses Rust mcpEndpoint for wildcard binds', async () => {
+    renderHubTab({
+      hubGetSpokeStatus: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          ...spokeStatus,
+          hubUrl: 'https://proxy.example.com/hub-b',
+          pullSync: {
+            ...spokeStatus.pullSync,
+            state: 'failed',
+            hubUrl: 'https://proxy.example.com/hub-a',
+            docsSynced: 7,
+            lastError: 'Hub A exploded',
+          },
+        },
+      }),
+    });
+    expect(await screen.findByText('Not syncing')).toBeInTheDocument();
+    expect(screen.getByText(/Documents: 0 copied/)).toBeInTheDocument();
+    expect(screen.queryByText('Hub A exploded')).not.toBeInTheDocument();
+  });
+
+  it('displays and copies the loopback mcpEndpoint provided by Rust when bound to 0.0.0.0', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubClipboard(writeText);
+    renderHubTab({
+      hubGetHostStatus: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          state: 'running',
+          boundAddr: '0.0.0.0:7420',
+          startedAt: '2026-12-20T00:00:00Z',
+          error: null,
+          enabled: true,
+          autoStart: false,
+          configuredBindAddr: '0.0.0.0:7420',
+          allowHosts: [],
+          allowOrigins: [],
+          defaultVaultSensitivity: 'personal',
+          mcpEndpoint: 'http://127.0.0.1:7420/mcp',
+        },
+      }),
+    });
+    expect(await screen.findByText('http://127.0.0.1:7420/mcp')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://127.0.0.1:7420/mcp'));
+  });
+
+  it('disables all host lifecycle controls while a host start or save is in flight', async () => {
+    let resolveStart: (value: unknown) => void = () => {};
+    renderHubTab({
+      hubStartHost: vi.fn(() => new Promise((resolve) => { resolveStart = resolve; })) as never,
+    });
+    const runSwitch = await screen.findByRole('switch', { name: /Run Memory Hub in this app/i });
+    const autoStartSwitch = screen.getByRole('switch', { name: /Start automatically with Lattice/i });
+    const saveButton = screen.getByRole('button', { name: 'Save host settings' });
+
+    fireEvent.click(runSwitch);
+    await waitFor(() => {
+      expect(runSwitch).toBeDisabled();
+      expect(autoStartSwitch).toBeDisabled();
+      expect(saveButton).toBeDisabled();
+    });
+
+    const startedHost = (await createVaultAPIMock().hubStartHost()).data;
+    await act(async () => resolveStart({ ok: true, data: startedHost }));
+    await waitFor(() => {
+      expect(runSwitch).toBeEnabled();
+      expect(autoStartSwitch).toBeEnabled();
+      expect(saveButton).toBeEnabled();
+    });
+  });
+
+  it('retries failed client loads, disables Revoke while pending, and ignores vault IDs in all-vaults mode', async () => {
+    const hubListClients = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'temporary lock' })
+      .mockResolvedValue({ ok: true, data: [builderClient] });
+    let resolveRevoke: (value: unknown) => void = () => {};
+    renderHubTab({
+      hubListClients,
+      hubListVaults: vi.fn().mockResolvedValue({ ok: true, data: restrictedVault }),
+      hubRevokeClient: vi.fn(() => new Promise((resolve) => { resolveRevoke = resolve; })) as never,
+    });
+    openTab(/Clients & Grants/);
+    expect(await screen.findByText(/temporary lock/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Builder')).toBeInTheDocument();
+
+    // Switching Read vaults to Selected only, ticking a vault, and returning to
+    // All vaults must not trigger a false dirty-discard prompt on Escape.
+    fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
+    await waitFor(() => expect(grantEditor()).toBeInTheDocument());
+    await choose('Read vaults', 'Selected only');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Health' }));
+    await choose('Read vaults', 'All vaults');
+    pressEscape();
+    expect(grantEditor()).not.toBeInTheDocument();
+    expect(discardQuestion()).not.toBeInTheDocument();
+
+    // Disables Revoke button while a revoke request is in flight.
+    const revokeBtn = screen.getByRole('button', { name: 'Revoke' });
+    fireEvent.click(revokeBtn);
+    fireEvent.click(await screen.findByRole('button', { name: /^Revoke client/ }));
+    await waitFor(() => expect(revokeBtn).toBeDisabled());
+    await act(async () => resolveRevoke({ ok: true, data: true }));
+    await waitFor(() => expect(revokeBtn).toBeEnabled());
   });
 });

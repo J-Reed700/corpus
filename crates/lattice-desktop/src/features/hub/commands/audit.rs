@@ -82,19 +82,44 @@ pub async fn hub_list_audit_entries_impl(
 /// Writes every audit entry that matches `query` to `target` as JSON Lines, one
 /// page (`MAX_AUDIT_PAGE_SIZE`) in memory at a time, and returns how many.
 ///
-/// The entries are gathered in a temporary file first, so an export that fails
-/// while reading leaves the file the user chose to replace as it was.
+/// The entries are gathered and synced in a sibling temporary file first, then
+/// atomically renamed into place so an export that fails mid-stream or on write
+/// leaves any existing `target` untouched.
 pub async fn hub_export_audit_jsonl_impl(
     db: &Database,
     query: Option<HubAuditQueryDto>,
     target: &Path,
 ) -> Result<u64> {
-    let failed = |error: std::io::Error| {
-        AppError::InternalError(format!("Couldn't export the audit log: {error}"))
+    let target_owned = target.to_path_buf();
+    let parent = target_owned
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let io_failed = |context: &'static str| {
+        move |error: std::io::Error| {
+            tracing::warn!(%error, context, "Audit log export I/O failed");
+            AppError::InternalError(
+                "Couldn't write the audit log export file. Check the destination folder \
+                 permissions and free disk space."
+                    .into(),
+            )
+        }
+    };
+    let join_failed = |error: tokio::task::JoinError| {
+        tracing::warn!(%error, "Audit log export worker task failed");
+        AppError::InternalError("Couldn't export the audit log.".into())
     };
     let mut filter = audit_filter(query.unwrap_or_default(), None, MAX_AUDIT_PAGE_SIZE)?;
-    let gathered = tempfile::NamedTempFile::new().map_err(failed)?;
-    let mut file = tokio::fs::File::from_std(gathered.reopen().map_err(failed)?);
+    let (gathered, std_file) = tokio::task::spawn_blocking(move || -> std::io::Result<_> {
+        let temp = tempfile::NamedTempFile::new_in(&parent)?;
+        let reopened = temp.reopen()?;
+        Ok((temp, reopened))
+    })
+    .await
+    .map_err(join_failed)?
+    .map_err(io_failed("create_temp"))?;
+    let mut file = tokio::fs::File::from_std(std_file);
     let mut exported: u64 = 0;
 
     loop {
@@ -104,22 +129,36 @@ pub async fn hub_export_audit_jsonl_impl(
         let mut lines = Vec::new();
         for entry in page.entries {
             serde_json::to_writer(&mut lines, &audit_entry_dto(entry)).map_err(|error| {
-                AppError::InternalError(format!("Couldn't export an audit entry: {error}"))
+                tracing::warn!(%error, "Failed to serialize audit log entry");
+                AppError::InternalError("Couldn't export an audit entry.".into())
             })?;
             lines.push(b'\n');
             exported = exported.saturating_add(1);
         }
-        file.write_all(&lines).await.map_err(failed)?;
+        file.write_all(&lines).await.map_err(io_failed("write"))?;
         match page.next_cursor {
             Some(next) => filter.cursor = Some(AuditCursor::decode(&next).map_err(map_hub_err)?),
             None => break,
         }
     }
 
-    file.flush().await.map_err(failed)?;
-    tokio::fs::copy(gathered.path(), target)
-        .await
-        .map_err(failed)?;
+    file.flush().await.map_err(io_failed("flush"))?;
+    file.sync_all().await.map_err(io_failed("sync"))?;
+    drop(file);
+
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        match gathered.persist(&target_owned) {
+            Ok(_) => Ok(()),
+            Err(persist_err) if persist_err.error.kind() == std::io::ErrorKind::CrossesDevices => {
+                std::fs::copy(persist_err.file.path(), &target_owned)?;
+                Ok(())
+            }
+            Err(persist_err) => Err(persist_err.error),
+        }
+    })
+    .await
+    .map_err(join_failed)?
+    .map_err(io_failed("persist"))?;
     Ok(exported)
 }
 

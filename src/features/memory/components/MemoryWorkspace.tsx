@@ -25,11 +25,12 @@ import {
   useMemoryMutations,
   useMemorySummaryCountsQuery,
 } from '@/features/memory/api/queries';
+import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { MemoryCatalogItemDto, MemoryCatalogRequestDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
-import { ALL_MEMORY_KINDS, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
+import { ALL_MEMORY_KINDS, isMemoryReplaced, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
 import { toast } from '@/stores/toastStore';
 
 import { MemoryComposerDialog } from './MemoryComposerDialog';
@@ -111,7 +112,7 @@ export function MemoryWorkspace() {
     .filter((item) => item.state === 'active' && !item.forgotten)
     .map((item) => item.id);
   const restorableIds = selected
-    .filter((item) => item.forgotten && !item.supersededBy)
+    .filter((item) => item.forgotten && !isMemoryReplaced(item))
     .map((item) => item.id);
   const bulkLabel = (action: string, ids: string[]) =>
     ids.length === selected.length ? action : `${action} ${ids.length}`;
@@ -147,7 +148,7 @@ export function MemoryWorkspace() {
               ? 'Expiring soon'
               : view.kind === 'archived'
                 ? 'Archived & forgotten'
-                : view.spaceName;
+                : (spaces.find((s) => s.spaceId === view.spaceId)?.spaceName ?? view.spaceName);
 
   const selectView = (next: MemorySidebarView) => {
     setView(next);
@@ -177,25 +178,28 @@ export function MemoryWorkspace() {
         spaceId: null,
       });
       const { done, skippedBecause } = BULK_WORDING[action];
+      const unusedNote =
+        res.restoredUnusedCount > 0 ? [restoredUnusedNote(res.restoredUnusedCount)] : [];
       if (res.failure) {
         // The selection stays for another try; the list drops what it no longer shows.
         toast.error(
           res.updatedCount === 0
             ? 'No memories were changed'
             : `${done} ${plural(res.updatedCount)}; the rest were not changed`,
-          { message: res.failure },
+          { message: [...unusedNote, res.failure].join(' ') },
         );
         return;
       }
       setCheckedIds(new Set());
       const skipped = res.skippedIds.length;
       const skippedNote = `${plural(skipped)} could not be changed. ${skippedBecause}`;
+      const notes = skipped > 0 ? [...unusedNote, skippedNote] : unusedNote;
       if (res.updatedCount === 0) {
         toast.error('No memories were changed', { message: skippedNote });
       } else {
         toast.success(
           `${done} ${plural(res.updatedCount)}`,
-          skipped > 0 ? { message: skippedNote } : undefined,
+          notes.length > 0 ? { message: notes.join(' ') } : undefined,
         );
       }
     } catch (error) {
@@ -210,7 +214,7 @@ export function MemoryWorkspace() {
     action: 'verify' | 'restore',
   ) => {
     try {
-      await applyCommand.mutateAsync({
+      const { restoredUnused } = await applyCommand.mutateAsync({
         action,
         memoryId: item.id,
         text: null,
@@ -219,6 +223,7 @@ export function MemoryWorkspace() {
         validFrom: null,
         validUntil: null,
       });
+      if (restoredUnused) toast.success('Memory restored', { message: restoredUnusedNote(1) });
     } catch (error) {
       toast.error('Could not update memory', {
         message: error instanceof Error ? error.message : String(error),
@@ -500,7 +505,11 @@ export function MemoryWorkspace() {
                 </Button>
               )}
               {heldIds.length === 0 && restorableIds.length === 0 && (
-                <span className="text-xs text-text-muted">Replaced memories can’t be changed.</span>
+                <span className="text-xs text-text-muted">
+                  {selected.every(isMemoryReplaced)
+                    ? 'Replaced memories can’t be changed.'
+                    : 'These archived memories can’t be changed.'}
+                </span>
               )}
               <button
                 type="button"

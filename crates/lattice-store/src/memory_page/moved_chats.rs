@@ -102,13 +102,16 @@ pub async fn corrections_follow_chats_tx(
             && memory.scope_kind.as_deref() == Some("space")
             && memory.scope_key.as_deref() == Some(memory.space_id.as_str());
         if had_the_chats_audience && memory.is_forgotten {
-            // Restored, it is shared there only if that is no more open than the
-            // space it was forgotten in.
+            // A chat moved while a correction was forgotten must never carry it
+            // to the new space's audience on restore (mirroring uncorrected
+            // inherited memories in `restore_memory_tx`). Clearing the recorded
+            // forgotten scope makes a later restore come back private.
             sqlx::query(
-                "UPDATE conversation_memory_attributes SET forgotten_scope_key = ? \
+                "UPDATE conversation_memory_attributes \
+                 SET forgotten_scope_kind = NULL, forgotten_scope_key = NULL, \
+                     forgotten_space_level = NULL \
                  WHERE item_id = ?",
             )
-            .bind(space_id)
             .bind(&memory.id)
             .execute(&mut **tx)
             .await?;

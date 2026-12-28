@@ -327,6 +327,153 @@ describe('what a memory is shown as', () => {
     expect(await screen.findByText('Hub status unavailable')).toBeInTheDocument();
     expect(screen.queryByText('On this device only')).not.toBeInTheDocument();
   });
+
+  it('shows Replaced for hub-superseded items, Resolved for resolved items, and Forgotten in details', async () => {
+    const hubReplaced = memory({
+      id: 'hub_sup',
+      label: 'Replaced on Hub',
+      state: 'superseded',
+      supersededBy: null,
+      forgotten: true,
+    });
+    const resolvedItem = memory({
+      id: 'res_1',
+      label: 'Closed question',
+      state: 'resolved',
+      forgotten: false,
+    });
+    const forgottenItem = memory({
+      id: 'fg_1',
+      label: 'Forgotten note',
+      state: 'resolved',
+      forgotten: true,
+    });
+    const detailById: Record<string, typeof hubReplaced> = {
+      hub_sup: hubReplaced,
+      res_1: resolvedItem,
+      fg_1: forgottenItem,
+    };
+    renderWorkspace({
+      memoryListCatalog: catalogOf([hubReplaced, resolvedItem, forgottenItem]),
+      memoryGetDetail: vi.fn(async (id: string) => ({
+        ok: true as const,
+        data: { item: detailById[id], revisions: [] },
+      })) as never,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Archived & forgotten/ }));
+    await screen.findByText('Replaced on Hub');
+    const rows = rowLabels();
+    expect(rows[0]).toContain('Replaced');
+    expect(rows[1]).toContain('Resolved');
+    expect(rows[2]).toContain('Forgotten');
+    expect(rows[2]).not.toContain('Resolved');
+
+    // Hub-superseded item cannot be restored even if `forgotten` is set.
+    fireEvent.click(openRow('Replaced on Hub'));
+    expect(await within(details()).findByText('Replaced')).toBeInTheDocument();
+    expect(within(details()).queryByRole('button', { name: /Restore/ })).not.toBeInTheDocument();
+
+    // Forgotten item shows Forgotten badge in the inspector drawer too.
+    fireEvent.click(openRow('Forgotten note'));
+    expect(await within(details()).findByText('Forgotten')).toBeInTheDocument();
+
+    // Selecting a resolved non-forgotten item shows accurate archive wording (not "Replaced").
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select memory Closed question' }));
+    expect(await screen.findByText('These archived memories can’t be changed.')).toBeInTheDocument();
+  });
+
+  it('retries failed memory detail and access queries in the inspector drawer', async () => {
+    const item = memory({ id: 'm1', label: 'Likes espresso' });
+    const memoryGetDetail = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'detail busy' })
+      .mockResolvedValue({ ok: true, data: { item, revisions: [] } });
+    const hubPreviewMemoryAccess = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'access busy' })
+      .mockResolvedValue({
+        ok: true,
+        data: [{ clientId: 'c1', clientName: 'Builder', canRead: true, canSync: false, blockReason: null }],
+      });
+    renderWorkspace({
+      memoryListCatalog: catalogOf([item]),
+      memoryGetDetail: memoryGetDetail as never,
+      hubPreviewMemoryAccess: hubPreviewMemoryAccess as never,
+    });
+    fireEvent.click(await screen.findByText('Likes espresso'));
+    expect(await within(details()).findByText('detail busy')).toBeInTheDocument();
+    fireEvent.click(within(details()).getByRole('button', { name: 'Retry' }));
+    expect(await within(details()).findByText(/access busy/)).toBeInTheDocument();
+    fireEvent.click(within(details()).getByRole('button', { name: 'Retry' }));
+    expect(await within(details()).findByText('Builder')).toBeInTheDocument();
+  });
+
+  it('updates the space heading dynamically when a space is renamed', async () => {
+    const counts = {
+      active: 1,
+      personal: 0,
+      needsVerification: 0,
+      expiringSoon: 0,
+      archived: 0,
+      bySpace: [{ spaceId: 'sp_work', spaceName: 'Work', sensitivity: 'personal', activeCount: 1 }],
+    };
+    const memoryGetSummaryCounts = vi.fn().mockResolvedValue({ ok: true, data: counts });
+    const { queryClient } = renderWorkspace({ memoryGetSummaryCounts });
+    fireEvent.click(await screen.findByRole('button', { name: /Work/ }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work');
+
+    memoryGetSummaryCounts.mockResolvedValue({
+      ok: true,
+      data: {
+        ...counts,
+        bySpace: [{ spaceId: 'sp_work', spaceName: 'Engineering', sensitivity: 'personal', activeCount: 1 }],
+      },
+    });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['memory'] });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Engineering'),
+    );
+  });
+});
+
+describe('date-only edits in the composer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 20, 15, 30));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('sends action: dates instead of superseding when only validity dates change', async () => {
+    const item = memory({ id: 'm1', label: 'On sabbatical' });
+    const { api } = renderWorkspace({
+      memoryListCatalog: catalogOf([item]),
+      memoryGetDetail: ok({ item, revisions: [] }),
+      memoryApplyCommand: ok({ itemId: 'm1' }),
+    });
+    fireEvent.click(await screen.findByText('On sabbatical'));
+    fireEvent.click(await within(details()).findByRole('button', { name: 'Correct' }));
+
+    const saveDates = await screen.findByRole('button', { name: 'Save dates' });
+    expect(saveDates).toBeDisabled();
+    pickDay('Valid until', /October 22nd, 2026/);
+    expect(saveDates).toBeEnabled();
+    fireEvent.click(saveDates);
+
+    await waitFor(() => {
+      expect(api.memoryApplyCommand).toHaveBeenCalledWith({
+        action: 'dates',
+        memoryId: 'm1',
+        text: null,
+        scope: null,
+        spaceId: null,
+        validFrom: null,
+        validUntil: new Date(2026, 9, 22, 23, 59, 59, 999).toISOString(),
+      });
+      expect(toast.success).toHaveBeenCalledWith('Memory dates updated');
+    });
+  });
 });
 
 describe('changing memories', () => {
@@ -378,7 +525,7 @@ describe('changing memories', () => {
         memory({ id: 'a', label: 'First', forgotten: true }),
         memory({ id: 'b', label: 'Second', forgotten: true }),
       ]),
-      memoryBulkCommand: ok({ updatedCount: 1, skippedIds: ['b'] }),
+      memoryBulkCommand: ok({ updatedCount: 1, restoredUnusedCount: 1, skippedIds: ['b'] }),
     });
     fireEvent.click(await screen.findByRole('button', { name: /Archived & forgotten/ }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select memory First' }));
@@ -387,7 +534,21 @@ describe('changing memories', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Restore' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Restored 1 memory', {
-      message: expect.stringMatching(/replaced by a correction or removed on the Hub/),
+      message: expect.stringMatching(/no chat uses it until .*replaced by a correction or removed on the Hub/),
+    }));
+  });
+
+  it('says when a restored memory is left for no chat to use', async () => {
+    renderWorkspace({
+      memoryListCatalog: catalogOf([memory({ id: 'a', label: 'First', forgotten: true })]),
+      memoryApplyCommand: ok({ itemId: 'a', restoredUnused: true }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Archived & forgotten/ }));
+    await screen.findByText('First');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Memory restored', {
+      message: expect.stringMatching(/no chat uses it until/),
     }));
   });
 });
@@ -535,5 +696,46 @@ describe('the proposals inbox', () => {
     const card = (await screen.findByText('Fact p1')).closest('li') as HTMLElement;
     expect(within(card).queryByText('Space')).not.toBeInTheDocument();
     expect(within(card).queryByText('Personal')).not.toBeInTheDocument();
+  });
+
+  it('disables concurrent bulk and individual proposal actions and avoids a zero-accepted success toast', async () => {
+    const ownerProposals = [
+      proposal('p1', { provenanceTrust: 'owner', evidenceTrust: 'owner' }),
+      proposal('p2', { provenanceTrust: 'owner', evidenceTrust: 'owner' }),
+    ];
+    let resolveBulk: (value: unknown) => void = () => {};
+    let resolveAccept: (value: unknown) => void = () => {};
+    renderWorkspace({
+      hubPendingProposalCount: ok(2),
+      hubListProposals: vi.fn().mockResolvedValue(page(ownerProposals)) as never,
+      hubAcceptOwnerProposals: vi.fn(() => new Promise((resolve) => { resolveBulk = resolve; })) as never,
+      hubAcceptProposal: vi.fn(() => new Promise((resolve) => { resolveAccept = resolve; })) as never,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review inbox' }));
+    const bulkBtn = await screen.findByRole('button', { name: 'Accept all from my devices' });
+    const acceptBtns = screen.getAllByRole('button', { name: /^Accept$/ });
+    const rejectBtns = screen.getAllByRole('button', { name: /^Reject$/ });
+
+    // While bulk accept runs, individual buttons are disabled.
+    fireEvent.click(bulkBtn);
+    await waitFor(() => {
+      expect(bulkBtn).toBeDisabled();
+      expect(acceptBtns[0]).toBeDisabled();
+      expect(rejectBtns[0]).toBeDisabled();
+    });
+    await act(async () => resolveBulk({ ok: true, data: { acceptedCount: 0, skippedCount: 0 } }));
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith('No pending proposals from your devices to accept'),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+
+    // While an individual accept runs, bulk accept is disabled.
+    await waitFor(() => expect(acceptBtns[0]).toBeEnabled());
+    fireEvent.click(acceptBtns[0]);
+    await waitFor(() => expect(bulkBtn).toBeDisabled());
+    await act(async () =>
+      resolveAccept({ ok: true, data: { proposalId: 'p1', state: 'accepted', alreadyDecided: false, memoryId: 'm1' } }),
+    );
+    await waitFor(() => expect(bulkBtn).toBeEnabled());
   });
 });

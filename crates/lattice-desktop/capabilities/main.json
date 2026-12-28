@@ -426,6 +426,7 @@
     "hub:allow-hub-preview-memory-access",
     "hub:allow-hub-list-vaults",
     "hub:allow-hub-preview-sensitivity-change",
+    "hub:allow-hub-preview-default-sensitivity-change",
     "hub:allow-hub-set-space-sensitivity",
     "hub:allow-hub-set-default-vault-sensitivity",
     "hub:allow-hub-set-uplink-space",

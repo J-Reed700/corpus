@@ -9,6 +9,7 @@ use crate::features::hub::memory_forwarding::{
     HubMemoryForwardJobHandler, HubMemoryForwardingService,
 };
 use crate::features::hub::pull_sync::HubPullSyncJobHandler;
+use crate::features::hub::spoke_token;
 use crate::features::hub::spoke_trigger::JobRuntimeSpokeTrigger;
 use crate::features::hub::uplink::{
     EnvOrFileTokenProvider, HubUplinkJobHandler, SpokeTokenProvider,
@@ -56,6 +57,11 @@ pub async fn register_hub_uplink_job(
     shutdown_token: CancellationToken,
     indexer: Option<Arc<dyn AdoptedDocumentIndexer>>,
 ) {
+    // Nothing can save a token yet: no job is registered and no command served.
+    if let Err(error) = spoke_token::clean_up(container.database(), container.core.data_dir()).await
+    {
+        tracing::warn!(%error, "Could not remove unused Hub token files");
+    }
     let tokens: Arc<dyn SpokeTokenProvider> = Arc::new(EnvOrFileTokenProvider);
     let uplink_handler = Arc::new(HubUplinkJobHandler::new(
         container.database().clone(),

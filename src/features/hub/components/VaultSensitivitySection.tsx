@@ -14,13 +14,16 @@ import {
   SettingsSection,
   Switch,
 } from '@/components/ui';
+import { useApi } from '@/contexts/ApiContext';
 import {
   useHubControlMutations,
   useHubSpokeStatusQuery,
   useHubVaultsQuery,
 } from '@/features/hub/api/queries';
 import { useSpaceSensitivityChange } from '@/features/hub/hooks/useSpaceSensitivityChange';
+import type { HubSensitivityImpactDto } from '@/lib/bindings';
 import {
+  normalizeSensitivity,
   SENSITIVITY_LEVELS,
   SENSITIVITY_META,
   type SensitivityLevel,
@@ -28,19 +31,49 @@ import {
 import { SensitivityBadge } from '@/shared/memory/SensitivityBadge';
 import { toast } from '@/stores/toastStore';
 
+const levelName = (raw: string) => SENSITIVITY_META[normalizeSensitivity(raw)].label;
+
+interface PendingDefaultChange {
+  next: SensitivityLevel;
+  impact: HubSensitivityImpactDto;
+}
+
 export function VaultSensitivitySection() {
+  const api = useApi();
   const vaultsQuery = useHubVaultsQuery();
   const spokeQuery = useHubSpokeStatusQuery();
   const { setDefaultSensitivity, setUplinkSpace } = useHubControlMutations();
   const { requestChange, isPending, confirmDialog } = useSpaceSensitivityChange();
-  const [pendingDefault, setPendingDefault] = useState<SensitivityLevel | null>(null);
+  const [isCheckingDefault, setIsCheckingDefault] = useState(false);
+  const [pendingDefault, setPendingDefault] = useState<PendingDefaultChange | null>(null);
 
   const isSpoke = spokeQuery.data?.role === 'spoke';
   const overview = vaultsQuery.data;
 
-  const applyDefaultSensitivity = async (next: SensitivityLevel) => {
+  const requestDefaultSensitivityChange = async (next: SensitivityLevel) => {
+    setIsCheckingDefault(true);
     try {
-      await setDefaultSensitivity.mutateAsync(next);
+      const preview = await api.hubPreviewDefaultSensitivityChange(next);
+      if (!preview.ok) throw new Error(preview.error);
+      setPendingDefault({ next, impact: preview.data });
+    } catch (error) {
+      toast.error('Could not update default sensitivity', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setIsCheckingDefault(false);
+    }
+  };
+
+  const applyDefaultSensitivity = async (
+    next: SensitivityLevel,
+    confirmedGainingClientIds: string[],
+  ) => {
+    try {
+      await setDefaultSensitivity.mutateAsync({
+        sensitivity: next,
+        confirmedGainingClientIds,
+      });
       toast.success('Default unfiled document sensitivity updated');
     } catch (error) {
       toast.error('Could not update default sensitivity', {
@@ -78,8 +111,8 @@ export function VaultSensitivitySection() {
           <div className="w-40">
             <Select
               value={overview?.defaultVaultSensitivity ?? ''}
-              disabled={!overview || setDefaultSensitivity.isPending}
-              onValueChange={(next) => setPendingDefault(next as SensitivityLevel)}
+              disabled={!overview || isCheckingDefault || setDefaultSensitivity.isPending}
+              onValueChange={(next) => void requestDefaultSensitivityChange(next as SensitivityLevel)}
             >
               <SelectTrigger aria-label="Default vault sensitivity">
                 <SelectValue />
@@ -172,7 +205,7 @@ export function VaultSensitivitySection() {
                         {isSpoke && (
                           <td className="px-3 py-2.5 text-right">
                             <Switch
-                              // A saved "on" is kept for when the level is lowered.
+                              // Raising a space to Restricted clears auto-push in SQLite; keep off defensively.
                               checked={!restricted && vault.autoPushEnabled}
                               disabled={restricted || setUplinkSpace.isPending}
                               aria-label={`Auto-push ${vault.name} to Hub`}
@@ -210,14 +243,21 @@ export function VaultSensitivitySection() {
         onCancel={() => setPendingDefault(null)}
         onConfirm={() => {
           if (!pendingDefault) return;
+          const { next, impact } = pendingDefault;
           setPendingDefault(null);
-          void applyDefaultSensitivity(pendingDefault);
+          // Exactly the clients named in the message: anyone newer is refused by Rust.
+          void applyDefaultSensitivity(
+            next,
+            impact.gainingRead.map((client) => client.id),
+          );
         }}
         variant="warning"
         title="Change the level of unfiled documents?"
         message={
           pendingDefault
-            ? `Every document that is in no Space will count as ${SENSITIVITY_META[pendingDefault].label}. Which clients can read them changes from their next request.`
+            ? pendingDefault.impact.gainingRead.length > 0
+              ? `Every document that is in no Space will count as ${SENSITIVITY_META[pendingDefault.next].label}. Changing from ${levelName(pendingDefault.impact.currentSensitivity)} to ${levelName(pendingDefault.impact.nextSensitivity)} will immediately grant read access to: ${pendingDefault.impact.gainingRead.map((c) => c.name).join(', ')}.`
+              : `Every document that is in no Space will count as ${SENSITIVITY_META[pendingDefault.next].label}. Which clients can read them changes from their next request.`
             : ''
         }
         confirmLabel="Change level"

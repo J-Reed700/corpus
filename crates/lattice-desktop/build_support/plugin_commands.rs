@@ -492,6 +492,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "hub_preview_memory_access",
             "hub_list_vaults",
             "hub_preview_sensitivity_change",
+            "hub_preview_default_sensitivity_change",
             "hub_set_space_sensitivity",
             "hub_set_default_vault_sensitivity",
             "hub_set_uplink_space",
