@@ -31,7 +31,7 @@ pub use dimension_metadata::{
 };
 pub use index_config::{manifest_path_for, IndexConfig};
 pub use rescore_store::{vectors_path_for, RescoreVectorStore};
-pub use usearch_index::{SavePolicy, USearchVectorIndex};
+pub use usearch_index::{gc_superseded_vector_indexes, SavePolicy, USearchVectorIndex};
 pub use vector_ops::{cosine_similarity_naive, cosine_similarity_simd, normalize_vector};
 
 #[cfg(test)]

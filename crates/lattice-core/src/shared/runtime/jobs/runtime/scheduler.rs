@@ -71,26 +71,41 @@ impl JobRuntime {
         let runtime = Arc::downgrade(self);
         let cancel = self.tasks.token();
         let wake = self.wake.clone();
-        let poll = self.poll;
+        let error_backoff = self.poll;
         let _ = self.tasks.spawn(async move {
-            let mut interval = tokio::time::interval(poll);
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
-                tokio::select! {
-                    biased;
-                    _ = cancel.cancelled() => break,
-                    _ = interval.tick() => {}
-                    _ = wake.notified() => {}
-                }
+                // Arm wake interest BEFORE sweeping so a concurrent `register`,
+                // `abort_cancel`, or worker completion cannot be missed between
+                // observing an empty queue and parking.
+                let notified = wake.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+
                 let Some(runtime) = Weak::upgrade(&runtime) else {
                     break;
                 };
-                runtime.dispatch_due().await;
+                let next_wait = runtime.dispatch_due(error_backoff).await;
+                drop(runtime);
+
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => break,
+                    _ = &mut notified => {}
+                    _ = async {
+                        match next_wait {
+                            Some(delay) => tokio::time::sleep(delay).await,
+                            None => std::future::pending::<()>().await,
+                        }
+                    } => {}
+                }
             }
         });
     }
 
-    async fn dispatch_due(self: &Arc<Self>) {
+    async fn dispatch_due(
+        self: &Arc<Self>,
+        error_backoff: std::time::Duration,
+    ) -> Option<std::time::Duration> {
         let kinds: Vec<String> = self
             .kinds
             .read()
@@ -98,16 +113,23 @@ impl JobRuntime {
             .keys()
             .cloned()
             .collect();
-        for kind in kinds {
-            match self.store().due(&kind).await {
-                Ok(jobs) => {
-                    for job in jobs {
-                        self.dispatch(&job.id);
-                    }
+        if kinds.is_empty() {
+            return None;
+        }
+        match self.store().due_sweep(&kinds).await {
+            Ok(sweep) => {
+                for id in sweep.due_ids {
+                    self.dispatch(&id);
                 }
-                Err(error) => {
-                    tracing::warn!(%error, kind, "Could not dispatch saved jobs; will retry")
-                }
+                sweep.next_retry_not_before_ms.map(|retry_at_ms| {
+                    let now_ms = chrono::Utc::now().timestamp_millis();
+                    let remaining_ms = retry_at_ms.saturating_sub(now_ms).max(1);
+                    std::time::Duration::from_millis(u64::try_from(remaining_ms).unwrap_or(1))
+                })
+            }
+            Err(error) => {
+                tracing::warn!(%error, "Could not dispatch saved jobs; will retry");
+                Some(error_backoff)
             }
         }
     }

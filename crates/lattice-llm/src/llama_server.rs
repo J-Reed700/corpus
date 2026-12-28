@@ -10,6 +10,7 @@ pub use tokenize::ServerTokenizer;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// A running llama-server.
 pub struct RunningLlamaServer {
@@ -20,6 +21,9 @@ pub struct RunningLlamaServer {
     alive: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Requests sent to it and not yet answered, from any client.
     in_flight: AtomicU32,
+    /// Updated when each request begins and ends so idle reapers know how long
+    /// the server has been quiet.
+    last_used: parking_lot::Mutex<Instant>,
 }
 
 impl RunningLlamaServer {
@@ -37,6 +41,7 @@ impl RunningLlamaServer {
             gpu_bytes,
             alive,
             in_flight: AtomicU32::new(0),
+            last_used: parking_lot::Mutex::new(Instant::now()),
         }
     }
 
@@ -64,18 +69,35 @@ impl RunningLlamaServer {
         self.in_flight.load(Ordering::SeqCst)
     }
 
+    /// How long the server has been idle with zero in-flight requests.
+    /// Returns `Duration::ZERO` while any request is in flight.
+    pub fn idle_for(&self) -> Duration {
+        if self.in_flight() > 0 {
+            return Duration::ZERO;
+        }
+        self.last_used.lock().elapsed()
+    }
+
     /// Count one request in flight until the guard drops.
     pub fn request(&self) -> InFlight<'_> {
         self.in_flight.fetch_add(1, Ordering::SeqCst);
-        InFlight(&self.in_flight)
+        *self.last_used.lock() = Instant::now();
+        InFlight {
+            in_flight: &self.in_flight,
+            last_used: &self.last_used,
+        }
     }
 }
 
 /// One request in flight to a server.
-pub struct InFlight<'a>(&'a AtomicU32);
+pub struct InFlight<'a> {
+    in_flight: &'a AtomicU32,
+    last_used: &'a parking_lot::Mutex<Instant>,
+}
 
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
+        *self.last_used.lock() = Instant::now();
+        self.in_flight.fetch_sub(1, Ordering::SeqCst);
     }
 }

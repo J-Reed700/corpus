@@ -10,7 +10,6 @@ use lattice_core::application::ports::VectorSearchPort;
 use lattice_core::shared::error::{AppError, Result};
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
 
 /// How far a compressed vector's approximate rank may misrepresent its true
 /// cosine. Quantization perturbs each component slightly, so a candidate can
@@ -213,13 +212,12 @@ impl USearchVectorIndex {
             0
         });
         for (&key, &distance) in keys.iter().zip(distances.iter()) {
-            let Some(id) = state.key_to_id.get(&key) else {
+            let Some(entry) = state.entries.get(&key) else {
                 continue;
             };
-            let (doc_id, chunk_id) = if let Some(m) = state.metadata.get(id) {
-                (&*m.document_id, m.chunk_id.as_str())
-            } else {
-                (id.as_str(), id.as_str())
+            let (doc_id, chunk_id) = match (entry.meta_chunk_id(), entry.document_id.as_deref()) {
+                (Some(chunk_id), Some(doc_id)) => (doc_id, chunk_id),
+                _ => (entry.id.as_ref(), entry.id.as_ref()),
             };
 
             // USearch cosine distance = 1.0 - cosine_similarity; rescoring
@@ -386,7 +384,7 @@ impl VectorSearchPort for USearchVectorIndex {
         let mut changed = false;
         let mut first_err: Option<AppError> = None;
         for id in ids {
-            let Some(&key) = state.id_to_key.get(id) else {
+            let Some(&key) = state.id_to_key.get(id.as_str()) else {
                 continue;
             };
             if let Err(e) = self.index.remove(key) {
@@ -396,17 +394,14 @@ impl VectorSearchPort for USearchVectorIndex {
                 )));
                 break;
             }
-            state.id_to_key.remove(id);
-            state.key_to_id.remove(&key);
-            state.key_to_document.remove(&key);
-            let document_id: Arc<str> = state
-                .metadata
-                .remove(id)
-                .map_or_else(|| Arc::from(id.as_str()), |meta| meta.document_id);
-            if let Some(keys) = state.document_to_keys.get_mut(&*document_id) {
-                keys.remove(&key);
-                if keys.is_empty() {
-                    state.document_to_keys.remove(&*document_id);
+            state.id_to_key.remove(id.as_str());
+            if let Some(entry) = state.entries.remove(&key) {
+                let doc_key = entry.document_id.as_deref().unwrap_or(entry.id.as_ref());
+                if let Some(keys) = state.document_to_keys.get_mut(doc_key) {
+                    keys.remove(&key);
+                    if keys.is_empty() {
+                        state.document_to_keys.remove(doc_key);
+                    }
                 }
             }
             changed = true;
@@ -447,9 +442,7 @@ impl VectorSearchPort for USearchVectorIndex {
             store.clear()?;
         }
         state.id_to_key.clear();
-        state.key_to_id.clear();
-        state.key_to_document.clear();
-        state.metadata.clear();
+        state.entries.clear();
         state.document_to_keys.clear();
         self.next_key.store(1, Ordering::SeqCst);
         drop(state);
@@ -460,6 +453,7 @@ impl VectorSearchPort for USearchVectorIndex {
             *self.dirty.lock() = DirtyState::default();
         } else if !self.discarded.load(Ordering::Acquire) {
             self.dirty.lock().mark();
+            self.dirty_notify.notify_one();
         }
         Ok(())
     }
@@ -511,19 +505,25 @@ impl SearchServiceTrait for USearchVectorIndex {
                 if !similarity.is_finite() {
                     return None;
                 }
-                state.key_to_id.get(&key).map(|id| {
+                state.entries.get(&key).map(|entry| {
                     let (resolved_chunk_id, resolved_document_id) =
-                        if let Some(metadata) = state.metadata.get(id) {
-                            (
-                                metadata.chunk_id.clone(),
-                                Some(metadata.document_id.to_string()),
-                            )
-                        } else if let Some(stripped_chunk_id) = id.strip_prefix("emb_") {
-                            // Backward compatibility: legacy indexes may only store embedding IDs.
-                            // The DB convention is emb_<chunk_id>, so recover the chunk ID here.
-                            (stripped_chunk_id.to_string(), None)
-                        } else {
-                            (id.clone(), None)
+                        match (entry.meta_chunk_id(), entry.document_id.as_deref()) {
+                            (Some(chunk_id), Some(doc_id)) => {
+                                (chunk_id.to_string(), Some(doc_id.to_string()))
+                            }
+                            _ if entry.id.strip_prefix("emb_").is_some() => {
+                                // Backward compatibility: legacy indexes may only store embedding IDs.
+                                // The DB convention is emb_<chunk_id>, so recover the chunk ID here.
+                                (
+                                    entry
+                                        .id
+                                        .strip_prefix("emb_")
+                                        .unwrap_or(entry.id.as_ref())
+                                        .to_string(),
+                                    None,
+                                )
+                            }
+                            _ => (entry.id.to_string(), None),
                         };
 
                     SearchResult {

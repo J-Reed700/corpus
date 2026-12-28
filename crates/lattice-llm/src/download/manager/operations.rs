@@ -168,6 +168,7 @@ impl DownloadManager for DownloadManagerService {
                 queue.push_back(id.to_string());
             }
         }
+        self.queue_notify.notify_one();
 
         self.process_queue().await?;
 
@@ -248,6 +249,7 @@ impl DownloadManager for DownloadManagerService {
                 queue.push_back(id.to_string());
             }
         }
+        self.queue_notify.notify_one();
 
         self.process_queue().await?;
 
@@ -374,6 +376,10 @@ impl DownloadManager for DownloadManagerService {
         self.process_queue().await
     }
 
+    fn queue_notify(&self) -> Option<Arc<tokio::sync::Notify>> {
+        Some(Arc::clone(&self.queue_notify))
+    }
+
     /// Subscribe to download events.
     ///
     /// Returns the shared receiver Arc. Caller is responsible for managing
@@ -425,6 +431,7 @@ impl DownloadManagerService {
             if let Some(task) = download.task_handle.take() {
                 let _ = task.await;
             }
+            self.queue_notify.notify_one();
         }
     }
 
@@ -599,6 +606,7 @@ impl DownloadManagerService {
             info!(download_id = %id, "Superseded an earlier session for the same destination");
         }
 
+        let queued_any = !registering.is_empty();
         for download in registering {
             let id = download.session.id().to_string();
             if let Some(token) = download.auth_token {
@@ -606,6 +614,9 @@ impl DownloadManagerService {
             }
             self.download_queue.write().await.push_back(id.clone());
             info!(download_id = %id, "✓ Added to download queue");
+        }
+        if queued_any {
+            self.queue_notify.notify_one();
         }
         Ok(ids)
     }

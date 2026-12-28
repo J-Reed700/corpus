@@ -412,13 +412,82 @@ fn build_header(
     })
 }
 
-/// Delete all but the newest `keep_count` archives.
+/// Age after which an orphaned `*.lattice-backup.part` file in the archive
+/// destination is assumed abandoned by a prior crash and deleted.
+pub const STALE_ARCHIVE_PART_MAX_AGE: std::time::Duration =
+    std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Sweep stale `lattice-backup-*.lattice-backup.part` files left behind in
+/// `out_dir` by an interrupted/crashed archive run. Active runs' recent `.part`
+/// files (younger than `max_age`) are left untouched.
+pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Duration) -> usize {
+    let dir = out_dir.to_path_buf();
+    let now = std::time::SystemTime::now();
+    let part_suffix = format!(".{}{}", format::ARCHIVE_EXTENSION, PART_SUFFIX);
+    let stale_paths = match tokio::task::spawn_blocking(move || {
+        // repository-barrier-allow: sweeping stale partial archives in backup destination.
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return Vec::new();
+        };
+        let mut stale = Vec::new();
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if !name.starts_with(format::ARCHIVE_PREFIX) || !name.ends_with(&part_suffix) {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if !meta.is_file() {
+                continue;
+            }
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            let age = now.duration_since(modified).unwrap_or_default();
+            if age >= max_age {
+                stale.push(entry.path());
+            }
+        }
+        stale
+    })
+    .await
+    {
+        Ok(paths) => paths,
+        Err(e) => {
+            warn!(error = %e, "stale archive part scan failed");
+            return 0;
+        }
+    };
+
+    let mut removed = 0usize;
+    for path in stale_paths {
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => {
+                removed += 1;
+                info!(path = %path.display(), "removed stale partial archive");
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                warn!(error = %e, path = %path.display(), "could not remove stale partial archive");
+            }
+        }
+    }
+    removed
+}
+
+/// Delete all but the newest `keep_count` archives, and remove any abandoned
+/// `.lattice-backup.part` files older than [`STALE_ARCHIVE_PART_MAX_AGE`].
 ///
 /// Only files whose name `format::is_archive_file_name` accepts are ever
-/// considered. The destination is a folder the user picked — very possibly
-/// the root of their Dropbox — so anything we did not write is untouchable,
-/// and so are `.part` files belonging to a run in flight.
+/// considered for retention. The destination is a folder the user picked — very
+/// possibly the root of their Dropbox — so anything we did not write is
+/// untouchable, and fresh `.part` files belonging to a run in flight are kept.
 pub async fn apply_retention(out_dir: &Path, keep_count: u32) {
+    let _ = sweep_stale_archive_parts(out_dir, STALE_ARCHIVE_PART_MAX_AGE).await;
+
     let dir = out_dir.to_path_buf();
     let names = match tokio::task::spawn_blocking(move || archive_names(&dir)).await {
         Ok(names) => names,
@@ -584,5 +653,32 @@ mod tests {
         );
         assert_eq!(a.cipher, CIPHER_ID);
         assert_eq!(a.chunk_size as usize, CHUNK_SIZE);
+    }
+
+    #[tokio::test]
+    async fn sweep_stale_archive_parts_removes_expired_parts_and_keeps_unrelated_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let part = "lattice-backup-20250101T000000Z.lattice-backup.part";
+        let final_archive = stamped(1);
+        let stranger = "other.part";
+        touch(dir.path(), part);
+        touch(dir.path(), &final_archive);
+        touch(dir.path(), stranger);
+
+        // Fresh .part is untouched under 24h TTL.
+        assert_eq!(
+            sweep_stale_archive_parts(dir.path(), STALE_ARCHIVE_PART_MAX_AGE).await,
+            0
+        );
+        assert!(dir.path().join(part).exists());
+
+        // Expired .part is removed; completed archives and unrelated files remain.
+        assert_eq!(
+            sweep_stale_archive_parts(dir.path(), std::time::Duration::ZERO).await,
+            1
+        );
+        assert!(!dir.path().join(part).exists());
+        assert!(dir.path().join(&final_archive).exists());
+        assert!(dir.path().join(stranger).exists());
     }
 }

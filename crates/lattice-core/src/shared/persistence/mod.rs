@@ -8,6 +8,7 @@ pub mod columns;
 pub mod database;
 pub mod embedding_encoding;
 pub mod error;
+pub mod maintenance;
 pub mod page;
 pub mod sql_like;
 pub mod timestamps;

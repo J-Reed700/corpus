@@ -227,3 +227,106 @@ async fn fail_and_defer_preserve_multiline_diagnostics_past_2000_chars_up_to_64_
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn prune_terminal_batch_removes_old_terminal_jobs_and_preserves_active_retry_chains(
+) -> Result<()> {
+    let pool = crate::shared::testing::sqlite::migrated_in_memory()
+        .await
+        .unwrap();
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let db = Database::new(pool.clone());
+    let store = JobStore::new(db.clone());
+
+    let old_done = store.submit(&job("old-done", Some("s1"))).await?.id;
+    let _ = store.claim(&old_done).await?.unwrap();
+    assert!(store.put_checkpoint(&old_done, "k", &json!(1)).await?);
+    assert!(store.complete(&old_done, "ok", "Done").await?);
+
+    let old_parent_with_live_retry = store.submit(&job("old-parent", Some("s2"))).await?.id;
+    let _ = store.claim(&old_parent_with_live_retry).await?.unwrap();
+    assert!(
+        store
+            .fail(&old_parent_with_live_retry, "err", "Boom")
+            .await?
+    );
+    let live_child = store
+        .retry(&old_parent_with_live_retry, "retry-op", "Retrying")
+        .await?
+        .id;
+
+    let recent_done = store.submit(&job("recent-done", Some("s3"))).await?.id;
+    let _ = store.claim(&recent_done).await?.unwrap();
+    assert!(store.complete(&recent_done, "ok", "Done").await?);
+
+    // Backdate the two old jobs past the cutoff.
+    let cutoff_ms = 1_000_000_i64;
+    sqlx::query("UPDATE jobs SET finished_at = 100, created_at = 50 WHERE id IN (?, ?)")
+        .bind(&old_done)
+        .bind(&old_parent_with_live_retry)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let deleted = store.prune_terminal_batch(cutoff_ms, 50).await?;
+    assert_eq!(deleted, 1);
+
+    // Old terminal job and its checkpoints/events cascaded away.
+    assert!(store.get(&old_done).await.is_err());
+    let old_checkpoints: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM job_checkpoints WHERE job_id = ?")
+            .bind(&old_done)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(old_checkpoints, 0);
+
+    // Parent of a still-pending retry and recent completed jobs both survive.
+    assert!(store.get(&old_parent_with_live_retry).await.is_ok());
+    assert!(store.get(&live_child).await.is_ok());
+    assert!(store.get(&recent_done).await.is_ok());
+    Ok(())
+}
+
+#[tokio::test]
+async fn due_sweep_collapses_multiple_kinds_and_reports_earliest_deferred_retry() -> Result<()> {
+    let db = database().await;
+    let store = JobStore::new(db);
+
+    let mut kind_b_job = job("kind-b-op", Some("s"));
+    kind_b_job.kind = "test.repo.other".into();
+
+    let id_a = store.submit(&job("kind-a-op", Some("s"))).await?.id;
+    let id_b = store.submit(&kind_b_job).await?.id;
+    let deferred_id = store.submit(&job("deferred-op", Some("s"))).await?.id;
+    let _ = store.claim(&deferred_id).await?.unwrap();
+    assert!(
+        store
+            .defer(
+                &deferred_id,
+                &Deferral {
+                    code: "transient".into(),
+                    message: "retry later".into(),
+                    progress_message: "Waiting".into(),
+                    activity: None,
+                },
+                Backoff {
+                    initial: std::time::Duration::from_secs(60),
+                    max: std::time::Duration::from_secs(60),
+                },
+            )
+            .await?
+    );
+
+    let sweep = store
+        .due_sweep(&[KIND.to_string(), "test.repo.other".to_string()])
+        .await?;
+    assert_eq!(sweep.due_ids.len(), 2);
+    assert!(sweep.due_ids.contains(&id_a));
+    assert!(sweep.due_ids.contains(&id_b));
+    assert!(sweep.next_retry_not_before_ms.is_some());
+    Ok(())
+}

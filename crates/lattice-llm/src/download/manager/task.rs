@@ -148,6 +148,7 @@ impl DownloadManagerService {
             event_tx: self.event_tx.clone(),
             shutdown: self.shutdown.clone(),
             active_downloads: self.active_downloads.clone(),
+            queue_notify: self.queue_notify.clone(),
             auth_tokens: self.auth_tokens.clone(),
             file_cleanup: self.file_cleanup.clone(),
             id,

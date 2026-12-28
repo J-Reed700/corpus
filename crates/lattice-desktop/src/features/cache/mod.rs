@@ -1,13 +1,11 @@
 //! # Cache feature
 //!
-//! In-memory caches (LLM responses + search query results). Tauri
-//! commands operate on search's query cache, which the container holds —
-//! no use cases, no adapter.
+//! In-memory search query cache management. Tauri commands operate on search's
+//! query cache, which the container holds — no use cases, no adapter.
 //!
 //! ## Public surface
 //!
 //! - `crate::features::cache::dto` — cache DTOs (CacheMetricsDto, etc.)
-//! - `crate::features::cache::llm_cache::LlmCache` — LLM response cache
 //! - `crate::features::cache::commands` — Tauri command handlers
 //! - `crate::features::cache::plugin::init()` — Tauri plugin
 //!
@@ -16,5 +14,4 @@
 
 pub mod commands;
 pub mod dto;
-pub mod llm_cache;
 pub mod plugin;
