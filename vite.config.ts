@@ -105,6 +105,14 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
+      treeshake: {
+        // A feature's entry files only pass names on (src/tests/featureEntryFiles.test.ts
+        // holds them to it). Unless the bundler is told so, importing one name from
+        // such a file at startup also loads every other module it names.
+        moduleSideEffects: [
+          { test: /\/src\/features\/[^/]+\/(index|shell|pages|viewers)\.ts$/, sideEffects: false },
+        ],
+      },
       output: {
         // Vite 8 uses Rolldown, whose `manualChunks` accepts a function.
         // Keep heavyweight libraries isolated and every emitted JS chunk
