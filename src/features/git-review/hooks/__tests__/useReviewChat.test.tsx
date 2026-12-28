@@ -63,6 +63,7 @@ function threadsOf(overrides: Partial<ReviewThreads> = {}): ReviewThreads {
     threads: [],
     activeId: 'c1',
     preparing: false,
+    refreshing: false,
     error: null,
     select: vi.fn(),
     create: vi.fn(),

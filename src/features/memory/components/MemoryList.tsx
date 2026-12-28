@@ -178,7 +178,9 @@ function MemoryRow({
             <span className="rounded bg-[hsl(var(--text-primary)/0.06)] px-1.5 py-0.5 font-medium text-text-secondary">
               {formatMemoryKind(item.kind)}
             </span>
-            <span>{formatMemoryAudience(item)}</span>
+            <span className="max-w-[18rem] truncate" title={item.folderRoot ?? undefined}>
+              {formatMemoryAudience(item)}
+            </span>
             {item.spaceSensitivity === 'restricted' && !isPrivateScope(item.scope) && (
               <SensitivityBadge sensitivity="restricted" compact />
             )}

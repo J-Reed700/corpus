@@ -1,0 +1,269 @@
+//! Seeing which project or course a memory is shared with, and choosing another.
+use super::*;
+use crate::features::conversation::repository::ConversationRepository;
+
+async fn list_folder(pool: &SqlitePool, root: &str, name: &str) {
+    sqlx::query(
+        "INSERT INTO explorer_folders (root, name, added_at, last_opened_at) \
+         VALUES (?, ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+    )
+    .bind(root)
+    .bind(name)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// A chat beside `root` in the Explorer.
+async fn folder_chat(pool: &SqlitePool, id: &str, root: &str) {
+    insert_chat(pool, id, "space_general").await;
+    sqlx::query("UPDATE conversations SET explorer_root = ? WHERE id = ?")
+        .bind(root)
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn course(pool: &SqlitePool, id: &str, title: &str) {
+    sqlx::query(
+        "INSERT INTO learning_programs \
+            (id, title, goal, status, revision, prior_knowledge, minutes_per_session, model_name, created_at) \
+         VALUES (?, ?, 'Learn it', 'active', 1, '', 30, 'test', 1)",
+    )
+    .bind(id)
+    .bind(title)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Two projects, a folder inside the first, a chat on each and a plain chat.
+async fn projects() -> (Database, SqlitePool) {
+    let (db, pool) = setup().await;
+    list_folder(&pool, "/work/lattice", "Lattice").await;
+    list_folder(&pool, "/work/lattice/web", "Web").await;
+    list_folder(&pool, "/work/other", "Other").await;
+    folder_chat(&pool, "lattice", "/work/lattice").await;
+    folder_chat(&pool, "web", "/work/lattice/web").await;
+    folder_chat(&pool, "other", "/work/other").await;
+    insert_chat(&pool, "plain", "space_general").await;
+    (db, pool)
+}
+
+async fn share_with_folder(db: &Database, id: &str, root: &str) -> Result<()> {
+    let mut request = command("scope", id);
+    request.scope = Some("folder".into());
+    request.folder_root = Some(root.into());
+    commands::memory_apply_command_impl(db, &NoopHubSpokeTrigger, request)
+        .await
+        .map(|_| ())
+}
+
+async fn readable_in(db: &Database, chat: &str) -> HashSet<String> {
+    ConversationRepository::new(db.clone())
+        .list_knowledge(chat, 0, false)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|item| item.id)
+        .collect()
+}
+
+fn project(item: &MemoryCatalogItemDto) -> (&str, Option<&str>, Option<&str>) {
+    (
+        item.scope.as_str(),
+        item.folder_root.as_deref(),
+        item.folder_name.as_deref(),
+    )
+}
+
+#[tokio::test]
+async fn a_memory_names_the_project_it_is_shared_with() {
+    let (db, pool) = projects().await;
+    insert_chat_memory(&pool, "top", "lattice", "preference").await;
+    insert_chat_memory(&pool, "inner", "web", "preference").await;
+    insert_chat_memory(&pool, "private", "lattice", "decision").await;
+
+    let lattice = ("folder", Some("/work/lattice"), Some("Lattice"));
+    assert_eq!(project(&item(&db, "top").await), lattice);
+    // A folder inside a project shares with the whole project.
+    assert_eq!(project(&item(&db, "inner").await), lattice);
+    assert_eq!(
+        project(&item(&db, "private").await),
+        ("conversation", None, None)
+    );
+}
+
+#[tokio::test]
+async fn projects_are_counted_and_filtered_like_spaces() {
+    let (db, pool) = projects().await;
+    folder_chat(&pool, "unlisted", "/tmp/scratch").await;
+    insert_chat_memory(&pool, "top", "lattice", "preference").await;
+    insert_chat_memory(&pool, "inner", "web", "preference").await;
+    insert_chat_memory(&pool, "scratch", "unlisted", "preference").await;
+
+    let counts = commands::memory_get_summary_counts_impl(&db).await.unwrap();
+    let by_folder: Vec<_> = counts
+        .by_folder
+        .iter()
+        .map(|f| (f.name.as_str(), f.root.as_str(), f.active_count))
+        .collect();
+    assert_eq!(
+        by_folder,
+        [
+            ("Lattice", "/work/lattice", 2),
+            ("Other", "/work/other", 0),
+            ("scratch", "/tmp/scratch", 1),
+        ]
+    );
+
+    let shared_with = |root: &str| MemoryCatalogRequestDto {
+        folder_root: Some(root.into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        list_ids(&db, shared_with("/work/lattice")).await,
+        ids(&["top", "inner"])
+    );
+    assert_eq!(list_ids(&db, shared_with("/work/other")).await, ids(&[]));
+    assert_eq!(
+        list_ids(&db, shared_with("/tmp/scratch")).await,
+        ids(&["scratch"])
+    );
+}
+
+#[tokio::test]
+async fn a_memory_can_be_moved_to_another_project_and_back() {
+    let (db, pool) = projects().await;
+    folder_chat(&pool, "lattice_two", "/work/lattice").await;
+    insert_chat_memory(&pool, "fact", "lattice", "preference").await;
+    assert!(readable_in(&db, "lattice_two").await.contains("fact"));
+    assert!(!readable_in(&db, "other").await.contains("fact"));
+
+    share_with_folder(&db, "fact", "/work/other").await.unwrap();
+    assert_eq!(
+        project(&item(&db, "fact").await),
+        ("folder", Some("/work/other"), Some("Other"))
+    );
+    assert!(readable_in(&db, "other").await.contains("fact"));
+    assert!(!readable_in(&db, "lattice_two").await.contains("fact"));
+    assert!(!readable_in(&db, "plain").await.contains("fact"));
+
+    // Naming a folder inside a project shares with the project, as chats read it.
+    share_with_folder(&db, "fact", "/work/lattice/web")
+        .await
+        .unwrap();
+    assert_eq!(
+        project(&item(&db, "fact").await),
+        ("folder", Some("/work/lattice"), Some("Lattice"))
+    );
+    assert!(readable_in(&db, "lattice_two").await.contains("fact"));
+    assert!(!readable_in(&db, "other").await.contains("fact"));
+}
+
+#[tokio::test]
+async fn a_memory_typed_on_the_page_can_belong_to_a_project_or_a_course() {
+    let (db, pool) = projects().await;
+    course(&pool, "rust", "Rust").await;
+    insert_chat(&pool, "tutor", "space_general").await;
+    sqlx::query("UPDATE conversations SET program_id = 'rust' WHERE id = 'tutor'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let remember = |scope: &str, folder: Option<&str>, course: Option<&str>| {
+        commands::memory_create_impl(
+            &db,
+            &NoopHubSpokeTrigger,
+            MemoryCreateRequestDto {
+                text: format!("Typed for a {scope}"),
+                kind: "decision".into(),
+                scope: scope.into(),
+                space_id: None,
+                folder_root: folder.map(str::to_owned),
+                program_id: course.map(str::to_owned),
+                valid_from: None,
+                valid_until: None,
+            },
+        )
+    };
+    let in_folder = remember("folder", Some("/work/other"), None)
+        .await
+        .unwrap()
+        .item_id;
+    let in_course = remember("course", None, Some("rust"))
+        .await
+        .unwrap()
+        .item_id;
+
+    assert_eq!(readable_in(&db, "other").await, ids(&[&in_folder]));
+    assert_eq!(readable_in(&db, "tutor").await, ids(&[&in_course]));
+    assert!(readable_in(&db, "plain").await.is_empty());
+
+    let shown = item(&db, &in_course).await;
+    assert_eq!(shown.program_title.as_deref(), Some("Rust"));
+    let counts = commands::memory_get_summary_counts_impl(&db).await.unwrap();
+    assert_eq!(counts.by_course[0].active_count, 1);
+    let of_course = MemoryCatalogRequestDto {
+        program_id: Some("rust".into()),
+        ..Default::default()
+    };
+    assert_eq!(list_ids(&db, of_course).await, ids(&[&in_course]));
+
+    for refused in [
+        remember("folder", Some("/work/nowhere"), None).await,
+        remember("folder", None, None).await,
+        remember("course", None, Some("gone")).await,
+    ] {
+        assert!(matches!(refused, Err(AppError::InvalidInput(_))));
+    }
+}
+
+#[tokio::test]
+async fn sharing_with_a_folder_outlives_its_place_in_the_list() {
+    let (db, pool) = projects().await;
+    insert_chat_memory(&pool, "fact", "plain", "preference").await;
+    list_folder(&pool, "/code/app", "App").await;
+    share_with_folder(&db, "fact", "/code/app").await.unwrap();
+
+    // The folder goes, and the one around it is added instead.
+    sqlx::query("DELETE FROM explorer_folders WHERE root = '/code/app'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    list_folder(&pool, "/code", "Code").await;
+    folder_chat(&pool, "code", "/code").await;
+
+    assert_eq!(
+        project(&item(&db, "fact").await),
+        ("folder", Some("/code"), Some("Code"))
+    );
+    assert!(readable_in(&db, "code").await.contains("fact"));
+}
+
+#[tokio::test]
+async fn a_memory_says_which_chat_it_was_learned_in_even_once_corrected() {
+    let (db, pool) = projects().await;
+    insert_chat_memory(&pool, "fact", "web", "preference").await;
+    let mut request = command("correct", "fact");
+    request.text = Some("Prefers coffee".into());
+    let corrected = commands::memory_apply_command_impl(&db, &NoopHubSpokeTrigger, request)
+        .await
+        .unwrap()
+        .item_id;
+    let typed = create(&db, "Works remotely", "personal", None).await;
+
+    for id in ["fact", corrected.as_str()] {
+        let source = commands::memory_get_detail_impl(&db, id.to_owned())
+            .await
+            .unwrap()
+            .source
+            .unwrap();
+        assert_eq!(source.conversation_id, "web", "{id}");
+        assert_eq!(source.folder_root.as_deref(), Some("/work/lattice/web"));
+        assert_eq!(source.folder_name.as_deref(), Some("Web"));
+    }
+    let typed = commands::memory_get_detail_impl(&db, typed).await.unwrap();
+    assert!(typed.source.is_none());
+}

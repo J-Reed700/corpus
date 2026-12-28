@@ -22,6 +22,7 @@ import { useAttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import { useChatCompaction } from '@/features/chat/hooks/useChatCompaction';
 import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions';
 import { useComposer } from '@/features/chat/hooks/useComposer';
+import { useOpenConversation } from '@/features/chat/hooks/useOpenConversation';
 import { useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
 import { useThreadScroll } from '@/features/chat/hooks/useThreadScroll';
 import {
@@ -140,7 +141,7 @@ export function ChatPanel({
   const createConversation = useConversationsStore((state) => state.createConversation);
   const regenerateResponse = useConversationsStore((state) => state.regenerateResponse);
   const forkConversation = useConversationsStore((state) => state.forkConversation);
-  const selectConversation = useConversationsStore((state) => state.selectConversation);
+  const openConversation = useOpenConversation();
   const settings = useSettingsQuery().data;
   const threadStartsAfter = useThreadStartsAfter();
 
@@ -473,7 +474,7 @@ export function ChatPanel({
         isOpen={isMemoryOpen}
         onClose={() => setIsMemoryOpen(false)}
         messageContentById={messageContentById}
-        onOpenConversation={(id) => { setIsMemoryOpen(false); void selectConversation(id); }}
+        onOpenConversation={(id) => { setIsMemoryOpen(false); void openConversation(id); }}
       />
       {/* Thread scroll region */}
       <div className="relative flex min-h-0 flex-1">

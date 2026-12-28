@@ -16,7 +16,13 @@ import {
 } from '@/components/ui';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { useMemoryMutations } from '@/features/memory/api/queries';
-import type { MemoryCatalogItemDto, MemorySpaceCountDto } from '@/lib/bindings';
+import {
+  type MemoryTargets,
+  NO_SCOPE,
+  scopeFields,
+  type ScopeValue,
+} from '@/features/memory/shared/memoryTargets';
+import type { MemoryCatalogItemDto } from '@/lib/bindings';
 import {
   normalizeSensitivity,
   SENSITIVITY_META,
@@ -31,11 +37,14 @@ import {
   validityRangeInstants,
 } from '@/utils/validityDates';
 
+import { MemoryScopeSelect } from './MemoryScopeSelect';
+
 interface MemoryComposerFormProps {
   onClose: () => void;
   onSaved?: (itemId: string) => void;
-  spaces: MemorySpaceCountDto[];
-  defaultSpaceId?: string | null;
+  targets: MemoryTargets;
+  /** Who a new memory is shared with unless told otherwise; Personal without one. */
+  defaultScope?: ScopeValue | null;
   editingItem?: MemoryCatalogItemDto | null;
 }
 
@@ -72,8 +81,8 @@ export function MemoryComposerDialog({ isOpen, ...form }: MemoryComposerDialogPr
 function MemoryComposerForm({
   onClose,
   onSaved,
-  spaces,
-  defaultSpaceId = null,
+  targets,
+  defaultScope = null,
   editingItem = null,
   onDirtyChange,
 }: MemoryComposerFormProps & { onDirtyChange: (dirty: boolean) => void }) {
@@ -82,23 +91,19 @@ function MemoryComposerForm({
   const [initial] = useState(() => ({
     text: editingItem?.label ?? '',
     kind: 'user_fact',
-    scope: defaultSpaceId ? ('space' as const) : ('personal' as const),
-    spaceId: defaultSpaceId,
+    scope: defaultScope ?? 'personal',
     validFrom: localDayOf(editingItem?.validFrom),
     validUntil: localDayOf(editingItem?.validUntil),
   }));
   const [text, setText] = useState(initial.text);
   const [kind, setKind] = useState(initial.kind);
-  const [scope, setScope] = useState<'personal' | 'space'>(initial.scope);
-  const [chosenSpaceId, setChosenSpaceId] = useState(initial.spaceId);
+  const [scope, setScope] = useState<ScopeValue>(initial.scope);
   const [validFrom, setValidFrom] = useState(initial.validFrom);
   const [validUntil, setValidUntil] = useState(initial.validUntil);
   const dirty =
     text !== initial.text ||
     kind !== initial.kind ||
     scope !== initial.scope ||
-    // With none chosen, the list shows the first space.
-    (chosenSpaceId ?? spaces[0]?.spaceId) !== (initial.spaceId ?? spaces[0]?.spaceId) ||
     validFrom !== initial.validFrom ||
     validUntil !== initial.validUntil;
   useEffect(() => {
@@ -113,8 +118,8 @@ function MemoryComposerForm({
     };
   }, []);
 
-  const spaceId = chosenSpaceId ?? spaces[0]?.spaceId ?? '';
-  const selectedSpace = spaces.find((s) => s.spaceId === spaceId);
+  const chosen = scopeFields(scope);
+  const selectedSpace = targets.spaces.find((s) => s.spaceId === chosen.spaceId);
   const isPending = create.isPending || applyCommand.isPending;
   const isDateOnlyEdit = text.trim() === editingItem?.label.trim();
   // `yyyy-MM-dd` days sort as text. The calendar stops this being picked for the
@@ -139,23 +144,20 @@ function MemoryComposerForm({
               action: 'dates',
               memoryId: editingItem.id,
               text: null,
-              scope: null,
-              spaceId: null,
+              ...NO_SCOPE,
               ...dates,
             })
           : await applyCommand.mutateAsync({
               action: 'correct',
               memoryId: editingItem.id,
               text: trimmed,
-              scope: null,
-              spaceId: null,
+              ...NO_SCOPE,
               ...dates,
             })
         : await create.mutateAsync({
             text: trimmed,
             kind,
-            scope,
-            spaceId: scope === 'space' ? spaceId || null : null,
+            ...chosen,
             ...dates,
           });
       toast.success(
@@ -217,48 +219,26 @@ function MemoryComposerForm({
             </Select>
           </div>
 
-          <div>
-            <span className="mb-1.5 block text-xs font-medium text-text-secondary">Scope</span>
-            <Select
+          <div className="min-w-0">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-medium text-text-secondary">Scope</span>
+              {selectedSpace && <SensitivityBadge sensitivity={selectedSpace.sensitivity} />}
+            </div>
+            <MemoryScopeSelect
               value={scope}
-              onValueChange={(v) => setScope(v === 'space' ? 'space' : 'personal')}
-            >
-              <SelectTrigger aria-label="Memory scope">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="personal">Personal (all chats)</SelectItem>
-                <SelectItem value="space">Specific space</SelectItem>
-              </SelectContent>
-            </Select>
+              onChange={setScope}
+              targets={targets}
+              label="Memory scope"
+            />
           </div>
         </div>
       )}
-
-      {!editingItem && scope === 'space' && (
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs font-medium text-text-secondary">Space</span>
-            {selectedSpace && <SensitivityBadge sensitivity={selectedSpace.sensitivity} />}
-          </div>
-          <Select value={spaceId} onValueChange={setChosenSpaceId}>
-            <SelectTrigger aria-label="Target space">
-              <SelectValue placeholder="Choose a space" />
-            </SelectTrigger>
-            <SelectContent>
-              {spaces.map((sp) => (
-                <SelectItem key={sp.spaceId} value={sp.spaceId}>
-                  {sp.spaceName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {selectedSpace && (
-            <p className="mt-1 text-xxs text-text-muted">
-              {SENSITIVITY_META[normalizeSensitivity(selectedSpace.sensitivity)].description}
-            </p>
-          )}
-        </div>
+      {!editingItem && (selectedSpace || chosen.folderRoot) && (
+        <p className="text-xxs break-all text-text-muted">
+          {selectedSpace
+            ? SENSITIVITY_META[normalizeSensitivity(selectedSpace.sensitivity)].description
+            : `Can be used in chats about ${chosen.folderRoot} and the folders inside it.`}
+        </p>
       )}
 
       <div className="grid grid-cols-2 gap-3">
@@ -305,7 +285,6 @@ function MemoryComposerForm({
           size="sm"
           disabled={
             !text.trim() ||
-            (!editingItem && scope === 'space' && !spaceId) ||
             (Boolean(editingItem) && !dirty) ||
             endsBeforeStart ||
             isPending

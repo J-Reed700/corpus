@@ -2,6 +2,8 @@ import {
   Archive,
   CheckCircle2,
   Clock,
+  Folder,
+  GraduationCap,
   Inbox,
   Layers,
   Lock,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { SidebarHeader } from '@/components/ui';
+import { parentFolder } from '@/features/memory/shared/memoryTargets';
 import type {
   HubHostStatusDto,
   HubSpokeStatusDto,
@@ -27,6 +30,8 @@ export type MemorySidebarView =
   | { kind: 'needs_verification' }
   | { kind: 'expiring_soon' }
   | { kind: 'archived' }
+  | { kind: 'folder'; root: string; name: string }
+  | { kind: 'course'; programId: string; title: string }
   | { kind: 'space'; spaceId: string; spaceName: string };
 
 interface MemorySidebarProps {
@@ -97,8 +102,20 @@ export function MemorySidebar({
     if (view.kind === 'space' && target.kind === 'space') {
       return view.spaceId === target.spaceId;
     }
+    if (view.kind === 'folder' && target.kind === 'folder') return view.root === target.root;
+    if (view.kind === 'course' && target.kind === 'course') return view.programId === target.programId;
     return true;
   };
+
+  // The Explorer can list many folders, so only those with memories are shown,
+  // and the one on screen, which may just have lost its last.
+  const folders = (counts?.byFolder ?? []).filter(
+    (folder) => folder.activeCount > 0 || (view.kind === 'folder' && view.root === folder.root),
+  );
+  const courses = (counts?.byCourse ?? []).filter(
+    (course) => course.activeCount > 0 || (view.kind === 'course' && view.programId === course.programId),
+  );
+  const sharesName = (name: string) => folders.filter((folder) => folder.name === name).length > 1;
 
   const hubSummary =
     spokeStatus?.role === 'spoke'
@@ -171,6 +188,53 @@ export function MemorySidebar({
             );
           })}
         </div>
+
+        {folders.length > 0 && (
+          <div className="mt-5">
+            <p className="px-2.5 pb-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary">
+              Projects
+            </p>
+            <div className="space-y-0.5">
+              {folders.map((folder) => {
+                const target: MemorySidebarView = { kind: 'folder', root: folder.root, name: folder.name };
+                return (
+                  <TargetButton
+                    key={folder.root}
+                    icon={Folder}
+                    label={sharesName(folder.name) ? `${folder.name} (${parentFolder(folder.root)})` : folder.name}
+                    title={folder.root}
+                    count={folder.activeCount}
+                    active={isSelected(target)}
+                    onClick={() => onSelectView(target)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {courses.length > 0 && (
+          <div className="mt-5">
+            <p className="px-2.5 pb-1.5 text-xxs font-medium uppercase tracking-wider text-text-tertiary">
+              Courses
+            </p>
+            <div className="space-y-0.5">
+              {courses.map((course) => {
+                const target: MemorySidebarView = { kind: 'course', programId: course.programId, title: course.title };
+                return (
+                  <TargetButton
+                    key={course.programId}
+                    icon={GraduationCap}
+                    label={course.title}
+                    count={course.activeCount}
+                    active={isSelected(target)}
+                    onClick={() => onSelectView(target)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {(counts?.bySpace.length ?? 0) > 0 && (
           <div className="mt-5">
@@ -246,5 +310,41 @@ export function MemorySidebar({
         </button>
       </div>
     </aside>
+  );
+}
+
+/** A project or course in the list, with how many memories it holds. */
+function TargetButton({
+  icon: Icon,
+  label,
+  title,
+  count,
+  active,
+  onClick,
+}: {
+  icon: typeof Folder;
+  label: string;
+  title?: string;
+  count: number;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-ui transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+        active
+          ? 'bg-surface font-semibold text-text-primary shadow-sm ring-1 ring-border-subtle'
+          : 'text-text-secondary hover:bg-[hsl(var(--text-primary)/0.045)] hover:text-text-primary',
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count > 0 && <span className="shrink-0 text-xxs tabular-nums text-text-muted">{count}</span>}
+    </button>
   );
 }

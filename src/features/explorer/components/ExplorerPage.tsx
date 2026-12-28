@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 
 import { SplitHandle } from '@/components/ui/SplitHandle';
 import { useApi } from '@/contexts/ApiContext';
-import { useRequestedTangentHost } from '@/features/chat';
+import { conversationUiStore, useRequestedTangentHost, useRequestedThread } from '@/features/chat';
 import { useCodeTangentSurface } from '@/features/code-tangents';
 import {
   explorerFoldersQueryOptions,
@@ -113,6 +113,13 @@ export function ExplorerPage() {
   const activeThreadId = threads.activeId;
   useCodeTangentSurface(root ? { root: root.root, reviewId: null, threadId: () => activeThreadId } : null);
   useRequestedTangentHost({ threads });
+  useRequestedThread({
+    scope: root?.root ?? null,
+    threads: threads.threads,
+    loaded: !threads.preparing && !threads.error,
+    refreshing: threads.refreshing,
+    select: threads.select,
+  });
   const askInChat = () => chatRef.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message composer"]')?.focus();
 
   // The chat column needs what Chat loads on mount: spaces and models.
@@ -221,6 +228,8 @@ export function ExplorerPage() {
       { replace: true }
     );
     const opened = useExplorerStore.getState().root?.root === target || (await tryOpenRoot(target));
+    // Its folder is not opening, so a chat asked for there must not pop up later.
+    if (!opened) conversationUiStore.setState({ requestedThread: null });
     if (!opened || !path) return;
     // Lights up the line and scrolls to it, as a line reference in an answer does.
     if (line) useExplorerStore.getState().reveal(path, { startLine: line, endLine: line });

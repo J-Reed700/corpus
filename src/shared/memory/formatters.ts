@@ -88,8 +88,18 @@ export function formatMemoryOrigin(origin: string): string {
 }
 
 /** Who can read a memory, in the words used on its row. */
+/**
+ * Whether a memory is kept in the hidden conversation for ones typed on the
+ * Memory page or accepted from a connected app, which no screen can open.
+ */
+export const isMemoryLedger = (conversationId: string): boolean =>
+  conversationId.startsWith('manual_memory:') || conversationId.startsWith('hub_inbox:');
+
 export function formatMemoryAudience(
-  item: Pick<MemoryCatalogItemDto, 'scope' | 'spaceName'>,
+  item: Pick<
+    MemoryCatalogItemDto,
+    'scope' | 'spaceName' | 'folderName' | 'programTitle' | 'conversationTitle' | 'isSystemLedger'
+  >,
 ): string {
   switch (item.scope) {
     case 'personal':
@@ -97,11 +107,12 @@ export function formatMemoryAudience(
     case 'space':
       return item.spaceName ?? 'Space';
     case 'folder':
-      return 'Folder chats';
+      return item.folderName ? `Project: ${item.folderName}` : 'A project';
     case 'course':
-      return 'Course chats';
+      return item.programTitle ? `Course: ${item.programTitle}` : 'A course';
     default:
-      return 'Private';
+      // One that came from no chat is used by none.
+      return item.isSystemLedger ? 'Not used in any chat' : `Only in “${item.conversationTitle}”`;
   }
 }
 

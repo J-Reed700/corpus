@@ -117,5 +117,5 @@ export async function installExplorerFixture(page: Page) {
       return { matches, filesScanned: 6, truncated: false };
     },
   }));
-  return { calls: served.calls, unsupported: mock.unsupported, pageErrors, state };
+  return { calls: served.calls, unsupported: mock.unsupported, pageErrors, state, threads };
 }

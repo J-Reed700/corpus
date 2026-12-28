@@ -468,6 +468,8 @@ describe('date-only edits in the composer', () => {
         text: null,
         scope: null,
         spaceId: null,
+        folderRoot: null,
+        programId: null,
         validFrom: null,
         validUntil: new Date(2026, 9, 22, 23, 59, 59, 999).toISOString(),
       });

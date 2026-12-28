@@ -3,11 +3,11 @@
 //! §3.4).
 use super::ConversationRepository;
 use lattice_core::shared::error::{AppError, Result};
+use lattice_store::memory_folders::MemoryFolders;
 use lattice_store::memory_ledger::{
     MEMORY_POOL_SHARED_KINDS_SQL, MEMORY_POOL_SPACE_CHAT_FILTER_SQL,
 };
 use sqlx::SqliteConnection;
-use std::path::Path;
 
 /// What the user says about themselves. These reach the pool unless the user
 /// keeps them to one chat; anything else is shared only by hand.
@@ -53,6 +53,8 @@ pub(super) struct ChatPool {
     pub(super) kind: PoolKind,
     /// What sharing with the pool saves.
     pub(super) key: String,
+    /// What the user calls the folder or course; a space has none here.
+    pub(super) name: Option<String>,
     keys: Vec<String>,
     /// What the user says about themselves in this chat reaches the pool
     /// unless they keep it to the chat. A review's thread with no folder is no
@@ -94,17 +96,6 @@ impl ChatPool {
     }
 }
 
-/// The outermost listed folder holding `root`, so a chat on a subfolder joins
-/// its parent's pool.
-fn pool_root<'a>(root: &'a str, listed: &'a [String]) -> &'a str {
-    listed
-        .iter()
-        .map(String::as_str)
-        .filter(|folder| Path::new(root).starts_with(folder))
-        .min_by_key(|folder| Path::new(folder).components().count())
-        .unwrap_or(root)
-}
-
 impl ConversationRepository {
     pub(super) async fn chat_pool(
         connection: &mut SqliteConnection,
@@ -128,6 +119,10 @@ impl ConversationRepository {
                 (Some(course), _) => ChatPool {
                     kind: PoolKind::Course,
                     keys: vec![course.clone()],
+                    name: sqlx::query_scalar("SELECT title FROM learning_programs WHERE id = ?")
+                        .bind(&course)
+                        .fetch_optional(&mut *connection)
+                        .await?,
                     key: course,
                     shares: true,
                 },
@@ -138,38 +133,25 @@ impl ConversationRepository {
                     kind: PoolKind::Space,
                     keys: Vec::new(),
                     key: space,
+                    name: None,
                     shares: false,
                 },
                 (None, None) => ChatPool {
                     kind: PoolKind::Space,
                     keys: vec![space.clone()],
                     key: space,
+                    name: None,
                     shares: true,
                 },
             });
         };
-        let listed: Vec<String> = sqlx::query_scalar("SELECT root FROM explorer_folders")
-            .fetch_all(&mut *connection)
-            .await?;
-        let chats: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT explorer_root FROM conversations WHERE explorer_root IS NOT NULL",
-        )
-        .fetch_all(&mut *connection)
-        .await?;
-        let key = pool_root(&root, &listed).to_owned();
-        let mut keys: Vec<String> = listed
-            .iter()
-            .chain(&chats)
-            .filter(|folder| Path::new(folder).starts_with(&key))
-            .cloned()
-            .collect();
-        keys.push(key.clone());
-        keys.sort();
-        keys.dedup();
+        let folders = MemoryFolders::load(&mut *connection).await?;
+        let key = folders.project_of(&root).to_owned();
         Ok(ChatPool {
             kind: PoolKind::Folder,
+            keys: folders.read_by(&key),
+            name: Some(folders.name_of(&key)),
             key,
-            keys,
             shares: true,
         })
     }
@@ -177,21 +159,7 @@ impl ConversationRepository {
 
 #[cfg(test)]
 mod tests {
-    use super::{pool_root, ConversationRepository, PoolKind};
-
-    #[test]
-    fn a_folder_inside_a_listed_folder_takes_the_outermost() {
-        let listed = ["/a".to_owned(), "/a/b".to_owned(), "/z".to_owned()];
-        assert_eq!(pool_root("/a/b/c", &listed), "/a");
-        assert_eq!(pool_root("/a/b", &listed), "/a");
-        assert_eq!(pool_root("/a", &listed), "/a");
-    }
-
-    #[test]
-    fn a_folder_with_no_listed_parent_is_its_own_pool() {
-        let listed = ["/a".to_owned()];
-        assert_eq!(pool_root("/ab", &listed), "/ab");
-    }
+    use super::{ConversationRepository, PoolKind};
 
     /// A migrated database with a plain chat and the thread of a review that
     /// has no folder, and the space the plain chat is in.

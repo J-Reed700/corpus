@@ -7,5 +7,6 @@
  */
 export { ConversationsProvider } from './controller/ConversationsProvider';
 export { useDeepResearchJobs } from './hooks/useDeepResearchJobs';
+export { useOpenConversation } from './hooks/useOpenConversation';
 export { listenForTurnEnds } from './hooks/useTurnEnds';
 export { conversationUiStore, useConversationUiStore } from './stores/conversationUiStore';

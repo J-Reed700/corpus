@@ -9877,6 +9877,10 @@ export type KnowledgeResponseDto = { items: KnowledgeItemDto[]; hasMore: boolean
  */
 pool: string;
 /**
+ * The folder's or course's name, when the pool is one.
+ */
+poolName: string | null;
+/**
  * Items supplied in the initial context of the latest completed answer.
  */
 lastAnswerMemoryIds: string[] }
@@ -11727,7 +11731,7 @@ export type MemoryBulkCommandRequestDto = {
 /**
  * `verify` | `forget` | `restore` | `scope`
  */
-action: string; memoryIds: string[]; scope: string | null; spaceId: string | null }
+action: string; memoryIds: string[]; scope: string | null; spaceId: string | null; folderRoot: string | null; programId: string | null }
 export type MemoryBulkCommandResultDto = { updatedCount: number;
 /**
  * How many of those a restore brought back for no chat to use, until the
@@ -11744,7 +11748,15 @@ skippedIds: string[];
  */
 failure: string | null }
 export type MemoryCatalogEvidenceDto = { messageId: string; sequence: number; role: string; purpose: string; startByte: number; endByte: number; text: string | null }
-export type MemoryCatalogItemDto = { id: string; conversationId: string; conversationTitle: string; isSystemLedger: boolean; label: string; kind: string; state: string; scope: string; spaceId: string | null; spaceName: string | null; spaceSensitivity: string; origin: string; learnedAt: string; validFrom: string | null; validUntil: string | null; verifiedAt: string | null; forgotten: boolean; supersededBy: string | null; evidence: MemoryCatalogEvidenceDto[] }
+export type MemoryCatalogItemDto = { id: string; conversationId: string; conversationTitle: string; isSystemLedger: boolean; label: string; kind: string; state: string; scope: string; spaceId: string | null; spaceName: string | null;
+/**
+ * The project it is shared with, when `scope` is `folder`.
+ */
+folderRoot: string | null; folderName: string | null;
+/**
+ * The course it is shared with, when `scope` is `course`.
+ */
+programId: string | null; programTitle: string | null; spaceSensitivity: string; origin: string; learnedAt: string; validFrom: string | null; validUntil: string | null; verifiedAt: string | null; forgotten: boolean; supersededBy: string | null; evidence: MemoryCatalogEvidenceDto[] }
 export type MemoryCatalogPageDto = { items: MemoryCatalogItemDto[]; nextCursor: string | null }
 export type MemoryCatalogRequestDto = { text: string | null;
 /**
@@ -11754,7 +11766,15 @@ lifecycle: string | null;
 /**
  * `all` | `personal` | `space` | `conversation` | `folder` | `course`
  */
-scope: string | null; spaceId: string | null; kinds: string[] | null;
+scope: string | null; spaceId: string | null;
+/**
+ * Only the memories shared with the project this folder is part of.
+ */
+folderRoot: string | null;
+/**
+ * Only the memories shared with this course.
+ */
+programId: string | null; kinds: string[] | null;
 /**
  * `manual` | `chat_extracted` | `hub_proposed` | `hub_pulled`
  */
@@ -11765,19 +11785,32 @@ export type MemoryCommandRequestDto = {
  */
 action: string; memoryId: string; text: string | null;
 /**
- * `conversation` | `personal` | `space`
+ * `conversation` | `personal` | `space` | `folder` | `course`
  */
-scope: string | null; spaceId: string | null; validFrom: string | null; validUntil: string | null }
+scope: string | null; spaceId: string | null; folderRoot: string | null; programId: string | null; validFrom: string | null; validUntil: string | null }
+export type MemoryCourseCountDto = { programId: string; title: string; activeCount: number }
 export type MemoryCreateRequestDto = { text: string; kind: string;
 /**
- * `personal` or `space`
+ * `personal`, `space`, `folder` or `course`
  */
 scope: string;
 /**
  * Required when `scope == "space"`.
  */
-spaceId: string | null; validFrom: string | null; validUntil: string | null }
-export type MemoryDetailDto = { item: MemoryCatalogItemDto; revisions: MemoryRevisionDto[] }
+spaceId: string | null;
+/**
+ * Required when `scope == "folder"`.
+ */
+folderRoot: string | null;
+/**
+ * Required when `scope == "course"`.
+ */
+programId: string | null; validFrom: string | null; validUntil: string | null }
+export type MemoryDetailDto = { item: MemoryCatalogItemDto;
+/**
+ * `None` when it was typed on the Memory page or came from a connected app.
+ */
+source: MemorySourceDto | null; revisions: MemoryRevisionDto[] }
 /**
  * One quoted passage behind a memory item.
  */
@@ -11798,6 +11831,7 @@ purpose: string; startByte: number; endByte: number;
  * back through a details view.
  */
 text: string | null }
+export type MemoryFolderCountDto = { root: string; name: string; activeCount: number }
 export type MemoryMutationResultDto = {
 /**
  * The replacement's id after a correction, otherwise the memory's own.
@@ -11809,8 +11843,12 @@ itemId: string;
  */
 restoredUnused: boolean }
 export type MemoryRevisionDto = { id: string; label: string; state: string; learnedAt: string; supersededBy: string | null }
+/**
+ * The chat a memory was learned in, and what that chat is about.
+ */
+export type MemorySourceDto = { conversationId: string; title: string; folderRoot: string | null; folderName: string | null; reviewId: string | null; programId: string | null; programTitle: string | null }
 export type MemorySpaceCountDto = { spaceId: string; spaceName: string; sensitivity: string; activeCount: number }
-export type MemorySummaryCountsDto = { active: number; personal: number; needsVerification: number; expiringSoon: number; archived: number; bySpace: MemorySpaceCountDto[] }
+export type MemorySummaryCountsDto = { active: number; personal: number; needsVerification: number; expiringSoon: number; archived: number; bySpace: MemorySpaceCountDto[]; byFolder: MemoryFolderCountDto[]; byCourse: MemoryCourseCountDto[] }
 export type MentionDto = { id: string; name: string; mentionType: string; metadata: string | null; createdAt: string }
 export type MentionWithContextDto = { id: string; name: string; mentionType: string; documentId: string; context: string; position: number; createdAt: string }
 /**

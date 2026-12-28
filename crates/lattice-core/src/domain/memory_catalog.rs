@@ -239,6 +239,9 @@ pub struct MemoryCatalogQuery {
     pub lifecycle: MemoryLifecycleFilter,
     pub scope: MemoryScopeFilter,
     pub space_id: Option<String>,
+    /// The memories of the project this folder is part of.
+    pub folder_root: Option<String>,
+    pub program_id: Option<String>,
     pub kinds: Vec<KnowledgeKind>,
     pub origins: Vec<MemoryOriginKind>,
     pub cursor: Option<MemoryCatalogCursor>,
@@ -252,6 +255,8 @@ impl Default for MemoryCatalogQuery {
             lifecycle: MemoryLifecycleFilter::Active,
             scope: MemoryScopeFilter::All,
             space_id: None,
+            folder_root: None,
+            program_id: None,
             kinds: Vec::new(),
             origins: Vec::new(),
             cursor: None,

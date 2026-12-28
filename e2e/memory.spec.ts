@@ -107,6 +107,25 @@ test('a long list draws only what is on screen, and a bulk action reaches only w
   expect(argsOf(backend, 'memory_bulk_command')).toMatchObject([{ request: { action: 'forget', memoryIds: ['mem_long_2'] } }]);
 });
 
+test('a memory is moved to another project and found under it', async ({ page, backend }) => {
+  backend.state.memories = [memoryItem({
+    id: 'mem_pr', label: 'Prefers small pull requests', scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice',
+  })];
+  await page.goto('/memory');
+  await expect(rows(page)).toContainText(['Project: lattice']);
+  await views(page).getByRole('button', { name: /lattice/ }).click();
+  await rows(page).getByRole('button', { name: /Prefers small/ }).click();
+  await details(page).getByRole('combobox', { name: 'Change memory scope' }).click();
+  await page.getByRole('option', { name: /Project: other/ }).click();
+  await expect(rows(page)).toHaveCount(0);
+  expect(argsOf(backend, 'memory_apply_command').at(-1)).toMatchObject({
+    request: { action: 'scope', memoryId: 'mem_pr', scope: 'folder', folderRoot: '/work/other' },
+  });
+
+  await views(page).getByRole('button', { name: /other/ }).click();
+  await expect(rows(page)).toContainText(['Project: other']);
+});
+
 test('in a narrow window the details cover the list instead of squeezing it, and close with the view', async ({ page, backend }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   backend.state.memories = [memoryItem({ id: 'mem_units', label: 'Prefers metric units' })];

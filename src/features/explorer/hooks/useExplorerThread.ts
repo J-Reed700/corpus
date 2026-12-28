@@ -14,6 +14,8 @@ export interface ExplorerThreads {
   activeId: string | null;
   /** True while the thread for this folder is being found or made. */
   preparing: boolean;
+  /** True while the list is being fetched, the first time or again. */
+  refreshing: boolean;
   error: string | null;
   select: (_id: string) => void;
   create: () => Promise<void>;
@@ -94,6 +96,7 @@ export function useExplorerThread(root: string | null, rootName: string): Explor
     threads: bound.threads,
     activeId: bound.activeId,
     preparing: bound.preparing,
+    refreshing: bound.refreshing,
     error: bound.error,
     select: bound.select,
     create,

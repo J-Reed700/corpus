@@ -43,6 +43,8 @@ async fn a_bulk_action_that_stops_half_way_says_what_it_saved() {
             memory_ids: vec![(*last).to_owned()],
             scope: None,
             space_id: None,
+            folder_root: None,
+            program_id: None,
         },
     )
     .await;

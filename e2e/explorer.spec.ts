@@ -1,5 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import { installExplorerFixture, OTHER_ROOT, ROOT } from './fixtures/explorer';
+import { memoryItem } from './fixtures/memory';
+import { serveCommands } from './fixtures/tauri';
 
 const test = base.extend<{ backend: Awaited<ReturnType<typeof installExplorerFixture>> }>({
   backend: [async ({ page }, use) => {
@@ -56,6 +58,32 @@ for (const width of [1440, 800]) {
     await expect(page.getByRole('heading', { name: 'Folder Explorer', exact: true })).toBeVisible();
   });
 }
+
+test('Open chat on a memory shows the thread it was learned in, in its folder', async ({ page, backend }) => {
+  // Older than the folder's other thread, which is the one the folder would open on by itself.
+  backend.threads.push({ ...backend.threads[1], id: 'thread-old', title: 'Where the memory was learned', updatedAt: '2026-10-01T12:00:00Z' });
+  const item = memoryItem({
+    id: 'mem_pr', label: 'Prefers small pull requests', isSystemLedger: false, scope: 'folder', origin: 'chat_extracted',
+    conversationId: 'thread-old', conversationTitle: 'Where the memory was learned', folderRoot: OTHER_ROOT, folderName: 'Other project',
+  });
+  await serveCommands(page, () => ({
+    memory_list_catalog: () => ({ items: [item], nextCursor: null }),
+    memory_get_detail: () => ({
+      item, revisions: [],
+      source: { conversationId: 'thread-old', title: item.conversationTitle, folderRoot: OTHER_ROOT, folderName: 'Other project', reviewId: null, programId: null, programTitle: null },
+    }),
+  }));
+  await page.goto('/memory');
+  await page.getByRole('button', { name: /Prefers small pull requests/ }).first().click();
+  const details = page.getByRole('complementary', { name: 'Memory details' });
+  await expect(details.getByText(`Explorer · Other project · ${OTHER_ROOT}`)).toBeVisible();
+  await details.getByRole('button', { name: 'Open chat' }).click();
+
+  await expect(page).toHaveURL(/\/explorer$/);
+  await expect(page.getByRole('tree')).toBeVisible();
+  await expect(page.getByText('Where the memory was learned').first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message composer' })).toBeVisible();
+});
 
 test('Explorer handles empty, binary, oversized and deleted files without breaking navigation', async ({ page }) => {
   await openFolder(page);

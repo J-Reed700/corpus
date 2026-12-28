@@ -13,6 +13,7 @@ import { ChatPanel } from './ChatPanel';
 type Props = Record<string, any>;
 
 const h = vi.hoisted(() => ({
+  openConversation: vi.fn(),
   store: {} as Record<string, any>,
   settings: { llm: { provider: 'local' } } as Record<string, unknown> | undefined,
   downloadedModels: [] as unknown[],
@@ -76,6 +77,7 @@ vi.mock('@/features/chat/hooks/useThreadMessages', () => ({
     getPersistedMessageId: (message: { id?: string }) => message.id ?? null,
   }),
 }));
+vi.mock('@/features/chat/hooks/useOpenConversation', () => ({ useOpenConversation: () => h.openConversation }));
 vi.mock('@/features/chat/hooks/useThreadScroll', () => ({ useThreadScroll: () => h.scroll }));
 vi.mock('@/features/chat/hooks/useChatCompaction', () => ({ useChatCompaction: () => h.compaction }));
 vi.mock('@/features/chat/hooks/useAttachmentImport', () => ({ useAttachmentImport: () => h.attachments }));
@@ -341,7 +343,7 @@ describe('ChatPanel', () => {
     act(() => h.paletteArgs.setIsMemoryOpen(true));
     fireEvent.click(screen.getByRole('button', { name: 'Open source chat' }));
     expect(screen.queryByRole('dialog', { name: 'Memory' })).not.toBeInTheDocument();
-    await waitFor(() => expect(h.store.selectConversation).toHaveBeenCalledWith('c-source'));
+    await waitFor(() => expect(h.openConversation).toHaveBeenCalledWith('c-source'));
   });
 
   it('moves the chat to General from the linked documents footer', () => {

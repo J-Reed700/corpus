@@ -1,6 +1,7 @@
 //! Keyset-paginated global Memory Workspace catalog queries, summary counts,
 //! and provenance/revision-chain detail loading.
 
+use crate::memory_folders::MemoryFolders;
 use crate::memory_ledger::{
     memory_shared_space_sql, MEMORY_CURRENT_FILTER_SQL, MEMORY_EFFECTIVE_SCOPE_SQL,
 };
@@ -13,7 +14,7 @@ use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::stored_references::text_without_references;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// Stream batch size when scanning for non-ASCII Unicode text matches.
 const UNICODE_SCAN_BATCH_SIZE: usize = 250;
@@ -53,6 +54,12 @@ pub struct MemoryCatalogItemRecord {
     /// The space it is shared with; `None` unless `scope` is `space`.
     pub space_id: Option<String>,
     pub space_name: Option<String>,
+    /// The project it is shared with; `None` unless `scope` is `folder`.
+    pub folder_root: Option<String>,
+    pub folder_name: Option<String>,
+    /// The course it is shared with; `None` unless `scope` is `course`.
+    pub program_id: Option<String>,
+    pub program_title: Option<String>,
     /// Sensitivity of the space it is shared with, or of its source chat's.
     pub space_sensitivity: String,
     pub origin: MemoryOriginKind,
@@ -83,7 +90,36 @@ pub struct MemoryRevisionRecord {
 #[derive(Debug, Clone)]
 pub struct MemoryDetailRecord {
     pub item: MemoryCatalogItemRecord,
+    /// The chat it was learned in; `None` when no chat was.
+    pub source: Option<MemorySourceRecord>,
     pub revisions: Vec<MemoryRevisionRecord>,
+}
+
+/// The chat a memory was learned in, and what that chat is about.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct MemorySourceRecord {
+    pub conversation_id: String,
+    pub title: String,
+    pub folder_root: Option<String>,
+    #[sqlx(skip)]
+    pub folder_name: Option<String>,
+    pub review_id: Option<String>,
+    pub program_id: Option<String>,
+    pub program_title: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MemoryFolderCountRecord {
+    pub root: String,
+    pub name: String,
+    pub active_count: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct MemoryCourseCountRecord {
+    pub program_id: String,
+    pub title: String,
+    pub active_count: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -102,6 +138,9 @@ pub struct MemorySummaryCountsRecord {
     pub expiring_soon: u32,
     pub archived: u32,
     pub by_space: Vec<MemorySpaceCountRecord>,
+    /// Every project in the Explorer, and any other a memory is shared with.
+    pub by_folder: Vec<MemoryFolderCountRecord>,
+    pub by_course: Vec<MemoryCourseCountRecord>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -116,6 +155,9 @@ struct CatalogRow {
     scope: String,
     space_id: Option<String>,
     space_name: Option<String>,
+    folder_key: Option<String>,
+    program_id: Option<String>,
+    program_title: Option<String>,
     space_sensitivity: Option<String>,
     learned_at: String,
     valid_from: Option<String>,
@@ -138,12 +180,31 @@ fn classify_origin(conversation_id: &str, is_pulled: bool) -> MemoryOriginKind {
     }
 }
 
+/// SQL expression for the folder a memory is shared with, NULL when it is not
+/// shared with one: the one chosen, or the one its chat is about.
+fn shared_folder_sql() -> String {
+    format!(
+        "CASE WHEN {MEMORY_EFFECTIVE_SCOPE_SQL} = 'folder' \
+         THEN COALESCE(a.scope_key, c.explorer_root) END"
+    )
+}
+
+/// SQL expression for the course a memory is shared with, NULL when it is not
+/// shared with one.
+fn shared_course_sql() -> String {
+    format!(
+        "CASE WHEN {MEMORY_EFFECTIVE_SCOPE_SQL} = 'course' \
+         THEN COALESCE(a.scope_key, c.program_id) END"
+    )
+}
+
 /// The columns of [`CatalogRow`], ending before any `WHERE`.
 fn select_catalog_rows() -> QueryBuilder<Sqlite> {
     QueryBuilder::new(format!(
         "SELECT i.id, i.conversation_id, c.title AS conversation_title, c.is_system_ledger, \
                 i.label, i.kind, i.state, {MEMORY_EFFECTIVE_SCOPE_SQL} AS scope, \
                 cs_shared.id AS space_id, cs_shared.name AS space_name, \
+                {} AS folder_key, lp_shared.id AS program_id, lp_shared.title AS program_title, \
                 COALESCE(cs_shared.sensitivity, cs.sensitivity) AS space_sensitivity, \
                 i.created_at AS learned_at, a.valid_from, a.valid_until, a.verified_at, \
                 COALESCE(a.forgotten, 0) AS forgotten, i.superseded_by, \
@@ -152,8 +213,11 @@ fn select_catalog_rows() -> QueryBuilder<Sqlite> {
          JOIN conversations c ON c.id = i.conversation_id \
          LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
          LEFT JOIN conversation_spaces cs ON cs.id = c.space_id \
-         LEFT JOIN conversation_spaces cs_shared ON cs_shared.id = {}",
-        memory_shared_space_sql()
+         LEFT JOIN conversation_spaces cs_shared ON cs_shared.id = {} \
+         LEFT JOIN learning_programs lp_shared ON lp_shared.id = {}",
+        shared_folder_sql(),
+        memory_shared_space_sql(),
+        shared_course_sql()
     ))
 }
 
@@ -290,6 +354,38 @@ pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsReco
     let space_rows = sqlx::query(sqlx::AssertSqlSafe(spaces_sql))
         .fetch_all(&mut *read)
         .await?;
+
+    let folders_sql = format!(
+        "SELECT folder, COUNT(*) FROM ( \
+             SELECT {} AS folder \
+             FROM conversation_memory_items i \
+             JOIN conversations c ON c.id = i.conversation_id \
+             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
+             WHERE {MEMORY_CURRENT_FILTER_SQL} \
+         ) WHERE folder IS NOT NULL GROUP BY folder",
+        shared_folder_sql()
+    );
+    let folder_rows: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(folders_sql))
+        .fetch_all(&mut *read)
+        .await?;
+    let courses_sql = format!(
+        "SELECT p.id, p.title, COUNT(m.program_id) AS active_count \
+         FROM learning_programs p \
+         LEFT JOIN ( \
+             SELECT {} AS program_id \
+             FROM conversation_memory_items i \
+             JOIN conversations c ON c.id = i.conversation_id \
+             LEFT JOIN conversation_memory_attributes a ON a.item_id = i.id \
+             WHERE {MEMORY_CURRENT_FILTER_SQL} \
+         ) m ON m.program_id = p.id \
+         GROUP BY p.id, p.title \
+         ORDER BY p.title COLLATE NOCASE, p.id",
+        shared_course_sql()
+    );
+    let course_rows: Vec<(String, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(courses_sql))
+        .fetch_all(&mut *read)
+        .await?;
+    let folders = MemoryFolders::load(&mut read).await?;
     read.commit().await?;
 
     let to_u32 = |v: i64| u32::try_from(v.max(0)).unwrap_or(u32::MAX);
@@ -303,6 +399,32 @@ pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsReco
         })
         .collect();
 
+    let mut by_project: BTreeMap<&str, i64> = folders
+        .listed_projects()
+        .into_iter()
+        .map(|project| (project, 0))
+        .collect();
+    for (folder, count) in &folder_rows {
+        *by_project.entry(folders.project_of(folder)).or_default() += count;
+    }
+    let mut by_folder: Vec<MemoryFolderCountRecord> = by_project
+        .into_iter()
+        .map(|(root, count)| MemoryFolderCountRecord {
+            name: folders.name_of(root),
+            root: root.to_owned(),
+            active_count: to_u32(count),
+        })
+        .collect();
+    by_folder.sort_by_cached_key(|folder| (folder.name.to_lowercase(), folder.root.clone()));
+    let by_course = course_rows
+        .into_iter()
+        .map(|(program_id, title, count)| MemoryCourseCountRecord {
+            program_id,
+            title,
+            active_count: to_u32(count),
+        })
+        .collect();
+
     Ok(MemorySummaryCountsRecord {
         active: to_u32(row.get::<i64, _>("active_cnt")),
         personal: to_u32(row.get::<i64, _>("personal_cnt")),
@@ -310,6 +432,8 @@ pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsReco
         expiring_soon: to_u32(row.get::<i64, _>("expiring_cnt")),
         archived: to_u32(row.get::<i64, _>("archived_cnt")),
         by_space,
+        by_folder,
+        by_course,
     })
 }
 
@@ -330,12 +454,58 @@ pub async fn get_detail(db: &Database, memory_id: &str) -> Result<MemoryDetailRe
     };
 
     let revisions = load_revision_chain_on(&mut read, memory_id).await?;
+    let source = load_source_on(&mut read, memory_id).await?;
     let mut hydrated = hydrate_rows_on(&mut read, vec![row]).await?;
     read.commit().await?;
     let item = hydrated
         .pop()
         .ok_or_else(|| AppError::NotFound("Memory item not found".into()))?;
-    Ok(MemoryDetailRecord { item, revisions })
+    Ok(MemoryDetailRecord {
+        item,
+        source,
+        revisions,
+    })
+}
+
+/// The chat a memory was learned in. A correction made on the Memory page is
+/// kept outside that chat, so the wordings it replaced say which one it was.
+async fn load_source_on(
+    conn: &mut SqliteConnection,
+    memory_id: &str,
+) -> Result<Option<MemorySourceRecord>> {
+    let mut visited: HashSet<String> = HashSet::new();
+    let mut to_visit = VecDeque::from([memory_id.to_owned()]);
+    while let Some(id) = to_visit.pop_front() {
+        if !visited.insert(id.clone()) {
+            continue;
+        }
+        let found: Option<MemorySourceRecord> = sqlx::query_as(
+            "SELECT c.id AS conversation_id, c.title, c.explorer_root AS folder_root, \
+                    c.review_id, c.program_id, p.title AS program_title \
+             FROM conversation_memory_items i \
+             JOIN conversations c ON c.id = i.conversation_id \
+             LEFT JOIN learning_programs p ON p.id = c.program_id \
+             WHERE i.id = ? AND c.is_system_ledger = 0",
+        )
+        .bind(&id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(mut source) = found {
+            if let Some(root) = &source.folder_root {
+                source.folder_name = Some(MemoryFolders::load(&mut *conn).await?.name_of(root));
+            }
+            return Ok(Some(source));
+        }
+        let earlier: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM conversation_memory_items WHERE superseded_by = ? \
+             ORDER BY created_at DESC, id DESC",
+        )
+        .bind(&id)
+        .fetch_all(&mut *conn)
+        .await?;
+        to_visit.extend(earlier);
+    }
+    Ok(None)
 }
 
 async fn load_revision_chain_on(
@@ -460,6 +630,20 @@ async fn fetch_catalog_rows_on(
     if let Some(space_id) = query.space_id.as_deref().filter(|s| !s.is_empty()) {
         qb.push(" AND cs_shared.id = ")
             .push_bind(space_id.to_owned());
+    }
+    if let Some(folder) = query.folder_root.as_deref().filter(|s| !s.is_empty()) {
+        let folders = MemoryFolders::load(&mut *conn).await?;
+        let project = serde_json::to_string(&folders.in_project(folders.project_of(folder)))?;
+        qb.push(format!(
+            " AND {} IN (SELECT value FROM json_each(",
+            shared_folder_sql()
+        ))
+        .push_bind(project)
+        .push("))");
+    }
+    if let Some(program_id) = query.program_id.as_deref().filter(|s| !s.is_empty()) {
+        qb.push(" AND lp_shared.id = ")
+            .push_bind(program_id.to_owned());
     }
 
     if !query.kinds.is_empty() {
@@ -601,9 +785,18 @@ async fn hydrate_rows_on(
             });
     }
 
+    let folders = if rows.iter().any(|r| r.folder_key.is_some()) {
+        MemoryFolders::load(&mut *conn).await?
+    } else {
+        MemoryFolders::default()
+    };
+
     Ok(rows
         .into_iter()
         .map(|r| {
+            let project = r.folder_key.as_deref().map(|key| folders.project_of(key));
+            let folder_name = project.map(|root| folders.name_of(root));
+            let folder_root = project.map(str::to_owned);
             let origin = classify_origin(&r.conversation_id, r.is_pulled);
             let evidence = evidence_by_item.remove(&r.id).unwrap_or_default();
             MemoryCatalogItemRecord {
@@ -617,6 +810,10 @@ async fn hydrate_rows_on(
                 scope: r.scope,
                 space_id: r.space_id,
                 space_name: r.space_name,
+                folder_root,
+                folder_name,
+                program_id: r.program_id,
+                program_title: r.program_title,
                 space_sensitivity: r.space_sensitivity.unwrap_or_else(|| "personal".to_owned()),
                 origin,
                 learned_at: r.learned_at,

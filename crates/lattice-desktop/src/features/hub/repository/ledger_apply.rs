@@ -212,7 +212,10 @@ async fn remember_tx(
     let (space_id, scope_kind, scope_key) = match memory.scope {
         KnowledgeScope::Space(space_id) => (space_id.as_str(), "space", Some(space_id.as_str())),
         KnowledgeScope::Personal => (GENERAL_SPACE_ID, "personal", None),
-        KnowledgeScope::Conversation | KnowledgeScope::Pool => {
+        KnowledgeScope::Conversation
+        | KnowledgeScope::Pool
+        | KnowledgeScope::Folder(_)
+        | KnowledgeScope::Course(_) => {
             return Err(HubError::InvalidQuery(
                 "hub remember requires personal or space scope".into(),
             ));

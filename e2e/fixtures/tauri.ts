@@ -343,6 +343,8 @@ export async function installTauriMock(page: Page) {
       expiringSoon: 0,
       archived: 0,
       bySpace: [],
+      byFolder: [],
+      byCourse: [],
     }),
     corpus_list_entries: (args) => {
       const request = (args.request ?? {}) as { sourceId?: string; parentPath?: string };

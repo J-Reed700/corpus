@@ -11,12 +11,14 @@ import { ConversationSidebar } from '@/features/chat/components/ConversationSide
 import { ConversationSpotlight } from '@/features/chat/components/ConversationSpotlight';
 import type { CreateFlashcardsAction } from '@/features/chat/components/sidebar/ConversationList';
 import { fetchDocumentFileName, useLinkDocumentToSpaceMutation } from '@/features/chat/hooks/useDocumentLinkRequest';
+import { showConversation } from '@/features/chat/hooks/useOpenConversation';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { useDownloadedModels } from '@/features/model';
 import { useReaderRoom } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
 import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { useStopSpeechOnChange } from '@/features/speech';
+import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
@@ -95,6 +97,28 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useAppNavigate();
+  /**
+   * The bound chat a link here was sent on to. It is sent once, and the link
+   * then stays as it is: tidying the address would navigate back to Chat.
+   */
+  const sentOnRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const sendOn = useCallback(
+    (conversation: Conversation) => {
+      // A chat that finished loading after the reader left must not pull them away.
+      if (!mountedRef.current || sentOnRef.current === conversation.id) return;
+      sentOnRef.current = conversation.id;
+      showConversation(conversation, navigate, { replace: true });
+    },
+    [navigate],
+  );
   const selectingConversationRef = useRef<string | null>(null);
   const creatingRef = useRef(false);
   const pendingRequestIdRef = useRef(0);
@@ -131,32 +155,23 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
   }, [sidebarCollapsed]);
 
   // Chat never shows a bound chat: an Explorer thread would be continued
-  // without its folder, and a tutor chat lives in its course. Coming back
-  // lands on the newest Chat conversation instead, or on none.
+  // without its folder, and a tutor chat lives in its course. A link to one is
+  // sent on to where it lives; coming back lands on the newest Chat
+  // conversation instead, or on none.
   const activeConversation =
     conversations.find((conversation) => conversation.id === activeConversationId) ??
     (activeConversationId
       ? queryClient.getQueryData<Conversation>(conversationKeys.detail(activeConversationId))
       : undefined);
   const activeIsBound = Boolean(activeConversation && isBoundChat(activeConversation));
+  const linkedConversationId = searchParams.get('conversationId');
   useEffect(() => {
-    if (!activeIsBound) return;
-    if (activeConversationId) {
-      setSearchParams(
-        (prev) => {
-          if (prev.get('conversationId') !== activeConversationId) return prev;
-          const nextParams = new URLSearchParams(prev);
-          nextParams.delete('conversationId');
-          nextParams.delete('messageId');
-          return nextParams;
-        },
-        { replace: true },
-      );
-    }
+    if (!activeConversation || !activeIsBound) return;
+    if (linkedConversationId === activeConversation.id) sendOn(activeConversation);
     const next = conversations.find((conversation) => !isBoundChat(conversation));
     if (next) void selectConversation(next.id);
     else conversationUiStore.setState({ activeConversationId: null });
-  }, [activeConversationId, activeIsBound, conversations, selectConversation, setSearchParams]);
+  }, [activeConversation, activeIsBound, conversations, linkedConversationId, selectConversation, sendOn]);
 
   const handleNewConversation = useCallback(async (): Promise<{ ok: boolean; conversationId?: string }> => {
     if (creatingRef.current) return { ok: false };
@@ -342,16 +357,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       conversations.find((conversation) => conversation.id === requestedConversationId) ??
       queryClient.getQueryData<Conversation>(conversationKeys.detail(requestedConversationId));
     if (knownRequested && isBoundChat(knownRequested)) {
-      setSearchParams(
-        (prev) => {
-          if (prev.get('conversationId') !== requestedConversationId) return prev;
-          const nextParams = new URLSearchParams(prev);
-          nextParams.delete('conversationId');
-          nextParams.delete('messageId');
-          return nextParams;
-        },
-        { replace: true },
-      );
+      sendOn(knownRequested);
       return;
     }
     if (activeConversationId === requestedConversationId) return;
@@ -361,16 +367,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     void selectConversation(requestedConversationId).finally(() => {
       const detail = queryClient.getQueryData<Conversation>(conversationKeys.detail(requestedConversationId));
       if (detail && isBoundChat(detail)) {
-        setSearchParams(
-          (prev) => {
-            if (prev.get('conversationId') !== requestedConversationId) return prev;
-            const nextParams = new URLSearchParams(prev);
-            nextParams.delete('conversationId');
-            nextParams.delete('messageId');
-            return nextParams;
-          },
-          { replace: true },
-        );
+        sendOn(detail);
       } else if (detail?.tangentParentId) {
         const parentId = detail.tangentParentId;
         setSearchParams(
@@ -387,12 +384,12 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
         selectingConversationRef.current = null;
       }
     });
-  }, [activeConversationId, conversations, queryClient, searchParams, selectConversation, setSearchParams]);
+  }, [activeConversationId, conversations, queryClient, searchParams, selectConversation, sendOn, setSearchParams]);
 
   useEffect(() => {
     const requestedConversationId = searchParams.get('conversationId');
     const requestedMessageId = searchParams.get('messageId');
-    if (!requestedConversationId || requestedMessageId) return;
+    if (!requestedConversationId || requestedMessageId || sentOnRef.current === requestedConversationId) return;
     if (activeConversationId !== requestedConversationId) return;
 
     setSearchParams(
@@ -409,7 +406,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
   useEffect(() => {
     const requestedConversationId = searchParams.get('conversationId');
     const requestedMessageId = searchParams.get('messageId');
-    if (!requestedConversationId || !requestedMessageId) return;
+    if (!requestedConversationId || !requestedMessageId || sentOnRef.current === requestedConversationId) return;
     if (activeConversationId !== requestedConversationId) return;
 
     // The deep link is consumed either way: left in the URL, a back-navigation

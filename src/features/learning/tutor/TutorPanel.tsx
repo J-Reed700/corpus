@@ -11,6 +11,7 @@ import {
   conversationUiStore,
   DeleteConversationDialog,
   ScopedConversationProvider,
+  useRequestedThread,
 } from '@/features/chat';
 import type { LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
 import { cn } from '@/lib/utils';
@@ -71,6 +72,13 @@ export function TutorPanel({ program, lesson, onActiveChatChange, expanded, onTo
   useEffect(() => {
     if (requestedChat) select(requestedChat.id);
   }, [requestedChat, select]);
+  useRequestedThread({
+    scope: programId,
+    threads: chats.chats,
+    loaded: chats.loaded,
+    refreshing: chats.refreshing,
+    select,
+  });
 
   const starterTarget = starterTopic(program, chats.active?.lessonId, lesson);
 

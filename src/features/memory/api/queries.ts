@@ -78,6 +78,8 @@ export function useMemorySummaryCountsQuery(enabled = true) {
           expiringSoon: 0,
           archived: 0,
           bySpace: [],
+          byFolder: [],
+          byCourse: [],
         };
       }
       const res = await fn();

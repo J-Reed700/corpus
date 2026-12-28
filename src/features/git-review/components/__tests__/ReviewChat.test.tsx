@@ -40,6 +40,7 @@ function threadsOf(overrides: Partial<ReviewThreads> = {}): ReviewThreads {
     threads: [thread('t1', 'Fix the parser · Dec 10'), thread('t2', 'Second look · Dec 11', '2026-12-11T12:00:00Z')],
     activeId: 't1',
     preparing: false,
+    refreshing: false,
     error: null,
     select: vi.fn(),
     create: vi.fn().mockResolvedValue('t3'),
