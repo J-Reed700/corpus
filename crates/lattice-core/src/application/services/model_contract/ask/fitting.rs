@@ -84,22 +84,28 @@ pub(super) fn render<'s, C: Answered>(
 /// backends that do not enforce the full schema still receive structural JSON
 /// guidance while strict validation stays in `CompiledSchema`.
 fn strip_unenforced_constraints(value: &mut serde_json::Value) {
+    const CONSTRAINTS: [&str; 8] = [
+        "minItems",
+        "maxItems",
+        "minLength",
+        "maxLength",
+        "minimum",
+        "maximum",
+        "pattern",
+        "uniqueItems",
+    ];
+    // Under these the keys are names, and a field may be called "pattern".
+    const NAMED: [&str; 3] = ["properties", "$defs", "definitions"];
     match value {
         serde_json::Value::Object(map) => {
-            for keyword in [
-                "minItems",
-                "maxItems",
-                "minLength",
-                "maxLength",
-                "minimum",
-                "maximum",
-                "pattern",
-                "uniqueItems",
-            ] {
-                map.remove(keyword);
-            }
-            for child in map.values_mut() {
-                strip_unenforced_constraints(child);
+            map.retain(|keyword, _| !CONSTRAINTS.contains(&keyword.as_str()));
+            for (keyword, child) in map.iter_mut() {
+                match child {
+                    serde_json::Value::Object(named) if NAMED.contains(&keyword.as_str()) => {
+                        named.values_mut().for_each(strip_unenforced_constraints);
+                    }
+                    child => strip_unenforced_constraints(child),
+                }
             }
         }
         serde_json::Value::Array(items) => {

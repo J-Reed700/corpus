@@ -3329,7 +3329,8 @@ mod metering {
                             "minItems": 2,
                             "maxItems": 4,
                             "items": { "type": "string", "minLength": 1 }
-                        }
+                        },
+                        "pattern": { "type": "string", "pattern": "^a" }
                     }
                 })))
             }
@@ -3359,6 +3360,11 @@ mod metering {
         assert!(
             sent_schema["properties"]["items"].get("maxItems").is_none(),
             "non-enforcing backend should not receive maxItems: {sent_schema}"
+        );
+        assert_eq!(
+            sent_schema["properties"]["pattern"],
+            json!({"type": "string"}),
+            "a field named like a constraint is kept: {sent_schema}"
         );
         let correction = script.prompt(1);
         assert!(
