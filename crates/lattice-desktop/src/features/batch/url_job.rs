@@ -16,10 +16,15 @@ pub(crate) struct UrlImporter {
 #[async_trait]
 impl ItemImporter for UrlImporter {
     async fn prepare(&self, _context: &JobContext) -> Result<()> {
-        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await).await
+        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await)
+            .await?;
+        Ok(())
     }
 
     async fn import(&self, context: &JobContext, item: &BatchItem) -> Result<ItemResult> {
+        // Held for this page, so the model is not unloaded as idle midway.
+        // Without one the ingest says so.
+        let _model = (self.load_embedding)().await;
         // A page fetch may take long; cancelling drops it at once.
         let ingested = context
             .until_cancelled(self.ingest.execute(IngestWebUrlRequestDto {

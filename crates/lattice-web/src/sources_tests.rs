@@ -3,6 +3,7 @@
 //! the keyring except for their finder.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -18,13 +19,14 @@ use lattice_core::domain::sourcing::{
     NeedKind, SkipReason, SourceNeed, FINDER_IDS,
 };
 use lattice_core::shared::error::AppError;
+use lattice_core::shared::runtime::background::BackgroundTasks;
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::{reload, remove_key, save_key};
+use super::{load_at_launch, reload, remove_key, save_key};
 use crate::services::web::WebService;
 
 const SECRET: &str = "BSA-test-key-0f3c9a7e";
@@ -464,4 +466,36 @@ async fn save_key_rejects_invalid_http_header_characters() {
     .await
     .expect_err("control characters in API key must be rejected");
     assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+}
+
+#[test]
+fn the_launch_load_starts_off_the_runtime_and_releases_waiting_searches_however_it_ends() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    for closing in [false, true] {
+        let f = runtime.block_on(async { fixture(SettingsDto::default()) });
+        runtime
+            .block_on(
+                f.keyring
+                    .set_api_key(KeyService::Brave.keyring_id(), SECRET),
+            )
+            .unwrap();
+        let web = Arc::new(f.web);
+        let background = BackgroundTasks::default();
+        if closing {
+            background.close();
+        }
+        // This thread has not entered the runtime, as in a Tauri setup hook.
+        load_at_launch(
+            Arc::clone(&web),
+            Arc::new(f.settings),
+            Arc::new(f.keyring),
+            &background,
+            runtime.handle(),
+        );
+        runtime.block_on(web.finders_registered());
+        assert_eq!(routed(&web, "brave").is_ok(), !closing);
+    }
 }

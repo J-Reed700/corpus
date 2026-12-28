@@ -96,12 +96,17 @@ impl FileImporter {
 #[async_trait]
 impl ItemImporter for FileImporter {
     async fn prepare(&self, _context: &JobContext) -> Result<()> {
-        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await).await
+        lattice_core::application::ports::require_loaded_ready((self.load_embedding)().await)
+            .await?;
+        Ok(())
     }
 
     async fn import(&self, context: &JobContext, item: &BatchItem) -> Result<ItemResult> {
         let request: FileImportRequest = serde_json::from_value(context.job().requested.clone())?;
         let index_request = self.index_request(&request, item)?;
+        // Held for this file, so the model is not unloaded as idle midway.
+        // Without one the import says so.
+        let _model = (self.load_embedding)().await;
         let imported = self
             .index_file
             .import(

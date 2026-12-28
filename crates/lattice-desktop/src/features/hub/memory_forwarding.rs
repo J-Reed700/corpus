@@ -126,10 +126,8 @@ impl HubMemoryForwardJobHandler {
             // It may have reached the Hub before it was forgotten, restricted,
             // or narrowed to private here, with taking it back interrupted.
             // This is the retry.
-            if let Some(target) =
-                spoke_store::lookup_forwarded_target(&self.database, &item.id).await?
-            {
-                return self.take_back(context, client, &item.id, target).await;
+            if let Some(taken_back) = self.take_back_if_sent(context, client, &item.id).await? {
+                return Ok(taken_back);
             }
             if !is_in_use(&item) {
                 return Ok(JobOutcome::Failed {
@@ -138,10 +136,7 @@ impl HubMemoryForwardJobHandler {
                         .to_owned(),
                 });
             }
-            if item.is_restricted {
-                return Ok(kept_on_this_device(item.id));
-            }
-            return Ok(private_to_this_device(item.id));
+            return Ok(not_shared(item));
         }
         // This is the retry of one that went as a new memory. The Hub knows it by
         // its operation, and answers as it did then.
@@ -315,13 +310,12 @@ impl HubMemoryForwardJobHandler {
                 if !is_in_use(&item) {
                     return Ok(no_longer_used(item.id));
                 }
-                if item.is_restricted {
-                    return Ok(kept_on_this_device(item.id));
-                }
-                // The Hub has the earlier text, from before the memory was
-                // narrowed to its chat, folder or course.
-                if shareable_scope(&item).is_none() {
-                    return Ok(private_to_this_device(item.id));
+                // Restricted, or narrowed to its chat, folder or course. The Hub
+                // keeps the earlier text, from before that, but not this one,
+                // which an interrupted run may have sent already.
+                if !may_stay_on_hub(&item) {
+                    let taken_back = self.take_back_if_sent(context, client, &item.id).await?;
+                    return Ok(taken_back.unwrap_or_else(|| not_shared(item)));
                 }
                 self.correct_on_hub(
                     context,
@@ -515,7 +509,24 @@ impl HubMemoryForwardJobHandler {
             .map(Some)
     }
 
-    /// Takes back what the Hub was sent of a memory that is no longer in use here.
+    /// Takes back what an earlier run of a job left on the Hub of a memory that
+    /// may not stay there. `None` if nothing of it is known to be there.
+    async fn take_back_if_sent(
+        &self,
+        context: &JobContext,
+        client: &SpokeHttpClient,
+        memory_item_id: &str,
+    ) -> Result<Option<JobOutcome>> {
+        match spoke_store::lookup_forwarded_target(&self.database, memory_item_id).await? {
+            Some(target) => self
+                .take_back(context, client, memory_item_id, target)
+                .await
+                .map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// Takes back what the Hub was sent of a memory that may not stay there.
     async fn take_back(
         &self,
         context: &JobContext,
@@ -582,9 +593,7 @@ impl HubMemoryForwardJobHandler {
                 }
                 None => "Accepted hub proposal no longer exists on hub".to_owned(),
             },
-            Ok(outcome) if outcome.withdrawn => {
-                "Withdrew pending hub proposal after local forget".to_owned()
-            }
+            Ok(outcome) if outcome.withdrawn => "Withdrew the pending hub proposal".to_owned(),
             Ok(outcome) => format!(
                 "Pending hub proposal already {} (no hub forget needed)",
                 outcome.state
@@ -807,6 +816,15 @@ impl JobHandler for HubMemoryForwardJobHandler {
                 .await
             }
         }
+    }
+}
+
+/// Why `item`, in use here, is not on the Hub.
+fn not_shared(item: MemoryForwardRow) -> JobOutcome {
+    if item.is_restricted {
+        kept_on_this_device(item.id)
+    } else {
+        private_to_this_device(item.id)
     }
 }
 

@@ -23,12 +23,17 @@ pub async fn require_ready(port: &dyn EmbeddingPort) -> Result<()> {
 }
 
 /// [`require_ready`] over the result of loading the active model; a failed
-/// load call is `ServiceNotAvailable` for every caller.
-pub async fn require_loaded_ready(loaded: Result<Arc<dyn EmbeddingPort>>) -> Result<()> {
+/// load call is `ServiceNotAvailable` for every caller. Gives the port back:
+/// a caller that goes on to embed keeps it, so the model is not unloaded as
+/// idle while it works.
+pub async fn require_loaded_ready(
+    loaded: Result<Arc<dyn EmbeddingPort>>,
+) -> Result<Arc<dyn EmbeddingPort>> {
     let port = loaded.map_err(|e| {
         AppError::ServiceNotAvailable(format!("Could not load the active embedding model: {}", e))
     })?;
-    require_ready(port.as_ref()).await
+    require_ready(port.as_ref()).await?;
+    Ok(port)
 }
 
 #[cfg(test)]
@@ -66,7 +71,8 @@ mod tests {
     async fn a_failed_load_call_is_service_not_available() {
         let error = require_loaded_ready(Err(AppError::Other("boom".into())))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
 
         assert_eq!(
             error.to_string(),
@@ -79,7 +85,7 @@ mod tests {
         let port: Arc<dyn EmbeddingPort> = Arc::new(failed());
 
         let direct = require_ready(port.as_ref()).await.unwrap_err();
-        let loaded = require_loaded_ready(Ok(port)).await.unwrap_err();
+        let loaded = require_loaded_ready(Ok(port)).await.err().unwrap();
 
         assert_eq!(direct.to_string(), loaded.to_string());
     }

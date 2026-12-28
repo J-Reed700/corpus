@@ -3,10 +3,13 @@
 //! Defined here so the indexing engine, watched folders, and desktop command /
 //! vault adapters share one contract without depending on `lattice-desktop`.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 
 use crate::dto::{IndexFileRequestDto, IndexFileResponseDto};
 use crate::use_cases::{DeleteDocumentUseCase, IndexFileUseCase};
+use lattice_core::application::ports::EmbeddingPort;
 use lattice_core::shared::error::Result;
 
 /// Chunk size used when the user's indexing settings cannot be read.
@@ -21,12 +24,14 @@ pub fn chunk_tokens_for(chunk_size: u32) -> usize {
 
 /// The embedding model must be loaded and ready before a file is indexed.
 ///
-/// Deliberately a one-method port rather than a `Container` or an
-/// `EmbeddingPort`: the index path only needs the readiness gate.
+/// Deliberately a one-method port rather than a `Container`: the index path
+/// only needs the readiness gate.
 #[async_trait]
 pub trait EmbeddingReadiness: Send + Sync {
-    /// Load the active model if needed and verify it is ready.
-    async fn ensure_ready(&self) -> Result<()>;
+    /// Load the active model if needed and verify it is ready. Keep the
+    /// returned port while the file is indexed: a model no one holds can be
+    /// unloaded as idle, and the pipeline checks it is the same one throughout.
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>>;
 }
 
 /// The half of the indexing pipeline the single-file path drives: one file

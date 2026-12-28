@@ -15,6 +15,7 @@ use crate::engine::progress::IndexStatus;
 use crate::engine::IndexingState;
 use crate::folder_files::FolderFiles;
 use crate::ports::FileIndexPipeline;
+use lattice_core::application::ports::{EmbeddingPort, UnavailableEmbedding};
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::fs_watch::Change;
 use lattice_core::shared::persistence::Database;
@@ -59,11 +60,12 @@ struct Model {
 
 #[async_trait]
 impl EmbeddingReadiness for Model {
-    async fn ensure_ready(&self) -> Result<()> {
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>> {
         if self.missing.load(Ordering::SeqCst) {
             return Err(AppError::ServiceNotAvailable("no model".into()));
         }
-        Ok(())
+        // The recording pipeline never embeds; this is only held.
+        Ok(Arc::new(UnavailableEmbedding::not_installed()))
     }
 }
 

@@ -530,6 +530,11 @@ async fn initialize_app_async(app_handle: tauri::AppHandle) -> Result<(), Startu
             data_dir: container.core.data_dir().to_path_buf(),
             jobs: Arc::clone(container.jobs()),
             runtime_index: container.search.runtime_index(),
+            embedding_switch: Arc::clone(&container.engines().embedding_switch),
+            saved_embedding: Arc::new(super::idle_maintenance::ActiveModelSpace {
+                active_models: container.active_models(),
+                starter: Arc::clone(&container.engines().embedding_starter),
+            }),
         },
         &background,
     );

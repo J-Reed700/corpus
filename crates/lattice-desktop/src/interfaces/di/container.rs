@@ -140,7 +140,7 @@ impl Container {
                 database.clone(),
                 core.clone(),
                 Arc::clone(&boot.backend_devices),
-                boot.health_embedding,
+                Arc::clone(&boot.embedding_service),
             )
             .await?,
         );
@@ -151,7 +151,7 @@ impl Container {
                 database.clone(),
                 core.clone(),
                 system.settings_repo().as_ref(),
-                boot.embedding_runtime.clone(),
+                Arc::clone(&boot.embedding_service),
                 boot.embedding_starter.clone(),
                 boot.rerank_starter,
             )
@@ -183,7 +183,6 @@ impl Container {
             super::modules::AIModule::new(
                 database.clone(),
                 core.clone(),
-                boot.llm_instances.clone(),
                 boot.backend_devices,
                 tag_service,
             )
@@ -196,7 +195,7 @@ impl Container {
             super::modules::IndexingModule::new(
                 database,
                 core.clone(),
-                boot.embedding_runtime.clone(),
+                Arc::clone(&boot.embedding_service),
                 search.vector_search().clone(),
                 web_archive,
                 crate::features::indexing::di::IndexingShared {
@@ -240,7 +239,7 @@ impl Container {
         )?);
         let function_executor = subsystems::build_function_executor(
             &modules,
-            &boot.embedding_runtime,
+            boot.embedding_service,
             &function_registry,
             &web_service,
             configured_custom_tools,
@@ -302,6 +301,7 @@ impl Container {
             llm_runtime: boot.llm_runtime,
             warmups: Arc::new(WarmupBoard::default()),
             embedding_runtime: boot.embedding_runtime,
+            embedding_switch: Arc::default(),
             embedding_starter: boot.embedding_starter,
             swappable_embedding_starter: boot.swappable_embedding_starter,
             embedding_servers: boot.embedding_servers,
@@ -339,6 +339,8 @@ impl Container {
                 runtime,
             }),
         };
+
+        boot.embedding_load.bind(container.active_embedding());
 
         if has_app_handle {
             subsystems::install_vault_index_hooks(&container);

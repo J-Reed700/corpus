@@ -128,23 +128,6 @@ impl Database {
         }
     }
 
-    /// Configure `auto_vacuum = INCREMENTAL` on the database header. On an
-    /// existing non-empty database this takes effect on the next `VACUUM`.
-    #[track_caller]
-    pub fn set_auto_vacuum_incremental(
-        &self,
-    ) -> impl Future<Output = Result<(), PersistenceError>> + Send + '_ {
-        let at = Location::caller();
-        async move {
-            let _turn = self.turns.take(at).await?;
-            let mut connection = self.writer().acquire().await?;
-            sqlx::query("PRAGMA auto_vacuum = INCREMENTAL")
-                .execute(&mut *connection)
-                .await?;
-            Ok(())
-        }
-    }
-
     /// Reclaim up to 256 freelist pages (~1 MiB at 4 KiB page size) in one
     /// bounded incremental vacuum slice without locking out writers for long.
     #[track_caller]

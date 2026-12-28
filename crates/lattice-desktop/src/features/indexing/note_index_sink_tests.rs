@@ -4,7 +4,7 @@ use crate::features::indexing::dto::IndexFileResponseDto;
 use crate::features::indexing::engine::progress::IndexStatus;
 use crate::features::indexing::use_cases::{DeleteDocumentUseCase, IndexFileUseCase};
 use lattice_core::application::ports::{
-    DocumentRepositoryPort, RepositoryPort, UnavailableEmbedding,
+    DocumentRepositoryPort, EmbeddingPort, RepositoryPort, UnavailableEmbedding,
 };
 use lattice_core::domain::entities::Document;
 use lattice_core::shared::error::{AppError, Result as AppResult};
@@ -19,8 +19,9 @@ struct ReadyModel;
 
 #[async_trait]
 impl EmbeddingReadiness for ReadyModel {
-    async fn ensure_ready(&self) -> Result<()> {
-        Ok(())
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>> {
+        // The recording pipeline never embeds; this is only held.
+        Ok(Arc::new(UnavailableEmbedding::not_installed()))
     }
 }
 
@@ -30,7 +31,7 @@ struct NoActiveModel;
 
 #[async_trait]
 impl EmbeddingReadiness for NoActiveModel {
-    async fn ensure_ready(&self) -> Result<()> {
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>> {
         require_embedding_ready(Ok(Arc::new(UnavailableEmbedding::not_installed()))).await
     }
 }
@@ -300,7 +301,8 @@ async fn the_readiness_gate_names_a_model_that_failed_to_load() {
         "weights are corrupt".to_string(),
     )))
     .await
-    .expect_err("a model that failed to load is not ready")
+    .err()
+    .expect("a model that failed to load is not ready")
     .to_string();
 
     assert_eq!(
@@ -316,7 +318,8 @@ async fn the_readiness_gate_gives_the_error_of_a_port_that_failed_to_load() {
 
     let error = require_embedding_ready(Ok(port))
         .await
-        .expect_err("a model that failed to load is not ready");
+        .err()
+        .expect("a model that failed to load is not ready");
 
     assert_eq!(error.to_string(), failure.to_string());
 }

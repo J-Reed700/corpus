@@ -167,6 +167,53 @@ async fn switching_models_hot_rebinds_existing_consumers_and_flushes_previous_ge
 }
 
 #[tokio::test]
+async fn a_backfill_refresh_adds_to_the_live_index_without_clearing_it() {
+    use lattice_core::shared::hash::sha256_hex;
+    use lattice_core::shared::persistence::embedding_encoding;
+
+    let pool = database().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = RuntimeVectorIndex::new(
+        Arc::new(USearchVectorIndex::new(384, None).unwrap()),
+        None,
+        dir.path().join("usearch-unconfigured.usearch"),
+        VectorIndexCompression::None,
+        None,
+        Database::new(pool.clone()),
+        Arc::default(),
+    );
+    runtime.bind_first(&Model("sha256:first", 2)).await.unwrap();
+    // Held by the index alone, so a rebuild from SQLite would drop it.
+    runtime
+        .add_embedding_with_content(
+            "live".into(),
+            vec![1., 0.],
+            "Chicago".into(),
+            "c-live".into(),
+            "doc".into(),
+        )
+        .unwrap();
+    sqlx::query("INSERT INTO text_chunks (id, content, document_id) VALUES ('c2', 'Denver', 'd2')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO embedding_generation_vectors (model_identity, chunk_id, content_hash, embedding, dimension) VALUES ('sha256:first', 'c2', ?, ?, 2)",
+    )
+    .bind(sha256_hex("Denver"))
+    .bind(embedding_encoding::encode_embedding(&[0., 1.]))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let refreshed = runtime
+        .refresh_loaded_generation("sha256:first", 2)
+        .await
+        .unwrap();
+    assert_eq!(refreshed, Some(2));
+}
+
+#[tokio::test]
 async fn failed_preparation_leaves_unconfigured_index_retryable() {
     let pool = database().await;
     let dir = tempfile::tempdir().unwrap();

@@ -151,15 +151,18 @@ impl Container {
         self.services().web_service.source_finding()
     }
 
-    /// Re-registers the finders from the saved sourcing settings and the
-    /// keys in the keyring (Settings → Search & Indexing → Web Sources, design §3.14).
-    pub async fn reload_source_finders(&self) {
-        crate::features::web::sources::reload(
-            &self.services().web_service,
-            self.system.settings_repo().as_ref(),
-            self.core.credentials().as_ref(),
-        )
-        .await;
+    /// Registers the finders from the saved sourcing settings and the keys in
+    /// the keyring (Settings → Search & Indexing → Web Sources, design §3.14),
+    /// in the background on `runtime`.
+    pub fn load_source_finders_at_launch(&self, runtime: &tokio::runtime::Handle) {
+        let (settings, credentials) = self.sourcing_stores();
+        crate::features::web::sources::load_at_launch(
+            self.web_service(),
+            settings,
+            credentials,
+            self.core.background(),
+            runtime,
+        );
     }
 
     /// The settings and the keyring the Settings → Search & Indexing → Web Sources commands save to.

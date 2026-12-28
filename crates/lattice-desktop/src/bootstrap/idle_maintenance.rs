@@ -1,66 +1,102 @@
-//! Periodic idle batched database & disk maintenance.
+//! Periodic idle database and disk maintenance.
 //!
-//! Runs after a startup grace window and once per day thereafter (never on the
-//! launch critical path), reclaiming operational/cache/superseded artifacts in
-//! bounded write batches with turn-yielding between batches, followed by
-//! incremental SQLite freelist reclamation, WAL truncation, and page-cache
-//! shrinking.
+//! Runs after a startup delay and once a day thereafter, deleting in batched
+//! write transactions with a yield between them, then reclaiming free SQLite
+//! pages, truncating the WAL and shrinking the page cache.
 //!
-//! Never imposes arbitrary caps on user data: only TTL-expired operational
-//! records, expired caches, superseded embedding/clustering generations, and
-//! stale temporary/recovery files are removed.
+//! It removes only what the app can rebuild or no longer reads: vectors of
+//! superseded embedding models, finished jobs that were only progress, expired
+//! caches, old clustering runs, abandoned archive parts and expired Hub
+//! uploads. Edit history, recovery copies of the database and anything the
+//! user made or decided are never removed here.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use chrono::Utc;
+use lattice_core::application::ports::active_models::ActiveModels;
 use lattice_core::domain::sourcing::policy::OWNER_TTL;
-use lattice_core::shared::edits::prune_settled_batch;
+use lattice_core::shared::error::Result;
 use lattice_core::shared::persistence::maintenance::{
-    ensure_incremental_auto_vacuum, run_incremental_vacuum_slices, shrink_memory,
-    DEFAULT_MIN_VACUUM_FREELIST_PAGES, DEFAULT_VACUUM_FREELIST_RATIO,
+    run_incremental_vacuum_slices, shrink_memory,
 };
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::runtime::background::BackgroundTasks;
 use lattice_core::shared::runtime::jobs::JobRuntime;
+use tokio::sync::Mutex;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
-use crate::features::backup::adapter::{
-    sweep_stale_recovery_db_copies, CORRUPTED_DB_BAK_MAX_AGE, PRE_RESTORE_MAX_AGE,
-};
 use crate::features::backup::archive::sweep_configured_archive_parts;
 use crate::features::corpus_shape::repository::prune_superseded_runs_batch;
+use crate::features::embedding::llama_cpp::EmbeddingServerStarter;
 use crate::features::hub::blob_staging::{sweep_expired_staged_blobs, BlobStagingConfig};
+use crate::features::hub::pull_sync::HUB_PULL_SYNC_JOB_KIND;
+use crate::features::learning::drills::jobs::{DRILL_BUILD, DRILL_GRADING};
+use crate::features::learning::practice::coding::jobs::PRACTICE_BUILD;
 use crate::features::model_management::cache_adapter::prune_expired_or_superseded_batch;
 use crate::features::search::engine::vector_search::runtime_index::RuntimeVectorIndex;
+use crate::interfaces::di::modules::saved_vector_space;
 
-/// Wait after cold launch before running the first maintenance pass so
-/// startup I/O and interactive launch responsiveness stay untouched.
+/// Nothing waits on maintenance, so it starts once the launch's own database
+/// work (migrations, reconciliation, the index load) is over.
 const STARTUP_GRACE: Duration = Duration::from_secs(5 * 60);
 
-/// Run idle maintenance once per day.
+/// The retention windows below are in days, so a daily pass misses nothing.
 const MAINTENANCE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// Rows deleted per SQLite write transaction before yielding to interactive
-/// writers.
+/// Rows per delete transaction. SQLite has one writer, so this bounds how long
+/// a save waits behind maintenance; batches repeat until nothing is left.
 const MAINTENANCE_BATCH_SIZE: i64 = 500;
 
-/// Retention window for terminal `jobs` rows (and cascaded events/checkpoints).
+/// Job kinds whose finished rows were only progress: what they made is stored
+/// elsewhere and nothing reads the row later. Every other kind is kept, since
+/// deleting a job cascades to what hangs off it (lesson claim reviews, with the
+/// user's verdicts) and some work still to be done is a finished row (a failed
+/// Hub memory forward).
+const PROGRESS_ONLY_JOB_KINDS: &[&str] = &[
+    // The pull sync store holds the sync state and the last error.
+    HUB_PULL_SYNC_JOB_KIND,
+    // The snapshot row holds its own status and error.
+    crate::features::web::snapshots::job::KIND,
+    // Drafts are saved as discussions; only live jobs are shown.
+    crate::features::git_review::pass::KIND,
+    // The built drill is in the drill tables.
+    DRILL_BUILD,
+    // The grade or the error is on the drill attempt.
+    DRILL_GRADING,
+    // The built problem is saved as an activity.
+    PRACTICE_BUILD,
+];
+
+/// Those jobs are read only just after they finish; a month leaves recent ones
+/// for diagnosing a failure.
 const TERMINAL_JOBS_TTL_DAYS: i64 = 30;
 
-/// Retention window for superseded `cluster_runs` (the latest run is always
-/// preserved regardless of age).
+/// Clustering runs are regenerated from the documents and the newest is kept
+/// whatever its age; a month of older ones stays for diagnosing a change.
 const CLUSTER_RUNS_TTL_DAYS: i64 = 30;
 
-/// Retention window for settled, superseded `content_edits` history (each
-/// entity's latest edit and any active revert chains are always preserved).
-const CONTENT_EDITS_TTL_DAYS: i64 = 90;
+/// The vector space of the embedding model saved as active.
+#[async_trait]
+pub trait SavedEmbeddingSpace: Send + Sync {
+    async fn identity(&self) -> Result<Option<String>>;
+}
 
-/// Bounded `PRAGMA incremental_vacuum(256)` slices (~1 MiB each) per daily
-/// maintenance pass.
-const MAX_INCREMENTAL_VACUUM_SLICES: usize = 16;
+/// [`SavedEmbeddingSpace`] read from the active model's row and GGUF header.
+pub struct ActiveModelSpace {
+    pub active_models: Arc<dyn ActiveModels>,
+    pub starter: Arc<dyn EmbeddingServerStarter>,
+}
+
+#[async_trait]
+impl SavedEmbeddingSpace for ActiveModelSpace {
+    async fn identity(&self) -> Result<Option<String>> {
+        saved_vector_space(self.active_models.as_ref(), self.starter.as_ref()).await
+    }
+}
 
 /// Dependencies for [`run_maintenance_pass`] and [`spawn_idle_maintenance`].
 #[derive(Clone)]
@@ -69,6 +105,9 @@ pub struct IdleMaintenanceContext {
     pub data_dir: PathBuf,
     pub jobs: Arc<JobRuntime>,
     pub runtime_index: Arc<RuntimeVectorIndex>,
+    /// Held by an embedding model switch while it prepares and saves.
+    pub embedding_switch: Arc<Mutex<()>>,
+    pub saved_embedding: Arc<dyn SavedEmbeddingSpace>,
 }
 
 /// Counts of reclaimed operational rows and files from one maintenance pass.
@@ -79,9 +118,7 @@ pub struct MaintenanceReport {
     pub model_catalog_cache: u64,
     pub sourcing_owner_cache: u64,
     pub superseded_cluster_runs: u64,
-    pub settled_content_edits: u64,
     pub stale_archive_parts: usize,
-    pub stale_recovery_db_copies: usize,
     pub expired_hub_staged_blobs: usize,
     pub vacuum_slices: usize,
 }
@@ -93,7 +130,6 @@ impl MaintenanceReport {
             .saturating_add(self.model_catalog_cache)
             .saturating_add(self.sourcing_owner_cache)
             .saturating_add(self.superseded_cluster_runs)
-            .saturating_add(self.settled_content_edits)
     }
 }
 
@@ -162,6 +198,31 @@ pub async fn sweep_hub_staging_if_present(database: &Database, data_dir: &Path) 
     }
 }
 
+/// Delete one batch of vectors that are not of the model in use. Deletes
+/// nothing while a switch is preparing the next model's vectors, or until the
+/// index has been rebound to the model saved as active: before that, the
+/// vectors the index does not know are the new model's.
+async fn prune_superseded_vectors(ctx: &IdleMaintenanceContext) -> Result<u64> {
+    // Held over the delete, so a switch cannot start preparing under it.
+    let Ok(_switch) = ctx.embedding_switch.try_lock() else {
+        return Ok(0);
+    };
+    let Some(identity) = ctx.runtime_index.identity() else {
+        return Ok(0);
+    };
+    if !ctx.runtime_index.is_ready()
+        || ctx.saved_embedding.identity().await?.as_deref() != Some(identity.as_str())
+    {
+        return Ok(0);
+    }
+    lattice_store::embedding::generation::prune_superseded_batch(
+        &ctx.database,
+        &identity,
+        MAINTENANCE_BATCH_SIZE,
+    )
+    .await
+}
+
 /// Execute one complete batched idle maintenance pass.
 pub async fn run_maintenance_pass(
     ctx: &IdleMaintenanceContext,
@@ -169,28 +230,15 @@ pub async fn run_maintenance_pass(
 ) -> MaintenanceReport {
     let mut report = MaintenanceReport::default();
 
-    // 1. Superseded embedding generation vectors once the active index is verified ready.
-    if !cancel.is_cancelled() && ctx.runtime_index.is_ready() {
-        if let Some(active_identity) = ctx.runtime_index.identity() {
-            let db = ctx.database.clone();
-            report.superseded_embeddings =
-                drain_batches(cancel, "superseded_embeddings", move || {
-                    let db = db.clone();
-                    let identity = active_identity.clone();
-                    async move {
-                        lattice_store::embedding::generation::prune_superseded_batch(
-                            &db,
-                            &identity,
-                            MAINTENANCE_BATCH_SIZE,
-                        )
-                        .await
-                    }
-                })
-                .await;
-        }
+    // 1. Vectors of embedding models other than the one in use.
+    if !cancel.is_cancelled() {
+        report.superseded_embeddings = drain_batches(cancel, "superseded_embeddings", || {
+            prune_superseded_vectors(ctx)
+        })
+        .await;
     }
 
-    // 2. Terminal jobs older than 30 days (cascading job_events/checkpoints/batch items).
+    // 2. Old progress-only jobs (cascading their events and checkpoints).
     if !cancel.is_cancelled() {
         let cutoff_ms =
             (Utc::now() - chrono::Duration::days(TERMINAL_JOBS_TTL_DAYS)).timestamp_millis();
@@ -199,7 +247,11 @@ pub async fn run_maintenance_pass(
             let store = store.clone();
             async move {
                 store
-                    .prune_terminal_batch(cutoff_ms, MAINTENANCE_BATCH_SIZE)
+                    .prune_terminal_batch(
+                        PROGRESS_ONLY_JOB_KINDS,
+                        cutoff_ms,
+                        MAINTENANCE_BATCH_SIZE,
+                    )
                     .await
             }
         })
@@ -251,41 +303,16 @@ pub async fn run_maintenance_pass(
             .await;
     }
 
-    // 6. Settled superseded content_edits older than 90 days (preserving latest + revert chains).
+    // 6. Abandoned temporary files.
     if !cancel.is_cancelled() {
-        let cutoff_ms =
-            (Utc::now() - chrono::Duration::days(CONTENT_EDITS_TTL_DAYS)).timestamp_millis();
-        let db = ctx.database.clone();
-        report.settled_content_edits = drain_batches(cancel, "settled_content_edits", move || {
-            let db = db.clone();
-            async move { prune_settled_batch(&db, cutoff_ms, MAINTENANCE_BATCH_SIZE).await }
-        })
-        .await;
-    }
-
-    // 7. Disk/temp/recovery artifact GC.
-    if !cancel.is_cancelled() {
-        let db_path = ctx.data_dir.join("lattice.db");
         report.stale_archive_parts = sweep_configured_archive_parts(&ctx.data_dir).await;
-        report.stale_recovery_db_copies =
-            sweep_stale_recovery_db_copies(&db_path, PRE_RESTORE_MAX_AGE, CORRUPTED_DB_BAK_MAX_AGE)
-                .await;
         report.expired_hub_staged_blobs =
             sweep_hub_staging_if_present(&ctx.database, &ctx.data_dir).await;
     }
 
-    // 8. Incremental SQLite space reclamation, WAL truncation, and memory shrink.
+    // 7. Free-page reclamation, WAL truncation and memory shrink.
     if !cancel.is_cancelled() {
-        if let Err(error) = ensure_incremental_auto_vacuum(
-            &ctx.database,
-            DEFAULT_VACUUM_FREELIST_RATIO,
-            DEFAULT_MIN_VACUUM_FREELIST_PAGES,
-        )
-        .await
-        {
-            tracing::warn!(%error, "Failed to ensure incremental auto_vacuum");
-        }
-        match run_incremental_vacuum_slices(&ctx.database, MAX_INCREMENTAL_VACUUM_SLICES).await {
+        match run_incremental_vacuum_slices(&ctx.database, cancel).await {
             Ok(slices) => report.vacuum_slices = slices,
             Err(error) => {
                 tracing::warn!(%error, "Incremental vacuum slice failed");
@@ -303,7 +330,6 @@ pub async fn run_maintenance_pass(
 
     if report.total_db_rows_pruned() > 0
         || report.stale_archive_parts > 0
-        || report.stale_recovery_db_copies > 0
         || report.expired_hub_staged_blobs > 0
         || report.vacuum_slices > 0
     {
@@ -313,9 +339,7 @@ pub async fn run_maintenance_pass(
             model_catalog_cache = report.model_catalog_cache,
             sourcing_owner_cache = report.sourcing_owner_cache,
             superseded_cluster_runs = report.superseded_cluster_runs,
-            settled_content_edits = report.settled_content_edits,
             stale_archive_parts = report.stale_archive_parts,
-            stale_recovery_db_copies = report.stale_recovery_db_copies,
             expired_hub_staged_blobs = report.expired_hub_staged_blobs,
             vacuum_slices = report.vacuum_slices,
             "Completed idle storage maintenance pass"
@@ -368,6 +392,15 @@ mod tests {
     use lattice_core::shared::persistence::embedding_encoding::encode_embedding;
     use lattice_core::shared::runtime::jobs::NewJob;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+
+    struct Saved(&'static str);
+
+    #[async_trait]
+    impl SavedEmbeddingSpace for Saved {
+        async fn identity(&self) -> Result<Option<String>> {
+            Ok(Some(self.0.to_owned()))
+        }
+    }
 
     #[tokio::test]
     async fn maintenance_pass_prunes_operational_tables_and_reclaims_space() {
@@ -427,26 +460,27 @@ mod tests {
             .unwrap();
         }
 
-        // Seed an old completed job.
+        // Seed an old completed job of a progress-only kind and of a kept one.
         let jobs = JobRuntime::new(db.clone());
-        let old_job = jobs
-            .store()
-            .submit(&NewJob {
-                kind: "test.maint".into(),
-                subject_id: None,
-                operation_id: "op-old".into(),
-                payload_hash: "h".into(),
-                requested: serde_json::json!({}),
-                progress_total: 1,
-                message: "Queued".into(),
-            })
-            .await
-            .unwrap()
-            .id;
-        let _ = jobs.store().claim(&old_job).await.unwrap().unwrap();
-        jobs.store().complete(&old_job, "ok", "Done").await.unwrap();
-        sqlx::query("UPDATE jobs SET finished_at = 1000, created_at = 500 WHERE id = ?")
-            .bind(&old_job)
+        for (kind, operation) in [(HUB_PULL_SYNC_JOB_KIND, "op-old"), ("test.kept", "op-kept")] {
+            let old_job = jobs
+                .store()
+                .submit(&NewJob {
+                    kind: kind.into(),
+                    subject_id: None,
+                    operation_id: operation.into(),
+                    payload_hash: "h".into(),
+                    requested: serde_json::json!({}),
+                    progress_total: 1,
+                    message: "Queued".into(),
+                })
+                .await
+                .unwrap()
+                .id;
+            let _ = jobs.store().claim(&old_job).await.unwrap().unwrap();
+            jobs.store().complete(&old_job, "ok", "Done").await.unwrap();
+        }
+        sqlx::query("UPDATE jobs SET finished_at = 1000, created_at = 500")
             .execute(&pool)
             .await
             .unwrap();
@@ -483,22 +517,6 @@ mod tests {
             .unwrap();
         }
 
-        // Seed 2 settled content_edits for one entity (seq 1 pruned, seq 2 latest kept).
-        for (id, seq, ts) in [("edit-1", 1_i64, 100_i64), ("edit-2", 2_i64, 200_i64)] {
-            sqlx::query(
-                "INSERT INTO content_edits (id, kind, content_key, scope_feature, scope_container, seq, \
-                 origin_json, target_json, ops_json, inverse_json, before_revision, after_revision, \
-                 reverts_edit_id, request_sha256, outcome_json, app_version, created_at) \
-                 VALUES (?, 'lesson', 'k1', 'learning', 'c1', ?, '\"user\"', NULL, '[]', '[]', 'r1', 'r2', NULL, 'sha', '{}', '1.0', ?)",
-            )
-            .bind(id)
-            .bind(seq)
-            .bind(ts)
-            .execute(&pool)
-            .await
-            .unwrap();
-        }
-
         // Build a ready RuntimeVectorIndex bound to `active-model:v2`.
         let background = Arc::new(BackgroundTasks::default());
         let index = Arc::new(USearchVectorIndex::new(4, None).unwrap());
@@ -517,7 +535,21 @@ mod tests {
             data_dir: dir.path().to_path_buf(),
             jobs,
             runtime_index,
+            embedding_switch: Arc::default(),
+            saved_embedding: Arc::new(Saved("active-model:v2")),
         };
+
+        // A switch in flight, or an index not yet rebound to the saved model,
+        // keeps every vector.
+        let preparing = Arc::clone(&ctx.embedding_switch).lock_owned().await;
+        assert_eq!(prune_superseded_vectors(&ctx).await.unwrap(), 0);
+        drop(preparing);
+        let behind = IdleMaintenanceContext {
+            saved_embedding: Arc::new(Saved("new-model:v3")),
+            ..ctx.clone()
+        };
+        assert_eq!(prune_superseded_vectors(&behind).await.unwrap(), 0);
+
         let cancel = CancellationToken::new();
         let report = run_maintenance_pass(&ctx, &cancel).await;
 
@@ -526,9 +558,15 @@ mod tests {
         assert_eq!(report.model_catalog_cache, 1);
         assert_eq!(report.sourcing_owner_cache, 1);
         assert_eq!(report.superseded_cluster_runs, 1);
-        assert_eq!(report.settled_content_edits, 1);
 
-        // Active generation vector and latest cluster run / content edit survive.
+        // The active generation's vector, the kept job and the latest cluster
+        // run survive.
+        let remaining_jobs: Vec<String> = sqlx::query_scalar("SELECT kind FROM jobs")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining_jobs, vec!["test.kept"]);
+
         let remaining_identities: Vec<String> =
             sqlx::query_scalar("SELECT model_identity FROM embedding_generation_vectors")
                 .fetch_all(&pool)
@@ -541,12 +579,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(remaining_runs, vec!["run-latest"]);
-
-        let remaining_edits: Vec<String> = sqlx::query_scalar("SELECT id FROM content_edits")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-        assert_eq!(remaining_edits, vec!["edit-2"]);
 
         db.close().await;
     }

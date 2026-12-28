@@ -336,6 +336,8 @@ struct ContainerReindexRunner {
 #[async_trait]
 impl ReindexRunner for ContainerReindexRunner {
     async fn reindex(&self, document_id: &str) -> Result<()> {
+        // Held for the reindex, so the model is not unloaded as idle midway.
+        let _model = self.container.get_or_load_embedding().await?;
         self.container
             .reindex_document_use_case()
             .execute(document_id.to_owned())

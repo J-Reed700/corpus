@@ -1,70 +1,35 @@
-//! Bounded SQLite storage maintenance helpers (`auto_vacuum`, incremental
-//! vacuum slices, WAL truncation, and page-cache memory shrinking).
+//! SQLite storage maintenance helpers (incremental vacuum slices and
+//! page-cache memory shrinking).
 //!
 //! Kept in its own module so each single-statement non-transactional PRAGMA on
 //! [`Database`] stays outside transaction units while orchestration lives here.
+//!
+//! No full `VACUUM` runs on its own: it rewrites the whole library while
+//! holding the only writer. New databases are created with
+//! `auto_vacuum = INCREMENTAL`; in an older one SQLite reuses free pages.
+
+use tokio_util::sync::CancellationToken;
 
 use super::{Database, PersistenceError};
 
-/// Default freelist ratio (10%) above which a legacy `auto_vacuum = NONE`
-/// database triggers a one-time `VACUUM` to activate `auto_vacuum = INCREMENTAL`.
-pub const DEFAULT_VACUUM_FREELIST_RATIO: f64 = 0.10;
-
-/// Minimum number of freelist pages (~1 MiB at 4 KiB/page) required before a
-/// legacy `auto_vacuum = NONE` database runs the one-time conversion `VACUUM`.
-pub const DEFAULT_MIN_VACUUM_FREELIST_PAGES: i64 = 256;
-
-/// Ensure a database uses `auto_vacuum = INCREMENTAL`, running a one-time
-/// `VACUUM` to activate it on legacy `auto_vacuum = NONE` databases only when
-/// their freelist warrants reclaiming space. Returns `true` if a full `VACUUM`
-/// ran.
-pub async fn ensure_incremental_auto_vacuum(
-    db: &Database,
-    freelist_ratio_threshold: f64,
-    min_freelist_pages: i64,
-) -> Result<bool, PersistenceError> {
-    let (page_count, freelist_count, auto_vacuum_mode) = db.storage_stats().await?;
-    // 2 == INCREMENTAL
-    if auto_vacuum_mode == 2 {
-        return Ok(false);
-    }
-
-    db.set_auto_vacuum_incremental().await?;
-
-    // Empty databases take effect immediately without VACUUM.
-    if page_count <= 2 {
-        return Ok(false);
-    }
-
-    let ratio = freelist_count as f64 / page_count as f64;
-    if freelist_count >= min_freelist_pages && ratio >= freelist_ratio_threshold {
-        tracing::info!(
-            page_count,
-            freelist_count,
-            freelist_ratio = ratio,
-            "Running one-time VACUUM to activate SQLite incremental auto_vacuum"
-        );
-        db.vacuum().await?;
-        let _ = db.wal_checkpoint_truncate().await;
-        return Ok(true);
-    }
-
-    Ok(false)
-}
-
-/// Reclaim up to `max_slices` bounded 256-page (`~1 MiB`) incremental vacuum
-/// slices while freelist pages remain, yielding between slices so interactive
-/// writers are never starved. Returns the number of slices executed.
+/// Reclaim the freelist in 256-page (~1 MiB) incremental vacuum slices, each
+/// its own write turn, yielding between them so interactive writers get in.
+/// Runs until no free page is left, a slice frees nothing, or `cancel` fires.
+/// A database without `auto_vacuum = INCREMENTAL` is left alone. Returns the
+/// number of slices run.
 pub async fn run_incremental_vacuum_slices(
     db: &Database,
-    max_slices: usize,
+    cancel: &CancellationToken,
 ) -> Result<usize, PersistenceError> {
     let mut ran = 0usize;
-    for _ in 0..max_slices {
+    let mut previous = i64::MAX;
+    while !cancel.is_cancelled() {
         let (_, freelist_count, auto_vacuum_mode) = db.storage_stats().await?;
-        if auto_vacuum_mode != 2 || freelist_count <= 0 {
+        // 2 == INCREMENTAL
+        if auto_vacuum_mode != 2 || freelist_count <= 0 || freelist_count >= previous {
             break;
         }
+        previous = freelist_count;
         db.incremental_vacuum_slice().await?;
         ran += 1;
         tokio::task::yield_now().await;
@@ -128,14 +93,13 @@ mod tests {
         assert_eq!(mode, 2);
         assert!(free_before > 0, "deletes must populate freelist");
 
-        let slices = run_incremental_vacuum_slices(&db, 4).await.unwrap();
+        let slices = run_incremental_vacuum_slices(&db, &CancellationToken::new())
+            .await
+            .unwrap();
         assert!(slices >= 1);
 
         let (_, free_after, _) = db.storage_stats().await.unwrap();
-        assert!(
-            free_after < free_before,
-            "incremental_vacuum must shrink freelist ({free_before} -> {free_after})"
-        );
+        assert_eq!(free_after, 0, "the pass drains the freelist");
 
         let (busy, _, _) = db.wal_checkpoint_truncate().await.unwrap();
         assert_eq!(busy, 0);

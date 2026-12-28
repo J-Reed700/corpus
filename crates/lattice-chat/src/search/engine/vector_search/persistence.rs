@@ -24,7 +24,7 @@ use lattice_index::vector_index::USearchVectorIndex;
 /// Backoff after a failed background flush so an I/O error never busy-spins.
 const FLUSH_ERROR_BACKOFF: Duration = Duration::from_secs(5);
 /// Quiet time after the last mutation that counts as "the run has finished".
-const QUIET_PERIOD: Duration = Duration::from_secs(30);
+pub(super) const QUIET_PERIOD: Duration = Duration::from_secs(30);
 /// A bulk import of tens of thousands of files never goes quiet for half an
 /// hour. Checkpoint periodically to reduce graph rebuilding after a crash;
 /// embeddings themselves are already committed to SQLite.
@@ -245,8 +245,8 @@ where
     }
     let end_stamp = read_source_stamp(db, identity, dimension).await?;
     if end_stamp != stamp {
-        return Err(AppError::InvalidState(
-            "Vector sources changed during startup rebuild; retry startup to restore a consistent generation".into(),
+        return Err(AppError::Conflict(
+            "Vector sources changed while the index was being rebuilt".into(),
         ));
     }
     let finish_index = Arc::clone(index);

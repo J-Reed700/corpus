@@ -124,7 +124,7 @@ pub use llm_port::{
     TokenCounting, ToolDefinition,
 };
 pub use loaded_chat_model::LoadedChatModelPort;
-pub use loaded_embedding_model::LoadedEmbeddingModelPort;
+pub use loaded_embedding_model::{EmbeddingModelLoadPort, LoadedEmbeddingModelPort};
 pub use mention_repository_port::{MentionData, MentionRepositoryPort, MentionWithContextData};
 pub use metrics_port::{MetricsPort, MetricsSnapshotData};
 #[cfg(any(test, feature = "test-support"))]

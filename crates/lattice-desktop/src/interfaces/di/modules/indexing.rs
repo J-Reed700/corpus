@@ -15,13 +15,12 @@ use crate::features::web::use_cases::{GetUrlPreviewUseCase, IngestWebUrlUseCase}
 
 // Application Ports
 use lattice_core::application::ports::{
-    ChunkRepositoryPort, DocumentRepository, EmbeddingRepositoryPort, FileStoragePort,
-    VectorSearchPort,
+    ChunkRepositoryPort, DocumentRepository, EmbeddingPort, EmbeddingRepositoryPort,
+    FileStoragePort, VectorSearchPort,
 };
 
 // Embedding and storage
 use crate::features::embedding::repository::EmbeddingRepository;
-use crate::features::embedding::service::DynamicEmbedding;
 use crate::features::indexing::di::IndexingPorts;
 use crate::features::indexing::engine::storage::IndexStorage;
 use lattice_core::domain::ports::article_archive::ArticleArchive;
@@ -54,7 +53,7 @@ impl IndexingModule {
     pub async fn new(
         database: Database,
         core: Arc<CoreModule>,
-        model_provider: Arc<dyn lattice_core::application::ports::LoadedEmbeddingModelPort>,
+        embedding: Arc<dyn EmbeddingPort>,
         vector_search: Arc<dyn VectorSearchPort>,
         web_archive: Arc<dyn WebArchiveServiceTrait>,
         shared: crate::features::indexing::di::IndexingShared,
@@ -62,7 +61,7 @@ impl IndexingModule {
         // Web first: deletion routes archived articles back through the very
         // archive service that wrote them, so indexing needs that instance.
         let web = crate::features::web::di::build(
-            Arc::new(DynamicEmbedding::new(Arc::clone(&model_provider))),
+            Arc::clone(&embedding),
             Arc::new(IndexStorage::new(
                 database.clone(),
                 web_archive.clone() as Arc<dyn ArticleArchive>,
@@ -80,7 +79,7 @@ impl IndexingModule {
         let embedding_repo = Arc::new(EmbeddingRepository::new(database.clone()))
             as Arc<dyn EmbeddingRepositoryPort>;
         let ports = IndexingPorts {
-            embedding: Arc::new(DynamicEmbedding::new(model_provider)),
+            embedding,
             embedding_repo: Arc::clone(&embedding_repo),
             // Built once: the extraction adapter and the transcribe command
             // share this engine.

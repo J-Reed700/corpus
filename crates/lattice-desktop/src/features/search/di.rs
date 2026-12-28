@@ -215,11 +215,7 @@ pub async fn build_with_compression(
                                         return;
                                     }
                                     match bg_runtime
-                                        .refresh_loaded_generation(
-                                            &startup_identity,
-                                            dimension,
-                                            &bg_path,
-                                        )
+                                        .refresh_loaded_generation(&startup_identity, dimension)
                                         .await
                                     {
                                         Ok(Some(updated)) => final_count = updated,
