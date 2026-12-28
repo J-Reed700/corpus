@@ -924,80 +924,43 @@ async fn restore_backup_removes_stale_wal_and_shm_sidecars() {
 }
 
 #[tokio::test]
-async fn local_backup_retention_rotates_old_auto_snapshots_and_preserves_custom() {
+async fn local_backup_retention_removes_only_scheduled_snapshots_past_both_count_and_age() {
     let dir = tempdir().unwrap();
     let backups_dir = dir.path().join("backups");
     fs::create_dir_all(&backups_dir).unwrap();
 
-    let names = [
-        "recall_backup_20260101_000001.db",
-        "recall_backup_20260102_000001.db",
-        "recall_backup_20260103_000001.db",
-        "recall_backup_20260104_000001.db",
-        "recall_backup_20260105_000001.db",
-        "recall_backup_20260106_000001.db",
-        "recall_backup_20260107_000001.db",
+    let now = Utc::now();
+    let recent: Vec<String> = (1..=3)
+        .map(|hours| auto_backup_file_name(now - chrono::Duration::hours(hours)))
+        .collect();
+    let old = [
+        "recall_auto_backup_20200101_000001.db",
+        "recall_auto_backup_20200102_000001.db",
     ];
-    for name in names {
+    let hand_made = ["recall_backup_20190101_000001.db", "my_manual_backup.db"];
+    for name in recent
+        .iter()
+        .map(String::as_str)
+        .chain(old)
+        .chain(hand_made)
+    {
         fs::write(backups_dir.join(name), b"snap").unwrap();
     }
-    fs::write(backups_dir.join("my_manual_backup.db"), b"custom").unwrap();
+    assert_eq!(
+        latest_local_backup_timestamp(&backups_dir).await,
+        parse_local_backup_timestamp(recent.first().unwrap())
+    );
 
-    let removed = apply_local_backup_retention(&backups_dir, 3, None).await;
-    assert_eq!(removed, 4);
+    // Old but among the newest, and a retention of 0 days: both keep them.
+    assert_eq!(apply_local_backup_retention(&backups_dir, 5, 30).await, 0);
+    assert_eq!(apply_local_backup_retention(&backups_dir, 1, 0).await, 0);
+    // Three are beyond the newest two, and only two of those are old.
+    assert_eq!(apply_local_backup_retention(&backups_dir, 2, 30).await, 2);
 
-    assert!(backups_dir.join("my_manual_backup.db").exists());
-    assert!(backups_dir
-        .join("recall_backup_20260107_000001.db")
-        .exists());
-    assert!(backups_dir
-        .join("recall_backup_20260106_000001.db")
-        .exists());
-    assert!(backups_dir
-        .join("recall_backup_20260105_000001.db")
-        .exists());
-    assert!(!backups_dir
-        .join("recall_backup_20260104_000001.db")
-        .exists());
-    assert!(!backups_dir
-        .join("recall_backup_20260101_000001.db")
-        .exists());
-}
-
-#[tokio::test]
-async fn sweep_stale_recovery_db_copies_removes_expired_pre_restore_and_corrupted() {
-    let dir = tempdir().unwrap();
-    let db_path = dir.path().join("lattice.db");
-    fs::write(&db_path, b"live").unwrap();
-    let pre_restore = dir.path().join("lattice.db.pre_restore");
-    let corrupted = dir.path().join("lattice.corrupted-20260101.bak");
-    let corrupted_wal = dir.path().join("lattice.corrupted-20260101.bak-wal");
-    let corrupted_shm = dir.path().join("lattice.corrupted-20260101.bak-shm");
-    for p in [&pre_restore, &corrupted, &corrupted_wal, &corrupted_shm] {
-        fs::write(p, b"old").unwrap();
+    for name in recent.iter().map(String::as_str).chain(hand_made) {
+        assert!(backups_dir.join(name).exists(), "{name} must be kept");
     }
-
-    // With non-zero TTL, fresh files stay intact.
-    assert_eq!(
-        sweep_stale_recovery_db_copies(
-            &db_path,
-            Duration::from_secs(3600),
-            Duration::from_secs(3600)
-        )
-        .await,
-        0
-    );
-    assert!(pre_restore.exists());
-    assert!(corrupted.exists());
-
-    // Once past TTL (Duration::ZERO), all recovery copies are swept while live DB remains.
-    assert_eq!(
-        sweep_stale_recovery_db_copies(&db_path, Duration::ZERO, Duration::ZERO).await,
-        4
-    );
-    assert!(db_path.exists());
-    assert!(!pre_restore.exists());
-    assert!(!corrupted.exists());
-    assert!(!corrupted_wal.exists());
-    assert!(!corrupted_shm.exists());
+    for name in old {
+        assert!(!backups_dir.join(name).exists(), "{name} must be rotated");
+    }
 }

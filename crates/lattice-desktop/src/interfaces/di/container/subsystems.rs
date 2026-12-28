@@ -15,7 +15,7 @@ use super::super::allowed_roots::AllowedRoots;
 use super::super::modules::{
     AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SearchModule, SystemModule,
 };
-use super::port_bindings::ActiveModelReadiness;
+use super::port_bindings::{ActiveModelReadiness, DeferredEmbeddingLoad};
 use super::swappable::{
     ContainerVaultNoteDocuments, SwappableEmbeddingStarter, SwappableHubSpokeTrigger,
 };
@@ -75,6 +75,9 @@ pub(crate) struct EngineModules {
     pub(crate) warmups: Arc<WarmupBoard>,
     /// Owns embedding readiness checks, loading, and retry cooldown.
     pub(crate) embedding_runtime: Arc<EmbeddingRuntime>,
+    /// Held by an embedding model switch from its first prepared vector until
+    /// the new model is saved as active; maintenance only try-locks it.
+    pub(crate) embedding_switch: Arc<tokio::sync::Mutex<()>>,
     /// Starts the llama-server the embedding model runs on.
     pub(crate) embedding_starter:
         Arc<dyn crate::features::embedding::llama_cpp::EmbeddingServerStarter>,
@@ -207,7 +210,11 @@ pub(super) struct EngineBootstrap {
     pub(super) swappable_embedding_starter: Arc<SwappableEmbeddingStarter>,
     pub(super) embedding_starter:
         Arc<dyn crate::features::embedding::llama_cpp::EmbeddingServerStarter>,
-    pub(super) health_embedding: Arc<dyn EmbeddingServiceTrait>,
+    /// The one port every service embeds through. It loads an unloaded model
+    /// itself, through `embedding_load`.
+    pub(super) embedding_service: Arc<dyn EmbeddingServiceTrait>,
+    /// The loader behind `embedding_service`, bound once its modules exist.
+    pub(super) embedding_load: Arc<DeferredEmbeddingLoad>,
 }
 
 pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> EngineBootstrap {
@@ -266,8 +273,11 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
         Arc::clone(&swappable_embedding_starter)
             as Arc<dyn crate::features::embedding::llama_cpp::EmbeddingServerStarter>;
 
-    let health_embedding = Arc::new(DynamicEmbeddingService::new(embedding_runtime.clone()))
-        as Arc<dyn EmbeddingServiceTrait>;
+    let embedding_load = Arc::new(DeferredEmbeddingLoad::default());
+    let embedding_service: Arc<dyn EmbeddingServiceTrait> = Arc::new(DynamicEmbeddingService::new(
+        embedding_runtime.clone(),
+        embedding_load.clone(),
+    ));
 
     EngineBootstrap {
         embedding_runtime,
@@ -281,7 +291,8 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
         rerank_starter,
         swappable_embedding_starter,
         embedding_starter,
-        health_embedding,
+        embedding_service,
+        embedding_load,
     }
 }
 
@@ -324,7 +335,7 @@ pub(super) struct VaultSyncHandles {
 
 pub(super) fn build_function_executor(
     modules: &FeatureModules,
-    embedding_runtime: &Arc<EmbeddingRuntime>,
+    embedding_service: Arc<dyn EmbeddingServiceTrait>,
     function_registry: &Arc<dyn FunctionRegistryTrait>,
     web_service: &Arc<WebService>,
     configured_custom_tools: Vec<CustomToolSettingsDto>,
@@ -342,9 +353,6 @@ pub(super) fn build_function_executor(
         .filter(|tool| tool.enabled)
         .map(|tool| (tool.name.clone(), tool))
         .collect();
-
-    let embedding_service = Arc::new(DynamicEmbeddingService::new(embedding_runtime.clone()))
-        as Arc<dyn EmbeddingServiceTrait>;
 
     Ok(Arc::new(FunctionExecutor::new_with_custom_tools(
         FunctionExecutorServices {

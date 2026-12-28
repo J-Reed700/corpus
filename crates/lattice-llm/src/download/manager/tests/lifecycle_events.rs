@@ -294,3 +294,42 @@ async fn terminal_reconciliation_pages_are_bounded_and_keyset_ordered() {
     assert_eq!(second.len(), 6);
     assert!(first.last().unwrap().id() < second.first().unwrap().id());
 }
+
+#[tokio::test]
+async fn a_queued_download_that_fails_to_start_is_announced() {
+    let session = DownloadSession::new(
+        "cannot-start".to_string(),
+        "https://example.com/cannot-start.bin".to_string(),
+        temp_file("cannot-start.bin"),
+        Some(1000),
+        None,
+    )
+    .unwrap();
+    let repository = Arc::new(
+        MockDownloadRepository::new()
+            .with_session(session)
+            .with_failing_update(),
+    );
+    let manager = DownloadManagerService::new(
+        repository.clone(),
+        Arc::new(MockDownloadEngine::new()),
+        temp_root(),
+        Arc::default(),
+    );
+    let receiver = manager.subscribe_to_events();
+    let mut events = receiver.write().await.take().unwrap();
+    manager
+        .download_queue
+        .write()
+        .await
+        .push_back("cannot-start".to_string());
+
+    manager.process_pending_queue().await.unwrap();
+
+    assert!(matches!(
+        events.try_recv(),
+        Ok(DownloadEvent::Failed { id, .. }) if id == "cannot-start"
+    ));
+    let saved = repository.get("cannot-start").await.unwrap().unwrap();
+    assert_eq!(saved.state(), &DownloadState::Failed);
+}

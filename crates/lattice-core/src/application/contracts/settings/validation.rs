@@ -428,7 +428,7 @@ impl SettingsDto {
         if self.backup.backup_retention_days == 0 {
             result.add_warning(
                 "backup",
-                "backup_retention_days is 0, backups won't be retained".to_string(),
+                "backup_retention_days is 0, so automatic backups are never deleted".to_string(),
             );
         }
         if !["daily", "weekly", "monthly"].contains(&self.backup.backup_frequency.as_str()) {

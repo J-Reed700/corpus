@@ -560,6 +560,7 @@ pub mod mock {
         sessions: Arc<Mutex<HashMap<String, DownloadSession>>>,
         progress_delay: std::time::Duration,
         progress_writes: std::sync::atomic::AtomicUsize,
+        fail_next_update: std::sync::atomic::AtomicBool,
     }
 
     impl MockDownloadRepository {
@@ -568,7 +569,15 @@ pub mod mock {
                 sessions: Arc::new(Mutex::new(HashMap::new())),
                 progress_delay: std::time::Duration::ZERO,
                 progress_writes: std::sync::atomic::AtomicUsize::new(0),
+                fail_next_update: std::sync::atomic::AtomicBool::new(false),
             }
+        }
+
+        /// The next `update` fails; later ones succeed.
+        pub fn with_failing_update(self) -> Self {
+            self.fail_next_update
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            self
         }
 
         pub fn with_progress_delay(mut self, delay: std::time::Duration) -> Self {
@@ -639,6 +648,12 @@ pub mod mock {
         }
 
         async fn update(&self, session: &DownloadSession) -> Result<(), DownloadError> {
+            if self
+                .fail_next_update
+                .swap(false, std::sync::atomic::Ordering::SeqCst)
+            {
+                return Err(DownloadError::IoError("update refused".to_string()));
+            }
             let mut sessions = self.sessions.lock().unwrap();
             if !sessions.contains_key(session.id()) {
                 return Err(DownloadError::SessionNotFound(session.id().to_string()));

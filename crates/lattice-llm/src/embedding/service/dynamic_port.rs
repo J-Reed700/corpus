@@ -1,75 +1,82 @@
 //! Dynamic embedding adapter implementing [`EmbeddingPort`].
 //!
-//! Reads the loaded model through a read-only provider. If none is loaded,
-//! the unavailable adapter returns the model-not-installed errors.
+//! A call that embeds or splits runs on the loaded model, loading it first if
+//! none is, so unloading an idle model costs its next caller only the load.
+//! The other methods never load: they describe what is loaded now. With no
+//! model installed, the unavailable adapter returns the model-not-installed
+//! errors.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use lattice_core::application::ports::{EmbeddingPort, UnavailableEmbedding};
+use lattice_core::application::ports::{
+    EmbeddingModelLoadPort, EmbeddingPort, LoadedEmbeddingModelPort,
+};
 use lattice_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_DIM;
+use lattice_core::shared::error::AppError;
 
 pub struct DynamicEmbedding {
-    provider: Arc<dyn lattice_core::application::ports::LoadedEmbeddingModelPort>,
+    provider: Arc<dyn LoadedEmbeddingModelPort>,
+    loader: Arc<dyn EmbeddingModelLoadPort>,
 }
 
 impl DynamicEmbedding {
     pub fn new(
-        provider: Arc<dyn lattice_core::application::ports::LoadedEmbeddingModelPort>,
+        provider: Arc<dyn LoadedEmbeddingModelPort>,
+        loader: Arc<dyn EmbeddingModelLoadPort>,
     ) -> Self {
-        Self { provider }
+        Self { provider, loader }
     }
 
-    fn loaded_model(&self) -> lattice_core::shared::error::Result<Arc<dyn EmbeddingPort>> {
-        let model = self.provider.current_model().ok_or_else(|| {
-            lattice_core::shared::error::AppError::AiModelsNotInstalled(
-                "Load an embedding model before indexing".into(),
-            )
-        })?;
-        match model.load_failure() {
-            Some(error) => Err(error),
-            None => Ok(model),
+    /// The model a call runs on. With none installed, or after a failed load,
+    /// a port that answers every embedding with the reason. The caller holds
+    /// it for the call, so the idle reaper leaves it alone.
+    async fn model(&self) -> lattice_core::shared::error::Result<Arc<dyn EmbeddingPort>> {
+        match self.provider.current_model() {
+            Some(model) if model.load_failure().is_none() => Ok(model),
+            // Nothing loaded, or the last load failed: the loader keeps the
+            // single flight and the delay after a failure.
+            _ => self.loader.get_or_load().await,
         }
+    }
+
+    /// [`Self::model`] for splitting, which the port standing in for a missing
+    /// model would "do" by handing the text back.
+    async fn splitter(&self) -> lattice_core::shared::error::Result<Arc<dyn EmbeddingPort>> {
+        if let Some(model) = self.provider.current_model() {
+            if model.load_failure().is_none() {
+                return Ok(model);
+            }
+        }
+        let model = self.loader.get_or_load().await?;
+        if let Some(error) = model.load_failure() {
+            return Err(error);
+        }
+        if !model.is_ready().await? {
+            return Err(AppError::AiModelsNotInstalled(
+                "Load an embedding model before indexing".into(),
+            ));
+        }
+        Ok(model)
     }
 }
 
 #[async_trait]
 impl EmbeddingPort for DynamicEmbedding {
     async fn embed_single(&self, text: &str) -> lattice_core::shared::error::Result<Vec<f32>> {
-        match self.provider.current_model() {
-            Some(inner) => inner.embed_single(text).await,
-            None => {
-                UnavailableEmbedding::not_installed()
-                    .embed_single(text)
-                    .await
-            }
-        }
+        self.model().await?.embed_single(text).await
     }
 
     async fn embed_query(&self, text: &str) -> lattice_core::shared::error::Result<Vec<f32>> {
-        match self.provider.current_model() {
-            Some(inner) => inner.embed_query(text).await,
-            None => {
-                UnavailableEmbedding::not_installed()
-                    .embed_single(text)
-                    .await
-            }
-        }
+        self.model().await?.embed_query(text).await
     }
 
     async fn embed_batch(
         &self,
         texts: &[String],
     ) -> lattice_core::shared::error::Result<Vec<Vec<f32>>> {
-        match self.provider.current_model() {
-            Some(inner) => inner.embed_batch(texts).await,
-            None => {
-                UnavailableEmbedding::not_installed()
-                    .embed_batch(texts)
-                    .await
-            }
-        }
+        self.model().await?.embed_batch(texts).await
     }
 
     fn dimension(&self) -> usize {
@@ -93,8 +100,7 @@ impl EmbeddingPort for DynamicEmbedding {
     ) -> lattice_core::shared::error::Result<
         Vec<lattice_core::application::ports::embedding_port::EmbeddingTextChunk>,
     > {
-        let model = self.loaded_model()?;
-        model.split_text(text, prefix).await
+        self.splitter().await?.split_text(text, prefix).await
     }
 
     async fn window_parts(
@@ -103,8 +109,7 @@ impl EmbeddingPort for DynamicEmbedding {
     ) -> lattice_core::shared::error::Result<
         Vec<lattice_core::application::ports::embedding_port::EmbeddingTextChunk>,
     > {
-        let model = self.loaded_model()?;
-        model.window_parts(text).await
+        self.splitter().await?.window_parts(text).await
     }
 
     fn load_failure(&self) -> Option<lattice_core::shared::error::AppError> {

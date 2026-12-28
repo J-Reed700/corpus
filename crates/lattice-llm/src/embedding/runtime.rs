@@ -6,7 +6,10 @@ use std::{
 };
 
 use crate::embedding::loading::EmbeddingLoader;
-use lattice_core::application::ports::{EmbeddingPort, LoadedEmbeddingModelPort};
+use async_trait::async_trait;
+use lattice_core::application::ports::{
+    EmbeddingModelLoadPort, EmbeddingPort, LoadedEmbeddingModelPort,
+};
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::runtime::background::BackgroundTasks;
 
@@ -17,20 +20,6 @@ const RELOAD_AFTER_FAILURE: Duration = Duration::from_secs(60);
 /// evicted so idle sessions do not keep it resident in RAM/VRAM. Reloads
 /// transparently on the next search, chat, or indexing call.
 pub const DEFAULT_EMBEDDING_IDLE_TTL: Duration = Duration::from_secs(5 * 60);
-
-/// Maximum sleep backoff when the embedding port is past `idle_ttl` but cannot
-/// yet be evicted because an external caller still holds a cloned `Arc`.
-const REAPER_BUSY_BACKOFF_CAP: Duration = Duration::from_secs(30);
-
-fn reaper_wait_duration(idle_ttl: Duration, elapsed: Duration, busy_backoff: bool) -> Duration {
-    if busy_backoff && elapsed >= idle_ttl {
-        idle_ttl
-            .min(REAPER_BUSY_BACKOFF_CAP)
-            .max(Duration::from_secs(1))
-    } else {
-        idle_ttl.saturating_sub(elapsed).max(Duration::from_secs(1))
-    }
-}
 
 /// A port that failed to load, with the generation and time it failed at.
 struct FailedLoad {
@@ -80,7 +69,13 @@ impl EmbeddingRuntime {
             // Strong count == 1 means only the cache holds the port; any
             // in-flight indexing/search caller holds a second Arc and keeps
             // the server alive until it finishes.
-            Arc::strong_count(model) == 1 && self.last_used.lock().elapsed() >= idle_ttl
+            if Arc::strong_count(model) > 1 {
+                // Idle time counts from when it is let go, so a long call's
+                // caller still finds the model right after it.
+                self.touch();
+                return false;
+            }
+            self.last_used.lock().elapsed() >= idle_ttl
         });
         if let Some(model) = evicted {
             drop(model);
@@ -100,13 +95,11 @@ impl EmbeddingRuntime {
         let mut changes = self.changes();
         let cancel = background.token();
         let _ = background.spawn(async move {
-            let mut busy_backoff = false;
             loop {
                 let Some(runtime) = weak.upgrade() else {
                     break;
                 };
                 if !runtime.cache.is_populated() {
-                    busy_backoff = false;
                     drop(runtime);
                     tokio::select! {
                         biased;
@@ -119,18 +112,17 @@ impl EmbeddingRuntime {
                     }
                     continue;
                 }
-                let elapsed = runtime.last_used.lock().elapsed();
-                if elapsed < idle_ttl {
-                    busy_backoff = false;
-                }
-                let wait = reaper_wait_duration(idle_ttl, elapsed, busy_backoff);
+                // A model still held when its time is up has its time started
+                // again, so the reaper does not wake over and over meanwhile.
+                let wait = idle_ttl
+                    .saturating_sub(runtime.last_used.lock().elapsed())
+                    .max(Duration::from_secs(1));
                 drop(runtime);
 
                 tokio::select! {
                     biased;
                     _ = cancel.cancelled() => break,
                     changed = changes.changed() => {
-                        busy_backoff = false;
                         if changed.is_err() {
                             break;
                         }
@@ -139,8 +131,7 @@ impl EmbeddingRuntime {
                         let Some(runtime) = weak.upgrade() else {
                             break;
                         };
-                        let reaped = runtime.reap_if_idle(idle_ttl);
-                        busy_backoff = !reaped && runtime.last_used.lock().elapsed() >= idle_ttl;
+                        runtime.reap_if_idle(idle_ttl);
                     }
                 }
             }
@@ -269,6 +260,13 @@ impl ActiveEmbedding {
     }
 }
 
+#[async_trait]
+impl EmbeddingModelLoadPort for ActiveEmbedding {
+    async fn get_or_load(&self) -> Result<Arc<dyn EmbeddingPort>> {
+        ActiveEmbedding::get_or_load(self).await
+    }
+}
+
 impl LoadedEmbeddingModelPort for EmbeddingRuntime {
     fn current_model(&self) -> Option<Arc<dyn EmbeddingPort>> {
         let model = self
@@ -310,13 +308,67 @@ mod tests {
         Arc::new(TestModel(AtomicUsize::new(1)))
     }
 
+    /// Loads through the runtime the way [`ActiveEmbedding`] does, from a
+    /// loader that yields `loads`, or with nothing installed.
+    struct Loader {
+        runtime: Arc<EmbeddingRuntime>,
+        loads: Option<Arc<dyn EmbeddingPort>>,
+    }
+
+    #[async_trait::async_trait]
+    impl EmbeddingModelLoadPort for Loader {
+        async fn get_or_load(&self) -> Result<Arc<dyn EmbeddingPort>> {
+            self.runtime
+                .get_or_load(|| async {
+                    Ok(self.loads.clone().unwrap_or_else(|| {
+                        Arc::new(
+                            lattice_core::application::ports::UnavailableEmbedding::not_installed(),
+                        )
+                    }))
+                })
+                .await
+        }
+    }
+
+    fn dynamic(
+        runtime: &Arc<EmbeddingRuntime>,
+        loads: Option<Arc<dyn EmbeddingPort>>,
+    ) -> crate::embedding::service::DynamicEmbedding {
+        crate::embedding::service::DynamicEmbedding::new(
+            runtime.clone(),
+            Arc::new(Loader {
+                runtime: runtime.clone(),
+                loads,
+            }),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_call_loads_an_unloaded_model_and_a_getter_does_not() {
+        let runtime = Arc::new(EmbeddingRuntime::new());
+        let port = dynamic(&runtime, Some(ready()));
+        assert!(!port.is_ready().await.unwrap());
+        assert_eq!(port.model_identity(), "unavailable");
+        assert!(port.load_failure().is_none());
+        assert!(runtime.current_model().is_none());
+
+        assert_eq!(port.embed_query("text").await.unwrap(), vec![1.0]);
+        assert!(port.is_ready().await.unwrap());
+
+        runtime.invalidate();
+        assert_eq!(port.split_text("text", "").await.unwrap().len(), 1);
+        assert!(runtime.current_model().is_some());
+    }
+
     #[tokio::test]
     async fn dynamic_consumers_follow_provider_and_preserve_degraded_errors() {
-        use crate::embedding::service::DynamicEmbedding;
-
         let runtime = Arc::new(EmbeddingRuntime::new());
-        let port = DynamicEmbedding::new(runtime.clone());
-        let service = DynamicEmbedding::new(runtime.clone());
+        let port = dynamic(&runtime, None);
+        let service = dynamic(&runtime, None);
+        assert!(matches!(
+            port.split_text("text", "").await,
+            Err(AppError::AiModelsNotInstalled(_))
+        ));
         assert!(matches!(
             port.embed_single("text").await,
             Err(AppError::AiModelsNotInstalled(_))
@@ -343,10 +395,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_dynamic_port_over_a_failed_load_reports_the_load_error() {
-        use crate::embedding::service::DynamicEmbedding;
-
         let runtime = Arc::new(EmbeddingRuntime::new());
-        let port = DynamicEmbedding::new(runtime.clone());
+        let port = dynamic(&runtime, Some(ready()));
         runtime
             .get_or_load(|| async { Ok(failed()) })
             .await
@@ -363,10 +413,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_dynamic_port_over_a_failed_load_refuses_to_split_text_with_the_load_error() {
-        use crate::embedding::service::DynamicEmbedding;
-
         let runtime = Arc::new(EmbeddingRuntime::new());
-        let port = DynamicEmbedding::new(runtime.clone());
+        let port = dynamic(&runtime, Some(ready()));
         runtime
             .get_or_load(|| async { Ok(failed()) })
             .await
@@ -548,30 +596,15 @@ mod tests {
         assert!(!runtime.reap_if_idle(Duration::from_secs(60)));
         assert_eq!(weak.strong_count(), 2);
 
-        // Once external caller drops its handle, idle reaper evicts and drops the port.
+        // The idle window starts when it is let go.
         drop(held);
         assert_eq!(weak.strong_count(), 1);
+        assert!(!runtime.reap_if_idle(Duration::from_secs(60)));
+
+        // Once it has been unused for the window, the reaper drops the port.
+        *runtime.last_used.lock() = Instant::now() - Duration::from_secs(120);
         assert!(runtime.reap_if_idle(Duration::from_secs(60)));
         assert_eq!(weak.strong_count(), 0);
         assert!(runtime.current_model().is_none());
-    }
-
-    #[test]
-    fn reaper_backs_off_when_past_ttl_but_external_caller_holds_port() {
-        let ttl = Duration::from_secs(5 * 60);
-        assert_eq!(
-            reaper_wait_duration(ttl, Duration::from_secs(60), false),
-            Duration::from_secs(4 * 60)
-        );
-        // Past TTL with active external caller -> backs off to 30s instead of spinning every 1s.
-        assert_eq!(
-            reaper_wait_duration(ttl, Duration::from_secs(6 * 60), true),
-            Duration::from_secs(30)
-        );
-        // Shorter TTL caps backoff at idle_ttl itself.
-        assert_eq!(
-            reaper_wait_duration(Duration::from_secs(10), Duration::from_secs(20), true),
-            Duration::from_secs(10)
-        );
     }
 }

@@ -11,7 +11,7 @@
 //!
 //! - `crate::features::embedding::llama_cpp` — LlamaEmbeddingService, the `EmbeddingPort` on llama-server
 //! - `crate::features::embedding::repository` — Embedding, EmbeddingRepository (port impl)
-//! - `crate::features::embedding::service` — DynamicEmbedding, the port over the loaded model
+//! - `crate::features::embedding::service` — DynamicEmbedding, the port over the model, loading it on demand
 //! - `crate::features::embedding::commands` — Tauri command handlers
 //! - `crate::features::embedding::plugin::init()` — Tauri plugin
 //!

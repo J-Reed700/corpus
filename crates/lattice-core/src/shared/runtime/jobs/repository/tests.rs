@@ -262,17 +262,25 @@ async fn prune_terminal_batch_removes_old_terminal_jobs_and_preserves_active_ret
     let _ = store.claim(&recent_done).await?.unwrap();
     assert!(store.complete(&recent_done, "ok", "Done").await?);
 
-    // Backdate the two old jobs past the cutoff.
+    let mut unnamed = job("old-unnamed", Some("s4"));
+    unnamed.kind = "test.repo.kept".into();
+    let old_unnamed_kind = store.submit(&unnamed).await?.id;
+    let _ = store.claim(&old_unnamed_kind).await?.unwrap();
+    assert!(store.complete(&old_unnamed_kind, "ok", "Done").await?);
+
+    // Backdate the three old jobs past the cutoff.
     let cutoff_ms = 1_000_000_i64;
-    sqlx::query("UPDATE jobs SET finished_at = 100, created_at = 50 WHERE id IN (?, ?)")
+    sqlx::query("UPDATE jobs SET finished_at = 100, created_at = 50 WHERE id IN (?, ?, ?)")
         .bind(&old_done)
         .bind(&old_parent_with_live_retry)
+        .bind(&old_unnamed_kind)
         .execute(&pool)
         .await
         .unwrap();
 
-    let deleted = store.prune_terminal_batch(cutoff_ms, 50).await?;
+    let deleted = store.prune_terminal_batch(&[KIND], cutoff_ms, 50).await?;
     assert_eq!(deleted, 1);
+    assert!(store.get(&old_unnamed_kind).await.is_ok());
 
     // Old terminal job and its checkpoints/events cascaded away.
     assert!(store.get(&old_done).await.is_err());

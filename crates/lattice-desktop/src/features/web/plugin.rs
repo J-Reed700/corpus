@@ -184,17 +184,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     .jobs()
                     .register_all(vec![container.web_page_snapshots().job_kind()]),
             );
-            // Load configured source finders (which query the OS keyring for
-            // each KeyService) asynchronously post-boot so startup never blocks
-            // window display on sequential keychain IPCs.
-            let bg_container = container.clone();
-            let runtime = tauri::async_runtime::handle();
-            let _ = container
-                .core
-                .background()
-                .spawn_on(runtime.inner(), async move {
-                    bg_container.reload_source_finders().await;
-                });
+            // The configured finders load after boot, so startup never blocks
+            // window display on sequential keychain IPCs; searches wait for
+            // them. Setup has no ambient runtime, hence the explicit handle.
+            container.load_source_finders_at_launch(tauri::async_runtime::handle().inner());
             // The scheme handler resolves the service from managed state (not the container).
             app.manage(container.web_page_snapshots());
             app.manage(container.chat_images_service());

@@ -3,7 +3,8 @@
 //! Runs scheduled backups using a simple interval-based scheduler.
 
 use crate::features::backup::adapter::{
-    apply_local_backup_retention, latest_local_backup_timestamp, DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
+    apply_local_backup_retention, auto_backup_file_name, latest_local_backup_timestamp,
+    verify_backup_file, DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
 };
 use crate::features::backup::archive::config::ArchiveConfig;
 use crate::features::backup::archive::service::ArchiveService;
@@ -298,17 +299,13 @@ impl BackupScheduler {
                         if local_enabled
                             && is_job_due(interval, last_local, now, due_tolerance)
                         {
-                            let backup_path = if settings.backup.backup_path.is_empty() {
-                                None
-                            } else {
-                                Some(PathBuf::from(&settings.backup.backup_path))
-                            };
                             let backup_dir = resolve_local_backup_dir(
                                 &app_data_dir,
                                 &settings.backup.backup_path,
                             );
+                            let backup_path = backup_dir.join(auto_backup_file_name(now));
 
-                            match create_backup_use_case.execute(backup_path).await {
+                            match create_backup_use_case.execute(Some(backup_path)).await {
                                 Ok(result) => {
                                     last_local = Some(Utc::now());
                                     if consecutive_failures > 0 {
@@ -319,14 +316,25 @@ impl BackupScheduler {
                                     }
                                     consecutive_failures = 0;
                                     info!(backup_path = %result.backup_path, "Auto-backup completed");
-                                    let rotated = apply_local_backup_retention(
-                                        &backup_dir,
-                                        DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
-                                        Some(settings.backup.backup_retention_days),
-                                    )
-                                    .await;
-                                    if rotated > 0 {
-                                        info!(rotated, "Rotated older local backup snapshots");
+                                    // Older snapshots are given up only for
+                                    // one that opens and checks out.
+                                    let written = Path::new(&result.backup_path);
+                                    match verify_backup_file(written).await {
+                                        Ok(()) => {
+                                            let rotated = apply_local_backup_retention(
+                                                &backup_dir,
+                                                DEFAULT_LOCAL_BACKUP_KEEP_COUNT,
+                                                settings.backup.backup_retention_days,
+                                            )
+                                            .await;
+                                            if rotated > 0 {
+                                                info!(rotated, "Rotated older local backups");
+                                            }
+                                        }
+                                        Err(error) => error!(
+                                            %error,
+                                            "Auto-backup failed its check; older backups are kept"
+                                        ),
                                     }
                                 }
                                 Err(e) => {

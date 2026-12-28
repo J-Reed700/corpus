@@ -2,7 +2,7 @@
 
 use crate::features::download::download_repository::DownloadRepository;
 use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
-use lattice_core::domain::download::{DownloadError, DownloadState};
+use lattice_core::domain::download::DownloadError;
 use lattice_core::shared::fs::SweepGate;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use tracing::{info, warn};
 
-/// Abandoned `models/**/*.part` files older than 24 hours with no active or
-/// paused download session referencing them are safe to reclaim.
+/// Abandoned `models/**/*.part` files older than 24 hours that no download
+/// session can still continue are safe to reclaim.
 pub const STALE_MODEL_PART_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Count, on app startup, the model directories no model record names, and
@@ -71,8 +71,8 @@ pub async fn reconcile_orphaned_files(
 }
 
 /// Reclaim stale `*.part` transfer files inside `models_dir` that are older
-/// than `max_age` and not referenced by any `Pending`, `Downloading`, or
-/// `Paused` download session.
+/// than `max_age` and not referenced by any download session that can still
+/// continue, a failed one included: it resumes from its `.part`.
 ///
 /// Finished model weights and directories are never touched. Fail-closed: does
 /// nothing if `gate` is shut or if the download repository cannot be read.
@@ -92,10 +92,8 @@ pub async fn sweep_stale_model_part_files(
     let sessions = download_repo.list().await?;
     let mut protected: HashSet<PathBuf> = HashSet::new();
     for session in sessions {
-        if matches!(
-            session.state(),
-            DownloadState::Pending | DownloadState::Downloading | DownloadState::Paused
-        ) {
+        let state = session.state();
+        if !state.is_terminal() || state.can_resume() {
             let working = session.working_path();
             if let Ok(canon) = std::fs::canonicalize(&working) {
                 protected.insert(canon);
@@ -275,6 +273,9 @@ mod tests {
         let orphan_part = nested.join("abandoned.gguf.part");
         let weights = nested.join("finished.gguf");
         std::fs::write(&paused_part, b"resumable").unwrap();
+        let failed_dest = nested.join("failed.gguf");
+        let failed_part = part_path(&failed_dest);
+        std::fs::write(&failed_part, b"resumable after a failure").unwrap();
         std::fs::write(&orphan_part, b"stale partial").unwrap();
         std::fs::write(&weights, b"final weights").unwrap();
 
@@ -289,6 +290,16 @@ mod tests {
         .unwrap();
         paused.pause().unwrap();
         repo.create(&paused).await.unwrap();
+        let mut failed = DownloadSession::new(
+            "failed-1".into(),
+            "https://example.com/failed.gguf".into(),
+            failed_dest,
+            Some(100),
+            None,
+        )
+        .unwrap();
+        failed.fail("connection lost".into()).unwrap();
+        repo.create(&failed).await.unwrap();
 
         // Shut gate deletes nothing.
         assert_eq!(
@@ -318,13 +329,15 @@ mod tests {
         );
         assert!(orphan_part.exists());
 
-        // Zero max_age sweeps the unreferenced .part while keeping paused .part and final weights.
+        // Zero max_age sweeps the unreferenced .part while keeping the parts a
+        // session can continue from and the final weights.
         let removed = sweep_stale_model_part_files(repo, dir.path(), &open_gate(), Duration::ZERO)
             .await
             .unwrap();
         assert_eq!(removed, 1);
         assert!(!orphan_part.exists());
         assert!(paused_part.exists());
+        assert!(failed_part.exists());
         assert!(weights.exists());
     }
 }

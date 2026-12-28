@@ -11,7 +11,7 @@
 //! # Safety
 //! - Uses online backup (database remains available during backup)
 //! - Validates backup integrity before restore
-//! - Creates timestamped backup files
+//! - Creates timestamped backup files; only scheduled ones are ever rotated
 
 use super::database_repository;
 use crate::infrastructure::persistence::database::open_to_read;
@@ -24,39 +24,43 @@ use lattice_core::shared::persistence::Database;
 #[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
 use tracing::{error, info, warn};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Default number of automatic local `recall_backup_*.db` snapshots to retain,
-/// matching `archive::config::DEFAULT_KEEP_COUNT`.
+/// How many of the newest scheduled snapshots are kept whatever their age,
+/// matching `archive::config::DEFAULT_KEEP_COUNT`. Each one is a whole copy of
+/// the database, so keeping every one for ever would fill the disk.
 pub const DEFAULT_LOCAL_BACKUP_KEEP_COUNT: usize = 5;
 
-/// Default age after which `lattice.db.pre_restore` is reclaimed once healthy
-/// launches have succeeded.
-pub const PRE_RESTORE_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+/// "Back up now" snapshots. Rotation never removes them.
+const MANUAL_BACKUP_PREFIX: &str = "recall_backup_";
+/// Scheduled snapshots, the only files rotation may remove.
+const AUTO_BACKUP_PREFIX: &str = "recall_auto_backup_";
+const BACKUP_TIMESTAMP_FORMAT: &str = "%Y%m%d_%H%M%S";
 
-/// Default age after which quarantined `lattice.corrupted-*.bak` copies (and
-/// their `-wal`/`-shm` sidecars) are reclaimed.
-pub const CORRUPTED_DB_BAK_MAX_AGE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
-
-/// Whether `name` is an automatically generated local backup snapshot
-/// (`recall_backup_YYYYMMDD_HHMMSS.db`). Custom user-named `.db` files return
-/// `false` so local retention never deletes manually named snapshots.
-pub fn is_auto_local_backup_name(name: &str) -> bool {
-    parse_local_backup_timestamp(name).is_some()
+/// File name for a scheduled snapshot taken at `at`.
+pub fn auto_backup_file_name(at: chrono::DateTime<Utc>) -> String {
+    format!(
+        "{AUTO_BACKUP_PREFIX}{}.db",
+        at.format(BACKUP_TIMESTAMP_FORMAT)
+    )
 }
 
-/// Parse the UTC timestamp embedded in `recall_backup_YYYYMMDD_HHMMSS.db`.
-pub fn parse_local_backup_timestamp(name: &str) -> Option<chrono::DateTime<Utc>> {
-    let stem = name.strip_prefix("recall_backup_")?.strip_suffix(".db")?;
-    let naive = chrono::NaiveDateTime::parse_from_str(stem, "%Y%m%d_%H%M%S").ok()?;
+fn timestamp_in_name(name: &str, prefix: &str) -> Option<chrono::DateTime<Utc>> {
+    let stem = name.strip_prefix(prefix)?.strip_suffix(".db")?;
+    let naive = chrono::NaiveDateTime::parse_from_str(stem, BACKUP_TIMESTAMP_FORMAT).ok()?;
     Some(naive.and_utc())
 }
 
-/// Return the timestamp of the newest local `recall_backup_*.db` in `backup_dir`,
-/// if any exists.
+/// The UTC time in the name of a hand-made or scheduled local snapshot.
+pub fn parse_local_backup_timestamp(name: &str) -> Option<chrono::DateTime<Utc>> {
+    timestamp_in_name(name, MANUAL_BACKUP_PREFIX)
+        .or_else(|| timestamp_in_name(name, AUTO_BACKUP_PREFIX))
+}
+
+/// Return the timestamp of the newest hand-made or scheduled snapshot in
+/// `backup_dir`, if any exists.
 pub async fn latest_local_backup_timestamp(backup_dir: &Path) -> Option<chrono::DateTime<Utc>> {
     let dir = backup_dir.to_path_buf();
     tokio::task::spawn_blocking(move || {
@@ -80,23 +84,25 @@ pub async fn latest_local_backup_timestamp(backup_dir: &Path) -> Option<chrono::
     .flatten()
 }
 
-/// Rotate automatically created local `recall_backup_*.db` snapshots in
-/// `backup_dir`, keeping the newest `keep_count.max(1)` snapshots and removing
-/// any older snapshots (as well as snapshots older than `retention_days`, while
-/// always preserving at least the single newest backup).
-///
-/// Custom user-named `.db` files are never touched.
+/// Rotate scheduled snapshots in `backup_dir`: one is removed only when it is
+/// both outside the newest `keep_count.max(1)` and older than `retention_days`,
+/// so an infrequent schedule still keeps several. A `retention_days` of 0
+/// removes nothing. Hand-made and custom-named files are never touched.
 pub async fn apply_local_backup_retention(
     backup_dir: &Path,
     keep_count: usize,
-    retention_days: Option<u32>,
+    retention_days: u32,
 ) -> usize {
+    // A retention reaching back past the calendar's range leaves nothing old
+    // enough to remove.
+    let Some(cutoff) = (retention_days > 0)
+        .then(|| chrono::Duration::days(i64::from(retention_days)))
+        .and_then(|age| Utc::now().checked_sub_signed(age))
+    else {
+        return 0;
+    };
     let dir = backup_dir.to_path_buf();
     let keep = keep_count.max(1);
-    let now = Utc::now();
-    let cutoff = retention_days
-        .filter(|&days| days > 0)
-        .map(|days| now - chrono::Duration::days(i64::from(days)));
 
     let candidates = match tokio::task::spawn_blocking(move || {
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -106,7 +112,7 @@ pub async fn apply_local_backup_retention(
             .flatten()
             .filter_map(|entry| {
                 let name = entry.file_name().to_str()?.to_owned();
-                let ts = parse_local_backup_timestamp(&name)?;
+                let ts = timestamp_in_name(&name, AUTO_BACKUP_PREFIX)?;
                 entry.file_type().ok().filter(|ft| ft.is_file())?;
                 Some((ts, name))
             })
@@ -125,16 +131,11 @@ pub async fn apply_local_backup_retention(
     };
 
     let mut removed = 0usize;
-    for (idx, (ts, name)) in candidates.into_iter().enumerate() {
-        // Always retain at least the newest snapshot.
-        if idx == 0 {
-            continue;
-        }
-        let exceeds_count = idx >= keep;
-        let exceeds_age = cutoff.is_some_and(|limit| ts < limit);
-        if !exceeds_count && !exceeds_age {
-            continue;
-        }
+    for (_, name) in candidates
+        .into_iter()
+        .skip(keep)
+        .filter(|(ts, _)| *ts < cutoff)
+    {
         let path = backup_dir.join(&name);
         match tokio::fs::remove_file(&path).await {
             Ok(()) => {
@@ -158,95 +159,35 @@ pub async fn apply_local_backup_retention(
     removed
 }
 
-/// Reclaim stale post-restore (`<db>.pre_restore`) and corruption quarantine
-/// (`<stem>.corrupted-*.bak` plus `-wal`/`-shm` sidecars) copies once their
-/// grace period has elapsed after healthy launches.
-pub async fn sweep_stale_recovery_db_copies(
-    db_path: &Path,
-    pre_restore_max_age: Duration,
-    corrupted_max_age: Duration,
-) -> usize {
-    let Some(parent) = db_path.parent().map(Path::to_path_buf) else {
-        return 0;
-    };
-    let pre_restore_name = db_path
-        .with_extension("db.pre_restore")
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "lattice.db.pre_restore".to_string());
-    let corrupted_prefix = format!(
-        "{}.corrupted-",
-        db_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("lattice")
-    );
-
-    let now = SystemTime::now();
-    let targets = match tokio::task::spawn_blocking(move || {
-        let Ok(entries) = std::fs::read_dir(&parent) else {
-            return Vec::new();
-        };
-        let mut stale = Vec::new();
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let max_age = if name == pre_restore_name {
-                pre_restore_max_age
-            } else if name.starts_with(&corrupted_prefix)
-                && (name.ends_with(".bak")
-                    || name.ends_with(".bak-wal")
-                    || name.ends_with(".bak-shm"))
-            {
-                corrupted_max_age
-            } else {
-                continue;
-            };
-            let Ok(meta) = entry.metadata() else {
-                continue;
-            };
-            if !meta.is_file() {
-                continue;
-            }
-            let Ok(modified) = meta.modified() else {
-                continue;
-            };
-            let age = now.duration_since(modified).unwrap_or_default();
-            if age >= max_age {
-                stale.push(path);
-            }
-        }
-        stale
-    })
-    .await
-    {
-        Ok(targets) => targets,
-        Err(e) => {
-            warn!(error = %e, "Recovery database copy sweep failed");
-            return 0;
-        }
-    };
-
-    let mut removed = 0usize;
-    for path in targets {
-        match tokio::fs::remove_file(&path).await {
-            Ok(()) => {
-                removed += 1;
-                info!(path = %path.display(), "Removed stale recovery database copy");
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => {
-                warn!(
-                    path = %path.display(),
-                    error = %e,
-                    "Failed to remove stale recovery database copy"
-                );
-            }
-        }
+/// Open the backup at `path` read-only and run SQLite's integrity check on it.
+pub async fn verify_backup_file(path: &Path) -> Result<()> {
+    if !path.exists() {
+        return Err(AppError::NotFound(format!(
+            "Backup file not found: {}",
+            path.display()
+        )));
     }
-    removed
+
+    // Try to open the backup database
+    let database = open_to_read(path)
+        .await
+        .map_err(|e| AppError::Database(format!("Invalid backup file: {}", e)))?;
+
+    let checked = database_repository::database_integrity_check(&database).await;
+
+    database.close().await;
+
+    let result =
+        checked.map_err(|e| AppError::Database(format!("Backup integrity check failed: {}", e)))?;
+
+    if result != "ok" {
+        return Err(AppError::Database(format!(
+            "Backup integrity check failed: {}",
+            result
+        )));
+    }
+
+    Ok(())
 }
 
 /// Best-effort cleanup for a sibling snapshot after success or failure.
@@ -413,8 +354,8 @@ impl BackupAdapter {
 
     /// Generate timestamped backup filename
     fn generate_backup_filename(&self) -> String {
-        let timestamp = Utc::now().format("%Y%m%d_%H%M%S");
-        format!("recall_backup_{}.db", timestamp)
+        let timestamp = Utc::now().format(BACKUP_TIMESTAMP_FORMAT);
+        format!("{MANUAL_BACKUP_PREFIX}{timestamp}.db")
     }
 
     /// Get metadata about a backup file
@@ -518,33 +459,7 @@ impl BackupAdapter {
 
     /// Validate backup file integrity
     async fn validate_backup(&self, path: &Path) -> Result<()> {
-        if !path.exists() {
-            return Err(AppError::NotFound(format!(
-                "Backup file not found: {}",
-                path.display()
-            )));
-        }
-
-        // Try to open the backup database
-        let database = open_to_read(path)
-            .await
-            .map_err(|e| AppError::Database(format!("Invalid backup file: {}", e)))?;
-
-        let checked = database_repository::database_integrity_check(&database).await;
-
-        database.close().await;
-
-        let result = checked
-            .map_err(|e| AppError::Database(format!("Backup integrity check failed: {}", e)))?;
-
-        if result != "ok" {
-            return Err(AppError::Database(format!(
-                "Backup integrity check failed: {}",
-                result
-            )));
-        }
-
-        Ok(())
+        verify_backup_file(path).await
     }
 }
 

@@ -37,14 +37,3 @@ pub use registry::*;
 pub use revision::revision_of;
 pub use service::*;
 pub use types::*;
-
-/// Prunes one bounded batch of settled `content_edits` older than `cutoff_ms`
-/// while preserving each entity's latest edit, recent/unsettled edits, and
-/// active revert chains.
-pub async fn prune_settled_batch(
-    db: &crate::shared::persistence::Database,
-    cutoff_ms: i64,
-    batch_size: i64,
-) -> crate::shared::error::Result<u64> {
-    store::prune_settled_batch(db, cutoff_ms, batch_size).await
-}

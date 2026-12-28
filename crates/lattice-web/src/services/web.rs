@@ -243,6 +243,17 @@ impl WebService {
             .replace(registry, settings, keys.into_keys().collect());
     }
 
+    /// See [`SourcingService::defer_searches`].
+    pub(crate) fn defer_searches(&self) -> tokio_util::sync::DropGuard {
+        self.sourcing.defer_searches()
+    }
+
+    /// Returns once no first registration of the user's finders is pending.
+    #[cfg(test)]
+    pub(crate) async fn finders_registered(&self) {
+        self.sourcing.registered().await;
+    }
+
     /// The finders in force, for tests that route against them.
     #[cfg(test)]
     pub(crate) fn sourcing_lineup(&self) -> Arc<crate::services::sourcing::Lineup> {

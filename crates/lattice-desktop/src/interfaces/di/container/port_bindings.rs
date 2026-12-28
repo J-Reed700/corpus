@@ -3,7 +3,35 @@
 //! allowed to name both.
 
 use super::Container;
+use crate::features::embedding::runtime::ActiveEmbedding;
+use lattice_core::application::ports::{
+    EmbeddingModelLoadPort, EmbeddingPort, UnavailableEmbedding,
+};
 use lattice_core::shared::error::Result;
+use std::sync::{Arc, OnceLock};
+
+/// Embedding's load port, bound once the modules its loader reads from exist:
+/// the services that embed are built along with those modules, so they are
+/// given this.
+#[derive(Default)]
+pub(super) struct DeferredEmbeddingLoad(OnceLock<ActiveEmbedding>);
+
+impl DeferredEmbeddingLoad {
+    pub(super) fn bind(&self, active: ActiveEmbedding) {
+        // Bound once, by the one constructor.
+        let _ = self.0.set(active);
+    }
+}
+
+#[async_trait::async_trait]
+impl EmbeddingModelLoadPort for DeferredEmbeddingLoad {
+    async fn get_or_load(&self) -> Result<Arc<dyn EmbeddingPort>> {
+        match self.0.get() {
+            Some(active) => active.get_or_load().await,
+            None => Ok(Arc::new(UnavailableEmbedding::not_installed())),
+        }
+    }
+}
 
 /// The note-index sink's readiness gate, implemented over the embedding
 /// runtime and its loader: the same single-flight load with retry cooldown
@@ -12,13 +40,11 @@ use lattice_core::shared::error::Result;
 /// port is indexing's, the runtime is embedding's — so it is bound here,
 /// where both may be named. They come from two other crates, so the binding
 /// is a type of this one.
-pub(super) struct ActiveModelReadiness(
-    pub(super) crate::features::embedding::runtime::ActiveEmbedding,
-);
+pub(super) struct ActiveModelReadiness(pub(super) ActiveEmbedding);
 
 #[async_trait::async_trait]
 impl crate::features::indexing::note_index_sink::EmbeddingReadiness for ActiveModelReadiness {
-    async fn ensure_ready(&self) -> Result<()> {
+    async fn ensure_ready(&self) -> Result<Arc<dyn EmbeddingPort>> {
         crate::features::indexing::commands::require_embedding_ready(self.0.get_or_load().await)
             .await
     }

@@ -32,7 +32,8 @@ fn imports(container: &Container) -> BatchImports {
 /// that can load is refused up front.
 async fn require_embedding(container: &Container) -> Result<(), AppError> {
     lattice_core::application::ports::require_loaded_ready(container.get_or_load_embedding().await)
-        .await
+        .await?;
+    Ok(())
 }
 
 #[tauri::command]

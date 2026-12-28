@@ -199,6 +199,9 @@ impl WatchedFolder {
                     continue;
                 }
             }
+            // Held while the file is imported, so it is not unloaded as idle
+            // midway. Without one the import below says so.
+            let _model = self.embedding.ensure_ready().await;
             let document_id = match run.index(&path, &strategy).await {
                 Ok(indexed) => {
                     // If the file grew or changed while being read (e.g., a
