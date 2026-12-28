@@ -250,7 +250,7 @@ Local models are fastest on a GPU: Metal on Apple Silicon, Vulkan on Windows and
 
 Yes. Add a folder under **Watched folders** in **Settings → Search & Indexing → Indexing**, and keep **Auto-index new files** on. Lattice imports the supported files already in the folder and its subfolders, then new ones as they appear. Files added while Lattice was closed are imported the next time it starts. Exclude patterns on the same page apply.
 
-Each file is imported once. Editing it later doesn't change the document in your library, and deleting it from the folder leaves the document there. If you remove a document from your library, its file isn't imported again.
+When you edit a file, Lattice updates its document and keeps the document's name, tags and spaces. Deleting a file from the folder leaves its document in your library. If you remove a document from your library, its file isn't imported again, even after an edit.
 
 Explorer is different: while a folder is open there, its index is updated as its files change.
 

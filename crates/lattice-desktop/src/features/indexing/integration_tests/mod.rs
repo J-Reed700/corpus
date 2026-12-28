@@ -10,3 +10,4 @@ mod embedding_input_live_tests;
 mod index_file_tests;
 mod library_gc_crash_tests;
 mod library_gc_tests;
+mod new_version_tests;

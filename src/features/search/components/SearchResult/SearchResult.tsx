@@ -5,6 +5,7 @@ import { Eye } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { SearchResult as SearchResultType } from '@/types';
+import { selectInformativeTerms } from '@/utils/sourcePreview';
 
 import {
   cleanSearchPath,
@@ -25,53 +26,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function termEntropy(term: string): number {
-  if (!term) return 0;
-  const counts = new Map<string, number>();
-  for (const ch of term) {
-    counts.set(ch, (counts.get(ch) || 0) + 1);
-  }
-  let entropy = 0;
-  for (const count of counts.values()) {
-    const p = count / term.length;
-    entropy -= p * Math.log2(p);
-  }
-  return entropy;
-}
-
-function termSalience(term: string): number {
-  const entropy = termEntropy(term);
-  const lengthFactor = Math.log(term.length + 1);
-  return entropy * (0.65 + 0.35 * lengthFactor);
-}
-
-export function selectInformativeTerms(terms: string[], maxTerms: number): string[] {
-  const normalized = Array.from(
-    new Set(
-      terms
-        .map((term) => term.trim().toLowerCase())
-        .filter((term) => term.length >= 3 && /[a-z]/i.test(term))
-    )
-  );
-  if (normalized.length === 0) return [];
-
-  const ranked = normalized
-    .map((term) => ({ term, score: termSalience(term) }))
-    .sort((a, b) => b.score - a.score || a.term.localeCompare(b.term));
-
-  const bestScore = ranked[0]?.score ?? 0;
-  if (bestScore <= Number.EPSILON) {
-    return ranked.slice(0, maxTerms).map((entry) => entry.term);
-  }
-
-  const selected = ranked
-    .filter((entry) => entry.score >= bestScore * 0.45)
-    .slice(0, maxTerms)
-    .map((entry) => entry.term);
-
-  if (selected.length > 0) return selected;
-  return ranked.slice(0, maxTerms).map((entry) => entry.term);
-}
+export { selectInformativeTerms };
 
 export function getQueryTerms(query?: string): string[] {
   if (!query) return [];

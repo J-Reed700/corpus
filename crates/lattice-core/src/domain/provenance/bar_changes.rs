@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::shared::text::capitalize_first;
 
 use super::{
-    day, describe, BarBasis, ClaimKind, LabelSource, OutcomeRecord, Policy, Posterior, Prior,
-    Reason, ReasonCode, StaticBars, TrustLevel, CALIBRATED_LEVELS,
+    day, describe, BarBasis, BaselineWeight, ClaimKind, LabelSource, OutcomeRecord, Policy, Reason,
+    ReasonCode, StaticBars, TrustLevel, VerdictCounts, CALIBRATED_LEVELS,
 };
 
 /// One level of one kind's bar changing whether it is accepted alone.
@@ -53,7 +53,7 @@ impl BarChange {
 
 /// One cell's running verdicts and whether its level is accepted alone.
 struct Running {
-    posterior: Posterior,
+    verdicts: VerdictCounts,
     accepted: bool,
 }
 
@@ -66,7 +66,7 @@ pub fn bar_changes(
     outcomes: &[OutcomeRecord],
     policy: &Policy,
 ) -> Vec<BarChange> {
-    let prior = Prior::of(policy);
+    let baseline = BaselineWeight::of(policy);
     let mut sorted: Vec<&OutcomeRecord> = outcomes
         .iter()
         .filter(|record| record.outcome.level != TrustLevel::Distrusted)
@@ -83,17 +83,17 @@ pub fn bar_changes(
         let statically = level >= static_lowest;
         let lowest_before = lowest(&cells, kind, static_lowest);
         let cell = cells.entry((kind, level)).or_insert(Running {
-            posterior: Posterior::default(),
+            verdicts: VerdictCounts::default(),
             accepted: statically,
         });
         if record.outcome.held() {
-            cell.posterior.held += 1;
+            cell.verdicts.held += 1;
         } else {
-            cell.posterior.failed += 1;
+            cell.verdicts.failed += 1;
         }
         let reliable = cell
-            .posterior
-            .reliable_under(prior, policy.accept_reliability);
+            .verdicts
+            .reliable_under(baseline, policy.accept_reliability);
         let moves = if statically {
             1.0 - reliable >= policy.bar_move_probability
         } else {
@@ -104,7 +104,7 @@ pub fn bar_changes(
             continue;
         }
         cell.accepted = accepted;
-        let (held, failed) = (cell.posterior.held, cell.posterior.failed);
+        let (held, failed) = (cell.verdicts.held, cell.verdicts.failed);
         let text = explain(
             level,
             kind,

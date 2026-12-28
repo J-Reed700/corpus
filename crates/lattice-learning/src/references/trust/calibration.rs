@@ -19,7 +19,7 @@ use super::SqliteSourceTrustStore;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CalibrationView {
     pub bars: EffectiveBars,
-    /// Each cell's verdicts and posterior, which the bars were moved by.
+    /// Each cell's verdict counts, which the bars were moved by.
     pub calibration: Calibration,
     pub changes: Vec<BarChange>,
     pub verdicts: usize,
@@ -28,7 +28,7 @@ pub struct CalibrationView {
     /// The probability at which a measured difference moves a bar.
     pub bar_move_probability: f64,
     /// The verdicts the static table is worth in each cell.
-    pub prior_strength: f64,
+    pub baseline_verdict_weight: f64,
     pub policy: &'static str,
 }
 
@@ -79,7 +79,7 @@ pub async fn view(database: &Database) -> Result<CalibrationView> {
         verdicts: outcomes.len(),
         accept_reliability: POLICY.accept_reliability,
         bar_move_probability: POLICY.bar_move_probability,
-        prior_strength: POLICY.prior_strength,
+        baseline_verdict_weight: POLICY.baseline_verdict_weight,
         policy: POLICY.version,
     })
 }

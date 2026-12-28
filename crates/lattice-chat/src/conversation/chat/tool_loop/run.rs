@@ -6,9 +6,9 @@ use super::clock::TurnClock;
 use super::emitter::StreamEmitter;
 use super::final_round::{self, LastRound};
 use super::generation::{self, Generation};
+use super::repeat_guard::{LoopAction, LoopStopReason, ToolRepeatGuard};
 use super::reply::{self, Ending, Reply};
 use super::room::{self, Window};
-use super::stagnation::{LoopAction, LoopStopReason, StagnationGuard};
 use super::written_calls::WrittenCalls;
 use super::{
     chars_in_flight, elapsed_ms, limits, research_notes, round_result_line,
@@ -40,7 +40,7 @@ pub(super) struct LoopRun<'a> {
     /// Why the next round has to answer, when a limit cut the round before it
     /// short: the deadline passed, or the prompt no longer fit.
     pub(super) forced: Option<LastRound>,
-    pub(super) stagnation: StagnationGuard,
+    pub(super) repeat_guard: ToolRepeatGuard,
     pub(super) observation_masker: ObservationMasker,
     pub(super) condensed: usize,
     pub(super) successful_condenses: usize,
@@ -150,7 +150,7 @@ impl<'a> LoopRun<'a> {
                     self.window.chars_in(tokens - self.window.tokens()),
                     &mut self.calls,
                 ) {
-                    self.stagnation.on_results_masked(&shed_ids);
+                    self.repeat_guard.on_results_masked(&shed_ids);
                     self.forced = Some(LastRound::WindowFull);
                 }
             }
@@ -200,7 +200,7 @@ impl<'a> LoopRun<'a> {
                 );
                 self.calls.results_condensed(&notes.result_ids);
                 self.observation_masker.reset_watermark(self.planned_len);
-                self.stagnation.on_condensation();
+                self.repeat_guard.on_history_summarized();
             }
             Ok(None) => {}
             Err(error) if limits::ran_out(self.clock, self.cancel) => {
@@ -243,7 +243,7 @@ impl<'a> LoopRun<'a> {
                     "Masked aged tool results in a discrete watermark fallback batch"
                 );
                 self.calls.results_condensed(&masked.masked_ids);
-                self.stagnation.on_results_masked(&masked.masked_ids);
+                self.repeat_guard.on_results_masked(&masked.masked_ids);
             }
         }
     }
@@ -512,25 +512,25 @@ impl<'a> LoopRun<'a> {
                 self.forced = Some(LastRound::OutOfTime);
             }
             Ok(observations) if self.forced.is_none() => {
-                let action = self.stagnation.record_round(
+                let action = self.repeat_guard.record_round(
                     &observations,
                     round_input.get(results_from..).unwrap_or_default(),
                 );
-                self.apply_stagnation(action);
+                self.apply_repeat_guard(action);
             }
             Ok(_) => {}
         }
         Ok(())
     }
 
-    fn apply_stagnation(&mut self, action: LoopAction) {
+    fn apply_repeat_guard(&mut self, action: LoopAction) {
         match action {
             LoopAction::Continue => {}
             LoopAction::Steer(notice) => {
                 warn!(
                     conversation_id = self.conv_id,
                     tool = %notice.tool,
-                    "Tool loop stagnation warning; injecting mid-loop steering hint"
+                    "Tool loop repeat warning; injecting mid-loop steering hint"
                 );
                 final_round::say_last(self.conversation.transcript_mut(), &notice.message);
             }

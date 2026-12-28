@@ -848,7 +848,7 @@ fn normalize_optional_validity_bounds_lossy(
             let norm_until = normalize_optional_rfc3339(valid_until, "valid_until")
                 .ok()
                 .flatten();
-            if let (Some(ref from), Some(ref until)) = (&norm_from, &norm_until) {
+            if let (Some(from), Some(until)) = (&norm_from, &norm_until) {
                 if until <= from {
                     return (None, None);
                 }

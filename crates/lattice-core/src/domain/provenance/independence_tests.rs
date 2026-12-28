@@ -4,52 +4,52 @@ use crate::domain::provenance::policy::POLICY;
 const TEXT: &str = "Python's asyncio module runs coroutines on a single-threaded event loop. A coroutine is declared with async def and suspends itself at every await expression, handing control back to the loop.";
 
 #[test]
-fn copies_resemble_and_excerpts_are_contained() {
-    let a = shingles(TEXT, &POLICY);
-    let reformatted = shingles(
+fn copies_overlap_and_excerpts_are_contained() {
+    let a = text_phrases(TEXT, &POLICY);
+    let reformatted = text_phrases(
         &format!("## Asyncio\n\n{}", TEXT.replace(". ", ".\n\n")),
         &POLICY,
     );
-    assert!(resemblance(&a, &reformatted) > 0.9);
-    let excerpt = shingles(
+    assert!(overlap_ratio(&a, &reformatted) > 0.9);
+    let excerpt = text_phrases(
         "A coroutine is declared with async def and suspends itself at every await expression",
         &POLICY,
     );
-    assert_eq!(containment(&excerpt, &a), 1.0);
-    assert!(resemblance(&excerpt, &a) < 0.6);
+    assert_eq!(contained_ratio(&excerpt, &a), 1.0);
+    assert!(overlap_ratio(&excerpt, &a) < 0.6);
 }
 
 #[test]
 fn link_targets_do_not_count_as_shared_text() {
-    let a = shingles(
+    let a = text_phrases(
         "Read [the guide](https://example.org/a/very/long/path/to/the/guide) today please now",
         &POLICY,
     );
-    let b = shingles("Read the guide today please now", &POLICY);
-    assert_eq!(resemblance(&a, &b), 1.0);
+    let b = text_phrases("Read the guide today please now", &POLICY);
+    assert_eq!(overlap_ratio(&a, &b), 1.0);
 }
 
 #[test]
-fn scripts_without_word_breaks_are_shingled_by_characters() {
-    let zh = shingles(
+fn scripts_without_word_breaks_use_character_windows() {
+    let zh = text_phrases(
         "茶树原产于中国西南地区，早在唐代以前人们就已经开始饮茶。",
         &POLICY,
     );
-    assert!(zh.len() > 10, "character shingles, not one word");
-    let copy = shingles(
+    assert!(zh.len() > 10, "character windows, not one word");
+    let copy = text_phrases(
         "首页。茶树原产于中国西南地区，早在唐代以前人们就已经开始饮茶。",
         &POLICY,
     );
-    assert!(containment(&zh, &copy) > 0.95);
-    assert!(shingles("", &POLICY).is_empty());
+    assert!(contained_ratio(&zh, &copy) > 0.95);
+    assert!(text_phrases("", &POLICY).is_empty());
 }
 
 #[test]
-fn sketches_estimate_resemblance_and_round_trip() {
-    let a = shingles(TEXT, &POLICY);
-    let b = shingles(&TEXT.replace("single-threaded", "one-thread"), &POLICY);
+fn sketches_estimate_overlap_and_round_trip() {
+    let a = text_phrases(TEXT, &POLICY);
+    let b = text_phrases(&TEXT.replace("single-threaded", "one-thread"), &POLICY);
     let (sa, sb) = (Sketch::of(&a), Sketch::of(&b));
-    assert!((sa.resemblance(&sb) - resemblance(&a, &b)).abs() < 0.2);
+    assert!((sa.overlap_ratio(&sb) - overlap_ratio(&a, &b)).abs() < 0.2);
     assert_eq!(Sketch::from_le_bytes(&sa.to_le_bytes()), Some(sa.clone()));
     assert_eq!(Sketch::from_le_bytes(&[0; 3]), None);
     let json = serde_json::to_string(&sa).unwrap();
@@ -59,14 +59,14 @@ fn sketches_estimate_resemblance_and_round_trip() {
 
 #[test]
 fn page_relations_point_copies_at_the_older_and_containers_at_the_contained() {
-    let old = shingles(TEXT, &POLICY);
-    let copy = shingles(TEXT, &POLICY);
+    let old = text_phrases(TEXT, &POLICY);
+    let copy = text_phrases(TEXT, &POLICY);
     let relations = page_relations("new", &copy, &[("old", &old)], &POLICY);
     assert_eq!(relations.len(), 1);
     assert_eq!(relations[0].kind, RelationKind::CopyOf);
     assert_eq!(relations[0].from, "new");
 
-    let wrapped = shingles(&format!("{TEXT} {}", "Editor's note: we republish this with permission and add our own view below, because readers asked for more context on how the event loop schedules work and what blocks it in practice, with examples from our projects."), &POLICY);
+    let wrapped = text_phrases(&format!("{TEXT} {}", "Editor's note: we republish this with permission and add our own view below, because readers asked for more context on how the event loop schedules work and what blocks it in practice, with examples from our projects."), &POLICY);
     let relations = page_relations("wrapper", &wrapped, &[("old", &old)], &POLICY);
     assert_eq!(relations.len(), 1);
     assert_eq!(relations[0].kind, RelationKind::ContainsCopyOf);

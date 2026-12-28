@@ -33,19 +33,19 @@ fn parameters(policy: &Policy) -> Vec<LearningTrustPolicyParameterDto> {
             "How sure calibration must be that a level's reliability is above (relax) or below (tighten) the target before it moves a bar. One number for both directions, so bars move on equally strong evidence either way.",
         ),
         parameter(
-            "prior_strength",
-            policy.prior_strength,
+            "baseline_verdict_weight",
+            policy.baseline_verdict_weight,
             "Each cell starts as if it had this many verdicts at exactly the target, so the design's table stands until your verdicts outweigh it: relaxing an empty cell takes 21 straight held statements, tightening it two straight failures.",
         ),
         parameter(
-            "resemblance_copy",
-            policy.resemblance_copy,
-            "Two texts at or above this resemblance are copies of each other; the F1-optimal threshold on the labelled independence pairs.",
+            "copy_overlap_threshold",
+            policy.copy_overlap_threshold,
+            "Two texts whose shared-phrase overlap is at or above this threshold are treated as copies of each other; the F1-optimal threshold on the labelled independence pairs.",
         ),
         parameter(
-            "containment_copy",
-            policy.containment_copy,
-            "A text containing this much of another holds a copy of it; the F1-optimal threshold on the labelled independence pairs.",
+            "contained_copy_threshold",
+            policy.contained_copy_threshold,
+            "A text containing this fraction of another's phrases is treated as holding a copy of it; the F1-optimal threshold on the labelled independence pairs.",
         ),
     ]
 }

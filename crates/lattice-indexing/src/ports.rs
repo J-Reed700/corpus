@@ -50,6 +50,30 @@ impl FileIndexPipeline for IndexFileUseCase {
     }
 }
 
+/// [`FileIndexPipeline`] for a run over a folder, which also meets files that
+/// were indexed before and have changed since.
+#[async_trait]
+pub trait FolderIndexPipeline: FileIndexPipeline {
+    /// Index the file as the new version of `document_id`; `None` when that
+    /// document is gone, and nothing was imported.
+    async fn submit_new_version(
+        &self,
+        document_id: &str,
+        request: IndexFileRequestDto,
+    ) -> Result<Option<IndexFileResponseDto>>;
+}
+
+#[async_trait]
+impl FolderIndexPipeline for IndexFileUseCase {
+    async fn submit_new_version(
+        &self,
+        document_id: &str,
+        request: IndexFileRequestDto,
+    ) -> Result<Option<IndexFileResponseDto>> {
+        self.execute_new_version(document_id, request).await
+    }
+}
+
 /// The ownership-aware half: drops a document row and its vectors, and
 /// the file on disk only when Lattice owns it. Implemented by
 /// [`DeleteDocumentUseCase`].

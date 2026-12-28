@@ -1,8 +1,8 @@
 mod claim_sentence;
 pub mod fts_query;
+mod keywords;
 mod ligatures;
 mod quotes;
-mod salience;
 pub mod same_text;
 pub mod segmentation;
 pub mod selector;
@@ -11,12 +11,12 @@ mod source_chrome;
 mod value_terms;
 
 pub use claim_sentence::claim_sentence;
+pub use keywords::{informative_terms, is_stopword, select_informative_terms};
 pub use ligatures::normalize_typographic_text;
 pub use quotes::{
     is_case_edit_bracket, quotation_inner, quotation_spans, split_bracketed_edits,
     unwrap_case_edits, QUOTE_MARKS,
 };
-pub use salience::{informative_terms, is_stopword, select_informative_terms};
 pub use segmentation::{
     code_spans, heading_level, is_heading, is_rule, item_marker_end, opens_block, opens_fence,
     sentences,
@@ -326,7 +326,7 @@ pub fn extract_highlight_terms(query: &str, max_terms: usize) -> Vec<String> {
     let mut ranked: Vec<(String, f32)> = deduped
         .into_iter()
         .map(|term| {
-            let score = salience::term_salience(&term);
+            let score = keywords::keyword_score(&term);
             (term, score)
         })
         .collect();
@@ -790,11 +790,11 @@ mod tests {
     }
 
     #[test]
-    fn term_entropy_counts_unicode_characters_not_utf8_bytes() {
-        // "日" has 1 distinct char: entropy must be 0.0 (not positive from 3 UTF-8 bytes)
-        assert_eq!(salience::term_entropy("日"), 0.0);
+    fn char_diversity_counts_unicode_characters_not_utf8_bytes() {
+        // "日" has 1 distinct char: diversity must be 0.0 (not positive from 3 UTF-8 bytes)
+        assert_eq!(keywords::char_diversity("日"), 0.0);
         // "日本語" has 3 distinct chars of equal frequency: log2(3)
-        let e = salience::term_entropy("日本語");
-        assert!((e - 3.0_f32.log2()).abs() < 1e-5, "got {e}");
+        let diversity = keywords::char_diversity("日本語");
+        assert!((diversity - 3.0_f32.log2()).abs() < 1e-5, "got {diversity}");
     }
 }

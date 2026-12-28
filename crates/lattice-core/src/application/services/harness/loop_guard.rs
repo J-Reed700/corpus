@@ -1,4 +1,4 @@
-//! Orthogonal tool-loop stagnation guard.
+//! Tool-loop repeat guard.
 //!
 //! A repeat is judged by **what came back**, not only by what was asked: a
 //! paginated tool called again with the same arguments brings back new text
@@ -128,7 +128,7 @@ impl CallSignature {
     }
 }
 
-/// Stateful repeated-result stagnation guard for one turn.
+/// Stateful repeated-result guard for one turn.
 #[derive(Debug, Clone)]
 pub struct LoopGuard {
     config: LoopGuardConfig,
@@ -231,10 +231,10 @@ impl LoopGuard {
         LoopAction::Continue
     }
 
-    /// Forget previously seen result fingerprints after mid-loop condensation
-    /// replaced the loop's earlier results with research notes, so asking
-    /// again to recover detail the notes omitted is never counted as a repeat.
-    pub fn on_condensation(&mut self) {
+    /// Forget previously seen result fingerprints after earlier tool results
+    /// were summarized into research notes, so asking again to recover detail
+    /// the notes omitted is never counted as a repeat.
+    pub fn on_history_summarized(&mut self) {
         self.counts.clear();
         self.warned.clear();
         self.by_result_id.clear();
@@ -493,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn condensation_forgets_all_previous_result_fingerprints() {
+    fn history_summary_forgets_all_previous_result_fingerprints() {
         let mut guard = LoopGuard::default();
         let args = json!({"query": "same"});
 
@@ -501,7 +501,7 @@ mod tests {
             let id = format!("c{idx}");
             let _ = guard.record_round(&[obs(&id, "search_tool", &args, "same result")]);
         }
-        guard.on_condensation();
+        guard.on_history_summarized();
         assert_eq!(
             guard.record_round(&[obs("c2", "search_tool", &args, "same result")]),
             LoopAction::Continue

@@ -1,4 +1,4 @@
-//! Adapter connecting the tool loop to the core orthogonal [`LoopGuard`].
+//! Adapter connecting the tool loop to the core [`LoopGuard`].
 //!
 //! A repeat is judged by what came back (`result_fingerprint`), not only by
 //! what was asked: a page asked for again without an offset carries on from
@@ -19,7 +19,7 @@ pub(super) use lattice_core::application::services::harness::loop_guard::{
 use serde_json::Value;
 use std::collections::HashSet;
 
-/// One executed tool call observed for [`StagnationGuard`].
+/// One executed tool call observed for [`ToolRepeatGuard`].
 #[derive(Debug, Clone)]
 pub(super) struct RoundCallObservation {
     pub(super) id: String,
@@ -27,15 +27,15 @@ pub(super) struct RoundCallObservation {
     pub(super) arguments: Value,
 }
 
-/// Thin wrapper around [`LoopGuard`] that canonicalizes provider tool-name
+/// Thin wrapper around [`LoopGuard`] that normalizes provider tool-name
 /// aliases and pairs each call with its appended `ToolResult` fingerprint
 /// before delegating to the pure core policy.
 #[derive(Debug, Default)]
-pub(super) struct StagnationGuard {
+pub(super) struct ToolRepeatGuard {
     inner: LoopGuard,
 }
 
-impl StagnationGuard {
+impl ToolRepeatGuard {
     /// Record one completed round: its calls and what running them appended to
     /// the transcript, one result per call in call order. Results that cannot
     /// be matched to the calls claim no repeat (`result_fingerprint: None`).
@@ -79,11 +79,11 @@ impl StagnationGuard {
         self.inner.record_round(&observed)
     }
 
-    /// Notify the guard that earlier tool results were condensed into research
+    /// Notify the guard that earlier tool results were summarized into research
     /// notes: clears repeat fingerprints so recovering omitted detail never
     /// counts as a repeat.
-    pub(super) fn on_condensation(&mut self) {
-        self.inner.on_condensation();
+    pub(super) fn on_history_summarized(&mut self) {
+        self.inner.on_history_summarized();
     }
 
     /// Notify the guard that specific `masked_ids` were masked or shed out of
@@ -120,7 +120,7 @@ mod tests {
             .unzip()
     }
 
-    fn record(guard: &mut StagnationGuard, calls: &[(&str, Value, &str)]) -> LoopAction {
+    fn record(guard: &mut ToolRepeatGuard, calls: &[(&str, Value, &str)]) -> LoopAction {
         let (calls, results) = round(calls);
         guard.record_round(&calls, &results)
     }
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn the_same_result_coming_back_to_the_limit_ends_the_research() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let same = [("web_search", search("bridge opening"), "Page A says 1932.")];
 
         assert_eq!(record(&mut guard, &same), LoopAction::Continue);
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_repeated_call_that_brings_new_text_never_counts() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let read = json!({ "url": "https://pages.example/a" });
         for part in 1..=SAME_RESULT_LIMIT * 3 {
             let text = format!("Part {part} of page A.");
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn the_same_answer_after_new_text_runs_out_counts() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let read = json!({ "url": "https://pages.example/a" });
         let ask = |text: &'static str| [("fetch_url_content", read.clone(), text)];
 
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn key_order_never_hides_a_repeat() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let first = json!({"b": 2, "a": {"y": true, "x": [{"q": 1, "p": 0}]}});
         let second = json!({"a": {"x": [{"p": 0, "q": 1}], "y": true}, "b": 2});
 
@@ -208,13 +208,13 @@ mod tests {
 
     #[test]
     fn condensing_forgets_what_came_back_before() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let same = [("web_search", search("same"), "same result")];
 
         for _ in 0..SAME_RESULT_LIMIT - 1 {
             let _ = record(&mut guard, &same);
         }
-        guard.on_condensation();
+        guard.on_history_summarized();
         assert_eq!(record(&mut guard, &same), LoopAction::Continue);
         assert!(matches!(record(&mut guard, &same), LoopAction::Steer(_)));
         assert!(matches!(
@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn results_that_do_not_match_the_calls_claim_no_repeat() {
-        let mut guard = StagnationGuard::default();
+        let mut guard = ToolRepeatGuard::default();
         let (calls, results) = round(&[("web_search", search("same"), "same result")]);
         let renamed = vec![CompletionInput::ToolResult {
             id: "someone-else".into(),

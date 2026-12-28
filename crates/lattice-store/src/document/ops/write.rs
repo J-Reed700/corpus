@@ -37,6 +37,32 @@ pub async fn attach_to_conversation(
 /// [`delete`], recording first, in the same transaction, that the document's
 /// library blob was let go of.
 pub async fn delete_and_release_blob(tx: &mut WriteTx, id: &str) -> Result<()> {
+    record_blob_release(tx, id).await?;
+    delete(tx, id).await
+}
+
+/// Point a document at the library file of its new version, recording that the
+/// one it had was let go of. Saving the document then updates this row, which
+/// it finds by path. Returns the checksum of the file it had, or `None` when
+/// the document is gone.
+pub async fn replace_file(tx: &mut WriteTx, id: &str, file_path: &str) -> Result<Option<String>> {
+    let replaced: Option<String> =
+        sqlx::query_scalar("SELECT checksum FROM documents WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut **tx)
+            .await?;
+    if replaced.is_some() {
+        record_blob_release(tx, id).await?;
+        sqlx::query("UPDATE documents SET file_path = ? WHERE id = ?")
+            .bind(file_path)
+            .bind(id)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(replaced)
+}
+
+async fn record_blob_release(tx: &mut WriteTx, id: &str) -> Result<()> {
     sqlx::query(sqlx::AssertSqlSafe(record_releases_sql(
         FileStore::Library,
         "checksum",
@@ -47,7 +73,7 @@ pub async fn delete_and_release_blob(tx: &mut WriteTx, id: &str) -> Result<()> {
     .execute(&mut **tx)
     .await
     .map_err(|e| AppError::Database(format!("Failed to record a library release: {}", e)))?;
-    delete(tx, id).await
+    Ok(())
 }
 
 pub async fn delete(tx: &mut WriteTx, id: &str) -> Result<()> {

@@ -577,3 +577,28 @@ async fn reindexing_keeps_the_tags_the_user_gave_a_document() {
 
     assert_eq!(count(&pool, "document_tags").await, 1);
 }
+
+#[tokio::test]
+async fn reindexing_does_not_change_when_the_file_was_modified() {
+    let repo = Arc::new(MockDocumentRepo::new());
+    let (aggregate, _temp_dir) = create_test_aggregate();
+    let doc_id = aggregate.id().to_string();
+    let modified = aggregate.modified_at().to_rfc3339();
+    let (pool, db) = pool_with(Some(&aggregate)).await;
+    repo.set_document(aggregate);
+    let use_case = ReindexDocumentUseCase::new(
+        Arc::new(MockFileStorage::updated()),
+        Arc::new(MockEmbedder),
+        repo,
+        db,
+        Arc::new(MockVectorSearch::default()),
+    );
+
+    use_case.execute(doc_id).await.unwrap();
+
+    let stored: String = sqlx::query_scalar("SELECT modified_at FROM documents")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, modified);
+}

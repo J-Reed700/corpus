@@ -16,7 +16,7 @@ The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Latt
 
 - **`qa` / `question_answer`**: Non-empty `question` (or `prompt`) and `answer` that do not trivially echo each other.
 - **`cloze`**: Non-empty `text` containing one or more well-formed `{{cN::answer}}` (or `{{cN::answer::hint}}`, `N >= 1`) deletions with non-empty deletion text, no unclosed/malformed `{{...}}` tags, and at least two surrounding context words outside deletions.
-- **`quiz` / `multiple_choice`**: Non-empty `question`, at least 3 case-insensitively unique non-empty `options` (or `choices`), an integer (non-boolean) `correct_index` in range, consistency with `answer` when supplied, and non-trivial distractors (rejects lazy meta-choices like `"All of the above"`, `"None of the above"`, `"Both A and B"`, placeholders, and near-duplicate distractors with token Jaccard `>= 0.85`).
+- **`quiz` / `multiple_choice`**: Non-empty `question`, at least 3 case-insensitively unique non-empty `options` (or `choices`), an integer (non-boolean) `correct_index` in range, consistency with `answer` when supplied, and non-trivial distractors (rejects lazy meta-choices like `"All of the above"`, `"None of the above"`, `"Both A and B"`, placeholders, and near-duplicate distractors with word-overlap ratio `>= 0.85`).
 
 ## Validation Guarantees
 
@@ -33,7 +33,7 @@ The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Latt
 1. **Schema & format validity** (`schema_valid_rate`): Structural validity for `qa`, `cloze`, and `quiz`, including distractor quality on quizzes.
 2. **Source grounding** (`grounding_rate`): Checks the card's answer (and full cloze statement / optional explanation) against ungrounded distractor traps, passage numeric fidelity, and passage content-token support. Distractors on quiz cards are intentionally excluded from grounding so plausible false choices are not penalized.
 3. **Standalone answerability** (`standalone_rate`): Flags context-dependent prompt leaks (e.g., `"According to the text above"`, `"In this passage"`, `"mentioned earlier"`).
-4. **Non-duplication** (`non_duplication_rate`, `duplicate_pairs`): Flags near-duplicate card pairs within a deck when combined token Jaccard `>= 0.65` or prompt token Jaccard `>= 0.70`.
+4. **Non-duplication** (`non_duplication_rate`, `duplicate_pairs`): Flags near-duplicate card pairs within a deck when combined word overlap `>= 0.65` or prompt word overlap `>= 0.70`.
 5. **Concept coverage** (`concept_coverage`): Share of `key_concepts` covered by format-valid, grounded cards in the deck.
 
 ## Usage

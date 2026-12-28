@@ -962,8 +962,8 @@ defaults.
 - **Retrieval**: retrieval options, including reranking, a corrective retry
   when the first search comes back thin, document summaries, how vectors are
   stored, and maximum results.
-- **Indexing**: the folders Lattice watches, whether it imports the new files
-  that appear in them, and patterns for files to leave out.
+- **Indexing**: the folders Lattice watches, whether it imports new and
+  edited files from them, and patterns for files to leave out.
 - **Web Sources**: the search engines and source finders web search uses, your
   own SearXNG instance, a contact email for Crossref and Unpaywall, and
   whether to read a page from the Internet Archive when it won't load.

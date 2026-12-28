@@ -21,7 +21,7 @@ use lattice_core::application::services::source_trust::{
     PREVIOUS_OWNERSHIP_POLICY, STANDING_POLICY,
 };
 use lattice_core::domain::provenance::{
-    containment, known_classes, shingles, trust_level, AuthorityAssessment, ClaimProfile,
+    contained_ratio, known_classes, text_phrases, trust_level, AuthorityAssessment, ClaimProfile,
     ClaimSubject, InheritedTrust, LevelInputs, OriginKey, Overrides, ProvenanceRecord,
     RelationEvidence, RelationKind, RelationTarget, SourceRelation, StandingAssessment, SubjectKey,
     TrackRecord, TrustOverride, POLICY,
@@ -332,9 +332,9 @@ impl Course<'_> {
             let own = Box::pin(self.level(&source, &record, &standing, subject, false)).await?;
             let contained = match edge.evidence {
                 RelationEvidence::Text { containment, .. } => containment,
-                _ => containment(
-                    &shingles(&self.text(original).await?, &POLICY),
-                    &shingles(&self.text(&version.version_id).await?, &POLICY),
+                _ => contained_ratio(
+                    &text_phrases(&self.text(original).await?, &POLICY),
+                    &text_phrases(&self.text(&version.version_id).await?, &POLICY),
                 ),
             };
             inherited.push(InheritedTrust {

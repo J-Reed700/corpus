@@ -142,28 +142,28 @@ export function getSourcePreviewKind(source: SourcePathLike): SourcePreviewKind 
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const termEntropy = (term: string) => {
+const charDiversity = (term: string) => {
   if (!term) return 0;
   const counts = new Map<string, number>();
   for (const ch of term) {
     counts.set(ch, (counts.get(ch) || 0) + 1);
   }
-  let entropy = 0;
+  let diversity = 0;
   for (const count of counts.values()) {
     const p = count / term.length;
-    entropy -= p * Math.log2(p);
+    diversity -= p * Math.log2(p);
   }
-  return entropy;
+  return diversity;
 };
 
 /**
- * How much a term is worth highlighting: character entropy scaled by length.
- * Marking every stop word would make the excerpt harder to read, not easier.
+ * How much a term is worth highlighting: character variety scaled by length.
+ * Marking every filler word would make the excerpt harder to read, not easier.
  */
-export const termSalience = (term: string) => {
-  const entropy = termEntropy(term);
+export const termImportance = (term: string) => {
+  const diversity = charDiversity(term);
   const lengthFactor = Math.log(term.length + 1);
-  return entropy * (0.65 + 0.35 * lengthFactor);
+  return diversity * (0.65 + 0.35 * lengthFactor);
 };
 
 /** The most informative of a set of search terms, at most `maxTerms`. */
@@ -178,7 +178,7 @@ export const selectInformativeTerms = (terms: string[], maxTerms: number) => {
   if (normalized.length === 0) return [];
 
   const ranked = normalized
-    .map((term) => ({ term, score: termSalience(term) }))
+    .map((term) => ({ term, score: termImportance(term) }))
     .sort((a, b) => b.score - a.score || a.term.localeCompare(b.term));
 
   const bestScore = ranked[0]?.score ?? 0;

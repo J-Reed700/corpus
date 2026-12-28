@@ -19,9 +19,9 @@ use crate::source_library::CapturedLearningSource;
 use lattice_core::application::contracts::web::{ReferencePage, REFERENCE_TEXT_EXTRACTION_VERSION};
 use lattice_core::application::ports::LibraryDocumentText;
 use lattice_core::domain::provenance::{
-    markdown_links, page_relations, shingles, DeclaredOrigin, DocumentSignals, ExtractedFrom,
-    Origin, PastedSignals, ProvenanceRecord, ProvenanceSignals, RelationEvidence, RelationKind,
-    RelationTarget, ShingleSet, Sketch, SourceDates, SourceRelation, POLICY,
+    markdown_links, page_relations, text_phrases, DeclaredOrigin, DocumentSignals, ExtractedFrom,
+    Origin, PastedSignals, PhraseSet, ProvenanceRecord, ProvenanceSignals, RelationEvidence,
+    RelationKind, RelationTarget, Sketch, SourceDates, SourceRelation, POLICY,
 };
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::{Database, ReadTx, WriteTx};
@@ -32,7 +32,7 @@ pub const DOCUMENT_SIGNALS_VERSION: &str = "document-signals-v1";
 /// The extraction version of pasted text's signals.
 pub const PASTED_SIGNALS_VERSION: &str = "pasted-signals-v1";
 /// The extraction version of a row whose signals were not extracted: only
-/// the saved text was read (links and shingles).
+/// the saved text was read (links and phrase fingerprints).
 pub const TEXT_ONLY_EXTRACTION: &str = "text-only-v1";
 
 /// The library clock is unix milliseconds; the trust tables keep seconds.
@@ -161,7 +161,7 @@ pub struct CapturedVersion<'a> {
     pub kind: &'a LearningSourceKind,
     pub title: &'a str,
     pub resolved_url: Option<&'a str>,
-    /// The text as saved (`full_text`): links and shingles index it.
+    /// The text as saved (`full_text`): links and phrase fingerprints index it.
     pub text: &'a str,
     /// The version's `acquired_at`, unix milliseconds (the library clock).
     pub acquired_at_ms: i64,
@@ -178,7 +178,7 @@ pub struct VersionText<'a> {
 /// How a version's text relates to the course's other sources.
 #[derive(Debug, Clone)]
 pub struct Comparison {
-    page: ShingleSet,
+    page: PhraseSet,
     sketch: Sketch,
     compared: BTreeSet<String>,
     relations: Vec<SourceRelation>,
@@ -232,17 +232,17 @@ pub(in crate::references::trust) async fn compare_all_saved(
 }
 
 fn comparisons(saved: Vec<CourseText>, versions: Vec<CourseText>) -> Vec<Comparison> {
-    let mut course: Vec<(String, String, ShingleSet)> = saved
+    let mut course: Vec<(String, String, PhraseSet)> = saved
         .into_iter()
         .map(|saved| {
-            let set = shingles(&saved.text, &POLICY);
+            let set = text_phrases(&saved.text, &POLICY);
             (saved.source_id, saved.version_id, set)
         })
         .collect();
     let mut compared = Vec::with_capacity(versions.len());
     for version in versions {
-        let page = shingles(&version.text, &POLICY);
-        let others: Vec<(&str, &ShingleSet)> = course
+        let page = text_phrases(&version.text, &POLICY);
+        let others: Vec<(&str, &PhraseSet)> = course
             .iter()
             .filter(|(source_id, _, _)| *source_id != version.source_id)
             .map(|(_, version_id, set)| (version_id.as_str(), set))
@@ -371,7 +371,7 @@ async fn relate(
         .collect();
     for id in active.difference(&comparison.compared) {
         let text = version_text(tx, version.program_id, id).await?;
-        let other = shingles(&text, &POLICY);
+        let other = text_phrases(&text, &POLICY);
         relations.extend(page_relations(
             version.version_id,
             &comparison.page,

@@ -137,7 +137,7 @@ Start with the notice Lattice shows in the chat:
   MP3, WAV, Ogg, FLAC, AAC or M4A, then import the converted file.
 - **A web page won't import.** Some sites block automated readers or need you to sign in. Save the page as PDF or HTML and import the file instead.
 - **A watched folder doesn't import its files.** In **Settings → Search & Indexing → Indexing**, check that **Auto-index new files** is on and that no exclude pattern matches the files. Importing also needs an embedding model; files wait for one and are imported within about a minute of it being ready. Files whose names start with a dot, and folders such as `node_modules`, are skipped. Files that failed are listed on the same page with the reason.
-- **An edited file still shows its old text.** A watched folder brings in new files, not later edits to them. To bring in the new version, import the file again.
+- **An edited file still shows its old text.** Edits are picked up only in watched folders, a few seconds after the file is saved, and only while **Auto-index new files** is on. A file you imported from anywhere else is a copy; import it again to add the new version.
 
 ---
 

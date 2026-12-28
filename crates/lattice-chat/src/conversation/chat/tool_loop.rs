@@ -12,12 +12,12 @@ mod images;
 mod limits;
 #[cfg(test)]
 mod loop_tests;
+mod repeat_guard;
 mod reply;
 mod research_notes;
 mod room;
 mod run;
 mod scoped_document_tools;
-mod stagnation;
 mod tool_sources;
 mod written_calls;
 
@@ -282,7 +282,7 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
         window,
         timings,
         forced: None,
-        stagnation: stagnation::StagnationGuard::default(),
+        repeat_guard: repeat_guard::ToolRepeatGuard::default(),
         observation_masker: ObservationMasker::default(),
         condensed: 0,
         successful_condenses: 0,

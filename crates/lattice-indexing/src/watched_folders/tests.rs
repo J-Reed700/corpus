@@ -14,18 +14,25 @@ use crate::dto::{IndexFileRequestDto, IndexFileResponseDto};
 use crate::engine::progress::IndexStatus;
 use crate::engine::IndexingState;
 use crate::folder_files::FolderFiles;
-use crate::ports::FileIndexPipeline;
+use crate::ports::{FileIndexPipeline, FolderIndexPipeline};
 use lattice_core::application::ports::{EmbeddingPort, UnavailableEmbedding};
+use lattice_core::domain::watched_file::{FileStamp, ReadFile};
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::fs_watch::Change;
 use lattice_core::shared::persistence::Database;
 
-/// Records the names it is given; those with an error queued fail with it once.
+/// Records the names it is given, and the document each new version is for;
+/// those with an error queued fail with it once.
 #[derive(Default)]
 struct Pipeline {
     submitted: SyncMutex<Vec<String>>,
+    updated: SyncMutex<Vec<(String, String)>>,
+    /// Documents the user has removed.
+    removed: SyncMutex<Vec<String>>,
     failing: SyncMutex<HashMap<String, AppError>>,
     pause_on_submit: SyncMutex<Option<Arc<IndexingState>>>,
+    /// Text the next file gets while it is being read.
+    written_meanwhile: SyncMutex<Option<&'static str>>,
 }
 
 #[async_trait]
@@ -35,6 +42,9 @@ impl FileIndexPipeline for Pipeline {
         self.submitted.lock().push(name.clone());
         if let Some(state) = self.pause_on_submit.lock().take() {
             state.pause();
+        }
+        if let Some(text) = self.written_meanwhile.lock().take() {
+            std::fs::write(&request.path, text).unwrap();
         }
         if let Some(error) = self.failing.lock().remove(&name) {
             return Err(error);
@@ -46,6 +56,26 @@ impl FileIndexPipeline for Pipeline {
             error: None,
             file_path: request.path,
         })
+    }
+}
+
+#[async_trait]
+impl FolderIndexPipeline for Pipeline {
+    async fn submit_new_version(
+        &self,
+        document_id: &str,
+        request: IndexFileRequestDto,
+    ) -> Result<Option<IndexFileResponseDto>> {
+        if self.removed.lock().iter().any(|id| id == document_id) {
+            return Ok(None);
+        }
+        let name = name_of(Path::new(&request.path));
+        self.updated.lock().push((name, document_id.to_owned()));
+        let indexed = self.submit(request).await?;
+        Ok(Some(IndexFileResponseDto {
+            document_id: document_id.to_owned(),
+            ..indexed
+        }))
     }
 }
 
@@ -86,6 +116,7 @@ struct Fixture {
     state: Arc<IndexingState>,
     runs: Arc<IndexRuns>,
     files: WatchedFileRepository,
+    pool: sqlx::SqlitePool,
 }
 
 impl Fixture {
@@ -96,7 +127,7 @@ impl Fixture {
         let pipeline = Arc::new(Pipeline::default());
         let state = Arc::new(IndexingState::new());
         let runs = Arc::new(IndexRuns::new(
-            Arc::clone(&pipeline) as Arc<dyn FileIndexPipeline>,
+            Arc::clone(&pipeline) as Arc<dyn FolderIndexPipeline>,
             Arc::clone(&state),
         ));
         Self {
@@ -105,7 +136,8 @@ impl Fixture {
             model: Arc::default(),
             state,
             runs,
-            files: WatchedFileRepository::new(Database::new(pool)),
+            files: WatchedFileRepository::new(Database::new(pool.clone())),
+            pool,
         }
     }
 
@@ -148,22 +180,151 @@ impl Fixture {
         names
     }
 
+    fn take_updated(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut *self.pipeline.updated.lock())
+    }
+
+    async fn add_document(&self, id: &str) {
+        sqlx::query(
+            "INSERT INTO documents (id, file_path, file_name, checksum, size_bytes, modified_at, indexed_at)
+             VALUES (?1, ?1, ?1, ?1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    /// Put `name` on record as last read the way it is now, or as a file that
+    /// has gone since.
+    async fn record(&self, name: &str, document_id: &str) {
+        let root = self.dir.path().canonicalize().unwrap();
+        let path = lattice_core::shared::fs::plainly_spelled(root).join(name);
+        let read = ReadFile {
+            stamp: super::follow::stamp(&path).unwrap_or(FileStamp {
+                size_bytes: 0,
+                modified_ms: 0,
+            }),
+            document_id: Some(document_id.into()),
+        };
+        self.files
+            .save(path.to_str().unwrap(), &read)
+            .await
+            .unwrap();
+    }
+
     fn fail_once(&self, name: &str, error: AppError) {
         self.pipeline.failing.lock().insert(name.into(), error);
     }
 }
 
 #[tokio::test]
-async fn a_file_is_imported_once_even_after_a_restart_or_an_edit() {
+async fn a_file_is_imported_once_and_an_edit_updates_its_document() {
     let fixture = Fixture::new().await;
     fixture.write("a.md", "one");
     fixture.write("photo.png", "not a document");
     assert_eq!(fixture.look().await, (Look::Done, vec!["a.md".into()]));
+    assert!(fixture.take_updated().is_empty());
 
     fixture.write("a.md", "one, edited");
     fixture.write("b.md", "two");
-    assert_eq!(fixture.look().await, (Look::Done, vec!["b.md".into()]));
+    assert_eq!(fixture.look().await.1, ["a.md", "b.md"]);
+    assert_eq!(fixture.take_updated(), [("a.md".into(), "doc-a.md".into())]);
     assert_eq!(fixture.look().await, (Look::Done, Vec::new()));
+}
+
+#[tokio::test]
+async fn an_edited_file_whose_document_was_removed_stays_out_of_the_library() {
+    let fixture = Fixture::new().await;
+    fixture.write("a.md", "one");
+    fixture.look().await;
+    fixture.pipeline.removed.lock().push("doc-a.md".into());
+
+    fixture.write("a.md", "one, edited");
+    assert_eq!(fixture.look().await, (Look::Done, Vec::new()));
+    fixture.write("a.md", "one, edited again");
+    assert_eq!(fixture.look().await, (Look::Done, Vec::new()));
+}
+
+#[tokio::test]
+async fn a_file_that_cannot_be_read_for_a_while_still_updates_its_document_later() {
+    let fixture = Fixture::new().await;
+    fixture.write("a.md", "one");
+    fixture.look().await;
+
+    fixture.write("a.md", "");
+    fixture.fail_once("a.md", AppError::InvalidInput("no text".into()));
+    fixture.look().await;
+    fixture.take_updated();
+    fixture.write("a.md", "words at last");
+    fixture.look().await;
+
+    assert_eq!(fixture.take_updated(), [("a.md".into(), "doc-a.md".into())]);
+}
+
+/// A slow copy can pause for longer than a folder has to be quiet.
+#[tokio::test]
+async fn a_file_that_changes_while_it_is_read_updates_the_same_document() {
+    let fixture = Fixture::new().await;
+    fixture.write("a.md", "the first half");
+    *fixture.pipeline.written_meanwhile.lock() = Some("the first half and the second");
+    assert_eq!(fixture.look().await.1, ["a.md"]);
+    assert!(fixture.take_updated().is_empty());
+
+    assert_eq!(fixture.look().await.1, ["a.md"]);
+    assert_eq!(fixture.take_updated(), [("a.md".into(), "doc-a.md".into())]);
+    assert_eq!(fixture.look().await, (Look::Done, Vec::new()));
+}
+
+/// Two files with the same content share a document. While both are there, an
+/// edit to one must not take the document from the other.
+#[tokio::test]
+async fn an_edit_leaves_a_document_that_another_file_still_stands_behind() {
+    let fixture = Fixture::new().await;
+    fixture.add_document("shared").await;
+    fixture.write("a.md", "same");
+    fixture.write("b.md", "same");
+    fixture.record("a.md", "shared").await;
+    fixture.record("b.md", "shared").await;
+
+    fixture.write("a.md", "same no more");
+    assert_eq!(fixture.look().await.1, ["a.md"]);
+    assert!(fixture.take_updated().is_empty());
+
+    fixture.write("b.md", "nor this one");
+    assert_eq!(fixture.look().await.1, ["b.md"]);
+    assert_eq!(fixture.take_updated(), [("b.md".into(), "shared".into())]);
+}
+
+#[tokio::test]
+async fn a_renamed_file_still_updates_its_document() {
+    let fixture = Fixture::new().await;
+    fixture.add_document("doc").await;
+    fixture.write("after.md", "text");
+    fixture.record("after.md", "doc").await;
+    fixture.record("before.md", "doc").await;
+
+    fixture.write("after.md", "text, edited");
+    fixture.look().await;
+
+    assert_eq!(fixture.take_updated(), [("after.md".into(), "doc".into())]);
+}
+
+#[tokio::test]
+async fn an_edit_leaves_a_mirrored_notes_document_alone() {
+    let fixture = Fixture::new().await;
+    fixture.add_document("note").await;
+    sqlx::query("INSERT INTO vault_note_documents (note_id, document_id) VALUES ('n', 'note')")
+        .execute(&fixture.pool)
+        .await
+        .unwrap();
+    fixture.write("copy.md", "a note");
+    fixture.record("copy.md", "note").await;
+
+    fixture.write("copy.md", "a note, edited");
+    assert_eq!(fixture.look().await.1, ["copy.md"]);
+
+    assert!(fixture.take_updated().is_empty());
 }
 
 #[tokio::test]

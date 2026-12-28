@@ -54,7 +54,10 @@ const INFERENCE_THREADS: usize = 4;
 #[allow(unsafe_code)]
 pub unsafe fn prefer_float_weights() {
     #[cfg(all(target_arch = "x86_64", not(target_feature = "avx2")))]
-    std::env::set_var("CANDLE_DEQUANTIZE_ALL", "1");
+    // SAFETY: the caller guarantees that no other thread is running.
+    unsafe {
+        std::env::set_var("CANDLE_DEQUANTIZE_ALL", "1");
+    }
 }
 
 /// Holds candle's elementwise work to [`INFERENCE_THREADS`]. That work runs on a
@@ -68,7 +71,10 @@ pub unsafe fn prefer_float_weights() {
 #[allow(unsafe_code)]
 pub unsafe fn limit_candle_threads() {
     if std::env::var_os("CANDLE_NUM_THREADS").is_none() {
-        std::env::set_var("CANDLE_NUM_THREADS", INFERENCE_THREADS.to_string());
+        // SAFETY: the caller guarantees that no other thread is running.
+        unsafe {
+            std::env::set_var("CANDLE_NUM_THREADS", INFERENCE_THREADS.to_string());
+        }
     }
 }
 
@@ -399,7 +405,7 @@ impl WhisperTranscriptionService {
         self.schedule_idle_unload();
 
         let worker_scope = scope.clone();
-        let outcome = tokio::task::spawn_blocking(move || -> Result<Transcript, AppError> {
+        tokio::task::spawn_blocking(move || -> Result<Transcript, AppError> {
             // The blocking child owns the permit. Dropping the async caller
             // cannot release inference admission while this closure still
             // holds the model lock, while `_cancel_on_drop` tells the decode
@@ -458,9 +464,7 @@ impl WhisperTranscriptionService {
             })
         })
         .await
-        .map_err(|e| AppError::InternalError(format!("transcription task failed: {e}")))?;
-
-        outcome
+        .map_err(|e| AppError::InternalError(format!("transcription task failed: {e}")))?
     }
 }
 
