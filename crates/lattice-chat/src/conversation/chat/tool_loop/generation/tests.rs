@@ -11,7 +11,7 @@ use std::sync::Arc;
 struct RetriesOnce;
 
 #[async_trait::async_trait]
-impl LLMPort for RetriesOnce {
+impl lattice_core::application::ports::CompletionPort for RetriesOnce {
     async fn complete(&self, _request: &CompletionRequest) -> Result<CompletionResponse> {
         Ok(CompletionResponse::from_text("unused"))
     }
@@ -29,6 +29,12 @@ impl LLMPort for RetriesOnce {
         Ok(CompletionResponse::from_text("all it takes."))
     }
 
+    async fn is_ready(&self) -> Result<bool> {
+        Ok(true)
+    }
+}
+
+impl lattice_core::application::ports::ModelCapabilities for RetriesOnce {
     fn model_name(&self) -> &str {
         "retrying"
     }
@@ -37,9 +43,6 @@ impl LLMPort for RetriesOnce {
         8192
     }
 
-    async fn is_ready(&self) -> Result<bool> {
-        Ok(true)
-    }
     fn enforces(
         &self,
         _schema: &lattice_core::application::services::model_contract::shape::Schema,
@@ -47,6 +50,12 @@ impl LLMPort for RetriesOnce {
         false
     }
 }
+
+impl lattice_core::application::ports::TokenCounting for RetriesOnce {}
+
+impl lattice_core::application::ports::BackendTelemetry for RetriesOnce {}
+
+impl lattice_core::application::ports::PromptCacheControl for RetriesOnce {}
 
 #[tokio::test]
 async fn a_retry_after_a_held_partial_call_marker_does_not_prepend_it_to_the_retried_text() {
@@ -121,4 +130,29 @@ fn reasoning_progress_streams_past_24k_chars_while_throttling_small_deltas() {
         .expect("third large chunk emits past 24k");
     assert_eq!(third.chars().count(), 30_001);
     assert_eq!(progress.text().map(|t| t.chars().count()), Some(30_001));
+}
+
+#[test]
+fn reasoning_progress_coalesces_long_traces_to_linear_ipc_volume() {
+    let mut progress = ReasoningProgress::new();
+    let chunk = "x".repeat(160);
+    let mut emits = 0usize;
+    let mut total_emitted_chars = 0usize;
+
+    for _ in 0..200 {
+        if let Some(snapshot) = progress.push(&chunk) {
+            emits += 1;
+            total_emitted_chars += snapshot.chars().count();
+        }
+    }
+
+    // Full 32K trace is retained losslessly for finalization.
+    assert_eq!(progress.text().map(|t| t.chars().count()), Some(32_000));
+    // Constant 160-char emits would send 200 snapshots totaling 3.2M chars;
+    // geometric stride scaling keeps volume linear (< 10x trace length).
+    assert!(emits < 50, "expected logarithmic emit count, got {emits}");
+    assert!(
+        total_emitted_chars < 32_000 * 10,
+        "expected O(R) IPC volume, got {total_emitted_chars} chars"
+    );
 }

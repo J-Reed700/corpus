@@ -25,6 +25,35 @@ const MIN_TERM_CHARS: usize = 3;
 const MAX_EXACT_TERMS: usize = 8;
 /// Characters allowed to open an excerpt, bounding what a candidate row costs.
 const EXCERPT_CHARS: usize = 600;
+/// Batch size for compound `UNION ALL` term lookups.
+/// SQLite's default `SQLITE_MAX_COMPOUND_SELECT` is 500, and 3 binds per branch
+/// keeps each statement at 96 bind parameters (well under `SQLITE_MAX_VARIABLE_NUMBER`).
+const TERMS_PER_UNION: usize = 32;
+/// Single-term FTS5 lookup repeated via `UNION ALL` in `memory_messages_holding`.
+/// Kept as a complete static SQL statement so `scripts/check-sql-contracts.py`
+/// validates its table and column names against migrations with `EXPLAIN`.
+const TERM_HOLDER_BRANCH_SQL: &str =
+    "SELECT ? AS term_idx, message_id FROM conversation_search_fts \
+     WHERE conversation_search_fts.content MATCH ? \
+       AND conversation_search_fts.source = 'message' \
+       AND conversation_search_fts.conversation_id = ?";
+
+/// Builds a compound `UNION ALL` SQL statement for `branch_count` term lookups.
+fn build_term_holder_union_sql(branch_count: usize) -> String {
+    debug_assert!(branch_count > 0);
+    const SEPARATOR: &str = " UNION ALL ";
+    let mut sql = String::with_capacity(
+        branch_count * TERM_HOLDER_BRANCH_SQL.len()
+            + branch_count.saturating_sub(1) * SEPARATOR.len(),
+    );
+    for idx in 0..branch_count {
+        if idx > 0 {
+            sql.push_str(SEPARATOR);
+        }
+        sql.push_str(TERM_HOLDER_BRANCH_SQL);
+    }
+    sql
+}
 
 /// An FTS5 string literal: the one form no user input can escape from.
 fn quote_fts(term: &str) -> String {
@@ -227,20 +256,29 @@ impl ConversationRepository {
         .fetch_one(&mut *tx)
         .await
         .map_err(|e| AppError::Database(format!("Failed to count messages: {}", e)))?;
-        let mut holders = Vec::with_capacity(terms.len());
-        for term in terms {
-            let ids: Vec<String> = sqlx::query_scalar(
-                "SELECT message_id FROM conversation_search_fts \
-                 WHERE conversation_search_fts.content MATCH ? \
-                   AND conversation_search_fts.source = 'message' \
-                   AND conversation_search_fts.conversation_id = ?",
-            )
-            .bind(quote_fts(term))
-            .bind(conversation_id)
-            .fetch_all(&mut *tx)
-            .await
-            .map_err(|e| AppError::Database(format!("Failed to look up a term: {}", e)))?;
-            holders.push(ids);
+        let mut holders: Vec<Vec<String>> = vec![Vec::new(); terms.len()];
+        for (chunk_idx, term_chunk) in terms.chunks(TERMS_PER_UNION).enumerate() {
+            let base = chunk_idx * TERMS_PER_UNION;
+            let sql = build_term_holder_union_sql(term_chunk.len());
+            let mut query = sqlx::query_as::<_, (i64, String)>(sqlx::AssertSqlSafe(sql.as_str()));
+            for (offset, term) in term_chunk.iter().enumerate() {
+                query = query
+                    .bind((base + offset) as i64)
+                    .bind(quote_fts(term))
+                    .bind(conversation_id);
+            }
+            let rows = query
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(|e| AppError::Database(format!("Failed to look up terms: {}", e)))?;
+            for (term_idx, message_id) in rows {
+                if let Some(slot) = usize::try_from(term_idx)
+                    .ok()
+                    .and_then(|idx| holders.get_mut(idx))
+                {
+                    slot.push(message_id);
+                }
+            }
         }
         tx.commit()
             .await
@@ -323,5 +361,13 @@ mod tests {
         assert!(text.starts_with(&cut));
         // Short content is returned whole.
         assert_eq!(excerpt("short"), "short");
+    }
+
+    #[test]
+    fn term_holder_union_sql_repeats_static_branch_with_union_all() {
+        assert_eq!(build_term_holder_union_sql(1), TERM_HOLDER_BRANCH_SQL);
+        let three = build_term_holder_union_sql(3);
+        let parts: Vec<&str> = three.split(" UNION ALL ").collect();
+        assert_eq!(parts, vec![TERM_HOLDER_BRANCH_SQL; 3]);
     }
 }

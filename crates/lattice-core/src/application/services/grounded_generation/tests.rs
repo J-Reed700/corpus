@@ -30,7 +30,7 @@ impl Scripted {
 }
 
 #[async_trait]
-impl LLMPort for Scripted {
+impl crate::application::ports::CompletionPort for Scripted {
     async fn complete(
         &self,
         request: &CompletionRequest,
@@ -38,15 +38,21 @@ impl LLMPort for Scripted {
         self.sent.lock().unwrap().push(request.clone());
         Ok(CompletionResponse::from_text(self.answer.clone()))
     }
-    fn model_name(&self) -> &str {
-        "scripted"
-    }
-    fn max_context_tokens(&self) -> usize {
-        self.window
-    }
+
     async fn is_ready(&self) -> crate::shared::error::Result<bool> {
         Ok(true)
     }
+}
+
+impl crate::application::ports::ModelCapabilities for Scripted {
+    fn model_name(&self) -> &str {
+        "scripted"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        self.window
+    }
+
     fn enforces(
         &self,
         _schema: &crate::application::services::model_contract::shape::Schema,
@@ -54,6 +60,12 @@ impl LLMPort for Scripted {
         false
     }
 }
+
+impl crate::application::ports::TokenCounting for Scripted {}
+
+impl crate::application::ports::BackendTelemetry for Scripted {}
+
+impl crate::application::ports::PromptCacheControl for Scripted {}
 
 fn passage(id: &str, label: &str, text: &str, rank: f32) -> EvidencePassage {
     EvidencePassage {
@@ -322,7 +334,7 @@ impl Counting {
 }
 
 #[async_trait]
-impl LLMPort for Counting {
+impl crate::application::ports::CompletionPort for Counting {
     async fn complete(
         &self,
         request: &CompletionRequest,
@@ -330,25 +342,21 @@ impl LLMPort for Counting {
         self.sent.lock().unwrap().push(request.clone());
         Ok(CompletionResponse::from_text("answer"))
     }
-    fn model_name(&self) -> &str {
-        "counting"
-    }
-    fn max_context_tokens(&self) -> usize {
-        8192
-    }
-    async fn count_tokens_exact(&self, text: &str) -> crate::shared::error::Result<usize> {
-        if self.fails {
-            return Err(AppError::ServiceNotAvailable("no tokenizer".into()));
-        }
-        self.counted.lock().unwrap().push(text.to_owned());
-        Ok(text.chars().count() / 2)
-    }
-    fn counts_tokens_exactly(&self) -> bool {
-        true
-    }
+
     async fn is_ready(&self) -> crate::shared::error::Result<bool> {
         Ok(true)
     }
+}
+
+impl crate::application::ports::ModelCapabilities for Counting {
+    fn model_name(&self) -> &str {
+        "counting"
+    }
+
+    fn max_context_tokens(&self) -> usize {
+        8192
+    }
+
     fn enforces(
         &self,
         _schema: &crate::application::services::model_contract::shape::Schema,
@@ -356,6 +364,25 @@ impl LLMPort for Counting {
         false
     }
 }
+
+#[async_trait]
+impl crate::application::ports::TokenCounting for Counting {
+    async fn count_tokens_exact(&self, text: &str) -> crate::shared::error::Result<usize> {
+        if self.fails {
+            return Err(AppError::ServiceNotAvailable("no tokenizer".into()));
+        }
+        self.counted.lock().unwrap().push(text.to_owned());
+        Ok(text.chars().count() / 2)
+    }
+
+    fn counts_tokens_exactly(&self) -> bool {
+        true
+    }
+}
+
+impl crate::application::ports::BackendTelemetry for Counting {}
+
+impl crate::application::ports::PromptCacheControl for Counting {}
 
 /// What a scheduler hands a tokenizer for `request`: each message's role and
 /// content, joined by newlines.

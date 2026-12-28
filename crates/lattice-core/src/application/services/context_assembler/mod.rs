@@ -581,11 +581,14 @@ impl ContextAssembler {
             .map(|(idx, item)| (Some(idx), item))
             .chain(optional.iter().map(|item| (None, item)))
             .collect();
-        evidence.sort_by(|(_, a), (_, b)| {
-            b.rank
-                .partial_cmp(&a.rank)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
+        let finite_rank = |rank: f32| {
+            if rank.is_finite() {
+                rank
+            } else {
+                f32::NEG_INFINITY
+            }
+        };
+        evidence.sort_by(|(_, a), (_, b)| finite_rank(b.rank).total_cmp(&finite_rank(a.rank)));
 
         let mut kept_blocks = Vec::new();
         let mut evidence_tokens = 0usize;
@@ -776,13 +779,20 @@ impl ContextAssembler {
         // oversized lone recent turn; the caller must compact before sending if
         // that original is above the watermark.
         let mut evicted_sequences = Vec::new();
-        while !accounting.fits() && !layout.recent.is_empty() {
-            let (sequence, removed) = layout.recent.remove(0);
-            let cost = self.count_input(&removed);
+        let mut drop_count = 0usize;
+        for (sequence, candidate) in &layout.recent {
+            if accounting.fits() {
+                break;
+            }
+            let cost = self.count_input(candidate);
             accounting.total_input = accounting.total_input.saturating_sub(cost);
             accounting.recent_history = accounting.recent_history.saturating_sub(cost);
             accounting.evicted.push("overflow:recent".into());
-            evicted_sequences.push(sequence);
+            evicted_sequences.push(*sequence);
+            drop_count += 1;
+        }
+        if drop_count > 0 {
+            layout.recent.drain(..drop_count);
         }
         evicted_sequences
     }

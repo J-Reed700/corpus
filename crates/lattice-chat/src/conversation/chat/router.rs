@@ -307,26 +307,24 @@ mod tests {
     }
 
     #[async_trait]
-    impl LLMPort for RecordingRouterLlm {
+    impl lattice_core::application::ports::CompletionPort for RecordingRouterLlm {
         async fn complete(&self, request: &CompletionRequest) -> Result<CompletionResponse> {
             self.requests.lock().unwrap().push(request.clone());
             Ok(CompletionResponse::from_text(self.response.clone()))
         }
 
+        async fn is_ready(&self) -> Result<bool> {
+            Ok(true)
+        }
+    }
+
+    impl lattice_core::application::ports::ModelCapabilities for RecordingRouterLlm {
         fn model_name(&self) -> &str {
             "router-test"
         }
 
         fn max_context_tokens(&self) -> usize {
             8_192
-        }
-
-        fn count_tokens(&self, text: &str) -> usize {
-            text.split_whitespace().count()
-        }
-
-        async fn is_ready(&self) -> Result<bool> {
-            Ok(true)
         }
 
         fn enforces(
@@ -336,6 +334,16 @@ mod tests {
             false
         }
     }
+
+    impl lattice_core::application::ports::TokenCounting for RecordingRouterLlm {
+        fn count_tokens(&self, text: &str) -> usize {
+            text.split_whitespace().count()
+        }
+    }
+
+    impl lattice_core::application::ports::BackendTelemetry for RecordingRouterLlm {}
+
+    impl lattice_core::application::ports::PromptCacheControl for RecordingRouterLlm {}
 
     #[test]
     fn clarify_prompt_without_recent_document_is_generic() {

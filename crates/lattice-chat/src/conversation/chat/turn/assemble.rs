@@ -764,7 +764,7 @@ pub(super) fn offered_tools(
     // URL exfiltration.
     let tool_definitions = build_llm_tool_definitions(
         container,
-        llm,
+        llm.as_ref(),
         tool_preferences,
         custom_tools,
         grounding.can_open_pages,
@@ -914,12 +914,18 @@ mod tests {
         };
         assert_eq!(role, "user");
         assert_eq!(
-            content.matches(render::EVIDENCE_LABEL).count(),
+            content
+                .lines()
+                .filter(|line| *line == render::EVIDENCE_LABEL)
+                .count(),
             1,
             "supporting material header must not be duplicated: {content}"
         );
         assert_eq!(
-            content.matches(render::CURRENT_MESSAGE_LABEL).count(),
+            content
+                .lines()
+                .filter(|line| *line == render::CURRENT_MESSAGE_LABEL)
+                .count(),
             1,
             "current message header must not be duplicated: {content}"
         );
