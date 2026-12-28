@@ -30,7 +30,7 @@ const ARCHITECTURE: &str = "qwen3";
 const POOLING_LAST: u32 = 3;
 const FILE_TYPE_F16: u32 = 1;
 
-/// Serves until the returned task is dropped; gives its address.
+/// Serves until the runtime shuts down; gives its address.
 pub async fn serve() -> Res<String> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;

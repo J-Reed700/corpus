@@ -141,6 +141,12 @@ impl SearchModule {
         self.search.runtime_index.persistence()
     }
 
+    /// Wait for the startup vector index to finish loading, or return why it
+    /// could not load.
+    pub async fn wait_for_vector_index(&self) -> lattice_core::shared::error::Result<()> {
+        self.search.runtime_index.wait_until_ready().await
+    }
+
     pub fn document_repo(&self) -> &Arc<dyn DocumentRepository> {
         &self.search.document_repo
     }

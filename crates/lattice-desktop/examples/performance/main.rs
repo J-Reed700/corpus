@@ -26,7 +26,6 @@ mod gauge;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::Duration;
 
 use lattice::features::indexing::commands::index_file_with_settings_impl;
 use lattice::features::model_management::commands_extra::set_active_embedding_model_impl;
@@ -50,9 +49,6 @@ const USAGE: &str = "usage: performance build DIR [--documents N]\n       \
 const MODEL: &str = "stand-in-embedding";
 /// Set for the processes that are measured, to the stand-in's address.
 const ENDPOINT_ENV: &str = "LATTICE_PERFORMANCE_ENDPOINT";
-/// How often a starting index is asked whether it is ready: the error of
-/// that measurement.
-const READY_POLL: Duration = Duration::from_millis(1);
 
 struct Args {
     command: String,
@@ -76,7 +72,7 @@ fn parse_args() -> Res<Args> {
     while let Some(flag) = args.next() {
         let value = args.next().ok_or(USAGE)?.parse::<usize>()?;
         match flag.as_str() {
-            "--documents" => parsed.documents = value,
+            "--documents" => parsed.documents = value.max(1),
             "--opens" => parsed.opens = value.max(1),
             "--searches" => parsed.searches = value.max(1),
             _ => return Err(USAGE.into()),
@@ -100,7 +96,8 @@ fn main() -> Res<()> {
         let report = runtime.block_on(async {
             match args.command.as_str() {
                 "build" => import(&args, endpoint).await,
-                _ => open_and_search(&args, endpoint, started).await,
+                "measure" => open_and_search(&args, endpoint, started).await,
+                _ => Err(USAGE.into()),
             }
         })?;
         println!("{report}");
@@ -214,16 +211,16 @@ async fn open(dir: &Path, endpoint: String) -> Res<(Container, Took, Took)> {
     Ok((container, database_took, watch.read()))
 }
 
-/// Saves the index and stops everything, as quitting the app does, so the
-/// next open finds a library that was closed properly.
+/// Stops background work, saves the index and closes the database, as quitting
+/// the app does, so the next open finds a library that was closed properly.
 async fn close(container: &Container) -> Res<()> {
-    if let Some(index) = container.search.index_persistence() {
-        index.flush_if_dirty().await?;
-    }
     container.jobs().close();
     container.core.background().close();
     container.jobs().drain().await;
     container.core.background().wait().await;
+    if let Some(index) = container.search.index_persistence() {
+        index.flush_if_dirty().await?;
+    }
     container.database().close().await;
     Ok(())
 }
@@ -276,25 +273,29 @@ async fn import(args: &Args, endpoint: String) -> Res<Value> {
     let one = Stopwatch::start();
     close(&container).await?;
     let closing = one.read();
-    Ok(json!({
-        "documents": args.documents,
-        "passages": passages,
-        "import_seconds": total.seconds(),
-        "import_one_ms": spread(clock_ms(&took)),
-        "import_one_processor_ms": spread(processor_ms(&took)),
-        "close_seconds": closing.seconds(),
-        "memory_after_import_mib": memory,
-        "database_mib": file_mib(&app_data(&args.dir).join("lattice.db"))?,
-    }))
+    let mut report = Map::new();
+    report.insert("documents".to_owned(), json!(args.documents));
+    report.insert("passages".to_owned(), json!(passages));
+    report.insert("import_seconds".to_owned(), json!(total.seconds()));
+    report.insert("import_one_ms".to_owned(), spread(clock_ms(&took)));
+    let processor = processor_ms(&took);
+    if !processor.is_empty() {
+        report.insert("import_one_processor_ms".to_owned(), spread(processor));
+    }
+    report.insert("close_seconds".to_owned(), json!(closing.seconds()));
+    report.insert("memory_after_import_mib".to_owned(), json!(memory));
+    report.insert(
+        "database_mib".to_owned(),
+        json!(file_mib(&app_data(&args.dir).join("lattice.db"))?),
+    );
+    Ok(Value::Object(report))
 }
 
 async fn open_and_search(args: &Args, endpoint: String, started: Stopwatch) -> Res<Value> {
     let (container, database, core) = open(&args.dir, endpoint).await?;
     let usable = started.read();
     let memory_usable = memory_mib()?;
-    while container.search.index_persistence().is_none() {
-        tokio::time::sleep(READY_POLL).await;
-    }
+    container.search.wait_for_vector_index().await?;
     let search_ready = started.read();
     let memory_ready = memory_mib()?;
 

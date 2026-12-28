@@ -39,6 +39,14 @@ pub fn generation_name(identity: Option<&str>, compression: &VectorIndexCompress
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum StartupState {
+    Pending,
+    Ready,
+    NoModel,
+    Failed(String),
+}
+
 struct IndexSlot {
     identity: Option<String>,
     /// The file `index` saves to, or will once loaded.
@@ -71,6 +79,8 @@ pub struct RuntimeVectorIndex {
     database: Database,
     /// Where the persistence worker runs, so shutdown and rebind flush and stop it.
     background: Arc<BackgroundTasks>,
+    /// Notifies callers waiting for startup promotion (or startup failure).
+    startup: tokio::sync::watch::Sender<StartupState>,
 }
 
 impl RuntimeVectorIndex {
@@ -84,6 +94,11 @@ impl RuntimeVectorIndex {
         background: Arc<BackgroundTasks>,
     ) -> Self {
         let ready = identity.is_some();
+        let initial_startup = if ready {
+            StartupState::Ready
+        } else {
+            StartupState::NoModel
+        };
         let index_path = persistence
             .as_ref()
             .map_or_else(|| path.clone(), |p| p.index_path().to_path_buf());
@@ -101,6 +116,7 @@ impl RuntimeVectorIndex {
             compression,
             database,
             background,
+            startup: tokio::sync::watch::channel(initial_startup).0,
         }
     }
 
@@ -120,6 +136,11 @@ impl RuntimeVectorIndex {
         database: Database,
         background: Arc<BackgroundTasks>,
     ) -> Self {
+        let initial_startup = if identity.is_some() {
+            StartupState::Pending
+        } else {
+            StartupState::NoModel
+        };
         Self {
             slot: RwLock::new(IndexSlot {
                 identity,
@@ -134,6 +155,51 @@ impl RuntimeVectorIndex {
             compression,
             database,
             background,
+            startup: tokio::sync::watch::channel(initial_startup).0,
+        }
+    }
+
+    /// Record why the deferred startup task stopped without promoting an index,
+    /// waking any waiter if the index is still pending.
+    pub fn mark_startup_failed(&self, reason: impl Into<String>) {
+        self.finish_startup_if_pending(StartupState::Failed(reason.into()));
+    }
+
+    fn finish_startup_if_pending(&self, next: StartupState) {
+        self.startup.send_if_modified(|state| {
+            if matches!(state, StartupState::Pending) {
+                *state = next;
+                true
+            } else {
+                false
+            }
+        });
+    }
+
+    /// Wait until the startup vector index is promoted and ready, or return why
+    /// it will not become ready (no active model or startup load failure).
+    pub async fn wait_until_ready(&self) -> Result<()> {
+        let mut rx = self.startup.subscribe();
+        loop {
+            match &*rx.borrow_and_update() {
+                StartupState::Ready => return Ok(()),
+                StartupState::NoModel => {
+                    return Err(AppError::ServiceNotAvailable(
+                        "No active embedding model; vector index will not load".to_owned(),
+                    ));
+                }
+                StartupState::Failed(reason) => {
+                    return Err(AppError::InternalError(format!(
+                        "Vector index startup failed: {reason}"
+                    )));
+                }
+                StartupState::Pending => {}
+            }
+            if rx.changed().await.is_err() {
+                return Err(AppError::InternalError(
+                    "Vector index startup ended before becoming ready".to_owned(),
+                ));
+            }
         }
     }
 
@@ -184,14 +250,37 @@ impl RuntimeVectorIndex {
             {
                 Err(AppError::Conflict(reason)) => {
                     tracing::info!(%reason, "Loading the vector index again once writes pause");
-                    if !self
+                    match self
                         .wait_for_quiet_sources(&identity, dimension, &cancel)
-                        .await?
+                        .await
                     {
-                        return Ok(None);
+                        Ok(true) => {}
+                        Ok(false) => {
+                            self.mark_startup_failed("vector index startup was cancelled");
+                            return Ok(None);
+                        }
+                        Err(error) => {
+                            self.mark_startup_failed(error.to_string());
+                            return Err(error);
+                        }
                     }
                 }
-                outcome => return outcome,
+                Ok(Some(count)) => {
+                    self.startup.send_replace(StartupState::Ready);
+                    return Ok(Some(count));
+                }
+                Ok(None) => {
+                    if self.is_ready() {
+                        self.startup.send_replace(StartupState::Ready);
+                    } else {
+                        self.mark_startup_failed("vector index startup stopped before promotion");
+                    }
+                    return Ok(None);
+                }
+                Err(error) => {
+                    self.mark_startup_failed(error.to_string());
+                    return Err(error);
+                }
             }
         }
     }
@@ -502,6 +591,7 @@ impl RuntimeVectorIndex {
                 },
             )
         };
+        self.startup.send_replace(StartupState::Ready);
 
         let shared_path = previous.path == path;
         if shared_path {
@@ -612,5 +702,67 @@ impl SearchServiceTrait for RuntimeVectorIndex {
     }
     fn batch_search(&self, queries: &[Vec<f32>], k: usize) -> Result<Vec<Vec<SearchResult>>> {
         self.current().batch_search(queries, k)
+    }
+}
+
+#[cfg(test)]
+mod startup_wait_tests {
+    use super::*;
+
+    async fn deferred(identity: Option<String>) -> RuntimeVectorIndex {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let db = Database::new(pool);
+        let placeholder = Arc::new(
+            USearchVectorIndex::with_compression(4, None, VectorIndexCompression::None).unwrap(),
+        );
+        RuntimeVectorIndex::new_deferred(
+            placeholder,
+            identity,
+            PathBuf::from("test.usearch"),
+            VectorIndexCompression::None,
+            db,
+            Arc::new(BackgroundTasks::default()),
+        )
+    }
+
+    #[tokio::test]
+    async fn wait_until_ready_returns_error_when_no_model_is_active() {
+        let index = deferred(None).await;
+        let error = index.wait_until_ready().await.unwrap_err();
+        assert!(matches!(error, AppError::ServiceNotAvailable(_)));
+    }
+
+    #[tokio::test]
+    async fn wait_until_ready_returns_error_when_startup_fails() {
+        let index = Arc::new(deferred(Some("model:abc".to_owned())).await);
+        let waiter = Arc::clone(&index);
+        let task = tokio::spawn(async move { waiter.wait_until_ready().await });
+        tokio::task::yield_now().await;
+        index.mark_startup_failed("corrupt index");
+        let error = task.await.unwrap().unwrap_err();
+        assert!(
+            matches!(error, AppError::InternalError(ref msg) if msg.contains("corrupt index")),
+            "unexpected error: {error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn mark_startup_failed_does_not_overwrite_ready_state() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let db = Database::new(pool);
+        let initial = Arc::new(
+            USearchVectorIndex::with_compression(4, None, VectorIndexCompression::None).unwrap(),
+        );
+        let index = RuntimeVectorIndex::new(
+            initial,
+            Some("model:abc".to_owned()),
+            PathBuf::from("test.usearch"),
+            VectorIndexCompression::None,
+            None,
+            db,
+            Arc::new(BackgroundTasks::default()),
+        );
+        index.mark_startup_failed("late error");
+        assert!(index.wait_until_ready().await.is_ok());
     }
 }
