@@ -1,12 +1,13 @@
-//! Cluster fingerprint + Jaccard similarity — the label-stability layer.
+//! Cluster fingerprint and member-overlap matching — the label-stability layer.
 //!
 //! See `CLUSTERING-BACKEND-PLAN.md §4` for the full rationale. Two
 //! primitives only:
 //!
 //! 1. `fingerprint(cluster)` — SHA-256 over sorted member ids + centroid
 //!    bucketed to 2 decimals. Exact match ⇒ zero LLM calls, identical label.
-//! 2. `jaccard(a, b)` — |A ∩ B| / |A ∪ B| over doc id sets. Threshold ≥ 0.5
-//!    means "more than half the docs are the same" ⇒ inherit label.
+//! 2. `set_overlap_ratio(a, b)` — fraction of unique doc ids shared by both
+//!    sets (`shared / total_unique`). Threshold ≥ 0.5 means "at least half the
+//!    combined docs are the same" ⇒ inherit label.
 //!
 //! Both operate on bare data (ids + centroid) — the caller (`RunClusteringUseCase`)
 //! decides what gets inherited.
@@ -59,25 +60,27 @@ pub fn fingerprint(member_doc_ids: &[String], centroid: &[f32]) -> String {
     hex::encode(hasher.finalize())
 }
 
-/// Jaccard similarity: |A ∩ B| / |A ∪ B|. Returns 0.0 when both sets are empty.
-pub fn jaccard(a: &[String], b: &[String]) -> f32 {
+/// Fraction of unique items shared by both lists (`shared / total_unique`),
+/// from `0.0` to `1.0`. Returns `0.0` when both lists are empty.
+pub fn set_overlap_ratio(a: &[String], b: &[String]) -> f32 {
     if a.is_empty() && b.is_empty() {
         return 0.0;
     }
     let set_a: HashSet<&String> = a.iter().collect();
     let set_b: HashSet<&String> = b.iter().collect();
-    let intersection = set_a.intersection(&set_b).count();
-    let union = set_a.union(&set_b).count();
-    if union == 0 {
+    let shared = set_a.intersection(&set_b).count();
+    let total_unique = set_a.union(&set_b).count();
+    if total_unique == 0 {
         0.0
     } else {
-        intersection as f32 / union as f32
+        shared as f32 / total_unique as f32
     }
 }
 
-/// Threshold above which a previous cluster's label is inherited by a new one.
-/// Below, the cluster has drifted enough that reusing the label would be dishonest.
-pub const JACCARD_INHERITANCE_THRESHOLD: f32 = 0.5;
+/// Minimum member overlap ratio required for a new cluster to reuse a previous
+/// cluster's label. Below this, the cluster has drifted enough that reusing the
+/// old label would be misleading.
+pub const LABEL_REUSE_OVERLAP_THRESHOLD: f32 = 0.5;
 
 #[cfg(test)]
 mod tests {
@@ -131,49 +134,49 @@ mod tests {
     }
 
     #[test]
-    fn jaccard_identical_sets_is_one() {
+    fn set_overlap_identical_sets_is_one() {
         let a = vec!["x".to_string(), "y".to_string()];
         let b = vec!["y".to_string(), "x".to_string()];
-        assert_eq!(jaccard(&a, &b), 1.0);
+        assert_eq!(set_overlap_ratio(&a, &b), 1.0);
     }
 
     #[test]
-    fn jaccard_disjoint_sets_is_zero() {
+    fn set_overlap_disjoint_sets_is_zero() {
         let a = vec!["a".to_string(), "b".to_string()];
         let b = vec!["c".to_string(), "d".to_string()];
-        assert_eq!(jaccard(&a, &b), 0.0);
+        assert_eq!(set_overlap_ratio(&a, &b), 0.0);
     }
 
     #[test]
-    fn jaccard_partial_overlap() {
+    fn set_overlap_partial() {
         let a: Vec<String> = (0..10).map(|i| format!("doc-{}", i)).collect();
         let mut b: Vec<String> = (5..15).map(|i| format!("doc-{}", i)).collect();
         b.sort();
-        // Intersection = 5, Union = 15, Jaccard = 5/15 ≈ 0.333
-        let j = jaccard(&a, &b);
-        assert!((j - 0.3333).abs() < 0.01, "got {}", j);
+        // 5 shared out of 15 unique items = 5/15 ≈ 0.333
+        let overlap = set_overlap_ratio(&a, &b);
+        assert!((overlap - 0.3333).abs() < 0.01, "got {}", overlap);
     }
 
     #[test]
-    fn jaccard_both_empty_is_zero() {
+    fn set_overlap_both_empty_is_zero() {
         let a: Vec<String> = vec![];
         let b: Vec<String> = vec![];
-        assert_eq!(jaccard(&a, &b), 0.0);
+        assert_eq!(set_overlap_ratio(&a, &b), 0.0);
     }
 
     #[test]
-    fn jaccard_preserves_after_small_churn() {
-        // 30-doc cluster, 5 added, 2 dropped: intersection 28, union 33, 28/33 ~ 0.848.
+    fn set_overlap_preserves_after_small_churn() {
+        // 30-doc cluster, 5 added, 2 dropped: 28 shared out of 33 unique ≈ 0.848.
         let prev: Vec<String> = (0..30).map(|i| format!("d{}", i)).collect();
         let mut next: Vec<String> = (2..30).map(|i| format!("d{}", i)).collect(); // dropped 0,1
         for i in 30..35 {
             next.push(format!("d{}", i));
         }
-        let j = jaccard(&prev, &next);
+        let overlap = set_overlap_ratio(&prev, &next);
         assert!(
-            j > JACCARD_INHERITANCE_THRESHOLD,
+            overlap > LABEL_REUSE_OVERLAP_THRESHOLD,
             "small churn should stay above threshold, got {}",
-            j
+            overlap
         );
     }
 }

@@ -2,8 +2,8 @@
 //! mirrors, syndication and archives are folded into one origin cluster
 //! before any "two independent sources" rule is applied.
 //!
-//! Copy detection is deterministic: resemblance and containment of exact
-//! shingle sets. Embeddings stay out of it, because they score topical
+//! Copy detection is deterministic: exact overlap and containment of hashed
+//! phrase windows. Embeddings stay out of it, because they score topical
 //! similarity, which is exactly what two *independent* sources on one
 //! subject share.
 
@@ -20,15 +20,15 @@ use super::policy::Policy;
 /// Values in a [`Sketch`]: one minimum per hash function.
 pub const SKETCH_VALUES: usize = 128;
 
-/// The shingles of one text, hashed. Exact: inside a course every pair is
+/// The hashed phrase windows of one text. Exact: inside a course every pair is
 /// compared on the full sets; the [`Sketch`] is kept for indexes across
 /// courses and chat.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ShingleSet {
+pub struct PhraseSet {
     pub(super) hashes: HashSet<u64>,
 }
 
-impl ShingleSet {
+impl PhraseSet {
     pub fn len(&self) -> usize {
         self.hashes.len()
     }
@@ -38,8 +38,8 @@ impl ShingleSet {
     }
 }
 
-/// A MinHash sketch of a shingle set: [`SKETCH_VALUES`] minima, stored per
-/// version as little-endian `u32`s.
+/// Compact MinHash signature of a [`PhraseSet`]: [`SKETCH_VALUES`] minimum
+/// hash values, stored per version as little-endian `u32`s.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sketch(pub [u32; SKETCH_VALUES]);
 
@@ -175,7 +175,7 @@ pub struct Cluster {
 }
 
 /// FNV-1a 64-bit offset basis and prime: a fixed, documented hash, so a
-/// shingle hashes the same on every machine and in every release.
+/// phrase window hashes the same on every machine and in every release.
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
@@ -183,13 +183,13 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 /// fixed value works; changing it invalidates stored sketches.
 const SKETCH_SEED: u64 = 0x5eed_0f5a_174e_55aa;
 
-/// The shingle set of `text` (§7): markdown link targets and bare URLs
+/// Hashed phrase windows of `text` (§7): markdown link targets and bare URLs
 /// removed (anchors kept), Unicode NFKC, lower case, punctuation and
-/// markdown syntax read as spaces; then `policy.shingle_words`-word
-/// shingles, or `policy.shingle_chars`-character shingles when fewer than
+/// markdown syntax read as spaces; then `policy.phrase_words`-word windows,
+/// or `policy.phrase_chars`-character windows when fewer than
 /// `policy.word_break_ratio` of the characters are whitespace (scripts
-/// without word breaks). A text shorter than one shingle is one shingle.
-pub fn shingles(text: &str, policy: &Policy) -> ShingleSet {
+/// without word breaks). A text shorter than one window becomes a single hash.
+pub fn text_phrases(text: &str, policy: &Policy) -> PhraseSet {
     let text = strip_link_targets(text);
     let normalised: String = text.nfkc().flat_map(char::to_lowercase).collect();
     let visible = normalised.chars().filter(|c| !c.is_control()).count();
@@ -201,11 +201,11 @@ pub fn shingles(text: &str, policy: &Policy) -> ShingleSet {
         .collect();
     let mut hashes = HashSet::new();
     if visible == 0 || words.is_empty() {
-        return ShingleSet { hashes };
+        return PhraseSet { hashes };
     }
     if (spaces as f64) < policy.word_break_ratio * visible as f64 {
         let chars: Vec<char> = words.concat().chars().collect();
-        let width = policy.shingle_chars.max(1);
+        let width = policy.phrase_chars.max(1);
         if chars.len() <= width {
             hashes.insert(fnv1a(&chars.iter().collect::<String>()));
         }
@@ -213,7 +213,7 @@ pub fn shingles(text: &str, policy: &Policy) -> ShingleSet {
             hashes.insert(fnv1a(&window.iter().collect::<String>()));
         }
     } else {
-        let width = policy.shingle_words.max(1);
+        let width = policy.phrase_words.max(1);
         if words.len() <= width {
             hashes.insert(fnv1a(&words.join(" ")));
         }
@@ -221,23 +221,24 @@ pub fn shingles(text: &str, policy: &Policy) -> ShingleSet {
             hashes.insert(fnv1a(&window.join(" ")));
         }
     }
-    ShingleSet { hashes }
+    PhraseSet { hashes }
 }
 
-/// Jaccard resemblance `|A ∩ B| / |A ∪ B|`; 0 when both are empty.
-pub fn resemblance(a: &ShingleSet, b: &ShingleSet) -> f64 {
+/// Fraction of unique phrase windows shared by both texts (`shared / total_unique`),
+/// returning `0.0` when both are empty.
+pub fn overlap_ratio(a: &PhraseSet, b: &PhraseSet) -> f64 {
     let shared = a.hashes.intersection(&b.hashes).count();
-    let union = a.len() + b.len() - shared;
-    if union == 0 {
+    let total_unique = a.len() + b.len() - shared;
+    if total_unique == 0 {
         0.0
     } else {
-        shared as f64 / union as f64
+        shared as f64 / total_unique as f64
     }
 }
 
-/// Containment of `small` in `large`: `|S ∩ L| / |S|`; 0 when `small` is
-/// empty.
-pub fn containment(small: &ShingleSet, large: &ShingleSet) -> f64 {
+/// Fraction of `small`'s phrase windows found inside `large` (`shared / small.len()`),
+/// returning `0.0` when `small` is empty.
+pub fn contained_ratio(small: &PhraseSet, large: &PhraseSet) -> f64 {
     if small.is_empty() {
         return 0.0;
     }
@@ -245,10 +246,10 @@ pub fn containment(small: &ShingleSet, large: &ShingleSet) -> f64 {
 }
 
 impl Sketch {
-    /// The MinHash sketch of a shingle set: for each of [`SKETCH_VALUES`]
-    /// hash functions, the least hash over the set (all `u32::MAX` for an
+    /// MinHash signature of a [`PhraseSet`]: for each of [`SKETCH_VALUES`]
+    /// hash functions, the smallest hash over the set (all `u32::MAX` for an
     /// empty set).
-    pub fn of(set: &ShingleSet) -> Self {
+    pub fn of(set: &PhraseSet) -> Self {
         let mut values = [u32::MAX; SKETCH_VALUES];
         let mut seed = SKETCH_SEED;
         for value in values.iter_mut() {
@@ -263,9 +264,9 @@ impl Sketch {
         Self(values)
     }
 
-    /// The estimated resemblance of the two sets: the share of equal
-    /// minima.
-    pub fn resemblance(&self, other: &Self) -> f64 {
+    /// Estimated phrase-overlap ratio between two signatures: the share of
+    /// matching hash slots.
+    pub fn overlap_ratio(&self, other: &Self) -> f64 {
         let equal = self
             .0
             .iter()
@@ -278,12 +279,12 @@ impl Sketch {
 
 /// Page-level relations between a newly captured version and a course's
 /// active versions (§7): `CopyOf` (the newer points at the older) at
-/// resemblance `policy.resemblance_copy`, else `ContainsCopyOf` in
-/// whichever direction reaches `policy.containment_copy`.
+/// overlap `policy.copy_overlap_threshold`, else `ContainsCopyOf` in
+/// whichever direction reaches `policy.contained_copy_threshold`.
 pub fn page_relations(
     new_id: &str,
-    new: &ShingleSet,
-    existing: &[(&str, &ShingleSet)],
+    new: &PhraseSet,
+    existing: &[(&str, &PhraseSet)],
     policy: &Policy,
 ) -> Vec<SourceRelation> {
     let mut relations = Vec::new();
@@ -291,14 +292,14 @@ pub fn page_relations(
         if *id == new_id {
             continue;
         }
-        let r = resemblance(new, set);
-        let old_in_new = containment(set, new);
-        let new_in_old = containment(new, set);
+        let overlap = overlap_ratio(new, set);
+        let old_in_new = contained_ratio(set, new);
+        let new_in_old = contained_ratio(new, set);
         let text = |containment: f64| RelationEvidence::Text {
-            resemblance: r,
+            resemblance: overlap,
             containment,
         };
-        if r >= policy.resemblance_copy {
+        if overlap >= policy.copy_overlap_threshold {
             relations.push(SourceRelation {
                 from: new_id.to_owned(),
                 to: RelationTarget::Version((*id).to_owned()),
@@ -307,7 +308,7 @@ pub fn page_relations(
             });
             continue;
         }
-        if old_in_new >= policy.containment_copy {
+        if old_in_new >= policy.contained_copy_threshold {
             relations.push(SourceRelation {
                 from: new_id.to_owned(),
                 to: RelationTarget::Version((*id).to_owned()),
@@ -315,7 +316,7 @@ pub fn page_relations(
                 evidence: text(old_in_new),
             });
         }
-        if new_in_old >= policy.containment_copy {
+        if new_in_old >= policy.contained_copy_threshold {
             relations.push(SourceRelation {
                 from: (*id).to_owned(),
                 to: RelationTarget::Version(new_id.to_owned()),
@@ -331,14 +332,14 @@ pub fn page_relations(
 /// (§7, passage level): a syndicated paragraph inside otherwise different
 /// pages merges their clusters for that claim only.
 pub fn passage_merges(passages: &[(&str, &str)], policy: &Policy) -> Vec<(String, String)> {
-    let sets: Vec<(&str, ShingleSet)> = passages
+    let sets: Vec<(&str, PhraseSet)> = passages
         .iter()
-        .map(|(id, text)| (*id, shingles(text, policy)))
+        .map(|(id, text)| (*id, text_phrases(text, policy)))
         .collect();
     let mut merges = Vec::new();
     for (index, (a, set_a)) in sets.iter().enumerate() {
         for (b, set_b) in sets.iter().skip(index + 1) {
-            if a != b && resemblance(set_a, set_b) >= policy.resemblance_copy {
+            if a != b && overlap_ratio(set_a, set_b) >= policy.copy_overlap_threshold {
                 merges.push(((*a).to_owned(), (*b).to_owned()));
             }
         }

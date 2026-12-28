@@ -158,13 +158,13 @@ def _numeric_tokens(text: str, include_word_numbers: bool = False) -> set[str]:
     return nums
 
 
-def _jaccard(a: set[str], b: set[str]) -> float:
+def _word_overlap_ratio(a: set[str], b: set[str]) -> float:
     if not a and not b:
         return 0.0
-    union = a | b
-    if not union:
+    total_unique = a | b
+    if not total_unique:
         return 0.0
-    return len(a & b) / len(union)
+    return len(a & b) / len(total_unique)
 
 
 def _strip_cloze_markup(text: str) -> str:
@@ -451,7 +451,7 @@ def _validate_card_format(
             if (
                 len(opt_toks) >= 3
                 and len(correct_tokens) >= 3
-                and _jaccard(opt_toks, correct_tokens) >= 0.85
+                and _word_overlap_ratio(opt_toks, correct_tokens) >= 0.85
             ):
                 issue = f"distractor at option[{opt_idx}] near-duplicates correct answer"
                 distractor_issues.append(issue)
@@ -460,7 +460,7 @@ def _validate_card_format(
                 if (
                     len(opt_toks) >= 3
                     and len(prev_toks) >= 3
-                    and _jaccard(opt_toks, prev_toks) >= 0.85
+                    and _word_overlap_ratio(opt_toks, prev_toks) >= 0.85
                 ):
                     issue = (
                         f"distractor at option[{opt_idx}] near-duplicates option[{prev_idx}]"
@@ -673,19 +673,19 @@ def grade_deck(
             }
         )
 
-    # Non-duplication via normalized token Jaccard similarity
+    # Non-duplication via shared-word overlap ratio
     duplicate_pairs: list[dict[str, Any]] = []
     redundant_indices: set[int] = set()
     for i in range(len(generated_cards)):
         for j in range(i + 1, len(generated_cards)):
-            combined_sim = _jaccard(full_token_sets[i], full_token_sets[j])
-            prompt_sim = _jaccard(prompt_token_sets[i], prompt_token_sets[j])
+            combined_sim = _word_overlap_ratio(full_token_sets[i], full_token_sets[j])
+            prompt_sim = _word_overlap_ratio(prompt_token_sets[i], prompt_token_sets[j])
             if combined_sim >= 0.65 or prompt_sim >= 0.70:
                 duplicate_pairs.append(
                     {
                         "pair": [i, j],
-                        "combined_jaccard": round(combined_sim, 4),
-                        "prompt_jaccard": round(prompt_sim, 4),
+                        "combined_overlap": round(combined_sim, 4),
+                        "prompt_overlap": round(prompt_sim, 4),
                     }
                 )
                 redundant_indices.add(j)

@@ -201,7 +201,7 @@ def cer(reference: str, hypothesis: str) -> float:
 
 
 def compression_ratio(text: str) -> float:
-    """8-byte shingle compression ratio (mirrors Lattice's Whisper loop detector)."""
+    """8-byte window compression ratio (mirrors Lattice's Whisper loop detector)."""
     raw = text.encode("utf-8")
     if len(raw) < 8:
         return 1.0

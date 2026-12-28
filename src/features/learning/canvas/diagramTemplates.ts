@@ -1,15 +1,15 @@
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 
-export type DualCodingTemplateId = 'concept_map' | 'compare_contrast' | 'process_flow' | 'visual_analogy';
+export type DiagramTemplateId = 'concept_map' | 'compare_contrast' | 'process_flow' | 'visual_analogy';
 
-export interface DualCodingTemplateDefinition {
-  id: DualCodingTemplateId;
+export interface DiagramTemplateDefinition {
+  id: DiagramTemplateId;
   label: string;
   description: string;
   badge: string;
 }
 
-export const DUAL_CODING_TEMPLATES: readonly DualCodingTemplateDefinition[] = [
+export const DIAGRAM_TEMPLATES: readonly DiagramTemplateDefinition[] = [
   {
     id: 'concept_map',
     label: 'Concept Map',
@@ -30,9 +30,9 @@ export const DUAL_CODING_TEMPLATES: readonly DualCodingTemplateDefinition[] = [
   },
   {
     id: 'visual_analogy',
-    label: 'Mental Imagery Split',
-    description: 'Dual coding layout pairing dense text & abstract logic on left with spatial diagram cues on right.',
-    badge: 'Dual Coding Split',
+    label: 'Notes & Diagram Split',
+    description: 'Side-by-side layout pairing written definitions on the left with a visual diagram on the right.',
+    badge: 'Text + Diagram',
   },
 ] as const;
 
@@ -359,11 +359,11 @@ function buildProcessFlow(lessonTitle: string, rawPoints?: readonly string[]): E
 function buildVisualAnalogy(lessonTitle: string, rawPoints?: readonly string[]): ExcalidrawElement[] {
   const elements: ExcalidrawElement[] = [];
   const points = normalizeKeyPoints(rawPoints);
-  const title = lessonTitle.trim() || 'Dual Coding Synthesis';
+  const title = lessonTitle.trim() || 'Notes & Diagram Summary';
 
   elements.push(
-    ...createLabeledBox({ x: 60, y: 30, width: 860, height: 54, text: `Dual Coding Card: ${title}`, fontSize: 18, backgroundColor: '#f8f9fa', strokeColor: '#343a40' }),
-    createText({ text: 'Verbal / Symbolic Representation (Left) ↔ Concrete / Spatial Mental Imagery (Right)', x: 80, y: 64, width: 820, fontSize: 12, strokeColor: '#868e96' }),
+    ...createLabeledBox({ x: 60, y: 30, width: 860, height: 54, text: `Notes & Diagram Card: ${title}`, fontSize: 18, backgroundColor: '#f8f9fa', strokeColor: '#343a40' }),
+    createText({ text: 'Written Notes (Left) ↔ Visual Diagram (Right)', x: 80, y: 64, width: 820, fontSize: 12, strokeColor: '#868e96' }),
   );
 
   const colW = 410;
@@ -372,33 +372,33 @@ function buildVisualAnalogy(lessonTitle: string, rawPoints?: readonly string[]):
 
   elements.push(
     createShape({ type: 'rectangle', x: 60, y: colY, width: colW, height: colH, strokeColor: '#1971c2', backgroundColor: '#f8f9fa' }),
-    ...createLabeledBox({ x: 60, y: colY, width: colW, height: 48, text: 'Verbal & Abstract Channel', fontSize: 16, strokeColor: '#1971c2', backgroundColor: '#e7f5ff', textColor: '#1864ab' }),
-    ...createLabeledBox({ x: 80, y: colY + 68, width: colW - 40, height: 80, text: `1. Core Definitions & Formal Claims:\n${points[0]}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
-    ...createLabeledBox({ x: 80, y: colY + 164, width: colW - 40, height: 80, text: `2. Formulas, Proofs & Quantitative Logic:\n${points[1] ?? 'Mathematical relationships and equations.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
-    ...createLabeledBox({ x: 80, y: colY + 260, width: colW - 40, height: 80, text: `3. Boundary Conditions & Nuances:\n${points[2] ?? 'Edge cases, scope bounds, and qualifiers.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
-    ...createLabeledBox({ x: 80, y: colY + 356, width: colW - 40, height: 120, text: `4. Synthesis Note:\n${points[3] ?? 'Summary synthesizing the abstract logic into memory.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
+    ...createLabeledBox({ x: 60, y: colY, width: colW, height: 48, text: 'Written Notes', fontSize: 16, strokeColor: '#1971c2', backgroundColor: '#e7f5ff', textColor: '#1864ab' }),
+    ...createLabeledBox({ x: 80, y: colY + 68, width: colW - 40, height: 80, text: `1. Key Definitions:\n${points[0]}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
+    ...createLabeledBox({ x: 80, y: colY + 164, width: colW - 40, height: 80, text: `2. Rules, Formulas & Logic:\n${points[1] ?? 'Key relationships and equations.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
+    ...createLabeledBox({ x: 80, y: colY + 260, width: colW - 40, height: 80, text: `3. Edge Cases & Limits:\n${points[2] ?? 'Boundary conditions and exceptions.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
+    ...createLabeledBox({ x: 80, y: colY + 356, width: colW - 40, height: 120, text: `4. Summary Note:\n${points[3] ?? 'Brief summary in your own words.'}`, fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#343a40', textAlign: 'left' }),
   );
 
   const rightX = 510;
   elements.push(
     createShape({ type: 'rectangle', x: rightX, y: colY, width: colW, height: colH, strokeColor: '#d9480f', backgroundColor: '#fdfbf7' }),
-    ...createLabeledBox({ x: rightX, y: colY, width: colW, height: 48, text: 'Visual & Mental Imagery Channel', fontSize: 16, strokeColor: '#d9480f', backgroundColor: '#fff4e6', textColor: '#c92a2a' }),
+    ...createLabeledBox({ x: rightX, y: colY, width: colW, height: 48, text: 'Visual Diagram', fontSize: 16, strokeColor: '#d9480f', backgroundColor: '#fff4e6', textColor: '#c92a2a' }),
     createShape({ type: 'rectangle', x: rightX + 20, y: colY + 68, width: colW - 40, height: 270, strokeColor: '#ffa8a8', backgroundColor: '#ffffff', strokeStyle: 'dashed' }),
-    createText({ text: '[Spatial Diagram: Visual Mental Model]', x: rightX + 40, y: colY + 84, width: colW - 80, fontSize: 13, strokeColor: '#fa5252' }),
+    createText({ text: '[Sketch Your Diagram Here]', x: rightX + 40, y: colY + 84, width: colW - 80, fontSize: 13, strokeColor: '#fa5252' }),
     ...createLabeledBox({ type: 'ellipse', x: rightX + 135, y: colY + 120, width: 140, height: 60, text: 'Core Concept', fontSize: 14, strokeColor: '#e03131', backgroundColor: '#ffe3e3', textColor: '#c92a2a' }),
     ...createLabeledBox({ type: 'diamond', x: rightX + 50, y: colY + 220, width: 90, height: 70, text: 'Factor A', fontSize: 13, strokeColor: '#1971c2', backgroundColor: '#e7f5ff', textColor: '#1864ab' }),
     ...createLabeledBox({ type: 'diamond', x: rightX + 270, y: colY + 220, width: 90, height: 70, text: 'Factor B', fontSize: 13, strokeColor: '#2b8a3e', backgroundColor: '#ebfbee', textColor: '#237032' }),
     createArrow(rightX + 160, colY + 180, rightX + 110, colY + 220, '#868e96'),
     createArrow(rightX + 250, colY + 180, rightX + 290, colY + 220, '#868e96'),
-    ...createLabeledBox({ x: rightX + 20, y: colY + 356, width: colW - 40, height: 120, text: 'Dual Coding Bridge:\nPairing spatial layout and concrete geometry with the abstract formulas on the left grounds complex ideas in human visual memory.', fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#495057', textAlign: 'left' }),
+    ...createLabeledBox({ x: rightX + 20, y: colY + 356, width: colW - 40, height: 120, text: 'Visual Connection:\nSketching the structure beside your written notes makes complex ideas easier to understand and recall.', fontSize: 13, strokeColor: '#ced4da', backgroundColor: '#ffffff', textColor: '#495057', textAlign: 'left' }),
     createArrow(470, colY + colH / 2, 510, colY + colH / 2, '#862e9c'),
   );
 
   return elements;
 }
 
-export function buildDualCodingSceneElements(
-  templateId: DualCodingTemplateId,
+export function buildDiagramSceneElements(
+  templateId: DiagramTemplateId,
   lessonTitle: string,
   keyPoints?: readonly string[],
 ): readonly ExcalidrawElement[] {
@@ -413,7 +413,7 @@ export function buildDualCodingSceneElements(
       return buildVisualAnalogy(lessonTitle, keyPoints);
     default: {
       const _exhaustiveCheck: never = templateId;
-      throw new Error(`Unsupported dual coding template ID: ${_exhaustiveCheck}`);
+      throw new Error(`Unsupported diagram template ID: ${_exhaustiveCheck}`);
     }
   }
 }

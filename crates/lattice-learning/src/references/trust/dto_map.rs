@@ -359,9 +359,9 @@ pub fn kind_bar(
             .levels
             .iter()
             .map(|entry| {
-                let posterior = calibration
+                let verdicts = calibration
                     .cell(entry.level, bar.kind)
-                    .map(|cell| cell.posterior)
+                    .map(|cell| cell.verdicts)
                     .unwrap_or_default();
                 let (basis, since) = match entry.basis {
                     BarBasis::Static => (LearningBarBasis::Static, None),
@@ -372,9 +372,9 @@ pub fn kind_bar(
                     level: level(entry.level),
                     accepted_alone: entry.accepted_alone,
                     basis,
-                    held: posterior.held,
-                    failed: posterior.failed,
-                    probability_reliable: posterior.probability_reliable(policy),
+                    held: verdicts.held,
+                    failed: verdicts.failed,
+                    probability_reliable: verdicts.probability_reliable(policy),
                     since,
                 }
             })

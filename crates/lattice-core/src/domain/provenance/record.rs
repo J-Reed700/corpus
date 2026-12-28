@@ -14,7 +14,7 @@ pub enum ExtractedFrom {
     BrowserReader,
     Snapshot,
     Library,
-    /// Saved text only (links, shingles and in-text dates).
+    /// Saved text only (links, phrase fingerprints and in-text dates).
     Text,
 }
 

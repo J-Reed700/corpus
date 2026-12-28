@@ -9,7 +9,7 @@
 //!
 //! - `entity` — `Cluster`, `ClusterRun`, `ClusterMember`, `LabelSource`
 //! - `clustering` — pure HDBSCAN stage + mean-pool helper
-//! - `fingerprint` — stability fingerprint + Jaccard similarity
+//! - `fingerprint` — stability fingerprint + member-overlap matching
 //! - `labeling` — LLM labeling prompt + response parsing
 //! - `repository` — `ClusterRepositoryPort` + `SqliteClusterRepository`
 //! - `use_cases::RunClusteringUseCase` — orchestrates the whole pipeline

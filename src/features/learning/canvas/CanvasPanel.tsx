@@ -5,7 +5,7 @@ import { AlertCircle, ArrowDownToLine, Check, ChevronDown, CircleHelp, Clock3, F
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
-import DualCodingToolbar from '@/features/learning/canvas/DualCodingToolbar';
+import DiagramTemplatesToolbar from '@/features/learning/canvas/DiagramTemplatesToolbar';
 import { useCreateLearningCanvas, useCreateLearningCanvasSnapshot, useLearningCanvas, useRestoreLearningCanvasSnapshot, useSaveLearningCanvas } from '@/features/learning/canvas/useLearningCanvas';
 import { isConflict } from '@/lib/apiResult';
 import type { JsonValue, LearningCanvasDto, LearningCanvasSnapshotDto, LearningLessonDto } from '@/lib/bindings';
@@ -318,7 +318,7 @@ export default function CanvasPanel({
       {selected && draft && <div className="p-4 sm:p-5">
         <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(180px,.75fr)_minmax(240px,1.5fr)_auto] sm:items-start"><label className="grid gap-1 text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">Title<input aria-label="Canvas title" value={draft.title} onChange={(e) => saveDraft({ title: e.target.value })} className="h-9 rounded-lg border border-border-default bg-surface px-3 text-sm font-medium normal-case tracking-normal text-text-primary shadow-control outline-hidden focus:border-accent" /></label><label className="grid gap-1 text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">Written description<textarea aria-label="Describe your drawing or its meaning" rows={2} value={draft.description} onChange={(e) => saveDraft({ description: e.target.value })} placeholder="Explain this drawing in words for someone who cannot see it" className="resize-y rounded-lg border border-border-default bg-surface px-3 py-2 text-sm font-normal normal-case leading-5 tracking-normal text-text-primary shadow-control outline-hidden focus:border-accent" /></label><div className="flex items-center gap-2 pt-1 text-xs text-text-muted" aria-live="polite">{saveState === 'dirty' ? <><Clock3 size={14} /> Unsaved changes</> : saveState === 'saving' ? <><LoaderCircle size={14} className="animate-spin" /> Saving</> : saveState === 'error' ? <><AlertCircle size={14} className="text-danger-fg" /> Not saved</> : <><Check size={14} className="text-success-fg" /> Saved</>}</div></div>
         <div className="mb-4">
-          <DualCodingToolbar
+          <DiagramTemplatesToolbar
             lessonTitle={effectiveLessonTitle}
             lessonObjective={lesson?.objective}
             lessonBlocks={lessonBlocks}

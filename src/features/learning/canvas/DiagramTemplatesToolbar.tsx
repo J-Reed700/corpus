@@ -5,11 +5,11 @@ import { Brain, Check, ChevronDown, Columns2, Copy, FileText, GitCompare, GitFor
 import { MermaidFigure } from '@/components/TiptapEditor/mermaid/MermaidFigure';
 import { canvasTextOutline, type CanvasScene } from '@/features/learning/canvas/canvasScene';
 import {
-  DUAL_CODING_TEMPLATES,
-  buildDualCodingSceneElements,
+  DIAGRAM_TEMPLATES,
+  buildDiagramSceneElements,
   buildLessonMermaidDiagram,
-  type DualCodingTemplateId,
-} from '@/features/learning/canvas/dualCodingTemplates';
+  type DiagramTemplateId,
+} from '@/features/learning/canvas/diagramTemplates';
 
 export interface LessonBlockItem {
   id: string;
@@ -17,7 +17,7 @@ export interface LessonBlockItem {
   body: string;
 }
 
-export interface DualCodingToolbarProps {
+export interface DiagramTemplatesToolbarProps {
   lessonTitle: string;
   lessonObjective?: string;
   lessonBlocks?: LessonBlockItem[];
@@ -33,20 +33,20 @@ function resolveDocumentTheme(): 'light' | 'dark' {
     : 'light';
 }
 
-const TEMPLATE_ICONS: Record<DualCodingTemplateId, typeof Network> = {
+const TEMPLATE_ICONS: Record<DiagramTemplateId, typeof Network> = {
   concept_map: Network,
   compare_contrast: GitCompare,
   process_flow: GitFork,
   visual_analogy: Columns2,
 };
 
-export function DualCodingToolbar({
+export function DiagramTemplatesToolbar({
   lessonTitle,
   lessonObjective,
   lessonBlocks,
   theme,
   onApplyTemplate,
-}: DualCodingToolbarProps) {
+}: DiagramTemplatesToolbarProps) {
   const drawerId = useId();
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'text' | 'mermaid'>('text');
@@ -63,9 +63,9 @@ export function DualCodingToolbar({
     [lessonTitle, keyPoints],
   );
 
-  const handleApply = useCallback((templateId: DualCodingTemplateId) => {
+  const handleApply = useCallback((templateId: DiagramTemplateId) => {
     const resolvedTheme = theme ?? resolveDocumentTheme();
-    const elements = buildDualCodingSceneElements(templateId, lessonTitle, keyPoints);
+    const elements = buildDiagramSceneElements(templateId, lessonTitle, keyPoints);
     const scene: CanvasScene = {
       type: 'excalidraw',
       version: 2,
@@ -82,7 +82,7 @@ export function DualCodingToolbar({
     const outline = canvasTextOutline(elements);
     onApplyTemplate(sceneJson, outline, elements.length);
 
-    const definition = DUAL_CODING_TEMPLATES.find((t) => t.id === templateId);
+    const definition = DIAGRAM_TEMPLATES.find((t) => t.id === templateId);
     setAppliedTemplate(definition?.label ?? 'Template');
     setTimeout(() => setAppliedTemplate(null), 2500);
   }, [lessonTitle, keyPoints, onApplyTemplate, theme]);
@@ -106,12 +106,12 @@ export function DualCodingToolbar({
             <span className="flex h-4 w-4 items-center justify-center rounded bg-accent-muted text-accent">
               <Brain size={12} />
             </span>
-            <span>Dual Coding</span>
+            <span>Diagram Templates</span>
           </div>
 
           <div className="hidden h-4 w-px bg-border-subtle sm:block" />
 
-          {DUAL_CODING_TEMPLATES.map((tmpl) => {
+          {DIAGRAM_TEMPLATES.map((tmpl) => {
             const IconComponent = TEMPLATE_ICONS[tmpl.id];
             return (
               <button
@@ -156,7 +156,7 @@ export function DualCodingToolbar({
 
       <details className="mt-2 border-t border-border-subtle pt-1.5 text-xxs text-text-muted">
         <summary className="cursor-pointer select-none text-text-muted transition-colors hover:text-text-secondary">
-          Dual Coding &amp; Visualization rationale
+          Why pair diagrams with notes
         </summary>
         <p className="mt-1 text-text-muted">
           Pair key concepts with sketches or diagrams to make them easier to recall.
@@ -273,4 +273,4 @@ export function DualCodingToolbar({
   );
 }
 
-export default DualCodingToolbar;
+export default DiagramTemplatesToolbar;

@@ -3,7 +3,7 @@
 //! 1. Load all documents + mean-pool their chunk embeddings.
 //! 2. HDBSCAN.
 //! 3. For each new cluster: try to inherit a label from the previous run
-//!    (exact fingerprint → Jaccard ≥ threshold → LLM).
+//!    (exact fingerprint → member overlap ≥ threshold → LLM).
 //! 4. Persist the run + clusters + members in a single transaction.
 //!
 //! Not wired into ingest. Runs only from the Tauri debug commands or from
@@ -23,7 +23,7 @@ use crate::features::corpus_shape::clustering::{
 };
 use crate::features::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
 use crate::features::corpus_shape::fingerprint::{
-    fingerprint, jaccard, JACCARD_INHERITANCE_THRESHOLD,
+    fingerprint, set_overlap_ratio, LABEL_REUSE_OVERLAP_THRESHOLD,
 };
 use crate::features::corpus_shape::labeling::{
     label_cluster, preview_chars, representatives_that_fit, ClusterLabel, RepresentativeDoc,
@@ -392,21 +392,21 @@ impl RunClusteringUseCase {
             }
         }
 
-        // Jaccard match — highest-overlap unclaimed prev cluster wins,
+        // Member-overlap match — highest-overlap unclaimed prev cluster wins,
         // provided overlap ≥ threshold.
         let mut best: Option<(usize, f32)> = None;
         for (i, prev) in prev_clusters.iter().enumerate() {
             if claimed_prev.contains(&i) {
                 continue;
             }
-            let j = jaccard(&raw.member_doc_ids, &prev.member_doc_ids);
+            let overlap = set_overlap_ratio(&raw.member_doc_ids, &prev.member_doc_ids);
             match best {
-                Some((_, bj)) if j <= bj => {}
-                _ => best = Some((i, j)),
+                Some((_, best_overlap)) if overlap <= best_overlap => {}
+                _ => best = Some((i, overlap)),
             }
         }
-        if let Some((idx, j)) = best {
-            if j >= JACCARD_INHERITANCE_THRESHOLD {
+        if let Some((idx, overlap)) = best {
+            if overlap >= LABEL_REUSE_OVERLAP_THRESHOLD {
                 if let Some(prev) = prev_clusters.get(idx) {
                     claimed_prev.insert(idx);
                     return Ok(LabelOutcome {
@@ -414,7 +414,7 @@ impl RunClusteringUseCase {
                             label: prev.label.clone(),
                             description: prev.description.clone(),
                         },
-                        source: LabelSource::InheritedJaccard,
+                        source: LabelSource::InheritedOverlap,
                         inherited_from: Some(prev.id.clone()),
                     });
                 }

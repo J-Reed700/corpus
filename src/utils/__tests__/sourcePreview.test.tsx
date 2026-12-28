@@ -7,7 +7,7 @@ import {
   isHttpUrl,
   renderHighlightedText,
   selectInformativeTerms,
-  termSalience,
+  termImportance,
 } from '../sourcePreview';
 
 describe('source URLs', () => {
@@ -82,9 +82,9 @@ describe('preview kind', () => {
 
 describe('search term highlighting', () => {
   it('scores empty and repetitive terms as zero', () => {
-    expect(termSalience('')).toBe(0);
-    expect(termSalience('aaaa')).toBe(0);
-    expect(termSalience('lattice')).toBeGreaterThan(0);
+    expect(termImportance('')).toBe(0);
+    expect(termImportance('aaaa')).toBe(0);
+    expect(termImportance('lattice')).toBeGreaterThan(0);
   });
 
   it('normalizes, deduplicates, filters, ranks, and caps terms', () => {

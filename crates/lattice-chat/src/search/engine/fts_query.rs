@@ -189,8 +189,8 @@ mod tests {
     }
 
     /// The minimum-length rule is unchanged for space-separated scripts: this
-    /// path has no stoplist, so a three-letter word still competes on salience,
-    /// but a shorter one never enters the query at all.
+    /// path has no stopword list, so a three-letter word still competes on
+    /// keyword score, but a shorter one never enters the query at all.
     #[test]
     fn a_word_below_the_minimum_length_is_still_dropped() {
         let terms = terms_of("the cat sat on retention policies");

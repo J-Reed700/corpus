@@ -363,7 +363,7 @@ pub(crate) async fn suggest_duplicates_in(
     prompt: &str,
     timestamp: i64,
 ) -> Result<()> {
-    let new_terms = lexical_terms(prompt);
+    let new_words = word_set(prompt);
     let rows = sqlx::query(
         "SELECT card_id,prompt_json FROM learning_recall_card_profiles WHERE program_id=? AND card_id<>?",
     )
@@ -375,7 +375,7 @@ pub(crate) async fn suggest_duplicates_in(
         let other_id: String = row.get("card_id");
         let other_prompt: String = serde_json::from_str(row.get("prompt_json"))
             .map_err(|error| AppError::InvalidState(format!("Invalid recall prompt: {error}")))?;
-        let similarity = jaccard(&new_terms, &lexical_terms(&other_prompt));
+        let similarity = word_overlap_ratio(&new_words, &word_set(&other_prompt));
         if similarity < 0.65 {
             continue;
         }
@@ -407,17 +407,19 @@ pub(crate) async fn suggest_duplicates_in(
     Ok(())
 }
 
-fn lexical_terms(value: &str) -> HashSet<String> {
+fn word_set(value: &str) -> HashSet<String> {
     value
         .split(|ch: char| !ch.is_alphanumeric())
         .map(str::to_lowercase)
         .filter(|word| word.chars().count() >= 2)
         .collect()
 }
-fn jaccard(a: &HashSet<String>, b: &HashSet<String>) -> f64 {
-    let intersection = a.intersection(b).count();
-    if intersection == 0 {
+
+/// Fraction of unique words shared by both sets (`shared / total_unique`).
+fn word_overlap_ratio(a: &HashSet<String>, b: &HashSet<String>) -> f64 {
+    let shared = a.intersection(b).count();
+    if shared == 0 {
         return 0.0;
     }
-    intersection as f64 / a.union(b).count().max(1) as f64
+    shared as f64 / a.union(b).count().max(1) as f64
 }

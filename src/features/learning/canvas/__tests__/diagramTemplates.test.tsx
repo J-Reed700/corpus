@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { canvasTextOutline, parseCanvasScene, type CanvasScene } from '@/features/learning/canvas/canvasScene';
 import {
-  DUAL_CODING_TEMPLATES,
-  buildDualCodingSceneElements,
+  DIAGRAM_TEMPLATES,
+  buildDiagramSceneElements,
   buildLessonMermaidDiagram,
-  type DualCodingTemplateId,
-} from '@/features/learning/canvas/dualCodingTemplates';
-import DualCodingToolbar from '@/features/learning/canvas/DualCodingToolbar';
+  type DiagramTemplateId,
+} from '@/features/learning/canvas/diagramTemplates';
+import DiagramTemplatesToolbar from '@/features/learning/canvas/DiagramTemplatesToolbar';
 
 vi.mock('@excalidraw/excalidraw', () => ({
   serializeAsJSON: (elements: unknown[], _state: unknown, _files: unknown, source: string) =>
@@ -27,7 +27,7 @@ vi.mock('@/components/TiptapEditor/mermaid/MermaidFigure', () => ({
   ),
 }));
 
-describe('Dual Coding Visual Templates', () => {
+describe('Diagram Visual Templates', () => {
   const sampleTitle = 'Photosynthesis & Carbon Fixation';
   const samplePoints = [
     'Light-Dependent Reactions',
@@ -36,13 +36,13 @@ describe('Dual Coding Visual Templates', () => {
     'RuBisCO Carbon Fixation',
   ];
 
-  it('defines 4 structured dual coding templates', () => {
-    expect(DUAL_CODING_TEMPLATES).toHaveLength(4);
-    const ids = DUAL_CODING_TEMPLATES.map((t) => t.id);
+  it('defines 4 structured diagram templates', () => {
+    expect(DIAGRAM_TEMPLATES).toHaveLength(4);
+    const ids = DIAGRAM_TEMPLATES.map((t) => t.id);
     expect(ids).toEqual(['concept_map', 'compare_contrast', 'process_flow', 'visual_analogy']);
   });
 
-  const templateIds: DualCodingTemplateId[] = [
+  const templateIds: DiagramTemplateId[] = [
     'concept_map',
     'compare_contrast',
     'process_flow',
@@ -50,7 +50,7 @@ describe('Dual Coding Visual Templates', () => {
   ];
 
   it.each(templateIds)('generates valid Excalidraw elements for template: %s', (templateId) => {
-    const elements = buildDualCodingSceneElements(templateId, sampleTitle, samplePoints);
+    const elements = buildDiagramSceneElements(templateId, sampleTitle, samplePoints);
     expect(elements.length).toBeGreaterThan(5);
 
     // Validate Excalidraw element contract for canvas_repository.rs and Excalidraw
@@ -86,7 +86,7 @@ describe('Dual Coding Visual Templates', () => {
     expect(outline.length).toBeGreaterThan(0);
     // At least one outline entry contains part of the title or key points
     const hasRecognizableLabel = outline.some(
-      (line) => line.includes('Photosynthesis') || line.includes('Reactions') || line.includes('Core') || line.includes('Dual Coding'),
+      (line) => line.includes('Photosynthesis') || line.includes('Reactions') || line.includes('Core') || line.includes('Notes & Diagram'),
     );
     expect(hasRecognizableLabel).toBe(true);
   });
@@ -109,7 +109,7 @@ describe('Dual Coding Visual Templates', () => {
   });
 });
 
-describe('DualCodingToolbar component', () => {
+describe('DiagramTemplatesToolbar component', () => {
   const onApplyTemplate = vi.fn();
   const sampleBlocks = [
     { id: 'b1', title: 'Light Energy Harvesting', body: 'Photons excite electrons in chlorophyll P680 and P700.' },
@@ -132,9 +132,9 @@ describe('DualCodingToolbar component', () => {
     });
   });
 
-  it('renders dual coding cognitive explanation banner and template buttons', () => {
+  it('renders diagram explanation banner and template buttons', () => {
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Cellular Bioenergetics"
         lessonObjective="Understand photosynthetic electron transport and carbon assimilation."
         lessonBlocks={sampleBlocks}
@@ -142,8 +142,8 @@ describe('DualCodingToolbar component', () => {
       />,
     );
 
-    expect(screen.getByText('Dual Coding')).toBeVisible();
-    expect(screen.getByText('Dual Coding & Visualization rationale')).toBeVisible();
+    expect(screen.getByText('Diagram Templates')).toBeVisible();
+    expect(screen.getByText('Why pair diagrams with notes')).toBeVisible();
     expect(
       screen.getByText(/Pair key concepts with sketches or diagrams/),
     ).toBeInTheDocument();
@@ -151,13 +151,13 @@ describe('DualCodingToolbar component', () => {
     expect(screen.getByRole('button', { name: /Concept Map/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /Compare & Contrast/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /Process Flowchart/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /Mental Imagery Split/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Notes & Diagram Split/ })).toBeVisible();
   });
 
   it('triggers onApplyTemplate with valid scene JSON, outline, and element count on click', async () => {
     const user = userEvent.setup();
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Cellular Bioenergetics"
         lessonObjective="Understand photosynthetic electron transport."
         lessonBlocks={sampleBlocks}
@@ -183,7 +183,7 @@ describe('DualCodingToolbar component', () => {
   it('keeps a white canvas in dark mode, where Excalidraw inverts it', async () => {
     const user = userEvent.setup();
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Cellular Bioenergetics"
         lessonBlocks={sampleBlocks}
         theme="dark"
@@ -200,7 +200,7 @@ describe('DualCodingToolbar component', () => {
   it('toggles side-by-side reference drawer and displays lesson text and objective', async () => {
     const user = userEvent.setup();
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Cellular Bioenergetics"
         lessonObjective="Master ATP synthesis mechanisms."
         lessonBlocks={sampleBlocks}
@@ -225,7 +225,7 @@ describe('DualCodingToolbar component', () => {
     const user = userEvent.setup();
     const writeSpy = vi.spyOn(navigator.clipboard, 'writeText');
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Cellular Bioenergetics"
         lessonObjective="Master ATP synthesis mechanisms."
         lessonBlocks={sampleBlocks}
@@ -263,7 +263,7 @@ describe('DualCodingToolbar component', () => {
   it('renders fallback message when lessonBlocks is empty or omitted', async () => {
     const user = userEvent.setup();
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Isolated Visual Studio"
         onApplyTemplate={onApplyTemplate}
       />,
@@ -280,7 +280,7 @@ describe('DualCodingToolbar component', () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('Clipboard denied'));
 
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Protected Session"
         lessonBlocks={sampleBlocks}
         onApplyTemplate={onApplyTemplate}
@@ -300,7 +300,7 @@ describe('DualCodingToolbar component', () => {
     vi.useFakeTimers();
 
     render(
-      <DualCodingToolbar
+      <DiagramTemplatesToolbar
         lessonTitle="Timer Test"
         lessonBlocks={sampleBlocks}
         onApplyTemplate={onApplyTemplate}
@@ -337,7 +337,7 @@ describe('DualCodingToolbar component', () => {
   });
 
   it('exercises template generation with empty titles, single points, and undefined arguments', () => {
-    const templates: DualCodingTemplateId[] = [
+    const templates: DiagramTemplateId[] = [
       'concept_map',
       'compare_contrast',
       'process_flow',
@@ -346,15 +346,15 @@ describe('DualCodingToolbar component', () => {
 
     for (const t of templates) {
       // Empty title and undefined points
-      const emptyElements = buildDualCodingSceneElements(t, '   ', undefined);
+      const emptyElements = buildDiagramSceneElements(t, '   ', undefined);
       expect(emptyElements.length).toBeGreaterThan(0);
 
       // Single item points
-      const singlePointElements = buildDualCodingSceneElements(t, '', ['Only Single Point']);
+      const singlePointElements = buildDiagramSceneElements(t, '', ['Only Single Point']);
       expect(singlePointElements.length).toBeGreaterThan(0);
 
       // Points containing whitespace
-      const whitespaceElements = buildDualCodingSceneElements(t, 'Specific Title', ['', '  ', 'Real Concept']);
+      const whitespaceElements = buildDiagramSceneElements(t, 'Specific Title', ['', '  ', 'Real Concept']);
       expect(whitespaceElements.length).toBeGreaterThan(0);
     }
   });

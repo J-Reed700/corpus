@@ -418,7 +418,7 @@ fn fuse_ranked_uses_plain_rrf_even_under_convex_or_adaptive_strategy() {
     // Pass 1 carries cross-encoder probabilities (sharp 0.99 vs 0.05); Pass 2
     // carries flat RRF weights (0.09 vs 0.088). Plain rank fusion treats both
     // passes' rank-0 entries equally, so `pass2_top` ties `pass1_top` by score
-    // and is not crushed by score-dispersion modulation or TMM rescaling.
+    // and is not crushed by score-spread weight adjustment or floor-to-max rescaling.
     let pass1 = branch(
         BranchKind::Fused,
         1.0,

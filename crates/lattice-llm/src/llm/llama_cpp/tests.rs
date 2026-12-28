@@ -2304,7 +2304,7 @@ fn structured_json_reusing_shared_source_quotes_does_not_trigger_repetition_dete
 }
 
 #[test]
-fn perturbed_repetition_loop_is_caught_by_shingle_detector() {
+fn perturbed_repetition_loop_is_caught_by_phrase_detector() {
     let mut decoder = streaming::Decoder::for_completion();
     let mut tripped = false;
     for i in 0..200 {
