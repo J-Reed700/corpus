@@ -179,7 +179,7 @@ Return an entries array with one entry for each claim, naming it in of by its id
   "include_reasoning": false,
   "sampling": null,
   "thinking": "off",
-  "max_output_tokens": 30675,
+  "max_output_tokens": 30667,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",

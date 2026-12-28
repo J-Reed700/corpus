@@ -151,20 +151,20 @@ async fn a_claim_too_large_for_one_request_is_judged_in_parts_by_passage() {
             ),
         ],
     );
-    let part = |passages: Vec<usize>| Item {
+    let part = |passages: Vec<usize>, tag: Option<(usize, usize)>| Item {
         claim: 0,
         passages,
         context: Context::Unit,
-        part: None,
+        part: tag,
     };
     let window = (1..)
         .map(|step| step * 64)
         .find(|window| {
-            fits_at(&harness, *window, &[part(vec![0])])
-                && fits_at(&harness, *window, &[part(vec![1])])
+            fits_at(&harness, *window, &[part(vec![0], Some((1, 2)))])
+                && fits_at(&harness, *window, &[part(vec![1], Some((2, 2)))])
         })
         .unwrap();
-    assert!(!fits_at(&harness, window, &[part(vec![0, 1])]));
+    assert!(!fits_at(&harness, window, &[part(vec![0, 1], None)]));
     let llm = ScriptedVerifier::answering(window, |_, sentences| {
         let supporting = sentences
             .iter()

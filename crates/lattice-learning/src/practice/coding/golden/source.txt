@@ -284,7 +284,7 @@ Rules:
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120307,
+  "max_output_tokens": 120299,
   "stop": [],
   "want_logprobs": false
 }
@@ -575,7 +575,7 @@ Rules:
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120307,
+  "max_output_tokens": 120299,
   "stop": [],
   "want_logprobs": false
 }
@@ -866,7 +866,7 @@ Rules:
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120307,
+  "max_output_tokens": 120299,
   "stop": [],
   "want_logprobs": false
 }
@@ -1159,7 +1159,7 @@ The learner will be handed one misreading as buggy code to repair, so write each
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120252,
+  "max_output_tokens": 120244,
   "stop": [],
   "want_logprobs": false
 }
@@ -1452,7 +1452,7 @@ The learner will be handed one misreading as buggy code to repair, so write each
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120251,
+  "max_output_tokens": 120243,
   "stop": [],
   "want_logprobs": false
 }
@@ -1745,7 +1745,7 @@ The learner will be handed one misreading as buggy code to repair, so write each
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120252,
+  "max_output_tokens": 120244,
   "stop": [],
   "want_logprobs": false
 }
@@ -2036,7 +2036,7 @@ Rules:
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120313,
+  "max_output_tokens": 120305,
   "stop": [],
   "want_logprobs": false
 }
@@ -2327,7 +2327,7 @@ Rules:
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120307,
+  "max_output_tokens": 120299,
   "stop": [],
   "want_logprobs": false
 }
@@ -2624,7 +2624,7 @@ Fix the reference, or the cases that disagree with the statement. Answer the sam
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 119918,
+  "max_output_tokens": 119902,
   "stop": [],
   "want_logprobs": false
 }
@@ -2917,7 +2917,7 @@ The learner will be handed one misreading as buggy code to repair, so write each
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 120252,
+  "max_output_tokens": 120244,
   "stop": [],
   "want_logprobs": false
 }
@@ -3216,7 +3216,7 @@ Fix the reference, or the cases that disagree with the statement. Answer the sam
   "include_reasoning": false,
   "sampling": null,
   "thinking": "on",
-  "max_output_tokens": 119863,
+  "max_output_tokens": 119847,
   "stop": [],
   "want_logprobs": false
 }

@@ -48,7 +48,7 @@ For each item, choose the one candidate passage that directly addresses the spec
   "include_reasoning": false,
   "sampling": null,
   "thinking": "off",
-  "max_output_tokens": 121201,
+  "max_output_tokens": 121193,
   "stop": [],
   "want_logprobs": false,
   "priority": "background",
