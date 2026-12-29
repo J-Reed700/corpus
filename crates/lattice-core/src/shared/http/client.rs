@@ -49,16 +49,18 @@ pub fn loopback_client_builder() -> ClientBuilder {
 /// app builds more than a dozen clients. A certificate trusted or distrusted
 /// while the app runs counts from its next start.
 ///
-/// `None` when there are none to share: reqwest then looks for itself, and the
-/// next client asks again.
+/// `None` when there are none to share: reqwest then looks for itself.
 fn trusted_roots() -> Option<&'static [Certificate]> {
     // global-state: which certificates the machine trusts is the same for every
     // client in the process.
     static ROOTS: OnceLock<Vec<Certificate>> = OnceLock::new();
 
-    if let Some(roots) = ROOTS.get() {
-        return Some(roots);
-    }
+    // Read inside, so clients made at the same moment wait for one reading.
+    let roots = ROOTS.get_or_init(read_trusted_roots);
+    (!roots.is_empty()).then_some(roots.as_slice())
+}
+
+fn read_trusted_roots() -> Vec<Certificate> {
     let found = rustls_native_certs::load_native_certs();
     for error in &found.errors {
         tracing::warn!(%error, "Could not read some of the certificates this machine trusts");
@@ -66,16 +68,12 @@ fn trusted_roots() -> Option<&'static [Certificate]> {
     // System stores hold a few that rustls can't use. reqwest skips those in
     // the list it reads, but refuses to build a client that is given one.
     let mut accepted = RootCertStore::empty();
-    let roots: Vec<Certificate> = found
+    found
         .certs
         .into_iter()
         .filter(|root| accepted.add(root.clone()).is_ok())
         .filter_map(|root| Certificate::from_der(&root).ok())
-        .collect();
-    if roots.is_empty() {
-        return None;
-    }
-    Some(ROOTS.get_or_init(|| roots))
+        .collect()
 }
 
 fn should_disable_system_proxy() -> bool {
