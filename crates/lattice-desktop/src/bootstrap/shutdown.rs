@@ -1,17 +1,28 @@
+//! What Lattice does when it quits, or could not start.
+
 use super::background_workers::BackgroundWorkers;
 use crate::features::hub::runtime_host::{HubHostController, EXIT_DRAIN};
 use crate::features::llm::engine::sidecar_manager::SidecarRegistry;
+use crate::infrastructure::observability::tracing::shutdown_tracing;
 use crate::interfaces::di::Container;
+use lattice_core::shared::error::Result;
+use lattice_core::shared::persistence::Database;
+use lattice_core::shared::runtime::background::BackgroundTasks;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
-use tauri::Manager;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
 
 // global-state: process-wide idempotency guard so macOS WindowEvent::Destroyed
 // followed by ExitRequested never runs graceful_shutdown twice.
 static SHUTDOWN_STARTED: AtomicBool = AtomicBool::new(false);
 
-/// Extended timeout to handle SQLite busy / WAL checkpoint conditions.
+/// Bounded wait to empty the write-ahead log. Without it the log stays on disk
+/// until the next launch, and nothing is lost.
+const WAL_TRUNCATE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Extended timeout for connections still busy with a statement.
 const DB_CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Bounded wait for `BackgroundTasks` workers to finish critical writes.
 const TASKS_WAIT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -35,15 +46,194 @@ const HUB_STOP_TIMEOUT: Duration = Duration::from_secs(2);
 const INDEX_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Outer bound on everything before the database closes, so that
 /// `database.close()` always receives its dedicated final `DB_CLOSE_TIMEOUT`.
-/// Phase 1 (concurrent Hub/sidecar/task/job/worker drain) takes at most
-/// max(2s, 2.5s, 4s, 5s + 2s, 4s) = 7s, which leaves Phase 2 (concurrent index
-/// flushes) at least 5s. The summary, folder and course closes are each held
-/// to 2s; the vector flush runs until this bound.
+/// Stopping the Hub, sidecars, tasks, jobs and workers, all at once, takes at
+/// most max(2s, 2.5s, 4s, 5s + 2s, 4s) = 7s, which leaves the indexes at least
+/// 5s. The summary, folder and course closes are each held to 2s; the vector
+/// flush runs until this bound.
 const PRE_DB_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(12);
 /// Process-wide hard safety net strictly greater than
-/// `PRE_DB_SHUTDOWN_TIMEOUT + DB_CLOSE_TIMEOUT` (12s + 10s = 22s), preventing
-/// earlier phases from ever starving `database.close()`.
+/// `PRE_DB_SHUTDOWN_TIMEOUT + WAL_TRUNCATE_TIMEOUT + DB_CLOSE_TIMEOUT`
+/// (12s + 2s + 10s = 24s), so earlier steps never starve `database.close()`.
 const TOTAL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(25);
+
+/// Stops everything Lattice is running and closes its library, when it quits or
+/// could not start. Runs once: any later call returns at once.
+pub fn graceful_shutdown(app: &AppHandle) {
+    if SHUTDOWN_STARTED.swap(true, Ordering::AcqRel) {
+        tracing::debug!(
+            "Graceful shutdown already completed or in progress; skipping duplicate call"
+        );
+        return;
+    }
+    let started = Instant::now();
+    tracing::info!("Exit requested, starting graceful shutdown");
+    refuse_new_work(app);
+
+    tauri::async_runtime::block_on(async {
+        let in_time = tokio::time::timeout(TOTAL_SHUTDOWN_TIMEOUT, shut_down(app))
+            .await
+            .is_ok();
+        if in_time {
+            tracing::info!(
+                duration_ms = started.elapsed().as_millis(),
+                "Graceful shutdown completed successfully"
+            );
+        } else {
+            tracing::error!(
+                timeout_secs = TOTAL_SHUTDOWN_TIMEOUT.as_secs(),
+                "Graceful shutdown timed out, forcing exit"
+            );
+        }
+        // Writes out the OTEL spans and log lines still in memory, also before a
+        // forced exit.
+        shutdown_tracing();
+        if !in_time {
+            std::process::exit(0);
+        }
+    });
+}
+
+/// Closes the ways to start work and tells what is running to stop, so that the
+/// waits that follow end.
+fn refuse_new_work(app: &AppHandle) {
+    if let Some(tasks) = app.try_state::<Arc<BackgroundTasks>>() {
+        tasks.close();
+    }
+    if let Some(container) = app.try_state::<Container>() {
+        container.jobs().close();
+    }
+    if let Some(cancel) = app.try_state::<CancellationToken>() {
+        cancel.cancel();
+    }
+}
+
+/// The order of a shutdown: what writes stops, the indexes are saved, and the
+/// database, which both need, closes last.
+async fn shut_down(app: &AppHandle) {
+    let before_database = async {
+        // At the same time, so that a model server can finish its cleanup while
+        // the work that used it settles.
+        tokio::join!(
+            stop_hub(app),
+            stop_sidecars(app),
+            wait_for_tasks(app),
+            stop_jobs(app),
+            stop_workers(app)
+        );
+        if let Some(container) = app.try_state::<Container>() {
+            save_indexes(&container).await;
+        }
+    };
+    if tokio::time::timeout(PRE_DB_SHUTDOWN_TIMEOUT, before_database)
+        .await
+        .is_err()
+    {
+        tracing::error!(
+            timeout_secs = PRE_DB_SHUTDOWN_TIMEOUT.as_secs(),
+            "Pre-database shutdown phases exceeded budget; proceeding to close database"
+        );
+    }
+
+    if let Some(container) = app.try_state::<Container>() {
+        close_database(container.database()).await;
+    } else {
+        tracing::warn!("Container not available during shutdown");
+    }
+}
+
+/// What `work` returns, or `None` when `limit` passes first. The shutdown goes on
+/// without it then, and the log names the step: the desktop tests look there for
+/// "Database close timed out".
+async fn within<T>(limit: Duration, step: &str, work: impl Future<Output = T>) -> Option<T> {
+    let done = tokio::time::timeout(limit, work).await.ok();
+    if done.is_none() {
+        tracing::warn!(timeout_secs = limit.as_secs(), "{step} timed out");
+    }
+    done
+}
+
+async fn stop_hub(app: &AppHandle) {
+    if let Some(hub) = app.try_state::<HubHostController>() {
+        within(
+            HUB_STOP_TIMEOUT,
+            "Memory Hub host stop",
+            hub.stop(EXIT_DRAIN),
+        )
+        .await;
+    }
+}
+
+async fn stop_sidecars(app: &AppHandle) {
+    if let Some(registry) = app.try_state::<Arc<SidecarRegistry>>() {
+        let count = registry.kill_all_and_wait(SIDECAR_SHUTDOWN_TIMEOUT).await;
+        if count > 0 {
+            tracing::info!(count, "Stopped the llama-server sidecars");
+        }
+    }
+}
+
+async fn wait_for_tasks(app: &AppHandle) {
+    if let Some(tasks) = app.try_state::<Arc<BackgroundTasks>>() {
+        within(
+            TASKS_WAIT_TIMEOUT,
+            "Waiting for background tasks",
+            tasks.wait(),
+        )
+        .await;
+    }
+}
+
+/// Running jobs reach their cancellation points and are saved as pending or
+/// interrupted. What still runs after that is suspended in bulk, so the next
+/// launch does not take an orderly exit for a crash.
+async fn stop_jobs(app: &AppHandle) {
+    let Some(container) = app.try_state::<Container>() else {
+        return;
+    };
+    let jobs = container.jobs();
+    within(JOBS_DRAIN_TIMEOUT, "Waiting for running jobs", jobs.drain()).await;
+    let suspended = within(
+        SUSPEND_RUNNING_TIMEOUT,
+        "Suspending the jobs still running",
+        jobs.suspend_running(),
+    )
+    .await;
+    match suspended {
+        None | Some(Ok(0)) => {}
+        Some(Ok(count)) => tracing::info!(count, "Suspended jobs still running at exit"),
+        Some(Err(error)) => tracing::error!(%error, "Could not suspend the jobs still running"),
+    }
+}
+
+async fn stop_workers(app: &AppHandle) {
+    let cancel = app.try_state::<CancellationToken>();
+    let workers = app.try_state::<BackgroundWorkers>();
+    if let (Some(cancel), Some(workers)) = (cancel, workers) {
+        within(
+            WORKERS_STOP_TIMEOUT,
+            "Background workers stop",
+            workers.stop(&cancel),
+        )
+        .await;
+    }
+}
+
+/// Saves every search index at the same time. The database is still open: the
+/// vector index's manifest holds row counts from it, which decide whether the
+/// next launch can trust that index or rebuilds it from SQLite.
+async fn save_indexes(container: &Container) {
+    let vectors = async {
+        if let Some(persistence) = container.search.index_persistence() {
+            flush_vector_index(persistence.flush_if_dirty()).await;
+        }
+    };
+    tokio::join!(
+        vectors,
+        flush_summary_index(container),
+        close_folder_index(container),
+        close_course_indexes(container)
+    );
+}
 
 /// Run the vector index flush with no limit of its own. The save removes the
 /// manifest before it writes, and the manifest is written again only after the
@@ -51,9 +241,7 @@ const TOTAL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(25);
 /// so the next launch rebuilds the index from SQLite, and an index large enough
 /// to miss a short limit would miss it on every quit.
 /// `PRE_DB_SHUTDOWN_TIMEOUT` bounds it.
-async fn flush_vector_index(
-    flush: impl std::future::Future<Output = lattice_core::shared::error::Result<bool>>,
-) {
+async fn flush_vector_index(flush: impl Future<Output = Result<bool>>) {
     match flush.await {
         Ok(true) => tracing::info!("Vector index flushed before shutdown"),
         Ok(false) => {}
@@ -64,294 +252,80 @@ async fn flush_vector_index(
     }
 }
 
-pub fn graceful_shutdown(app_handle: &tauri::AppHandle) {
-    if SHUTDOWN_STARTED.swap(true, Ordering::AcqRel) {
-        tracing::debug!(
-            "Graceful shutdown already completed or in progress; skipping duplicate call"
-        );
-        return;
-    }
-    let started = std::time::Instant::now();
-    tracing::info!("Exit requested, starting graceful shutdown");
-
-    // Close background admission and broadcast cancellation before waiting.
-    if let Some(tasks) = app_handle
-        .try_state::<std::sync::Arc<lattice_core::shared::runtime::background::BackgroundTasks>>()
-    {
-        tasks.close();
-    }
-    if let Some(container) = app_handle.try_state::<Container>() {
-        container.jobs().close();
-    }
-    if let Some(cancel) = app_handle.try_state::<CancellationToken>() {
-        cancel.cancel();
-    }
-
-    tauri::async_runtime::block_on(async {
-        let shutdown_future = async {
-            let pre_db_phases = async {
-                // Phase 1: Gracefully stop the Hub host and sidecars, and drain
-                // tasks, jobs, and background workers, all concurrently, so
-                // sidecars can finish
-                // `SIGTERM` cleanup alongside in-flight work settling.
-                let sidecars_phase = async {
-                    if let Some(registry) =
-                        app_handle.try_state::<std::sync::Arc<SidecarRegistry>>()
-                    {
-                        let killed = registry.kill_all_and_wait(SIDECAR_SHUTDOWN_TIMEOUT).await;
-                        if killed > 0 {
-                            tracing::info!(
-                                count = killed,
-                                "Stopped {} llama-server sidecar(s) during shutdown",
-                                killed
-                            );
-                        }
-                    }
-                };
-
-                let tasks_phase =
-                    async {
-                        if let Some(tasks) = app_handle.try_state::<std::sync::Arc<
-                            lattice_core::shared::runtime::background::BackgroundTasks,
-                        >>() {
-                            if tokio::time::timeout(TASKS_WAIT_TIMEOUT, tasks.wait())
-                                .await
-                                .is_err()
-                            {
-                                tracing::warn!(
-                                    timeout_secs = TASKS_WAIT_TIMEOUT.as_secs(),
-                                    "Background tasks did not finish in time"
-                                );
-                            }
-                        }
-                    };
-
-                let jobs_phase = async {
-                    if let Some(container) = app_handle.try_state::<Container>() {
-                        // Running jobs reach their cancellation points and are
-                        // saved as pending or interrupted before DB close. What
-                        // is still running after the drain window is suspended
-                        // in bulk so the next launch does not treat an orderly
-                        // exit as a crash.
-                        if tokio::time::timeout(JOBS_DRAIN_TIMEOUT, container.jobs().drain())
-                            .await
-                            .is_err()
-                        {
-                            tracing::warn!(
-                                timeout_secs = JOBS_DRAIN_TIMEOUT.as_secs(),
-                                "Some jobs did not stop in time"
-                            );
-                        }
-                        match tokio::time::timeout(
-                            SUSPEND_RUNNING_TIMEOUT,
-                            container.jobs().suspend_running(),
-                        )
-                        .await
-                        {
-                            Ok(Ok(0)) => {}
-                            Ok(Ok(count)) => {
-                                tracing::info!(count, "Suspended jobs still running at exit")
-                            }
-                            Ok(Err(error)) => {
-                                tracing::error!(
-                                    %error,
-                                    "Could not suspend the jobs still running"
-                                )
-                            }
-                            Err(_) => tracing::warn!(
-                                timeout_secs = SUSPEND_RUNNING_TIMEOUT.as_secs(),
-                                "Suspending still-running jobs timed out"
-                            ),
-                        }
-                    }
-                };
-
-                let workers_phase = async {
-                    if let Some(cancel) = app_handle.try_state::<CancellationToken>() {
-                        if let Some(workers) = app_handle.try_state::<BackgroundWorkers>() {
-                            if tokio::time::timeout(WORKERS_STOP_TIMEOUT, workers.stop(&cancel))
-                                .await
-                                .is_err()
-                            {
-                                tracing::warn!(
-                                    timeout_secs = WORKERS_STOP_TIMEOUT.as_secs(),
-                                    "Background workers stop timed out"
-                                );
-                            }
-                        }
-                    }
-                };
-
-                let hub_phase = async {
-                    if let Some(hub_host) = app_handle.try_state::<HubHostController>() {
-                        if tokio::time::timeout(HUB_STOP_TIMEOUT, hub_host.stop(EXIT_DRAIN))
-                            .await
-                            .is_err()
-                        {
-                            tracing::warn!(
-                                timeout_secs = HUB_STOP_TIMEOUT.as_secs(),
-                                "Memory Hub host stop timed out"
-                            );
-                        }
-                    }
-                };
-
-                tokio::join!(
-                    hub_phase,
-                    sidecars_phase,
-                    tasks_phase,
-                    jobs_phase,
-                    workers_phase
-                );
-
-                // Phase 2: Flush all independent search/vector/file indexes
-                // concurrently before the database closes.
-                if let Some(container) = app_handle.try_state::<Container>() {
-                    let vector_flush = async {
-                        // Before the database closes, because writing the
-                        // index's manifest reads the row counts that decide
-                        // whether the next launch can trust it. Without this
-                        // the index is still correct — the next launch just
-                        // rebuilds it from SQLite.
-                        if let Some(persistence) = container.search.index_persistence() {
-                            flush_vector_index(persistence.flush_if_dirty()).await;
-                        }
-                    };
-
-                    let summary_flush = async {
-                        match tokio::time::timeout(
-                            INDEX_CLOSE_TIMEOUT,
-                            container.summary_tier().flush_all(),
-                        )
-                        .await
-                        {
-                            Ok(Ok(0)) => {}
-                            Ok(Ok(count)) => tracing::info!(
-                                count,
-                                "Summary vector index(es) flushed before shutdown"
-                            ),
-                            Ok(Err(error)) => tracing::warn!(
-                                %error,
-                                "Could not flush summary vector index before shutdown"
-                            ),
-                            Err(_) => tracing::warn!(
-                                timeout_secs = INDEX_CLOSE_TIMEOUT.as_secs(),
-                                "Summary vector index flush timed out"
-                            ),
-                        }
-                    };
-
-                    let folder_flush = async {
-                        if let Some(folder_index) = container.folder_index() {
-                            if tokio::time::timeout(INDEX_CLOSE_TIMEOUT, folder_index.shutdown())
-                                .await
-                                .is_err()
-                            {
-                                tracing::warn!(
-                                    timeout_secs = INDEX_CLOSE_TIMEOUT.as_secs(),
-                                    "Folder index shutdown timed out"
-                                );
-                            }
-                        }
-                    };
-
-                    let course_flush = async {
-                        if let Some(course_indexes) = container.course_indexes() {
-                            if tokio::time::timeout(INDEX_CLOSE_TIMEOUT, course_indexes.close_all())
-                                .await
-                                .is_err()
-                            {
-                                tracing::warn!(
-                                    timeout_secs = INDEX_CLOSE_TIMEOUT.as_secs(),
-                                    "Course index shutdown timed out"
-                                );
-                            }
-                        }
-                    };
-
-                    tokio::join!(vector_flush, summary_flush, folder_flush, course_flush);
-                }
-            };
-
-            if tokio::time::timeout(PRE_DB_SHUTDOWN_TIMEOUT, pre_db_phases)
-                .await
-                .is_err()
-            {
-                tracing::error!(
-                    timeout_secs = PRE_DB_SHUTDOWN_TIMEOUT.as_secs(),
-                    "Pre-database shutdown phases exceeded budget; proceeding to close database"
-                );
-            }
-
-            // Phase 3: Close database connections in their own dedicated
-            // window that cannot be starved by earlier shutdown phases.
-            if let Some(container) = app_handle.try_state::<Container>() {
-                tracing::info!("Closing database connections");
-
-                let database = container.database();
-                let connection_count = database.open_connections();
-                tracing::debug!(
-                    active_connections = connection_count,
-                    "Database connection pool status before close"
-                );
-
-                // Truncate the WAL before closing so bulk writes from this
-                // session do not remain on disk between launches.
-                match tokio::time::timeout(
-                    Duration::from_secs(2),
-                    database.wal_checkpoint_truncate(),
-                )
-                .await
-                {
-                    Ok(Ok((busy, log, checkpointed))) => tracing::debug!(
-                        busy,
-                        log,
-                        checkpointed,
-                        "WAL checkpointed and truncated before shutdown"
-                    ),
-                    Ok(Err(error)) => tracing::debug!(
-                        %error,
-                        "WAL truncate checkpoint skipped during shutdown"
-                    ),
-                    Err(_) => tracing::debug!(
-                        "WAL truncate checkpoint timed out during shutdown; proceeding to close"
-                    ),
-                }
-
-                match tokio::time::timeout(DB_CLOSE_TIMEOUT, database.close()).await {
-                    Ok(_) => tracing::info!("Database connections closed successfully"),
-                    Err(_) => tracing::warn!(
-                        timeout_secs = DB_CLOSE_TIMEOUT.as_secs(),
-                        connection_count,
-                        "Database close timed out; the connections close when the process exits"
-                    ),
-                }
-            } else {
-                tracing::warn!("Container not available during shutdown");
-            }
-        };
-
-        match tokio::time::timeout(TOTAL_SHUTDOWN_TIMEOUT, shutdown_future).await {
-            Ok(_) => {
-                tracing::info!(
-                    duration_ms = started.elapsed().as_millis(),
-                    "Graceful shutdown completed successfully"
-                );
-            }
-            Err(_) => {
-                tracing::error!(
-                    timeout_secs = TOTAL_SHUTDOWN_TIMEOUT.as_secs(),
-                    "Graceful shutdown timed out, forcing exit"
-                );
-                // Still flush tracing before forced exit
-                crate::infrastructure::observability::tracing::shutdown_tracing();
-                std::process::exit(0);
-            }
+async fn flush_summary_index(container: &Container) {
+    let flushed = within(
+        INDEX_CLOSE_TIMEOUT,
+        "Summary vector index flush",
+        container.summary_tier().flush_all(),
+    )
+    .await;
+    match flushed {
+        None | Some(Ok(0)) => {}
+        Some(Ok(count)) => {
+            tracing::info!(count, "Summary vector indexes flushed before shutdown");
         }
+        Some(Err(error)) => tracing::warn!(
+            %error,
+            "Could not flush the summary vector index before shutdown"
+        ),
+    }
+}
 
-        // Flush OTEL spans and file logs before exit
-        crate::infrastructure::observability::tracing::shutdown_tracing();
-    });
+async fn close_folder_index(container: &Container) {
+    if let Some(index) = container.folder_index() {
+        within(
+            INDEX_CLOSE_TIMEOUT,
+            "Folder index shutdown",
+            index.shutdown(),
+        )
+        .await;
+    }
+}
+
+async fn close_course_indexes(container: &Container) {
+    if let Some(indexes) = container.course_indexes() {
+        within(
+            INDEX_CLOSE_TIMEOUT,
+            "Course index shutdown",
+            indexes.close_all(),
+        )
+        .await;
+    }
+}
+
+/// Empties the write-ahead log, so what this session wrote does not stay on disk
+/// twice until the next launch, then closes every connection. One still in use
+/// when the limit passes closes with the process.
+async fn close_database(database: &Database) {
+    tracing::info!(
+        connections = database.open_connections(),
+        "Closing database connections"
+    );
+    let checkpoint = within(
+        WAL_TRUNCATE_TIMEOUT,
+        "WAL truncate checkpoint",
+        database.wal_checkpoint_truncate(),
+    )
+    .await;
+    match checkpoint {
+        None => {}
+        Some(Ok((busy, log, checkpointed))) => tracing::debug!(
+            busy,
+            log,
+            checkpointed,
+            "WAL checkpointed and truncated before shutdown"
+        ),
+        Some(Err(error)) => tracing::debug!(
+            %error,
+            "WAL truncate checkpoint skipped during shutdown"
+        ),
+    }
+    if within(DB_CLOSE_TIMEOUT, "Database close", database.close())
+        .await
+        .is_some()
+    {
+        tracing::info!("Database connections closed successfully");
+    }
 }
 
 #[cfg(test)]
@@ -385,9 +359,10 @@ mod tests {
             phase1_worst_case + phase2_worst_case
         );
         assert!(
-            TOTAL_SHUTDOWN_TIMEOUT > PRE_DB_SHUTDOWN_TIMEOUT + DB_CLOSE_TIMEOUT,
-            "TOTAL_SHUTDOWN_TIMEOUT ({TOTAL_SHUTDOWN_TIMEOUT:?}) must exceed PRE_DB_SHUTDOWN_TIMEOUT + DB_CLOSE_TIMEOUT ({:?})",
-            PRE_DB_SHUTDOWN_TIMEOUT + DB_CLOSE_TIMEOUT
+            TOTAL_SHUTDOWN_TIMEOUT
+                > PRE_DB_SHUTDOWN_TIMEOUT + WAL_TRUNCATE_TIMEOUT + DB_CLOSE_TIMEOUT,
+            "TOTAL_SHUTDOWN_TIMEOUT ({TOTAL_SHUTDOWN_TIMEOUT:?}) must exceed the time before the database closes and the closing ({:?})",
+            PRE_DB_SHUTDOWN_TIMEOUT + WAL_TRUNCATE_TIMEOUT + DB_CLOSE_TIMEOUT
         );
     }
 }
