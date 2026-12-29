@@ -307,12 +307,114 @@ async fn batch_snapshot_status_precedence_and_error_messages_are_accurate() {
         super::snapshots::build_batch_snapshot_from_sessions("m2", &[c1, c2]).unwrap();
     assert!(matches!(batch_cancelled.status, DownloadStatus::Cancelled));
 
-    let failed_snapshot = super::snapshots::build_single_failed_snapshot(
-        "s-single".into(),
+    let failed_snapshot = super::snapshots::single_file_snapshot(
+        DownloadEvent::Failed {
+            id: "s-single".into(),
+            error: "fallback".into(),
+        },
         &single_failed,
-        "fallback".into(),
     );
     assert_eq!(failed_snapshot.model_id.as_deref(), Some("single-model"));
     assert_eq!(failed_snapshot.error_message.as_deref(), Some("HTTP 401"));
     assert!(matches!(failed_snapshot.status, DownloadStatus::Error));
+}
+
+/// What the row of a download with one file says after each kind of event, for
+/// a download that was at 40 of 200 bytes when it was last saved.
+#[test]
+fn each_event_shows_the_one_file_as_it_now_is() {
+    use lattice_core::domain::download::snapshot::DownloadStatus::{self, *};
+
+    let id = || "one".to_string();
+    let mut paused = DownloadSession::new(
+        id(),
+        "https://example.com/a.pdf".into(),
+        std::path::PathBuf::from("/tmp/a.pdf"),
+        Some(200),
+        None,
+    )
+    .unwrap();
+    paused.start().unwrap();
+    paused.update_progress(40, 10.0);
+    paused.pause().unwrap();
+    let progress = |bytes_downloaded, bytes_per_second| DownloadEvent::Progress {
+        id: id(),
+        bytes_downloaded,
+        bytes_per_second,
+    };
+    let failed = DownloadEvent::Failed {
+        id: id(),
+        error: "HTTP 500".into(),
+    };
+
+    // The event, then the bytes, percentage, speed, seconds left, status and
+    // error it shows.
+    type Row = (
+        u64,
+        Option<f64>,
+        u64,
+        Option<u64>,
+        DownloadStatus,
+        Option<&'static str>,
+    );
+    let rows: [(DownloadEvent, Row); 8] = [
+        (
+            DownloadEvent::Started { id: id() },
+            (0, Some(0.0), 0, None, Pending, None),
+        ),
+        (
+            progress(50, 30.0),
+            (50, Some(25.0), 30, Some(5), Downloading, None),
+        ),
+        (
+            progress(200, 0.0),
+            (200, Some(100.0), 0, None, Downloading, None),
+        ),
+        (
+            DownloadEvent::Paused { id: id() },
+            (40, Some(20.0), 0, None, Paused, None),
+        ),
+        (
+            DownloadEvent::Resumed { id: id() },
+            (40, Some(20.0), 0, None, Paused, None),
+        ),
+        (
+            DownloadEvent::Completed { id: id() },
+            (200, Some(100.0), 0, None, Completed, None),
+        ),
+        (failed, (40, Some(20.0), 0, None, Error, Some("HTTP 500"))),
+        (
+            DownloadEvent::Cancelled { id: id() },
+            (40, Some(20.0), 0, None, Cancelled, None),
+        ),
+    ];
+    for (row, (event, (bytes, percentage, speed, left, status, error))) in
+        rows.into_iter().enumerate()
+    {
+        let name = format!("row {row}");
+        let shown = super::snapshots::single_file_snapshot(event, &paused);
+        assert_eq!(
+            (shown.id.as_str(), shown.filename.as_str()),
+            ("one", "a.pdf"),
+            "{name}"
+        );
+        assert_eq!(shown.destination, "/tmp/a.pdf", "{name}");
+        assert_eq!(
+            (shown.bytes_downloaded, shown.total_bytes),
+            (bytes, Some(200)),
+            "{name}"
+        );
+        assert_eq!(
+            (shown.percentage, shown.bytes_per_second),
+            (percentage, speed),
+            "{name}"
+        );
+        assert_eq!(shown.eta_seconds, left, "{name}");
+        assert_eq!(
+            format!("{:?}", shown.status),
+            format!("{status:?}"),
+            "{name}"
+        );
+        assert_eq!(shown.error_message.as_deref(), error, "{name}");
+    }
 }
