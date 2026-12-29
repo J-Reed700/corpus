@@ -173,4 +173,39 @@ mod tests {
         assert_eq!(info.model_name, "sha256:fixed");
         assert_eq!(info.dimensions, 3);
     }
+
+    /// Embeds a text as its length, and records the size of each batch.
+    #[derive(Default)]
+    struct Recording(parking_lot::Mutex<Vec<usize>>);
+
+    #[async_trait::async_trait]
+    impl EmbeddingPort for Recording {
+        async fn embed_single(&self, text: &str) -> Result<Vec<f32>> {
+            Ok(vec![text.len() as f32])
+        }
+        async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+            self.0.lock().push(texts.len());
+            Ok(texts.iter().map(|text| vec![text.len() as f32]).collect())
+        }
+        fn dimension(&self) -> usize {
+            1
+        }
+        async fn is_ready(&self) -> Result<bool> {
+            Ok(true)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_large_batch_is_embedded_in_parts_and_answered_in_order() {
+        let model = Arc::new(Recording::default());
+        let texts = (1..=150).map(|length| "x".repeat(length)).collect();
+        let embeddings = generate_embeddings_batch_impl(texts, &state(Some(model.clone())))
+            .await
+            .unwrap();
+
+        assert_eq!(*model.0.lock(), [64, 64, 22]);
+        let lengths: Vec<f32> = embeddings.into_iter().flatten().collect();
+        let expected: Vec<f32> = (1..=150_u16).map(f32::from).collect();
+        assert_eq!(lengths, expected);
+    }
 }

@@ -1,4 +1,4 @@
-//! Common test utilities for plugin smoke tests
+//! Common test utilities
 //!
 //! This module provides test harness infrastructure that matches the
 //! production container architecture.
@@ -15,7 +15,7 @@ pub use lattice_core::shared::testing::query_counts;
 ///
 /// This function creates a production-aligned Container using the same
 /// Container::new() signature as main.rs, with minimal configuration
-/// suitable for smoke testing.
+/// suitable for tests.
 pub async fn setup_test_container() -> Result<Container> {
     let temp_dir = std::env::temp_dir().join(format!("recall_test_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&temp_dir).map_err(|e| lattice_core::shared::error::AppError::Io {
@@ -28,7 +28,7 @@ pub async fn setup_test_container() -> Result<Container> {
 
     Container::new(
         connection.database().clone(),
-        None, // No embedding model for smoke tests
+        None, // No embedding model
         temp_dir,
         Arc::default(),
     )

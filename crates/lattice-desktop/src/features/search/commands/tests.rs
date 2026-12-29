@@ -1,10 +1,13 @@
-//! Tests for recency boosting and filtered search widening.
+//! Tests for recency boosting, filtered search widening, and searches the app can't make.
 
 use super::recency::boost_recent;
 use super::searches::{
     collect_filtered_search_results, matches_metadata_filter, ParsedSearchFilter,
 };
 use super::*;
+use crate::tests::common::setup_test_container;
+use lattice_core::application::contracts::search::SearchModeDto;
+use lattice_core::shared::ipc::ErrorCode;
 use std::collections::{HashMap, HashSet};
 
 fn fused(id: &str, score: f32, updated_at: Option<&str>) -> SearchResultDto {
@@ -153,4 +156,53 @@ fn metadata_filter_matches_document_allowlist_and_path_or_extension() {
         &HashMap::new(),
         Some(&disallowed),
     ));
+}
+
+fn by_meaning(query: &str) -> SearchRequestDto {
+    SearchRequestDto {
+        query: query.to_owned(),
+        limit: None,
+        threshold: None,
+        mode: SearchModeDto::Vector,
+    }
+}
+
+#[tokio::test]
+async fn without_an_embedding_model_only_a_search_by_meaning_alone_fails() {
+    let container = setup_test_container().await.unwrap();
+    let search = |mode: &str| hybrid_search_impl(&container, "ice".into(), 10, mode.into());
+
+    for mode in ["keyword", "hybrid"] {
+        let found = search(mode).await.into_result().unwrap();
+        assert!(
+            found.is_empty(),
+            "{mode} found something in an empty library"
+        );
+    }
+    let refused = search("semantic").await.into_result().unwrap_err();
+    assert_eq!(refused.code, ErrorCode::ModelNotLoaded);
+    let refused = semantic_search_impl(&container, by_meaning("ice")).await;
+    assert_eq!(
+        refused.into_result().unwrap_err().code,
+        ErrorCode::ModelNotLoaded
+    );
+}
+
+#[tokio::test]
+async fn a_search_for_nothing_is_refused_whatever_the_mode() {
+    let container = setup_test_container().await.unwrap();
+
+    for mode in ["keyword", "hybrid", "semantic"] {
+        let refused = hybrid_search_impl(&container, " ".into(), 10, mode.into()).await;
+        assert_eq!(
+            refused.into_result().unwrap_err().code,
+            ErrorCode::InvalidInput,
+            "{mode}"
+        );
+    }
+    let refused = semantic_search_impl(&container, by_meaning("")).await;
+    assert_eq!(
+        refused.into_result().unwrap_err().code,
+        ErrorCode::InvalidInput
+    );
 }

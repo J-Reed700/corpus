@@ -386,6 +386,41 @@ mod tests {
         assert!(!weights.exists(), "weights should be removed from disk");
     }
 
+    /// A model downloaded again after its deletion must not find the old
+    /// download's record.
+    #[tokio::test]
+    async fn deletes_the_download_sessions_of_that_model_only() {
+        let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .expect("run migrations");
+        let repo = Arc::new(DownloadedModelRepository::new(Database::new(pool.clone())));
+        let (_temp, weights) = model_dir_with_weights("test-model-f");
+        let model = local_model("row-f", "test-model-f", &weights);
+        repo.save(&model).await.expect("save model");
+        for model_id in ["test-model-f", "another-model"] {
+            sqlx::query(
+                "INSERT INTO download_sessions
+                     (id, url, destination, state, created_at, updated_at, model_id)
+                 VALUES (?1, '', '', 'completed', '', '', ?1)",
+            )
+            .bind(model_id)
+            .execute(&pool)
+            .await
+            .expect("save download session");
+        }
+
+        DeleteDownloadedModelUseCase::new(repo)
+            .execute("row-f", false)
+            .await
+            .expect("delete should succeed");
+
+        let left: Vec<String> = sqlx::query_scalar("SELECT model_id FROM download_sessions")
+            .fetch_all(&pool)
+            .await
+            .expect("query");
+        assert_eq!(left, ["another-model"]);
+    }
+
     #[tokio::test]
     async fn keeps_file_when_delete_file_is_false() {
         let repo = setup_repo().await;

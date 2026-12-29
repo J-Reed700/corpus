@@ -18,7 +18,6 @@ not a claim that each target is comprehensive):
 | Search and retrieval | `test_search_enrichment_service_integration`, `hyde_phase2_tests`, `shipped_path_proxy_test`, `shipped_path_reply_test` (hybrid search orchestration unit tests live in `features::search::use_cases::hybrid_search`) |
 | Indexing and extraction | `extractor_integration_test`, `test_embedding_persistence_integration`, `article_extraction_demo` |
 | Downloads | `download_redirect_test` (the engine and the manager are tested in `lattice-llm`, a download's progress in `lattice-core`) |
-| Commands and plugins | `plugins_tests` (includes `tests/plugins/`) |
 | Security | `native_keyring_backend_test` |
 | Lifecycle | `background_lifecycle_test`, `panic_hook_test`, `sidecar_guard_test` |
 | Repositories and services | `tag_repository_test` |
