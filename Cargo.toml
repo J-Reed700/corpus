@@ -59,6 +59,10 @@ regex = "1.10"
 # back over HTTP/1.1, unlike any browser. Native roots keep user-installed CAs.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "http2", "charset", "macos-system-configuration", "stream", "json", "cookies", "gzip", "deflate", "brotli"] }
 rust-stemmers = "1.2"
+# The two reqwest itself uses to find and check the machine's trusted
+# certificates, so those can be read once (lattice-core's shared/http/client.rs).
+rustls = { version = "0.23", default-features = false, features = ["std"] }
+rustls-native-certs = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 # preserve_order: a JSON schema's properties reach the grammar in the order
 # they are written, so a model writes `prompt` before `correctIndex` and a

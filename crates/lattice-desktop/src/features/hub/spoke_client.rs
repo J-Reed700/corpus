@@ -13,6 +13,7 @@ use super::spoke_client_wire::{
 };
 use super::upload_progress::{tracked_chunks, UploadProgress};
 use crate::features::hub::repository::pull_sync_store::{RemoteManifestDoc, RemoteMemorySyncEntry};
+use lattice_core::shared::http::{loopback_client_builder, reqwest_client_builder};
 use lattice_hub::domain::{
     ContentDigest, FactScope, ImportMeta, ImportReceipt, ProposeRequest, ReviseRequest,
     RevisionAction,
@@ -234,14 +235,14 @@ impl SpokeHttpClient {
         // of an `http://` address would leave this computer unencrypted.
         let on_this_computer = hub_url.host_str().is_some_and(is_loopback_host);
         let builder = || {
-            let builder = Client::builder()
-                .redirect(redirect::Policy::none())
-                .connect_timeout(CONNECT_TIMEOUT);
-            if on_this_computer {
-                builder.no_proxy()
+            let builder = if on_this_computer {
+                loopback_client_builder()
             } else {
-                builder
-            }
+                reqwest_client_builder()
+            };
+            builder
+                .redirect(redirect::Policy::none())
+                .connect_timeout(CONNECT_TIMEOUT)
         };
         let http = builder()
             .read_timeout(IDLE_STREAM_TIMEOUT)

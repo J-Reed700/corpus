@@ -4,7 +4,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use http::{Response, StatusCode};
 
-use super::loopback_client_builder;
+use super::{loopback_client_builder, reqwest_client_builder, trusted_roots};
 
 const FRAMES: usize = 2_000;
 const FRAME: &[u8] = b"data: {}\n\n";
@@ -72,4 +72,14 @@ async fn a_reader_that_falls_behind_keeps_the_connection() {
         .expect("the read timed out")
         .unwrap_or_else(|chain| panic!("the body failed to read: {chain}"));
     assert_eq!(total, FRAMES * FRAME.len());
+}
+
+#[test]
+fn every_client_shares_one_reading_of_the_trusted_certificates() {
+    let first = trusted_roots().expect("this machine trusts no certificate");
+    reqwest_client_builder()
+        .build()
+        .expect("a client takes every certificate in the list");
+    let later = trusted_roots().expect("this machine trusts no certificate");
+    assert!(std::ptr::eq(first, later));
 }
