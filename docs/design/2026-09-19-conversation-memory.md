@@ -1452,3 +1452,32 @@ which now ask for the fold they exercise), `repository/tests/memory.rs`
 and the domain's `memory/tests.rs`
 (`a_refold_is_needed_only_while_the_summary_ends_before_the_window_gap`,
 `the_summary_covers_through_its_boundary_or_trusts_the_watermark`).
+
+### 24.9 Recall is told what the prompt carries (2026-12-29)
+
+Recall skips what the prompt already holds. It was handed every message read as
+a candidate for the recent window, up to 256, rather than the ones the window
+had room for. In a conversation of up to 256 messages, a turn that had left the
+window was thus neither carried nor recalled, and the status line said the
+search had found nothing. The ablations above, in which removing recall changed
+no quality number, ran with this fault.
+
+`ContextAssembler::carried_recent` now answers which messages the plan will
+carry, from the same code that carries them, and recall is given those. When
+they are the whole conversation, recall does not run and the prompt has no
+status line: there was nothing left to search.
+
+Recall is told where the carried messages begin, not what they say. It used to
+look for a message's text inside theirs, so an old reply of "Yes" counted as
+carried whenever a recent message used the word, and its question came back
+without it.
+
+One case can still differ from the answer: a plan that overflows after its
+final count drops recent turns that recall was told about, as before.
+
+The tests are `context_assembler/tests/carried.rs`,
+`a_fact_that_left_the_window_is_recalled_when_the_turn_asks_about_it` and
+`a_conversation_the_prompt_carries_whole_is_not_searched` in
+`memory_context/tests.rs`, and
+`a_short_reply_is_recalled_though_a_recent_turn_holds_the_same_word` in
+`history_tools/tests.rs`.

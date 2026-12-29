@@ -31,14 +31,29 @@ const MAX_TURN_TERMS: usize = 16;
 pub struct RecallRequest<'a> {
     /// The user's message for this turn, exactly as submitted.
     pub user_input: &'a str,
-    /// Recent turn text already in the prompt, oldest first. Used both to
-    /// resolve pronouns in the query and to avoid re-sending what is already
-    /// there.
+    /// Text of the recent turns, oldest first, to resolve pronouns in the
+    /// query.
     pub recent_turns: &'a [String],
-    /// Active memory text already in the prompt, for the same exclusion.
+    /// The prompt holds every message from this sequence on: the recent turns
+    /// it carries, and the message being answered, which is saved before
+    /// recall runs. They are not sent again.
+    pub in_prompt_from: Option<i64>,
+    /// Active memory text in the prompt. A message it quotes whole is not sent
+    /// again.
     pub active_memory: &'a [String],
     /// Byte ceiling on the packed passages.
     pub max_bytes: usize,
+}
+
+impl RecallRequest<'_> {
+    /// Whether the prompt already holds this message word for word. Told by
+    /// position rather than by its text: a reply of one word is found in many
+    /// a longer message that is not it.
+    fn in_prompt(&self, message: &SourceMessage) -> bool {
+        self.in_prompt_from
+            .is_some_and(|from| message.sequence >= from)
+            || self.active_memory.contains(&message.content)
+    }
 }
 
 /// One candidate and the turns around it, which is the unit that explains a
@@ -159,12 +174,6 @@ pub async fn recall_for_turn(
         });
     }
 
-    // The message being answered is saved before recall runs; it is already the
-    // prompt's question, so it is not recalled as well.
-    let mut already: Vec<&str> = vec![request.user_input];
-    already.extend(request.recent_turns.iter().map(String::as_str));
-    already.extend(request.active_memory.iter().map(String::as_str));
-
     let max_bytes = if request.max_bytes == 0 {
         DEFAULT_RESPONSE_BYTES
     } else {
@@ -223,7 +232,7 @@ pub async fn recall_for_turn(
                 port,
                 scope,
                 candidate,
-                &already,
+                request,
                 &mut claimed,
                 &mut remaining,
                 max_bytes,
@@ -272,7 +281,7 @@ async fn pack_group(
     port: &dyn ConversationMemoryReadPort,
     scope: &HistoryToolScope,
     candidate: &RecallCandidate,
-    already: &[&str],
+    request: &RecallRequest<'_>,
     claimed: &mut Vec<String>,
     remaining: &mut usize,
     max_bytes: usize,
@@ -308,13 +317,10 @@ async fn pack_group(
         from_exact_identifier: candidate.exact_identifier,
     };
     for message in &window {
-        let in_prompt = already
-            .iter()
-            .any(|present| present.contains(message.content.as_str()));
         // Adjacent windows overlap, so a neighbour can belong to a group
         // that was already packed. Paying for it twice buys nothing and
         // takes the budget from a group that has something new to say.
-        if in_prompt || claimed.contains(&message.id) {
+        if request.in_prompt(message) || claimed.contains(&message.id) {
             // §9.1 step 8: named so the group still explains the link,
             // without paying for text the prompt already carries.
             group.already_in_context.push(message.id.clone());

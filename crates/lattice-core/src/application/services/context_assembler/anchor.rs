@@ -22,6 +22,17 @@ pub(super) struct RecentWindow {
     pub anchored_after: i64,
 }
 
+impl RecentWindow {
+    /// Whether the conversation holds nothing older than this window.
+    pub(super) fn holds_whole_transcript(&self, request: &ContextRequest<'_>) -> bool {
+        request.recent_reaches_start
+            && request
+                .recent
+                .first()
+                .is_none_or(|first| self.oldest_kept_sequence == first.sequence)
+    }
+}
+
 impl ContextAssembler {
     /// The newest whole turns that fit, never reaching back past the summary
     /// that anchors them.

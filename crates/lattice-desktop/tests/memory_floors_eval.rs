@@ -702,6 +702,8 @@ impl Scorer {
             &RecallRequest {
                 user_input: &probe.turn,
                 recent_turns: recent_text,
+                // A new conversation counts its messages from 1.
+                in_prompt_from: Some(older.len() as i64 + 1),
                 active_memory: &[],
                 max_bytes: 0,
             },

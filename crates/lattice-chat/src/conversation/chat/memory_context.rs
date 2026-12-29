@@ -13,8 +13,8 @@ use lattice_core::application::ports::llm_port::chars_within_tokens;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::context_assembler::{
     BudgetAllocation, ContextAssembler, ContextPlan, ContextRequest, EvidenceWording,
-    InlineEvidence, ModelCapacity, RankedEvidence, TokenAccounting, TokenCounter,
-    MESSAGE_FRAMING_TOKENS,
+    InlineEvidence, ModelCapacity, RankedEvidence, RecallDiagnostics, TokenAccounting,
+    TokenCounter, MESSAGE_FRAMING_TOKENS,
 };
 use lattice_core::domain::conversation::memory::{MemorySnapshot, SourceMessage};
 use lattice_core::shared::error::{AppError, Result};
@@ -40,8 +40,9 @@ pub struct MemoryTurnContext {
     pub plan: ContextPlan,
     /// The §9.3 availability flag: whether recall ran, found nothing, or was
     /// unavailable. Rendered whether or not anything was found, because "no
-    /// hits" and "the index is down" lead to different answers.
-    pub recall_note: &'static str,
+    /// hits" and "the index is down" lead to different answers. `None` when the
+    /// prompt carries the whole conversation, so there was nothing to search.
+    pub recall_note: Option<&'static str>,
 }
 
 /// Prepare the context that generation is allowed to use. Keeping orchestration
@@ -226,20 +227,12 @@ pub async fn build_memory_plan_for_query(
     .await?;
     // The pending current message is supplied separately, possibly enriched
     // with documents. Compare against the raw query before removing it.
-    if recent.last().is_some_and(|m| {
+    let answering = recent.pop_if(|m| {
         m.status == "pending"
             && m.role == lattice_core::domain::conversation::memory::SourceRole::User
             && m.content == query
-    }) {
-        recent.pop();
-    }
+    });
 
-    // Recall runs against the *original* transcript, and is told what the prompt
-    // already carries so it does not pay twice for the same span.
-    let recent_text: Vec<String> = recent
-        .iter()
-        .map(|message| message.content.clone())
-        .collect();
     if let Some(replay) = &replay {
         replay.apply(conversation_id, &mut recent).await?;
     }
@@ -264,31 +257,6 @@ pub async fn build_memory_plan_for_query(
             }
         }
     }
-    let active_text: Vec<String> = snapshot
-        .mandatory_items()
-        .iter()
-        .map(|item| item.label.clone())
-        .collect();
-    let scope = HistoryToolScope::new(
-        conversation_id,
-        HistoryToolBudget {
-            max_response_bytes: recall_bytes,
-            turn_response_bytes: recall_bytes,
-            deadline: None,
-        },
-    );
-    let recalled = history_tools::recall_for_turn(
-        recall,
-        &scope,
-        &RecallRequest {
-            user_input: query,
-            recent_turns: &recent_text,
-            active_memory: &active_text,
-            max_bytes: recall_bytes,
-        },
-    )
-    .await?;
-
     let prepared = memory.prepare_memory(conversation_id, query).await?;
     if prepared
         .as_ref()
@@ -300,7 +268,7 @@ pub async fn build_memory_plan_for_query(
             details: "Memory changed during prompt preparation; retry".into(),
         });
     }
-    let request = ContextRequest {
+    let mut request = ContextRequest {
         conversation_id,
         system_policy,
         current_input,
@@ -311,13 +279,62 @@ pub async fn build_memory_plan_for_query(
         recent: &recent,
         recent_reaches_start: reaches_start,
         processed_through_sequence: watermark,
-        recalled: recalled.passages(),
-        retrieval: recalled.diagnostics.clone(),
-        recall_status: Some(recalled.availability().note()),
+        recalled: Vec::new(),
+        retrieval: RecallDiagnostics::default(),
+        recall_status: None,
         document_evidence,
         today,
         capacity,
     };
+
+    // Recall runs against the *original* transcript, for what the prompt does
+    // not carry. The candidates above reach further back than the prompt has
+    // room for, so the assembler says which of them it will carry.
+    let carried = assembler.carried_recent(&request, prepared.as_ref())?;
+    let mut recall_note = None;
+    if !carried.whole_transcript {
+        let carried_text: Vec<String> = recent
+            .iter()
+            .filter(|message| {
+                carried
+                    .from_sequence
+                    .is_some_and(|oldest| message.sequence >= oldest)
+            })
+            .map(|message| message.content.clone())
+            .collect();
+        let active_text: Vec<String> = snapshot
+            .mandatory_items()
+            .iter()
+            .map(|item| item.label.clone())
+            .collect();
+        let scope = HistoryToolScope::new(
+            conversation_id,
+            HistoryToolBudget {
+                max_response_bytes: recall_bytes,
+                turn_response_bytes: recall_bytes,
+                deadline: None,
+            },
+        );
+        let recalled = history_tools::recall_for_turn(
+            recall,
+            &scope,
+            &RecallRequest {
+                user_input: query,
+                recent_turns: &carried_text,
+                in_prompt_from: carried
+                    .from_sequence
+                    .or(answering.map(|message| message.sequence)),
+                active_memory: &active_text,
+                max_bytes: recall_bytes,
+            },
+        )
+        .await?;
+        recall_note = Some(recalled.availability().note());
+        request.recalled = recalled.passages();
+        request.retrieval = recalled.diagnostics;
+        request.recall_status = recall_note;
+    }
+
     let plan = assembler.assemble_with_memory(&request, prepared.as_ref())?;
     let mut plan = settle_exact_count(
         llm,
@@ -354,10 +371,7 @@ pub async fn build_memory_plan_for_query(
     // assembler evicted.
     plan.compaction_required |= unread_source;
 
-    Ok(Some(MemoryTurnContext {
-        plan,
-        recall_note: recalled.availability().note(),
-    }))
+    Ok(Some(MemoryTurnContext { plan, recall_note }))
 }
 
 /// Counts the finished plan with the backend's own tokenizer, where it has

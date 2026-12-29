@@ -488,11 +488,107 @@ async fn a_failed_assistant_message_is_not_replayed_as_an_answer() {
     assert!(rendered.iter().any(|content| content == "Question 2."));
 }
 
+/// The prompt as plain text, for tests that look for words in it.
+fn prompt_text(plan: &ContextPlan) -> String {
+    plan.messages
+        .iter()
+        .map(|message| message.text())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Every message of this chat is read as a candidate for the prompt, and only
+/// the newest of them fit. One that was left out has to come back by recall.
+#[tokio::test]
+async fn a_fact_that_left_the_window_is_recalled_when_the_turn_asks_about_it() {
+    use lattice_core::domain::conversation::MessageRole;
+
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let id = seed(&db, 2).await;
+    let repository = ConversationRepository::new(db.clone());
+    let fact = "My passport is kept in the blue ceramic jar.";
+    let filler = |index: usize| {
+        format!(
+            "Paragraph {index}. {}",
+            "The meadow was quiet and the river ran slowly past the old mill. ".repeat(8)
+        )
+    };
+    repository
+        .add_message(&id, MessageRole::User, fact, 10, None)
+        .await
+        .unwrap();
+    for index in 0..40 {
+        let role = if index % 2 == 0 {
+            MessageRole::Assistant
+        } else {
+            MessageRole::User
+        };
+        repository
+            .add_message(&id, role, &filler(index), 130, None)
+            .await
+            .unwrap();
+    }
+    record_constraint(&pool, &db, &id).await;
+
+    let built = build_memory_plan(
+        &repository,
+        &repository,
+        &llm(),
+        &id,
+        "You are helpful.",
+        "Where is my passport kept?",
+        0,
+        Vec::new(),
+        true,
+    )
+    .await
+    .unwrap()
+    .expect("a plan");
+
+    let prompt = prompt_text(&built.plan);
+    assert!(
+        prompt.contains("Paragraph 39."),
+        "the newest turns are kept"
+    );
+    assert!(!prompt.contains("Paragraph 5."), "the window was too small");
+    assert!(prompt.contains(fact), "{prompt}");
+}
+
+#[tokio::test]
+async fn a_conversation_the_prompt_carries_whole_is_not_searched() {
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let id = seed(&db, 8).await;
+    let repository = ConversationRepository::new(db.clone());
+
+    let built = build_memory_plan(
+        &repository,
+        &repository,
+        &llm(),
+        &id,
+        "You are helpful.",
+        "Who approves a deploy?",
+        0,
+        Vec::new(),
+        true,
+    )
+    .await
+    .unwrap()
+    .expect("a plan");
+
+    let prompt = prompt_text(&built.plan);
+    assert!(prompt.contains("Do not deploy until I approve."));
+    assert_eq!(built.recall_note, None);
+    assert!(!prompt.contains("Automatic recall status"), "{prompt}");
+    assert!(!built.plan.retrieval.lexical_ran);
+}
+
 #[tokio::test]
 async fn recall_availability_is_reported_even_when_nothing_was_found() {
     let pool = database().await;
     let db = Database::new(pool.clone());
-    let id = seed(&db, 8).await;
+    let id = seed(&db, LONG_CONVERSATION).await;
     record_constraint(&pool, &db, &id).await;
     let repository = ConversationRepository::new(db.clone());
 
@@ -511,19 +607,17 @@ async fn recall_availability_is_reported_even_when_nothing_was_found() {
     .unwrap()
     .expect("a plan");
 
-    assert!(
-        !built.recall_note.is_empty(),
-        "the availability flag is rendered whether or not anything was found"
-    );
+    let recall_note = built
+        .recall_note
+        .expect("the availability flag is rendered whether or not anything was found");
     // A miss must be stated as a miss, with the hedge attached: "found nothing"
     // and "the user never said it" are different claims, and the note has to be
     // the first one.
-    let note = built.recall_note.to_lowercase();
-    assert!(note.contains("found nothing"), "{}", built.recall_note);
+    let note = recall_note.to_lowercase();
+    assert!(note.contains("found nothing"), "{recall_note}");
     assert!(
         note.contains("not evidence"),
-        "a no-hit note must say it is not proof of absence: {}",
-        built.recall_note
+        "a no-hit note must say it is not proof of absence: {recall_note}"
     );
     assert!(
         built.plan.messages.iter().any(|message| matches!(
