@@ -30,7 +30,6 @@ mod tests {
     fn chunk(text: &str, index: usize) -> ContextualizedChunk {
         ContextualizedChunk {
             original_content: text.to_string(),
-            contextualized_content: format!("ctx: {}", text),
             context_prefix: "ctx: ".to_string(),
             chunk_index: index,
             token_count: text.split_whitespace().count(),

@@ -21,7 +21,7 @@ pub(super) async fn hydrate_many(
         let ids: Vec<_> = batch.iter().map(|doc| doc.id().as_str()).collect();
         let scope = serde_json::to_string(&ids)?;
         let mut models = sqlx::query_as::<_, ChunkModel>(
-            "SELECT id, document_id, content, chunk_index, contextualized_content,
+            "SELECT id, document_id, content, chunk_index,
                     context_prefix, start_char, end_char, language, token_count,
                     word_count, has_code, section, page_number, from_ocr
              FROM text_chunks WHERE document_id IN (SELECT value FROM json_each(?))

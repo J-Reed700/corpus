@@ -1,14 +1,16 @@
 # FTS5 Chunk-Level Trigger Edge Cases
 
 Lexical search indexes **chunks**, not documents. The schema lives in
-`crates/lattice-desktop/migrations/20260916000000_init_schema.sql`:
+`crates/lattice-desktop/migrations/20261229090000_one_copy_of_passage_text.sql`:
 
 - `chunks_fts` (`porter unicode61 remove_diacritics 2`): the index every BM25
   query reads.
 - `chunks_trigram` (`trigram`): the same text as 3-character windows, consulted
   only for queries containing CJK (`features/search/engine/fts_query.rs`).
-- Triggers on `text_chunks` keep both in step, indexing
-  `COALESCE(contextualized_content, content)`:
+- Neither keeps the text. A hit's `rowid` leads to its chunk through
+  `chunk_fts_rowids`.
+- Triggers on `text_chunks` keep both in step, indexing `content` and, in a
+  `header` column of its own, `context_prefix`:
   `chunks_fts_insert`, `chunks_fts_update` (delete + re-insert the one row),
   `chunks_fts_delete`.
 - `documents_fts` is a legacy document-level table with **no triggers**. No
@@ -28,13 +30,13 @@ is not declared in `mod.rs` and is never compiled.
 | Single chunk | `chunks_fts_insert` adds one row to each index. |
 | Many chunks (100+) | One row per chunk, each insert O(1); no whole-document rebuild. |
 | Chunk content updated | `chunks_fts_update` replaces only that chunk's rows. |
-| Contextualized text added later | The update trigger re-indexes with `contextualized_content`. |
+| Context prefix added later | `chunks_fts_update` re-indexes the chunk with it. |
 | Chunk deleted | `chunks_fts_delete` removes only that chunk's rows; siblings stay searchable. |
 | Document deleted | `text_chunks.document_id` is `ON DELETE CASCADE`; each cascaded chunk delete fires `chunks_fts_delete`. |
 | CJK query | Routed to `chunks_trigram`; a one- or two-character CJK query skips the lexical branch. |
 
 BM25 rows are per chunk (`features/search/engine/bm25.rs` joins `chunks_fts` to
-`text_chunks`) and carry the chunk's `document_id` for callers that need one hit
+`text_chunks` through `chunk_fts_rowids`) and carry the chunk's `document_id` for callers that need one hit
 per document.
 
 ## Tests

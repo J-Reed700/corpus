@@ -624,7 +624,7 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
                 .fetch_one(&harness.pool)
                 .await?;
         let fts_left: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM chunks_fts WHERE chunk_id = ?")
+            sqlx::query_scalar("SELECT COUNT(*) FROM chunk_fts_rowids WHERE chunk_id = ?")
                 .bind(old_id)
                 .fetch_one(&harness.pool)
                 .await?;

@@ -137,7 +137,6 @@ impl ChunkRepositoryPort for ChunkRepository {
         document_id: &str,
         content: &str,
         _context_prefix: Option<&str>,
-        _contextualized_content: Option<&str>,
         index: usize,
         _start_char: Option<i64>,
         _end_char: Option<i64>,

@@ -15,16 +15,11 @@ fn chunk(document_id: &str, chunk_index: usize, score: f32) -> RankedChunk {
 /// subsection `… > 1911 > Cosecha` (7–8) and `… > 1912` (9). Bodies are cut to the given
 /// lengths in characters; together they average 100.
 async fn cronica() -> SqlitePool {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(":memory:")
-        .await
-        .expect("in-memory pool");
-    sqlx::raw_sql(SCHEMA).execute(&pool).await.expect("schema");
+    let pool = migrated_in_memory().await.expect("in-memory pool");
     sqlx::query(
         "INSERT INTO documents \
-         (id, file_path, file_name, file_type, mime_type, size_bytes, created_at, updated_at) \
-         VALUES ('cronica','/eval/cronica.md','cronica.md','MD','text/markdown',900,'t','t')",
+         (id, file_path, file_name, file_type, mime_type, size_bytes, modified_at, checksum) \
+         VALUES ('cronica','/eval/cronica.md','cronica.md','MD','text/markdown',900,'t','c')",
     )
     .execute(&pool)
     .await
@@ -121,39 +116,20 @@ fn locator_names_the_document_and_the_passage() {
 }
 
 #[tokio::test]
-async fn schema_matches_what_the_search_services_query() {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(":memory:")
-        .await
-        .expect("in-memory pool");
+async fn an_eval_chunk_is_found_by_the_search_services() {
+    let pool = migrated_in_memory().await.expect("in-memory pool");
     let db = Database::new(pool.clone());
-    sqlx::raw_sql(SCHEMA).execute(&pool).await.expect("schema");
-    sqlx::raw_sql(COLUMN_TRIGGER)
-        .execute(&pool)
-        .await
-        .expect("trigger");
     sqlx::raw_sql(
         "INSERT INTO documents \
-         (id, file_path, file_name, file_type, mime_type, size_bytes, created_at, updated_at) \
-         VALUES ('d','/eval/d.md','d.md','MD','text/markdown',4,'t','t');
+         (id, file_path, file_name, file_type, mime_type, size_bytes, modified_at, checksum) \
+         VALUES ('d','/eval/d.md','d.md','MD','text/markdown',4,'t','c');
          INSERT INTO text_chunks \
-         (id, document_id, content, contextualized_content, context_prefix, chunk_index, \
-          start_char, end_char, section) \
-         VALUES ('d::0','d','quota','[Document: d] quota','[Document: d]',0,0,5,'Limits');",
+         (id, document_id, content, context_prefix, chunk_index, start_char, end_char, section) \
+         VALUES ('d::0','d','quota','[Document: d]',0,0,5,'Limits');",
     )
     .execute(&pool)
     .await
     .expect("seed rows");
-
-    // The trigger must split prefix and body the way the migration does, since BM25
-    // weighs the two columns apart.
-    let indexed: (String, String) =
-        sqlx::query_as("SELECT content, header FROM chunks_fts WHERE chunk_id = 'd::0'")
-            .fetch_one(&pool)
-            .await
-            .expect("trigger populated chunks_fts");
-    assert_eq!(indexed, ("quota".to_owned(), "[Document: d]".to_owned()));
 
     // What the orchestrator's vault-wide branches read: the keyword search, which leaves
     // chat attachments out, and the chunk repository's attachment and body lookups.

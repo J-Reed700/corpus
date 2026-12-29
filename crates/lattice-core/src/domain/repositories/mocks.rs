@@ -47,7 +47,6 @@ impl ChunkRepositoryPort for MockChunkRepository {
         _document_id: &str,
         _content: &str,
         _context_prefix: Option<&str>,
-        _contextualized_content: Option<&str>,
         _index: usize,
         _start_char: Option<i64>,
         _end_char: Option<i64>,

@@ -1,6 +1,5 @@
 use crate::engine::error::{IndexingError, Result};
 use crate::engine::metadata_extractor::DocumentMetadata;
-use lattice_core::domain::value_objects::ContextualizedChunk;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokenizers::Tokenizer;
@@ -257,39 +256,6 @@ impl SemanticChunker {
                 has_overlap_after: false,
             })
             .collect())
-    }
-
-    pub fn chunk_with_context(
-        &self,
-        text: &str,
-        metadata: &DocumentMetadata,
-    ) -> Result<Vec<ContextualizedChunk>> {
-        let base_chunks = self.chunk_text(text)?;
-
-        let contextualized = base_chunks
-            .into_iter()
-            .enumerate()
-            .map(|(idx, chunk)| {
-                let context_prefix = self.build_context_prefix(metadata, idx);
-                let contextualized_content = format!("{}\n\n{}", context_prefix, chunk.text);
-
-                ContextualizedChunk {
-                    original_content: chunk.text.clone(),
-                    contextualized_content,
-                    context_prefix,
-                    chunk_index: idx,
-                    token_count: chunk.token_count,
-                    start_idx: chunk.start_idx,
-                    end_idx: chunk.end_idx,
-                }
-            })
-            .collect();
-
-        Ok(contextualized)
-    }
-
-    fn build_context_prefix(&self, metadata: &DocumentMetadata, _chunk_index: usize) -> String {
-        context_prefix(metadata)
     }
 }
 

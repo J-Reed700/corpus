@@ -101,10 +101,7 @@ impl WebIngestionServiceTrait for WebIngestionService {
         let chunks = self.chunk_text(&article.text_content).await?;
 
         // 3. Generate embeddings
-        let chunk_texts: Vec<String> = chunks
-            .iter()
-            .map(|c| c.contextualized_content.clone())
-            .collect();
+        let chunk_texts: Vec<String> = chunks.iter().map(|c| c.embedding_text()).collect();
         let embeddings = self.embedding_service.embed_batch(&chunk_texts).await?;
 
         if self.embedding_service.model_identity() != model_identity {

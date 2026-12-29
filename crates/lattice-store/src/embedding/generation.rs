@@ -14,7 +14,7 @@ pub struct PreparedChunk<'a> {
 
 pub async fn chunk_page_after(db: &Database, cursor: &str) -> Result<Vec<(String, String)>> {
     let mut read = db.begin_read().await?;
-    let page = sqlx::query_as("SELECT id, COALESCE(NULLIF(contextualized_content, ''), content) FROM text_chunks WHERE id > ? ORDER BY id LIMIT 64")
+    let page = sqlx::query_as("SELECT id, COALESCE(context_prefix, '') || content FROM text_chunks WHERE id > ? ORDER BY id LIMIT 64")
         .bind(cursor).fetch_all(&mut *read).await?;
     read.commit().await?;
     Ok(page)
@@ -77,7 +77,7 @@ pub async fn store_prepared_batch(
         let ids: Vec<&str> = batch.iter().map(|c| c.chunk_id).collect();
         let ids_json = serde_json::to_string(&ids)?;
         let current_texts: HashMap<String, String> = sqlx::query_as::<_, (String, String)>(
-            "SELECT id, COALESCE(NULLIF(contextualized_content, ''), content) \
+            "SELECT id, COALESCE(context_prefix, '') || content \
              FROM text_chunks WHERE id IN (SELECT value FROM json_each(?))",
         )
         .bind(ids_json)
@@ -234,7 +234,7 @@ pub async fn restore_page(
     type RestoredRow = (String, Vec<u8>, String, Option<String>, String);
     let mut read = db.begin_read().await?;
     let rows: Vec<RestoredRow> = sqlx::query_as(
-        "SELECT tc.id, COALESCE(te.embedding, eg.embedding), tc.document_id, CASE WHEN te.embedding IS NULL THEN eg.content_hash ELSE NULL END, COALESCE(NULLIF(tc.contextualized_content, ''), tc.content) FROM text_chunks tc LEFT JOIN text_embeddings te ON te.chunk_id = tc.id AND te.model_name = ? AND te.dimension = ? LEFT JOIN embedding_generation_vectors eg ON eg.chunk_id = tc.id AND eg.model_identity = ? AND eg.dimension = ? WHERE (te.embedding IS NOT NULL OR eg.embedding IS NOT NULL) AND tc.id > ? ORDER BY tc.id LIMIT ?")
+        "SELECT tc.id, COALESCE(te.embedding, eg.embedding), tc.document_id, CASE WHEN te.embedding IS NULL THEN eg.content_hash ELSE NULL END, COALESCE(tc.context_prefix, '') || tc.content FROM text_chunks tc LEFT JOIN text_embeddings te ON te.chunk_id = tc.id AND te.model_name = ? AND te.dimension = ? LEFT JOIN embedding_generation_vectors eg ON eg.chunk_id = tc.id AND eg.model_identity = ? AND eg.dimension = ? WHERE (te.embedding IS NOT NULL OR eg.embedding IS NOT NULL) AND tc.id > ? ORDER BY tc.id LIMIT ?")
         .bind(identity).bind(dimension as i64).bind(identity).bind(dimension as i64).bind(after_chunk_id).bind(limit).fetch_all(&mut *read).await?;
     read.commit().await?;
     let cursor = rows.last().map(|row| row.0.clone()).unwrap_or_default();
@@ -274,7 +274,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::query("CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, contextualized_content TEXT, document_id TEXT)").execute(&pool).await.unwrap();
+        sqlx::query("CREATE TABLE text_chunks (id TEXT PRIMARY KEY, content TEXT, context_prefix TEXT, document_id TEXT)").execute(&pool).await.unwrap();
         sqlx::query("CREATE TABLE text_embeddings (chunk_id TEXT, model_name TEXT, dimension INTEGER, embedding BLOB)").execute(&pool).await.unwrap();
         sqlx::query("CREATE TABLE embedding_generation_vectors (model_identity TEXT NOT NULL, chunk_id TEXT NOT NULL REFERENCES text_chunks(id) ON DELETE CASCADE, content_hash TEXT NOT NULL, embedding BLOB NOT NULL, dimension INTEGER NOT NULL, PRIMARY KEY(model_identity, chunk_id))").execute(&pool).await.unwrap();
         sqlx::query("INSERT INTO text_chunks VALUES ('a', 'alpha', NULL, 'doc'), ('b', 'beta', NULL, 'doc')").execute(&pool).await.unwrap();

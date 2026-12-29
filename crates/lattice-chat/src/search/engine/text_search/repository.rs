@@ -39,27 +39,29 @@ async fn scoped_rows(
     // global hits afterwards can hide every hit from a selected chapter.
     //
     // The table name is chosen from a closed set, never from user input.
-    // The weights follow the column order: `chunk_id` (unindexed),
-    // `content`, `header`.
+    // The weights follow the column order: `content`, `header`.
     let mut sql = match query.index {
         FtsIndex::Words => sqlx::QueryBuilder::<sqlx::Sqlite>::new(
             "SELECT c.id as chunk_id, c.document_id, c.content, \
-             bm25(chunks_fts, 0.0, 1.0, ",
+             bm25(chunks_fts, 1.0, ",
         ),
         FtsIndex::Trigram => sqlx::QueryBuilder::<sqlx::Sqlite>::new(
             "SELECT c.id as chunk_id, c.document_id, c.content, \
-             bm25(chunks_trigram, 0.0, 1.0, ",
+             bm25(chunks_trigram, 1.0, ",
         ),
     };
     sql.push_bind(header_weight);
     sql.push(match query.index {
         FtsIndex::Words => {
-            ") as score FROM chunks_fts JOIN text_chunks c ON chunks_fts.chunk_id = c.id \
+            ") as score FROM chunks_fts \
+             JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_fts.rowid \
+             JOIN text_chunks c ON c.id = ids.chunk_id \
              WHERE chunks_fts MATCH "
         }
         FtsIndex::Trigram => {
             ") as score FROM chunks_trigram \
-             JOIN text_chunks c ON chunks_trigram.chunk_id = c.id \
+             JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_trigram.rowid \
+             JOIN text_chunks c ON c.id = ids.chunk_id \
              WHERE chunks_trigram MATCH "
         }
     });

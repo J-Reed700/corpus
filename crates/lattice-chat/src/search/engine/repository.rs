@@ -20,14 +20,15 @@ fn query_failed(error: sqlx::Error) -> AppError {
 const WORDS_SQL: &str = "SELECT
         tc.id as chunk_id,
         tc.document_id as document_id,
-        bm25(chunks_fts, 0.0, 1.0, ?) as score,
+        bm25(chunks_fts, 1.0, ?) as score,
         d.file_name as filename,
         d.mime_type,
         d.size_bytes,
         d.created_at,
         tc.content
      FROM chunks_fts
-     JOIN text_chunks tc ON chunks_fts.chunk_id = tc.id
+     JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_fts.rowid
+     JOIN text_chunks tc ON tc.id = ids.chunk_id
      LEFT JOIN documents d ON tc.document_id = d.id
      WHERE chunks_fts MATCH ?
        AND d.owner_conversation_id IS NULL
@@ -37,14 +38,15 @@ const WORDS_SQL: &str = "SELECT
 const TRIGRAM_SQL: &str = "SELECT
         tc.id as chunk_id,
         tc.document_id as document_id,
-        bm25(chunks_trigram, 0.0, 1.0, ?) as score,
+        bm25(chunks_trigram, 1.0, ?) as score,
         d.file_name as filename,
         d.mime_type,
         d.size_bytes,
         d.created_at,
         tc.content
      FROM chunks_trigram
-     JOIN text_chunks tc ON chunks_trigram.chunk_id = tc.id
+     JOIN chunk_fts_rowids ids ON ids.fts_rowid = chunks_trigram.rowid
+     JOIN text_chunks tc ON tc.id = ids.chunk_id
      LEFT JOIN documents d ON tc.document_id = d.id
      WHERE chunks_trigram MATCH ?
        AND d.owner_conversation_id IS NULL
@@ -96,34 +98,6 @@ pub(super) async fn bm25_results(
             }
         })
         .collect())
-}
-
-pub(super) async fn optimize_chunk_indexes(db: &Database) -> Result<()> {
-    let mut tx = db.begin_write().await?;
-    sqlx::query("INSERT INTO chunks_fts(chunks_fts) VALUES('optimize')")
-        .execute(&mut *tx)
-        .await
-        .map_err(query_failed)?;
-    sqlx::query("INSERT INTO chunks_trigram(chunks_trigram) VALUES('optimize')")
-        .execute(&mut *tx)
-        .await
-        .map_err(query_failed)?;
-    tx.commit().await?;
-    Ok(())
-}
-
-pub(super) async fn rebuild_chunk_indexes(db: &Database) -> Result<()> {
-    let mut tx = db.begin_write().await?;
-    sqlx::query("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
-        .execute(&mut *tx)
-        .await
-        .map_err(query_failed)?;
-    sqlx::query("INSERT INTO chunks_trigram(chunks_trigram) VALUES('rebuild')")
-        .execute(&mut *tx)
-        .await
-        .map_err(query_failed)?;
-    tx.commit().await?;
-    Ok(())
 }
 
 pub(super) async fn document_updated_at(

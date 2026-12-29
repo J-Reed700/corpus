@@ -1,7 +1,7 @@
 //! Chat's library search, assembled over an in-memory corpus.
 //!
 //! Everything here is production code from the `lattice` crate; this module only supplies the
-//! storage the services expect. In order:
+//! storage the services expect, at the app's own schema. In order:
 //!
 //! 1. `SemanticChunker` (800 tokens / 120 overlap) splits a fixture document, exactly as the
 //!    indexing engine's chunker does.
@@ -65,8 +65,8 @@ use lattice_core::domain::value_objects::{
     Checksum, ChunkingStrategy, ContextualizedChunk, FileMetadata,
 };
 use lattice_core::shared::persistence::Database;
+use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_core::shared::types::ValidatedFilePath;
-use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -74,69 +74,20 @@ use std::sync::Arc;
 
 use crate::Document;
 
-/// The columns the search services actually read, plus the FTS5 tables, copied from
-/// `migrations/20260916000000_init_schema.sql` and `20261012090000_fts_header_column.sql`.
-/// `owner_conversation_id` is what a vault-wide search reads to leave chat attachments out; every
-/// fixture document is a library document. The insert trigger is chosen by [`FtsHeader`].
-const SCHEMA: &str = "
-CREATE TABLE documents (
-    id TEXT PRIMARY KEY,
-    file_path TEXT NOT NULL UNIQUE,
-    file_name TEXT NOT NULL,
-    file_type TEXT,
-    mime_type TEXT,
-    size_bytes INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    owner_conversation_id TEXT
-);
-CREATE TABLE text_chunks (
-    id TEXT PRIMARY KEY,
-    document_id TEXT NOT NULL,
-    content TEXT NOT NULL,
-    contextualized_content TEXT,
-    context_prefix TEXT,
-    chunk_index INTEGER NOT NULL,
-    start_char INTEGER,
-    end_char INTEGER,
-    section TEXT,
-    page_number INTEGER,
-    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_chunk_section_order ON text_chunks(document_id, section, chunk_index);
-CREATE VIRTUAL TABLE chunks_fts USING fts5(
-    chunk_id UNINDEXED,
-    content,
-    header,
-    tokenize='porter unicode61 remove_diacritics 2'
-);
-CREATE VIRTUAL TABLE chunks_trigram USING fts5(
-    chunk_id UNINDEXED,
-    content,
-    header,
-    tokenize='trigram'
-);
-";
-
-/// The production insert trigger: the context prefix in its own `header` column.
-const COLUMN_TRIGGER: &str = "
-CREATE TRIGGER chunks_fts_insert AFTER INSERT ON text_chunks BEGIN
-  INSERT INTO chunks_fts(chunk_id, content, header)
-  VALUES(new.id, new.content, new.context_prefix);
-  INSERT INTO chunks_trigram(chunk_id, content, header)
-  VALUES(new.id, new.content, new.context_prefix);
-END;
-";
-
-/// The trigger before `20261012090000_fts_header_column.sql`: prefix and body concatenated into
+/// Replaces the app's insert trigger with the one from before
+/// `20261012090000_fts_header_column.sql`: prefix and body concatenated into
 /// `content`, `header` left empty. An empty column adds nothing to `bm25()` and FTS5's IDF counts
 /// rows rather than columns, so this ranks exactly as the old two-column table did.
 const CONCAT_TRIGGER: &str = "
+DROP TRIGGER chunks_fts_insert;
 CREATE TRIGGER chunks_fts_insert AFTER INSERT ON text_chunks BEGIN
-  INSERT INTO chunks_fts(chunk_id, content, header)
-  VALUES(new.id, COALESCE(new.contextualized_content, new.content), NULL);
-  INSERT INTO chunks_trigram(chunk_id, content, header)
-  VALUES(new.id, COALESCE(new.contextualized_content, new.content), NULL);
+  INSERT INTO chunk_fts_rowids(chunk_id) VALUES (new.id);
+  INSERT INTO chunks_fts(rowid, content)
+    SELECT fts_rowid, COALESCE(new.context_prefix, '') || new.content
+    FROM chunk_fts_rowids WHERE chunk_id = new.id;
+  INSERT INTO chunks_trigram(rowid, content)
+    SELECT fts_rowid, COALESCE(new.context_prefix, '') || new.content
+    FROM chunk_fts_rowids WHERE chunk_id = new.id;
 END;
 ";
 
@@ -150,13 +101,6 @@ pub enum FtsHeader {
 }
 
 impl FtsHeader {
-    fn trigger(self) -> &'static str {
-        match self {
-            FtsHeader::Column { .. } => COLUMN_TRIGGER,
-            FtsHeader::Concat => CONCAT_TRIGGER,
-        }
-    }
-
     /// The row label: `"column"` or `"concat"`.
     pub fn label(self) -> &'static str {
         match self {
@@ -288,19 +232,11 @@ impl ProductionIndex {
             fts_header,
             rerank_depth,
         } = options;
-        // An in-memory database only exists for as long as its one connection does, and a
-        // full evaluation run outlives sqlx's default idle and lifetime reaping, so the
-        // connection is pinned open rather than recycled out from under the corpus.
-        let pool = SqlitePoolOptions::new()
-            .min_connections(1)
-            .max_connections(1)
-            .idle_timeout(None)
-            .max_lifetime(None)
-            .connect(":memory:")
-            .await?;
+        let pool = migrated_in_memory().await?;
+        if fts_header == FtsHeader::Concat {
+            sqlx::raw_sql(CONCAT_TRIGGER).execute(&pool).await?;
+        }
         let db = Database::new(pool.clone());
-        sqlx::raw_sql(SCHEMA).execute(&pool).await?;
-        sqlx::raw_sql(fts_header.trigger()).execute(&pool).await?;
 
         let legacy_chunker = match chunker_mode {
             ChunkerMode::Legacy => {
@@ -329,13 +265,16 @@ impl ProductionIndex {
             let title = document.title.clone().unwrap_or_else(|| file_name.clone());
             sqlx::query(
                 "INSERT INTO documents \
-                 (id, file_path, file_name, file_type, mime_type, size_bytes, created_at, updated_at) \
-                 VALUES (?, ?, ?, 'MD', 'text/markdown', ?, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z')",
+                 (id, file_path, file_name, file_type, mime_type, size_bytes, created_at, updated_at, \
+                  modified_at, checksum) \
+                 VALUES (?, ?, ?, 'MD', 'text/markdown', ?, '1970-01-01T00:00:00Z', \
+                         '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z', ?)",
             )
             .bind(&document.id)
             .bind(format!("/eval/{file_name}"))
             .bind(&file_name)
             .bind(document.text.len() as i64)
+            .bind(&document.id)
             .execute(&pool)
             .await?;
 
@@ -362,14 +301,13 @@ impl ProductionIndex {
                 let chunk_id = format!("{}::{}", document.id, item.chunk.chunk_index);
                 sqlx::query(
                     "INSERT INTO text_chunks \
-                     (id, document_id, content, contextualized_content, context_prefix, \
+                     (id, document_id, content, context_prefix, \
                       chunk_index, start_char, end_char, section) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&chunk_id)
                 .bind(&document.id)
                 .bind(&item.chunk.original_content)
-                .bind(&item.chunk.contextualized_content)
                 .bind(&item.chunk.context_prefix)
                 .bind(item.chunk.chunk_index as i64)
                 .bind(item.chunk.start_idx as i64)
@@ -705,7 +643,7 @@ async fn embed_cached(
             let mut hasher = Sha256::new();
             hasher.update(model_identity.as_bytes());
             hasher.update([0]);
-            hasher.update(chunk.contextualized_content.as_bytes());
+            hasher.update(chunk.embedding_text().as_bytes());
             dir.join(format!("{}.f32", hex::encode(hasher.finalize())))
         })
         .collect();
@@ -741,7 +679,7 @@ async fn embed_chunks(
 ) -> lattice_core::shared::error::Result<Vec<Vec<f32>>> {
     let texts: Vec<String> = chunks
         .iter()
-        .map(|chunk| chunk.contextualized_content.clone())
+        .map(ContextualizedChunk::embedding_text)
         .collect();
     model.embed_batch(&texts).await
 }
@@ -781,23 +719,16 @@ async fn prepare_structured_chunks(
         .chunks()
         .iter()
         .enumerate()
-        .map(|(index, chunk)| {
-            let prefix = chunk
-                .context_prefix()
-                .map(|p| p.trim_end_matches('\n').to_owned())
-                .unwrap_or_default();
-            PreparedChunk {
-                chunk: ContextualizedChunk {
-                    contextualized_content: chunk.embedding_text(),
-                    original_content: chunk.content().to_owned(),
-                    context_prefix: prefix,
-                    chunk_index: index,
-                    token_count: chunk.token_count().max(0) as usize,
-                    start_idx: chunk.start_char().unwrap_or(0),
-                    end_idx: chunk.end_char().unwrap_or(chunk.content().len()),
-                },
-                section: chunk.section().map(str::to_owned),
-            }
+        .map(|(index, chunk)| PreparedChunk {
+            chunk: ContextualizedChunk {
+                original_content: chunk.content().to_owned(),
+                context_prefix: chunk.context_prefix().unwrap_or_default().to_owned(),
+                chunk_index: index,
+                token_count: chunk.token_count().max(0) as usize,
+                start_idx: chunk.start_char().unwrap_or(0),
+                end_idx: chunk.end_char().unwrap_or(chunk.content().len()),
+            },
+            section: chunk.section().map(str::to_owned),
         })
         .collect())
 }
@@ -820,14 +751,10 @@ async fn prepare_chunks(
         if metadata.section.is_none() {
             metadata.section = extract_metadata(&path, &chunk.text, 0)?.section;
         }
-        let prefix = context_prefix(&metadata);
-        for part in model
-            .split_text(&chunk.text, &format!("{prefix}\n\n"))
-            .await?
-        {
+        let prefix = format!("{}\n\n", context_prefix(&metadata));
+        for part in model.split_text(&chunk.text, &prefix).await? {
             prepared.push(PreparedChunk {
                 chunk: ContextualizedChunk {
-                    contextualized_content: format!("{prefix}\n\n{}", part.text),
                     original_content: part.text,
                     context_prefix: prefix.clone(),
                     chunk_index: prepared.len(),

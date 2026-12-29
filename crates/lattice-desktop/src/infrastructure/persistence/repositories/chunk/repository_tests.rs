@@ -162,7 +162,6 @@ async fn pool_batches_are_atomic_and_deletes_reach_only_their_targets() {
             herbs.as_str(),
             "Basil keeps best in water.",
             None,
-            None,
             5,
             None,
             None,
