@@ -226,7 +226,7 @@ fn create_impl_keeps_long_titles_locators_and_chunk_ids() {
     assert_eq!(built.chunk_id.as_deref(), Some(chunk_id.as_str()));
 }
 
-async fn container_with_references(count: usize) -> crate::interfaces::di::Container {
+async fn container_with_references(count: usize) -> crate::tests::common::TestContainer {
     let container = crate::tests::common::setup_test_container()
         .await
         .expect("container");

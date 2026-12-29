@@ -104,7 +104,7 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
     };
 
     // Kept: the index and the row go, closed first; the threads stay bound.
-    let deleted = folders::remove(&db, &container, &manager, &text(&root), false)
+    let deleted = folders::remove(&db, &*container, &manager, &text(&root), false)
         .await
         .unwrap();
     assert_eq!(deleted, 0);
@@ -131,7 +131,7 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
     );
 
     // Deleted: through the conversation delete, messages and all.
-    let deleted = folders::remove(&db, &container, &manager, &text(&root), true)
+    let deleted = folders::remove(&db, &*container, &manager, &text(&root), true)
         .await
         .unwrap();
     assert_eq!(deleted, 2);

@@ -20,7 +20,7 @@ fn columns() -> Vec<String> {
     vec!["method".to_string(), "sample size".to_string()]
 }
 
-async fn container_with_chunks(contents: &[String]) -> crate::interfaces::di::Container {
+async fn container_with_chunks(contents: &[String]) -> crate::tests::common::TestContainer {
     let container = crate::tests::common::setup_test_container()
         .await
         .expect("container");

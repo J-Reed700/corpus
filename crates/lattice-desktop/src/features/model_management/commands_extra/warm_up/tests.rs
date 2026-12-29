@@ -1,4 +1,5 @@
 use super::*;
+use crate::tests::common::{setup_test_container, TestContainer};
 use lattice_core::application::contracts::settings::SettingsCategory;
 use std::collections::HashMap;
 
@@ -7,8 +8,8 @@ use std::collections::HashMap;
 /// models.
 async fn container_with_a_chat_model_that_cannot_load(
     dir: &tempfile::TempDir,
-) -> (Container, String) {
-    let container = crate::tests::common::setup_test_container().await.unwrap();
+) -> (TestContainer, String) {
+    let container = setup_test_container().await.unwrap();
     let path = dir.path().join("ornith.gguf");
     std::fs::write(&path, b"not a model").unwrap();
     let row = DownloadedModel::new(
