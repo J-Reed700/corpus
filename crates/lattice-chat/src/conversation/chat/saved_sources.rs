@@ -9,7 +9,13 @@ use serde_json::Value;
 /// The sources saved in `metadata`, in order. One that cannot be read is left
 /// out.
 pub(super) fn read(metadata: &str) -> Vec<SourceDto> {
-    fields_of(metadata, &["sources"])
+    from_fields(&fields_of(metadata, &["sources"]))
+}
+
+/// The sources in an already-extracted metadata object, in order. One that
+/// cannot be read is left out.
+pub(super) fn from_fields(fields: &Value) -> Vec<SourceDto> {
+    fields
         .get("sources")
         .and_then(Value::as_array)
         .into_iter()

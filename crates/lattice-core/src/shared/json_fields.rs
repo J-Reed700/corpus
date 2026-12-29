@@ -10,17 +10,24 @@ use serde_json::{Map, Value};
 
 /// An object of the fields of `json` that are called one of `names`.
 ///
-/// The other fields are skipped, and reading stops once every name is found, so
-/// a field near the front costs the same however long the object is. Empty when
-/// `json` holds none of them, or is no JSON object.
+/// The other fields are skipped, and reading stops once every distinct name is
+/// found (first occurrence wins on duplicate keys), so a field near the front
+/// costs the same however long the object is. Empty when `json` holds none of
+/// them, or is no JSON object.
 pub fn fields_of(json: &str, names: &[&str]) -> Value {
+    let wanted = names
+        .iter()
+        .enumerate()
+        .filter(|(i, name)| names.iter().take(*i).all(|seen| seen != *name))
+        .count();
     let mut found = Map::new();
     let read = serde_json::Deserializer::from_str(json).deserialize_map(Named {
         names,
+        wanted,
         found: &mut found,
     });
     // Stopping early is an error to the reader, which expects the object's end.
-    if read.is_err() && found.len() < names.len() {
+    if read.is_err() && found.len() < wanted {
         found.clear();
     }
     Value::Object(found)
@@ -28,6 +35,7 @@ pub fn fields_of(json: &str, names: &[&str]) -> Value {
 
 struct Named<'a> {
     names: &'a [&'a str],
+    wanted: usize,
     found: &'a mut Map<String, Value>,
 }
 
@@ -39,7 +47,7 @@ impl<'de> Visitor<'de> for Named<'_> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut object: A) -> Result<(), A::Error> {
-        while self.found.len() < self.names.len() {
+        while self.found.len() < self.wanted {
             let Some(name) = object.next_key::<String>()? else {
                 break;
             };
@@ -90,5 +98,16 @@ mod tests {
         for json in ["", "null", "[1]", "\"references\"", "not json"] {
             assert_eq!(fields_of(json, &["references"]), json!({}), "{json}");
         }
+    }
+
+    #[test]
+    fn duplicate_and_empty_name_lists_still_stop_early() {
+        let cut_short = r#"{"references": [], "sources": [{"content": "#;
+
+        assert_eq!(
+            fields_of(cut_short, &["references", "references"]),
+            json!({"references": []})
+        );
+        assert_eq!(fields_of(cut_short, &[]), json!({}));
     }
 }

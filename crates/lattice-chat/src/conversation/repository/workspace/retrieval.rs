@@ -270,7 +270,7 @@ impl ConversationRepository {
         chunk_ids: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<lattice_core::application::contracts::search::CorpusPassage>, AppError> {
-        if chunk_ids.is_empty() {
+        if chunk_ids.is_empty() || allowed.is_empty() {
             return Ok(Vec::new());
         }
         let mut read = self.db.begin_read().await?;
@@ -283,7 +283,7 @@ impl ConversationRepository {
              CROSS JOIN text_chunks c ON c.document_id = anchor.document_id
                  AND c.chunk_index BETWEEN anchor.chunk_index - 1 AND anchor.chunk_index + 1
                  AND (c.section = anchor.section OR INSTR(c.section, anchor.section || ' > ') = 1)
-             JOIN documents d ON d.id = c.document_id
+             CROSS JOIN documents d ON d.id = c.document_id
              ORDER BY hit.key, c.chunk_index",
         )
         .bind(serde_json::to_string(chunk_ids)?)

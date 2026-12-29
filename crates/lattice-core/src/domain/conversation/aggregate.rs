@@ -190,13 +190,16 @@ impl ConversationAggregate {
         chunk_id: Option<String>,
         relevance_score: Option<f32>,
     ) {
-        let reference = DocumentReference {
+        self.add_document_reference_record(DocumentReference {
             document_id,
             chunk_id,
             relevance_score,
             added_at: Utc::now(),
-        };
+        });
+    }
 
+    /// Add a pre-stamped document reference, preserving its `added_at` order.
+    pub fn add_document_reference_record(&mut self, reference: DocumentReference) {
         // Avoid duplicates
         if !self
             .document_context
@@ -519,18 +522,19 @@ impl DocumentReference {
     pub fn in_order(
         found: impl IntoIterator<Item = (String, Option<String>, Option<f32>)>,
     ) -> Vec<Self> {
-        let mut added_at = Utc::now();
+        let found: Vec<_> = found.into_iter().collect();
+        let last = found.len().saturating_sub(1);
+        let now = Utc::now();
         found
             .into_iter()
-            .map(|(document_id, chunk_id, relevance_score)| {
-                let reference = Self {
-                    document_id,
-                    chunk_id,
-                    relevance_score,
-                    added_at,
-                };
-                added_at += Duration::microseconds(1);
-                reference
+            .enumerate()
+            .map(|(i, (document_id, chunk_id, relevance_score))| Self {
+                document_id,
+                chunk_id,
+                relevance_score,
+                // End at `now` rather than stamping into the future so a
+                // following batch cannot land before this batch's tail.
+                added_at: now - Duration::microseconds((last - i) as i64),
             })
             .collect()
     }

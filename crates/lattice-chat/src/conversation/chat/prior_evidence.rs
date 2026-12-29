@@ -230,6 +230,9 @@ fn rank_sources(
             continue;
         }
         let mut sources = saved_sources::read(metadata);
+        if sources.is_empty() {
+            continue;
+        }
         let reply = match stored {
             Some(reply) => reply,
             None => ReplyText::legacy(names, None, &message.content, &sources)?,

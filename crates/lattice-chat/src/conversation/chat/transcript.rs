@@ -91,11 +91,11 @@ pub(super) fn pieces_of(message_metadata: Option<&str>, reply: &ReplyText) -> Ve
         return reply.pieces();
     }
     let metadata = message_metadata.unwrap_or_default();
-    let verdicts = fields_of(metadata, &["verification"]);
+    let fields = fields_of(metadata, &["sources", "verification"]);
     reply_support::pieces(
         reply,
-        &saved_sources::read(metadata),
-        verdicts.get("verification"),
+        &saved_sources::from_fields(&fields),
+        fields.get("verification"),
     )
 }
 
@@ -120,19 +120,20 @@ async fn replies_of(
     {
         let metadata = message.metadata.as_deref().unwrap_or_default();
         let references = fields_of(metadata, &["references"]);
-        let reply = match ReplyText::stored(&message.content, &references) {
-            Some(reply) => reply,
-            None => ReplyText::legacy(
-                &names,
-                source.as_ref(),
-                &message.content,
-                &saved_sources::read(metadata),
-            )?,
+        let pieces = match ReplyText::stored(&message.content, &references) {
+            Some(reply) => pieces_of(message.metadata.as_deref(), &reply),
+            None => {
+                let fields = fields_of(metadata, &["sources", "verification"]);
+                let sources = saved_sources::from_fields(&fields);
+                let reply = ReplyText::legacy(&names, source.as_ref(), &message.content, &sources)?;
+                if reply.references.is_empty() {
+                    reply.pieces()
+                } else {
+                    reply_support::pieces(&reply, &sources, fields.get("verification"))
+                }
+            }
         };
-        replies.insert(
-            message.id.clone(),
-            pieces_of(message.metadata.as_deref(), &reply),
-        );
+        replies.insert(message.id.clone(), pieces);
     }
     names.save().await?;
     Ok(replies)
