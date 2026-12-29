@@ -1,9 +1,17 @@
-//! Regression guard: selecting a mock credential store silently loses secrets.
+//! The app keeps its secrets in a real OS keyring, and tests stay out of it.
 
+/// A mock store in its place would silently lose secrets.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[test]
 fn default_keyring_backend_is_persistent() {
     use keyring::credential::CredentialPersistence;
     let persistence = keyring::default::default_credential_builder().persistence();
     assert!(matches!(persistence, CredentialPersistence::UntilDelete));
+}
+
+/// The app's library knows it is under test only by how this program was
+/// started: it was not compiled as a test itself.
+#[test]
+fn a_test_program_stays_out_of_the_os_keyring() {
+    assert!(lattice_core::shared::security::should_isolate_os_keyring());
 }

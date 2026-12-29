@@ -32,10 +32,20 @@ fn should_isolate_for(
     if cfg_test || test_runner_env {
         return true;
     }
-    exe_path
-        .and_then(|exe| exe.parent())
-        .and_then(|parent| parent.file_name())
-        .is_some_and(|name| name == "deps")
+    exe_path.is_some_and(is_cargo_test_program)
+}
+
+/// Whether `exe` is where Cargo puts the test programs it builds:
+/// `target/<profile>/deps`, or `target/<profile>/build/<package>/<hash>/out`
+/// with a newer Cargo. It starts the app itself from `target/<profile>`.
+fn is_cargo_test_program(exe: &Path) -> bool {
+    let folder_is = |levels_up: usize, name: &str| {
+        exe.ancestors()
+            .nth(levels_up)
+            .and_then(Path::file_name)
+            .is_some_and(|folder| folder == name)
+    };
+    folder_is(1, "deps") || (folder_is(1, "out") && folder_is(4, "build"))
 }
 
 /// Returns `true` when running inside a Cargo test binary so tests never
@@ -73,22 +83,24 @@ mod tests {
     }
 
     #[test]
-    fn should_isolate_os_keyring_in_cargo_test() {
+    fn test_programs_stay_out_of_the_os_keyring_and_the_app_does_not() {
+        let started_from =
+            |exe: &str| should_isolate_for(false, false, false, Some(Path::new(exe)));
+
+        assert!(started_from("/repo/target/debug/deps/lattice-1234"));
+        assert!(started_from(
+            "/repo/target/debug/build/lattice-desktop/1234/out/lattice-1234"
+        ));
+        assert!(!started_from("/repo/target/debug/lattice-desktop"));
+        assert!(!started_from("/home/me/out/lattice-desktop"));
+        assert!(!started_from(
+            "/Applications/Lattice.app/Contents/MacOS/lattice"
+        ));
+    }
+
+    #[test]
+    fn a_test_runner_is_enough_and_an_explicit_request_wins() {
         assert!(should_isolate_os_keyring());
-        assert!(should_isolate_for(
-            false,
-            false,
-            false,
-            Some(Path::new("/repo/target/debug/deps/lattice-1234"))
-        ));
-        assert!(!should_isolate_for(
-            false,
-            false,
-            false,
-            Some(Path::new(
-                "/Applications/Lattice.app/Contents/MacOS/lattice"
-            ))
-        ));
         assert!(should_isolate_for(false, false, true, None));
         assert!(!should_isolate_for(
             true,
