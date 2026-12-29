@@ -4,7 +4,7 @@
 //! validation, and SQLite `StudyRepository` persistence) against
 //! `evals/study/flashcard-sources-v1.json`.
 
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::tests::common::migrated_database;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::shared::error::{AppError, Result};
 use lattice_learning::lessons::reference_collection::test_support::FakeLibrary;
@@ -109,8 +109,7 @@ async fn study_production_harness_generates_and_persists_cards_for_eval_sources(
     let source = &dataset.sources[0];
 
     let dir = tempfile::tempdir()?;
-    let db = DatabaseConnection::new(dir.path().join("study-eval.db")).await?;
-    initialize_database(db.database()).await?;
+    let db = migrated_database(dir.path().join("study-eval.db")).await?;
     let repo = StudyRepository::new(db.database().clone());
 
     let wrong = |texts: [&str; 4]| texts.map(|text| json!({ "text": text }));
@@ -202,8 +201,7 @@ async fn live_study_eval() -> Result<()> {
     let llm: Arc<dyn LLMPort> = crate::tests::live_llama_cpp::live_model().await?;
 
     let dir = tempfile::tempdir()?;
-    let db = DatabaseConnection::new(dir.path().join("study-live-eval.db")).await?;
-    initialize_database(db.database()).await?;
+    let db = migrated_database(dir.path().join("study-live-eval.db")).await?;
     let repo = StudyRepository::new(db.database().clone());
 
     let mut lines = Vec::with_capacity(dataset.sources.len());

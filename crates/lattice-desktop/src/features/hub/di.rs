@@ -699,15 +699,12 @@ pub fn load_or_create_instance_id(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+    use crate::tests::common::migrated_database;
 
     #[tokio::test]
     async fn stopping_the_apps_server_leaves_its_indexer_running() {
         let tmp = tempfile::tempdir().unwrap();
-        let database = DatabaseConnection::new(tmp.path().join("app.db"))
-            .await
-            .unwrap();
-        initialize_database(database.database()).await.unwrap();
+        let database = migrated_database(tmp.path().join("app.db")).await.unwrap();
         let container = Container::new(
             database.database().clone(),
             None,
@@ -763,10 +760,7 @@ mod tests {
 
     async fn test_container() -> (tempfile::TempDir, Container, HubHostController) {
         let tmp = tempfile::tempdir().unwrap();
-        let database = DatabaseConnection::new(tmp.path().join("app.db"))
-            .await
-            .unwrap();
-        initialize_database(database.database()).await.unwrap();
+        let database = migrated_database(tmp.path().join("app.db")).await.unwrap();
         let container = Container::new(
             database.database().clone(),
             None,

@@ -226,16 +226,9 @@ mod tests {
     /// Helper to create a test container with temp database
     async fn create_test_container() -> (Container, TempDir) {
         let temp_dir = TempDir::new().unwrap();
-        let db_path = temp_dir.path().join("test.db");
-
-        lattice_core::shared::testing::sqlite::write_migrated(&db_path)
+        let db_conn = crate::tests::common::migrated_database(temp_dir.path().join("test.db"))
             .await
             .unwrap();
-
-        let db_conn =
-            crate::infrastructure::persistence::database::DatabaseConnection::new(db_path.clone())
-                .await
-                .unwrap();
 
         let container = Container::new(
             db_conn.database().clone(),
