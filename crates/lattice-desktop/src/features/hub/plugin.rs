@@ -258,9 +258,14 @@ pub async fn hub_set_uplink_space(
     enabled: bool,
     container: State<'_, Container>,
 ) -> Result<(), ApiError> {
-    commands::vaults::hub_set_uplink_space_impl(container.database(), space_id, enabled)
-        .await
-        .map_err(ApiError::from)
+    commands::vaults::hub_set_uplink_space_impl(
+        container.database(),
+        container.jobs(),
+        space_id,
+        enabled,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 #[tauri::command]

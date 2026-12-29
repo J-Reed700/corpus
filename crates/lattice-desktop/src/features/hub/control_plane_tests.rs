@@ -21,6 +21,7 @@ use axum::routing::get;
 use futures::StreamExt;
 use lattice_core::shared::error::AppError;
 use lattice_core::shared::persistence::Database;
+use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus};
 use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_hub::domain::{
     ClientId, FactKind, FactScope, Grant, GrantableSensitivity, InstanceId, OperationId, Proposal,
@@ -588,8 +589,6 @@ async fn a_connection_that_cannot_be_saved_keeps_the_token_that_works() {
 
 #[tokio::test]
 async fn a_sync_shows_as_running_only_while_something_is_running_it() {
-    use lattice_core::shared::runtime::jobs::JobRuntime;
-
     let (db, _pool) = setup().await;
     let tmp = tempfile::tempdir().unwrap();
     let state = || async {
@@ -1135,8 +1134,6 @@ async fn a_sensitivity_change_counts_personal_memories_and_shared_documents() {
 
 #[tokio::test]
 async fn switching_reverse_proxy_hub_prefix_cancels_jobs_and_masks_stale_pull_sync() {
-    use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus};
-
     let (db, _pool) = setup().await;
     let tmp = tempfile::tempdir().unwrap();
     let jobs = JobRuntime::with_poll_interval(db.clone(), Duration::from_secs(60));
@@ -1185,9 +1182,10 @@ async fn switching_reverse_proxy_hub_prefix_cancels_jobs_and_masks_stale_pull_sy
 #[tokio::test]
 async fn raising_space_to_restricted_disarms_auto_push_and_blocks_re_enabling() {
     let (db, pool) = setup().await;
+    let jobs = JobRuntime::new(db.clone());
     insert_space(&pool, "sp_work", "Work", "personal").await;
 
-    vaults::hub_set_uplink_space_impl(&db, "sp_work".into(), true)
+    vaults::hub_set_uplink_space_impl(&db, &jobs, "sp_work".into(), true)
         .await
         .unwrap();
     let before = vaults::hub_list_vaults_impl(&db).await.unwrap();
@@ -1216,7 +1214,7 @@ async fn raising_space_to_restricted_disarms_auto_push_and_blocks_re_enabling() 
 
     // Cannot enable Auto-push while Restricted.
     assert!(matches!(
-        vaults::hub_set_uplink_space_impl(&db, "sp_work".into(), true).await,
+        vaults::hub_set_uplink_space_impl(&db, &jobs, "sp_work".into(), true).await,
         Err(AppError::InvalidInput(_))
     ));
 
