@@ -60,8 +60,11 @@ impl MemoryFolders {
             .unwrap_or_else(|| folder_name(Path::new(project)))
     }
 
-    pub fn is_known(&self, folder: &str) -> bool {
-        self.known.contains(folder)
+    /// Whether `folder` is in the Explorer's list, or inside one that is.
+    pub fn is_listed(&self, folder: &str) -> bool {
+        self.listed
+            .keys()
+            .any(|listed| Path::new(folder).starts_with(listed))
     }
 
     /// The projects made of the Explorer's folders.
@@ -142,9 +145,11 @@ mod tests {
     }
 
     #[test]
-    fn only_folders_something_names_are_known() {
+    fn only_folders_in_the_explorer_list_are_listed() {
         let all = folders(&[("/a", "A")], &["/old"]);
-        assert!(all.is_known("/a") && all.is_known("/old"));
-        assert!(!all.is_known("/elsewhere"));
+        assert!(all.is_listed("/a") && all.is_listed("/a/sub"));
+        assert!(!all.is_listed("/old"));
+        assert!(!all.is_listed("/ab"));
+        assert!(!all.is_listed("/elsewhere"));
     }
 }

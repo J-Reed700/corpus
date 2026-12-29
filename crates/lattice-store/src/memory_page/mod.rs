@@ -446,7 +446,7 @@ async fn stored_scope_tx(
         }
         KnowledgeScope::Folder(root) => {
             let folders = MemoryFolders::load(&mut *tx).await?;
-            if !folders.is_known(root) {
+            if !folders.is_listed(root) {
                 return Err(AppError::InvalidInput(
                     "That folder is no longer in the Explorer".into(),
                 ));

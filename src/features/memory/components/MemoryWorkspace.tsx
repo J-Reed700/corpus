@@ -180,9 +180,9 @@ export function MemoryWorkspace() {
               : view.kind === 'archived'
                 ? 'Archived & forgotten'
                 : view.kind === 'folder'
-                  ? view.name
+                  ? (targets.all.find((target) => target.value === folderScope(view.root))?.name ?? view.name)
                   : view.kind === 'course'
-                    ? view.title
+                    ? (targets.all.find((target) => target.value === courseScope(view.programId))?.name ?? view.title)
                     : (targets.all.find((target) => target.value === spaceScope(view.spaceId))?.name ?? view.spaceName);
 
   const selectView = (next: MemorySidebarView) => {

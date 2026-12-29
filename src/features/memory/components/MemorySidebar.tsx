@@ -279,19 +279,18 @@ export function MemorySidebar({
               </button>
               {open && (
                 <div className="mt-1 space-y-0.5">
-                  {targets.map((target) => (
-                    <TargetButton
-                      key={target.value}
-                      target={target}
-                      label={
-                        target.path !== null && sharesName(target.name)
-                          ? `${target.name} (${parentFolder(target.path)})`
-                          : target.name
-                      }
-                      active={target.value === shown}
-                      onClick={() => onSelectView(targetView(target))}
-                    />
-                  ))}
+                  {targets.map((target) => {
+                    const parent = target.path !== null && sharesName(target.name) ? parentFolder(target.path) : '';
+                    return (
+                      <TargetButton
+                        key={target.value}
+                        target={target}
+                        label={parent !== '' ? `${target.name} (${parent})` : target.name}
+                        active={target.value === shown}
+                        onClick={() => onSelectView(targetView(target))}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>

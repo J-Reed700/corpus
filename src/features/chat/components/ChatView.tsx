@@ -123,7 +123,11 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
         return;
       }
       void readTangentParent(api, conversation).then((parent) => {
-        if (parent !== undefined && mountedRef.current) show(parent);
+        if (parent === undefined) {
+          if (sentOnRef.current === conversation.id) sentOnRef.current = null;
+          return;
+        }
+        if (mountedRef.current) show(parent);
       });
     },
     [api, navigate, queryClient],
