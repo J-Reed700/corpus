@@ -76,7 +76,9 @@ fn read_trusted_roots() -> Vec<Certificate> {
         .collect()
 }
 
-fn should_disable_system_proxy() -> bool {
+/// Whether the user asked, with `LATTICE_DISABLE_SYSTEM_PROXY`, for requests to
+/// go out directly even where a proxy is set up.
+pub fn should_disable_system_proxy() -> bool {
     std::env::var("LATTICE_DISABLE_SYSTEM_PROXY")
         .map(|value| value != "0" && !value.eq_ignore_ascii_case("false"))
         .unwrap_or(false)

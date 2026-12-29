@@ -5593,6 +5593,8 @@ dependencies = [
  "chrono",
  "dirs",
  "futures",
+ "http",
+ "hyper-util",
  "lattice-core",
  "lattice-index",
  "lru",

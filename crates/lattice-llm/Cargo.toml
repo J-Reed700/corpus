@@ -25,6 +25,9 @@ async-trait = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }
 futures = { workspace = true }
+http = "1"
+# The release line and features reqwest uses, so both find the same proxy.
+hyper-util = { version = "0.1.12", default-features = false, features = ["client-proxy", "client-proxy-system"] }
 lru = "0.18.2"
 parking_lot = { workspace = true }
 reqwest = { workspace = true }
