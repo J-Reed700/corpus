@@ -546,6 +546,37 @@ mod factory_tests {
     }
 }
 
+mod from_parts_tests {
+    use super::*;
+
+    #[test]
+    fn a_document_that_is_not_indexed_can_be_without_chunks() {
+        for status in [
+            DocumentStatus::Pending,
+            DocumentStatus::Processing,
+            DocumentStatus::Failed,
+        ] {
+            let mut document = create_test_document();
+            document.status = status;
+
+            let document = document
+                .from_parts(vec![], vec![])
+                .unwrap_or_else(|error| panic!("{status} document: {error}"));
+
+            assert_eq!(document.status(), status);
+            assert!(document.chunks().is_empty());
+        }
+    }
+
+    #[test]
+    fn an_indexed_document_must_have_a_chunk() {
+        let mut document = create_test_document();
+        document.status = DocumentStatus::Indexed;
+
+        assert!(document.from_parts(vec![], vec![]).is_err());
+    }
+}
+
 mod reading_text_tests {
     use super::*;
 
