@@ -18,7 +18,8 @@ use axum::{Json, Router};
 use lattice::features::conversation::chat::headless::run_headless_turn;
 use lattice::features::conversation::chat::ports::ChatRuntime;
 use lattice::features::conversation::chat::{
-    ChatEventSink, ChatStreamEventDto, ConversationFlowTimingMetrics, ToolPreferences,
+    ChatEventSink, ChatStreamEventDto, ConversationFlowTimingMetrics, RetrievalSubTimingMetrics,
+    ToolPreferences,
 };
 use lattice_core::application::contracts::settings::LLMProvider;
 use lattice_core::application::ports::SettingsRepositoryPort;
@@ -285,7 +286,7 @@ fn stages_of(times: &ConversationFlowTimingMetrics) -> Vec<(&'static str, u64)> 
         context_build_ms,
         router_ms,
         retrieval_pipeline_ms,
-        retrieval_subtimings: _,
+        ref retrieval_subtimings,
         prompt_build_ms,
         persist_user_message_ms,
         tool_prep_ms,
@@ -312,7 +313,33 @@ fn stages_of(times: &ConversationFlowTimingMetrics) -> Vec<(&'static str, u64)> 
     ];
     let known: u64 = stages.iter().map(|(_, milliseconds)| milliseconds).sum();
     stages.push(("everything_else", total_ms.saturating_sub(known)));
+    if let Some(parts) = retrieval_subtimings {
+        stages.extend(parts_of_finding_passages(parts, retrieval_pipeline_ms));
+    }
     stages
+}
+
+/// Where the time of `find_passages`, `whole` milliseconds, went. A second
+/// search ranks its passages again, which counts for both of those parts.
+fn parts_of_finding_passages(
+    times: &RetrievalSubTimingMetrics,
+    whole: u64,
+) -> Vec<(&'static str, u64)> {
+    let mut parts = vec![
+        ("find_passages_plan", times.kb_hyde_interpretation_ms),
+        ("find_passages_search", times.kb_search_plan_ms),
+        ("find_passages_rank", times.kb_rerank_ms),
+        ("find_passages_judge", times.kb_sufficiency_ms),
+        ("find_passages_search_again", times.kb_corrective_retry_ms),
+        ("find_passages_cite", times.kb_build_sources_ms),
+        (
+            "find_passages_save_references",
+            times.kb_persist_references_ms,
+        ),
+    ];
+    let known: u64 = parts.iter().map(|(_, milliseconds)| milliseconds).sum();
+    parts.push(("find_passages_rest", whole.saturating_sub(known)));
+    parts
 }
 
 /// A sink that keeps when the first words of an answer reached it.
