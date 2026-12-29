@@ -559,7 +559,9 @@ pub(super) async fn plan_request(
             )
         },
     )
-    .await?;
+    .await;
+    metrics.memory_plan_ms = elapsed_ms(memory_plan_start);
+    let memory_turn = memory_turn?;
     if let (Some(message), Some(memory_turn)) = (prompt.message.as_ref(), memory_turn.as_ref()) {
         let items = message.items();
         if items > 0 {
