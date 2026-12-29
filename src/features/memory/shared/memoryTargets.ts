@@ -96,7 +96,8 @@ export interface MemoryTargets {
 const byNameThenPath = (a: MemoryTarget, b: MemoryTarget): number => {
   const [nameA, nameB] = [a.name.toLowerCase(), b.name.toLowerCase()];
   if (nameA !== nameB) return nameA < nameB ? -1 : 1;
-  return (a.path ?? '') < (b.path ?? '') ? -1 : 1;
+  const [pathA, pathB] = [a.path ?? '', b.path ?? ''];
+  return pathA < pathB ? -1 : pathA > pathB ? 1 : 0;
 };
 
 /**

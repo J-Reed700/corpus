@@ -228,8 +228,16 @@ export function ExplorerPage() {
       { replace: true }
     );
     const opened = useExplorerStore.getState().root?.root === target || (await tryOpenRoot(target));
-    // Its folder is not opening, so a chat asked for there must not pop up later.
-    if (!opened) conversationUiStore.setState({ requestedThread: null });
+    // Its folder is not opening, so a chat or tangent asked for there must not pop up later.
+    if (!opened) {
+      conversationUiStore.setState((state) => {
+        if (state.requestedThread?.scope !== target) return state;
+        return {
+          requestedThread: null,
+          ...(state.requestedTangent?.parentId === state.requestedThread.id ? { requestedTangent: null } : {}),
+        };
+      });
+    }
     if (!opened || !path) return;
     // Lights up the line and scrolls to it, as a line reference in an answer does.
     if (line) useExplorerStore.getState().reveal(path, { startLine: line, endLine: line });

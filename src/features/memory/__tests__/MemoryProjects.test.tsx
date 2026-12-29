@@ -289,4 +289,21 @@ describe('a folder taken off the Explorer’s list that still holds memories', (
       expect.objectContaining({ text: 'Uses pnpm', scope: 'personal', folderRoot: null }),
     ));
   });
+
+  it('omits empty parentheses when a top-level folder shares a name with a nested project', async () => {
+    const sameName = {
+      ...counted,
+      byFolder: [
+        { root: '/app', name: 'app', activeCount: 1 },
+        { root: '/work/app', name: 'app', activeCount: 1 },
+      ],
+    };
+    page({
+      memoryGetSummaryCounts: ok(sameName),
+      memoryListTargets: ok(targetsOf(sameName)),
+    } as never);
+    const views = await screen.findByRole('complementary', { name: 'Memory views' });
+    const rows = (await within(views).findAllByRole('button', { name: /^app/ })).map((row) => row.textContent);
+    expect(rows).toEqual(['app1', 'app (work)1']);
+  });
 });

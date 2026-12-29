@@ -223,13 +223,20 @@ async fn a_memory_typed_on_the_page_can_belong_to_a_project_or_a_course() {
     };
     assert_eq!(list_ids(&db, of_course).await, ids(&[&in_course]));
 
+    folder_chat(&pool, "unlisted_chat", "/tmp/removed").await;
     for refused in [
         remember("folder", Some("/work/nowhere"), None).await,
+        remember("folder", Some("/tmp/removed"), None).await,
         remember("folder", None, None).await,
         remember("course", None, Some("gone")).await,
     ] {
         assert!(matches!(refused, Err(AppError::InvalidInput(_))));
     }
+    insert_chat_memory(&pool, "movable", "plain", "preference").await;
+    assert!(matches!(
+        share_with_folder(&db, "movable", "/tmp/removed").await,
+        Err(AppError::InvalidInput(_))
+    ));
 }
 
 #[tokio::test]
