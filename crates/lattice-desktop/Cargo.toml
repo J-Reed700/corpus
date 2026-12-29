@@ -34,6 +34,11 @@ name = "export_bindings"
 path = "src/bin/export_bindings/main.rs"
 required-features = ["bindings-export"]
 
+[[bin]]
+name = "performance"
+path = "src/bin/performance/main.rs"
+required-features = ["performance"]
+
 [build-dependencies]
 tauri-build = { version = "2.5", features = [] }
 # build_support/sidecar_guard.rs: same versions as [dependencies], so the lock
@@ -147,6 +152,9 @@ windows = { version = "0.52", features = [
 # The same WebView2 bindings tauri hands out, for its permission event.
 webview2-com = "0.38"
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["time"], optional = true }   # processor time in the `performance` program
+
 [dev-dependencies]
 lattice-audio = { path = "../lattice-audio", features = ["test-support"] }
 lattice-backup = { workspace = true, features = ["test-support"] }
@@ -171,9 +179,6 @@ lopdf = { version = "0.44", default-features = false }   # builds synthetic PDF 
 md5 = "0.7"        # checksum fixtures in embedding/metadata integration tests
 tokio = { workspace = true, features = ["test-util"] }   # paused clocks for the stream-timeout tests
 
-[target.'cfg(unix)'.dev-dependencies]
-rustix = { version = "1.1", features = ["time"] }   # processor time in the performance example
-
 
 [features]
 default = ["custom-protocol", "learning-labs"]
@@ -186,6 +191,7 @@ learning-labs = ["dep:rquickjs", "lattice-learning/learning-labs"]
 test-support = []   # Testing utilities and mocks
 desktop-e2e = ["dep:tauri-plugin-wdio-webdriver"] # Explicitly instrumented test bundles only
 bindings-export = ["dep:specta-typescript", "dep:tauri-specta"] # Developer-only TypeScript binding generator; never ship it in app bundles
+performance = ["dep:rustix"] # Developer-only speed and memory measurements; never ship it in app bundles
 # Opt-in OpenTelemetry OTLP trace export for local developer profiling; never enabled in default or release builds.
 otel = [
     "dep:opentelemetry",

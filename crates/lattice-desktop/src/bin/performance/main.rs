@@ -1,8 +1,8 @@
 //! How long the app takes, and how much memory, on a library of a known size.
 //!
 //! ```text
-//! cargo run --release --example performance -- build DIR [--documents N]
-//! cargo run --release --example performance -- measure DIR [--opens N] [--searches N]
+//! cargo run --release --features performance --bin performance -- build DIR [--documents N]
+//! cargo run --release --features performance --bin performance -- measure DIR [--opens N] [--searches N]
 //! ```
 //!
 //! `build` makes a library in `DIR` by importing made-up notes through the
@@ -38,9 +38,10 @@ use lattice_core::application::ports::SettingsRepositoryPort;
 use lattice_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
 use lattice_core::shared::fs::roots::LATTICE_HOME_ENV;
 use lattice_core::shared::ipc::ApiError;
+use lattice_core::shared::process::BoundCommand;
 use serde_json::{json, Map, Value};
 
-use gauge::{clock_ms, file_mib, memory_mib, processor_ms, spread, Report, Stopwatch, Took};
+use gauge::{clock_ms, file_mib, processor_ms, spread, Memory, Report, Stopwatch, Took};
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -155,7 +156,7 @@ async fn measure(args: &Args, endpoint: &str) -> Res<Value> {
 /// This program again, in a new process that sees only the made-up library.
 async fn run_measured(args: &Args, endpoint: &str) -> Res<Value> {
     let home = args.dir.canonicalize()?.join("home");
-    let output = tokio::process::Command::new(std::env::current_exe()?)
+    let output = BoundCommand::new(std::env::current_exe()?)
         .arg(&args.command)
         .arg(args.dir.canonicalize()?)
         .args(["--documents", &args.documents.to_string()])
@@ -168,9 +169,12 @@ async fn run_measured(args: &Args, endpoint: &str) -> Res<Value> {
         // user's keychain is neither read nor asked about.
         .env("RUST_TEST_THREADS", "1")
         .env_remove("LATTICE_USE_OS_KEYRING")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
-        .kill_on_drop(true)
-        .output()
+        .spawn()
+        .await?
+        .wait_with_output()
         .await?;
     if !output.status.success() {
         return Err(format!("the measured process failed: {}", output.status).into());
@@ -269,35 +273,30 @@ async fn import(args: &Args, endpoint: String) -> Res<Value> {
         }
     }
     let total = watch.read();
-    let memory = memory_mib()?;
+    let memory = Memory::read()?;
     let one = Stopwatch::start();
     close(&container).await?;
     let closing = one.read();
-    let mut report = Map::new();
-    report.insert("documents".to_owned(), json!(args.documents));
-    report.insert("passages".to_owned(), json!(passages));
-    report.insert("import_seconds".to_owned(), json!(total.seconds()));
-    report.insert("import_one_ms".to_owned(), spread(clock_ms(&took)));
-    let processor = processor_ms(&took);
-    if !processor.is_empty() {
-        report.insert("import_one_processor_ms".to_owned(), spread(processor));
-    }
-    report.insert("close_seconds".to_owned(), json!(closing.seconds()));
-    report.insert("memory_after_import_mib".to_owned(), json!(memory));
-    report.insert(
-        "database_mib".to_owned(),
-        json!(file_mib(&app_data(&args.dir).join("lattice.db"))?),
-    );
-    Ok(Value::Object(report))
+    let mut report = Report::default();
+    report.value("documents", args.documents as f64);
+    report.value("passages", passages as f64);
+    report.value("import_seconds", total.seconds());
+    report.spread("import_one_ms", clock_ms(&took));
+    report.spread("import_one_processor_ms", processor_ms(&took));
+    report.value("close_seconds", closing.seconds());
+    report.memory("after_import", &memory);
+    let database = app_data(&args.dir).join("lattice.db");
+    report.value("database_mib", file_mib(&database)?);
+    Ok(report.finish())
 }
 
 async fn open_and_search(args: &Args, endpoint: String, started: Stopwatch) -> Res<Value> {
     let (container, database, core) = open(&args.dir, endpoint).await?;
     let usable = started.read();
-    let memory_usable = memory_mib()?;
+    let memory_usable = Memory::read()?;
     container.search.wait_for_vector_index().await?;
     let search_ready = started.read();
-    let memory_ready = memory_mib()?;
+    let memory_ready = Memory::read()?;
 
     let results = SettingsDto::default().search.max_results as usize;
     let first = Stopwatch::start();
@@ -348,9 +347,9 @@ async fn open_and_search(args: &Args, endpoint: String, started: Stopwatch) -> R
         }
         report.repeated(name, &took);
     }
-    report.value("memory_usable_mib", memory_usable);
-    report.value("memory_search_ready_mib", memory_ready);
-    report.value("memory_after_searches_mib", memory_mib()?);
+    report.memory("usable", &memory_usable);
+    report.memory("search_ready", &memory_ready);
+    report.memory("after_searches", &Memory::read()?);
     let one = Stopwatch::start();
     close(&container).await?;
     report.took("close", &one.read());

@@ -69,6 +69,21 @@ impl Report {
         self.0.insert(name.to_owned(), json!(value));
     }
 
+    /// Many readings of one thing, as their middle and extremes. Nothing when
+    /// this system could not take them.
+    pub fn spread(&mut self, name: &str, values: Vec<f64>) {
+        if !values.is_empty() {
+            self.0.insert(name.to_owned(), spread(values));
+        }
+    }
+
+    pub fn memory(&mut self, name: &str, memory: &Memory) {
+        self.value(&format!("memory_{name}_mib"), memory.resident);
+        if let Some(own) = memory.own {
+            self.value(&format!("memory_{name}_own_mib"), own);
+        }
+    }
+
     pub fn took(&mut self, name: &str, took: &Took) {
         self.value(&format!("{name}_ms"), milliseconds(took.clock));
         if let Some(processor) = took.processor {
@@ -116,15 +131,37 @@ pub fn file_mib(path: &Path) -> Res<f64> {
     Ok(mebibytes(std::fs::metadata(path)?.len()))
 }
 
-/// The memory this process holds now.
-pub fn memory_mib() -> Res<f64> {
-    let process = sysinfo::Pid::from_u32(std::process::id());
-    let mut system = sysinfo::System::new();
-    system.refresh_process(process);
-    let process = system
-        .process(process)
-        .ok_or("the system does not report this process's memory")?;
-    Ok(mebibytes(process.memory()))
+/// The memory this process holds at one moment.
+pub struct Memory {
+    resident: f64,
+    /// Without the pages of files it has mapped. The database is mapped once
+    /// for each connection, and the system takes those pages back when it needs
+    /// them. Only Linux tells the two apart where safe code can read it.
+    own: Option<f64>,
+}
+
+impl Memory {
+    pub fn read() -> Res<Self> {
+        let process = sysinfo::Pid::from_u32(std::process::id());
+        let mut system = sysinfo::System::new();
+        system.refresh_process(process);
+        let process = system
+            .process(process)
+            .ok_or("the system does not report this process's memory")?;
+        Ok(Self {
+            resident: mebibytes(process.memory()),
+            own: own_memory(),
+        })
+    }
+}
+
+fn own_memory() -> Option<f64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status
+        .lines()
+        .find_map(|line| line.strip_prefix("RssAnon:"))?;
+    let kibibytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(mebibytes(kibibytes * 1024))
 }
 
 /// The value `percent` of the way up, by nearest rank.
