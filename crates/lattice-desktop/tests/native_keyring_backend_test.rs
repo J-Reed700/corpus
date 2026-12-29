@@ -10,8 +10,15 @@ fn default_keyring_backend_is_persistent() {
 }
 
 /// The app's library knows it is under test only by how this program was
-/// started: it was not compiled as a test itself.
+/// started: it was not compiled as a test itself. Check the path heuristic
+/// directly too so CI (`NEXTEST=1`) cannot mask a Cargo layout change.
 #[test]
 fn a_test_program_stays_out_of_the_os_keyring() {
+    let exe = std::env::current_exe().expect("test executable path");
+    assert!(
+        lattice_core::shared::security::is_cargo_test_program(&exe),
+        "Cargo test binary path `{}` is not recognized by is_cargo_test_program",
+        exe.display(),
+    );
     assert!(lattice_core::shared::security::should_isolate_os_keyring());
 }

@@ -96,7 +96,6 @@ models/
 
 # Compiled test binaries
 test_context_manager
-mock_http
 crates/lattice-desktop/test_web_archive_security
 
 # Database files

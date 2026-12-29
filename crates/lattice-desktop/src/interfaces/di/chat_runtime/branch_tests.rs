@@ -31,8 +31,10 @@ type Registration = (
 const SELECTION: &str = "What decides the pace of a tide?";
 
 struct Course {
-    container: TestContainer,
+    // Drop `db` before `container` so its SQLite pool releases handles before
+    // `TestContainer`'s `TempDir` removes the database directory.
     db: Database,
+    container: TestContainer,
     program: String,
     module: String,
     lesson: String,

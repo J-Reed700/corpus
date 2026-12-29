@@ -35,17 +35,39 @@ fn should_isolate_for(
     exe_path.is_some_and(is_cargo_test_program)
 }
 
+fn is_cargo_hash(segment: &str) -> bool {
+    segment.len() == 16
+        && segment
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn has_cargo_hash_suffix(exe: &Path) -> bool {
+    exe.file_stem()
+        .and_then(|s| s.to_str())
+        .and_then(|stem| stem.rsplit_once('-'))
+        .is_some_and(|(name, hash)| !name.is_empty() && is_cargo_hash(hash))
+}
+
 /// Whether `exe` is where Cargo puts the test programs it builds:
-/// `target/<profile>/deps`, or `target/<profile>/build/<package>/<hash>/out`
-/// with a newer Cargo. It starts the app itself from `target/<profile>`.
-fn is_cargo_test_program(exe: &Path) -> bool {
-    let folder_is = |levels_up: usize, name: &str| {
+/// `target/<profile>/deps/<name>-<hash>`, or
+/// `target/<profile>/build/<package>/<hash>/out/<name>-<hash>` with a newer
+/// Cargo. Regular binaries (including the app itself) carry no Cargo hash
+/// suffix, so installed app paths cannot match by accident.
+pub fn is_cargo_test_program(exe: &Path) -> bool {
+    if !has_cargo_hash_suffix(exe) {
+        return false;
+    }
+    let folder = |levels_up: usize| {
         exe.ancestors()
             .nth(levels_up)
             .and_then(Path::file_name)
-            .is_some_and(|folder| folder == name)
+            .and_then(|name| name.to_str())
     };
-    folder_is(1, "deps") || (folder_is(1, "out") && folder_is(4, "build"))
+    folder(1) == Some("deps")
+        || (folder(1) == Some("out")
+            && folder(2).is_some_and(is_cargo_hash)
+            && folder(4) == Some("build"))
 }
 
 /// Returns `true` when running inside a Cargo test binary so tests never
@@ -87,12 +109,22 @@ mod tests {
         let started_from =
             |exe: &str| should_isolate_for(false, false, false, Some(Path::new(exe)));
 
-        assert!(started_from("/repo/target/debug/deps/lattice-1234"));
         assert!(started_from(
-            "/repo/target/debug/build/lattice-desktop/1234/out/lattice-1234"
+            "/repo/target/debug/deps/lattice-0123456789abcdef"
+        ));
+        assert!(started_from(
+            "/repo/target/debug/deps/lattice-0123456789abcdef.exe"
+        ));
+        assert!(started_from(
+            "/repo/target/debug/build/lattice-desktop/0123456789abcdef/out/lattice-0123456789abcdef"
         ));
         assert!(!started_from("/repo/target/debug/lattice-desktop"));
         assert!(!started_from("/home/me/out/lattice-desktop"));
+        assert!(!started_from("/opt/deps/lattice-desktop"));
+        assert!(!started_from("/opt/build/org/app/out/lattice-desktop"));
+        assert!(!started_from(
+            "/repo/target/debug/build/lattice-desktop/0123456789abcdef/out/build_script_build"
+        ));
         assert!(!started_from(
             "/Applications/Lattice.app/Contents/MacOS/lattice"
         ));
@@ -106,7 +138,9 @@ mod tests {
             true,
             true,
             true,
-            Some(Path::new("/repo/target/debug/deps/lattice-1234"))
+            Some(Path::new(
+                "/repo/target/debug/deps/lattice-0123456789abcdef"
+            ))
         ));
     }
 }
