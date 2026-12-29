@@ -13,14 +13,10 @@ Lexical search indexes **chunks**, not documents. The schema lives in
   `header` column of its own, `context_prefix`:
   `chunks_fts_insert`, `chunks_fts_update` (delete + re-insert the one row),
   `chunks_fts_delete`.
-- `documents_fts` is a legacy document-level table with **no triggers**. No
-  search path reads it; it stays empty in normal operation.
 
-An earlier design kept one `documents_fts` row per document and rebuilt it with
-`GROUP_CONCAT` on every chunk insert. Re-tokenizing a growing document after each
-chunk held SQLite's single writer for minutes, so it was dropped. The old
-`fts5_migration.rs` (`migrate_to_document_level_fts`) sits in this directory but
-is not declared in `mod.rs` and is never compiled.
+An earlier design kept one row per document and rebuilt it with `GROUP_CONCAT`
+on every chunk insert. Re-tokenizing a growing document after each chunk held
+SQLite's single writer for minutes, so it was dropped.
 
 ## Edge cases
 
@@ -47,7 +43,5 @@ cargo test --lib infrastructure::persistence::database::schema_validation
 cargo test --lib features::search::engine::fts_query
 ```
 
-`schema_validation::chunk_search_stays_current_without_legacy_document_rewrites`
-covers insert, update and delete against `chunks_fts` and asserts
-`documents_fts` stays empty; `test_triggers_created` checks the three triggers
-exist.
+`schema_validation::chunk_search_stays_current` covers insert, update and delete
+against `chunks_fts`; `test_triggers_created` checks the three triggers exist.

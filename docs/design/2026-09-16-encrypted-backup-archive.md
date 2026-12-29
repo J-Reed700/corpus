@@ -27,9 +27,9 @@ incremental archives.
 Cleared tables (rows deleted, schema kept so migrations and triggers stay
 valid): `text_embeddings`, `image_embeddings`, `conversation_memory_vectors`,
 `chunk_sparse_terms`, `cluster_members`, `clusters`, `cluster_runs`,
-`chat_starter_cache`. FTS5 tables (`documents_fts`, `chunks_fts`,
-`conversation_search_fts`) are rebuilt on restore if they are content tables,
-otherwise kept. Downloaded models are never included.
+`chat_starter_cache`. FTS5 tables (`chunks_fts`, `conversation_search_fts`) are
+rebuilt on restore if they are content tables, otherwise kept. Downloaded models
+are never included.
 
 ## File format
 
