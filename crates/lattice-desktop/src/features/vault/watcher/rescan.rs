@@ -152,6 +152,7 @@ impl Rescan<'_> {
             complete: false,
         };
         let mut seen: Vec<String> = Vec::with_capacity(RESCAN_SEEN_CHUNK);
+        let notes = repository::workspace_notes(self.database);
 
         loop {
             let entry = match entries.next_entry().await {
@@ -183,7 +184,7 @@ impl Rescan<'_> {
             self.record_seen(&mut seen, id).await?;
             if self.has_pending_write(id).await
                 || suppression.was_just_written(&path).await
-                || !self.is_newer_than_note(&entry, id).await?
+                || !is_newer_than_note(&notes, &entry, id).await?
             {
                 continue;
             }
@@ -229,17 +230,6 @@ impl Rescan<'_> {
         repository::has_pending(self.database, note_id)
             .await
             .unwrap_or(true)
-    }
-
-    async fn is_newer_than_note(&self, entry: &tokio::fs::DirEntry, id: &str) -> Result<bool> {
-        let note = repository::workspace_notes(self.database)
-            .get_timestamp(id)
-            .await
-            .map_err(|e| e.with_context("focus-rescan: timestamp lookup failed"))?;
-        Ok(match note {
-            None => true,
-            Some(note) => is_disk_newer_than_sql(entry, &note.updated_at).await,
-        })
     }
 
     /// The next page of notes the walk met no file for, after `cursor`, which
@@ -313,6 +303,21 @@ impl Rescan<'_> {
                 .await
                 .unwrap_or(true)
     }
+}
+
+async fn is_newer_than_note(
+    notes: &impl WorkspaceNotesPort,
+    entry: &tokio::fs::DirEntry,
+    id: &str,
+) -> Result<bool> {
+    let note = notes
+        .get_timestamp(id)
+        .await
+        .map_err(|e| e.with_context("focus-rescan: timestamp lookup failed"))?;
+    Ok(match note {
+        None => true,
+        Some(note) => is_disk_newer_than_sql(entry, &note.updated_at).await,
+    })
 }
 
 /// A creation date that cannot be read is not old enough.

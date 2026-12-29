@@ -354,9 +354,13 @@ fn render_other(
     }
     let fallback = serde_json::to_string(data).unwrap_or_else(|_| "null".to_string());
     let rendered = template.replace("{json}", &fallback);
-    let more = match (tool_name, shaped(data)) {
-        ("find_sources", Some(found)) => more_results_note(&found, call)?,
-        _ => String::new(),
+    let more = if tool_name == "find_sources" {
+        match shaped(data) {
+            Some(found) => more_results_note(&found, call)?,
+            None => String::new(),
+        }
+    } else {
+        String::new()
     };
     let body = fit_text(&rendered, allowance.saturating_sub(more.chars().count()));
     Ok(format!("{body}{more}"))

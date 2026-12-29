@@ -135,12 +135,20 @@ fn delete_orphaned_attachments(container: &Container, background: &BackgroundTas
             let documents = Arc::clone(&documents);
             async move { documents.execute(document_id).await.map(|_| ()) }
         };
-        report(
-            "attachments of deleted conversations deleted",
-            reconcile_orphaned_attachments(scope.as_ref(), &intents, delete)
-                .await
-                .map(|(_, deleted)| deleted),
-        );
+        match reconcile_orphaned_attachments(scope.as_ref(), &intents, delete).await {
+            Ok((0, _)) => {}
+            Ok((found, deleted)) => tracing::info!(
+                cleanup = "attachments of deleted conversations deleted",
+                found,
+                deleted,
+                "Startup cleanup"
+            ),
+            Err(error) => tracing::error!(
+                cleanup = "attachments of deleted conversations deleted",
+                %error,
+                "Startup cleanup failed"
+            ),
+        }
     });
 }
 
