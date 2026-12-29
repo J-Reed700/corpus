@@ -99,7 +99,6 @@ tokenizers = { version = "0.15", default-features = false, features = ["progress
 ndarray = "0.16.1"
 anyhow = { workspace = true }
 thiserror = { workspace = true }
-usearch = "2.23"
 lru = "0.18.2"
 sha2 = { workspace = true }
 futures = { workspace = true }
@@ -126,7 +125,6 @@ async-trait = { workspace = true }
 tokio-util = { workspace = true }
 # Rust modernization dependencies
 parking_lot = { workspace = true }
-rand = { workspace = true }
 
 # LLM and web ingestion dependencies
 sysinfo = "0.30"
@@ -167,16 +165,11 @@ lattice-llm = { path = "../lattice-llm", features = ["test-support"] }
 lattice-review = { path = "../lattice-review", features = ["test-support"] }
 lattice-web = { path = "../lattice-web", features = ["test-support"] }
 lattice-chat = { path = "../lattice-chat", features = ["test-support"] }
-criterion = { version = "0.5", features = ["html_reports"] }
 proptest = { workspace = true }
-insta = { version = "1.45", features = ["json", "redactions"] }
-mockall = { workspace = true }
-rand = { workspace = true }
 futures = { workspace = true }
 wiremock = "0.6"
 zip = "9"          # builds office-document fixtures in the extraction and ingest tests
 lopdf = { version = "0.44", default-features = false }   # builds synthetic PDF fixtures
-md5 = "0.7"        # checksum fixtures in embedding/metadata integration tests
 tokio = { workspace = true, features = ["test-util"] }   # paused clocks for the stream-timeout tests
 
 

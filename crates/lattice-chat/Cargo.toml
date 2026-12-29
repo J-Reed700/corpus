@@ -51,7 +51,4 @@ uuid = { workspace = true }
 [dev-dependencies]
 lattice-core = { path = "../lattice-core", features = ["test-support"] }
 lattice-index = { path = "../lattice-index", features = ["test-support"] }
-proptest = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber = { workspace = true }
-wiremock = "0.6"
