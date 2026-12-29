@@ -15,12 +15,20 @@ enforces this as `composition-root-import`
 bootstrap/
 ├── mod.rs                       # Re-exports + show_error_dialog
 ├── app.rs                       # initialize_app: the startup sequence
-├── startup_reconciliation.rs    # Startup sweeps: re-exports the four below
+├── downloads.rs                 # Starts the download listeners and the queue
+├── startup_reconciliation.rs    # Startup sweeps of what the last run left unfinished
 ├── startup_reconciliation/
+│   ├── schedule.rs              # Which sweeps run, in what order, and what each logs
+│   ├── attachments.rs           # Attachments of deleted conversations
 │   ├── download_sessions.rs     # Stale downloads, orphaned sessions
 │   ├── library_sweeps.rs        # Who owns the library files (the sweep gate), and the sweeps of what no row claims
-│   ├── model_files.rs           # Model directories with no model record
+│   ├── model_files.rs           # Model directories with no model record, abandoned part files
+│   ├── repository.rs            # The rows the turn sweeps change
 │   └── turns.rs                 # Stuck turns, interrupted verifications
+├── idle_maintenance.rs          # The daily clean-up
+├── instance_lock.rs             # One process per library
+├── headless_hub.rs              # The Hub jobs, shared with `bin/lattice-hub`
+├── async_runtime.rs             # The Tokio runtime Tauri runs on
 ├── background_workers.rs        # Owns worker handles so shutdown can wait on them
 └── shutdown.rs                  # graceful_shutdown
 ```
@@ -47,15 +55,21 @@ infrastructure/setup/
    optional OpenTelemetry export.
 3. `infrastructure::setup::renderer_shutdown::install(app)`.
 4. `initialize_app(app)` (`app.rs`), which blocks on `initialize_app_async`:
-   - `setup_app_directories`: creates the Tauri app data dir
-     (`~/Library/Application Support/tech.lattice.app/` on macOS);
-   - `setup_model_directory`: creates `<app_data>/models`;
-   - `setup_database(<app_data>/lattice.db)`: opens the pool (WAL, foreign
-     keys on, corrupt files moved aside) and applies every pending sqlx
-     migration from `crates/lattice-desktop/migrations/`;
-   - wires the security context, reads `settings.json`, builds
-     the DI `Container`, and starts background work (auto-backup scheduler,
-     stale-download reconciliation, orphaned session and model-file cleanup).
+   - `claim_directories`: creates the Tauri app data dir
+     (`~/Library/Application Support/tech.lattice.app/` on macOS), takes the
+     lock that keeps a second process off the library, and creates
+     `<app_data>/models`;
+   - `open_container`: opens `<app_data>/lattice.db` (WAL, foreign keys on,
+     corrupt files moved aside), applies every pending sqlx migration from
+     `crates/lattice-desktop/migrations/`, builds the DI `Container`, and widens
+     file access to the user's folders;
+   - `start_backups`: deletes working copies a crash left, starts the scheduler;
+   - `settle_before_workers`: the sweeps nothing may race, awaited;
+   - `start_in_background`: every other sweep;
+   - `downloads::start`: the download listeners and the queue;
+   - the Hub jobs and the idle maintenance;
+   - hands the container to Tauri, then starts what looks it up there: the
+     embedding model, the in-app Hub and the document summaries.
 5. `lattice::plugins::init_plugins()` registers the feature plugins.
 
 If initialization fails, the error is logged, shown with `show_error_dialog`
