@@ -43,6 +43,7 @@ pub mod memory_context;
 mod persistence;
 pub use persistence::index_memory_note;
 pub mod prompting;
+mod saved_sources;
 pub mod source_snapshots;
 pub mod transcript;
 // Public so the retrieval evaluation harness can reuse the pipeline's own

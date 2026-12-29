@@ -84,11 +84,8 @@ pub fn picture_captions(names: &[String]) -> String {
 /// `images`: each one's `originalName` (the attached file), else its
 /// `caption`. Empty for no metadata, unreadable metadata or no pictures.
 pub fn attached_picture_names(metadata: Option<&str>) -> Vec<String> {
-    let Some(value) = metadata.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
-    else {
-        return Vec::new();
-    };
-    let Some(images) = value.get("images").and_then(|images| images.as_array()) else {
+    let saved = super::json_fields::fields_of(metadata.unwrap_or_default(), &["images"]);
+    let Some(images) = saved.get("images").and_then(|images| images.as_array()) else {
         return Vec::new();
     };
     images

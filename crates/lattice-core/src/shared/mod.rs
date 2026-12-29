@@ -15,6 +15,7 @@ pub mod fs_watch;
 pub mod hash;
 pub mod http;
 pub mod ipc;
+pub mod json_fields;
 pub mod markdown_math;
 pub mod markdown_media;
 pub mod memory_admission;

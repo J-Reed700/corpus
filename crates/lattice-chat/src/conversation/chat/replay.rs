@@ -3,15 +3,17 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use lattice_core::application::contracts::sources::SourceDto;
-use lattice_core::application::services::harness::turn_work_summary::TurnWorkSummary;
+use lattice_core::application::services::harness::turn_work_summary::{
+    TurnWorkSummary, WORK_SUMMARY_METADATA_KEY,
+};
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::domain::conversation::memory::{SourceMessage, SourceRole};
 use lattice_core::domain::conversation::MessageRole;
 use lattice_core::shared::error::Result;
+use lattice_core::shared::json_fields::fields_of;
 
 use super::reply_text::ReplyText;
-use super::TurnSource;
+use super::{saved_sources, TurnSource};
 use crate::conversation::ConversationServiceTrait;
 
 /// What turns an answer saved before references into the text a prompt replays.
@@ -49,27 +51,24 @@ impl Replay<'_> {
             .iter()
             .filter(|saved| matches!(saved.role, MessageRole::Assistant))
         {
-            let metadata: serde_json::Value = saved
-                .metadata
-                .as_deref()
-                .and_then(|metadata| serde_json::from_str(metadata).ok())
-                .unwrap_or(serde_json::Value::Null);
+            let metadata = saved.metadata.as_deref().unwrap_or_default();
             // Attach the cross-turn tool-work summary ONLY to the latest
             // assistant message (the turn a user's `"continue"` continues
             // from), never to older historical assistant messages.
             let continuation_summary = (latest_assistant_id == Some(saved.id.as_str()))
                 .then(|| {
-                    TurnWorkSummary::from_metadata(&metadata)
-                        .filter(|summary| summary.stop_reason.is_some())
-                        .and_then(|summary| {
-                            summary.render_for_context_window(
-                                self.context_tokens,
-                                self.chars_per_token,
-                            )
-                        })
+                    TurnWorkSummary::from_metadata(&fields_of(
+                        metadata,
+                        &[WORK_SUMMARY_METADATA_KEY],
+                    ))
+                    .filter(|summary| summary.stop_reason.is_some())
+                    .and_then(|summary| {
+                        summary.render_for_context_window(self.context_tokens, self.chars_per_token)
+                    })
                 })
                 .flatten();
-            if ReplyText::stored(&saved.content, &metadata).is_some() {
+            let references = fields_of(metadata, &["references"]);
+            if ReplyText::stored(&saved.content, &references).is_some() {
                 if let Some(summary_block) = continuation_summary {
                     replayed.insert(
                         saved.id.clone(),
@@ -78,10 +77,7 @@ impl Replay<'_> {
                 }
                 continue;
             }
-            let sources: Vec<SourceDto> = metadata
-                .get("sources")
-                .and_then(|sources| serde_json::from_value(sources.clone()).ok())
-                .unwrap_or_default();
+            let sources = saved_sources::read(metadata);
             let reply = ReplyText::legacy(self.names, self.source, &saved.content, &sources)?;
             let text = match continuation_summary {
                 Some(summary_block) => format!("{}\n\n{summary_block}", reply.text),

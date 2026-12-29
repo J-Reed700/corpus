@@ -9,7 +9,7 @@ use crate::conversation::tangent_dto::{
 };
 use lattice_core::application::contracts::images::ChatImageDto;
 use lattice_core::domain::models::model_ref::ModelRef;
-use lattice_core::shared::{error::AppError, ipc::ApiError};
+use lattice_core::shared::{error::AppError, ipc::ApiError, json_fields::fields_of};
 
 pub async fn create_conversation_tangent_impl(
     request: CreateTangentRequestDto,
@@ -91,10 +91,9 @@ async fn copy_branch_pictures(runtime: &dyn ChatRuntime, conversation_id: &str) 
     let shown: Vec<(String, Vec<ChatImageDto>)> = messages
         .iter()
         .filter_map(|message| {
-            let metadata: serde_json::Value =
-                serde_json::from_str(message.metadata.as_deref()?).ok()?;
+            let saved = fields_of(message.metadata.as_deref()?, &["images"]);
             let images: Vec<ChatImageDto> =
-                serde_json::from_value(metadata.get("images")?.clone()).ok()?;
+                serde_json::from_value(saved.get("images")?.clone()).ok()?;
             (!images.is_empty()).then(|| (message.id.clone(), images))
         })
         .collect();

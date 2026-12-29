@@ -1,0 +1,94 @@
+//! Reading a few fields of a long JSON object without building the rest.
+//!
+//! A saved answer's `metadata` carries every passage the answer was given, and
+//! most readers of a conversation want one short field of it.
+
+use std::fmt;
+
+use serde::de::{Deserializer as _, IgnoredAny, MapAccess, Visitor};
+use serde_json::{Map, Value};
+
+/// An object of the fields of `json` that are called one of `names`.
+///
+/// The other fields are skipped, and reading stops once every name is found, so
+/// a field near the front costs the same however long the object is. Empty when
+/// `json` holds none of them, or is no JSON object.
+pub fn fields_of(json: &str, names: &[&str]) -> Value {
+    let mut found = Map::new();
+    let read = serde_json::Deserializer::from_str(json).deserialize_map(Named {
+        names,
+        found: &mut found,
+    });
+    // Stopping early is an error to the reader, which expects the object's end.
+    if read.is_err() && found.len() < names.len() {
+        found.clear();
+    }
+    Value::Object(found)
+}
+
+struct Named<'a> {
+    names: &'a [&'a str],
+    found: &'a mut Map<String, Value>,
+}
+
+impl<'de> Visitor<'de> for Named<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON object")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut object: A) -> Result<(), A::Error> {
+        while self.found.len() < self.names.len() {
+            let Some(name) = object.next_key::<String>()? else {
+                break;
+            };
+            if self.names.contains(&name.as_str()) {
+                self.found.insert(name, object.next_value()?);
+            } else {
+                object.next_value::<IgnoredAny>()?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn only_the_named_fields_are_read() {
+        let saved = json!({
+            "references": [{"start": 1}],
+            "sources": [{"content": "a \"quoted\" passage", "score": 0.5}],
+            "turn": {"steps": [{}, null, true]},
+        })
+        .to_string();
+
+        assert_eq!(
+            fields_of(&saved, &["turn", "references", "images"]),
+            json!({"references": [{"start": 1}], "turn": {"steps": [{}, null, true]}})
+        );
+        assert_eq!(fields_of(&saved, &["images"]), json!({}));
+    }
+
+    #[test]
+    fn nothing_after_the_last_named_field_is_read() {
+        let cut_short = r#"{"references": [], "sources": [{"content": "#;
+
+        assert_eq!(
+            fields_of(cut_short, &["references"]),
+            json!({"references": []})
+        );
+        assert_eq!(fields_of(cut_short, &["references", "turn"]), json!({}));
+    }
+
+    #[test]
+    fn what_is_no_object_has_no_fields() {
+        for json in ["", "null", "[1]", "\"references\"", "not json"] {
+            assert_eq!(fields_of(json, &["references"]), json!({}), "{json}");
+        }
+    }
+}
