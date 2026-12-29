@@ -269,57 +269,90 @@ async fn import_one_and_find_renamed_note_ignore_set_aside_files() {
     assert_eq!(count, 0);
 }
 
-#[tokio::test]
-async fn rescan_ignores_set_aside_and_untracked_files_without_counting_imports() {
-    let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
+/// A vault on disk and the notes database beside it, for whole rescans.
+struct RescannedVault {
+    pool: sqlx::SqlitePool,
+    dir: tempfile::TempDir,
+    lock: RescanLock,
+    background: Arc<BackgroundTasks>,
+}
+
+impl RescannedVault {
+    async fn new() -> Self {
+        let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("notes")).unwrap();
+        Self {
+            pool,
+            dir,
+            lock: RescanLock::default(),
+            background: Arc::new(BackgroundTasks::default()),
+        }
+    }
+
+    /// A note created at `created_at`, already written to the vault, and newer
+    /// than any file.
+    async fn add_note(&self, id: &str, created_at: &str) {
+        sqlx::query(
+            "INSERT INTO daily_notes_workspace (id, title, content, created_at, updated_at) \
+             VALUES (?, 'T1', 'body', ?, '2099-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .bind(created_at)
+        .execute(&self.pool)
         .await
         .unwrap();
-    let db = Database::new(pool.clone());
-    let dir = tempfile::tempdir().unwrap();
-    let notes_dir = dir.path().join("notes");
-    std::fs::create_dir_all(&notes_dir).unwrap();
-    let app_handle: AppHandleCell = Arc::new(std::sync::RwLock::new(None));
-    let suppression = WriteSuppressionRegistry::new();
-    let rescan_lock = RescanLock::default();
-    let background = Arc::new(BackgroundTasks::default());
+        sqlx::query("UPDATE vault_write_outbox SET mirror_complete = 1 WHERE note_id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+    }
 
-    sqlx::query(
-        "INSERT INTO daily_notes_workspace (id, title, content, created_at, updated_at) \
-         VALUES ('n1', 'T1', 'body', '2026-11-19T00:00:00Z', '2099-01-01T00:00:00Z')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    sqlx::query("UPDATE vault_write_outbox SET mirror_complete = 1 WHERE note_id = 'n1'")
-        .execute(&pool)
-        .await
-        .unwrap();
+    fn write_file(&self, name: &str, contents: &str) {
+        std::fs::write(self.dir.path().join("notes").join(name), contents).unwrap();
+    }
 
-    std::fs::write(notes_dir.join("n1.md"), note("n1")).unwrap();
-    std::fs::write(
-        notes_dir.join("n1.replaced-20261122-150405.md"),
-        "pasted over without frontmatter",
-    )
-    .unwrap();
-    std::fs::write(
-        notes_dir.join("n2.replaced-20261122-150405-2.md"),
-        note("deleted-note"),
-    )
-    .unwrap();
-    std::fs::write(notes_dir.join("scratch.md"), "# Just markdown\n").unwrap();
-
-    for pass in 0..2 {
-        let summary = rescan_vault(
-            db.clone(),
-            dir.path().to_path_buf(),
-            suppression.clone(),
-            &rescan_lock,
-            app_handle.clone(),
-            Arc::clone(&background),
+    async fn rescan(&self) -> RescanSummary {
+        rescan_vault(
+            Database::new(self.pool.clone()),
+            self.dir.path().to_path_buf(),
+            WriteSuppressionRegistry::new(),
+            &self.lock,
+            Arc::new(std::sync::RwLock::new(None)),
+            Arc::clone(&self.background),
             None,
         )
         .await
-        .unwrap();
+        .unwrap()
+    }
+
+    async fn note_ids(&self) -> Vec<String> {
+        sqlx::query_scalar("SELECT id FROM daily_notes_workspace ORDER BY id")
+            .fetch_all(&self.pool)
+            .await
+            .unwrap()
+    }
+}
+
+const LONG_AGO: &str = "2026-11-19T00:00:00Z";
+
+#[tokio::test]
+async fn rescan_ignores_set_aside_and_untracked_files_without_counting_imports() {
+    let vault = RescannedVault::new().await;
+    vault.add_note("n1", LONG_AGO).await;
+    vault.write_file("n1.md", &note("n1"));
+    vault.write_file(
+        "n1.replaced-20261122-150405.md",
+        "pasted over without frontmatter",
+    );
+    vault.write_file("n2.replaced-20261122-150405-2.md", &note("deleted-note"));
+    vault.write_file("scratch.md", "# Just markdown\n");
+
+    for pass in 0..2 {
+        let summary = vault.rescan().await;
         assert_eq!(summary.scanned, 2, "pass {pass}: set-aside files excluded");
         assert_eq!(
             summary.imported, 0,
@@ -327,15 +360,43 @@ async fn rescan_ignores_set_aside_and_untracked_files_without_counting_imports()
         );
         assert_eq!(summary.deleted, 0, "pass {pass}");
     }
+    assert_eq!(vault.note_ids().await, ["n1"]);
+}
 
-    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM daily_notes_workspace ORDER BY id")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-    assert_eq!(ids, vec!["n1".to_string()]);
+#[tokio::test]
+async fn rescan_deletes_only_an_older_note_whose_file_is_gone() {
+    let vault = RescannedVault::new().await;
+    for id in ["kept-1", "kept-2", "kept-3"] {
+        vault.add_note(id, LONG_AGO).await;
+        vault.write_file(&format!("{id}.md"), &note(id));
+    }
+    vault.add_note("gone", LONG_AGO).await;
+    let just_now = lattice_core::shared::persistence::timestamps::now_db_timestamp();
+    vault.add_note("new", &just_now).await;
 
-    background.close();
-    tokio::time::timeout(Duration::from_secs(2), background.wait())
-        .await
-        .unwrap();
+    let summary = vault.rescan().await;
+
+    assert_eq!((summary.scanned, summary.deleted), (3, 1));
+    assert_eq!(
+        vault.note_ids().await,
+        ["kept-1", "kept-2", "kept-3", "new"]
+    );
+}
+
+#[tokio::test]
+async fn rescan_deletes_nothing_when_the_vault_looks_incomplete() {
+    let empty = RescannedVault::new().await;
+    empty.add_note("only", LONG_AGO).await;
+    assert_eq!(empty.rescan().await.deleted, 0);
+    assert_eq!(empty.note_ids().await, ["only"]);
+
+    let half_synced = RescannedVault::new().await;
+    for id in ["a", "b", "c", "d"] {
+        half_synced.add_note(id, LONG_AGO).await;
+    }
+    for id in ["a", "b"] {
+        half_synced.write_file(&format!("{id}.md"), &note(id));
+    }
+    assert_eq!(half_synced.rescan().await.deleted, 0);
+    assert_eq!(half_synced.note_ids().await, ["a", "b", "c", "d"]);
 }

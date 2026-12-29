@@ -3,6 +3,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
+use lattice_core::application::contracts::notes::NoteTimestampRecord;
 use lattice_core::application::ports::WorkspaceNotesPort;
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::timestamps::parse_db_timestamp;
@@ -14,11 +17,27 @@ use super::{
     WriteSuppressionRegistry,
 };
 use crate::features::vault::events::{emit_note_imported, emit_rescan_blocked};
+use crate::features::vault::repository;
+use crate::features::vault::writeback::{
+    safe_note_id, spawn_delete_workspace_note, VaultWriterHandle,
+};
 
 const RESCAN_SEEN_CHUNK: usize = 250;
+const DB_PAGE: i64 = 128;
+
+/// How old a note without a file must be before its file counts as deleted: a
+/// newer one may still be waiting for its first write to the vault.
+const CREATION_GRACE: chrono::Duration = chrono::Duration::seconds(30);
 
 /// Catches edits the watcher dropped (sleep/wake, AV interference, etc.).
 /// Idempotent. Frontend invokes on window focus.
+///
+/// The database owns the notes; the files only get to *suggest* deletions, and
+/// only when the evidence is coherent. An empty `notes/` directory is not proof
+/// the user deleted their notes: it is the normal appearance of a Dropbox or
+/// iCloud folder whose contents haven't arrived, a partially mounted volume, or
+/// a sync client mid-move. So the missing notes are counted before any is
+/// deleted, and [`ghost_sweep_block_reason`] decides from the count.
 pub async fn rescan_vault(
     database: Database,
     vault_root: PathBuf,
@@ -26,194 +45,43 @@ pub async fn rescan_vault(
     rescan_lock: &RescanLock,
     app_handle: AppHandleCell,
     background: Arc<BackgroundTasks>,
-    vault_writer: Option<&super::super::writeback::VaultWriterHandle>,
+    vault_writer: Option<&VaultWriterHandle>,
 ) -> Result<RescanSummary> {
     let notes_dir = vault_root.join("notes");
     // repository-barrier-allow: rescan reconciles the configured vault resource with its repository.
     if !notes_dir.exists() {
-        return Ok(RescanSummary {
-            scanned: 0,
-            imported: 0,
-            deleted: 0,
-        });
+        return Ok(RescanSummary::default());
     }
 
-    let repository = super::super::repository::workspace_notes(&database);
-    const DB_PAGE: i64 = 128;
     let _rescan_lock = rescan_lock.0.lock().await;
-    let (run_id, total_rows) = super::super::repository::begin_rescan(&database)
+    let (run_id, total_rows) = repository::begin_rescan(&database)
         .await
         .map_err(|e| e.with_context("focus-rescan: repository setup failed"))?;
+    let total_rows = total_rows as usize;
     let mut membership_guard = RescanMembershipGuard {
         database: database.clone(),
         run_id: run_id.clone(),
         active: true,
         background,
     };
-
-    // repository-barrier-allow: rescan enumerates the configured vault resource.
-    let mut entries = match tokio::fs::read_dir(&notes_dir).await {
-        Ok(e) => e,
-        Err(e) => {
-            return Err(AppError::FileSystem(format!(
-                "focus-rescan: read_dir failed: {}",
-                e
-            )))
-        }
+    let rescan = Rescan {
+        database: &database,
+        run_id: &run_id,
+        notes_dir,
+        app_handle: &app_handle,
+        vault_writer,
     };
 
-    let mut scanned = 0usize;
-    let mut imported = 0usize;
-    let mut deleted = 0usize;
-    let mut seen_batch: Vec<String> = Vec::with_capacity(RESCAN_SEEN_CHUNK);
+    let Walk {
+        scanned,
+        imported,
+        complete,
+    } = rescan.import_changed_files(&suppression).await?;
 
-    // A directory walk that ends early leaves rows in `sql_rows` that were
-    // never matched against their files. Sweeping on a partial listing would
-    // delete live notes, so track whether we actually reached the end.
-    let mut walk_complete = false;
-
-    loop {
-        let entry = match entries.next_entry().await {
-            Ok(Some(entry)) => entry,
-            Ok(None) => {
-                walk_complete = true;
-                break;
-            }
-            Err(e) => {
-                tracing::warn!(
-                    error = %e,
-                    "focus-rescan: directory walk failed part-way; ghost-sweep will be skipped"
-                );
-                break;
-            }
-        };
-
-        let path = entry.path();
-        if path.extension().and_then(|s| s.to_str()) != Some("md")
-            || is_set_aside_conflict_file(&path)
-        {
-            continue;
-        }
-        scanned += 1;
-
-        let stem = path.file_stem().and_then(|s| s.to_str());
-        if let Some(id) = stem {
-            seen_batch.push(id.to_string());
-            if seen_batch.len() >= RESCAN_SEEN_CHUNK {
-                super::super::repository::mark_rescan_seen_batch(&database, &run_id, &seen_batch)
-                    .await
-                    .map_err(|e| e.with_context("focus-rescan: could not mark notes as seen"))?;
-                seen_batch.clear();
-            }
-            if super::super::repository::has_pending(&database, id)
-                .await
-                .unwrap_or(true)
-            {
-                continue;
-            }
-        }
-
-        if suppression.was_just_written(&path).await {
-            // Still mark as seen so the ghost-sweep doesn't delete it.
-            continue;
-        }
-
-        let Some(id) = stem else {
-            continue;
-        };
-
-        let sql_row = repository
-            .get_timestamp(id)
-            .await
-            .map_err(|e| e.with_context("focus-rescan: timestamp lookup failed"))?;
-        let needs_import = match sql_row {
-            None => true,
-            Some(row) => is_disk_newer_than_sql(&entry, &row.updated_at).await,
-        };
-
-        if needs_import {
-            let seen_id =
-                match import_one_outcome(&path, &database, &app_handle, vault_writer).await {
-                    ImportOutcome::Imported(id) => {
-                        imported += 1;
-                        Some(id)
-                    }
-                    ImportOutcome::UnchangedOrSkipped(id) => Some(id),
-                    ImportOutcome::Ignored => None,
-                };
-            if let Some(imported_id) = seen_id {
-                if Some(imported_id.as_str()) != stem {
-                    seen_batch.push(imported_id);
-                    if seen_batch.len() >= RESCAN_SEEN_CHUNK {
-                        super::super::repository::mark_rescan_seen_batch(
-                            &database,
-                            &run_id,
-                            &seen_batch,
-                        )
-                        .await
-                        .map_err(|e| {
-                            e.with_context("focus-rescan: could not mark imported notes as seen")
-                        })?;
-                        seen_batch.clear();
-                    }
-                }
-            }
-        }
-    }
-
-    if !seen_batch.is_empty() {
-        super::super::repository::mark_rescan_seen_batch(&database, &run_id, &seen_batch)
-            .await
-            .map_err(|e| e.with_context("focus-rescan: could not mark notes as seen"))?;
-        seen_batch.clear();
-    }
-
-    // Ghost-note sweep — anything left in `sql_rows` had its file
-    // deleted while Lattice wasn't watching. Skip newly-created rows
-    // whose vault writeback hasn't flushed yet.
-    // Before deleting anything, demand positive evidence that the vault is
-    // actually intact. A present-but-empty `notes/` directory is NOT proof
-    // the user deleted their notes — it is the normal appearance of a
-    // Dropbox/iCloud folder whose contents haven't materialised, a partially
-    // mounted volume, or a sync client mid-move. Treating it as authoritative
-    // deletes the entire notes database on one window-focus rescan, with no
-    // undo. The database is the SSOT; the filesystem only gets to *suggest*
-    // deletions, and only when the evidence is coherent.
-    // Count eligible missing rows in keyset pages before deleting any. This
-    // preserves the mass-disappearance guard while keeping memory bounded.
-    let mut candidates = 0usize;
-    let mut cursor: Option<String> = None;
-    loop {
-        let rows = super::super::repository::rescan_note_page(
-            &database,
-            &run_id,
-            cursor.as_deref(),
-            DB_PAGE,
-        )
-        .await
-        .map_err(|e| e.with_context("focus-rescan: ghost candidate page failed"))?;
-        if rows.is_empty() {
-            break;
-        }
-        let Some(last) = rows.last() else { break };
-        cursor = Some(last.id.clone());
-        for row in rows {
-            if super::super::repository::has_pending(&database, &row.id)
-                .await
-                .unwrap_or(true)
-            {
-                continue;
-            }
-            if parse_db_timestamp(&row.created_at).is_ok_and(|dt| {
-                chrono::Utc::now().signed_duration_since(dt) >= chrono::Duration::seconds(30)
-            }) {
-                candidates += 1;
-            }
-        }
-    }
-    if let Some(reason) =
-        ghost_sweep_block_reason(walk_complete, scanned, candidates, total_rows as usize)
-    {
+    // One moment for both passes, so no note is deleted that was not counted.
+    let now = Utc::now();
+    let candidates = rescan.count_missing(now).await?;
+    if let Some(reason) = ghost_sweep_block_reason(complete, scanned, candidates, total_rows) {
         tracing::error!(
             scanned,
             candidates,
@@ -221,8 +89,8 @@ pub async fn rescan_vault(
             reason,
             "focus-rescan: refusing ghost-sweep; vault looks incomplete rather than edited"
         );
-        emit_rescan_blocked(&app_handle, reason, candidates, total_rows as usize);
-        let _ = super::super::repository::finish_rescan(&database, &run_id).await;
+        emit_rescan_blocked(&app_handle, reason, candidates, total_rows);
+        let _ = repository::finish_rescan(&database, &run_id).await;
         membership_guard.active = false;
         return Ok(RescanSummary {
             scanned,
@@ -230,61 +98,9 @@ pub async fn rescan_vault(
             deleted: 0,
         });
     }
+    let deleted = rescan.delete_missing(now).await?;
 
-    let now = chrono::Utc::now();
-    let creation_grace = chrono::Duration::seconds(30);
-
-    cursor = None;
-    loop {
-        let rows = super::super::repository::rescan_note_page(
-            &database,
-            &run_id,
-            cursor.as_deref(),
-            DB_PAGE,
-        )
-        .await
-        .map_err(|e| e.with_context("focus-rescan: ghost deletion page failed"))?;
-        if rows.is_empty() {
-            break;
-        }
-        let Some(last) = rows.last() else { break };
-        cursor = Some(last.id.clone());
-        for row in rows {
-            if !parse_db_timestamp(&row.created_at)
-                .is_ok_and(|dt| now.signed_duration_since(dt) >= creation_grace)
-            {
-                continue;
-            }
-            let Some(note_id) =
-                super::super::writeback::safe_note_id(&row.id).then_some(row.id.as_str())
-            else {
-                continue;
-            };
-            // repository-barrier-allow: focus rescan checks the mirrored note file before ghost deletion.
-            if tokio::fs::try_exists(notes_dir.join(format!("{note_id}.md")))
-                .await
-                .unwrap_or(true)
-            {
-                continue;
-            }
-            match repository.delete_from_vault_if_unqueued(&row.id).await {
-                Ok(true) => {
-                    tracing::info!(id = %row.id, "focus-rescan: deleted ghost note (file gone from vault)");
-                    emit_note_imported(&app_handle, &row.id);
-                    if let Some(writer) = vault_writer {
-                        super::super::writeback::spawn_delete_workspace_note(writer);
-                    }
-                    deleted += 1;
-                }
-                Ok(false) => {}
-                Err(e) => {
-                    tracing::warn!(id = %row.id, error = %e, "focus-rescan ghost DELETE failed")
-                }
-            }
-        }
-    }
-
-    super::super::repository::finish_rescan(&database, &run_id)
+    repository::finish_rescan(&database, &run_id)
         .await
         .map_err(|e| e.with_context("focus-rescan: membership cleanup failed"))?;
     membership_guard.active = false;
@@ -300,6 +116,209 @@ pub async fn rescan_vault(
         imported,
         deleted,
     })
+}
+
+/// One pass over the vault. The ids of the notes whose files it meets are kept
+/// in the database under `run_id`, so memory stays bounded however many there
+/// are; the notes missing from that list are the ones without a file.
+struct Rescan<'a> {
+    database: &'a Database,
+    run_id: &'a str,
+    notes_dir: PathBuf,
+    app_handle: &'a AppHandleCell,
+    vault_writer: Option<&'a VaultWriterHandle>,
+}
+
+/// What the walk over the notes directory found.
+struct Walk {
+    scanned: usize,
+    imported: usize,
+    /// Whether it reached the end. One cut short never met some files, and
+    /// deleting their notes would delete live ones.
+    complete: bool,
+}
+
+impl Rescan<'_> {
+    /// Import every file newer than its note, and record every note that has
+    /// a file.
+    async fn import_changed_files(&self, suppression: &WriteSuppressionRegistry) -> Result<Walk> {
+        // repository-barrier-allow: rescan enumerates the configured vault resource.
+        let mut entries = tokio::fs::read_dir(&self.notes_dir)
+            .await
+            .map_err(|e| AppError::FileSystem(format!("focus-rescan: read_dir failed: {e}")))?;
+        let mut walk = Walk {
+            scanned: 0,
+            imported: 0,
+            complete: false,
+        };
+        let mut seen: Vec<String> = Vec::with_capacity(RESCAN_SEEN_CHUNK);
+
+        loop {
+            let entry = match entries.next_entry().await {
+                Ok(Some(entry)) => entry,
+                Ok(None) => {
+                    walk.complete = true;
+                    break;
+                }
+                Err(e) => {
+                    tracing::warn!(
+                        error = %e,
+                        "focus-rescan: directory walk failed part-way; ghost-sweep will be skipped"
+                    );
+                    break;
+                }
+            };
+            let path = entry.path();
+            if path.extension().and_then(|s| s.to_str()) != Some("md")
+                || is_set_aside_conflict_file(&path)
+            {
+                continue;
+            }
+            walk.scanned += 1;
+            let Some(id) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+
+            // Seen even when it is not imported below: the note has a file.
+            self.record_seen(&mut seen, id).await?;
+            if self.has_pending_write(id).await
+                || suppression.was_just_written(&path).await
+                || !self.is_newer_than_note(&entry, id).await?
+            {
+                continue;
+            }
+            let outcome =
+                import_one_outcome(&path, self.database, self.app_handle, self.vault_writer).await;
+            let note_id = match outcome {
+                ImportOutcome::Imported(note_id) => {
+                    walk.imported += 1;
+                    note_id
+                }
+                ImportOutcome::UnchangedOrSkipped(note_id) => note_id,
+                ImportOutcome::Ignored => continue,
+            };
+            // A note renamed in Finder keeps its id, which is not the file's name.
+            if note_id != id {
+                self.record_seen(&mut seen, &note_id).await?;
+            }
+        }
+
+        self.flush_seen(&mut seen).await?;
+        Ok(walk)
+    }
+
+    async fn record_seen(&self, seen: &mut Vec<String>, note_id: &str) -> Result<()> {
+        seen.push(note_id.to_string());
+        if seen.len() >= RESCAN_SEEN_CHUNK {
+            self.flush_seen(seen).await?;
+        }
+        Ok(())
+    }
+
+    async fn flush_seen(&self, seen: &mut Vec<String>) -> Result<()> {
+        repository::mark_rescan_seen_batch(self.database, self.run_id, seen)
+            .await
+            .map_err(|e| e.with_context("focus-rescan: could not mark notes as seen"))?;
+        seen.clear();
+        Ok(())
+    }
+
+    /// Whether Lattice still has an edit of this note to write to its file. A
+    /// failed read counts as one: the note is then left alone.
+    async fn has_pending_write(&self, note_id: &str) -> bool {
+        repository::has_pending(self.database, note_id)
+            .await
+            .unwrap_or(true)
+    }
+
+    async fn is_newer_than_note(&self, entry: &tokio::fs::DirEntry, id: &str) -> Result<bool> {
+        let note = repository::workspace_notes(self.database)
+            .get_timestamp(id)
+            .await
+            .map_err(|e| e.with_context("focus-rescan: timestamp lookup failed"))?;
+        Ok(match note {
+            None => true,
+            Some(note) => is_disk_newer_than_sql(entry, &note.updated_at).await,
+        })
+    }
+
+    /// The next page of notes the walk met no file for, after `cursor`, which
+    /// moves on to the page's end. Empty once there are no more.
+    async fn next_missing(&self, cursor: &mut Option<String>) -> Result<Vec<NoteTimestampRecord>> {
+        let page =
+            repository::rescan_note_page(self.database, self.run_id, cursor.as_deref(), DB_PAGE)
+                .await
+                .map_err(|e| e.with_context("focus-rescan: missing-note page failed"))?;
+        if let Some(last) = page.last() {
+            *cursor = Some(last.id.clone());
+        }
+        Ok(page)
+    }
+
+    /// How many notes the sweep would delete.
+    async fn count_missing(&self, now: DateTime<Utc>) -> Result<usize> {
+        let mut missing = 0usize;
+        let mut cursor = None;
+        loop {
+            let page = self.next_missing(&mut cursor).await?;
+            if page.is_empty() {
+                return Ok(missing);
+            }
+            for note in page {
+                if is_past_creation_grace(&note, now) && !self.has_pending_write(&note.id).await {
+                    missing += 1;
+                }
+            }
+        }
+    }
+
+    /// Delete the notes whose files were deleted while Lattice wasn't watching.
+    async fn delete_missing(&self, now: DateTime<Utc>) -> Result<usize> {
+        let notes = repository::workspace_notes(self.database);
+        let mut deleted = 0usize;
+        let mut cursor = None;
+        loop {
+            let page = self.next_missing(&mut cursor).await?;
+            if page.is_empty() {
+                return Ok(deleted);
+            }
+            for note in page {
+                if !is_past_creation_grace(&note, now) || !self.file_is_gone(&note.id).await {
+                    continue;
+                }
+                match notes.delete_from_vault_if_unqueued(&note.id).await {
+                    Ok(true) => {
+                        tracing::info!(id = %note.id, "focus-rescan: deleted ghost note (file gone from vault)");
+                        emit_note_imported(self.app_handle, &note.id);
+                        if let Some(writer) = self.vault_writer {
+                            spawn_delete_workspace_note(writer);
+                        }
+                        deleted += 1;
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        tracing::warn!(id = %note.id, error = %e, "focus-rescan ghost DELETE failed");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Looks again, since the walk may have passed before the file arrived. An
+    /// id that is no file name, or a failed look, is not a file that is gone.
+    async fn file_is_gone(&self, note_id: &str) -> bool {
+        // repository-barrier-allow: focus rescan checks the mirrored note file before ghost deletion.
+        safe_note_id(note_id)
+            && !tokio::fs::try_exists(self.notes_dir.join(format!("{note_id}.md")))
+                .await
+                .unwrap_or(true)
+    }
+}
+
+/// A creation date that cannot be read is not old enough.
+fn is_past_creation_grace(note: &NoteTimestampRecord, now: DateTime<Utc>) -> bool {
+    parse_db_timestamp(&note.created_at)
+        .is_ok_and(|created| now.signed_duration_since(created) >= CREATION_GRACE)
 }
 
 /// Strict `>` on whole-second integer timestamps. Read failures
@@ -324,7 +343,7 @@ async fn is_disk_newer_than_sql(entry: &tokio::fs::DirEntry, sql_updated_at: &st
     duration.as_secs() as i64 > sql_dt.timestamp()
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct RescanSummary {
     pub scanned: usize,
     pub imported: usize,
@@ -365,8 +384,8 @@ const GHOST_SWEEP_RATIO_MIN_ROWS: usize = 4;
 
 /// Returns `Some(reason)` when the ghost-sweep must not run.
 ///
-/// Split out from `rescan_vault` so the policy is unit-testable without a
-/// database, a Tauri handle, or a real vault on disk.
+/// Apart from `rescan_vault` so the policy is unit-testable without a database,
+/// a Tauri handle, or a real vault on disk.
 pub(super) fn ghost_sweep_block_reason(
     walk_complete: bool,
     scanned: usize,
