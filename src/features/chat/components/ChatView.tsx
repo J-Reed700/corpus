@@ -123,14 +123,27 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
         return;
       }
       void readTangentParent(api, conversation).then((parent) => {
-        if (parent === undefined) {
-          if (sentOnRef.current === conversation.id) sentOnRef.current = null;
+        if (!mountedRef.current) return;
+        if (parent !== undefined) {
+          show(parent);
           return;
         }
-        if (mountedRef.current) show(parent);
+        // That it failed has been said. The link leaves the address, so it is
+        // not tried again when another chat is picked, but is when followed again.
+        sentOnRef.current = null;
+        setSearchParams(
+          (prev) => {
+            if (prev.get('conversationId') !== conversation.id) return prev;
+            const next = new URLSearchParams(prev);
+            next.delete('conversationId');
+            next.delete('messageId');
+            return next;
+          },
+          { replace: true },
+        );
       });
     },
-    [api, navigate, queryClient],
+    [api, navigate, queryClient, setSearchParams],
   );
   const selectingConversationRef = useRef<string | null>(null);
   const creatingRef = useRef(false);

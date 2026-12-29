@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ApiProvider } from '@/contexts/ApiContext';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import VaultAPI from '@/lib/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
@@ -67,16 +68,18 @@ let queryClient: QueryClient;
 type Entry = string | { pathname: string; search?: string; state?: unknown };
 const withQuote = (quote: string): Entry => ({ pathname: '/chat', search: '', state: { quote } });
 
-const renderView = (url: Entry = '/chat') => {
-  const wrapper = ({ children }: { children: ReactNode }) => (
+const wrapperAt = (url: Entry) => function Wrapper({ children }: { children: ReactNode }) {
+  return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <MemoryRouter initialEntries={[url]}>{children}<Location /></MemoryRouter>
       </TooltipProvider>
     </QueryClientProvider>
   );
-  return render(<ChatView createFlashcards={createFlashcards} />, { wrapper });
 };
+
+const renderView = (url: Entry = '/chat') =>
+  render(<ChatView createFlashcards={createFlashcards} />, { wrapper: wrapperAt(url) });
 
 const search = () => screen.getByTestId('location').textContent;
 const address = () => screen.getByTestId('location').dataset.address;
@@ -427,6 +430,37 @@ describe('ChatView', () => {
       renderView('/chat?conversationId=t9');
       await waitFor(() => expect(address()).toBe('/studio?course=course-1&tab=tutor'));
       expect(h.uiSetState).toHaveBeenCalledWith({ requestedThread: { id: 't9', scope: 'course-1' } });
+    });
+
+    it('drops a link whose parent chat could not be read, and tries again only when it is followed again', async () => {
+      const link = '/chat?conversationId=t1';
+      const getConversation = vi.fn()
+        .mockResolvedValueOnce({ ok: false, error: 'busy' })
+        .mockResolvedValue({ ok: true, data: { conversation: { id: 'p1', explorerRoot: '/notes' } } });
+      const FollowAgain = () => {
+        const navigate = useNavigate();
+        return <button type="button" onClick={() => void navigate(link)}>Follow again</button>;
+      };
+      const conversations = [{ id: 't1', explorerRoot: '/notes', tangentParentId: 'p1' }, { id: 'c1' }, { id: 'c2' }];
+      const view = () => (
+        <ApiProvider client={{ getConversation } as never}>
+          <ChatView createFlashcards={createFlashcards} />
+          <FollowAgain />
+        </ApiProvider>
+      );
+      h.store = makeStore({ activeConversationId: 'c1', conversations });
+      const { rerender } = render(view(), { wrapper: wrapperAt(link) });
+      await waitFor(() => expect(address()).toBe('/chat'));
+      expect(h.toast.error).toHaveBeenCalledTimes(1);
+
+      h.store = { ...h.store, activeConversationId: 'c2' };
+      rerender(view());
+      await act(() => Promise.resolve());
+      expect(getConversation).toHaveBeenCalledTimes(1);
+      expect(address()).toBe('/chat');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Follow again' }));
+      await waitFor(() => expect(address()).toBe('/explorer?root=%2Fnotes'));
     });
   });
 
