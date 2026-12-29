@@ -111,10 +111,15 @@ async fn complete(State(log): State<Log>, body: String) -> Response {
     let Some(form) = form else {
         return streamed((0..ANSWER_WORDS).map(|word| format!("word{word} ")));
     };
-    if body.contains("\"transitions\"") {
+    let answer = if body.contains("\"transitions\"") {
         // What to remember of a turn: nothing. Anything the app can't read
         // would be asked again with every later turn.
-        streamed([json!({ "add": [], "transitions": [] }).to_string()])
+        json!({ "add": [], "transitions": [] })
+    } else if body.contains("update_working_summary") {
+        // The older turns of a long conversation, summed up in one more line:
+        // the app turns an empty summary down.
+        let line = json!({ "after": "start", "with": "One more question was answered." });
+        json!({ "replace": [], "insert": [line], "remove": [], "move": [] })
     } else {
         // The app carries on after a refusal, so it is `settled` that finds
         // this in the log and stops the run.
@@ -122,8 +127,9 @@ async fn complete(State(log): State<Log>, body: String) -> Response {
         let name = name.map_or_else(|| form.to_string(), str::to_owned);
         log.lock().refused.push(name);
         let reason = "the stand-in has no answer of this form";
-        (StatusCode::BAD_REQUEST, reason).into_response()
-    }
+        return (StatusCode::BAD_REQUEST, reason).into_response();
+    };
+    streamed([answer.to_string()])
 }
 
 /// A finished answer as the server streams it, all sent at once.
