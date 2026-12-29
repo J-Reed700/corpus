@@ -17,7 +17,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use lattice::features::conversation::chat::headless::run_headless_turn;
 use lattice::features::conversation::chat::ports::ChatRuntime;
-use lattice::features::conversation::chat::{ChatEventSink, ChatStreamEventDto, ToolPreferences};
+use lattice::features::conversation::chat::{
+    ChatEventSink, ChatStreamEventDto, ConversationFlowTimingMetrics, ToolPreferences,
+};
 use lattice_core::application::contracts::settings::LLMProvider;
 use lattice_core::application::ports::SettingsRepositoryPort;
 use lattice_core::shared::http::loopback_client_builder;
@@ -39,21 +41,37 @@ const ANSWER_WORDS: usize = 120;
 /// How long nothing may be asked before a turn's work after the answer counts
 /// as finished.
 const QUIET: Duration = Duration::from_millis(100);
+/// When to give up waiting for that. The stand-in answers at once, so work that
+/// is still asking by now is asking without end, and the run would never finish.
+const NEVER_QUIET: Duration = Duration::from_secs(60);
 
 /// The requests made since they were last read.
-#[derive(Default, Serialize, Deserialize)]
-struct Asked {
+#[derive(Default, PartialEq, Serialize, Deserialize)]
+pub struct Asked {
     /// The length of each request for an answer, in bytes of JSON.
     answers: Vec<usize>,
-    /// The same for every other request.
+    /// The same for every other request to the chat model.
     others: Vec<usize>,
+    /// How many requests went to the embedding model.
+    pub embeddings: usize,
+    /// The forms of answer that were asked for and that [`complete`] can't give.
+    refused: Vec<String>,
 }
 
-type Log = Arc<Mutex<Asked>>;
+impl Asked {
+    fn extend(&mut self, more: Self) {
+        self.answers.extend(more.answers);
+        self.others.extend(more.others);
+        self.embeddings += more.embeddings;
+        self.refused.extend(more.refused);
+    }
+}
+
+pub type Log = Arc<Mutex<Asked>>;
 
 /// The routes of a llama.cpp server that a chat turn uses, and `/asked`, which
-/// hands over the requests seen so far.
-pub fn routes() -> Router {
+/// hands over the requests in `log`.
+pub fn routes(log: Log) -> Router {
     Router::new()
         .route(
             "/props",
@@ -75,12 +93,13 @@ pub fn routes() -> Router {
             "/asked",
             get(|State(log): State<Log>| async move { Json(std::mem::take(&mut *log.lock())) }),
         )
-        .with_state(Log::default())
+        .with_state(log)
 }
 
 async fn complete(State(log): State<Log>, body: String) -> Response {
     let request: Value = serde_json::from_str(&body).unwrap_or_default();
-    let structured = request.get("response_format").is_some();
+    let form = request.get("response_format");
+    let structured = form.is_some();
     {
         let mut asked = log.lock();
         if !structured && body.contains(QUESTION) {
@@ -89,14 +108,19 @@ async fn complete(State(log): State<Log>, body: String) -> Response {
             asked.others.push(body.len());
         }
     }
-    if !structured {
-        streamed((0..ANSWER_WORDS).map(|word| format!("word{word} ")))
-    } else if body.contains("\"transitions\"") {
+    let Some(form) = form else {
+        return streamed((0..ANSWER_WORDS).map(|word| format!("word{word} ")));
+    };
+    if body.contains("\"transitions\"") {
         // What to remember of a turn: nothing. Anything the app can't read
         // would be asked again with every later turn.
         streamed([json!({ "add": [], "transitions": [] }).to_string()])
     } else {
-        // Refused, so a new kind of request is noticed and given an answer here.
+        // The app carries on after a refusal, so it is `settled` that finds
+        // this in the log and stops the run.
+        let name = form.pointer("/json_schema/name").and_then(Value::as_str);
+        let name = name.map_or_else(|| form.to_string(), str::to_owned);
+        log.lock().refused.push(name);
         let reason = "the stand-in has no answer of this form";
         (StatusCode::BAD_REQUEST, reason).into_response()
     }
@@ -143,10 +167,8 @@ pub async fn measure(
     report: &mut Report,
 ) -> Res<()> {
     let client = loopback_client_builder().build()?;
-    let asked = || async {
-        let response = client.get(format!("{endpoint}/asked")).send().await?;
-        response.json::<Asked>().await
-    };
+    // The log also holds what opening the library and searching it asked for.
+    settled(&client, endpoint).await?;
 
     // The first question starts the conversation, as it does in the app.
     let mut conversation = None;
@@ -155,6 +177,7 @@ pub async fn measure(
     let mut stages: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     let mut answers = Vec::new();
     let mut others = Vec::new();
+    let mut embeddings = Vec::new();
     for turn in 0..turns {
         // Far from the positions the searches use, so none is in a cache.
         let question = format!("{QUESTION} {}?", corpus::query(1_000_000 + turn));
@@ -183,19 +206,7 @@ pub async fn measure(
         let times = answer
             .timing_metrics
             .ok_or("a turn did not report how long its stages took")?;
-        let named = [
-            ("open_conversation", times.conversation_init_ms),
-            ("read_history", times.context_build_ms),
-            ("find_passages", times.retrieval_pipeline_ms),
-            ("write_prompt", times.prompt_build_ms),
-            ("save_question", times.persist_user_message_ms),
-            ("offer_tools", times.tool_prep_ms),
-            ("generate", times.generation_ms),
-            ("save_answer", times.finalize_persistence_ms),
-        ];
-        let known: u64 = named.iter().map(|(_, milliseconds)| milliseconds).sum();
-        let rest = ("everything_else", times.total_ms.saturating_sub(known));
-        for (stage, milliseconds) in named.into_iter().chain([rest]) {
+        for (stage, milliseconds) in stages_of(&times) {
             stages.entry(stage).or_default().push(milliseconds as f64);
         }
         if turn == 0 {
@@ -206,18 +217,10 @@ pub async fn measure(
 
         // The next question waits until the work after this answer is done, so
         // no turn is timed against the one before it.
-        let mut requests = asked().await?;
-        loop {
-            tokio::time::sleep(QUIET).await;
-            let more = asked().await?;
-            if more.answers.is_empty() && more.others.is_empty() {
-                break;
-            }
-            requests.answers.extend(more.answers);
-            requests.others.extend(more.others);
-        }
-        answers.push(requests.answers);
-        others.push(requests.others);
+        let asked = settled(&client, endpoint).await?;
+        answers.push(asked.answers);
+        others.push(asked.others);
+        embeddings.push(asked.embeddings as f64);
     }
 
     report.repeated("chat_first_words", &first_words);
@@ -234,7 +237,76 @@ pub async fn measure(
     report.middle("chat_answer_requests_kib", kibibytes(&answers));
     report.middle("chat_other_requests", count(&others));
     report.middle("chat_other_requests_kib", kibibytes(&others));
+    report.middle("chat_embedding_requests", embeddings);
     Ok(())
+}
+
+/// Waits until nothing has been asked for [`QUIET`] and gives everything that
+/// was. Fails when the stand-in had to refuse any of it.
+async fn settled(client: &reqwest::Client, endpoint: &str) -> Res<Asked> {
+    let hand_over = || async {
+        let response = client.get(format!("{endpoint}/asked")).send().await?;
+        response.json::<Asked>().await
+    };
+    let quiet = async {
+        let mut asked = hand_over().await?;
+        loop {
+            tokio::time::sleep(QUIET).await;
+            let more = hand_over().await?;
+            if more == Asked::default() {
+                return Ok::<_, reqwest::Error>(asked);
+            }
+            asked.extend(more);
+        }
+    };
+    let asked = tokio::time::timeout(NEVER_QUIET, quiet)
+        .await
+        .map_err(|_| format!("the app was still asking the models after {NEVER_QUIET:?}"))??;
+    if let Some(form) = asked.refused.first() {
+        return Err(format!("the stand-in has no answer of the form {form}; give it one").into());
+    }
+    Ok(asked)
+}
+
+/// How long each stage of a turn took, and what none of them covers.
+fn stages_of(times: &ConversationFlowTimingMetrics) -> Vec<(&'static str, u64)> {
+    // Every field is named, so a stage added to the app has to be added here.
+    let ConversationFlowTimingMetrics {
+        validate_request_ms,
+        load_llm_ms,
+        conversation_init_ms,
+        settings_load_ms,
+        context_build_ms,
+        router_ms,
+        retrieval_pipeline_ms,
+        retrieval_subtimings: _,
+        prompt_build_ms,
+        persist_user_message_ms,
+        tool_prep_ms,
+        generation_ms,
+        generation_subtimings: _,
+        verification_ms,
+        finalize_persistence_ms,
+        total_ms,
+    } = *times;
+    let mut stages = vec![
+        ("check_question", validate_request_ms),
+        ("open_conversation", conversation_init_ms),
+        ("choose_model", load_llm_ms),
+        ("read_settings", settings_load_ms),
+        ("read_history", context_build_ms),
+        ("choose_sources", router_ms),
+        ("find_passages", retrieval_pipeline_ms),
+        ("write_prompt", prompt_build_ms),
+        ("save_question", persist_user_message_ms),
+        ("offer_tools", tool_prep_ms),
+        ("generate", generation_ms),
+        ("check_answer", verification_ms),
+        ("save_answer", finalize_persistence_ms),
+    ];
+    let known: u64 = stages.iter().map(|(_, milliseconds)| milliseconds).sum();
+    stages.push(("everything_else", total_ms.saturating_sub(known)));
+    stages
 }
 
 /// A sink that keeps when the first words of an answer reached it.
