@@ -24,6 +24,20 @@ mod settings;
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use std::path::{Path, PathBuf};
 
+/// The types of these commands, for `tauri_specta::Builder::commands`.
+///
+/// `tauri_specta::collect_commands!` also compiles Tauri's handler of every
+/// command it lists. Nothing here answers a command, and compiling several
+/// hundred handlers made this the slowest program of the workspace to build.
+macro_rules! command_types {
+    ($($commands:tt)*) => {
+        tauri_specta::internal::command::<tauri::Wry, _>(
+            |_| false,
+            specta::function::collect_functions![$($commands)*],
+        )
+    };
+}
+
 fn normalize_generated_bindings(generated: &str) -> Result<String, String> {
     let generated =
         settings::normalize_settings_output(generated).map_err(|error| error.to_string())?;
@@ -102,11 +116,11 @@ fn main() {
 /// The two generated files and their contents, rendered from the commands.
 fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
     // Build the tauri_specta builder with all plugin commands.
-    // rustfmt::skip: collect_commands! parses each entry as a `path`, and
+    // rustfmt::skip: command_types! parses each entry as a `path`, and
     // rustfmt would split the turbofish on the generic command across lines.
     #[rustfmt::skip]
     let builder =
-        tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
+        tauri_specta::Builder::<tauri::Wry>::new().commands(command_types![
             lattice::features::explorer::plugin::explorer_resolve_root,
             lattice::features::explorer::plugin::explorer_list_dir,
             lattice::features::explorer::plugin::explorer_read_file,
@@ -915,12 +929,11 @@ mod tests {
 
     #[test]
     fn read_file_bytes_command_is_generated_and_qualified_as_array_buffer() -> Result<(), String> {
-        let builder =
-            tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
-                lattice::features::file::commands::read_file_content,
-                lattice::features::file::commands::read_file_bytes,
-                lattice::features::file::commands::show_in_folder,
-            ]);
+        let builder = tauri_specta::Builder::<tauri::Wry>::new().commands(command_types![
+            lattice::features::file::commands::read_file_content,
+            lattice::features::file::commands::read_file_bytes,
+            lattice::features::file::commands::show_in_folder,
+        ]);
         let bindings = builder
             .export_str(super::Typescript::default().bigint(super::BigIntExportBehavior::Number))
             .map_err(|error| format!("Error generating bindings: {error}"))?;
