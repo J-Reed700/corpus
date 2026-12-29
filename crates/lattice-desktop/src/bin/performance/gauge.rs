@@ -148,8 +148,8 @@ pub struct Memory {
 impl Memory {
     pub fn read() -> Res<Self> {
         let process = sysinfo::Pid::from_u32(std::process::id());
-        let mut system = sysinfo::System::new();
-        system.refresh_process(process);
+        let mut system = sysinfo::System::new()?;
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[process]), true);
         let process = system
             .process(process)
             .ok_or("the system does not report this process's memory")?;

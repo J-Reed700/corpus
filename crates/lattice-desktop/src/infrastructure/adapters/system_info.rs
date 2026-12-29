@@ -27,7 +27,7 @@ use lattice_core::domain::GpuType;
 use lattice_core::shared::error::AppError;
 use lattice_core::shared::process::BoundCommand;
 use std::sync::Arc;
-use sysinfo::System;
+use sysinfo::{CpuRefreshKind, System};
 
 /// Bounded hardware probe timeout for OS GPU utilities (`system_profiler`,
 /// `nvidia-smi`, `lspci`) so a wedged graphics driver or hung probe cannot
@@ -56,7 +56,6 @@ async fn run_gpu_probe(cmd: BoundCommand, probe: &str) -> Option<std::process::O
 /// Uses `sysinfo` crate for cross-platform hardware detection,
 /// with platform-specific APIs for GPU information.
 pub struct SystemInfoAdapter {
-    system: parking_lot::Mutex<System>,
     /// The inference backend's device list, once the app has probed it.
     accelerator: Arc<dyn AcceleratorProbe>,
 }
@@ -65,14 +64,9 @@ impl SystemInfoAdapter {
     /// Create a new system information adapter that reads the app's device
     /// probe, `accelerator`, whenever that has run.
     ///
-    /// Uses an empty [`System::new()`] so construction performs zero process,
-    /// disk, or network enumeration during app startup; memory and CPU metadata
-    /// are refreshed on demand when [`Self::get_system_info`] is called.
+    /// Nothing is read until [`Self::get_system_info`] is called.
     pub fn new(accelerator: Arc<dyn AcceleratorProbe>) -> Self {
-        Self {
-            system: parking_lot::Mutex::new(System::new()),
-            accelerator,
-        }
+        Self { accelerator }
     }
 
     /// Detect GPU information.
@@ -309,9 +303,11 @@ impl SystemInfoAdapter {
 impl SystemInfoPort for SystemInfoAdapter {
     async fn get_system_info(&self) -> Result<SystemInfo, AppError> {
         let (total_ram_gb, cpu_cores, cpu_model) = {
-            let mut sys = self.system.lock();
+            let mut sys = System::new().map_err(|error| {
+                AppError::InternalError(format!("The system could not be read: {error}"))
+            })?;
             sys.refresh_memory();
-            sys.refresh_cpu();
+            sys.refresh_cpu_list(CpuRefreshKind::nothing());
             let cpu_model = sys
                 .cpus()
                 .first()

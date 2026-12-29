@@ -41,11 +41,10 @@ impl SystemInfo {
     fn get_os_version() -> String {
         use sysinfo::System;
 
-        let _sys = System::new_all();
         format!(
             "{} {}",
-            System::name().unwrap_or_else(|| "Unknown".to_string()),
-            System::os_version().unwrap_or_else(|| "Unknown".to_string())
+            System::name().unwrap_or_else(|_| "Unknown".to_string()),
+            System::os_version().unwrap_or_else(|_| "Unknown".to_string())
         )
     }
 
@@ -55,7 +54,10 @@ impl SystemInfo {
     fn get_total_memory() -> u64 {
         use sysinfo::System;
 
-        let sys = System::new_all();
+        let Ok(mut sys) = System::new() else {
+            return 0;
+        };
+        sys.refresh_memory();
         sys.total_memory() / 1024 / 1024
     }
 }
