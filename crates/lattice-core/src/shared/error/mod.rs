@@ -19,7 +19,7 @@ mod class;
 mod domain;
 pub use application::ApplicationError;
 pub use causes::WithCauses;
-pub use class::{smaller_parts_may_succeed, ErrorClass};
+pub use class::{is_about_the_file, smaller_parts_may_succeed, ErrorClass};
 pub use domain::DomainError;
 
 // Main error definitions
