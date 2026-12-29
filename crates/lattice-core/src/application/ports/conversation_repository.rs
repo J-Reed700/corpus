@@ -1,7 +1,7 @@
 //! Persistence operations required by conversation orchestration.
 
 use crate::domain::conversation::{
-    Conversation, ConversationAggregate, ConversationMessage, MessageRole,
+    Conversation, ConversationAggregate, ConversationMessage, DocumentReference, MessageRole,
 };
 use crate::shared::error::Result;
 
@@ -44,13 +44,14 @@ pub trait ConversationRepositoryPort: Send + Sync {
     /// conversation totals. IDs belonging to other conversations are ignored.
     /// An empty selection is a no-op. Failure must leave all three unchanged.
     async fn delete_messages(&self, conversation_id: &str, message_ids: &[String]) -> Result<u64>;
-    async fn add_document_reference<'a>(
+    /// Atomically link documents to a conversation and make them members of its
+    /// space. A passage linked before moves to its new time. A document that is
+    /// no longer in the library is left out: returns how many were linked.
+    async fn add_document_references(
         &self,
         conversation_id: &str,
-        document_id: &str,
-        chunk_id: Option<&'a str>,
-        relevance_score: Option<f32>,
-    ) -> Result<()>;
+        references: &[DocumentReference],
+    ) -> Result<u64>;
     async fn add_message_with_status<'a>(
         &self,
         conversation_id: &str,

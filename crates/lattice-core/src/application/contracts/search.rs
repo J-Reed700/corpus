@@ -66,6 +66,17 @@ pub struct CorpusPassage {
     pub from_ocr: bool,
 }
 
+/// Where a passage a search found stands in the library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassageLocation {
+    /// The document's own name, which its path need not hold.
+    pub document_name: String,
+    pub section: Option<String>,
+    pub page_number: Option<u32>,
+    /// Read off a scanned page by OCR.
+    pub from_ocr: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchResultRecord {
     pub doc_id: String,

@@ -351,6 +351,23 @@ impl ConversationServiceTrait for MockConversationService {
         Ok(())
     }
 
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[lattice_core::domain::conversation::DocumentReference],
+    ) -> Result<u64> {
+        for reference in references {
+            self.add_document_reference(
+                conversation_id,
+                reference.document_id.clone(),
+                reference.chunk_id.clone(),
+                reference.relevance_score,
+            )
+            .await?;
+        }
+        Ok(references.len() as u64)
+    }
+
     async fn add_message_with_status(
         &self,
         conversation_id: &str,

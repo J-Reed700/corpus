@@ -106,7 +106,9 @@ mod tests {
     use crate::conversation::chat::test_runtime::FakeRuntime;
     use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
     use async_trait::async_trait;
-    use lattice_core::application::contracts::search::{CorpusDocument, CorpusPassage};
+    use lattice_core::application::contracts::search::{
+        CorpusDocument, CorpusPassage, PassageLocation,
+    };
     use lattice_core::application::ports::conversation_memory::{
         CommittedMemorySnapshot, ConversationMemoryPort, ConversationMemoryReadPort,
         MemoryCommitCandidate, MemoryCommitError, MemoryCommitPreconditions, RecallCandidates,
@@ -292,12 +294,12 @@ mod tests {
         async fn retrieval_locations(
             &self,
             _chunk_ids: &[String],
-        ) -> Result<HashMap<String, (Option<String>, Option<u32>, bool)>> {
+        ) -> Result<HashMap<String, PassageLocation>> {
             unreachable!("unused")
         }
         async fn retrieval_neighbors(
             &self,
-            _chunk_id: &str,
+            _chunk_ids: &[String],
             _allowed: &HashSet<String>,
         ) -> Result<Vec<CorpusPassage>> {
             unreachable!("unused")

@@ -2,7 +2,7 @@
 
 use super::ConversationRepository;
 use lattice_core::domain::conversation::{
-    Conversation, ConversationAggregate, ConversationMessage, MessageRole,
+    Conversation, ConversationAggregate, ConversationMessage, DocumentReference, MessageRole,
 };
 use lattice_core::shared::error::Result;
 
@@ -75,21 +75,12 @@ impl lattice_core::application::ports::conversation_repository::ConversationRepo
     async fn delete_messages(&self, conversation_id: &str, message_ids: &[String]) -> Result<u64> {
         ConversationRepository::delete_messages(self, conversation_id, message_ids).await
     }
-    async fn add_document_reference<'a>(
+    async fn add_document_references(
         &self,
         conversation_id: &str,
-        document_id: &str,
-        chunk_id: Option<&'a str>,
-        relevance_score: Option<f32>,
-    ) -> Result<()> {
-        ConversationRepository::add_document_reference(
-            self,
-            conversation_id,
-            document_id,
-            chunk_id,
-            relevance_score,
-        )
-        .await
+        references: &[DocumentReference],
+    ) -> Result<u64> {
+        ConversationRepository::add_document_references(self, conversation_id, references).await
     }
     async fn add_message_with_status<'a>(
         &self,

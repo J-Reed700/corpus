@@ -374,9 +374,11 @@ async fn a_hit_location_carries_the_ocr_mark() {
         .await
         .unwrap();
     sqlx::raw_sql(
-        "CREATE TABLE text_chunks (id TEXT, section TEXT, page_number INTEGER,
+        "CREATE TABLE documents (id TEXT, file_name TEXT);
+            CREATE TABLE text_chunks (id TEXT, document_id TEXT, section TEXT, page_number INTEGER,
                 from_ocr BOOLEAN NOT NULL DEFAULT 0);
-            INSERT INTO text_chunks VALUES ('scan', 'Intro', 2, 1), ('typed', 'Intro', 3, 0);",
+            INSERT INTO documents VALUES ('lease', 'Lease 2024.pdf');
+            INSERT INTO text_chunks VALUES ('scan', 'lease', 'Intro', 2, 1), ('typed', 'lease', 'Intro', 3, 0);",
     )
     .execute(&pool)
     .await
@@ -388,12 +390,12 @@ async fn a_hit_location_carries_the_ocr_mark() {
         .await
         .unwrap();
 
-    assert_eq!(
-        locations.get("scan"),
-        Some(&(Some("Intro".to_string()), Some(2), true))
-    );
-    assert_eq!(
-        locations.get("typed"),
-        Some(&(Some("Intro".to_string()), Some(3), false))
-    );
+    let on_page = |page_number, from_ocr| PassageLocation {
+        document_name: "Lease 2024.pdf".into(),
+        section: Some("Intro".into()),
+        page_number: Some(page_number),
+        from_ocr,
+    };
+    assert_eq!(locations.get("scan"), Some(&on_page(2, true)));
+    assert_eq!(locations.get("typed"), Some(&on_page(3, false)));
 }

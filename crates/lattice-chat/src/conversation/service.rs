@@ -3,7 +3,7 @@
 
 use lattice_core::application::ports::conversation_repository::ConversationRepositoryPort;
 use lattice_core::domain::conversation::{
-    Conversation, ConversationAggregate, ConversationMessage, MessageRole,
+    Conversation, ConversationAggregate, ConversationMessage, DocumentReference, MessageRole,
 };
 use lattice_core::shared::error::{AppError, Result};
 use std::sync::Arc;
@@ -225,11 +225,11 @@ impl ConversationService {
         Ok(())
     }
 
-    /// Adds a document reference to the conversation's context; duplicates are
-    /// ignored.
+    /// Adds a document reference to the conversation's context. A passage already
+    /// there moves to now.
     ///
     /// # Errors
-    /// - `AppError::NotFound` if conversation doesn't exist
+    /// - `AppError::NotFound` if the document is not in the library
     /// - `AppError::Database` if insert fails
     pub async fn add_document_reference(
         &self,
@@ -238,13 +238,32 @@ impl ConversationService {
         chunk_id: Option<String>,
         relevance_score: Option<f32>,
     ) -> Result<()> {
+        let reference =
+            DocumentReference::in_order([(document_id.clone(), chunk_id, relevance_score)]);
+        if self
+            .add_document_references(conversation_id, &reference)
+            .await?
+            == 0
+        {
+            return Err(AppError::NotFound(format!(
+                "Document not found: {document_id}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Adds the references a turn found, all at once. Returns how many were
+    /// added: a document no longer in the library is left out.
+    ///
+    /// # Errors
+    /// - `AppError::Database` if the insert fails; then none is added
+    pub async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[DocumentReference],
+    ) -> Result<u64> {
         self.repository
-            .add_document_reference(
-                conversation_id,
-                &document_id,
-                chunk_id.as_deref(),
-                relevance_score,
-            )
+            .add_document_references(conversation_id, references)
             .await
     }
 
@@ -388,6 +407,15 @@ impl crate::conversation::ConversationServiceTrait for ConversationService {
         relevance_score: Option<f32>,
     ) -> Result<()> {
         self.add_document_reference(conversation_id, document_id, chunk_id, relevance_score)
+            .await
+    }
+
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[DocumentReference],
+    ) -> Result<u64> {
+        self.add_document_references(conversation_id, references)
             .await
     }
 

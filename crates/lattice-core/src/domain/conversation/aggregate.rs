@@ -26,7 +26,7 @@
 use super::ChatModelChoice;
 use crate::shared::error::{AppError, Result};
 use crate::shared::types::ConversationId;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Conversation aggregate root.
@@ -508,6 +508,32 @@ pub struct DocumentReference {
     pub chunk_id: Option<String>,
     pub relevance_score: Option<f32>,
     pub added_at: DateTime<Utc>,
+}
+
+impl DocumentReference {
+    /// References found together now, best first: each a document, the passage
+    /// of it and how well it matched.
+    ///
+    /// A conversation's references read back by when they were added, so each is
+    /// stamped a microsecond after the one before it and the order survives.
+    pub fn in_order(
+        found: impl IntoIterator<Item = (String, Option<String>, Option<f32>)>,
+    ) -> Vec<Self> {
+        let mut added_at = Utc::now();
+        found
+            .into_iter()
+            .map(|(document_id, chunk_id, relevance_score)| {
+                let reference = Self {
+                    document_id,
+                    chunk_id,
+                    relevance_score,
+                    added_at,
+                };
+                added_at += Duration::microseconds(1);
+                reference
+            })
+            .collect()
+    }
 }
 
 /// A compaction of the oldest messages in a conversation.

@@ -8,7 +8,9 @@
 use super::UNUSED;
 use crate::conversation::chat::ports::{ChatRecords, MemoryVector, TangentFocus};
 use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
-use lattice_core::application::contracts::search::{CorpusDocument, CorpusPassage};
+use lattice_core::application::contracts::search::{
+    CorpusDocument, CorpusPassage, PassageLocation,
+};
 use lattice_core::application::ports::conversation_memory::{
     CommittedMemorySnapshot, ConversationMemoryPort, ConversationMemoryReadPort,
     MemoryCommitCandidate, MemoryCommitError, MemoryCommitPreconditions, RecallCandidates,
@@ -184,12 +186,12 @@ impl ChatRecords for NoRecords {
     async fn retrieval_locations(
         &self,
         _chunk_ids: &[String],
-    ) -> Result<HashMap<String, (Option<String>, Option<u32>, bool)>> {
+    ) -> Result<HashMap<String, PassageLocation>> {
         unavailable()
     }
     async fn retrieval_neighbors(
         &self,
-        _chunk_id: &str,
+        _chunk_ids: &[String],
         _allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>> {
         unavailable()
@@ -420,12 +422,12 @@ impl ChatRecords for EmptyRecords {
     async fn retrieval_locations(
         &self,
         _chunk_ids: &[String],
-    ) -> Result<HashMap<String, (Option<String>, Option<u32>, bool)>> {
+    ) -> Result<HashMap<String, PassageLocation>> {
         Ok(HashMap::new())
     }
     async fn retrieval_neighbors(
         &self,
-        _chunk_id: &str,
+        _chunk_ids: &[String],
         _allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>> {
         Ok(Vec::new())

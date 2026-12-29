@@ -1,6 +1,7 @@
 //! Service trait definitions for dependency injection.
 
 use async_trait::async_trait;
+use lattice_core::domain::conversation::DocumentReference;
 use lattice_core::shared::error::Result;
 
 #[async_trait]
@@ -121,11 +122,11 @@ pub trait ConversationServiceTrait: Send + Sync {
         max_tokens: i64,
     ) -> Result<()>;
 
-    /// Adds a document reference to the conversation's context; duplicates are
-    /// ignored.
+    /// Adds a document reference to the conversation's context. A passage already
+    /// there moves to now.
     ///
     /// # Errors
-    /// - `AppError::NotFound` if conversation doesn't exist
+    /// - `AppError::NotFound` if the document is not in the library
     /// - `AppError::Database` if insert fails
     async fn add_document_reference(
         &self,
@@ -134,6 +135,17 @@ pub trait ConversationServiceTrait: Send + Sync {
         chunk_id: Option<String>,
         relevance_score: Option<f32>,
     ) -> Result<()>;
+
+    /// Adds the references a turn found, all at once. Returns how many were
+    /// added: a document no longer in the library is left out.
+    ///
+    /// # Errors
+    /// - `AppError::Database` if the insert fails; then none is added
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[DocumentReference],
+    ) -> Result<u64>;
 
     /// Adds a message with a status (`pending`, `completed` or `failed`), for
     /// two-phase commit.

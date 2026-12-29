@@ -18,7 +18,9 @@ use lattice_core::domain::qa::hyde::{HyDEInterpretation, QueryType};
 
 use super::corpus_plan::{CorpusSearchPlan, PlannerTurn};
 use super::summary_tier::{summary_tier, SummaryTier};
+use catalog::Catalog;
 
+mod catalog;
 mod correction;
 mod planning;
 mod scope;
@@ -30,6 +32,7 @@ struct KbSearch<'a> {
     turn: ChatTurn<'a>,
     repository: &'a dyn ChatRecords,
     scope: &'a super::SpaceDocumentScope,
+    catalog: &'a Catalog<'a>,
     summaries: &'a SummaryTier,
     /// The turn's stop button, which the planner's model calls carry.
     cancel: &'a CancellationToken,
@@ -94,12 +97,14 @@ pub(super) async fn run_kb_retrieval(
     }
     let kb_search_limit = search_limit(passage_chars, evidence_tokens, chars_per_token);
     let summaries = summary_tier(container, turn.message, &scope).await;
+    let catalog = Catalog::new(repository.as_ref(), &scope.document_ids);
 
     let search = KbSearch {
         container,
         turn,
         repository: repository.as_ref(),
         scope: &scope,
+        catalog: &catalog,
         summaries: &summaries,
         cancel,
     };
@@ -176,8 +181,7 @@ async fn find_passages(
     // many times the turn plans.
     let planner_health = search.container.planner_health();
     let mut planner_turn = PlannerTurn::with_health(&planner_health);
-    let (plan, catalog) =
-        planning::first_plan(search, search_flags, &mut planner_turn, timings).await;
+    let plan = planning::first_plan(search, search_flags, &mut planner_turn, timings).await;
     let interpretation = HyDEInterpretation::raw_only(
         search.turn.message.to_string(),
         if search_flags.force_followup_mode {
@@ -202,8 +206,7 @@ async fn find_passages(
         verdict,
         search_error,
     };
-    let found =
-        correction::retry_if_short(search, &catalog, pass, first, &mut planner_turn, timings).await;
+    let found = correction::retry_if_short(search, pass, first, &mut planner_turn, timings).await;
     (interpretation, found)
 }
 
@@ -382,15 +385,12 @@ async fn cite(
 
     if !results.is_empty() {
         let persist_refs_start = Instant::now();
-        if let Err(e) = super::persist_document_references(
+        super::link_documents(
             search.turn.conv_service,
             search.turn.conversation_id,
-            results,
+            super::links_of(results),
         )
-        .await
-        {
-            warn!(error = %e, "Failed to persist conversation document references");
-        }
+        .await;
         timings.kb_persist_references_ms = super::elapsed_ms(persist_refs_start);
     }
     sources

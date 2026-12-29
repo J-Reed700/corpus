@@ -1,4 +1,5 @@
 use super::*;
+use lattice_core::application::contracts::search::PassageLocation;
 use lattice_core::shared::persistence::bind_limit::rows_per_statement;
 use sqlx::SqliteConnection;
 
@@ -14,18 +15,25 @@ type PassageRow = (
     bool,
 );
 
-/// One neighbouring chunk of a section: id, file name, file path, content, chunk
-/// index, actual section, page number, and whether OCR read it.
-type SectionNeighbourRow = (
-    String,
-    String,
-    String,
-    String,
-    i64,
-    Option<String>,
-    Option<i64>,
-    bool,
-);
+/// Where a chunk stands: its id, file name, section, page number, and whether
+/// OCR read it.
+type PassageLocationRow = (String, String, Option<String>, Option<i64>, bool);
+
+fn passage_of(
+    (id, document_id, name, path, content, chunk_index, section, page, from_ocr): PassageRow,
+) -> lattice_core::application::contracts::search::CorpusPassage {
+    lattice_core::application::contracts::search::CorpusPassage {
+        id,
+        document_id,
+        name,
+        path,
+        content,
+        chunk_index: chunk_index.max(0) as usize,
+        section,
+        page_number: page.and_then(|page| page.try_into().ok()),
+        from_ocr,
+    }
+}
 
 /// Headings read per document for the retrieval planner's catalog. Every
 /// question pays to read that prompt, inside the utility model's context window,
@@ -164,24 +172,7 @@ impl ConversationRepository {
         .bind(i64::try_from(chunks_per_document).unwrap_or(i64::MAX))
         .fetch_all(&mut *read).await?;
         read.commit().await?;
-        Ok(rows
-            .into_iter()
-            .map(
-                |(id, document_id, name, path, content, chunk_index, section, page, from_ocr)| {
-                    lattice_core::application::contracts::search::CorpusPassage {
-                        id,
-                        document_id,
-                        name,
-                        path,
-                        content,
-                        chunk_index: chunk_index.max(0) as usize,
-                        section,
-                        page_number: page.and_then(|p| p.try_into().ok()),
-                        from_ocr,
-                    }
-                },
-            )
-            .collect())
+        Ok(rows.into_iter().map(passage_of).collect())
     }
 
     pub async fn retrieval_section_passages(
@@ -272,46 +263,37 @@ impl ConversationRepository {
         Ok(passages)
     }
 
-    /// Expand a hit to nearby evidence within the same detected section, bounded
+    /// Expands hits to nearby evidence within the same detected section, bounded
     /// by both chunk count and the original document scope. Never joins books.
     pub async fn retrieval_neighbors(
         &self,
-        chunk_id: &str,
+        chunk_ids: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<lattice_core::application::contracts::search::CorpusPassage>, AppError> {
-        let mut tx = self.db.begin_read().await?;
-        let anchor: Option<(String, i64, Option<String>)> = sqlx::query_as(
-            "SELECT document_id, chunk_index, section FROM text_chunks WHERE id = ?",
-        )
-        .bind(chunk_id)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let Some((doc, index, Some(section))) = anchor else {
-            return Ok(Vec::new());
-        };
-        if !allowed.contains(&doc) {
+        if chunk_ids.is_empty() {
             return Ok(Vec::new());
         }
-        let rows: Vec<SectionNeighbourRow> = sqlx::query_as("SELECT c.id, d.file_name, d.file_path, c.content, c.chunk_index, c.section, c.page_number, c.from_ocr FROM text_chunks c JOIN documents d ON d.id = c.document_id WHERE c.document_id = ? AND (c.section = ? OR INSTR(c.section, ? || ' > ') = 1) AND c.chunk_index BETWEEN ? AND ? ORDER BY c.chunk_index LIMIT 3")
-            .bind(&doc).bind(&section).bind(&section).bind(index.saturating_sub(1)).bind(index+1).fetch_all(&mut *tx).await?;
-        tx.commit().await?;
+        let mut read = self.db.begin_read().await?;
+        // SQLite can't know how short the list of hits is. CROSS JOIN has it
+        // start from them rather than from every passage.
+        let rows: Vec<PassageRow> = sqlx::query_as(
+            "SELECT c.id, d.id, d.file_name, d.file_path, c.content, c.chunk_index, c.section, c.page_number, c.from_ocr
+             FROM json_each(?) hit
+             CROSS JOIN text_chunks anchor ON anchor.id = hit.value
+             CROSS JOIN text_chunks c ON c.document_id = anchor.document_id
+                 AND c.chunk_index BETWEEN anchor.chunk_index - 1 AND anchor.chunk_index + 1
+                 AND (c.section = anchor.section OR INSTR(c.section, anchor.section || ' > ') = 1)
+             JOIN documents d ON d.id = c.document_id
+             ORDER BY hit.key, c.chunk_index",
+        )
+        .bind(serde_json::to_string(chunk_ids)?)
+        .fetch_all(&mut *read)
+        .await?;
+        read.commit().await?;
         Ok(rows
             .into_iter()
-            .map(
-                |(id, name, path, content, index, actual_section, page, from_ocr)| {
-                    lattice_core::application::contracts::search::CorpusPassage {
-                        id,
-                        document_id: doc.clone(),
-                        name,
-                        path,
-                        content,
-                        chunk_index: index.max(0) as usize,
-                        section: actual_section,
-                        page_number: page.and_then(|p| p.try_into().ok()),
-                        from_ocr,
-                    }
-                },
-            )
+            .filter(|(_, document_id, ..)| allowed.contains(document_id))
+            .map(passage_of)
             .collect())
     }
 
@@ -477,13 +459,12 @@ impl ConversationRepository {
 }
 
 impl ConversationRepository {
-    /// Hydrate provenance for lexical/vector hits as well as ordered reads:
-    /// section, page, and whether OCR read the text off a scan.
+    /// Hydrate provenance for lexical/vector hits as well as ordered reads: the
+    /// document's name, section, page, and whether OCR read the text off a scan.
     pub async fn retrieval_locations(
         &self,
         chunk_ids: &[String],
-    ) -> Result<std::collections::HashMap<String, (Option<String>, Option<u32>, bool)>, AppError>
-    {
+    ) -> Result<std::collections::HashMap<String, PassageLocation>, AppError> {
         let mut locations = std::collections::HashMap::new();
         let mut read = self.db.begin_read().await?;
         for batch in chunk_ids.chunks(rows_per_statement(1, 0)) {
@@ -491,20 +472,24 @@ impl ConversationRepository {
                 continue;
             }
             let mut query = QueryBuilder::<Sqlite>::new(
-                "SELECT id, section, page_number, from_ocr FROM text_chunks WHERE id IN (",
+                "SELECT c.id, d.file_name, c.section, c.page_number, c.from_ocr
+                 FROM text_chunks c JOIN documents d ON d.id = c.document_id WHERE c.id IN (",
             );
             let mut separated = query.separated(",");
             for id in batch {
                 separated.push_bind(id);
             }
             query.push(")");
-            let rows: Vec<(String, Option<String>, Option<i64>, bool)> =
+            let rows: Vec<PassageLocationRow> =
                 query.build_query_as().fetch_all(&mut *read).await?;
-            for (id, section, page, from_ocr) in rows {
-                locations.insert(
-                    id,
-                    (section, page.and_then(|v| v.try_into().ok()), from_ocr),
-                );
+            for (id, document_name, section, page, from_ocr) in rows {
+                let location = PassageLocation {
+                    document_name,
+                    section,
+                    page_number: page.and_then(|page| page.try_into().ok()),
+                    from_ocr,
+                };
+                locations.insert(id, location);
             }
         }
         read.commit().await?;

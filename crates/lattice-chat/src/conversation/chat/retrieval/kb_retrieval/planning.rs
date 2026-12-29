@@ -20,14 +20,13 @@ use super::super::{
 };
 use super::KbSearch;
 
-/// Plans the first pass and records it as a step. Returns the plan and the
-/// catalog it was drawn from, which is empty when it could not be loaded.
+/// Plans the first pass and records it as a step.
 pub(super) async fn first_plan(
     search: KbSearch<'_>,
     search_flags: SearchFlags,
     planner_turn: &mut PlannerTurn<'_>,
     timings: &mut RetrievalSubTimingMetrics,
-) -> (CorpusSearchPlan, Vec<CorpusDocument>) {
+) -> CorpusSearchPlan {
     let planning_start = Instant::now();
     let plan_step = search.turn.recorder.begin_guarded(
         TurnStepKind::Plan,
@@ -38,37 +37,25 @@ pub(super) async fn first_plan(
         },
         None,
     );
-    let (mut plan, catalog) = match search
-        .repository
-        .retrieval_catalog(&search.scope.document_ids)
-        .await
-    {
-        Ok(catalog) => {
-            let plan = choose_plan(search, &catalog, search_flags, planner_turn, timings).await;
-            (plan, catalog)
-        }
-        Err(error) => {
-            warn!(%error, "Could not load retrieval catalog; searching request directly");
-            timings.kb_planner_skipped = true;
-            (CorpusSearchPlan::fallback(search.turn.message), Vec::new())
-        }
-    };
+    let mut plan = choose_plan(search, search_flags, planner_turn, timings).await;
     also_search_subject(&mut plan, search.turn);
-    search
-        .summaries
-        .apply(&mut plan, search.turn.message, &catalog);
+    if search.summaries.names_openings() {
+        let catalog = search.catalog.documents().await;
+        search
+            .summaries
+            .apply(&mut plan, search.turn.message, catalog);
+    }
     timings.kb_hyde_interpretation_ms = elapsed_ms(planning_start);
     // The queries themselves: the one thing a reader can judge a search by.
     plan_step.done(Some(plan.queries.join(" · ")));
     info!(queries = ?plan.queries, opening_documents = ?plan.opening_document_ids, "Corpus retrieval plan");
-    (plan, catalog)
+    plan
 }
 
-/// The first plan over a loaded catalog. The ways are tried in this order, and
-/// a later one's conversation read runs only when no earlier one matched.
+/// The first plan. The ways are tried in this order, and what a later one reads
+/// is read only when no earlier one matched.
 async fn choose_plan(
     search: KbSearch<'_>,
-    catalog: &[CorpusDocument],
     search_flags: SearchFlags,
     planner_turn: &mut PlannerTurn<'_>,
     timings: &mut RetrievalSubTimingMetrics,
@@ -81,25 +68,23 @@ async fn choose_plan(
         tangent_focus,
         ..
     } = search.turn;
-    if let Some(plan) = corpus_plan::ordered_learning_plan(message, catalog) {
-        timings.kb_planner_skipped = true;
-        plan
-    } else if corpus_plan::whole_document_intent(message)
+    if corpus_plan::asks_to_read_in_order(message) {
+        let catalog = search.catalog.documents().await;
+        if let Some(plan) = corpus_plan::ordered_learning_plan(message, catalog) {
+            timings.kb_planner_skipped = true;
+            return plan;
+        }
+    }
+    if corpus_plan::whole_document_intent(message)
         || standalone_question.is_some_and(corpus_plan::whole_document_intent)
         || corpus_plan::has_section_identifiers(message)
         || standalone_question.is_some_and(corpus_plan::has_section_identifiers)
     {
         // Whole-document, collection-structure, and numbered-clause questions cannot be
         // disambiguated by passage similarity alone, so plan opening documents upfront.
-        planned_or_fallback(search, catalog, planner_turn, timings).await
-    } else if let Some((plan, anchors)) = planner_skip_plan(
-        conv_service,
-        conversation_id,
-        message,
-        tangent_focus,
-        catalog,
-    )
-    .await
+        planned_or_fallback(search, planner_turn, timings).await
+    } else if let Some((plan, anchors)) =
+        planner_skip_plan(conv_service, conversation_id, message, tangent_focus).await
     {
         timings.kb_planner_skipped = true;
         info!(
@@ -121,12 +106,12 @@ async fn choose_plan(
         // Multi-turn follow-ups, returns to earlier turns, and anaphoric
         // prompts without shared immediate anchors need conversation-history
         // planning upfront so indirect entity/document references reach Pass 1.
-        planned_or_fallback(search, catalog, planner_turn, timings).await
+        planned_or_fallback(search, planner_turn, timings).await
     } else {
         // Optimistic Pass 1 on standalone first turns: run local hybrid retrieval with
         // zero LLM calls, escalating to the utility planner only if sufficiency falls short.
         timings.kb_planner_skipped = true;
-        corpus_plan::fallback_with_catalog(message, catalog)
+        CorpusSearchPlan::fallback(message)
     }
 }
 
@@ -145,22 +130,24 @@ fn also_search_subject(plan: &mut CorpusSearchPlan, turn: ChatTurn<'_>) {
     }
 }
 
-/// Loads the utility planner when available, falling back to the local catalog
-/// plan when no utility model is configured.
+/// Loads the utility planner when available, falling back to the message's own
+/// words when no utility model is configured or there is no catalog to plan from.
 async fn planned_or_fallback(
     search: KbSearch<'_>,
-    catalog: &[CorpusDocument],
     planner_turn: &mut PlannerTurn<'_>,
     timings: &mut RetrievalSubTimingMetrics,
 ) -> CorpusSearchPlan {
-    if let Ok(Some(utility)) = (search.container.utility_llm_loader())().await {
-        timings.kb_planner_skipped = false;
-        planned(search, catalog, utility.as_ref(), planner_turn).await
-    } else {
+    timings.kb_planner_skipped = true;
+    let Ok(Some(utility)) = (search.container.utility_llm_loader())().await else {
         info!("Utility planner unavailable; using immediate local retrieval plan");
-        timings.kb_planner_skipped = true;
-        corpus_plan::fallback_with_catalog(search.turn.message, catalog)
+        return CorpusSearchPlan::fallback(search.turn.message);
+    };
+    let catalog = search.catalog.documents().await;
+    if catalog.is_empty() {
+        return CorpusSearchPlan::fallback(search.turn.message);
     }
+    timings.kb_planner_skipped = false;
+    planned(search, catalog, utility.as_ref(), planner_turn).await
 }
 
 /// The planner's plan for the first pass, or the local plan when the planner
@@ -184,7 +171,7 @@ async fn planned(
     .await
     .unwrap_or_else(|error| {
         warn!(%error, "Corpus planning failed; using local retrieval plan");
-        corpus_plan::fallback_with_catalog(search.turn.message, catalog)
+        CorpusSearchPlan::fallback(search.turn.message)
     })
 }
 
@@ -265,7 +252,6 @@ async fn planner_skip_plan(
     conversation_id: &str,
     validated_message: &str,
     tangent_focus: Option<&TangentFocus>,
-    catalog: &[CorpusDocument],
 ) -> Option<(CorpusSearchPlan, Vec<String>)> {
     // Cheap test first: the anchor terms cost a conversation read, and a long
     // message can never qualify.
@@ -274,5 +260,5 @@ async fn planner_skip_plan(
     }
     let anchors =
         load_followup_turn_anchor_terms(conv_service, conversation_id, tangent_focus).await;
-    corpus_plan::followup_plan(validated_message, &anchors, catalog)
+    corpus_plan::followup_plan(validated_message, &anchors)
 }

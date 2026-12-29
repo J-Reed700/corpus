@@ -2,75 +2,94 @@
 
 use super::ConversationRepository;
 use crate::conversation::repository::mapper::{DocumentReferenceMapper, DocumentReferenceModel};
-use chrono::Utc;
 use lattice_core::domain::conversation::DocumentReference;
 use lattice_core::shared::error::{AppError, Result};
 use sqlx::SqliteConnection;
 
 impl ConversationRepository {
-    pub async fn add_document_reference(
+    /// Links documents to a conversation, all in one transaction: an answer
+    /// draws on more than a hundred passages, and a transaction for each of them
+    /// is time its reader waits.
+    pub async fn add_document_references(
         &self,
         conversation_id: &str,
-        document_id: &str,
-        chunk_id: Option<&str>,
-        relevance_score: Option<f32>,
-    ) -> Result<()> {
-        let now = Utc::now().to_rfc3339();
+        references: &[DocumentReference],
+    ) -> Result<u64> {
+        if references.is_empty() {
+            return Ok(0);
+        }
+        let rows: Vec<_> = references
+            .iter()
+            .map(|reference| {
+                serde_json::json!([
+                    reference.document_id,
+                    reference.chunk_id,
+                    reference.relevance_score,
+                    reference.added_at.to_rfc3339(),
+                ])
+            })
+            .collect();
+        let rows = serde_json::to_string(&rows)?;
 
         // Both inserts commit together, so a document linked to the conversation
         // is always also a member of its space.
         let mut tx = self.db.begin_write().await.map_err(|e| {
             AppError::Database(format!(
-                "Failed to open tx for add_document_reference: {}",
+                "Failed to open tx for add_document_references: {}",
                 e
             ))
         })?;
 
-        sqlx::query(
+        // A document can be deleted while the answer that found it is written.
+        // It is left out here, or its missing row would refuse all the others.
+        let linked = sqlx::query(
             r#"
             INSERT INTO conversation_documents (conversation_id, document_id, chunk_id, relevance_score, added_at)
-            VALUES (?, ?, ?, ?, ?)
+            SELECT ?, json_extract(found.value, '$[0]'), json_extract(found.value, '$[1]'),
+                   json_extract(found.value, '$[2]'), json_extract(found.value, '$[3]')
+            FROM json_each(?) found
+            WHERE EXISTS (SELECT 1 FROM documents d WHERE d.id = json_extract(found.value, '$[0]'))
+            ORDER BY found.key
             ON CONFLICT(conversation_id, chunk_id) DO UPDATE SET
                 added_at = excluded.added_at,
                 relevance_score = COALESCE(excluded.relevance_score, relevance_score)
             "#,
         )
         .bind(conversation_id)
-        .bind(document_id)
-        .bind(chunk_id)
-        .bind(relevance_score)
-        .bind(&now)
+        .bind(&rows)
         .execute(&mut *tx)
         .await
-        .map_err(|e| AppError::Database(format!("Failed to add document reference: {}", e)))?;
+        .map_err(|e| AppError::Database(format!("Failed to add document references: {}", e)))?
+        .rows_affected();
 
         sqlx::query(
             r#"
             INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at)
-            SELECT ?, c.space_id, ?
+            SELECT d.id, c.space_id, json_extract(found.value, '$[3]')
             FROM conversations c
+            CROSS JOIN json_each(?) found
+            CROSS JOIN documents d ON d.id = json_extract(found.value, '$[0]')
             WHERE c.id = ?
               AND c.space_id IS NOT NULL
               AND TRIM(c.space_id) <> ''
             "#,
         )
-        .bind(document_id)
-        .bind(&now)
+        .bind(&rows)
         .bind(conversation_id)
         .execute(&mut *tx)
         .await
         .map_err(|e| {
             AppError::Database(format!(
-                "Failed to add document-space membership for reference: {}",
+                "Failed to add document-space memberships for references: {}",
                 e
             ))
         })?;
 
         tx.commit().await.map_err(|e| {
-            AppError::Database(format!("Failed to commit add_document_reference: {}", e))
+            AppError::Database(format!("Failed to commit add_document_references: {}", e))
         })?;
 
-        Ok(())
+        Ok(linked)
     }
 
     pub async fn get_document_references(

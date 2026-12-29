@@ -24,6 +24,11 @@ pub(super) struct SummaryTier {
 }
 
 impl SummaryTier {
+    /// Whether the tier has documents for [`apply`](Self::apply) to open with.
+    pub(super) fn names_openings(&self) -> bool {
+        !self.openings.is_empty()
+    }
+
     /// Hand the tier's opening documents to a finished plan.
     pub(super) fn apply(
         &self,

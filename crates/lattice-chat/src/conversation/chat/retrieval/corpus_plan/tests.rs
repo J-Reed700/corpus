@@ -87,7 +87,7 @@ async fn child_neighbors_keep_their_own_heading() {
     let repo = ConversationRepository::new(Database::new(section_fixture().await));
     let allowed = HashSet::from(["a".into()]);
     let neighbors = repo
-        .retrieval_neighbors("neighbor-parent", &allowed)
+        .retrieval_neighbors(&["neighbor-parent".into()], &allowed)
         .await
         .unwrap();
     assert_eq!(
@@ -98,6 +98,42 @@ async fn child_neighbors_keep_their_own_heading() {
         [
             ("neighbor-parent", Some("Guide > Parent")),
             ("neighbor-child", Some("Guide > Parent > Child")),
+        ]
+    );
+}
+
+/// The evidence budget carries neighbours until it is full, so the best hit's
+/// have to come first, wherever its document stands in the library.
+#[tokio::test]
+async fn neighbors_of_several_hits_follow_the_order_of_the_hits() {
+    let repo = ConversationRepository::new(Database::new(section_fixture().await));
+    let allowed = HashSet::from(["a".into()]);
+    let hits = [
+        "neighbor-parent",
+        "private-sub",
+        "gone",
+        "parent-19",
+        "parent-18",
+    ];
+
+    let neighbors = repo
+        .retrieval_neighbors(&hits.map(String::from), &allowed)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        neighbors
+            .iter()
+            .map(|passage| passage.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "neighbor-parent",
+            "neighbor-child",
+            "parent-18",
+            "parent-19",
+            "parent-17",
+            "parent-18",
+            "parent-19",
         ]
     );
 }
@@ -523,7 +559,8 @@ fn explicit_book_order_keeps_editions_separate_and_reaches_the_first_chapter() {
     })
     .collect();
     let request = "Help me train for the Patent Bar exam, Manual of Patent Examining Procedure is entirely vectorized";
-    let local = fallback_with_catalog(request, &catalog);
+    let local = ordered_learning_plan(request, &catalog)
+        .expect("one collection is asked for from its beginning");
     assert!(local.start_at_beginning);
     assert!(local.opening_document_ids.contains(&"a3".to_owned()));
     assert!(local.opening_document_ids.contains(&"a4".to_owned()));
