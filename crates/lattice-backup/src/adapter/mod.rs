@@ -624,5 +624,4 @@ impl BackupPort for BackupAdapter {
 }
 
 #[cfg(test)]
-#[path = "adapter_tests.rs"]
 mod tests;

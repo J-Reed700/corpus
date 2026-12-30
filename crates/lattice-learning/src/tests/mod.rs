@@ -1,3 +1,9 @@
+mod backend_boundary;
+mod clean_slate;
+mod consistency;
+pub(crate) mod content_caps;
+mod found_by_search;
+
 use super::{dto::*, repository::LearningRepository};
 use crate::test_support::id;
 pub(crate) use crate::test_support::{fixture, pool};

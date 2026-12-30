@@ -2,12 +2,12 @@
 
 #![allow(clippy::expect_used)]
 
-use super::web_service::NO_PROVENANCE_READER;
-use super::WebServiceTrait;
 use crate::application::contracts::web::{
     FetchUrlContentOutput, FinderOutcomeDto, ProvenanceSignals, ReferencePage, WebSearchInput,
     WebSearchOutput, WebSearchResult,
 };
+use crate::application::ports::web_service::NO_PROVENANCE_READER;
+use crate::application::ports::WebServiceTrait;
 use crate::shared::error::{AppError, Result};
 use async_trait::async_trait;
 use std::collections::HashMap;

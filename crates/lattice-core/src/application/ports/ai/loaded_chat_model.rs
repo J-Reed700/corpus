@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::LLMPort;
+use crate::application::ports::LLMPort;
 
 /// Read-only access to the currently loaded chat model.
 ///

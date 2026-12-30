@@ -1,6 +1,6 @@
 //! The one readiness gate every path that embeds applies first.
 
-use super::EmbeddingPort;
+use crate::application::ports::EmbeddingPort;
 use crate::shared::error::{AppError, Result};
 use std::sync::Arc;
 

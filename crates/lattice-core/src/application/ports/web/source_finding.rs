@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 use url::Url;
 
-use super::source_finder::Budget;
+use crate::application::ports::source_finder::Budget;
 use crate::domain::sourcing::{
     FinderHealth, Findings, Lead, Near, OwnerResolution, SourceNeed, SubjectHint,
 };

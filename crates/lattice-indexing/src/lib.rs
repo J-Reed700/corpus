@@ -18,22 +18,21 @@
 //! and the vault note sink live in `lattice-desktop`.
 
 pub mod activity;
-pub mod content_extraction_adapter;
+pub mod contracts;
 pub mod dto;
 pub mod engine;
-pub mod folder_files;
-pub mod library_gc;
+pub mod extraction;
 pub mod library_owner;
-pub mod mapper;
-pub mod metadata_extraction;
 pub mod ocr;
-pub mod ports;
-pub mod trait_def;
+pub mod storage;
 pub mod use_cases;
 pub mod watched_folders;
 
 #[cfg(any(test, feature = "test-support"))]
-pub mod mocks;
+pub use contracts::mocks;
+pub use contracts::{ports, trait_def};
+pub use extraction::{content_extraction_adapter, metadata_extraction};
+pub use storage::{folder_files, library_gc, mapper};
 
 pub use content_extraction_adapter::ContentExtractionAdapter;
 pub use library_gc::{LibraryGc, SweepReport};

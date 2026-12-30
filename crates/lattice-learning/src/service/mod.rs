@@ -1,4 +1,7 @@
 //! Learning command orchestration and boundary validation.
+
+pub(crate) mod field_checks;
+
 use super::{dto::*, outline_draft::DraftRunRegistry, repository::LearningRepository};
 use crate::field_checks::require_uuid as uuid;
 use crate::lessons::ready_lesson::{ensure_accepted, find_lesson};
