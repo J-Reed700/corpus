@@ -143,11 +143,19 @@ impl TurnMessage {
         self.items.len()
     }
 
-    /// Whether the message carries web search results or linked web pages.
-    pub(super) fn has_web_evidence(&self) -> bool {
+    /// Whether the message carries web search results.
+    pub(super) fn has_web_results(&self) -> bool {
         self.items
             .iter()
-            .any(|item| matches!(item.section, Section::LinkedPages | Section::WebPages))
+            .any(|item| item.section == Section::WebPages)
+    }
+
+    /// Where the list of pages linked to the conversation is, as an index into
+    /// [`Self::document_evidence`].
+    pub(super) fn linked_pages(&self) -> Option<usize> {
+        self.items
+            .iter()
+            .position(|item| item.section == Section::LinkedPages)
     }
 
     /// Exports all untrusted turn evidence (attachments, workspace source,

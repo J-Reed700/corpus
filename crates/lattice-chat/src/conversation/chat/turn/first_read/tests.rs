@@ -192,7 +192,7 @@ async fn an_answer_lists_only_the_sources_it_was_shown() {
 }
 
 #[test]
-fn a_turn_with_web_results_or_linked_pages_is_sent_whole() {
+fn a_turn_with_web_results_is_sent_whole() {
     let with_web = message(120).with_web_pages(vec![(
         121,
         "[s121] Web Page\nhttps://example.com/121".into(),
@@ -202,13 +202,26 @@ fn a_turn_with_web_results_or_linked_pages_is_sent_whole() {
         shorter_request(&with_web, &web_plan).is_none(),
         "first read must not drop fetched web search results"
     );
+}
 
-    let with_linked = message(120).with_linked_pages(Some("https://example.com/linked".into()));
-    let linked_plan = plan(&with_linked, 262_144);
-    assert!(
-        shorter_request(&with_linked, &linked_plan).is_none(),
-        "first read must not drop linked conversation web pages"
+/// A linked page stays with its conversation, so leaving the first read out
+/// for it would slow every later turn.
+#[test]
+fn a_first_read_carries_the_list_of_linked_pages() {
+    let message = message(120).with_linked_pages(Some("https://example.com/linked".into()));
+    let plan = plan(&message, 262_144);
+    let first = shorter_request(&message, &plan).expect("a linked page does not rule it out");
+
+    let linked = message.linked_pages().unwrap();
+    assert_eq!(
+        first.documents,
+        (0..FIRST_READ_DOCUMENTS)
+            .chain([linked])
+            .collect::<Vec<_>>()
     );
+    let text = first.input.last().unwrap().text().into_owned();
+    assert!(text.contains("https://example.com/linked"));
+    assert!(text.contains("closest 40 of the 120 found"), "{text}");
 }
 
 #[test]

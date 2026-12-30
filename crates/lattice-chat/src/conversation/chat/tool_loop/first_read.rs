@@ -66,7 +66,7 @@ impl<'a> LoopRun<'a> {
                 *self.in_first_read = false;
                 return Ok(None);
             }
-            Err(error) if is_incomplete_first_read(&error) => {
+            Err(error @ AppError::AnswerCutOff(_)) => {
                 warn!(%error, "The first read stopped before completion; reading everything found");
                 self.emitter.reset_retry()?;
                 *self.in_first_read = false;
@@ -99,13 +99,6 @@ impl<'a> LoopRun<'a> {
         self.timings.iterations = 1;
         Ok(Some(reply))
     }
-}
-
-fn is_incomplete_first_read(error: &AppError) -> bool {
-    matches!(
-        error,
-        AppError::InvalidState(message) if message.starts_with("Model stopped before completion:")
-    )
 }
 
 fn is_ident_char(ch: char) -> bool {

@@ -113,21 +113,27 @@ async fn answers_with_identifiers_containing_read_on_succeed_on_first_read() {
 
 #[tokio::test]
 async fn a_first_read_cut_off_with_empty_text_falls_back_to_the_whole_request() {
-    let mut empty_cutoff = CompletionResponse::from_text("");
-    empty_cutoff.finish_reason = "length".into();
-    let model = Model::new([
-        empty_cutoff,
-        CompletionResponse::from_text("It opened in 1932."),
-    ]);
-    let run = ask(&model, 5, "first-read-cutoff", turn()).await;
+    let mut empty = CompletionResponse::from_text("");
+    empty.finish_reason = "length".into();
+    // A cloud model ends the reply early; the bundled server returns an error.
+    for (id, cut_off) in [
+        ("first-read-cutoff", Scripted::Reply(empty)),
+        ("first-read-server-cutoff", Scripted::CutOff),
+    ] {
+        let model = Model::new([
+            cut_off,
+            Scripted::Reply(CompletionResponse::from_text("It opened in 1932.")),
+        ]);
+        let run = ask(&model, 5, id, turn()).await;
 
-    let requests = model.requests();
-    assert_eq!(requests.len(), 2);
-    assert_eq!(last_text(&requests[1]), WHOLE);
-    let outcome = run.outcome.unwrap();
-    assert!(!outcome.from_first_read);
-    assert_eq!(outcome.timings.iterations, 2);
-    assert_eq!(outcome.response, "It opened in 1932.");
+        let requests = model.requests();
+        assert_eq!(requests.len(), 2, "{id}");
+        assert_eq!(last_text(&requests[1]), WHOLE);
+        let outcome = run.outcome.unwrap();
+        assert!(!outcome.from_first_read);
+        assert_eq!(outcome.timings.iterations, 2);
+        assert_eq!(outcome.response, "It opened in 1932.");
+    }
 }
 
 /// A model that writes a sentence before the word has it taken back.

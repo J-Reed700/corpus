@@ -410,7 +410,7 @@ fn answer_was_cut_short(finish_reason: &str, text: &str, has_tool_calls: bool) -
     if finish_reason.eq_ignore_ascii_case("failed")
         || (cut_short && (text.trim().is_empty() || has_tool_calls))
     {
-        return Err(AppError::InvalidState(format!(
+        return Err(AppError::AnswerCutOff(format!(
             "Model stopped before completion: {finish_reason}"
         )));
     }

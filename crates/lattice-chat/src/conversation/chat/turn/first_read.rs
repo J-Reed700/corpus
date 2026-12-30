@@ -47,21 +47,29 @@ pub(super) fn plan_first_read(
 }
 
 fn shorter_request(message: &TurnMessage, plan: &ContextPlan) -> Option<FirstRead> {
-    // Web results and linked pages rank below library passages, so keeping
-    // only the top library slice would hide every web page fetched for the turn.
-    if message.has_web_evidence() {
+    // Web results rank below library passages, so keeping only the best
+    // documents would hide every web page fetched for the turn.
+    if message.has_web_results() {
         return None;
     }
+    // The list of pages linked to the conversation ranks below them too, but
+    // it is one short list on every turn of such a conversation: it goes
+    // along, and is not among the passages counted as shown or waiting.
+    let linked: Vec<usize> = message
+        .linked_pages()
+        .filter(|index| plan.kept_document_evidence_indices.contains(index))
+        .into_iter()
+        .collect();
     let closing = plan.closing.as_ref()?;
-    let found = closing.documents();
+    let found = closing.documents().saturating_sub(linked.len());
     if found <= FIRST_READ_DOCUMENTS {
         return None;
     }
-    let shorter = closing.with_best_documents(FIRST_READ_DOCUMENTS, |kept| {
+    let shorter = closing.with_best_documents(FIRST_READ_DOCUMENTS, &linked, |kept| {
         format!(
             "{}{}",
             message.render_first_read_frame(kept).trim_end(),
-            read_on_instruction(kept.len(), found)
+            read_on_instruction(kept.len().saturating_sub(linked.len()), found)
         )
     });
     let (whole, before) = plan.messages.split_last()?;

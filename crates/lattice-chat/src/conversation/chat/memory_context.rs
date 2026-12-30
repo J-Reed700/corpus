@@ -501,27 +501,6 @@ async fn finalize_exact_count(
     replanned
 }
 
-#[cfg(test)]
-async fn settle_exact_count(
-    llm: &Arc<dyn LLMPort>,
-    plan: ContextPlan,
-    tool_schema_tokens: usize,
-    scale_tool_schemas: bool,
-    replan: impl FnOnce(TokenCounter, usize) -> Result<ContextPlan>,
-) -> Result<ContextPlan> {
-    match check_exact_count(llm, plan, tool_schema_tokens, scale_tool_schemas).await {
-        ExactCountCheck::Settled(settled) => Ok(*settled),
-        ExactCountCheck::Replan {
-            scaled_counter,
-            scaled_tool_tokens,
-            ..
-        } => {
-            let replanned = replan(scaled_counter, scaled_tool_tokens)?;
-            Ok(finalize_exact_count(llm, replanned, scaled_tool_tokens).await)
-        }
-    }
-}
-
 /// The newest messages, oldest first, as assembler candidates.
 struct RecentCandidates {
     messages: Vec<SourceMessage>,
