@@ -128,7 +128,7 @@ tokio-util = { workspace = true }
 parking_lot = { workspace = true }
 
 # LLM and web ingestion dependencies
-sysinfo = "0.30"
+sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
 url = { workspace = true }
 
 # HDBSCAN over per-document embeddings for `features/corpus_shape`.

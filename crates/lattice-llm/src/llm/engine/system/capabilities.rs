@@ -1,7 +1,7 @@
 //! System capabilities detection and reporting.
 
 use serde::{Deserialize, Serialize};
-use sysinfo::System;
+use sysinfo::{CpuRefreshKind, System};
 
 use super::backend_devices::BackendDevices;
 use super::gpu::{detect_gpu, detect_gpu_with_sidecar, GPUInfo};
@@ -15,7 +15,7 @@ pub struct SystemCapabilities {
     pub total_ram_gb: f64,
 
     /// System memory available at detection, as the OS counts it (on macOS
-    /// free, inactive and purgeable pages less what the compressor holds).
+    /// the active, inactive and free pages, which is Apple's own definition).
     /// Swap in use is not subtracted: macOS keeps swap allocated long after
     /// the pressure that caused it is gone. `None` when not reported.
     #[serde(default)]
@@ -120,20 +120,30 @@ async fn detect_capabilities_inner(
         &BackendDevices,
     )>,
 ) -> SystemCapabilities {
-    let mut sys = System::new();
-    // Only refresh what we need instead of everything
-    sys.refresh_memory();
-    sys.refresh_cpu();
+    let sys = System::new()
+        .map(|mut sys| {
+            // Only refresh what we need instead of everything
+            sys.refresh_memory();
+            sys.refresh_cpu_list(CpuRefreshKind::nothing());
+            sys
+        })
+        .inspect_err(|error| tracing::warn!(%error, "The system's memory could not be read"))
+        .ok();
 
     // Detect RAM
-    let total_ram_gb = SystemCapabilities::bytes_to_gb(sys.total_memory());
-    let available_memory_bytes = Some(sys.available_memory()).filter(|bytes| *bytes > 0);
+    let total_ram_gb =
+        SystemCapabilities::bytes_to_gb(sys.as_ref().map_or(0, System::total_memory));
+    let available_memory_bytes = sys
+        .as_ref()
+        .map(System::available_memory)
+        .filter(|bytes| *bytes > 0);
 
     // Detect CPU
-    let cpu_cores = sys.physical_core_count().unwrap_or(1);
-    let cpu_threads = sys.cpus().len();
+    let cpu_cores = System::physical_core_count().unwrap_or(1);
+    let cpus = sys.as_ref().map(System::cpus).unwrap_or_default();
+    let cpu_threads = cpus.len();
 
-    let cpu_model = sys.cpus().first().map(|cpu| {
+    let cpu_model = cpus.first().map(|cpu| {
         let brand = cpu.brand();
         if brand.is_empty() {
             "Unknown CPU".to_string()
@@ -149,7 +159,7 @@ async fn detect_capabilities_inner(
     let platform = Platform::detect();
 
     // Detect OS version
-    let os_version = System::long_os_version();
+    let os_version = System::long_os_version().ok();
 
     // Detect GPU
     let gpu = match sidecar {
