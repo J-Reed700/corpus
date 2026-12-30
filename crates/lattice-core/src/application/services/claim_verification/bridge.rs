@@ -7,7 +7,7 @@
 //! parts, never from the verdict the model writes beside them, and the
 //! application guards what may count as common (see
 //! [`BridgeOutcome::guarded`]). It answers under the prompt the replay
-//! measured (evals/grounding/claim-classes/replay_anchors.py,
+//! measured (evals/grounding/claim-classes/scripts/replay_anchors.py,
 //! `BRIDGE_SYSTEM`). Each passage is shown sentence by sentence, every
 //! sentence under a handle; a part is the claim's own words and names the
 //! sentences that state, entail or contradict it.

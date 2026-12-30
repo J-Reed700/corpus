@@ -605,7 +605,7 @@ pub(super) fn binary_unusable_message(
     // message, never in a user's settings row.
     let developer_hint =
         if cfg!(debug_assertions) && evidence.reason == UnusableReason::BrokenInstall {
-            " (developers: run crates/lattice-desktop/scripts/fetch-llama-binaries.sh)"
+            " (developers: run crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh)"
         } else {
             ""
         };

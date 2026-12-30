@@ -17,12 +17,10 @@ use crate::features::web::{WebIngestionResult, WebIngestionServiceTrait};
 use crate::infrastructure::persistence::repositories::document_scope::SqliteDocumentScope;
 use crate::infrastructure::{
     file_system::SecureFileStorage,
-    persistence::{
-        database::{initialize_database, DatabaseConnection},
-        repositories::DocumentRepositoryImpl,
-    },
+    persistence::{database::DatabaseConnection, repositories::DocumentRepositoryImpl},
     storage::{ContentAddressedStorage, FileIntents},
 };
+use crate::tests::common::migrated_database;
 use async_trait::async_trait;
 use lattice_core::application::ports::EmbeddingPort;
 use lattice_core::shared::fs::SweepGate;
@@ -138,8 +136,7 @@ impl ImportHarness {
         embedding: Arc<GatedEmbedding>,
         configure: impl FnOnce(IndexFileUseCase) -> IndexFileUseCase,
     ) -> anyhow::Result<Self> {
-        let db = DatabaseConnection::new(dir.join("test.db")).await?;
-        initialize_database(db.database()).await?;
+        let db = migrated_database(dir.join("test.db")).await?;
         let library = dir.join("library");
         let storage = Arc::new(ContentAddressedStorage::with_root(library.clone()));
         let documents = Arc::new(DocumentRepositoryImpl::new(db.database().clone()));

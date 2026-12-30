@@ -67,7 +67,7 @@ fn eval_dir() -> Result<PathBuf> {
 
 fn load_eval_fixture() -> Result<(EvalDataset, Scope)> {
     let dir = eval_dir()?;
-    let dataset_path = dir.join("tasks-v1.json");
+    let dataset_path = dir.join("datasets").join("tasks-v1.json");
     let raw = std::fs::read_to_string(&dataset_path)
         .with_context(|| format!("failed to read {}", dataset_path.display()))?;
     let dataset: EvalDataset = serde_json::from_str(&raw)
@@ -461,9 +461,9 @@ async fn explorer_rejects_path_traversal_outside_eval_corpus() -> Result<()> {
     let names = FileNames::new(Arc::new(TurnNames::unstored()));
 
     for escaped in [
-        "../tasks-v1.json",
+        "../datasets/tasks-v1.json",
         "../../README.md",
-        "src/../../tasks-v1.json",
+        "src/../../datasets/tasks-v1.json",
         "/etc/passwd",
     ] {
         ensure!(
@@ -484,7 +484,10 @@ async fn explorer_rejects_path_traversal_outside_eval_corpus() -> Result<()> {
         );
     }
 
-    for parent_ref in ["../tasks-v1.json", "src/../../tasks-v1.json"] {
+    for parent_ref in [
+        "../datasets/tasks-v1.json",
+        "src/../../datasets/tasks-v1.json",
+    ] {
         let located = fs::locate_file(&scope, parent_ref);
         ensure!(
             matches!(located, Err(AppError::PermissionDenied(_))),
@@ -532,7 +535,7 @@ async fn explorer_rejects_path_traversal_outside_eval_corpus() -> Result<()> {
     let forged_ref = Reference {
         prefix: FolderFile::PREFIX,
         number: 99,
-        reference: json!("../tasks-v1.json"),
+        reference: json!("../datasets/tasks-v1.json"),
         drawn: FolderFile::DRAWN,
         lines: Some(Lines { first: 1, last: 5 }),
     };

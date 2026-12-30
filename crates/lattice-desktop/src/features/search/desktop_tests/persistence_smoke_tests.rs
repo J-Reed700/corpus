@@ -45,7 +45,7 @@ async fn real_model_import_search_and_disk_restart_preserve_results() {
     // Actual repository prose, rather than seeded vectors or generated facts.
     // This checks component integration, not held-out retrieval accuracy.
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../evals/retrieval/EVALUATION_PROTOCOL.md")
+        .join("../../evals/retrieval/reports/EVALUATION_PROTOCOL.md")
         .canonicalize()
         .unwrap();
     let text = std::fs::read_to_string(&source).unwrap();

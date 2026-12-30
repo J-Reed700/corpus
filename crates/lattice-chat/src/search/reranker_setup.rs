@@ -17,7 +17,7 @@ pub const RERANKER_DOWNLOAD_BYTES: u64 = CURATED_RERANKER.bytes;
 
 /// The reranker Lattice downloads. ms-marco-MiniLM-L-6-v2 moved nothing on the
 /// v3 fixture; this one lifted nDCG@5 (see
-/// `evals/retrieval/2026-10-12-RERANKER-FTS-HEADER-FUSION.md`).
+/// `evals/retrieval/reports/2026-10-12-RERANKER-FTS-HEADER-FUSION.md`).
 pub const RERANKER_MODEL_NAME: &str = CURATED_RERANKER.name;
 
 /// The one place the reranker's GGUF path is decided. Search loads it from

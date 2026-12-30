@@ -3,7 +3,7 @@
 use lattice_core::domain::models::fit::AcceleratorKind;
 use lattice_core::shared::process::BoundCommand;
 use serde::{Deserialize, Serialize};
-use sysinfo::{Components, System};
+use sysinfo::{Components, CpuRefreshKind, System};
 
 /// GPU vendor/type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,9 +194,8 @@ fn gpu_from_devices(devices: &[super::backend_devices::BackendDevice]) -> Option
     })
 }
 
-/// Every Apple Silicon Mac has a Metal GPU, known at compile time. Probing
-/// fails there: `sysinfo` names the sensors `PMU tdieN` and returns an empty
-/// CPU brand string, which the heuristics below cannot read.
+/// Every Apple Silicon Mac has a Metal GPU, known at compile time, so there is
+/// nothing to work out from sensor names there.
 async fn detect_apple_silicon() -> Option<GPUInfo> {
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return None;
@@ -232,18 +231,18 @@ fn detect_gpu_sysinfo() -> Option<GPUInfo> {
     if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
         return None;
     }
-    let components = Components::new_with_refreshed_list();
-    let mut system = System::new();
-    system.refresh_cpu();
+    let components = Components::new_with_refreshed_list()
+        .inspect_err(|error| tracing::warn!(%error, "The hardware sensors could not be listed"));
+    let cpu_brand = cpu_brand();
 
     let mut name = components
         .iter()
+        .flat_map(|components| components.iter())
         .map(|component| component.label())
         .find(|label| is_gpu_label(label))
         .map(|label| label.to_string());
 
     if name.is_none() {
-        let cpu_brand = system.global_cpu_info().brand().to_string();
         if cpu_brand.to_lowercase().contains("apple") {
             name = Some(format!("{cpu_brand} GPU"));
         }
@@ -256,7 +255,6 @@ fn detect_gpu_sysinfo() -> Option<GPUInfo> {
     let mut vendor = map_vendor_from_name(&name);
     let mut name = name;
     if vendor == GPUVendor::Unknown {
-        let cpu_brand = system.global_cpu_info().brand().to_string();
         vendor = map_vendor_from_name(&cpu_brand);
         if vendor == GPUVendor::Unknown {
             return None;
@@ -271,6 +269,19 @@ fn detect_gpu_sysinfo() -> Option<GPUInfo> {
         free_vram_gb: None,
         compute_capability: None,
     })
+}
+
+/// The processor's name, empty when it cannot be read.
+fn cpu_brand() -> String {
+    let Ok(mut system) = System::new() else {
+        return String::new();
+    };
+    system.refresh_cpu_list(CpuRefreshKind::nothing());
+    system
+        .cpus()
+        .first()
+        .map(|cpu| cpu.brand().to_string())
+        .unwrap_or_default()
 }
 
 pub(super) fn map_vendor_from_name(name: &str) -> GPUVendor {

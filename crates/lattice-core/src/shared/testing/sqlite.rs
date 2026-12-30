@@ -2,6 +2,7 @@
 
 use crate::shared::error::{AppError, Result};
 use crate::shared::hash::sha256_hex;
+use crate::shared::security::cargo_test_programs_folder;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqliteOwnedBuf, SqlitePoolOptions, SqliteSynchronous,
@@ -51,7 +52,7 @@ pub async fn write_migrated(path: impl AsRef<Path>) -> Result<()> {
 }
 
 /// The migrated database's bytes. The first test process of a build to need them runs the
-/// migrations and leaves the image beside the test binary for every later process.
+/// migrations and leaves the image with the build's test programs for every later process.
 async fn migrated_image() -> Result<&'static [u8]> {
     IMAGE
         .get_or_try_init(|| async {
@@ -79,7 +80,11 @@ fn image_path() -> Result<PathBuf> {
         migrations.extend_from_slice(&migration.checksum);
     }
     let name = format!("{IMAGE_PREFIX}{}.sqlite", sha256_hex(migrations));
-    Ok(std::env::current_exe()?.with_file_name(name))
+    let program = std::env::current_exe()?;
+    Ok(match cargo_test_programs_folder(&program) {
+        Some(folder) => folder.join(name),
+        None => program.with_file_name(name),
+    })
 }
 
 /// Saves the image whole or not at all, and removes the images of older migration sets.

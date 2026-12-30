@@ -17,13 +17,13 @@
 //! embedding model. The model is reached through the shipped-path eval's
 //! recording proxy.
 //!
-//! The recipe's `corpus` names the course (`evals/tutor/course-v1.json`) and
+//! The recipe's `corpus` names the course (`evals/tutor/datasets/course-v1.json`) and
 //! `questions` the sessions. A row names the model the server says it serves.
 //! A recipe's server URL is never written to a result.
 //!
 //! Output: `OUT_JSONL` (one row per session), `OUT_JSONL.calls.jsonl` (every
 //! model request verbatim) and `OUT_JSONL.run.json`.
-//! `scripts/tutor_eval.py` scores the rows.
+//! `scripts/evals/runners/tutor_eval.py` scores the rows.
 
 #[allow(dead_code)]
 #[path = "../shipped_path_eval/app.rs"]

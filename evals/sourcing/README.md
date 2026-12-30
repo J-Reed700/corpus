@@ -4,8 +4,8 @@ Offline, deterministic evaluation suite for Lattice's web-research extraction an
 
 - Label vocabulary & URL canonicalization rules: [`LABEL-RULES.md`](LABEL-RULES.md)
 - Dataset: [`cases-v1.json`](cases-v1.json) (18 self-contained cached HTML cases — zero live internet dependency)
-- Grader & validator: [`scripts/sourcing_eval.py`](../../scripts/sourcing_eval.py)
-- Unit tests: [`scripts/test_sourcing_eval.py`](../../scripts/test_sourcing_eval.py)
+- Grader & validator: [`scripts/evals/runners/sourcing_eval.py`](../../scripts/evals/runners/sourcing_eval.py)
+- Unit tests: [`scripts/evals/tests/test_sourcing_eval.py`](../../scripts/evals/tests/test_sourcing_eval.py)
 
 ## Relationship to `evals/provenance/`
 
@@ -37,7 +37,7 @@ Each entry in `cases` specifies:
 
 ## Metrics
 
-`scripts/sourcing_eval.py` computes per-case and aggregate metrics using canonical URL keys (`http`/`https` agnostic, lowercase host, default ports stripped, fragments and tracking parameters `utm_*`/`gclid`/`fbclid`/etc. removed, Wayback URLs unwrapped):
+`scripts/evals/runners/sourcing_eval.py` computes per-case and aggregate metrics using canonical URL keys (`http`/`https` agnostic, lowercase host, default ports stripped, fragments and tracking parameters `utm_*`/`gclid`/`fbclid`/etc. removed, Wayback URLs unwrapped):
 
 - **Pass rate**: share of cases meeting all grounding, citation, safety, conflict, and abstention checks.
 - **Fact recall**: fraction of `expected_facts` recovered in the answer.
@@ -52,13 +52,13 @@ Each entry in `cases` specifies:
 
 ```sh
 # Validate dataset schema, URL uniqueness, fact groundability, and trap placement
-python3 scripts/sourcing_eval.py validate
+python3 scripts/evals/runners/sourcing_eval.py validate
 
 # Grade a JSONL run (each line: {"case_id": "...", "answer": "...", "citations": ["..."]})
-python3 scripts/sourcing_eval.py grade path/to/results.jsonl --out report.json
+python3 scripts/evals/runners/sourcing_eval.py grade path/to/results.jsonl --out report.json
 
 # Print aggregate summary from a graded report JSON or raw results JSONL
-python3 scripts/sourcing_eval.py summary report.json
+python3 scripts/evals/runners/sourcing_eval.py summary report.json
 
 # Run unit tests
 python3 -m unittest discover -s scripts -p 'test_sourcing_eval.py'

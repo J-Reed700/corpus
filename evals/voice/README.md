@@ -3,8 +3,8 @@
 Offline evaluation suite for Lattice's on-device speech-to-text (Whisper) and read-aloud text-to-speech (Kokoro-82M + `speechText.ts`) pipelines.
 
 - Dataset: [`cases-v1.json`](cases-v1.json) (18 technical dictation STT cases + 18 markdown-to-TTS chunking cases)
-- Grader & validator: [`scripts/voice_eval.py`](../../scripts/voice_eval.py)
-- Unit tests: [`scripts/test_voice_eval.py`](../../scripts/test_voice_eval.py)
+- Grader & validator: [`scripts/evals/runners/voice_eval.py`](../../scripts/evals/runners/voice_eval.py)
+- Unit tests: [`scripts/evals/tests/test_voice_eval.py`](../../scripts/evals/tests/test_voice_eval.py)
 
 ## Alignment with Shipped Voice Components
 
@@ -40,16 +40,16 @@ Each case defines `markdown`, `max_chunk_chars`, `expected_prose_phrases`, `prot
 
 ```sh
 # Validate dataset schema, term grounding, and TTS fixture consistency
-python3 scripts/voice_eval.py validate
+python3 scripts/evals/runners/voice_eval.py validate
 
 # Grade STT transcripts JSONL (each line: {"case_id": "...", "transcript": "..."})
-python3 scripts/voice_eval.py grade-stt path/to/stt-results.jsonl --out stt-report.json
+python3 scripts/evals/runners/voice_eval.py grade-stt path/to/stt-results.jsonl --out stt-report.json
 
 # Grade TTS chunk lists JSONL (each line: {"case_id": "...", "chunks": ["..."]})
-python3 scripts/voice_eval.py grade-tts path/to/tts-results.jsonl --out tts-report.json
+python3 scripts/evals/runners/voice_eval.py grade-tts path/to/tts-results.jsonl --out tts-report.json
 
 # Print aggregate summary from a graded report JSON
-python3 scripts/voice_eval.py summary stt-report.json
+python3 scripts/evals/runners/voice_eval.py summary stt-report.json
 
 # Run unit tests
 python3 -m unittest discover -s scripts -p 'test_voice_eval.py'

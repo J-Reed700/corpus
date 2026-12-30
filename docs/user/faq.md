@@ -278,7 +278,7 @@ The desktop application exposes no supported public API or command-line tool,
 and it has no plugin system or browser extension. The repository contains a
 disconnected `/v1/sync` HTTP service scaffold for development, but the desktop
 application does not call it and it is not a supported third-party interface;
-see [API and IPC versioning](../API_VERSIONING.md). Chat can call HTTP endpoints
+see [API and IPC versioning](../architecture/API_VERSIONING.md). Chat can call HTTP endpoints
 you add as custom tools in **Settings → Models & AI → Tools**. See
 [Advanced Features](advanced-features.md#custom-tools).
 

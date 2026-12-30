@@ -52,7 +52,7 @@ use syn::{
 
 use crate::{feature_graph, item_attrs, model_calls, test_only};
 
-pub const REGENERATE: &str = "bash scripts/check-rust-layer-boundaries.sh --write-baseline";
+pub const REGENERATE: &str = "bash scripts/checks/check-rust-layer-boundaries.sh --write-baseline";
 
 pub const INFRASTRUCTURE_IMPORTS_FEATURE: &str = "infrastructure-imports-feature";
 pub const FEATURE_EDGE: &str = "feature-edge";
@@ -159,7 +159,7 @@ const HEADER: &str = "\
 # file only shrinks. After removing violations, regenerate it (and the Tauri
 # command-orphan baseline) with
 #
-#     bash scripts/check-rust-layer-boundaries.sh --write-baseline
+#     bash scripts/checks/check-rust-layer-boundaries.sh --write-baseline
 #
 # and commit the smaller file. Do not add lines to get a change through: fix
 # the dependency, or mark a deliberate detached task with a
@@ -187,7 +187,7 @@ const HEADER: &str = "\
 # leave feature-edge but still count toward feature-cycle. To see every site
 # of a rule, baselined or not:
 #
-#     bash scripts/check-rust-layer-boundaries.sh --list <rule> [subject]
+#     bash scripts/checks/check-rust-layer-boundaries.sh --list <rule> [subject]
 #
 #   infrastructure-imports-feature <file> features::<b>   infrastructure naming crate::features
 #   feature-edge <features::a> <features::b>              references from one feature into another,

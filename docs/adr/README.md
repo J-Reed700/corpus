@@ -127,7 +127,7 @@ Don't write an ADR for:
 
 ## Related Documentation
 
-- [Rust architecture](../RUST_ARCHITECTURE.md)
+- [Rust architecture](../architecture/RUST_ARCHITECTURE.md)
 - [Contribution guide](../../CONTRIBUTING.md)
 - [Project README](../../README.md)
 

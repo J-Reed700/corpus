@@ -42,7 +42,7 @@ pub struct SysinfoMemoryProbe;
 
 impl MemoryProbe for SysinfoMemoryProbe {
     fn available_memory_bytes(&self) -> Option<u64> {
-        let mut system = sysinfo::System::new();
+        let mut system = sysinfo::System::new().ok()?;
         system.refresh_memory();
         Some(system.available_memory()).filter(|&bytes| bytes > 0)
     }
@@ -199,6 +199,18 @@ mod tests {
 
     const MIB: u64 = 1024 * 1024;
     const GIB: u64 = 1024 * MIB;
+
+    /// A reading of zero counts as no reading, and then nothing is refused. A
+    /// Mac that keeps its memory full of cached files used to read zero.
+    #[test]
+    fn this_computers_available_memory_can_be_read() {
+        let mut system = sysinfo::System::new().unwrap();
+        system.refresh_memory();
+
+        let available = SysinfoMemoryProbe.available_memory_bytes().unwrap();
+
+        assert!(available <= system.total_memory());
+    }
 
     #[test]
     fn admits_when_estimated_footprint_fits_in_half_of_available_memory() {

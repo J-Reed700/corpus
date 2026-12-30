@@ -27,7 +27,7 @@
 //! Output: `OUT_JSONL` (one row per item, see `record.rs`),
 //! `OUT_JSONL.calls.jsonl` (every model request verbatim) and
 //! `OUT_JSONL.run.json` (recipe, hashes, server properties, settings, index
-//! statistics). `scripts/shipped_path_eval.py` scores the rows.
+//! statistics). `scripts/evals/runners/shipped_path_eval.py` scores the rows.
 //!
 //! `--rescore ROWS_JSONL OUT_JSONL` writes saved rows again with each turn's
 //! reply pieces, read from its answer by the app's own parser (rows written

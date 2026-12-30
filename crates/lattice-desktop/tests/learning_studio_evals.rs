@@ -57,7 +57,7 @@ use lattice::features::llm::llama_cpp::LlamaCppLlm;
 use lattice_core::application::contracts::settings::{LLMSettingsDto, LlamaCppSettingsDto};
 use lattice_core::application::ports::LLMPort;
 use serde_json::{json, Value};
-use sysinfo::{Pid, System};
+use sysinfo::{Pid, ProcessesToUpdate, System};
 
 #[path = "learning_studio_evals/interviews.rs"]
 mod interviews;
@@ -207,9 +207,9 @@ impl MemorySampler {
         let task_peak = Arc::clone(&peak_bytes);
         let task = tokio::spawn(async move {
             let pid = Pid::from_u32(std::process::id());
-            let mut system = System::new();
+            let mut system = System::new().unwrap();
             while !task_stop.load(Ordering::Relaxed) {
-                system.refresh_process(pid);
+                system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
                 if let Some(process) = system.process(pid) {
                     task_peak.fetch_max(process.memory(), Ordering::Relaxed);
                 }

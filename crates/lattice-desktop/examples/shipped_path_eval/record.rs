@@ -1,6 +1,6 @@
 //! Shapes what one turn left behind into the row the scorer reads.
 //!
-//! Field names follow `scripts/chat_rag_eval.py` where the meaning is the
+//! Field names follow `scripts/evals/runners/chat_rag_eval.py` where the meaning is the
 //! same (`query_id`, `answer`, `ranked_ids`, `citation_map`, `latency_ms`,
 //! `model`), so `compare_rag_eval.py` reads a run of a labelled dataset without
 //! translation. Everything the desktop path adds — the evidence the model was

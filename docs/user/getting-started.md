@@ -72,11 +72,11 @@ sudo apt install ./Lattice_*_amd64.deb
 
 If no app installer release is published yet (or you cloned / downloaded this repository as a ZIP), run the setup script inside the repo folder. It installs any missing build tools, compiles Lattice, installs it, and opens it automatically (~10–15 minutes on first run):
 
-- **Windows 10/11:** Double-click **`setup.cmd`** in the repo folder (or run `powershell -ExecutionPolicy Bypass -File .\setup.ps1` in PowerShell from the repo folder).
+- **Windows 10/11:** Double-click **`scripts/setup/setup.cmd`** in the repo folder (or run `powershell -ExecutionPolicy Bypass -File .\scripts\setup\setup.ps1` in PowerShell from the repo folder).
 - **macOS / Linux:** Open **Terminal** in the repo folder and run:
 
   ```bash
-  ./setup.sh
+  ./scripts/setup/setup.sh
   ```
 
 ---
