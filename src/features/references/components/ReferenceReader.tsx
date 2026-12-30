@@ -114,7 +114,7 @@ export function ReferenceReader({
           onSave={onSaveAnnotations}
         />
         <p className="mt-6 text-xs text-text-muted">
-          Corpus uses your saved references in future answers.
+          Sourcework uses your saved references in future answers.
         </p>
         <ReferenceActionRail
           isCaptured={Boolean(capture)}

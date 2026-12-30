@@ -213,10 +213,10 @@ window = ""
 while time.monotonic() < deadline and not window:
     if app.poll() is not None:
         fail("window", f"the app exited with code {app.returncode} before showing a window")
-    window = run("xdotool", "search", "--onlyvisible", "--name", "Corpus", check=False).stdout.strip()
+    window = run("xdotool", "search", "--onlyvisible", "--name", "Sourcework", check=False).stdout.strip()
     time.sleep(2)
 if not window:
-    fail("window", "no Corpus window within 180 s")
+    fail("window", "no Sourcework window within 180 s")
 window = window.splitlines()[0]
 run("xdotool", "windowmove", window, "0", "0", check=False)
 run("xdotool", "windowsize", window, str(SCREEN[0]), str(SCREEN[1]), check=False)

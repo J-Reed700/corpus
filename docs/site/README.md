@@ -1,4 +1,4 @@
-# Corpus Website
+# Sourcework Website
 
 Static site and documentation portal built with zero external dependencies from `docs/user/`, `docs/screenshots/`, and `public/favicon.svg`.
 

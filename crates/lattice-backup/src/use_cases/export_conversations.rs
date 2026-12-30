@@ -136,7 +136,7 @@ fn export_file_name(title: &str, id: &str) -> String {
 fn role_label(role: &str) -> &'static str {
     match role {
         "user" => "You",
-        "assistant" => "Corpus",
+        "assistant" => "Sourcework",
         _ => "System",
     }
 }
@@ -609,7 +609,7 @@ mod tests {
         assert!(body.starts_with("# Quarterly review\n"));
         assert!(body.contains("2026-09-01 · 2 messages"));
         assert!(body.contains("## You\n\nWhat did we ship?"));
-        assert!(body.contains("## Corpus · llama3.2\n\nThree things."));
+        assert!(body.contains("## Sourcework · llama3.2\n\nThree things."));
 
         let notes: Vec<_> = std::fs::read_dir(root.join("journal"))
             .expect("journal dir")

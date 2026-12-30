@@ -311,7 +311,7 @@ pub fn reject_sensitive_path(path: &Path, app_data_dir: Option<&Path>) -> Result
     if let Some(data_dir) = app_data_dir {
         if path_has_prefix(&resolved, &protected(data_dir.to_path_buf())) {
             return Err(AppError::Security(
-                "Access to Corpus's internal application data directory is denied".to_string(),
+                "Access to Sourcework's internal application data directory is denied".to_string(),
             ));
         }
     }
@@ -386,7 +386,7 @@ pub fn reject_sensitive_root(path: &Path, app_data_dir: Option<&Path>) -> Result
         .any(|place| path_has_prefix(&place, &resolved));
     if holds_a_sensitive_place {
         return Err(AppError::Security(format!(
-            "{} holds your home folder, credentials, system files or Corpus's own data and cannot be registered as a workspace or watch folder; pick a folder inside it instead",
+            "{} holds your home folder, credentials, system files or Sourcework's own data and cannot be registered as a workspace or watch folder; pick a folder inside it instead",
             resolved.display()
         )));
     }

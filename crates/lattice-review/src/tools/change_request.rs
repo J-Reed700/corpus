@@ -104,7 +104,7 @@ impl ReviewTurn {
         }
         if listing.truncated {
             out.push_str(
-                "\n[The host held more entries than Corpus reads, so the newest are missing.]",
+                "\n[The host held more entries than Sourcework reads, so the newest are missing.]",
             );
         }
         Ok(Reply::text(out))

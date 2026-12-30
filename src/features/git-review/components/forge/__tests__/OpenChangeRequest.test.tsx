@@ -107,7 +107,7 @@ describe('when it cannot be opened', () => {
 
   it('says the host is not connected, and how to connect it', async () => {
     const { alert, user } = await refusal(refused(ErrorCode.NOT_FOUND, 'No host serves that link.'), 'https://elsewhere.test/a/b/pull/3');
-    expect(alert).toHaveTextContent("Corpus isn't connected to elsewhere.test.");
+    expect(alert).toHaveTextContent("Sourcework isn't connected to elsewhere.test.");
     expect(alert).toHaveTextContent('No host serves that link.');
     await user.click(within(alert).getByRole('button', { name: 'Add the host…' }));
     expect(await screen.findByRole('dialog', { name: 'Code hosts' })).toBeInTheDocument();

@@ -263,7 +263,7 @@ impl LessonGenerationWorker {
             ));
         }
         if program.sources.is_empty() {
-            return Err(AppError::InvalidInput("Add reference material in Sources before preparing a lesson. Corpus checks what it teaches against saved sources.".into()));
+            return Err(AppError::InvalidInput("Add reference material in Sources before preparing a lesson. Sourcework checks what it teaches against saved sources.".into()));
         }
         let workspace =
             crate::source_library::LearningSourceLibraryRepository::new(self.database.clone())

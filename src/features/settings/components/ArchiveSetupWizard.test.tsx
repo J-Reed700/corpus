@@ -141,7 +141,7 @@ describe('ArchiveSetupWizard', () => {
       toWords();
       click('Print');
       expect(print).toHaveBeenCalled();
-      expect(printed).toContain('Corpus recovery code');
+      expect(printed).toContain('Sourcework recovery code');
       expect(printed).toContain('word17');
       expect(document.getElementById('lattice-recovery-print')).toBeNull();
     });

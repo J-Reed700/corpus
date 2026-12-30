@@ -948,7 +948,7 @@ describe('MemoryHubTab', () => {
       hubStartHost: vi.fn(() => new Promise((resolve) => { resolveStart = resolve; })) as never,
     });
     const runSwitch = await screen.findByRole('switch', { name: /Run Memory Hub in this app/i });
-    const autoStartSwitch = screen.getByRole('switch', { name: /Start automatically with Corpus/i });
+    const autoStartSwitch = screen.getByRole('switch', { name: /Start automatically with Sourcework/i });
     const saveButton = screen.getByRole('button', { name: 'Save host settings' });
 
     fireEvent.click(runSwitch);

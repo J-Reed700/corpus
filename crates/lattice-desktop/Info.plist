@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Corpus listens when you press the mic to start a voice conversation.</string>
+    <string>Sourcework listens when you press the mic to start a voice conversation.</string>
 </dict>
 </plist>

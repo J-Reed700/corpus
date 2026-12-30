@@ -462,7 +462,7 @@ async fn the_same_failure_twice_with_nothing_saved_ends_the_job() -> Result<()> 
     assert!(message.contains("HTTP 500"));
     assert!(
         message.ends_with(
-            "The previous attempt failed the same way and nothing was saved in between, so Corpus stopped retrying it on its own."
+            "The previous attempt failed the same way and nothing was saved in between, so Sourcework stopped retrying it on its own."
         ),
         "{message}"
     );

@@ -68,7 +68,7 @@ export function SearchTab() {
       <>
         <PageHeader
           title="Retrieval"
-          description="Shape how Corpus searches and ranks passages in your local library."
+          description="Shape how Sourcework searches and ranks passages in your local library."
         />
         <p className="text-sm text-text-muted">Loading…</p>
       </>
@@ -80,7 +80,7 @@ export function SearchTab() {
       <>
         <PageHeader
           title="Retrieval"
-          description="Shape how Corpus searches and ranks passages in your local library."
+          description="Shape how Sourcework searches and ranks passages in your local library."
         />
         <div className="flex items-center gap-3">
           <p className="text-sm text-text-muted">Couldn&apos;t read retrieval settings.</p>
@@ -109,7 +109,7 @@ export function SearchTab() {
     <>
       <PageHeader
         title="Retrieval"
-        description="Shape how Corpus searches and ranks passages in your local library."
+        description="Shape how Sourcework searches and ranks passages in your local library."
       />
 
       <SettingsSection title="Search and ranking">

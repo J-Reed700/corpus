@@ -96,7 +96,7 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
           <DialogTitle>Save bearer token for {result.name}</DialogTitle>
         </div>
         <DialogDescription>
-          This 256-bit token is shown <strong>once</strong>. Corpus stores only its SHA-256
+          This 256-bit token is shown <strong>once</strong>. Sourcework stores only its SHA-256
           digest and cannot reveal it again — if lost, rotate the token.
         </DialogDescription>
 

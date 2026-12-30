@@ -70,10 +70,10 @@ impl lattice_core::application::ports::CompletionPort for MockLLMPort {
                 || prompt_lower.contains("hi ")
                 || prompt_lower.contains("hey")
             {
-                "Hello! I'm Corpus's AI assistant. I'm currently running in mock mode because no LLM backend is available. \
+                "Hello! I'm Sourcework's AI assistant. I'm currently running in mock mode because no LLM backend is available. \
                 To enable full conversational capabilities, please start Ollama or download a local model from Settings → Models & AI → Catalog.".to_string()
             } else if prompt_lower.contains("help") || prompt_lower.contains("what can you do") {
-                "I'm Corpus, your personal knowledge assistant. I can:\n\n\
+                "I'm Sourcework, your personal knowledge assistant. I can:\n\n\
                 • Answer questions about your indexed documents\n\
                 • Search through your knowledge base semantically\n\
                 • Provide contextual information from your files\n\n\

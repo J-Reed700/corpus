@@ -143,7 +143,7 @@ fn check_architecture_for_role(architecture: &str, role: GgufRole) -> Result<()>
             "This GGUF file uses the '{architecture}' sidecar/codec architecture rather than a standalone language model. The model weights were not downloaded."
         ))),
         LlmArchitectureSupport::Unsupported => Err(AppError::InvalidInput(format!(
-            "This model uses the '{architecture}' architecture, which Corpus's bundled local engine does not support. Update Corpus or choose a compatible model. The model weights were not downloaded."
+            "This model uses the '{architecture}' architecture, which Sourcework's bundled local engine does not support. Update Sourcework or choose a compatible model. The model weights were not downloaded."
         ))),
     }
 }
@@ -181,7 +181,7 @@ fn inspect_prefix_for(bytes: &[u8], role: GgufRole) -> PrefixVerdict {
     };
     if !(2..=3).contains(&version) {
         return PrefixVerdict::Rejected(AppError::InvalidInput(format!(
-            "This GGUF file uses format version {version}, which Corpus's bundled local engine does not support. The model weights were not downloaded."
+            "This GGUF file uses format version {version}, which Sourcework's bundled local engine does not support. The model weights were not downloaded."
         )));
     }
     let Some(tensor_count) = read_u64(&mut reader) else {
@@ -211,7 +211,7 @@ fn inspect_prefix_for(bytes: &[u8], role: GgufRole) -> PrefixVerdict {
 
         if key.starts_with("prism.hadamard.") {
             return PrefixVerdict::Rejected(AppError::InvalidInput(
-                "This model requires a fork-specific Hadamard activation rotation runtime (prism.hadamard metadata) that Corpus's bundled llama.cpp engine does not support. The model weights were not downloaded.".into(),
+                "This model requires a fork-specific Hadamard activation rotation runtime (prism.hadamard metadata) that Sourcework's bundled llama.cpp engine does not support. The model weights were not downloaded.".into(),
             ));
         }
 
@@ -345,13 +345,13 @@ fn inspect_prefix_for(bytes: &[u8], role: GgufRole) -> PrefixVerdict {
             .filter(|(_, blck_size, _)| *blck_size > 0)
         else {
             return PrefixVerdict::Rejected(AppError::InvalidInput(format!(
-                "This model uses an unsupported tensor quantization format (tensor '{name}' has ggml_type {tensor_type}, which Corpus's bundled llama.cpp engine does not support). Choose a standard GGUF quantization. The model weights were not downloaded."
+                "This model uses an unsupported tensor quantization format (tensor '{name}' has ggml_type {tensor_type}, which Sourcework's bundled llama.cpp engine does not support). Choose a standard GGUF quantization. The model weights were not downloaded."
             )));
         };
 
         if ne[0] % blck_size != 0 {
             return PrefixVerdict::Rejected(AppError::InvalidInput(format!(
-                "Tensor '{name}' ({type_name}) has row width {}, which is not divisible by block size {blck_size} in Corpus's bundled llama.cpp engine. The model weights were not downloaded.",
+                "Tensor '{name}' ({type_name}) has row width {}, which is not divisible by block size {blck_size} in Sourcework's bundled llama.cpp engine. The model weights were not downloaded.",
                 ne[0]
             )));
         }

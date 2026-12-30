@@ -64,7 +64,7 @@ export function usePassageCapture({
       }
       await queryClient.invalidateQueries({ queryKey: PASSAGE_REFERENCES_QUERY_KEY });
       toast.success('Saved to references', {
-        message: 'Corpus will use this in future answers.',
+        message: 'Sourcework will use this in future answers.',
       });
     },
     [captureLocator, api, source, initialLocator?.chunkId, resolvedLabel, queryClient]

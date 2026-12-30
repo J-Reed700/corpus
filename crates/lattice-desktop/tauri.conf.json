@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0",
-  "productName": "Corpus",
+  "productName": "Sourcework",
   "version": "1.0.0",
   "identifier": "tech.lattice.app",
   "build": {
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Corpus",
+        "title": "Sourcework",
         "width": 1200,
         "height": 800,
         "minWidth": 800,
@@ -60,7 +60,7 @@
     "externalBin": [
       "binaries/lattice-llama-server"
     ],
-    "copyright": "\u00a9 2026 Corpus",
+    "copyright": "\u00a9 2026 Sourcework",
     "category": "Productivity",
     "shortDescription": "Local-first AI knowledge base",
     "longDescription": "Privacy-focused knowledge management with AI-powered search, auto-tagging, and intelligent connections.",

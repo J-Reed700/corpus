@@ -20,9 +20,10 @@ pub(crate) fn folder_error(path: &std::path::Path, err: &std::io::Error) -> AppE
         ErrorKind::NotFound => {
             AppError::NotFound(format!("The folder {} doesn't exist.", path.display()))
         }
-        ErrorKind::PermissionDenied => {
-            AppError::PermissionDenied(format!("Corpus isn't allowed to open {}.", path.display()))
-        }
+        ErrorKind::PermissionDenied => AppError::PermissionDenied(format!(
+            "Sourcework isn't allowed to open {}.",
+            path.display()
+        )),
         ErrorKind::NotADirectory => not_a_folder(path),
         _ => read_failed(&format!("the folder {}", path.display()), err),
     }
@@ -49,7 +50,7 @@ pub(crate) fn bare_repository() -> AppError {
 
 pub(crate) fn unsupported_object_format(format: &str) -> AppError {
     AppError::InvalidInput(format!(
-        "Corpus can't read repositories that use the {format} object format yet."
+        "Sourcework can't read repositories that use the {format} object format yet."
     ))
 }
 

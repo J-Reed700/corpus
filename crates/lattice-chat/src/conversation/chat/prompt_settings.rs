@@ -250,7 +250,10 @@ mod tests {
             );
         }
         let default = LLMPromptSettingsDto::default().system_prompt;
-        assert_eq!(default.replace("Corpus", "Lattice"), LATTICE_SYSTEM_PROMPT);
+        assert_eq!(
+            default.replace("Sourcework", "Lattice"),
+            LATTICE_SYSTEM_PROMPT
+        );
     }
 
     #[test]

@@ -294,7 +294,7 @@ fn the_refusals_are_written_for_a_person() {
             bytes: 9 * 1024 * 1024 + 1
         }
         .to_string(),
-        "The file would be 10 MiB once saved; Corpus saves files of up to 2 MiB."
+        "The file would be 10 MiB once saved; Sourcework saves files of up to 2 MiB."
     );
     for error in [
         FileEditError::NotAFingerprint,

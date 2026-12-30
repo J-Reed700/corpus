@@ -20,12 +20,12 @@ impl UnusableReason {
     pub(super) fn advice(self) -> &'static str {
         match self {
             Self::MissingGpuRuntime => {
-                "Update your graphics driver to get a Vulkan runtime; until then Corpus runs \
+                "Update your graphics driver to get a Vulkan runtime; until then Sourcework runs \
                  local models on the CPU."
             }
-            Self::BrokenInstall => "Reinstall Corpus.",
+            Self::BrokenInstall => "Reinstall Sourcework.",
             Self::UnsupportedCpu => {
-                "This CPU is missing an instruction set that build needs, so Corpus uses its \
+                "This CPU is missing an instruction set that build needs, so Sourcework uses its \
                  compatibility build instead."
             }
         }
@@ -266,8 +266,8 @@ pub(super) fn startup_failure(
         return AttemptError {
             kind: AttemptFailure::Unsupported,
             message: format!(
-                "Corpus's bundled local model engine does not support this model ({detail}). \
-                 Update Corpus's model engine or select a compatible model. \
+                "Sourcework's bundled local model engine does not support this model ({detail}). \
+                 Update Sourcework's model engine or select a compatible model. \
                  Downloading the same file again or switching to CPU will not add support."
             ),
         };

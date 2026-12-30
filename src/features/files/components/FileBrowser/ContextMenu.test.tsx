@@ -92,7 +92,7 @@ describe('ContextMenu', () => {
     renderMenu();
     expect(screen.getByRole('menu', { name: 'File context menu' })).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
-      'View in Corpus', 'Ask about this', 'Open in system viewer', 'Show in folder',
+      'View in Sourcework', 'Ask about this', 'Open in system viewer', 'Show in folder',
       'Rename', 'Copy path', 'Reindex', 'Remove from index', 'Delete',
     ]);
     expect(screen.getAllByRole('separator')).toHaveLength(2);
@@ -113,16 +113,16 @@ describe('ContextMenu', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the document inside Corpus', () => {
+  it('opens the document inside Sourcework', () => {
     const { onViewInRecall, onClose } = renderMenu();
-    fireEvent.click(item('View in Corpus'));
+    fireEvent.click(item('View in Sourcework'));
     expect(onViewInRecall).toHaveBeenCalledWith(herbal);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('hides View in Corpus for a file it cannot show', () => {
+  it('hides View in Sourcework for a file it cannot show', () => {
     renderMenu({ doc: { ...herbal, filePath: '/library/archive.xyz', fileName: 'archive.xyz' } });
-    expect(screen.queryByRole('menuitem', { name: 'View in Corpus' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'View in Sourcework' })).not.toBeInTheDocument();
   });
 
   it('starts a new chat about the document', () => {
@@ -218,7 +218,7 @@ describe('ContextMenu', () => {
 
   it('limits a web page to the actions that apply', () => {
     renderMenu({ doc: article });
-    expect(item('View in Corpus')).toBeEnabled();
+    expect(item('View in Sourcework')).toBeEnabled();
     expect(item('Show in folder')).toBeDisabled();
     expect(item('Reindex')).toBeDisabled();
     expect(item('Remove from index')).toBeDisabled();
@@ -235,7 +235,7 @@ describe('ContextMenu', () => {
     renderMenu({
       doc: { ...herbal, fileName: 'article.md', filePath: 'C:/data/articles/x/article.md', fileType: 'md', category: 'Notes', web: true, typeBucket: 'Web' },
     });
-    expect(item('View in Corpus')).toBeEnabled();
+    expect(item('View in Sourcework')).toBeEnabled();
     expect(item('Reindex')).toBeDisabled();
     expect(item('Remove from index')).toBeDisabled();
   });

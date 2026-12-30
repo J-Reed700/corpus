@@ -49,9 +49,9 @@ jobs:
       - name: Build static site
         run: |
           if [ -f release-meta.json ]; then
-            node docs/site/build.mjs --base-path=/corpus/ --release-json=release-meta.json
+            node docs/site/build.mjs --base-path=/sourcework/ --release-json=release-meta.json
           else
-            node docs/site/build.mjs --base-path=/corpus/
+            node docs/site/build.mjs --base-path=/sourcework/
           fi
 
       - name: Upload Pages artifact

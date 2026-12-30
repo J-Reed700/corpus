@@ -55,7 +55,7 @@ function App() {
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-muted ring-1 ring-inset ring-accent/20">
             <LatticeMark className="h-4 w-4 text-accent" />
           </span>
-          <span className="editorial-display font-serif text-lg font-medium tracking-[-0.015em]">Corpus</span>
+          <span className="editorial-display font-serif text-lg font-medium tracking-[-0.015em]">Sourcework</span>
         </div>
       </div>
     );
@@ -65,7 +65,7 @@ function App() {
     return (
       <div className="flex h-screen items-center justify-center bg-bg">
         <div className="max-w-sm px-6 text-center">
-          <p className="font-serif text-lg font-semibold text-text-primary">Corpus couldn't start.</p>
+          <p className="font-serif text-lg font-semibold text-text-primary">Sourcework couldn't start.</p>
           <p className="mt-2 text-sm text-text-secondary">{startupError}</p>
           <button
             type="button"

@@ -529,7 +529,7 @@ async fn apply_later_changes_locked(
             settings.enabled = false;
             if reject_spoke {
                 return Err(AppError::InvalidInput(
-                    "This Corpus is connected to a Hub as a Spoke. Switch it to Hub mode to run \
+                    "This Sourcework is connected to a Hub as a Spoke. Switch it to Hub mode to run \
                      its own server."
                         .into(),
                 ));
@@ -599,7 +599,7 @@ async fn start_with_saved_settings_locked(
         }
         if force_enable {
             return Err(AppError::InvalidInput(
-                "This Corpus is connected to a Hub as a Spoke. Switch it to Hub mode to run its \
+                "This Sourcework is connected to a Hub as a Spoke. Switch it to Hub mode to run its \
                  own server."
                     .into(),
             ));
@@ -622,7 +622,7 @@ async fn start_with_saved_settings_locked(
         .map_err(|err| {
             tracing::warn!(%err, "Memory Hub instance ID task failed");
             AppError::InternalError(
-                "Could not load the local Memory Hub identity. Check permissions on the Corpus \
+                "Could not load the local Memory Hub identity. Check permissions on the Sourcework \
                  data folder."
                     .into(),
             )
@@ -630,7 +630,7 @@ async fn start_with_saved_settings_locked(
         .map_err(|err| {
             tracing::warn!(%err, "Failed to load or create Memory Hub instance ID");
             AppError::InternalError(
-                "Could not load the local Memory Hub identity. Check permissions on the Corpus \
+                "Could not load the local Memory Hub identity. Check permissions on the Sourcework \
                  data folder."
                     .into(),
             )

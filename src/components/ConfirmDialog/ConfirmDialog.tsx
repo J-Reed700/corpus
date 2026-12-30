@@ -290,7 +290,7 @@ export function ResetSettingsDialog({
       variant="warning"
       title="Reset all settings?"
       message="Restores all settings to defaults. Your documents won't be affected."
-      details="Restart Corpus if some changes don't apply right away."
+      details="Restart Sourcework if some changes don't apply right away."
       confirmLabel="Reset"
       onConfirm={onConfirm}
       onCancel={onCancel}

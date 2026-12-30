@@ -163,7 +163,7 @@ export function ExplorerStart({ opening, onChoose, onOpen }: ExplorerStartProps)
                   Browse documents, notes, or code right where they live.
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-                  Folders are indexed in Corpus&apos;s app data (never inside your folder) for search and chat.
+                  Folders are indexed in Sourcework&apos;s app data (never inside your folder) for search and chat.
                 </p>
               </div>
             </div>
@@ -263,7 +263,7 @@ export function ExplorerStart({ opening, onChoose, onOpen }: ExplorerStartProps)
 
         {hasFolders && (
           <p className="mt-4 text-xs leading-5 text-text-muted">
-            Indexes live in Corpus&apos;s app data, not inside your folders.
+            Indexes live in Sourcework&apos;s app data, not inside your folders.
           </p>
         )}
 

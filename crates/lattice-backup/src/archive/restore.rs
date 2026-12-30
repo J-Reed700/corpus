@@ -221,7 +221,7 @@ impl ArchiveRestorer {
         {
             if snapshot_version > local_version {
                 return Err(ArchiveError::Corrupt(format!(
-                    "backup was made by a newer version of Corpus (schema {snapshot_version} > {local_version}); update Corpus and try again"
+                    "backup was made by a newer version of Sourcework (schema {snapshot_version} > {local_version}); update Sourcework and try again"
                 )));
             }
         }
@@ -235,8 +235,8 @@ impl ArchiveRestorer {
             if memory_version > MEMORY_SCHEMA_VERSION {
                 return Err(ArchiveError::Corrupt(format!(
                     "backup stores conversation memory in layout {memory_version}, which this \
-                     version of Corpus cannot read (it understands {MEMORY_SCHEMA_VERSION}); \
-                     update Corpus and try again"
+                     version of Sourcework cannot read (it understands {MEMORY_SCHEMA_VERSION}); \
+                     update Sourcework and try again"
                 )));
             }
         }

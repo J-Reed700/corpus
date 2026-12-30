@@ -224,7 +224,7 @@ export function SynthesisProgress() {
             {running && <p className="mt-3 text-xs leading-relaxed text-text-secondary">
               {view.kind === 'saving' ? 'Saving to your journal…'
                 : elapsed >= 60_000 ? 'Still working — larger chats can take a few minutes.'
-                  : 'You can keep working or close Corpus; this resumes automatically.'}
+                  : 'You can keep working or close Sourcework; this resumes automatically.'}
             </p>}
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">

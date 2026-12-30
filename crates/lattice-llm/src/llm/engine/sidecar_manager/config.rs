@@ -48,7 +48,7 @@ impl SidecarBinary {
         let dir = exe.parent().ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "the Corpus executable has no parent directory",
+                "the Sourcework executable has no parent directory",
             )
         })?;
         let beside = dir.join(self.file_name());

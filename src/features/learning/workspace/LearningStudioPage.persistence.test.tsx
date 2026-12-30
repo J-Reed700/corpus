@@ -381,9 +381,9 @@ describe('Learning Studio course generation persistence and rehydration', () => 
       );
     });
 
-    const alert = await findAlertWith("Corpus couldn't reach the model server.");
+    const alert = await findAlertWith("Sourcework couldn't reach the model server.");
     await expectPlainError(alert, {
-      headline: "Corpus couldn't reach the model server.",
+      headline: "Sourcework couldn't reach the model server.",
       raw: 'connection refused (os error 61)',
     });
 
@@ -392,7 +392,7 @@ describe('Learning Studio course generation persistence and rehydration', () => 
     expect(await screen.findByLabelText('Your goal')).toHaveValue('Build a distributed cache');
     expect(screen.getByRole('radio', { name: /Deep dive/ })).toBeChecked();
     expect(screen.getByText('45 minutes')).toBeVisible();
-    await findAlertWith("Corpus couldn't reach the model server.");
+    await findAlertWith("Sourcework couldn't reach the model server.");
     expect(readDraft(programBuilderDraftKeys.goal)).toBe('Build a distributed cache');
   });
 
@@ -532,9 +532,9 @@ describe('Learning Studio course generation persistence and rehydration', () => 
     expect(
       await screen.findByRole('heading', { name: 'What would you like to learn?' }),
     ).toBeVisible();
-    const alert = await findAlertWith("Corpus couldn't reach the model server.");
+    const alert = await findAlertWith("Sourcework couldn't reach the model server.");
     await expectPlainError(alert, {
-      headline: "Corpus couldn't reach the model server.",
+      headline: "Sourcework couldn't reach the model server.",
       raw: 'connection dropped while reloading',
     });
 

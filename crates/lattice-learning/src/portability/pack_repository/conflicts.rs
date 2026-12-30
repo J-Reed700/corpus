@@ -297,7 +297,7 @@ fn schema_conflict(pack: &DecodedLearningPack, local_schema: i64) -> Result<Opti
         .and_then(serde_json::Value::as_str)
         .unwrap_or(&pack.manifest.title);
     let reason = format!(
-        "This pack was made by a different build of Corpus (database schema {}; this computer has {local_schema}). Install the same Corpus version on both computers, then export the course again.",
+        "This pack was made by a different build of Sourcework (database schema {}; this computer has {local_schema}). Install the same Sourcework version on both computers, then export the course again.",
         pack.manifest.schema_version
     );
     Ok(Some(PreviewRecord {

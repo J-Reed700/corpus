@@ -293,7 +293,7 @@ export function PromptsTab() {
       <>
         <PageHeader
           title="Prompts"
-          description="Guide how Corpus responds and checks its answers."
+          description="Guide how Sourcework responds and checks its answers."
         />
         <p className="text-sm text-text-muted">Loading…</p>
       </>
@@ -304,7 +304,7 @@ export function PromptsTab() {
     <>
       <PageHeader
         title="Prompts"
-        description="Guide how Corpus responds and checks its answers."
+        description="Guide how Sourcework responds and checks its answers."
       />
       <VerificationSection llmSettings={llmSettings} saveLlmUpdates={saveLlmUpdates} />
       <PromptTemplatesSection llmSettings={llmSettings} saveLlmUpdates={saveLlmUpdates} />

@@ -259,10 +259,10 @@ export function RootLayout() {
             </h2>
             <p id="restore-lockout-desc" className="mt-2 text-sm text-text-secondary">
               {restoreFailed
-                ? 'Restore failed after closing the library connection. Quit Corpus and open it again to reconnect.'
+                ? 'Restore failed after closing the library connection. Quit Sourcework and open it again to reconnect.'
                 : vaultError
-                  ? `The database was restored, but the vault folder was not. ${vaultError} Quit Corpus and open it again to use the restored library.`
-                  : 'Backup restored. Quit Corpus and open it again to use the restored library.'}
+                  ? `The database was restored, but the vault folder was not. ${vaultError} Quit Sourcework and open it again to use the restored library.`
+                  : 'Backup restored. Quit Sourcework and open it again to use the restored library.'}
             </p>
           </div>
         </div>

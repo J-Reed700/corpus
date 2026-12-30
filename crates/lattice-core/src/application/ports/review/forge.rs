@@ -648,10 +648,10 @@ impl RateLimited {
         let forge = self.kind.display_name();
         match self.retry_after {
             Some(wait) => format!(
-                "{forge} asked Corpus to slow down; try again in {}",
+                "{forge} asked Sourcework to slow down; try again in {}",
                 wait_in_words(wait)
             ),
-            None => format!("{forge} asked Corpus to slow down; try again in a minute"),
+            None => format!("{forge} asked Sourcework to slow down; try again in a minute"),
         }
     }
 }

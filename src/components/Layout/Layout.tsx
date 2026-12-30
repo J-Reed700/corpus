@@ -189,11 +189,11 @@ export function Layout() {
         data-tauri-drag-region
         className={cn('rail-chrome flex w-[60px] shrink-0 flex-col px-2 pb-2.5 pt-[calc(var(--titlebar-inset)+12px)]', wide('xl:w-[212px] xl:px-2.5'))}
       >
-        <div data-tauri-drag-region className={cn('mb-3 flex h-8 items-center justify-center gap-2.5', wide('xl:justify-start xl:px-2'))} aria-label="Corpus">
+        <div data-tauri-drag-region className={cn('mb-3 flex h-8 items-center justify-center gap-2.5', wide('xl:justify-start xl:px-2'))} aria-label="Sourcework">
           <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted shadow-control ring-1 ring-inset ring-accent/20">
             <LatticeMark className="h-[15px] w-[15px] text-accent" />
           </span>
-          <span className={cn('pointer-events-none hidden font-sans text-md font-semibold tracking-[-0.025em] text-text-primary', wide('xl:block'))}>Corpus</span>
+          <span className={cn('pointer-events-none hidden font-sans text-md font-semibold tracking-[-0.025em] text-text-primary', wide('xl:block'))}>Sourcework</span>
         </div>
 
         <button

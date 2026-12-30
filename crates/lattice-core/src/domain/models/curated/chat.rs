@@ -435,7 +435,7 @@ pub(super) const CURATED_CHAT_MODELS: &[CuratedChatModel] = &[
         capabilities: QWEN_CAPABILITIES,
         license: "Apache-2.0",
         mtp_draft: false,
-        use_for: "A dependable all-rounder, grounded in your sources; the model Corpus tests with.",
+        use_for: "A dependable all-rounder, grounded in your sources; the model Sourcework tests with.",
         vision: Some(CuratedVision {
             projector_remote_file: "mmproj-F16.gguf",
             projector_bytes: 918_166_080,

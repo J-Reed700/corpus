@@ -231,7 +231,7 @@ impl GitReviewService {
             }
         } else if unwritten > 0 {
             return Err(AppError::InternalError(format!(
-                "Part of the review reached {host}, but Corpus could not write down where. Look at {host} before submitting again, so nothing is posted twice.",
+                "Part of the review reached {host}, but Sourcework could not write down where. Look at {host} before submitting again, so nothing is posted twice.",
                 host = linked.cr.host
             )));
         }

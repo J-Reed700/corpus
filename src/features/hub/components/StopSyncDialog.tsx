@@ -16,7 +16,7 @@ export function StopSyncDialog({ isOpen, confirmLabel, onConfirm, onCancel }: St
       onConfirm={onConfirm}
       variant="warning"
       title="Stop the sync?"
-      message="Corpus is still copying documents and memories from your Hub, and this change stops it. What has already been copied stays on this device."
+      message="Sourcework is still copying documents and memories from your Hub, and this change stops it. What has already been copied stays on this device."
       confirmLabel={confirmLabel}
     />
   );

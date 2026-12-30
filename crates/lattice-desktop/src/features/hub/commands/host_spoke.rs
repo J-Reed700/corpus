@@ -389,8 +389,8 @@ async fn save_connection(
         .filter(|s| !s.is_empty());
     if new_token.is_some() && tokens.overrides_saved() {
         return Err(AppError::InvalidInput(
-            "Corpus was started with LATTICE_HUB_TOKEN, which is used instead of a token \
-             entered here. Unset it and restart Corpus to use this one."
+            "Sourcework was started with LATTICE_HUB_TOKEN, which is used instead of a token \
+             entered here. Unset it and restart Sourcework to use this one."
                 .into(),
         ));
     }
@@ -555,7 +555,7 @@ pub async fn hub_start_pull_sync_impl(
     let settings = spoke_store::load_spoke_settings(db).await?;
     if settings.role != SpokeRole::Spoke {
         return Err(AppError::InvalidInput(
-            "Connect this Corpus to a Hub before syncing".into(),
+            "Connect this Sourcework to a Hub before syncing".into(),
         ));
     }
     let hub_url = settings

@@ -1,4 +1,4 @@
-# Set up Corpus on a Windows 10/11 x64 machine with one command.
+# Set up Sourcework on a Windows 10/11 x64 machine with one command.
 #
 #   Double-click scripts\setup\setup.cmd, or in PowerShell:
 #     powershell -ExecutionPolicy Bypass -File .\scripts\setup\setup.ps1
@@ -45,9 +45,9 @@ if (-not $Root -or -not (Test-Path (Join-Path $Root 'crates\lattice-desktop\taur
     $ref = if ($env:LATTICE_REF) { $env:LATTICE_REF } else { 'main' }
     if (-not (Test-Path (Join-Path $dest 'crates\lattice-desktop\tauri.conf.json'))) {
         if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1)) {
-            Stop-Setup "$dest exists and is not a Corpus checkout. Set LATTICE_DIR to another folder."
+            Stop-Setup "$dest exists and is not a Sourcework checkout. Set LATTICE_DIR to another folder."
         }
-        Write-Step "Downloading the Corpus source ($ref) to $dest"
+        Write-Step "Downloading the Sourcework source ($ref) to $dest"
         $zip = Join-Path $env:TEMP "lattice-$ref.zip"
         Invoke-WebRequest "https://codeload.github.com/$RepoSlug/zip/$ref" -OutFile $zip -UseBasicParsing
         $unpack = Join-Path $env:TEMP "lattice-unpack-$([guid]::NewGuid())"
@@ -79,7 +79,7 @@ $RustChannel = Get-PinnedRustChannel
 $MinRust = if ($RustChannel -match '^\d+\.\d+\.\d+$') { [version]$RustChannel } else { [version]$DefaultRustChannel }
 
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
-    Stop-Setup "Corpus builds on x64 Windows only (the pinned llama-server has no ARM64 build)."
+    Stop-Setup "Sourcework builds on x64 Windows only (the pinned llama-server has no ARM64 build)."
 }
 
 $Mode = 'install'
@@ -353,7 +353,7 @@ function Get-TargetDir {
 }
 
 function Install-App {
-    Write-Step 'Building Corpus (release, NSIS installer). The first build takes a while.'
+    Write-Step 'Building Sourcework (release, NSIS installer). The first build takes a while.'
     Invoke-Native 'The release build' { npm run tauri -- build --bundles nsis }
     $bundle = Join-Path (Get-TargetDir) 'release\bundle\nsis'
     $installer = Get-ChildItem $bundle -Filter '*-setup.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -363,19 +363,19 @@ function Install-App {
     $process = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
     if ($process.ExitCode -ne 0) { Stop-Setup "The installer exited with code $($process.ExitCode)." }
     $exe = $null
-    foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Corpus'), (Join-Path $env:LOCALAPPDATA 'Programs\Corpus'), (Join-Path $env:ProgramFiles 'Corpus'))) {
+    foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Sourcework'), (Join-Path $env:LOCALAPPDATA 'Programs\Sourcework'), (Join-Path $env:ProgramFiles 'Sourcework'))) {
         if (-not (Test-Path $dir)) { continue }
         $candidate = Join-Path $dir 'lattice-desktop.exe'
         if (Test-Path $candidate) { $exe = Get-Item $candidate; break }
     }
-    if (-not $exe) { Stop-Setup 'The installer finished but the Corpus executable was not found.' }
+    if (-not $exe) { Stop-Setup 'The installer finished but the Sourcework executable was not found.' }
     Write-Ok "Installed $($exe.FullName)"
     if (Test-Path (Join-Path $env:LOCALAPPDATA 'Lattice\lattice-desktop.exe')) {
-        Write-Host 'The app used to be called Lattice, and that copy is still installed. Uninstall Lattice in Windows Settings; leave its "delete the application data" box unticked, because Corpus uses the same library.' -ForegroundColor Yellow
+        Write-Host 'The app used to be called Lattice, and that copy is still installed. Uninstall Lattice in Windows Settings; leave its "delete the application data" box unticked, because Sourcework uses the same library.' -ForegroundColor Yellow
     }
     if (-not $NoLaunch) {
         Start-Process $exe.FullName
-        Write-Ok 'Corpus is starting'
+        Write-Ok 'Sourcework is starting'
     }
 }
 
@@ -384,8 +384,8 @@ function Install-App {
 # ---------------------------------------------------------------------------
 switch ($Mode) {
     'check' { Write-Step 'Checking what this machine has (nothing will be installed)' }
-    { $_ -in 'dev', 'deps' } { Write-Step "Installing what Corpus needs to build in $Root" }
-    default { Write-Step "Setting up Corpus from $Root" }
+    { $_ -in 'dev', 'deps' } { Write-Step "Installing what Sourcework needs to build in $Root" }
+    default { Write-Step "Setting up Sourcework from $Root" }
 }
 Confirm-BuildTools
 Confirm-Git
@@ -417,7 +417,7 @@ if ($Mode -eq 'dev') {
 }
 Install-App
 Write-Host ''
-Write-Host 'Corpus is installed.' -ForegroundColor Green
+Write-Host 'Sourcework is installed.' -ForegroundColor Green
 Write-Host 'On first launch it shows "Set up AI" with a chat model and an embedding model'
 Write-Host 'picked for this machine. Click Install; the downloads continue in the'
 Write-Host 'background and both models are switched on when they finish.'

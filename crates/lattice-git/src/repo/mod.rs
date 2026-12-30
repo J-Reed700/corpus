@@ -64,7 +64,7 @@ impl GixRepository {
                 not_a_repository()
             } else if err.is_permission_denied() {
                 AppError::PermissionDenied(format!(
-                    "Corpus isn't allowed to read the repository in {}.",
+                    "Sourcework isn't allowed to read the repository in {}.",
                     path.display()
                 ))
             } else {

@@ -50,6 +50,6 @@ describe('Import choices', () => {
   it("uses the backend's own reason when it gives one, with the kind's wording as the fallback", () => {
     expect(blockedReason(conflict('program_jobs', { reason: 'This course is still being prepared.' }))).toBe('This course is still being prepared.');
     expect(blockedReason(conflict('program_jobs', { reason: ' ' }))).toBe('The copy on this computer is still being prepared. Wait for it to finish before replacing it.');
-    expect(blockedReason(conflict('pack_schema', { existingTitle: null }))).toBe('This file was made by a different build of Corpus. Run the same version on both computers, export the course again, then import the new file.');
+    expect(blockedReason(conflict('pack_schema', { existingTitle: null }))).toBe('This file was made by a different build of Sourcework. Run the same version on both computers, export the course again, then import the new file.');
   });
 });

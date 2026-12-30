@@ -68,7 +68,7 @@ pub fn save_file(
 ) -> Result<SaveOutcomeDto> {
     if !known {
         return Err(AppError::InvalidInput(
-            "Corpus only saves files in folders you've opened in Explorer.".to_string(),
+            "Sourcework only saves files in folders you've opened in Explorer.".to_string(),
         ));
     }
     let expected = Fingerprint::parse(expected).map_err(refusal)?;
@@ -106,7 +106,7 @@ pub fn save_file(
         // It is not what the editor started from, which was read whole, but it
         // is too large to show beside the person's changes.
         return Err(AppError::InvalidInput(format!(
-            "{} changed on disk and is now too large for Corpus to open, so nothing was saved.",
+            "{} changed on disk and is now too large for Sourcework to open, so nothing was saved.",
             file.relative
         )));
     }

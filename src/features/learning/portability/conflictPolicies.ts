@@ -32,7 +32,7 @@ const fixed = (label: string, reason: string, more: { retryable?: true; blocksEx
  * words the kind when it holds back an export rather than an import.
  */
 export const CONFLICT_KINDS: Record<LearningPackConflictKind, { label: string; reason(title: string | null): string; retryable?: true; blocksExport?: string }> = {
-  pack_schema: fixed('Different build', 'This file was made by a different build of Corpus. Run the same version on both computers, export the course again, then import the new file.'),
+  pack_schema: fixed('Different build', 'This file was made by a different build of Sourcework. Run the same version on both computers, export the course again, then import the new file.'),
   program: fixed('Course', 'This course is already on this computer.'),
   program_history: fixed('Course history', 'The copy on this computer has history this file cannot restore, so it cannot be replaced.'),
   program_jobs: fixed('Course preparation', 'The copy on this computer is still being prepared. Wait for it to finish before replacing it.', {

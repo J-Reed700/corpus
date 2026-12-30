@@ -14,13 +14,13 @@ This guide covers the settings and controls that go beyond everyday use: tuning 
 - [Settings files](#settings-files)
 - [Environment variables](#environment-variables)
 - [Logs](#logs)
-- [What Corpus doesn't have](#what-corpus-doesnt-have)
+- [What Sourcework doesn't have](#what-sourcework-doesnt-have)
 
 ---
 
 ## Retrieval settings
 
-Corpus searches your library in two ways at once:
+Sourcework searches your library in two ways at once:
 
 - **Keyword search** uses SQLite full-text search with English stemming.
 - **Search by meaning** uses vectors from your embedding model.
@@ -32,7 +32,7 @@ On the Search page (⌘1) you can switch between **Hybrid** (the default), **Sem
 | Setting | What it does |
 |---------|--------------|
 | **Rerank results** | A cross-encoder model rescores the shortlist before the answer is written. It needs a one-time model download, and the hint under the switch says whether the reranker is ready. |
-| **Corrective retry** | If the first search looks too thin to answer from, Corpus searches again before answering. |
+| **Corrective retry** | If the first search looks too thin to answer from, Sourcework searches again before answering. |
 | **Vector storage** | **Full precision**, or **Matryoshka truncation** to store shorter vectors. Truncation only works with an embedding model trained for it (Qwen3 Embedding) and is ignored otherwise. **Stored dimensions** and **Stored precision** (32-bit float or 8-bit integer) trade some accuracy for a smaller index. |
 | **Document summaries** | Summarizes each document and section with the utility model, so questions about a whole document start in the right place. Needs a utility model, and takes effect after a restart. |
 | **Embedding strategy** | **Chunk first** or **Late chunking**. Late chunking embeds each passage with its whole section as context. Changing it re-embeds your library. |
@@ -72,10 +72,10 @@ Other chat controls:
 
 ## Where models run
 
-Corpus gives models five roles, which you assign in **Settings → Models & AI → Models & Roles**:
+Sourcework gives models five roles, which you assign in **Settings → Models & AI → Models & Roles**:
 
 - **Chat** writes the answers.
-- **Utility** is a small, fast model used for query planning, follow-up routing and document summaries. If you don't set one, Corpus falls back to basic query planning.
+- **Utility** is a small, fast model used for query planning, follow-up routing and document summaries. If you don't set one, Sourcework falls back to basic query planning.
 - **Embedding** turns text into vectors for searching by meaning.
 - **Learning** prepares lessons, outlines, practice and study decks. It needs a large context window.
 - **Verifier** checks every claim of a lesson against its cited passages before the lesson publishes.
@@ -87,13 +87,13 @@ Each row on that page shows the roles it holds. To change them, open the row's *
 | Default chat source | Where it runs |
 |---------------------|---------------|
 | **Auto — local first, then self-hosted server** | The built-in engine, then your self-hosted server, whichever is available first. |
-| **On this computer only** | Only the engine built into Corpus. |
+| **On this computer only** | Only the engine built into Sourcework. |
 | **Self-hosted server** | A server you run, on this machine or another. Its **API format** is **OpenAI-compatible** for a `llama-server`, vLLM, LM Studio, `mlx_lm` or any `/v1` server, or **Ollama** for Ollama's own API. Set its **Server URL**, **Model** and optional authentication (**None**, **API key**, **Basic auth**, or **Custom header**), then test the connection. |
 | **OpenAI**, **Anthropic**, **Google** | The provider's API, with your API key (stored in your system keychain). Your prompts and the retrieved passages are sent to the provider. |
 
-**Context window.** A cloud or Ollama model has a **Context window** in its **Configure model** menu on **Settings → Models & AI → Models & Roles**. Until you set one, it uses the app's default. Whatever the model does, chatting, preparing lessons or background work, it keeps its prompt and answer within that window, and Ollama loads its model with it. A `llama-server` reports the window it was started with, and Corpus uses that instead. A downloaded model loads with the largest window that fits your computer's memory, up to the window it was trained for. To change that, set **Default context window** on **Models & Roles** or a window in the model's own **Configure model** menu. A window too large for your graphics memory fails to load and says how much it needed.
+**Context window.** A cloud or Ollama model has a **Context window** in its **Configure model** menu on **Settings → Models & AI → Models & Roles**. Until you set one, it uses the app's default. Whatever the model does, chatting, preparing lessons or background work, it keeps its prompt and answer within that window, and Ollama loads its model with it. A `llama-server` reports the window it was started with, and Sourcework uses that instead. A downloaded model loads with the largest window that fits your computer's memory, up to the window it was trained for. To change that, set **Default context window** on **Models & Roles** or a window in the model's own **Configure model** menu. A window too large for your graphics memory fails to load and says how much it needed.
 
-**The built-in engine** is a llama.cpp `lattice-llama-server` that ships inside Corpus and runs GGUF models on your computer. It's reachable only from your computer. It uses Metal on Apple Silicon. On Windows and Linux it uses Vulkan, and falls back to a CPU build if the GPU build can't run. If neither can run, Corpus says why, and what to do, in its error message.
+**The built-in engine** is a llama.cpp `lattice-llama-server` that ships inside Sourcework and runs GGUF models on your computer. It's reachable only from your computer. It uses Metal on Apple Silicon. On Windows and Linux it uses Vulkan, and falls back to a CPU build if the GPU build can't run. If neither can run, Sourcework says why, and what to do, in its error message.
 
 **Getting models:**
 
@@ -119,7 +119,7 @@ Each row on that page shows the roles it holds. To change them, open the row's *
 
 - **Model runtime:**
   - temperature, top K, top P, repeat penalty, max tokens and streaming
-  - **Stall timeout**: how long a reply may go silent before Corpus treats it as dead. It doesn't limit total answer time.
+  - **Stall timeout**: how long a reply may go silent before Sourcework treats it as dead. It doesn't limit total answer time.
 - **Router:** whether to route follow-up questions, which model routes them, the ambiguity threshold, and the prompts used.
 - **Tool output:** how many results tools return and how much text they include.
 
@@ -129,7 +129,7 @@ Each row on that page shows the roles it holds. To change them, open the row's *
 
 **Settings → Models & AI → Tools** lists the built-in tools (`web_search`, `fetch_url_content`, `wiki_search`, `wiki_summary`) and lets you add your own.
 
-A custom tool is an HTTP endpoint that Corpus calls with a GET request. Each tool has:
+A custom tool is an HTTP endpoint that Sourcework calls with a GET request. Each tool has:
 
 - a **Name** (letters, numbers and underscores only)
 - a **Description**, which tells the model when to use it
@@ -166,16 +166,16 @@ It stays inside the folder, and it skips anything the folder's `.gitignore` excl
 
 **Threads belong to their folder.** Conversations started in Explorer appear in Explorer's thread list for that folder, and not in Chat's sidebar.
 
-**The folder index.** When you open a folder, Corpus also builds a search index of it, so the chat can find code by meaning ("where do we handle retries?") as well as by text.
+**The folder index.** When you open a folder, Sourcework also builds a search index of it, so the chat can find code by meaning ("where do we handle retries?") as well as by text.
 
 - It needs an active embedding model.
 - It skips `.gitignore`d and binary files.
 - It stays up to date while the folder is open.
-- It's stored in Corpus's app data under `folder-index/`, outside both your folder and `lattice.db`, and isn't part of backups.
+- It's stored in Sourcework's app data under `folder-index/`, outside both your folder and `lattice.db`, and isn't part of backups.
 - The pill beside the folder path shows the percentage done and the time left; its panel gives the passage and file counts, the rate and **Rebuild index**, and **Retry** appears if indexing failed. A line above the chat composer shows while it builds.
 - A folder inside one that already has an index uses that index, limited to the sub-folder.
-- Corpus won't index a drive's root folder, your whole home folder or Corpus's own data folder. Explorer still opens them, and the chat falls back to text search. Large repositories have no fixed file-count cap and are indexed incrementally in batches.
-- On the start screen, each folder's **⋯** menu has **Delete index** (the next open builds it again) and **Remove…**, which also asks whether to delete the folder's threads. Corpus never deletes an index on its own.
+- Sourcework won't index a drive's root folder, your whole home folder or Sourcework's own data folder. Explorer still opens them, and the chat falls back to text search. Large repositories have no fixed file-count cap and are indexed incrementally in batches.
+- On the start screen, each folder's **⋯** menu has **Delete index** (the next open builds it again) and **Remove…**, which also asks whether to delete the folder's threads. Sourcework never deletes an index on its own.
 
 ---
 
@@ -183,7 +183,7 @@ It stays inside the folder, and it skips anything the folder's `.gitignore` excl
 
 **Settings → Storage & Backups → Vault** can mirror your notes to Markdown files on disk:
 
-- **Mirror notes to disk** writes every note as a `.md` file in the vault folder. The default is `~/Lattice`, and **Choose** picks another folder. The first time you turn it on, Corpus writes out your existing notes. Mirrored journal pages are also indexed, so chat can retrieve them.
+- **Mirror notes to disk** writes every note as a `.md` file in the vault folder. The default is `~/Lattice`, and **Choose** picks another folder. The first time you turn it on, Sourcework writes out your existing notes. Mirrored journal pages are also indexed, so chat can retrieve them.
 - **Watch for external edits** imports changes you make to those files in another editor. It takes effect after a restart.
 
 Both are off by default.
@@ -206,7 +206,7 @@ Backups and data export are covered in the [FAQ](faq.md#backups-export-and-sync)
 
 ## Environment variables
 
-Set these before starting Corpus, for example by launching it from a terminal.
+Set these before starting Sourcework, for example by launching it from a terminal.
 
 | Variable | Effect |
 |----------|--------|
@@ -220,13 +220,13 @@ Set these before starting Corpus, for example by launching it from a terminal.
 There are two logs:
 
 - **Settings → System → Logs** shows the newest 300 errors, warnings and events from the interface. You can filter them by severity, search them, export them as JSON, and clear them. Common secrets are redacted.
-- **The engine log** is written by Corpus's backend to `lattice.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/lattice/logs/`, on Windows in `%LOCALAPPDATA%\lattice\logs\`, and on Linux in `~/.local/share/lattice/logs/`. These files can contain file paths, URLs you opened and search queries.
+- **The engine log** is written by Sourcework's backend to `lattice.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/lattice/logs/`, on Windows in `%LOCALAPPDATA%\lattice\logs\`, and on Linux in `~/.local/share/lattice/logs/`. These files can contain file paths, URLs you opened and search queries.
 
 ---
 
-## What Corpus doesn't have
+## What Sourcework doesn't have
 
-Corpus doesn't have:
+Sourcework doesn't have:
 
 - a command-line tool
 - a supported public REST API or plugin system
@@ -238,4 +238,4 @@ The repository's disconnected sync-service scaffold is development code; the
 desktop application does not call it. See
 [API and IPC versioning](../architecture/API_VERSIONING.md).
 
-Watched folders bring in new files and later edits to them. A file you import any other way is a copy, and editing the original doesn't change it. See [Does Corpus watch folders for new files?](faq.md#does-corpus-watch-folders-for-new-files)
+Watched folders bring in new files and later edits to them. A file you import any other way is a copy, and editing the original doesn't change it. See [Does Sourcework watch folders for new files?](faq.md#does-sourcework-watch-folders-for-new-files)

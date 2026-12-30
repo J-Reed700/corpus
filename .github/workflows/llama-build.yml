@@ -1,6 +1,6 @@
 name: Build llama-server sidecar binaries
 
-# Compiles llama.cpp's `llama-server` for every platform Corpus ships and,
+# Compiles llama.cpp's `llama-server` for every platform Sourcework ships and,
 # on a `llama/*` tag, publishes the binaries as an immutable GitHub Release.
 # The app build downloads them with crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh.
 #
@@ -318,7 +318,7 @@ jobs:
           # The file table comes from the verifier, so the notes cannot
           # advertise a set that differs from the one that was built.
           {
-            echo "llama-server sidecar binaries for Corpus, built from llama.cpp \`$LLAMA_CPP_TAG\`."
+            echo "llama-server sidecar binaries for Sourcework, built from llama.cpp \`$LLAMA_CPP_TAG\`."
             echo
             echo "| File | Platform | Backend |"
             echo "|---|---|---|"

@@ -104,7 +104,7 @@ describe('DisplayTab', () => {
     const toggle = screen.getByRole('switch', { name: 'Translucent sidebar' });
     expect(toggle).toBeDisabled();
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Needs the Corpus app on macOS or Windows 11.')).toBeInTheDocument();
+    expect(screen.getByText('Needs the Sourcework app on macOS or Windows 11.')).toBeInTheDocument();
     expect(h.commands.find((command) => command.id === 'appearance.toggleVibrancy')?.enabled).toBe(false);
   });
 

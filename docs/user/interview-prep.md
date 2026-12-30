@@ -15,7 +15,7 @@ the research.
 3. **Make the interview.** Open the program, go to **Practice → Code &
    simulations → New activity**, and choose **Interview**. Fill in the
    company, its website, the role and the round, and paste the job
-   description into the notes. Generate it: Corpus researches the company
+   description into the notes. Generate it: Sourcework researches the company
    and writes the questions with a private answer guide for each.
 
 ## 2. Try it cold once
@@ -42,7 +42,7 @@ For every card:
 1. **Answer aloud** as you would in the room, or type an outline. Aim for the
    time shown.
 2. **Say how sure you are.** That reveals the guide.
-3. **Tick the points you covered.** Corpus suggests a rating from them. Be
+3. **Tick the points you covered.** Sourcework suggests a rating from them. Be
    honest: a miss now is cheap.
 4. **Rate it.** A miss comes back later in the same session until you get it.
    If you were sure and wrong, read that correction carefully: those are the

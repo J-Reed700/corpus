@@ -124,7 +124,7 @@ pub enum ArchiveError {
     #[error("backup archive is corrupt: {0}")]
     Corrupt(String),
     /// The archive was written by a newer format than this build understands.
-    #[error("backup archive format version {0} is not supported by this version of Corpus")]
+    #[error("backup archive format version {0} is not supported by this version of Sourcework")]
     UnsupportedVersion(u8),
     /// The file exists but a cloud sync client has not downloaded its contents.
     #[error("backup file has not been downloaded by {0}; open it in that app first, then retry")]
@@ -277,7 +277,7 @@ pub fn read_header<R: Read>(r: &mut R) -> Result<(ArchiveHeader, Vec<u8>), Archi
         .map_err(|_| ArchiveError::Corrupt("file is too short to be a backup".to_string()))?;
     if magic.get(..7) != MAGIC.get(..7) {
         return Err(ArchiveError::Corrupt(
-            "not a Corpus backup archive".to_string(),
+            "not a Sourcework backup archive".to_string(),
         ));
     }
     let version = magic.get(7).copied().unwrap_or(0);

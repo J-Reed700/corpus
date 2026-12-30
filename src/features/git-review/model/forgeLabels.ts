@@ -78,7 +78,7 @@ const GITHUB: ForgeLabels = {
     name: 'fine-grained personal access token',
     where: 'Settings, Developer settings, Personal access tokens, Fine-grained tokens',
     scopes: ['Pull requests: read and write', 'Contents: read', 'Metadata: read'],
-    readOnly: 'With Pull requests set to read only, Corpus reads and never offers to publish.',
+    readOnly: 'With Pull requests set to read only, Sourcework reads and never offers to publish.',
   },
 };
 
@@ -102,7 +102,7 @@ const GITLAB: ForgeLabels = {
     name: 'personal access token',
     where: 'Preferences, Access tokens',
     scopes: ['api (read and write)'],
-    readOnly: 'With read_api only, Corpus reads and never offers to publish.',
+    readOnly: 'With read_api only, Sourcework reads and never offers to publish.',
   },
 };
 

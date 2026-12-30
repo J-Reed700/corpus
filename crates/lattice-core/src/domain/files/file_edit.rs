@@ -59,22 +59,22 @@ impl fmt::Display for FileEditError {
                 f.write_str("That isn't a file fingerprint. Reopen the file and try again.")
             }
             Self::NotText(NotText::HasNul) => f.write_str(
-                "This file has NUL bytes in it, so it isn't text Corpus can edit.",
+                "This file has NUL bytes in it, so it isn't text Sourcework can edit.",
             ),
             Self::NotText(NotText::NotUtf8) => f.write_str(
-                "This file isn't UTF-8 text, and saving it would change its bytes, so Corpus won't edit it.",
+                "This file isn't UTF-8 text, and saving it would change its bytes, so Sourcework won't edit it.",
             ),
             Self::TextHasNul => f.write_str(
-                "The text contains a NUL character, which Corpus doesn't write into a file.",
+                "The text contains a NUL character, which Sourcework doesn't write into a file.",
             ),
             Self::TextTooLarge { bytes } => write!(
                 f,
-                "The file would be {} MiB once saved; Corpus saves files of up to {} MiB.",
+                "The file would be {} MiB once saved; Sourcework saves files of up to {} MiB.",
                 bytes.div_ceil(1024 * 1024),
                 MAX_TEXT_BYTES / (1024 * 1024),
             ),
             Self::InsideGitFolder => {
-                f.write_str("Corpus doesn't edit files inside a .git folder.")
+                f.write_str("Sourcework doesn't edit files inside a .git folder.")
             }
         }
     }

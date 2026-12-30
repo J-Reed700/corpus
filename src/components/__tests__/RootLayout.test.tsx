@@ -169,7 +169,7 @@ describe('RootLayout', () => {
     expect(location()).toBe('/home');
     expect(screen.getByRole('status', { name: 'location' }).closest('[inert]')).not.toBeNull();
     expect(lockout).toHaveTextContent('Restart required');
-    expect(lockout).toHaveTextContent('Quit Corpus and open it again to use the restored library.');
+    expect(lockout).toHaveTextContent('Quit Sourcework and open it again to use the restored library.');
 
     const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     act(() => { lockout.dispatchEvent(tabEvent); });
@@ -198,7 +198,7 @@ describe('RootLayout', () => {
 
       const lockout = await screen.findByRole('alertdialog');
       expect(lockout).toHaveTextContent(
-        'Restore failed after closing the library connection. Quit Corpus and open it again to reconnect.',
+        'Restore failed after closing the library connection. Quit Sourcework and open it again to reconnect.',
       );
       expect(portalHost.hasAttribute('inert')).toBe(true);
 

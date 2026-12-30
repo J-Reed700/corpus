@@ -137,7 +137,7 @@ describe('answering a thread on the host, by what the host allows', () => {
     expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument();
   });
 
-  it('resolves it on the host, not in Corpus alone, and reopens it there', async () => {
+  it('resolves it on the host, not in Sourcework alone, and reopens it there', async () => {
     const gitReviewSetForgeResolved = vi.fn().mockResolvedValue(ok(forgeThreadFixture({ state: 'resolved' })));
     const gitReviewSetDiscussionState = vi.fn();
     const { user, unmount } = thread(forgeThreadFixture(), { api: { gitReviewSetForgeResolved, gitReviewSetDiscussionState } });
@@ -177,7 +177,7 @@ describe('answering a thread on the host, by what the host allows', () => {
 });
 
 describe('a discussion of the reader’s own in a linked review', () => {
-  it('resolves in Corpus, since nobody on the host has seen it', async () => {
+  it('resolves in Sourcework, since nobody on the host has seen it', async () => {
     const gitReviewSetDiscussionState = vi.fn().mockResolvedValue(ok(discussionFixture({ state: 'resolved' })));
     const gitReviewSetForgeResolved = vi.fn();
     const { user } = thread(discussionFixture({ origin: 'local', forgeUrl: null }), { api: { gitReviewSetDiscussionState, gitReviewSetForgeResolved } });
@@ -186,7 +186,7 @@ describe('a discussion of the reader’s own in a linked review', () => {
     expect(gitReviewSetForgeResolved).not.toHaveBeenCalled();
   });
 
-  it('keeps a reply in Corpus: the host takes a reply into a thread it has, and this one is not on it', async () => {
+  it('keeps a reply in Sourcework: the host takes a reply into a thread it has, and this one is not on it', async () => {
     const mine = ownCommentFixture({ id: 'mine', publishState: 'local', createdAt: 1_800_000_000_000 });
     const gitReviewAddComment = vi.fn().mockResolvedValue(ok(discussionFixture({ origin: 'local', comments: [ownCommentFixture({ id: 'c1' }), mine] })));
     const gitReviewSetPublishMode = vi.fn().mockResolvedValue(ok(null));

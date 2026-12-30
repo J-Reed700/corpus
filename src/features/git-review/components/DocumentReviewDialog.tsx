@@ -120,7 +120,7 @@ function DocumentSourceField({
           <div className="min-w-0 flex-1">
             <p className="truncate text-ui font-medium text-text-primary">{documentSourceLabel(value)}</p>
             <p className="truncate text-xs text-text-muted">
-              {value.kind === 'library' ? 'Corpus Library' : value.path}
+              {value.kind === 'library' ? 'Sourcework Library' : value.path}
             </p>
           </div>
           <button
@@ -155,7 +155,7 @@ function DocumentSourceField({
             <input
               type="search"
               aria-label={`Search library for ${label}`}
-              placeholder="Search your Corpus Library…"
+              placeholder="Search your Sourcework Library…"
               value={query}
               disabled={disabled}
               onChange={(event) => setQuery(event.target.value)}

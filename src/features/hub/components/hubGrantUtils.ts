@@ -7,7 +7,7 @@ export const ALL_CAPABILITIES = [
   { id: 'propose', label: 'Propose', hint: 'Submit new memory proposals' },
   { id: 'revise', label: 'Revise', hint: 'Propose corrections/forgets/checks' },
   { id: 'import', label: 'Import', hint: 'Upload & adopt documents (spokes)' },
-  { id: 'sync', label: 'Sync', hint: 'Copy documents & memories to another Corpus' },
+  { id: 'sync', label: 'Sync', hint: 'Copy documents & memories to another Sourcework' },
 ] as const;
 
 export const capabilityLabel = (id: string) =>
@@ -22,7 +22,7 @@ export const PRESET_OPTIONS: ReadonlyArray<{
 }> = [
   { id: 'owner', label: 'Owner (Claude Code)', sub: 'Reads ≤ Sensitive · Propose & Revise' },
   { id: 'builder', label: 'Builder / IDE', sub: 'Reads ≤ Personal · Propose' },
-  { id: 'spoke', label: 'Corpus Spoke', sub: 'Write-only · Import & Propose' },
+  { id: 'spoke', label: 'Sourcework Spoke', sub: 'Write-only · Import & Propose' },
   {
     id: 'spokeSync',
     label: 'Spoke with sync',

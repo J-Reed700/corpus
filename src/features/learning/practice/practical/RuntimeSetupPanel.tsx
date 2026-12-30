@@ -214,7 +214,7 @@ export function RuntimeSetupPanel({
         >
           <div>
             <div className="text-xs font-semibold uppercase tracking-[.12em] text-text-muted">
-              Included with Corpus
+              Included with Sourcework
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {(["javascript", "python"] as const).map((runtimeId) => {
@@ -241,7 +241,7 @@ export function RuntimeSetupPanel({
                     </div>
                     <p className="mt-1 text-xs leading-4 text-text-muted">
                       {runtime?.description ??
-                        "Available inside Corpus for supported practice activities."}
+                        "Available inside Sourcework for supported practice activities."}
                     </p>
                     {!runtime?.available && runtime?.reason && (
                       <p className="mt-1 text-xs leading-4 text-text-muted">

@@ -99,10 +99,10 @@ describe('Layout', () => {
     expect(screen.getByTestId('outlet')).toBeInTheDocument();
   });
 
-  it('styles Corpus wordmark, Find anything control, and active rail pill for Option A', () => {
+  it('styles Sourcework wordmark, Find anything control, and active rail pill for Option A', () => {
     renderLayout('/home');
-    const brand = screen.getByLabelText('Corpus');
-    expect(brand.textContent).toBe('Corpus');
+    const brand = screen.getByLabelText('Sourcework');
+    expect(brand.textContent).toBe('Sourcework');
     expect(brand.querySelector('span:last-child')?.className).toContain('font-sans');
     expect(brand.querySelector('span:last-child')?.className).toContain('font-semibold');
 

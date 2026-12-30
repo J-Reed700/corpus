@@ -40,13 +40,13 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.FILE_WRITE_ERROR]: 'Failed to write file.',
 
   // Database Errors
-  [ErrorCode.DATABASE_ERROR]: "Corpus couldn't save your work. Try again.",
+  [ErrorCode.DATABASE_ERROR]: "Sourcework couldn't save your work. Try again.",
   [ErrorCode.DATABASE_CONNECTION_ERROR]: 'Failed to connect to database.',
   [ErrorCode.DATABASE_BUSY]: 'The database is busy. Please try again.',
   [ErrorCode.MIGRATION_ERROR]: 'Database migration failed.',
 
   // Network Errors
-  [ErrorCode.NETWORK_ERROR]: "Corpus couldn't reach the model server.",
+  [ErrorCode.NETWORK_ERROR]: "Sourcework couldn't reach the model server.",
   [ErrorCode.HTTP_STATUS]: 'The website answered with an error.',
   [ErrorCode.TIMEOUT]: 'Operation timed out. Please try again.',
   [ErrorCode.RATE_LIMIT_EXCEEDED]: 'The model is getting too many requests. Wait a minute and try again.',
@@ -55,7 +55,7 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.SERVICE_NOT_AVAILABLE]: 'Required service is not available.',
   [ErrorCode.SERVICE_INITIALIZATION_ERROR]: 'Failed to initialize service.',
   [ErrorCode.MODEL_NOT_LOADED]: 'Model not loaded. Please download it first.',
-  [ErrorCode.MODEL_LOAD_ERROR]: "The model server couldn't start. Reinstall Corpus, or choose another model in Settings.",
+  [ErrorCode.MODEL_LOAD_ERROR]: "The model server couldn't start. Reinstall Sourcework, or choose another model in Settings.",
   [ErrorCode.PROMPT_EXCEEDS_WINDOW]: 'That is too much for the model to read at once. Try a smaller course or a model with a larger context window.',
   [ErrorCode.WINDOW_TOO_SMALL]: 'This needs a larger context window than the model has. Choose a model with a larger context window in Settings.',
   [ErrorCode.LEARNING_MODEL_NOT_SET]: 'Courses need a model to write them.',
@@ -89,14 +89,14 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
 
 /** For each wait: the sentence a learner reads, and whether the model is what it waits on. */
 const WAITS: Partial<Record<ErrorCode, { sentence: string; onModel: boolean }>> = {
-  [ErrorCode.NETWORK_ERROR]: { sentence: "Can't reach the model server. Corpus keeps trying.", onModel: true },
-  [ErrorCode.HTTP_STATUS]: { sentence: 'The website is busy. Corpus tries again shortly.', onModel: false },
-  [ErrorCode.RATE_LIMIT_EXCEEDED]: { sentence: 'The model is getting too many requests. Corpus keeps trying.', onModel: true },
-  [ErrorCode.SERVICE_NOT_AVAILABLE]: { sentence: 'The model server is busy or starting. Corpus keeps trying.', onModel: true },
-  [ErrorCode.DATABASE_BUSY]: { sentence: 'Another task is using the database. Corpus keeps trying.', onModel: false },
+  [ErrorCode.NETWORK_ERROR]: { sentence: "Can't reach the model server. Sourcework keeps trying.", onModel: true },
+  [ErrorCode.HTTP_STATUS]: { sentence: 'The website is busy. Sourcework tries again shortly.', onModel: false },
+  [ErrorCode.RATE_LIMIT_EXCEEDED]: { sentence: 'The model is getting too many requests. Sourcework keeps trying.', onModel: true },
+  [ErrorCode.SERVICE_NOT_AVAILABLE]: { sentence: 'The model server is busy or starting. Sourcework keeps trying.', onModel: true },
+  [ErrorCode.DATABASE_BUSY]: { sentence: 'Another task is using the database. Sourcework keeps trying.', onModel: false },
 };
 
-const UNKNOWN_WAIT = { sentence: 'Corpus is waiting to try again.', onModel: false };
+const UNKNOWN_WAIT = { sentence: 'Sourcework is waiting to try again.', onModel: false };
 
 const wait = (code: ErrorCode | null | undefined) => (code && WAITS[code]) || UNKNOWN_WAIT;
 

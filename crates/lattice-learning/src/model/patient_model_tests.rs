@@ -273,7 +273,7 @@ fn waiting_out_outages_keeps_what_the_model_it_waits_on_enforces() {
 
 const SERVER_FAULT: &str = "llama-server.exe was not found";
 const COULD_NOT_START: &str = "The model server could not start: llama-server.exe was not found. \
-    Reinstall Corpus, or choose another model in Settings.";
+    Reinstall Sourcework, or choose another model in Settings.";
 
 fn bundled_server_cannot_run() -> AppError {
     lattice_core::shared::error::server_cannot_start(SERVER_FAULT)

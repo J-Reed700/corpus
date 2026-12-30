@@ -63,7 +63,7 @@ export function MemoryComposerDialog({ isOpen, ...form }: MemoryComposerDialogPr
           <DialogDescription>
             {form.editingItem
               ? 'Replaces this memory. The earlier wording stays in its history.'
-              : 'Corpus uses this in the chats you share it with.'}
+              : 'Sourcework uses this in the chats you share it with.'}
           </DialogDescription>
           <MemoryComposerForm
             key={form.editingItem?.id ?? 'new'}

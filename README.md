@@ -1,10 +1,10 @@
-# Corpus
+# Sourcework
 
-Corpus is a local-first desktop knowledge base and study studio. It indexes the files on your computer, searches them by keyword and by meaning, answers questions with clickable citations, and builds structured courses with lessons, exercises, quizzes, and flashcards.
+Sourcework is a local-first desktop knowledge base and study studio. It indexes the files on your computer, searches them by keyword and by meaning, answers questions with clickable citations, and builds structured courses with lessons, exercises, quizzes, and flashcards.
 
-Corpus needs no account or cloud subscription, and sends no product telemetry. Your library stays on your machine. If you choose a cloud AI provider (Anthropic Claude, OpenAI, or Google Gemini) or remote model server, only that turn's prompt and needed passages are sent to that provider; the [privacy FAQ](docs/user/faq.md#what-leaves-my-computer) lists every networked feature.
+Sourcework needs no account or cloud subscription, and sends no product telemetry. Your library stays on your machine. If you choose a cloud AI provider (Anthropic Claude, OpenAI, or Google Gemini) or remote model server, only that turn's prompt and needed passages are sent to that provider; the [privacy FAQ](docs/user/faq.md#what-leaves-my-computer) lists every networked feature.
 
-Corpus has been in development for about two years. It moved to this repository in April 2026, so the commit history here starts there; the [changelog](CHANGELOG.md#before-this-repository-to-2026-04-27) lists what it already did at the move.
+Sourcework has been in development for about two years. It moved to this repository in April 2026, so the commit history here starts there; the [changelog](CHANGELOG.md#before-this-repository-to-2026-04-27) lists what it already did at the move.
 
 ## Screenshots
 
@@ -22,32 +22,32 @@ Screenshots from the desktop app (dark theme). Click any image to view it at ful
 
 Works on **Windows 10/11 (x64)**, **macOS 13.3+ (Apple Silicon)**, and **Ubuntu 24.04 (x64)**.
 
-### Step 1: Install Corpus
+### Step 1: Install Sourcework
 
 #### Option A: Download the installer
 
-Check [Releases](https://github.com/J-Reed700/corpus/releases) for the latest **Corpus app release** (look for `Corpus_<version>_...` files — ignore the `llama-server` sidecar releases).
+Check [Releases](https://github.com/J-Reed700/sourcework/releases) for the latest **Sourcework app release** (look for `Sourcework_<version>_...` files — ignore the `llama-server` sidecar releases).
 
 | System | Installer file | How to install |
 | --- | --- | --- |
-| **Windows 10/11 (x64)** | `Corpus_<version>_x64-setup.exe` | Double-click the `.exe`. If Windows SmartScreen warns you, click **More info** → **Run anyway**. Then open **Corpus** from the Start menu. |
-| **macOS (Apple Silicon)** | `Corpus_<version>_aarch64.dmg` | Install via [Homebrew](https://github.com/J-Reed700/homebrew-tap) (`brew tap j-reed700/tap && brew install --cask j-reed700/tap/corpus`), or open the `.dmg` and drag **Corpus** to **Applications**. On first launch, if macOS blocks it, open **System Settings → Privacy & Security** and click **Open Anyway**. |
-| **Ubuntu 24.04 (x64)** | `Corpus_<version>_amd64.deb` | Run `sudo apt install ./Corpus_<version>_amd64.deb`, then open **Corpus** from your apps menu. |
+| **Windows 10/11 (x64)** | `Sourcework_<version>_x64-setup.exe` | Double-click the `.exe`. If Windows SmartScreen warns you, click **More info** → **Run anyway**. Then open **Sourcework** from the Start menu. |
+| **macOS (Apple Silicon)** | `Sourcework_<version>_aarch64.dmg` | Install via [Homebrew](https://github.com/J-Reed700/homebrew-tap) (`brew tap j-reed700/tap && brew install --cask j-reed700/tap/sourcework`), or open the `.dmg` and drag **Sourcework** to **Applications**. On first launch, if macOS blocks it, open **System Settings → Privacy & Security** and click **Open Anyway**. |
+| **Ubuntu 24.04 (x64)** | `Sourcework_<version>_amd64.deb` | Run `sudo apt install ./Sourcework_<version>_amd64.deb`, then open **Sourcework** from your apps menu. |
 
 On macOS (Apple Silicon) with Homebrew:
 
 ```bash
 brew tap j-reed700/tap
-brew install --cask j-reed700/tap/corpus
+brew install --cask j-reed700/tap/sourcework
 ```
 
 *(If Homebrew prompts to trust a third-party tap, run `brew trust j-reed700/tap` first.)*
 
-> Prebuilt installers cover Windows (x64), macOS (Apple Silicon), and Ubuntu 24.04 (x64); Intel Macs are not included in release builds yet (see [platform support](docs/development/platform-support.md)). If there is no `Corpus_<version>` installer on the Releases page yet (or you want the very latest `main` build), use **Option B** below.
+> Prebuilt installers cover Windows (x64), macOS (Apple Silicon), and Ubuntu 24.04 (x64); Intel Macs are not included in release builds yet (see [platform support](docs/development/platform-support.md)). If there is no `Sourcework_<version>` installer on the Releases page yet (or you want the very latest `main` build), use **Option B** below.
 
 #### Option B: Build from source
 
-If you cloned this repo (or clicked **Code → Download ZIP** and unzipped it), run the setup script inside the folder. It installs any missing prerequisites, builds Corpus, installs it, and opens it for you. To update later, pull the latest changes (or download a fresh ZIP) and run it again. *(First run takes ~10–15 minutes and needs ~8 GB of RAM/swap.)*
+If you cloned this repo (or clicked **Code → Download ZIP** and unzipped it), run the setup script inside the folder. It installs any missing prerequisites, builds Sourcework, installs it, and opens it for you. To update later, pull the latest changes (or download a fresh ZIP) and run it again. *(First run takes ~10–15 minutes and needs ~8 GB of RAM/swap.)*
 
 - **Windows 10/11:** Double-click **`scripts/setup/setup.cmd`** in the repo folder (or run `powershell -ExecutionPolicy Bypass -File .\scripts\setup\setup.ps1` in PowerShell from the repo folder).
 - **macOS or Linux:** Open **Terminal** in the repo folder and run:
@@ -60,11 +60,11 @@ If you cloned this repo (or clicked **Code → Download ZIP** and unzipped it), 
 
 ### Step 2: Set up AI (first launch)
 
-The first time you open Corpus, a **Set up AI** window appears. Pick whichever path fits your setup:
+The first time you open Sourcework, a **Set up AI** window appears. Pick whichever path fits your setup:
 
 #### Path A: Run locally (built-in `lattice-llama-server`, no API key)
 
-1. In the **Set up AI** window, pick one of the recommended chat models sized to your machine's memory (Corpus includes an embedding model automatically and shows the total download size).
+1. In the **Set up AI** window, pick one of the recommended chat models sized to your machine's memory (Sourcework includes an embedding model automatically and shows the total download size).
 2. Click **Install**. Downloads run in the background and activate automatically when finished.
 
 #### Path B: Connect an existing server (`llama-server`, Ollama, or OpenAI-compatible)
@@ -92,7 +92,7 @@ You can switch providers, servers, or role assignments any time under **Settings
 2. Click **Build your first program** (or **Build a program** in the top right).
 3. Under **Your goal**, describe what you want to learn (for example: *"Learn introductory statistics well enough to design an experiment and interpret results"*). Optionally add what you already know.
 4. Pick a course depth (**Focused course**, **Complete course**, or **Deep dive**) and your preferred session length.
-5. *(Optional)* Click **Add optional materials** to attach documents from your Library or paste reference URLs. If you skip this, Corpus researches and verifies supporting web references automatically.
+5. *(Optional)* Click **Add optional materials** to attach documents from your Library or paste reference URLs. If you skip this, Sourcework researches and verifies supporting web references automatically.
 6. Click **Create outline**. Generating and reviewing the outline takes a few minutes depending on your model and course depth — you can watch each step live.
 7. Review the outline, approve it, and open **Lesson 1** to start studying.
 
@@ -111,14 +111,14 @@ You can switch providers, servers, or role assignments any time under **Settings
 | **Explorer** | `Ctrl+6` | `⌘6` | Open a local code/project folder beside a chat that reads the files |
 | **Studio** | `Ctrl+7` | `⌘7` | Courses, lessons, practice sessions, quizzes, and spaced-repetition flashcards |
 | **Review** | `Ctrl+8` | `⌘8` | Review Git diffs, GitHub PRs, GitLab MRs, documents, or folders in side-by-side columns with Lenses, inline Edit mode, and AI chat |
-| **Memory** | `Ctrl+9` | `⌘9` | See, correct, forget, and restore what Corpus remembers, and review memories suggested by connected apps |
+| **Memory** | `Ctrl+9` | `⌘9` | See, correct, forget, and restore what Sourcework remembers, and review memories suggested by connected apps |
 | **Import** | `Ctrl+I` | `⌘I` | Add PDFs, Word docs, Markdown, code files, audio, or web URLs |
 | **Command palette** | `Ctrl+K` | `⌘K` | Jump anywhere or run any action |
 | **Settings** | `Ctrl+,` | `⌘,` | AI providers, API keys, local models, theme, vault mirror, and logs |
 
 See the [Getting Started Guide](docs/user/getting-started.md) and [User Manual](docs/user/user-manual.md) for full walkthroughs.
 
-## What Corpus does
+## What Sourcework does
 
 - **Search that understands meaning.** Indexing runs locally: documents are parsed with structure-aware chunking (PDF heading typography, tables, ligature normalization), embedded on-device, and stored in SQLite + `USearch` HNSW, blending exact BM25 keywords with semantic similarity via score-adaptive hybrid fusion.
 - **Chat with citations & tangents.** Ask questions against your library and get answers with clickable footnoted citations that open the exact source passage beside the chat. Highlight any passage or lines of code to spin off an anchored **Tangent** side-thread without derailing the main conversation.
@@ -128,7 +128,7 @@ See the [Getting Started Guide](docs/user/getting-started.md) and [User Manual](
 
 ## Architecture & under the hood
 
-Corpus is built with a **13-crate Rust workspace** (Tauri v2, plus a standalone `lattice-sync` workspace) and a **React + TypeScript** renderer with generated TypeScript IPC bindings (`specta` / `tauri-specta`).
+Sourcework is built with a **13-crate Rust workspace** (Tauri v2, plus a standalone `lattice-sync` workspace) and a **React + TypeScript** renderer with generated TypeScript IPC bindings (`specta` / `tauri-specta`).
 
 ```text
 React + TypeScript Renderer  ──(typed Tauri IPC)──▶  lattice-desktop (Tauri v2 shell, features, DI)
@@ -168,7 +168,7 @@ Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-
 | Rust | rustup + toolchain pinned in `rust-toolchain.toml` | same | same |
 | Node.js | Node.js LTS | Node 24 in `~/.local/share/lattice/toolchain` | same |
 | Project | `npm ci` + pinned `llama-server` sidecar | same | same |
-| App | NSIS installer (current user) | `Corpus.app` in `/Applications` | `.deb` or `.rpm` |
+| App | NSIS installer (current user) | `Sourcework.app` in `/Applications` | `.deb` or `.rpm` |
 
 Script flags:
 - **Windows:** `-Check` (report missing tools), `-Deps` (prerequisites only), `-Dev` (run `npm run tauri:dev`), `-Yes` (no prompts).
@@ -267,4 +267,4 @@ Contributions, bug reports, and pull requests are welcome. Inspect the code, run
 
 ## License
 
-Corpus is available under the [MIT License](LICENSE).
+Sourcework is available under the [MIT License](LICENSE).

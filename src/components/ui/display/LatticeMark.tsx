@@ -5,7 +5,7 @@ interface LatticeMarkProps {
 }
 
 /**
- * Precision-drafted geometric brand mark for Corpus: stacked indexed pages
+ * Precision-drafted geometric brand mark for Sourcework: stacked indexed pages
  * with a prominent citation bar on the front sheet. Renders cleanly at 14–28px.
  */
 export function LatticeMark({ className }: LatticeMarkProps) {

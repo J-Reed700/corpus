@@ -58,7 +58,7 @@ export function OffDeviceBackup({
           role="status"
           className="border-b border-border-subtle py-3 text-sm text-warning-fg"
         >
-          Your Corpus data folder is inside {archive.dataDirCloudProvider}, which can corrupt an
+          Your Sourcework data folder is inside {archive.dataDirCloudProvider}, which can corrupt an
           open database. Move it out and use off-device backup instead.
         </div>
       ) : null}
@@ -67,7 +67,7 @@ export function OffDeviceBackup({
         <div className="border-b border-border-subtle py-3">
           <p className="text-sm text-text-secondary">
             Save encrypted backups to a cloud folder, NAS, or USB drive. Setup creates a 24-word
-            recovery code that Corpus cannot reset.
+            recovery code that Sourcework cannot reset.
           </p>
           <Button type="button" variant="outline" onClick={onSetUp} className="mt-3">
             Set up encrypted backup

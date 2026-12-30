@@ -599,7 +599,7 @@ async fn a_lesson_job_fails_once_when_the_bundled_server_cannot_start() {
     assert!(
         error.contains(
             "The model server could not start: llama-server.exe was not found. \
-             Reinstall Corpus, or choose another model in Settings."
+             Reinstall Sourcework, or choose another model in Settings."
         ),
         "{error}"
     );

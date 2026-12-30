@@ -236,7 +236,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                             &jsonrpc_error_line(
                                 id,
                                 JSONRPC_SERVER_ERROR,
-                                &format!("failed to reach Corpus hub: {err}"),
+                                &format!("failed to reach Sourcework hub: {err}"),
                             ),
                         )
                         .await?;
@@ -269,7 +269,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                             &jsonrpc_error_line(
                                 id,
                                 JSONRPC_SERVER_ERROR,
-                                "Corpus hub returned empty HTTP 200 response",
+                                "Sourcework hub returned empty HTTP 200 response",
                             ),
                         )
                         .await?;
@@ -294,7 +294,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                                 &jsonrpc_error_line(
                                     id,
                                     JSONRPC_SERVER_ERROR,
-                                    "Corpus hub returned invalid JSON",
+                                    "Sourcework hub returned invalid JSON",
                                 ),
                             )
                             .await?;
@@ -311,7 +311,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                         &jsonrpc_error_line(
                             id,
                             JSONRPC_UNAUTHORIZED,
-                            "unauthorized: bearer token was rejected by the Corpus hub",
+                            "unauthorized: bearer token was rejected by the Sourcework hub",
                         ),
                     )
                     .await?;
@@ -341,7 +341,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                         &jsonrpc_error_line(
                             id,
                             JSONRPC_SERVER_ERROR,
-                            &format!("Corpus hub returned HTTP {status}"),
+                            &format!("Sourcework hub returned HTTP {status}"),
                         ),
                     )
                     .await?;

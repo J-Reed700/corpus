@@ -13,8 +13,8 @@ const KIND: &str = "test.work";
 /// Only ends a test that would otherwise hang. Some handlers here panic, and
 /// printing a backtrace has taken over five seconds on CI's Intel Mac.
 const WAIT: Duration = Duration::from_secs(30);
-const INTERNAL_ERROR: &str = "Corpus hit an internal error while working on this. Retry it; if it happens again, Settings \u{2192} System \u{2192} Logs has the details.";
-const STOPPED_THE_APP: &str = "Corpus closed unexpectedly twice while this was running, so it was not resumed. Retry it to try again.";
+const INTERNAL_ERROR: &str = "Sourcework hit an internal error while working on this. Retry it; if it happens again, Settings \u{2192} System \u{2192} Logs has the details.";
+const STOPPED_THE_APP: &str = "Sourcework closed unexpectedly twice while this was running, so it was not resumed. Retry it to try again.";
 
 async fn pool() -> sqlx::SqlitePool {
     crate::shared::testing::sqlite::migrated_in_memory()

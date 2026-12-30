@@ -163,15 +163,15 @@ describe('the conversation', () => {
     expect(await screen.findByText('Nothing has been said here yet.')).toBeInTheDocument();
   });
 
-  it('says when the host holds more than Corpus reads, and where the rest is', async () => {
+  it('says when the host holds more than Sourcework reads, and where the rest is', async () => {
     show({}, { gitReviewTimeline: vi.fn().mockResolvedValue(ok({ items: timeline, truncated: true })) });
-    expect(await screen.findByText('The conversation is longer than Corpus reads. The newest entries are on GitLab.')).toBeInTheDocument();
+    expect(await screen.findByText('The conversation is longer than Sourcework reads. The newest entries are on GitLab.')).toBeInTheDocument();
   });
 
   it('says nothing of that when it has read all of it', async () => {
     show();
     await screen.findByRole('list', { name: 'Conversation' });
-    expect(screen.queryByText(/longer than Corpus reads/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/longer than Sourcework reads/)).not.toBeInTheDocument();
   });
 
   it('shows the host’s reason when it could not be read', async () => {

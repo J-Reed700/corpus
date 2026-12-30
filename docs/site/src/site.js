@@ -15,7 +15,7 @@
     themeBtn.addEventListener('click', () => {
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       try {
-        localStorage.setItem('corpus-site-theme', next);
+        localStorage.setItem('sourcework-site-theme', next);
       } catch {
         // ignore storage restrictions
       }

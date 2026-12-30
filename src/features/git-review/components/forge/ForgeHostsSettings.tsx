@@ -94,7 +94,7 @@ function HostRow({ entry }: { entry: Entry }) {
           </p>
           <p className="truncate text-xs text-text-muted">{status}</p>
           {connected && saved.readOnly && (
-            <p className="text-xs text-warning-fg">Reading only: Corpus won&apos;t publish to this host, so it offers no comments or reviews here.</p>
+            <p className="text-xs text-warning-fg">Reading only: Sourcework won&apos;t publish to this host, so it offers no comments or reviews here.</p>
           )}
         </div>
         {!editing && (
@@ -126,7 +126,7 @@ function HostRow({ entry }: { entry: Entry }) {
         <div className="pl-7">
           <Checkbox
             label="Read only"
-            description="Corpus reads this host and never offers to publish to it."
+            description="Sourcework reads this host and never offers to publish to it."
             checked={saved.readOnly}
             disabled={save.isPending}
             onCheckedChange={setReadOnly}
@@ -200,7 +200,7 @@ export function ForgeHostsSettings({ inDialog = false }: { inDialog?: boolean })
       <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-border-subtle bg-surface-sunken/70 px-3 py-2.5 text-xs leading-relaxed text-text-secondary">
         <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
         <p>
-          A token lets Corpus read {EVERY_NOUN_PLURAL} and their threads and, only when you publish, write your comments. It stays
+          A token lets Sourcework read {EVERY_NOUN_PLURAL} and their threads and, only when you publish, write your comments. It stays
           in your keychain: never in the database, a prompt or a log. Nothing is sent to a host until you add it, and then only for
           reviews you link to a change request on it.
         </p>

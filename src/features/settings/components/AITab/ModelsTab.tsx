@@ -167,7 +167,7 @@ export function ModelsTab() {
       >
         {externalModelDirectories.length === 0 ? (
           <div className="border-b border-border-subtle py-3 text-sm text-text-muted">
-            Already have GGUF files on disk? Add a folder to make them available in Corpus.
+            Already have GGUF files on disk? Add a folder to make them available in Sourcework.
           </div>
         ) : (
           externalModelDirectories.map((directory) => (

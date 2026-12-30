@@ -491,7 +491,7 @@ export function MemoryWorkspace() {
                   description={
                     isNarrowed
                       ? 'Try another search or clear the filters.'
-                      : 'Add one yourself, or let Corpus learn them from your chats.'
+                      : 'Add one yourself, or let Sourcework learn them from your chats.'
                   }
                 />
               )}

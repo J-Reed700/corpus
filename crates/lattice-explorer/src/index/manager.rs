@@ -205,20 +205,20 @@ impl FolderIndexManager {
     /// The filesystem root, the home folder, or a folder that holds it.
     fn refusal(&self, root: &Path) -> Option<&'static str> {
         if root.parent().is_none() {
-            return Some("Corpus does not index the whole disk. Pick a project folder.");
+            return Some("Sourcework does not index the whole disk. Pick a project folder.");
         }
         // An index inside the folder it indexes would watch its own writes.
         let base = &self.config.base_dir;
         if base.starts_with(root) || root.starts_with(base) {
             return Some(
-                "Corpus does not index a folder that holds its own data. Pick a project folder.",
+                "Sourcework does not index a folder that holds its own data. Pick a project folder.",
             );
         }
         let home = self.config.home.as_deref()?;
         if home == root {
-            Some("Corpus does not index your home folder. Pick a project folder inside it.")
+            Some("Sourcework does not index your home folder. Pick a project folder inside it.")
         } else if home.starts_with(root) {
-            Some("Corpus does not index a folder that holds your home folder. Pick a project folder.")
+            Some("Sourcework does not index a folder that holds your home folder. Pick a project folder.")
         } else {
             None
         }

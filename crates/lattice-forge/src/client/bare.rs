@@ -93,7 +93,7 @@ fn bare_transport_error(error: &reqwest::Error) -> AppError {
     let message = if error.is_timeout() {
         "The site holding that picture didn't answer in time."
     } else if error.is_connect() {
-        "Corpus couldn't reach the site holding that picture."
+        "Sourcework couldn't reach the site holding that picture."
     } else {
         "The connection to the site holding that picture broke."
     };
@@ -105,10 +105,10 @@ fn bare_transport_error(error: &reqwest::Error) -> AppError {
 fn bare_status_error(status: StatusCode) -> AppError {
     let code = status.as_u16();
     let message = match code {
-        401 | 403 => format!("That picture isn't public, so Corpus can't show it (HTTP {code})."),
+        401 | 403 => format!("That picture isn't public, so Sourcework can't show it (HTTP {code})."),
         404 | 410 => format!("That picture isn't there any more (HTTP {code})."),
         429 => format!(
-            "The site holding that picture is asking Corpus to slow down (HTTP {code}). Try again in a moment."
+            "The site holding that picture is asking Sourcework to slow down (HTTP {code}). Try again in a moment."
         ),
         500..=599 => format!(
             "The site holding that picture had a problem (HTTP {code}). Try again in a moment."
@@ -126,7 +126,8 @@ fn bare_status_error(status: StatusCode) -> AppError {
 fn bare_redirect_target(from: &Url, response: &Response, done: u32) -> Result<Url> {
     let moved = || AppError::HttpStatus {
         status: response.status().as_u16(),
-        message: "That picture's address sent Corpus on to an address it can't follow.".to_owned(),
+        message: "That picture's address sent Sourcework on to an address it can't follow."
+            .to_owned(),
     };
     if done >= MAX_REDIRECTS {
         return Err(moved());

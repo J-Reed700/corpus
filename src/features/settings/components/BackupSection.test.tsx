@@ -325,7 +325,7 @@ describe('BackupSection', () => {
     await user.click(screen.getByRole('button', { name: 'Restore' }));
 
     expect(
-      await screen.findByText('Quit Corpus and open it again to use the restored library.'),
+      await screen.findByText('Quit Sourcework and open it again to use the restored library.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
@@ -339,14 +339,14 @@ describe('BackupSection', () => {
     await user.type(screen.getByPlaceholderText('restore'), 'restore');
     await user.click(screen.getByRole('button', { name: 'Restore' }));
     expect(
-      await screen.findByText('Quit Corpus and open it again to use the restored library.'),
+      await screen.findByText('Quit Sourcework and open it again to use the restored library.'),
     ).toBeInTheDocument();
 
     first.unmount();
     renderSection();
 
     expect(
-      await screen.findByText('Quit Corpus and open it again to use the restored library.'),
+      await screen.findByText('Quit Sourcework and open it again to use the restored library.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Back up now' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restore…' })).not.toBeInTheDocument();
@@ -509,7 +509,7 @@ describe('BackupSection', () => {
       renderSection();
 
       expect(
-        await screen.findByText(/Your Corpus data folder is inside OneDrive/),
+        await screen.findByText(/Your Sourcework data folder is inside OneDrive/),
       ).toBeInTheDocument();
     });
   });

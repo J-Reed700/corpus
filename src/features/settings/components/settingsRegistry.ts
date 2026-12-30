@@ -348,7 +348,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'display',
     section: 'About',
     label: 'Version & updates',
-    description: 'View current build version and check for Corpus updates.',
+    description: 'View current build version and check for Sourcework updates.',
     keywords: ['about', 'version', 'build', 'update', 'check for updates', 'release'],
   },
 
@@ -599,7 +599,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'indexing',
     section: 'Watched folders',
     label: 'Watched folders',
-    description: 'Add or remove directories indexed into your Corpus library.',
+    description: 'Add or remove directories indexed into your Sourcework library.',
     keywords: ['watched folders', 'directories', 'library', 'add folder', 'index'],
   },
   {

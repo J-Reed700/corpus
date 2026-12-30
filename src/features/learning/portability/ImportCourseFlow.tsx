@@ -81,7 +81,7 @@ export function ImportCourseFlow({ headingLevel, programId, onImported }: { head
 
   return <section aria-labelledby={`${ids}-heading`} data-testid="import-course-flow" className="min-w-0 rounded-xl border border-border-subtle bg-surface p-4 sm:p-6">
     <div className="flex items-center gap-2"><Upload size={16} className="text-accent" /><div><p className="text-xxs font-semibold uppercase tracking-[.14em] text-accent">Import</p><Heading id={`${ids}-heading`} className="font-sans text-lg font-semibold tracking-tight text-text-primary">Bring a course to this computer</Heading></div></div>
-    <p className="mt-2 text-xs leading-5 text-text-secondary">Choose a course file exported from Corpus. You see what it contains and every change it would make before anything is written, and the course opens where you left off.</p>
+    <p className="mt-2 text-xs leading-5 text-text-secondary">Choose a course file exported from Sourcework. You see what it contains and every change it would make before anything is written, and the course opens where you left off.</p>
     <button type="button" disabled={busy} onClick={() => void chooseAndPreview(api, client, scope)} className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:opacity-50">{previewPending ? 'Checking the file…' : 'Choose a course file…'}</button>
 
     {failure && <RetryAlert className="mt-4" message={failure.message} disabled={busy} retry={failedRetry} onDismiss={!busy ? dismissFeedback : undefined} />}

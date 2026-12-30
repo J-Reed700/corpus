@@ -86,7 +86,7 @@ export function useNativeShutdown() {
       await emit('lattice:renderer-ready');
       if (!disposed) setReady(true);
     }).catch(() => {
-      if (!disposed) setError('Could not connect safe shutdown. Restart Corpus before editing.');
+      if (!disposed) setError('Could not connect safe shutdown. Restart Sourcework before editing.');
     });
     return () => { disposed = true; unlisten?.(); };
   }, []);

@@ -29,7 +29,7 @@ const ERROR_LIMIT: usize = 64 * 1024;
 /// The error code of a job that stopped the app on two launches with nothing saved between.
 pub const STOPPED_THE_APP: &str = "stopped_the_app";
 const STOPPED_THE_APP_MESSAGE: &str =
-    "Corpus closed unexpectedly twice while this was running, so it was not resumed. Retry it to try again.";
+    "Sourcework closed unexpectedly twice while this was running, so it was not resumed. Retry it to try again.";
 
 /// Every `jobs` column projected into [`JobRecord`]. Summary and full column
 /// lists are derived from this single list.

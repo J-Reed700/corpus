@@ -24,7 +24,7 @@ describe('Learning Studio canvas scene adapter', () => {
     const serialized = serializeCanvasScene([rectangle, removed], { theme: 'dark', viewBackgroundColor: '#fff', selectedElementIds: { 'rect-1': true }, scrollX: 48 } as unknown as Partial<AppState>, {});
     const scene = JSON.parse(serialized);
     expect(serializer).toHaveBeenCalledWith([rectangle, removed], expect.any(Object), {}, 'database');
-    expect(scene).toMatchObject({ type: 'excalidraw', source: 'Corpus Learning Studio', elements: [rectangle], appState: { theme: 'dark', viewBackgroundColor: '#fff' }, files: {} });
+    expect(scene).toMatchObject({ type: 'excalidraw', source: 'Sourcework Learning Studio', elements: [rectangle], appState: { theme: 'dark', viewBackgroundColor: '#fff' }, files: {} });
     expect(scene.appState).not.toHaveProperty('selectedElementIds');
     expect(scene.appState).not.toHaveProperty('scrollX');
   });

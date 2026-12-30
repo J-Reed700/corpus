@@ -98,7 +98,7 @@ export function SourcesTab() {
     <>
       <PageHeader
         title="Web Sources"
-        description="Choose where Corpus searches the web, how web pages are read, and what each service receives."
+        description="Choose where Sourcework searches the web, how web pages are read, and what each service receives."
       />
 
       {statusError ? (

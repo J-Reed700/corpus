@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency static site generator for the Corpus project website and user docs.
+ * Zero-dependency static site generator for the Sourcework project website and user docs.
  *
  * Usage:
- *   node docs/site/build.mjs [--base-path=/corpus/] [--out=docs/site/_site] [--release-json=path]
+ *   node docs/site/build.mjs [--base-path=/sourcework/] [--out=docs/site/_site] [--release-json=path]
  */
 
 import fs from 'node:fs';
@@ -13,14 +13,14 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 
-const REPO_URL = 'https://github.com/J-Reed700/corpus';
+const REPO_URL = 'https://github.com/J-Reed700/sourcework';
 const SOLDER_URL = 'https://github.com/J-Reed700/solder';
 const HOMEBREW_TAP_URL = 'https://github.com/J-Reed700/homebrew-tap';
 const SITE_ORIGIN = 'https://j-reed700.github.io';
 
 const DEFAULT_RELEASE = {
   tagName: 'app/v1.0.0-r19',
-  name: 'Corpus 1.0.0',
+  name: 'Sourcework 1.0.0',
   version: '1.0.0',
   revision: '19',
   macosUrl: `${REPO_URL}/releases/latest`,
@@ -35,7 +35,7 @@ const DOC_PAGES = [
     file: 'index.md',
     slug: '',
     navTitle: 'Overview',
-    summary: 'What Corpus is, what stays local, and how the guides are organized.',
+    summary: 'What Sourcework is, what stays local, and how the guides are organized.',
   },
   {
     file: 'getting-started.md',
@@ -77,7 +77,7 @@ const DOC_PAGES = [
     file: 'error-codes.md',
     slug: 'error-codes',
     navTitle: 'Error Codes',
-    summary: 'Reference table for Corpus error codes and recovery steps.',
+    summary: 'Reference table for Sourcework error codes and recovery steps.',
   },
 ];
 
@@ -86,49 +86,49 @@ const SCREENSHOTS = [
     id: 'chat',
     label: 'Cited Chat',
     file: 'chat.png',
-    alt: 'Corpus chat answering a question with clickable footnoted citations beside the highlighted source document',
+    alt: 'Sourcework chat answering a question with clickable footnoted citations beside the highlighted source document',
     caption: 'Answers cite the exact passages they came from; clicking a footnote opens the highlighted source side-by-side.',
   },
   {
     id: 'review',
     label: 'Git Review',
     file: 'review.png',
-    alt: 'Corpus Review showing unified Git diffs, inline suggested changes, Lenses, and side-by-side AI chat',
+    alt: 'Sourcework Review showing unified Git diffs, inline suggested changes, Lenses, and side-by-side AI chat',
     caption: 'Pure-Rust gix and imara-diff working-tree and PR/MR review with domain Lenses and inline edits.',
   },
   {
     id: 'explorer',
     label: 'Explorer',
     file: 'explorer.png',
-    alt: 'Corpus Explorer with a Rust folder tree, selected lines offering Ask a tangent, and side-by-side chat',
+    alt: 'Sourcework Explorer with a Rust folder tree, selected lines offering Ask a tangent, and side-by-side chat',
     caption: 'Browse a local repo, highlight any lines, and press T or right-click to open a grounded code tangent.',
   },
   {
     id: 'studio',
     label: 'Learning Studio',
     file: 'studio.png',
-    alt: 'Corpus Learning Studio showing an active course with spaced-recall warm-up, citations, and lesson outline',
+    alt: 'Sourcework Learning Studio showing an active course with spaced-recall warm-up, citations, and lesson outline',
     caption: 'Turn imported docs and notes into structured courses with exercises, quizzes, and spaced-recall decks.',
   },
   {
     id: 'journal',
     label: 'Journal',
     file: 'journal.png',
-    alt: 'Corpus Journal with rich notes, linked conversations, and side-by-side context rail',
+    alt: 'Sourcework Journal with rich notes, linked conversations, and side-by-side context rail',
     caption: 'Daily notes with optional plain Markdown mirroring, linked conversations, and saved passage references.',
   },
   {
     id: 'home',
     label: 'Home',
     file: 'dashboard.png',
-    alt: 'Corpus Home dashboard with library stats, spaces, today journal, and saved references',
+    alt: 'Sourcework Home dashboard with library stats, spaces, today journal, and saved references',
     caption: 'Library status, spaces, recent notes, and saved references in a single local workspace.',
   },
 ];
 
 function parseArgs(argv) {
   const opts = {
-    basePath: '/corpus/',
+    basePath: '/sourcework/',
     outDir: path.join(__dirname, '_site'),
     releaseJson: null,
   };
@@ -167,7 +167,7 @@ function loadRelease(releaseJsonPath) {
   const match = tagName.match(/^app\/v(\d+\.\d+\.\d+)(?:-r(\d+))?$/);
   return {
     tagName,
-    name: raw.name || (match ? `Corpus ${match[1]}${match[2] ? ` (r${match[2]})` : ''}` : tagName),
+    name: raw.name || (match ? `Sourcework ${match[1]}${match[2] ? ` (r${match[2]})` : ''}` : tagName),
     version: match ? match[1] : DEFAULT_RELEASE.version,
     revision: match?.[2] || DEFAULT_RELEASE.revision,
     macosUrl: findAsset('_aarch64.dmg') || DEFAULT_RELEASE.macosUrl,
@@ -304,7 +304,7 @@ function isTableSeparator(line) {
 function renderMarkdown(mdSource, basePath) {
   const lines = mdSource.replace(/\r\n/g, '\n').split('\n');
   const usedSlugs = new Map();
-  let pageTitle = 'Corpus Documentation';
+  let pageTitle = 'Sourcework Documentation';
   let foundH1 = false;
 
   const isBlockStart = (idx) => {
@@ -532,7 +532,7 @@ function renderMarkdown(mdSource, basePath) {
 }
 
 function themeBootstrapScript() {
-  return `<script>(function(){try{var s=localStorage.getItem('corpus-site-theme');var t=s||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}})();</script>`;
+  return `<script>(function(){try{var s=localStorage.getItem('sourcework-site-theme');var t=s||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}})();</script>`;
 }
 
 function renderLayout({ title, description, canonicalPath, basePath, activeNav, body }) {
@@ -562,7 +562,7 @@ function renderLayout({ title, description, canonicalPath, basePath, activeNav, 
     <div class="container header-inner">
       <a class="brand" href="${basePath}">
         <img class="brand-mark" src="${basePath}assets/favicon.svg" alt="" width="24" height="24">
-        <span>Corpus</span>
+        <span>Sourcework</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="${basePath}#install" class="nav-hide-sm">Install</a>
@@ -580,7 +580,7 @@ ${body}
   <footer class="site-footer">
     <div class="container">
       <div class="footer-grid">
-        <div>Corpus &middot; MIT License &middot; No account, no product telemetry.</div>
+        <div>Sourcework &middot; MIT License &middot; No account, no product telemetry.</div>
         <div class="footer-links">
           <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Source</a>
           <a href="${REPO_URL}/releases" target="_blank" rel="noopener noreferrer">Releases</a>
@@ -601,9 +601,9 @@ ${body}
 }
 
 function renderHomePage(basePath, release, hasDemoVideo) {
-  const brewCmd = 'brew tap j-reed700/tap && brew install --cask j-reed700/tap/corpus';
-  const debCmd = `sudo apt install ./Corpus_${release.version}_amd64.deb`;
-  const sourceCmd = `git clone ${REPO_URL}.git && cd corpus && ./scripts/setup/setup.sh`;
+  const brewCmd = 'brew tap j-reed700/tap && brew install --cask j-reed700/tap/sourcework';
+  const debCmd = `sudo apt install ./Sourcework_${release.version}_amd64.deb`;
+  const sourceCmd = `git clone ${REPO_URL}.git && cd sourcework && ./scripts/setup/setup.sh`;
 
   const mediaItems = [];
   if (hasDemoVideo) {
@@ -666,12 +666,12 @@ function renderHomePage(basePath, release, hasDemoVideo) {
         <p class="eyebrow">MIT License &middot; Rust + Tauri &middot; Offline by default</p>
         <h1>An offline knowledge base, cited chat, and code workbench.</h1>
         <p class="hero-lead">
-          Corpus indexes your documents, notes, audio, and code on your own machine with SQLite FTS5 and USearch HNSW.
+          Sourcework indexes your documents, notes, audio, and code on your own machine with SQLite FTS5 and USearch HNSW.
           Ask questions with clickable passage citations, branch follow-up questions into tangents without derailing your main thread,
           review Git diffs, or turn your material into study courses — using bundled <code>llama.cpp</code> or your own API keys.
         </p>
 
-        <div class="download-box" aria-label="Download Corpus">
+        <div class="download-box" aria-label="Download Sourcework">
           <div class="os-tabs" role="tablist" aria-label="Operating system">
             <button class="os-tab" type="button" role="tab" data-os-tab="macos" aria-selected="true">macOS (Apple Silicon)</button>
             <button class="os-tab" type="button" role="tab" data-os-tab="windows" aria-selected="false" tabindex="-1">Windows 10/11 (x64)</button>
@@ -728,7 +728,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
               <button class="copy-btn" type="button" data-copy-text="${escapeHtml(sourceCmd)}">Copy</button>
             </div>
             <p class="download-note">
-              Installs prerequisites, fetches the matching <code>llama-server</code> sidecar, builds Corpus, and launches it (~10&ndash;15 min on first build; Windows: double-click <code>scripts\\setup\\setup.cmd</code>).
+              Installs prerequisites, fetches the matching <code>llama-server</code> sidecar, builds Sourcework, and launches it (~10&ndash;15 min on first build; Windows: double-click <code>scripts\\setup\\setup.cmd</code>).
             </p>
           </div>
         </div>
@@ -793,9 +793,9 @@ function renderHomePage(basePath, release, hasDemoVideo) {
       <div class="container">
         <div class="section-head">
           <p class="section-label">Where it fits</p>
-          <h2>How Corpus compares</h2>
+          <h2>How Sourcework compares</h2>
           <p class="section-intro">
-            Corpus is not trying to replace a full IDE or Obsidian&rsquo;s plugin ecosystem. It focuses on local hybrid retrieval with verifiable citations, side-by-side reading and code review, and zero-Python/zero-Docker offline setup.
+            Sourcework is not trying to replace a full IDE or Obsidian&rsquo;s plugin ecosystem. It focuses on local hybrid retrieval with verifiable citations, side-by-side reading and code review, and zero-Python/zero-Docker offline setup.
           </p>
         </div>
 
@@ -804,7 +804,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
             <thead>
               <tr>
                 <th>Capability</th>
-                <th>Corpus</th>
+                <th>Sourcework</th>
                 <th>NotebookLM</th>
                 <th>Obsidian</th>
                 <th>AnythingLLM</th>
@@ -932,7 +932,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
     </div>`;
 
   return renderLayout({
-    title: 'Corpus — Local-first AI knowledge base and code workbench',
+    title: 'Sourcework — Local-first AI knowledge base and code workbench',
     description:
       'Open-source (MIT) offline desktop knowledge base, cited chat with branching tangents, Git diff review, and Learning Studio in Rust & Tauri.',
     canonicalPath: '',
@@ -978,7 +978,7 @@ ${html}
 
   const canonicalPath = page.slug ? `docs/${page.slug}/` : 'docs/';
   return renderLayout({
-    title: `${title} — Corpus Docs`,
+    title: `${title} — Sourcework Docs`,
     description: page.summary,
     canonicalPath,
     basePath,
@@ -994,15 +994,15 @@ function renderNotFoundPage(basePath) {
         <h1>Page not found.</h1>
         <p class="hero-lead">The page you requested does not exist on this site.</p>
         <div class="download-row">
-          <a class="btn-primary" href="${basePath}">Back to Corpus</a>
+          <a class="btn-primary" href="${basePath}">Back to Sourcework</a>
           <a class="btn-secondary" href="${basePath}docs/">Browse Docs</a>
         </div>
       </div>
     </section>`;
 
   return renderLayout({
-    title: 'Page not found — Corpus',
-    description: 'Page not found on the Corpus documentation site.',
+    title: 'Page not found — Sourcework',
+    description: 'Page not found on the Sourcework documentation site.',
     canonicalPath: '404.html',
     basePath,
     activeNav: '',
@@ -1128,7 +1128,7 @@ function main() {
   }
 
   console.log(
-    `Built Corpus site (${pageCount} HTML pages, release ${release.tagName}, basePath=${opts.basePath}) -> ${path.relative(repoRoot, opts.outDir)}`,
+    `Built Sourcework site (${pageCount} HTML pages, release ${release.tagName}, basePath=${opts.basePath}) -> ${path.relative(repoRoot, opts.outDir)}`,
   );
 }
 

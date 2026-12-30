@@ -142,7 +142,7 @@ export function ClientsGrantsSection() {
             <EmptyState
               className="py-8"
               title="No active clients"
-              description="Create a scoped bearer token for Claude Code, Solder, Cursor, or a Corpus spoke."
+              description="Create a scoped bearer token for Claude Code, Solder, Cursor, or a Sourcework spoke."
             />
           ) : (
             <ul className="space-y-2.5">

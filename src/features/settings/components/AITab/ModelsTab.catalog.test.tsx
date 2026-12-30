@@ -98,7 +98,7 @@ describe('ModelsTab (Catalog) and folders', () => {
     expect(h.llm.saveLlmUpdates).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        'Already have GGUF files on disk? Add a folder to make them available in Corpus.',
+        'Already have GGUF files on disk? Add a folder to make them available in Sourcework.',
       ),
     ).toBeInTheDocument();
   });

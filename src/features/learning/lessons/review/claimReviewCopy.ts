@@ -356,7 +356,7 @@ export function addSourceTitle(scope: 'claim' | 'group' | 'queue' | 'lesson', co
 
 export const ADD_SOURCE_HINT = 'Drop a file or a link here, paste an address or text, or choose a file. A page you add is read as it is; if it says this, that settles it.';
 
-export const ADD_SOURCE_LESSON_HINT = 'Corpus checks every open statement in this lesson against it.';
+export const ADD_SOURCE_LESSON_HINT = 'Sourcework checks every open statement in this lesson against it.';
 
 export function progressLine(stage: { stage: 'fetching'; host: string | null } | { stage: 'saving' } | { stage: 'checking'; done: number; total: number; statement: string } | { stage: 'done' }): string {
   switch (stage.stage) {

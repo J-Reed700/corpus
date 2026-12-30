@@ -202,7 +202,7 @@ pub fn validate_keep_count(keep_count: u32) -> Result<u32, ArchiveError> {
 pub fn validate_destination(destination: &Path, app_data_dir: &Path) -> Result<(), ArchiveError> {
     if destination.starts_with(app_data_dir) {
         return Err(ArchiveError::Other(
-            "choose a folder outside Corpus's own data directory — ideally one your cloud drive or an external disk syncs".to_string(),
+            "choose a folder outside Sourcework's own data directory — ideally one your cloud drive or an external disk syncs".to_string(),
         ));
     }
     Ok(())

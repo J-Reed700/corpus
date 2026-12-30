@@ -815,7 +815,7 @@ async fn research_whose_planner_gives_no_usable_plan_records_nothing_and_stops_n
     // node names.
     assert_eq!(
         error,
-        format!("Research could not plan its searches: the Learning model gave no plan Corpus could use, so 1 statement still waits for a source: \"{statement}\".")
+        format!("Research could not plan its searches: the Learning model gave no plan Sourcework could use, so 1 statement still waits for a source: \"{statement}\".")
     );
     let ledger = ClaimReviewRepository::new(db.clone())
         .load(&lesson_id)
@@ -3416,7 +3416,7 @@ async fn a_pass_that_changed_nothing_stops_naming_what_each_statement_waits_for_
     assert_eq!(
         error,
         format!(
-            "Research could not plan its searches: the Learning model gave no plan Corpus could use, so 1 statement still waits for a source: \"{SENTENCE}\"."
+            "Research could not plan its searches: the Learning model gave no plan Sourcework could use, so 1 statement still waits for a source: \"{SENTENCE}\"."
         )
     );
     Ok(())

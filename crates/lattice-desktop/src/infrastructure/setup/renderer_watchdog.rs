@@ -495,7 +495,7 @@ fn show_escalation_dialog(app: &tauri::AppHandle) {
         .message(
             "The window stopped responding, and reloading it automatically didn't help. Reload it again?",
         )
-        .title("Corpus isn't responding")
+        .title("Sourcework isn't responding")
         .kind(MessageDialogKind::Error)
         // "Wait" is deliberate: if the window recovers while the dialog is up,
         // a non-destructive choice must exist.

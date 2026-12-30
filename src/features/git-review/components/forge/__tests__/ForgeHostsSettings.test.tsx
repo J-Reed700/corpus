@@ -65,7 +65,7 @@ describe('the list', () => {
     expect(within(offered).queryByRole('checkbox', { name: 'Read only' })).not.toBeInTheDocument();
   });
 
-  it('says a host Corpus will not publish to is read only, and lets that be switched', async () => {
+  it('says a host Sourcework will not publish to is read only, and lets that be switched', async () => {
     const gitReviewSaveForgeHost = vi.fn().mockResolvedValue(ok(hostFixture({ readOnly: false })));
     const { user } = settings({ gitReviewSaveForgeHost }, [
       hostFixture({ host: 'a.example.com', readOnly: true, aliases: ['git-a'], apiBase: 'https://a.example.com/api/v4' }),
@@ -73,7 +73,7 @@ describe('the list', () => {
     ]);
     await screen.findByText('a.example.com', { selector: 'p' });
     const readOnly = row('a.example.com');
-    expect(within(readOnly).getByText(/Reading only: Corpus won't publish to this host/)).toBeInTheDocument();
+    expect(within(readOnly).getByText(/Reading only: Sourcework won't publish to this host/)).toBeInTheDocument();
     expect(within(readOnly).getByRole('checkbox', { name: /Read only/ })).toBeChecked();
     expect(within(row('b.example.com')).queryByText(/Reading only/)).not.toBeInTheDocument();
 

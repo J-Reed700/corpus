@@ -26,7 +26,7 @@ pub struct ParsedNote {
 pub enum ParseError {
     /// No frontmatter envelope — caller should treat as an untracked
     /// external file and skip.
-    #[error("file does not look like a Corpus note (no frontmatter envelope)")]
+    #[error("file does not look like a Sourcework note (no frontmatter envelope)")]
     NotOurs,
 
     #[error("frontmatter is missing required field: {0}")]

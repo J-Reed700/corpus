@@ -93,7 +93,7 @@ describe('a review linked to a change request', () => {
     expect(result.current?.capabilities).toBeNull();
   });
 
-  it('speaks neutrally when its host is not one Corpus knows any more', async () => {
+  it('speaks neutrally when its host is not one Sourcework knows any more', async () => {
     const { result, gitReviewForgeHosts } = inReview(linkedReviewFixture(), { gitReviewForgeHosts: vi.fn().mockResolvedValue(ok([])) });
     await waitFor(() => expect(gitReviewForgeHosts).toHaveBeenCalled());
     await waitFor(() => expect(result.current?.changeRequest).toBeDefined());

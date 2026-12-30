@@ -85,7 +85,7 @@ fn privacy(options: &LearningPackExportOptionsDto) -> LearningPackPrivacyManifes
             includes_learner_evidence: options.include_evidence || options.include_practical_artifacts,
             includes_practical_artifacts: options.include_practical_artifacts,
             omitted_items: vec![
-                "Corpus chat outside this program and credentials are never exported.".into(),
+                "Sourcework chat outside this program and credentials are never exported.".into(),
                 "Saved outline citations and lesson verification reports are included as historical course provenance, independently of learner activity. Import does not reverify them.".into(),
                 "Quiz question banks, their answer keys and the course's quiz settings are included as course content. Finished lesson statement reviews, with your notes on statements, travel with their lessons as course provenance. Unfinished lesson reviews, tangent chats and the Verifier audit consent stay on this computer.".into(),
                 if !options.include_evidence {

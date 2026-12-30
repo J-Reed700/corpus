@@ -37,7 +37,7 @@ describe('useVaultConflictListener', () => {
     expect(toast.warning).toHaveBeenCalledWith(
       'Kept both versions of "Bread"',
       {
-        message: 'It was changed in Corpus and in its file at the same time. The note now has the file\'s version. Corpus\'s version is in "Bread (conflicted copy 2026-11-22)".',
+        message: 'It was changed in Sourcework and in its file at the same time. The note now has the file\'s version. Sourcework\'s version is in "Bread (conflicted copy 2026-11-22)".',
         duration: 0,
       },
     );

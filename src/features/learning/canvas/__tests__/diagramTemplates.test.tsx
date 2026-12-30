@@ -71,7 +71,7 @@ describe('Diagram Visual Templates', () => {
     const scene: CanvasScene = {
       type: 'excalidraw',
       version: 2,
-      source: 'Corpus Learning Studio',
+      source: 'Sourcework Learning Studio',
       elements: [...elements],
       appState: { viewBackgroundColor: '#ffffff' },
       files: {},
