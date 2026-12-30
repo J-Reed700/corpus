@@ -381,6 +381,7 @@ macro_rules! flow_timing_event {
             prompt_build_ms = metrics.prompt_build_ms,
             persist_user_message_ms = metrics.persist_user_message_ms,
             tool_prep_ms = metrics.tool_prep_ms,
+            memory_plan_ms = metrics.memory_plan_ms,
             generation_ms = metrics.generation_ms,
             generation_sub_total_ms = generation_sub.total_ms,
             generation_sub_iterations = generation_sub.iterations,
