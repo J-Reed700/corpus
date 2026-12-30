@@ -76,12 +76,15 @@ interface NavItem {
 const ICON_CLASS = 'h-4 w-4 shrink-0';
 const STROKE = 1.6;
 
-const PRIMARY_NAV: NavItem[] = [
+const WORKSPACE_NAV: NavItem[] = [
   { view: 'home', label: 'Home', shortcut: '⌘0', icon: <Home className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'search', label: 'Search', shortcut: '⌘1', icon: <Search className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'files', label: 'Library', shortcut: '⌘2', icon: <LibraryBig className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'journals', label: 'Journal', shortcut: '⌘3', icon: <NotebookPen className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'chat', label: 'Chat', shortcut: '⌘4', icon: <MessageCircle className={ICON_CLASS} strokeWidth={STROKE} /> },
+];
+
+const KNOWLEDGE_NAV: NavItem[] = [
   { view: 'references', label: 'References', shortcut: '⌘5', icon: <Bookmark className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'explorer', label: 'Explorer', shortcut: '⌘6', icon: <FolderTree className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'studio', label: 'Studio', shortcut: '⌘7', icon: <BookOpenCheck className={ICON_CLASS} strokeWidth={STROKE} /> },
@@ -180,7 +183,7 @@ export function Layout() {
   const wide = (classes: string) => (compact ? null : classes);
 
   return (
-    <div className="flex h-screen min-h-0 bg-chrome">
+    <div className="rail-shell flex h-screen min-h-0">
       {/* The rail is window chrome: dim, quiet, and draggable where it is empty. */}
       <aside
         data-tauri-drag-region
@@ -231,16 +234,36 @@ export function Layout() {
           />
           <div ref={scrollRef} className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="flex w-full flex-col gap-px">
-              {PRIMARY_NAV.map((item) => (
+              <div
+                aria-hidden="true"
+                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+              >
+                Workspace
+              </div>
+              {WORKSPACE_NAV.map((item) => (
                 <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
               ))}
             </div>
 
-            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+
+            <div className="flex w-full flex-col gap-px">
+              <div
+                aria-hidden="true"
+                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+              >
+                Knowledge &amp; Code
+              </div>
+              {KNOWLEDGE_NAV.map((item) => (
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
+              ))}
+            </div>
+
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
             <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleAsyncEvent(() => go(IMPORT_NAV.view))} compact={compact} />
 
-            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
             <RailSpacesSection compact={compact} isOnChat={activeView === 'chat'} />
 

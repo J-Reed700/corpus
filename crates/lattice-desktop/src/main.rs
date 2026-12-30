@@ -83,6 +83,25 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             setup::microphone::allow_in_main_window(app);
 
+            // Apply native OS material behind the translucent sidebar chrome:
+            // macOS Sidebar vibrancy (follows window active state) and Windows 11 Mica.
+            // Best-effort only — older OS releases fall back to the opaque CSS chrome token.
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Some(window) = app.get_webview_window("main") {
+                #[cfg(target_os = "macos")]
+                let effects = tauri::window::EffectsBuilder::new()
+                    .effect(tauri::window::Effect::Sidebar)
+                    .state(tauri::window::EffectState::FollowsWindowActiveState)
+                    .build();
+                #[cfg(target_os = "windows")]
+                let effects = tauri::window::EffectsBuilder::new()
+                    .effect(tauri::window::Effect::Mica)
+                    .build();
+                if let Err(err) = window.set_effects(effects) {
+                    tracing::debug!(error = %err, "Native window vibrancy unavailable on this OS");
+                }
+            }
+
             // Plugins require the managed container. A failed initialization
             // shows its dialog and exits the process from inside this call;
             // an `Err` returned from this hook would abort the app instead.

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
+import { useAppearanceStore } from '@/stores/appearanceStore';
 
 import { DisplayTab } from './DisplayTab';
 
@@ -28,6 +29,8 @@ vi.mock('@/shared/commands/useRegisterPaletteCommands', () => ({
 describe('DisplayTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
     h.settings = { data: { ui: { theme: 'dark' } }, isLoading: false, isError: false, refetch: vi.fn() };
     h.update = { mutate: vi.fn(), isPending: false, isError: false };
     h.version = { version: '0.9.1', commitHash: 'abc1234' };
@@ -79,6 +82,19 @@ describe('DisplayTab', () => {
     render(<DisplayTab />);
     expect(screen.getByText('0.9.1')).toBeInTheDocument();
     expect(screen.getByText('Build abc1234')).toBeInTheDocument();
+  });
+
+  it('switches color palettes and toggles translucent sidebar', () => {
+    render(<DisplayTab />);
+    expect(screen.getByRole('radio', { name: 'Copper' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Obsidian' }));
+    expect(useAppearanceStore.getState().preset).toBe('obsidian');
+    expect(screen.getByRole('radio', { name: 'Obsidian' })).toHaveAttribute('aria-checked', 'true');
+
+    const toggle = screen.getByRole('switch', { name: 'Translucent sidebar' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(toggle);
+    expect(useAppearanceStore.getState().vibrancy).toBe(false);
   });
 
   it('shows a dash before the version is known', () => {

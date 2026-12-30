@@ -1,7 +1,9 @@
 /**
  * useApplyTheme Hook
  *
- * Applies theme from canonical backend settings (ui.theme) to document.
+ * Applies theme from canonical backend settings (ui.theme) plus local
+ * appearance preferences (color palette preset and translucent sidebar)
+ * to `document.documentElement`.
  *
  * Usage:
  *   Call once at the app root (App.tsx) to apply theme globally.
@@ -10,6 +12,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
+import { useAppearanceStore } from '@/stores/appearanceStore';
 
 type ResolvedTheme = 'light' | 'dark';
 // Also read by public/theme-bootstrap.js before the application bundle loads.
@@ -38,22 +41,36 @@ function subscribeSystemTheme(onChange: () => void): () => void {
   return () => media.removeEventListener('change', onChange);
 }
 
+function isTauriDesktop(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
 export function useApplyTheme() {
   const { data } = useSettingsQuery();
   const theme = useEffectiveTheme();
+  const preset = useAppearanceStore((state) => state.preset);
+  const vibrancy = useAppearanceStore((state) => state.vibrancy);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     const isDark = theme === 'dark';
-    const themeChanged =
+    const nextVibrancy = vibrancy ? 'on' : 'off';
+    const visualChanged =
       root.getAttribute('data-theme') !== theme ||
-      root.classList.contains('dark') !== isDark;
-    if (themeChanged) {
+      root.classList.contains('dark') !== isDark ||
+      root.getAttribute('data-preset') !== preset;
+    if (visualChanged) {
       root.setAttribute('data-theme-switching', '');
     }
     root.setAttribute('data-theme', theme);
+    root.setAttribute('data-preset', preset);
+    root.setAttribute('data-vibrancy', nextVibrancy);
+    if (isTauriDesktop()) {
+      root.setAttribute('data-desktop', '1');
+    }
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = theme;
-    if (themeChanged) {
+    if (visualChanged) {
       // Flush style recalculation while transitions are suppressed so theme
       // colors snap synchronously without a mid-transition contrast inversion.
       void root.offsetHeight;
@@ -68,7 +85,7 @@ export function useApplyTheme() {
         // A storage failure must not prevent applying the saved preference.
       }
     }
-  }, [data, theme]);
+  }, [data, theme, preset, vibrancy]);
 }
 
 /** Keep JS-rendered previews in sync with the same theme as the app shell. */
