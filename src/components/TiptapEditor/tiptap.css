@@ -23,6 +23,8 @@
   outline: none;
   color: hsl(var(--text-primary));
   font-family: inherit;
+  font-optical-sizing: auto;
+  font-variation-settings: 'opsz' 16;
 }
 
 /* Saved references use the same renderer as chat, with a quieter editorial
