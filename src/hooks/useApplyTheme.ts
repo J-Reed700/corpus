@@ -9,7 +9,7 @@
  *   Call once at the app root (App.tsx) to apply theme globally.
  */
 
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { useAppearanceStore } from '@/stores/appearanceStore';
@@ -86,6 +86,23 @@ export function useApplyTheme() {
       }
     }
   }, [data, theme, preset, vibrancy]);
+
+  // Native desktop polish: subtly quiet sidebar chrome when the window moves to the background.
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncFocus = () => {
+      root.setAttribute('data-window-focused', document.hasFocus() ? 'true' : 'false');
+    };
+    const onFocus = () => root.setAttribute('data-window-focused', 'true');
+    const onBlur = () => root.setAttribute('data-window-focused', 'false');
+    syncFocus();
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 }
 
 /** Keep JS-rendered previews in sync with the same theme as the app shell. */

@@ -8,6 +8,7 @@
 export { DownloadsDrawerOnDemand } from './components/Downloads/DownloadsDrawerOnDemand';
 export { HeaderDownloadsIndicator } from './components/Downloads/HeaderDownloadsIndicator';
 export { FirstRunGate } from './components/FirstRun';
+export { RailEnginePill } from './components/RailEnginePill';
 export { useDownloadedModelsListener } from './hooks/useDownloadedModels';
 export { useDownloadsListener } from './hooks/useDownloads';
 export { useDownloadState } from './hooks/useDownloadState';

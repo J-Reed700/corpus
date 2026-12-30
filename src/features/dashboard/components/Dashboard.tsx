@@ -230,7 +230,7 @@ export const Dashboard = () => {
             <p className="text-xxs font-medium uppercase tracking-[0.08em] text-text-muted tabular-nums">
               {formatTodayLabel()}
             </p>
-            <h1 className="mt-1 font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.02em] text-text-primary">
+            <h1 className="editorial-display mt-1 font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.022em] text-text-primary">
               {greeting()}
             </h1>
           </div>
@@ -296,10 +296,10 @@ export const Dashboard = () => {
                 <button
                   type="button"
                   onClick={goToJournal}
-                  className="pressable group w-full rounded-xl border border-border-default bg-surface p-5 text-left shadow-sm transition-[border-color,background-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pressable matte-grain group w-full rounded-xl border border-border-default bg-surface p-5 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <div className="truncate font-serif text-xl font-medium tracking-[-0.015em] text-text-primary">
+                    <div className="editorial-display truncate font-serif text-xl font-medium tracking-[-0.015em] text-text-primary">
                       {todayEntry.title || 'Untitled entry'}
                     </div>
                     <div className="shrink-0 text-xs tabular-nums text-text-muted">

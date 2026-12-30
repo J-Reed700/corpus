@@ -10,6 +10,7 @@ vi.mock('@/features/model/components/Downloads/DownloadsDrawerOnDemand', () => (
 vi.mock('@/features/model/components/Downloads/HeaderDownloadsIndicator', () => ({
   HeaderDownloadsIndicator: () => null,
 }));
+vi.mock('@/features/model/components/RailEnginePill', () => ({ RailEnginePill: () => null }));
 vi.mock('@/features/files/components/IndexingStatus/IndexingStatusRail', () => ({ IndexingStatusRail: () => null }));
 vi.mock('@/features/iris/components/Iris', () => ({ Iris: () => null }));
 vi.mock('../RailSpacesSection', () => ({ RailSpacesSection: () => null }));

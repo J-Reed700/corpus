@@ -10,7 +10,6 @@ import {
   FilePlus2,
   FolderTree,
   Home,
-  Layers3,
   LibraryBig,
   MessageCircle,
   NotebookPen,
@@ -21,9 +20,10 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
+import { LatticeMark } from '@/components/ui/LatticeMark';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
-import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator } from '@/features/model/shell';
+import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
@@ -183,15 +183,15 @@ export function Layout() {
   const wide = (classes: string) => (compact ? null : classes);
 
   return (
-    <div className="rail-shell flex h-screen min-h-0">
+    <div className="rail-shell matte-grain flex h-screen min-h-0">
       {/* The rail is window chrome: dim, quiet, and draggable where it is empty. */}
       <aside
         data-tauri-drag-region
-        className={cn('flex w-[60px] shrink-0 flex-col px-2 pb-2.5 pt-[calc(var(--titlebar-inset)+12px)]', wide('xl:w-[212px] xl:px-2.5'))}
+        className={cn('rail-chrome flex w-[60px] shrink-0 flex-col px-2 pb-2.5 pt-[calc(var(--titlebar-inset)+12px)]', wide('xl:w-[212px] xl:px-2.5'))}
       >
         <div data-tauri-drag-region className={cn('mb-3 flex h-8 items-center justify-center gap-2.5', wide('xl:justify-start xl:px-2'))} aria-label="Lattice">
-          <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted ring-1 ring-accent/15">
-            <Layers3 className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
+          <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted shadow-control ring-1 ring-inset ring-accent/20">
+            <LatticeMark className="h-[15px] w-[15px] text-accent" />
           </span>
           <span className={cn('pointer-events-none hidden font-sans text-md font-semibold tracking-[-0.025em] text-text-primary', wide('xl:block'))}>Lattice</span>
         </div>
@@ -232,7 +232,7 @@ export function Layout() {
                 : undefined
             }
           />
-          <div ref={scrollRef} className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div ref={scrollRef} className="rail-scroll-mask relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto pt-1">
             <div className="flex w-full flex-col gap-px">
               <div
                 aria-hidden="true"
@@ -271,6 +271,7 @@ export function Layout() {
           </div>
 
           <div ref={footerRef} className="relative z-[1] flex w-full shrink-0 flex-col items-center gap-px border-t border-border-subtle pt-2">
+            <RailEnginePill compact={compact} />
             <Iris compact={compact} />
             <IndexingStatusRail compact={compact} />
             <HeaderDownloadsIndicator compact={compact} />

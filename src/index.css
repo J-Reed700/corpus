@@ -195,7 +195,7 @@
     --shadow-sm: 0 1px 2px rgb(40 28 16 / 0.045), 0 8px 20px -10px rgb(40 28 16 / 0.085), inset 0 1px 0 rgb(255 255 255 / 0.85);
     --shadow-md: 0 2px 5px rgb(40 28 16 / 0.055), 0 12px 28px -10px rgb(40 28 16 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.9);
     --shadow-lg: 0 0 0 1px rgb(40 28 16 / 0.075), 0 4px 10px rgb(40 28 16 / 0.06), 0 20px 44px -12px rgb(40 28 16 / 0.18);
-    --shadow-sheet: 0 0 0 1px rgb(40 28 16 / 0.07), 0 10px 30px -12px rgb(40 28 16 / 0.11);
+    --shadow-sheet: 0 0 0 1px rgb(40 28 16 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 12px 32px -12px rgb(40 28 16 / 0.14);
     --shadow-control: 0 1px 2px rgb(40 28 16 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.75);
     --shadow-action: 0 1px 2px rgb(20 14 8 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
 
@@ -305,7 +305,7 @@
     --shadow-sm: inset 0 1px 0 rgb(255 245 230 / 0.05), 0 8px 24px -10px rgb(0 0 0 / 0.55);
     --shadow-md: inset 0 1px 0 rgb(255 245 230 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -8px rgb(0 0 0 / 0.58);
     --shadow-lg: 0 0 0 1px rgb(255 245 230 / 0.08), inset 0 1px 0 rgb(255 245 230 / 0.06), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-    --shadow-sheet: 0 0 0 1px rgb(255 245 230 / 0.06), inset 0 1px 0 rgb(255 245 230 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 0 0 1px rgb(255 245 230 / 0.085), inset 0 1px 0 rgb(255 248 238 / 0.075), 0 14px 36px -10px rgb(0 0 0 / 0.62);
     --shadow-control: inset 0 1px 0 rgb(255 245 230 / 0.055), 0 1px 2px rgb(0 0 0 / 0.32);
     --shadow-action: 0 1px 2px rgb(0 0 0 / 0.5), inset 0 -1px 0 rgb(0 0 0 / 0.12);
 
@@ -497,6 +497,46 @@
 
   html[data-desktop="1"][data-vibrancy="on"] .rail-shell {
     background-color: hsl(var(--chrome-glass));
+  }
+
+  /* Native desktop background-window settling: gently quiet chrome when unfocused. */
+  .rail-chrome {
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  html[data-window-focused="false"] .rail-chrome {
+    opacity: 0.78;
+  }
+
+  /* Soft scroll-edge dissolve on the sidebar nav so scrolled items fade cleanly. */
+  .rail-scroll-mask {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  }
+
+  /* Optical-size display cut on Source Serif 4 Variable for editorial mastheads. */
+  .editorial-display {
+    font-optical-sizing: auto;
+    font-variation-settings: 'opsz' 48;
+  }
+
+  /* Whisper-quiet tactile matte texture (inline SVG, CSP-safe, zero network). */
+  .matte-grain {
+    position: relative;
+  }
+
+  .matte-grain::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.015;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+
+  :is(.dark, [data-theme="dark"]) .matte-grain::before {
+    opacity: 0.022;
   }
 
   /* macOS draws its traffic lights over the top-left of the window. */
