@@ -49,11 +49,11 @@ Six concerns, each behind its own seam, each free to change without the others:
 
 | Concern | Question it answers | Pattern | Where |
 |---|---|---|---|
-| Policy | for a statement of this class, after these outcomes, what next; when is it done | Strategy (one graph per class; the policy is the set) | `lattice-core` `domain::learning::acceptance` |
-| Readers | what does this judge, on this evidence, make of the statement | Adapter (each judge to one outcome vocabulary) | `lattice-core` `claim_verification` (interpretation), desktop (calls) |
+| Policy | for a statement of this class, after these outcomes, what next; when is it done | Strategy (one graph per class; the policy is the set) | `sourcework-core` `domain::learning::acceptance` |
+| Readers | what does this judge, on this evidence, make of the statement | Adapter (each judge to one outcome vocabulary) | `sourcework-core` `claim_verification` (interpretation), desktop (calls) |
 | Remedies | how the draft changes: cite, uncite, research, rewrite, cut | Adapter (each existing mechanism to one step) | desktop `content_verification` |
 | Round | in what order and batches steps run; sync points; when the lesson settles | Template Method | desktop `content_verification::round` |
-| Shape | what a lesson must keep to be a lesson | Strategy | `lattice-core` (rule), read by writer, cut, save, settle |
+| Shape | what a lesson must keep to be a lesson | Strategy | `sourcework-core` (rule), read by writer, cut, save, settle |
 | Ledger | what happened | (record) | `claim_review`, unchanged in kind |
 
 ### 2.1 Two questions, not one
@@ -76,7 +76,7 @@ A graph is nodes; a node is one step and its cost in model calls; its edges map 
 - `Read(Parts)`: the part-wise judge (`BRIDGE_SYSTEM`) on the statement's own citation: the passages its sentence cites, or its section's when it cites none. It answers both questions of §2.1, so it is the one reading that can say `AllCommon`. `Read(Ground)`: the same judge on the section's passages, asked only whether they ground a statement a closed-book reading called false (one part stated, none missing, contradicted or common): yes stands, anything else leaves the veto standing. Same judge, different question, so a different reading. `Read(Page)`: the strict judge on the course's page for it (`page_one`). `Read(Consistency)`: the consistency judge on the section's passages. `Read(Knowledge)`: the knowledge judge's three closed-book samples, passing on unanimity. `Read(Veto)`: the same samples, failing only when every sample says `false`.
 - `Research` (once in a statement's life, at most two pages), `Recite` (its citation moves to the passage found), `Uncite` (its citation goes), `Rewrite(goal)`, `Cut`.
 
-Outcomes of a reading, interpreted once per reading in `lattice-core` (§2.6): `Stands`, `StandsElsewhere` (on a passage it does not cite), `AllCommon` (the part-wise judge found every part common, none stated, guarded by the specifics test), `Unproven` (a specific nothing states; nothing supports it), `Refuted` (a passage, or every sample, says otherwise), `NeedsSource` (Common: a `needs_source` or a split with a `false`; Reasoning: an unfounded specific), `Unjudged`. Outcomes of a remedy: `Done`, `Saved`/`FoundNothing` (research), `Rewritten`/`NotApplied` (rewrite), `Cut`/`CannotCut`.
+Outcomes of a reading, interpreted once per reading in `sourcework-core` (§2.6): `Stands`, `StandsElsewhere` (on a passage it does not cite), `AllCommon` (the part-wise judge found every part common, none stated, guarded by the specifics test), `Unproven` (a specific nothing states; nothing supports it), `Refuted` (a passage, or every sample, says otherwise), `NeedsSource` (Common: a `needs_source` or a split with a `false`; Reasoning: an unfounded specific), `Unjudged`. Outcomes of a remedy: `Done`, `Saved`/`FoundNothing` (research), `Rewritten`/`NotApplied` (rewrite), `Cut`/`CannotCut`.
 
 Only `Refuted` shows a statement false, so only it leads to a `Rewrite` or a `Cut`. A reading that finds the sources silent (`Unproven`, `NeedsSource`) removes the citation it cannot confirm, or when nothing more can be tried ends the statement `Unverified`: it stays in the lesson as written, published not verified (policy `acceptance-v2`; `v1` rewrote and cut these). A contradiction the statement's own citation names goes straight to its rewrite (policy `acceptance-v3`): `v2` sent it to research first, where a page without the cited passage read silent and dropped the citation, so the named contradiction was overruled by silence (6 of the 8 statements refuted at `s.read` in the 2026-11-12 Haiku round, 3 of them then passed as general knowledge).
 
@@ -349,7 +349,7 @@ The prompts of record are not touched by this design. One definition of "specifi
 
 ## 4. Interfaces
 
-The policy, pure (`lattice-core/src/domain/learning/acceptance.rs` and `acceptance/`):
+The policy, pure (`sourcework-core/src/domain/learning/acceptance.rs` and `acceptance/`):
 
 ```rust
 pub trait AcceptancePolicy: Send + Sync {
@@ -402,7 +402,7 @@ pub fn violations(policy: &dyn AcceptancePolicy) -> Vec<Violation>;
 pub struct StandardPolicy; // the graphs of §2.3
 ```
 
-The readers' interpretation, pure, beside each judge (`lattice-core/src/application/services/claim_verification/`): `BridgeOutcome::outcome(&self) -> Outcome` and `BridgeOutcome::ground_outcome(&self) -> Outcome` (both after `guarded`), `KnowledgeOutcome::knowledge_outcome(&self)` and `veto_outcome(&self)`, `ConsistencyOutcome::outcome(&self) -> Outcome`, `page_outcome(ClaimVerdict, on_cited: bool) -> Outcome`.
+The readers' interpretation, pure, beside each judge (`sourcework-core/src/application/services/claim_verification/`): `BridgeOutcome::outcome(&self) -> Outcome` and `BridgeOutcome::ground_outcome(&self) -> Outcome` (both after `guarded`), `KnowledgeOutcome::knowledge_outcome(&self)` and `veto_outcome(&self)`, `ConsistencyOutcome::outcome(&self) -> Outcome`, `page_outcome(ClaimVerdict, on_cited: bool) -> Outcome`.
 
 The readers and the reading driver, in the desktop (`content_verification/readings.rs`, one file per reader beneath it). Each reader adapts an existing judge path: `Parts` is pass A's comparison (the quotation settled in code first, then the bridge on the cited sentence's passages and the section's passed example runs; no passage is `Unproven` without a call), `Page` is pass B's first page, `Ground` is the bridge on `Citations::of(unit)`, `Consistency` and `Knowledge`/`Veto` are today's class judges. Pass A and pass B stop being combined in one finding (`evidence_checks/outcome.rs`): they are different nodes.
 

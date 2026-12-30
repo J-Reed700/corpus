@@ -183,7 +183,7 @@ describe('MemoryWorkspace', () => {
       memoryListCatalog: catalogOf([
         memory({ id: 'm1', label: 'One', scope: 'personal' }),
         memory({ id: 'm2', label: 'Two', scope: 'space', spaceId: 'sp', spaceName: 'Health', spaceSensitivity: 'restricted' }),
-        memory({ id: 'm3', label: 'Three', scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice' }),
+        memory({ id: 'm3', label: 'Three', scope: 'folder', folderRoot: '/work/sourcework', folderName: 'sourcework' }),
         memory({ id: 'm4', label: 'Four', scope: 'course', programId: 'rust', programTitle: 'Rust' }),
         memory({ id: 'm5', label: 'Five', scope: 'conversation' }),
         memory({ id: 'm6', label: 'Six', scope: 'conversation', isSystemLedger: true }),
@@ -193,7 +193,7 @@ describe('MemoryWorkspace', () => {
     expect(rowLabels()).toEqual([
       expect.stringContaining('Personal'),
       expect.stringMatching(/Health.*Restricted/),
-      expect.stringContaining('Project: lattice'),
+      expect.stringContaining('Project: sourcework'),
       expect.stringContaining('Course: Rust'),
       expect.stringContaining('Only in “Planning”'),
       expect.stringContaining('Not used in any chat'),

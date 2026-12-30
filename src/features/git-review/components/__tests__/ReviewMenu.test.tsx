@@ -268,7 +268,7 @@ describe('the repository\'s settings', () => {
       gitReviewListRefs: vi.fn().mockResolvedValue(ok([refFixture('develop')])),
     });
     await open(user, 'Repository settings…');
-    const dialog = await screen.findByRole('dialog', { name: 'lattice settings' });
+    const dialog = await screen.findByRole('dialog', { name: 'sourcework settings' });
     const save = await within(dialog).findByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
 
@@ -292,11 +292,11 @@ describe('the repository\'s settings', () => {
       gitReviewSetRepositorySettings: vi.fn().mockResolvedValue(failed('"nope" isn\'t a branch or revision in this repository.')),
     });
     await open(user, 'Repository settings…');
-    const dialog = await screen.findByRole('dialog', { name: 'lattice settings' });
+    const dialog = await screen.findByRole('dialog', { name: 'sourcework settings' });
     await user.type(await within(dialog).findByRole('textbox', { name: 'Generated files' }), 'a');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(toasts()[0]?.title).toBe("Couldn't save the repository's settings"));
-    expect(screen.getByRole('dialog', { name: 'lattice settings' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'sourcework settings' })).toBeInTheDocument();
   });
 
   it('says when the settings cannot be read', async () => {

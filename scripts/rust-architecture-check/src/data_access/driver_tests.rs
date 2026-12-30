@@ -1,24 +1,24 @@
 use super::*;
 
-const SERVICE: &str = "crates/lattice-learning/src/lessons/service.rs";
-const REPOSITORY: &str = "crates/lattice-learning/src/lessons/repository.rs";
-const FEATURE_REPOSITORY: &str = "crates/lattice-learning/src/features/x/repository.rs";
-const LEARNING_ROOT_REPOSITORY: &str = "crates/lattice-learning/src/repository.rs";
+const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
+const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
+const FEATURE_REPOSITORY: &str = "crates/sourcework-learning/src/features/x/repository.rs";
+const LEARNING_ROOT_REPOSITORY: &str = "crates/sourcework-learning/src/repository.rs";
 const DOCUMENT: &str =
-    "crates/lattice-desktop/src/infrastructure/persistence/repositories/document/implementation.rs";
-const INFRASTRUCTURE: &str = "crates/lattice-desktop/src/infrastructure/mod.rs";
-const PERSISTENCE: &str = "crates/lattice-desktop/src/infrastructure/persistence/mod.rs";
-const CONNECTION: &str = "crates/lattice-desktop/src/infrastructure/persistence/connection.rs";
-const DATABASE: &str = "crates/lattice-core/src/shared/persistence/database.rs";
-const SYNC_DB: &str = "crates/lattice-sync/src/persistence/db.rs";
-const TRANSACTIONS_FILE: &str = "crates/lattice-core/src/shared/persistence/transactions.rs";
-const LEARNING_ROOT: &str = "crates/lattice-learning/src/lib.rs";
-const LESSONS: &str = "crates/lattice-learning/src/lessons/mod.rs";
-const INNER: &str = "crates/lattice-learning/src/lessons/repository/inner.rs";
-const MIDDLE: &str = "crates/lattice-learning/src/lessons/repository/a.rs";
-const LEAF: &str = "crates/lattice-learning/src/lessons/repository/a/b.rs";
-const STORE_LIB: &str = "crates/lattice-store/src/lib.rs";
-const STORE_INNER: &str = "crates/lattice-store/src/inner.rs";
+    "crates/sourcework-desktop/src/infrastructure/persistence/repositories/document/implementation.rs";
+const INFRASTRUCTURE: &str = "crates/sourcework-desktop/src/infrastructure/mod.rs";
+const PERSISTENCE: &str = "crates/sourcework-desktop/src/infrastructure/persistence/mod.rs";
+const CONNECTION: &str = "crates/sourcework-desktop/src/infrastructure/persistence/connection.rs";
+const DATABASE: &str = "crates/sourcework-core/src/shared/persistence/database.rs";
+const SYNC_DB: &str = "crates/sourcework-sync/src/persistence/db.rs";
+const TRANSACTIONS_FILE: &str = "crates/sourcework-core/src/shared/persistence/transactions.rs";
+const LEARNING_ROOT: &str = "crates/sourcework-learning/src/lib.rs";
+const LESSONS: &str = "crates/sourcework-learning/src/lessons/mod.rs";
+const INNER: &str = "crates/sourcework-learning/src/lessons/repository/inner.rs";
+const MIDDLE: &str = "crates/sourcework-learning/src/lessons/repository/a.rs";
+const LEAF: &str = "crates/sourcework-learning/src/lessons/repository/a/b.rs";
+const STORE_LIB: &str = "crates/sourcework-store/src/lib.rs";
+const STORE_INNER: &str = "crates/sourcework-store/src/inner.rs";
 
 fn found(path: &str, source: &str) -> Vec<String> {
     let ast = syn::parse_file(source).unwrap();
@@ -205,7 +205,7 @@ fn the_sync_server_may_not_name_sqlx_outside_its_data_modules() {
     pub pool: sqlx::PgPool,
 }
 ";
-    let path = "crates/lattice-sync/src/http/state.rs";
+    let path = "crates/sourcework-sync/src/http/state.rs";
     assert_eq!(found(path, source), vec![names(path, 2, "sqlx::PgPool")]);
 }
 
@@ -789,7 +789,7 @@ fn the_core_database_file_passes_every_rule() {
 #[test]
 fn the_unit_of_work_guard_may_deref_to_the_connection_and_no_other_type_may() {
     assert_eq!(found(TRANSACTIONS_FILE, GUARD_SOURCE), none());
-    let elsewhere = "crates/lattice-learning/src/persistence/transactions.rs";
+    let elsewhere = "crates/sourcework-learning/src/persistence/transactions.rs";
     let handle = "SqliteConnection";
     assert_eq!(
         found(elsewhere, GUARD_SOURCE),
@@ -873,7 +873,7 @@ impl Database {
 }
 ";
     assert_eq!(found(SYNC_DB, source), none());
-    let other = "crates/lattice-sync/src/persistence/pool.rs";
+    let other = "crates/sourcework-sync/src/persistence/pool.rs";
     assert_eq!(
         found(other, source),
         vec![hands(other, 4, "PgPool", "fn", "sqlx_pool")]
@@ -1108,9 +1108,9 @@ pub fn pool_of() -> &'static SqlitePool {
 
 #[test]
 fn an_exemption_is_keyed_by_the_file_and_not_by_the_module_path_alone() {
-    const SYNC_PERSISTENCE: &str = "crates/lattice-sync/src/persistence.rs";
-    const OTHER_PERSISTENCE: &str = "crates/lattice-other/src/persistence.rs";
-    const OTHER_DB: &str = "crates/lattice-other/src/persistence/db.rs";
+    const SYNC_PERSISTENCE: &str = "crates/sourcework-sync/src/persistence.rs";
+    const OTHER_PERSISTENCE: &str = "crates/sourcework-other/src/persistence.rs";
+    const OTHER_DB: &str = "crates/sourcework-other/src/persistence/db.rs";
     let db = "use sqlx::SqlitePool;
 pub struct Database {
     pool: SqlitePool,

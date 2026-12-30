@@ -30,7 +30,7 @@ import { makeAppSettings } from '../../src/tests/fixtures/appSettings';
 import { installShell, STAMP, type ShellBackend } from './shell';
 import { serveCommands, type Fixture } from './tauri';
 
-export const REPO_ROOT = '/fixtures/lattice-demo';
+export const REPO_ROOT = '/fixtures/sourcework-demo';
 export const AUTH_PATH = 'src/auth.ts';
 export const ROUTER_PATH = 'src/router.ts';
 export const REVIEW_ID = 'rev-1';
@@ -207,7 +207,7 @@ export async function installGitReviewFixture(page: Page, options: GitReviewFixt
 
   const repository: GitRepositoryDto = {
     root: REPO_ROOT,
-    name: 'lattice-demo',
+    name: 'sourcework-demo',
     head: { kind: 'branch', name: 'feat/review-polish', commit: 'a'.repeat(40) },
     defaultBranch: 'main',
     detectedDefaultBranch: 'main',
@@ -217,7 +217,7 @@ export async function installGitReviewFixture(page: Page, options: GitReviewFixt
   const explorerFolders: ExplorerFolderDto[] = [
     {
       root: REPO_ROOT,
-      name: 'lattice-demo',
+      name: 'sourcework-demo',
       pinned: false,
       exists: true,
       addedAt: STAMP,
@@ -508,7 +508,7 @@ export async function installGitReviewFixture(page: Page, options: GitReviewFixt
         void page
           .evaluate(
             (payload) => {
-              window.__LATTICE_IPC__?.emit('git-review://changed', payload);
+              window.__SOURCEWORK_IPC__?.emit('git-review://changed', payload);
             },
             {
               reviewId: REVIEW_ID,

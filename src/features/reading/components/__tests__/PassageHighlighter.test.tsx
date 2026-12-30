@@ -27,9 +27,9 @@ describe('PassageHighlighter', () => {
     );
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('exact'));
-    expect(getByTestId('p2').classList.contains('lattice-passage-block')).toBe(true);
-    expect(getByTestId('p1').classList.contains('lattice-passage-block')).toBe(false);
-    expect(getByTestId('p3').classList.contains('lattice-passage-block')).toBe(false);
+    expect(getByTestId('p2').classList.contains('sourcework-passage-block')).toBe(true);
+    expect(getByTestId('p1').classList.contains('sourcework-passage-block')).toBe(false);
+    expect(getByTestId('p3').classList.contains('sourcework-passage-block')).toBe(false);
   });
 
   it('reports an approximate match when the text is gone but the ordinal is known', async () => {
@@ -69,7 +69,7 @@ describe('PassageHighlighter', () => {
     );
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('none'));
-    expect(getByTestId('p2').classList.contains('lattice-passage-block')).toBe(false);
+    expect(getByTestId('p2').classList.contains('sourcework-passage-block')).toBe(false);
   });
 
   it('highlights the passage without marking query keywords', async () => {
@@ -84,8 +84,8 @@ describe('PassageHighlighter', () => {
     );
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('exact'));
-    expect(container.querySelectorAll('.lattice-passage-term')).toHaveLength(0);
-    expect(container.querySelectorAll('.lattice-passage-block')).toHaveLength(1);
+    expect(container.querySelectorAll('.sourcework-passage-term')).toHaveLength(0);
+    expect(container.querySelectorAll('.sourcework-passage-block')).toHaveLength(1);
   });
 
   it('removes every class it added on unmount', async () => {
@@ -104,11 +104,11 @@ describe('PassageHighlighter', () => {
     );
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('exact'));
-    expect(host.querySelectorAll('.lattice-passage-block').length).toBeGreaterThan(0);
+    expect(host.querySelectorAll('.sourcework-passage-block').length).toBeGreaterThan(0);
 
     unmount();
-    expect(host.querySelectorAll('.lattice-passage-block')).toHaveLength(0);
-    expect(host.querySelectorAll('.lattice-passage-term')).toHaveLength(0);
+    expect(host.querySelectorAll('.sourcework-passage-block')).toHaveLength(0);
+    expect(host.querySelectorAll('.sourcework-passage-term')).toHaveLength(0);
     host.remove();
   });
 
@@ -130,7 +130,7 @@ describe('PassageHighlighter', () => {
     );
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('exact'));
-    expect(getByTestId('p2').classList.contains('lattice-passage-block')).toBe(true);
+    expect(getByTestId('p2').classList.contains('sourcework-passage-block')).toBe(true);
   });
 
   it('re-locates via MutationObserver when child content mounts asynchronously after initial render', async () => {
@@ -150,7 +150,7 @@ describe('PassageHighlighter', () => {
     host.appendChild(p);
 
     await waitFor(() => expect(onMatch).toHaveBeenCalledWith('exact'));
-    expect(p.classList.contains('lattice-passage-block')).toBe(true);
+    expect(p.classList.contains('sourcework-passage-block')).toBe(true);
   });
 
   it('snaps approximate scroll only once and does not re-snap on subsequent DOM mutations', async () => {

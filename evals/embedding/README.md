@@ -19,10 +19,10 @@ The `.f32` file holds little-endian f32 rows of 1,024 floats each: the 200 passa
 On 2026-10-20, from branch `design/llama-embeddings`, on an M3 Max, with the Qwen3-Embedding-0.6B safetensors that the app downloaded. The test was `qwen3_live_write_parity_reference` in `features/embedding/candle_service/qwen3_live_tests.rs`. That test was deleted along with Candle's embedding code; it stays in git history.
 
 ```sh
-cd crates/lattice-desktop
-export LATTICE_QWEN3_EMBEDDING_DIR=~/.cache/lattice/models/qwen3-embedding-0.6b
-export LATTICE_EMBED_REFERENCE_DIR=../../evals/embedding/reference/qwen3-embedding-0.6b
-LATTICE_EMBED_REFERENCE_NAME=candle-metal-f16 \
+cd crates/sourcework-desktop
+export SOURCEWORK_QWEN3_EMBEDDING_DIR=~/.cache/lattice/models/qwen3-embedding-0.6b
+export SOURCEWORK_EMBED_REFERENCE_DIR=../../evals/embedding/reference/qwen3-embedding-0.6b
+SOURCEWORK_EMBED_REFERENCE_NAME=candle-metal-f16 \
   cargo test --lib qwen3_live_write_parity_reference -- --ignored --nocapture
 ```
 
@@ -30,7 +30,7 @@ There is no CPU F32 reference. Candle on the CPU, in a test build, ran for 55 mi
 
 ## Parity test
 
-`crates/lattice-llm/src/embedding/llama_cpp/parity_tests.rs` (`#[ignore]`) starts the bundled server on the F16 GGUF and embeds the same texts. It then checks the result against every reference file present:
+`crates/sourcework-llm/src/embedding/llama_cpp/parity_tests.rs` (`#[ignore]`) starts the bundled server on the F16 GGUF and embeds the same texts. It then checks the result against every reference file present:
 - every vector pair has cosine ≥ 0.9999;
 - every query's top-1 passage agrees;
 - the server's token count equals `tokens` for every passage.
@@ -44,7 +44,7 @@ Record each run in `results/`.
 
 ## Throughput
 
-`crates/lattice-llm/src/embedding/llama_cpp/throughput_bench.rs` (`#[ignore]`) measures:
+`crates/sourcework-llm/src/embedding/llama_cpp/throughput_bench.rs` (`#[ignore]`) measures:
 - the model alone, at the index batch size and with the whole set per call;
 - the passage index loop end to end;
 - a sweep of the server's slot count.

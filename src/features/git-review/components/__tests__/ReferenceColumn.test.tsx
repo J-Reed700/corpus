@@ -20,7 +20,7 @@ function show(overrides: Partial<ReferenceColumnProps> = {}) {
   const props: ReferenceColumnProps = {
     request: { source: { kind: 'commit', commit: 'd4e5f6a1b2c3', path: 'src/lib/a.rs' }, lines: null, nonce: 1 },
     reviewId: 'r1',
-    root: '/code/lattice',
+    root: '/code/sourcework',
     onClose,
     ...overrides,
   };
@@ -85,7 +85,7 @@ describe('a read-only column', () => {
     show({ request: { source: { kind: 'snapshot', snapshotId: 's1', side: 'base', path: 'src/a.rs' }, lines: null, nonce: 1 } });
     expect(mocks.useReferenceText).toHaveBeenCalledWith(
       { kind: 'snapshot', snapshotId: 's1', side: 'base', path: 'src/a.rs' },
-      { reviewId: 'r1', root: '/code/lattice', options: { whitespace: 'ignoreTrailing', eol: 'normalize' } },
+      { reviewId: 'r1', root: '/code/sourcework', options: { whitespace: 'ignoreTrailing', eol: 'normalize' } },
     );
   });
 });

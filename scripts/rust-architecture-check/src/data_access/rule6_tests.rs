@@ -1,9 +1,9 @@
 use super::*;
 
-const SERVICE: &str = "crates/lattice-learning/src/lessons/service.rs";
-const REPOSITORY: &str = "crates/lattice-learning/src/lessons/repository.rs";
-const LIVE: &str = "crates/lattice-desktop/src/infrastructure/persistence/database/migrate.rs";
-const SYNC: &str = "crates/lattice-sync/src/persistence/jobs.rs";
+const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
+const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
+const LIVE: &str = "crates/sourcework-desktop/src/infrastructure/persistence/database/migrate.rs";
+const SYNC: &str = "crates/sourcework-sync/src/persistence/jobs.rs";
 const WRITES: &str = "a statement that writes runs outside a write unit; run it on begin_write() or a &mut WriteTx parameter";
 
 fn found(path: &str, source: &str) -> Vec<String> {

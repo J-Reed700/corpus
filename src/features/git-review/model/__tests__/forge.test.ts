@@ -216,7 +216,7 @@ describe('an address the host sent', () => {
   it('is linked only when it is http or https', () => {
     expect(webAddress('https://git.example.com/team/app/-/merge_requests/12#note_1')).toBe('https://git.example.com/team/app/-/merge_requests/12#note_1');
     expect(webAddress('http://git.internal/a')).toBe('http://git.internal/a');
-    for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'lattice://open', '/relative', 'not an address', '', null, undefined]) {
+    for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'sourcework://open', '/relative', 'not an address', '', null, undefined]) {
       expect(webAddress(bad)).toBeNull();
     }
   });

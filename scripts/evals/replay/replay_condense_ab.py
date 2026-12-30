@@ -154,7 +154,7 @@ def one_line(text):
 
 
 def sentences(text):
-    """An approximation of lattice_core::shared::text::sentences, which cuts at UAX#29 sentence boundaries with
+    """An approximation of sourcework_core::shared::text::sentences, which cuts at UAX#29 sentence boundaries with
     suppression rules and at every line break; Python cannot port it exactly. Here a line is cut after a run of
     . ! ? and closing quotes or brackets when whitespace follows, the next word does not start in lowercase and the
     run does not end an abbreviation or an initial."""

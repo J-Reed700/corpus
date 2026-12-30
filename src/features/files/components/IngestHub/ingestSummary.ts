@@ -26,7 +26,7 @@ export type IngestNoun = 'file' | 'URL' | 'item';
  * English. `Other` has no phrasing at all — "mostly Others" says nothing about
  * the library — so it suppresses the sentence.
  * Keep in sync with the backend's `type_bucket` in
- * `crates/lattice-desktop/src/features/stats/type_bucket.rs`.
+ * `crates/sourcework-desktop/src/features/stats/type_bucket.rs`.
  */
 const BUCKET_PHRASE: Record<string, string | null> = {
   PDF: 'PDFs',

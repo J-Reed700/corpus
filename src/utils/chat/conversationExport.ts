@@ -2,7 +2,7 @@
  * Turning a conversation — or one answer, or one checked sentence — into
  * markdown someone can paste into a paper, a journal page or an email.
  *
- * An answer in Lattice is a checkable document: the claim, the passages behind
+ * An answer in Sourcework is a checkable document: the claim, the passages behind
  * it and the verdict on each sentence. Carrying only the prose out would throw
  * away the part that makes it worth quoting, so every block written here keeps
  * the numbered sources and says what the verification found.

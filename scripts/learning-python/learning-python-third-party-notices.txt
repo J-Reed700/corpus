@@ -1,4 +1,4 @@
-Lattice Python WASI runtime attributions
+Sourcework Python WASI runtime attributions
 
 CPython 3.14.8
 Copyright (c) Python Software Foundation. All rights reserved.
@@ -15,5 +15,5 @@ release archive and SHA-256 are in PROVENANCE.json.
 
 Wasmtime 48.0.1 CLI is used by CPython's upstream WASI build helper. It is
 not shipped in the runtime bundle. Its license is Apache-2.0 OR MIT; the
-pinned archive and SHA-256 are in PROVENANCE.json. Lattice's in-process
+pinned archive and SHA-256 are in PROVENANCE.json. Sourcework's in-process
 Wasmtime Rust crates are declared and locked by Cargo separately.

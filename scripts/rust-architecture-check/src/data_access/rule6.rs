@@ -14,22 +14,22 @@ const OPENS: &str = "opens a database outside the openers; take the Database you
 
 /// `(path prefix, reason)`: files whose statements run outside the units of work.
 pub const STATEMENT_EXCEPTIONS: &[(&str, &str)] = &[(
-    "crates/lattice-core/src/shared/persistence/",
+    "crates/sourcework-core/src/shared/persistence/",
     "the units themselves, and VACUUM, which SQLite refuses inside one",
 )];
 
 /// `(path prefix, reason)`: the places that create a pool or a `Database`.
 pub const OPENERS: &[(&str, &str)] = &[
     (
-        "crates/lattice-core/src/shared/persistence/",
+        "crates/sourcework-core/src/shared/persistence/",
         "the Database and its units",
     ),
     (
-        "crates/lattice-desktop/src/infrastructure/persistence/database/",
+        "crates/sourcework-desktop/src/infrastructure/persistence/database/",
         "the live database and the openers of other database files",
     ),
     (
-        "crates/lattice-index/src/passage_index/store.rs",
+        "crates/sourcework-index/src/passage_index/store.rs",
         "the passage index's own database file",
     ),
 ];

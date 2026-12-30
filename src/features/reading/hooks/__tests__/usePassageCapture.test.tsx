@@ -57,7 +57,7 @@ describe('usePassageCapture', () => {
       text: 'Caravans crossed the Taklamakan.', title: null, note: null,
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: PASSAGE_REFERENCES_QUERY_KEY });
-    expect(toast.success).toHaveBeenCalledWith('Saved to references', { message: 'Lattice will use this in future answers.' });
+    expect(toast.success).toHaveBeenCalledWith('Saved to references', { message: 'Sourcework will use this in future answers.' });
   });
 
   it('falls back to the source chunk and its own location, and keeps the whole text', async () => {

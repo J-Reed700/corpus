@@ -1,6 +1,6 @@
 # Web Research, Sourcing & HTML Extraction Eval
 
-Offline, deterministic evaluation suite for Lattice's web-research extraction and grounded citation pipeline.
+Offline, deterministic evaluation suite for Sourcework's web-research extraction and grounded citation pipeline.
 
 - Label vocabulary & URL canonicalization rules: [`LABEL-RULES.md`](LABEL-RULES.md)
 - Dataset: [`cases-v1.json`](cases-v1.json) (18 self-contained cached HTML cases — zero live internet dependency)
@@ -9,7 +9,7 @@ Offline, deterministic evaluation suite for Lattice's web-research extraction an
 
 ## Relationship to `evals/provenance/`
 
-[`evals/provenance/`](../provenance/README.md) calibrates publisher standing, ownership, copy shingling, sufficiency rules, and metadata-level injection detection in `crates/lattice-core/src/domain/provenance/`.
+[`evals/provenance/`](../provenance/README.md) calibrates publisher standing, ownership, copy shingling, sufficiency rules, and metadata-level injection detection in `crates/sourcework-core/src/domain/provenance/`.
 
 `evals/sourcing/cases-v1.json` complements that layer by testing end-to-end cached HTML extraction and answer grounding: stripping page boilerplate (`ArticleExtractorService` / Readability), resisting HTML-embedded prompt injections, resolving conflicting or superseded pages, citing canonical page URLs without fabrication, and abstaining on paywalled or thin-content pages.
 

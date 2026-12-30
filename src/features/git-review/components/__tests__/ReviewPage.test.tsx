@@ -282,7 +282,7 @@ describe('the toolbar', () => {
       gitReviewGet: vi.fn().mockResolvedValue(ok(reviewFixture({ title: 'main…feat/review', added: 412, removed: 97, filesChanged: 23 }))),
     });
     await screen.findByTestId('strip');
-    expect(within(toolbar()).getByText('lattice')).toBeInTheDocument();
+    expect(within(toolbar()).getByText('sourcework')).toBeInTheDocument();
     expect(within(toolbar()).getByRole('button', { name: /main…feat\/review/ })).toBeInTheDocument();
     expect(within(toolbar()).getByText('+412')).toBeInTheDocument();
     expect(within(toolbar()).getByText('−97')).toBeInTheDocument();
@@ -603,16 +603,16 @@ describe('the command palette', () => {
     renderPage({
       gitReviewList: vi.fn().mockResolvedValue(
         ok([
-          summaryFixture({ id: 'r1', root: '/code/lattice' }),
+          summaryFixture({ id: 'r1', root: '/code/sourcework' }),
           summaryFixture({ id: 'r2', root: '/code/other' }),
-          summaryFixture({ id: 'r3', root: '/code/lattice' }),
+          summaryFixture({ id: 'r3', root: '/code/sourcework' }),
         ]),
       ),
     });
     await screen.findByTestId('strip');
     await waitFor(() => expect(named('Review uncommitted changes in other')).toBeDefined());
     expect(commands().filter((command) => command.label.startsWith('Review uncommitted changes in ')).map((command) => command.label)).toEqual([
-      'Review uncommitted changes in lattice',
+      'Review uncommitted changes in sourcework',
       'Review uncommitted changes in other',
     ]);
     expect(named('Review branch…')).toBeDefined();
@@ -622,10 +622,10 @@ describe('the command palette', () => {
 
   it('starts a review from the palette', async () => {
     const gitReviewCreate = vi.fn().mockResolvedValue(ok(reviewFixture({ id: 'r9' })));
-    renderPage({ gitReviewCreate, gitReviewList: vi.fn().mockResolvedValue(ok([summaryFixture({ root: '/code/lattice' })])) });
-    await waitFor(() => expect(named('Review uncommitted changes in lattice')).toBeDefined());
-    await act(async () => named('Review uncommitted changes in lattice')?.run());
-    expect(gitReviewCreate).toHaveBeenCalledWith('/code/lattice', { mode: 'uncommitted', untracked: true }, undefined);
+    renderPage({ gitReviewCreate, gitReviewList: vi.fn().mockResolvedValue(ok([summaryFixture({ root: '/code/sourcework' })])) });
+    await waitFor(() => expect(named('Review uncommitted changes in sourcework')).toBeDefined());
+    await act(async () => named('Review uncommitted changes in sourcework')?.run());
+    expect(gitReviewCreate).toHaveBeenCalledWith('/code/sourcework', { mode: 'uncommitted', untracked: true }, undefined);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/review?review=r9'));
   });
 

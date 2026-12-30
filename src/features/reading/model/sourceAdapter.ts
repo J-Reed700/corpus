@@ -1,6 +1,6 @@
 /**
  * Single canonical source-of-truth adapter: turns every source or document
- * representation across Lattice into a `SourceWithMetadata` + optional
+ * representation across Sourcework into a `SourceWithMetadata` + optional
  * `PassageLocator` for `SourceReaderBody` / `FilePreviewModal` / `ReaderPane`.
  *
  * No surface constructs ad-hoc reader payloads or kicks users out to external

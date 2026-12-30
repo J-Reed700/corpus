@@ -22,26 +22,26 @@ if [ -z "$triple" ]; then
     exit 1
 fi
 
-BIN_DIR="$ROOT/crates/lattice-desktop/binaries"
+BIN_DIR="$ROOT/crates/sourcework-desktop/binaries"
 mkdir -p "$BIN_DIR"
 
 placeholders=()
 case "$triple" in
     *-windows-*)
         placeholders=(
-            "$BIN_DIR/lattice-llama-server-${triple}.exe"
-            "$BIN_DIR/lattice-llama-server-cpu-${triple}.exe"
+            "$BIN_DIR/sourcework-llama-server-${triple}.exe"
+            "$BIN_DIR/sourcework-llama-server-cpu-${triple}.exe"
         )
         ;;
     *-linux-*)
         placeholders=(
-            "$BIN_DIR/lattice-llama-server-${triple}"
-            "$BIN_DIR/lattice-llama-server-cpu-${triple}"
+            "$BIN_DIR/sourcework-llama-server-${triple}"
+            "$BIN_DIR/sourcework-llama-server-cpu-${triple}"
         )
         ;;
     *)
         placeholders=(
-            "$BIN_DIR/lattice-llama-server-${triple}"
+            "$BIN_DIR/sourcework-llama-server-${triple}"
         )
         ;;
 esac

@@ -54,7 +54,7 @@ describe('useSelectionActions', () => {
 
   it('opens the file in Explorer at the first of the lines', () => {
     const { result } = renderHook(() => useSelectionActions(null));
-    result.current.explore('/code/lattice', picked);
-    expect(navigate).toHaveBeenCalledWith('/explorer?root=%2Fcode%2Flattice&path=src%2Fa.rs&line=7');
+    result.current.explore('/code/sourcework', picked);
+    expect(navigate).toHaveBeenCalledWith('/explorer?root=%2Fcode%2Fsourcework&path=src%2Fa.rs&line=7');
   });
 });

@@ -11,7 +11,7 @@ import type {
   MemorySummaryCountsDto,
   MemoryTargetsDto,
 } from '@/lib/bindings';
-import { createVaultAPIMock } from '@/tests/mocks/latticeApiMock';
+import { createVaultAPIMock } from '@/tests/mocks/sourceworkApiMock';
 
 export const memory = (
   overrides: Partial<MemoryCatalogItemDto> & { id: string; label: string },

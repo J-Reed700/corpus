@@ -110,11 +110,11 @@ describe('useDownloadedModels', () => {
       details: {
         code: 'MODEL_NOT_LOADED',
         message: 'AI model not available',
-        details: "The bundled lattice-llama-server can't run on this machine: /target/debug/lattice-llama-server does not exist.",
+        details: "The bundled sourcework-llama-server can't run on this machine: /target/debug/sourcework-llama-server does not exist.",
       },
     });
     await expect(act(() => result.current.setActiveEmbeddingModel('spare'))).rejects.toThrow(
-      "The bundled lattice-llama-server can't run on this machine: /target/debug/lattice-llama-server does not exist.",
+      "The bundled sourcework-llama-server can't run on this machine: /target/debug/sourcework-llama-server does not exist.",
     );
   });
 

@@ -4,7 +4,7 @@ and markdown-to-TTS chunking integrity.
 
 Stdlib only. Validates `evals/voice/cases-v1.json`, computes exact Levenshtein
 WER/CER and technical-term recall for Whisper STT transcripts, grades TTS chunk
-lists against Lattice's speech-chunking invariants (mirrors
+lists against Sourcework's speech-chunking invariants (mirrors
 `src/features/speech/model/speechText.ts` and Kokoro's 510-phoneme forward-pass
 window), and provides CLI subcommands for validate, grade-stt, grade-tts, and
 summary.
@@ -26,14 +26,14 @@ SCHEMA_ID = "lattice-voice-eval/1"
 DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "evals" / "voice" / "cases-v1.json"
 
 # Kokoro-82M's ALBERT encoder has a hard 512-position window (MAX_PHONEMES = 510
-# in `crates/lattice-audio/src/speech/engine/kokoro/mod.rs`);
-# Lattice's `speechChunks` bounds each IPC utterance to 300 chars (`target = 220`)
+# in `crates/sourcework-audio/src/speech/engine/kokoro/mod.rs`);
+# Sourcework's `speechChunks` bounds each IPC utterance to 300 chars (`target = 220`)
 # so G2P expansion stays within one forward pass.
 DEFAULT_TTS_MAX_CHARS = 300
 DEFAULT_TTS_TARGET_CHARS = 220
 
 # Whisper repetition-loop compression-ratio threshold (mirrors
-# `crates/lattice-audio/src/transcription/engine/whisper/decode.rs`).
+# `crates/sourcework-audio/src/transcription/engine/whisper/decode.rs`).
 WHISPER_COMPRESSION_RATIO_THRESHOLD = 2.4
 
 VALID_STT_CATEGORIES = frozenset(
@@ -201,7 +201,7 @@ def cer(reference: str, hypothesis: str) -> float:
 
 
 def compression_ratio(text: str) -> float:
-    """8-byte window compression ratio (mirrors Lattice's Whisper loop detector)."""
+    """8-byte window compression ratio (mirrors Sourcework's Whisper loop detector)."""
     raw = text.encode("utf-8")
     if len(raw) < 8:
         return 1.0
@@ -440,7 +440,7 @@ def baseline_tts_chunks(
     max_chars: int = DEFAULT_TTS_MAX_CHARS,
     target_chars: int = DEFAULT_TTS_TARGET_CHARS,
 ) -> list[str]:
-    """Baseline TTS chunker matching Lattice's `speechChunks` contract."""
+    """Baseline TTS chunker matching Sourcework's `speechChunks` contract."""
     pieces: list[str] = []
     for sentence in split_sentences(speakable_text(markdown)):
         pieces.extend(_split_long_sentence(sentence, max_chars))
@@ -871,7 +871,7 @@ def _cmd_summary(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Lattice voice pipeline (STT WER & TTS chunking) eval harness.")
+    parser = argparse.ArgumentParser(description="Sourcework voice pipeline (STT WER & TTS chunking) eval harness.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_val = sub.add_parser("validate", help="Validate voice evaluation dataset.")

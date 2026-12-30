@@ -1,10 +1,10 @@
 name: Build llama-server sidecar binaries
 
-# Compiles llama.cpp's `llama-server` for every platform Lattice ships and,
+# Compiles llama.cpp's `llama-server` for every platform Sourcework ships and,
 # on a `llama/*` tag, publishes the binaries as an immutable GitHub Release.
-# The app build downloads them with crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh.
+# The app build downloads them with crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh.
 #
-# Everything is driven by crates/lattice-desktop/scripts/sidecar/llama-server.lock:
+# Everything is driven by crates/sourcework-desktop/scripts/sidecar/llama-server.lock:
 #   llama_cpp_tag     upstream tag to compile
 #   llama_cpp_commit  immutable 40-char commit SHA that llama_cpp_tag must resolve to
 #   release           release tag to publish (must equal the pushed tag)
@@ -29,7 +29,7 @@ name: Build llama-server sidecar binaries
 #   * releases are never overwritten, so a published tag always means the same
 #     bytes, and the lock pins those bytes by SHA-256.
 #
-# Bump procedure: crates/lattice-desktop/binaries/README.md.
+# Bump procedure: crates/sourcework-desktop/binaries/README.md.
 
 on:
   # Build and verify without publishing (use this to try a new llama.cpp tag).
@@ -38,8 +38,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/llama-build.yml
-      - crates/lattice-desktop/scripts/sidecar/llama-server.lock
-      - crates/lattice-desktop/scripts/sidecar/verify_llama_binaries.py
+      - crates/sourcework-desktop/scripts/sidecar/llama-server.lock
+      - crates/sourcework-desktop/scripts/sidecar/verify_llama_binaries.py
   # Build, verify and publish.
   push:
     tags:
@@ -53,8 +53,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCK: crates/lattice-desktop/scripts/sidecar/llama-server.lock
-  VERIFY: crates/lattice-desktop/scripts/sidecar/verify_llama_binaries.py
+  LOCK: crates/sourcework-desktop/scripts/sidecar/llama-server.lock
+  VERIFY: crates/sourcework-desktop/scripts/sidecar/verify_llama_binaries.py
   VULKAN_SDK_VERSION: 1.4.363.0
 
 jobs:
@@ -294,20 +294,20 @@ jobs:
           # upload-artifact zips without POSIX modes, so the executable bit the
           # build job set does not survive the round trip. Restore it before
           # verifying: what is published must be spawnable as it is.
-          chmod +x release/lattice-llama-server-*
+          chmod +x release/sourcework-llama-server-*
           grep -v '^sha256 ' "$LOCK" > "$RUNNER_TEMP/unhashed.lock"
           python "$VERIFY" --lock "$RUNNER_TEMP/unhashed.lock" --expect-all release
 
       - name: Checksums
         working-directory: release
         run: |
-          sha256sum lattice-llama-server-* > SHA256SUMS.txt
+          sha256sum sourcework-llama-server-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Attest sidecar build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'release/lattice-llama-server-*'
+          subject-path: 'release/sourcework-llama-server-*'
 
       - name: Publish (never overwrites)
         env:
@@ -318,14 +318,14 @@ jobs:
           # The file table comes from the verifier, so the notes cannot
           # advertise a set that differs from the one that was built.
           {
-            echo "llama-server sidecar binaries for Lattice, built from llama.cpp \`$LLAMA_CPP_TAG\`."
+            echo "llama-server sidecar binaries for Sourcework, built from llama.cpp \`$LLAMA_CPP_TAG\`."
             echo
             echo "| File | Platform | Backend |"
             echo "|---|---|---|"
             python "$VERIFY" --print-targets markdown
             echo
             echo "Each file is self-contained and was verified by \`verify_llama_binaries.py\`."
-            echo "Pin these checksums with \`bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh --update-lock\`."
+            echo "Pin these checksums with \`bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh --update-lock\`."
           } > notes.md
           # `gh release create` fails if the release exists, so a tag can never
           # be republished with different bytes.

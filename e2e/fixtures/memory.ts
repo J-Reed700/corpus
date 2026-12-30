@@ -13,7 +13,7 @@ import { serveCommands, type MockArgs } from './tauri';
 
 export const WORK_SPACE = { spaceId: 'space_work', spaceName: 'Work' };
 export const PROJECTS = [
-  { root: '/work/lattice', name: 'lattice' },
+  { root: '/work/sourcework', name: 'sourcework' },
   { root: '/work/other', name: 'other' },
 ];
 

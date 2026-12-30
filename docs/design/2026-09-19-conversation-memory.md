@@ -2,7 +2,7 @@
 
 Status: implementation design; no implementation is included in this document.
 
-This is a handoff specification for an agent working in the Lattice repository. The architecture decisions below are the proposed v1 contract. Numerical tuning defaults must be tested; they are not measured results. The implementing agent should inspect the working tree before editing because other work may be in progress.
+This is a handoff specification for an agent working in the Sourcework repository. The architecture decisions below are the proposed v1 contract. Numerical tuning defaults must be tested; they are not measured results. The implementing agent should inspect the working tree before editing because other work may be in progress.
 
 ## 1. Objective and the guarantee we can actually make
 
@@ -60,24 +60,24 @@ These findings were checked during preparation. Re-read the named symbols before
 
 | Existing component | Current behavior | Required change |
 |---|---|---|
-| `crates/lattice-desktop/src/features/conversation/plugin_impl.rs::compact_conversation_impl` | Utility-model prose summary; retains at least two recent messages; reuses prior summary | Move compaction orchestration into a focused use case; generate and validate structured memory deltas and summary |
-| `crates/lattice-desktop/src/domain/conversation/aggregate.rs::CompactionRecord` | Summary text, boundary, counts, ratio | Keep display/accounting record; associate it with an atomic memory revision |
+| `crates/sourcework-desktop/src/features/conversation/plugin_impl.rs::compact_conversation_impl` | Utility-model prose summary; retains at least two recent messages; reuses prior summary | Move compaction orchestration into a focused use case; generate and validate structured memory deltas and summary |
+| `crates/sourcework-desktop/src/domain/conversation/aggregate.rs::CompactionRecord` | Summary text, boundary, counts, ratio | Keep display/accounting record; associate it with an atomic memory revision |
 | `ConversationAggregate::context_preamble` | Wraps summary in a string | Stop using it as the production authority for instruction memory |
 | `ConversationAggregate::to_llm_messages` | Emits summary as a system message plus suffix | Use shared typed assembly; generated text is not a system policy |
-| `crates/lattice-desktop/src/application/services/context_window_builder.rs` | Charges summary first, scans newest completed messages, silently stops at budget | Delegate to bounded context assembly; dropping unprocessed originals requires compaction first |
-| `crates/lattice-desktop/src/application/services/conversation_context.rs` | Combines history and system prompt; linked web context is separately built | Accept current query and explicit budget reservations; provide the shared typed plan |
-| `crates/lattice-desktop/src/application/services/completion_input.rs::from_context` | Parses `Vec<String>` prefixes, trims content, promotes unmatched strings to supplemental instructions | Introduce a typed path for memory-bearing context and preserve content exactly |
-| `crates/lattice-desktop/src/infrastructure/services/context_manager.rs::build_context_for_llm` | Conversational QA uses raw aggregate messages and a different truncation strategy | Use the same memory selection and budgeting contract |
-| `crates/lattice-desktop/src/features/conversation/chat/retrieval/conversation_helpers.rs::build_hyde_context_window_for_conversation` | Concatenates completed raw history | Use an explicitly bounded projection; do not replay the archive |
-| `crates/lattice-desktop/src/features/conversation/chat/tool_loop.rs` | Builds typed native requests from string context; tool results grow the prompt | Maintain the assembled memory and shared remaining budget through every tool iteration/retry |
-| `crates/lattice-desktop/src/features/conversation/repository/conversations.rs` | Loads aggregate and upserts a single summary row | Add transactional memory snapshot read/commit |
-| `crates/lattice-desktop/src/features/conversation/repository/messages.rs::get_messages` | Orders by `created_at` | Introduce stable sequence ordering; timestamps alone are insufficient |
-| `crates/lattice-desktop/src/features/conversation/repository/fork.rs` | Copies messages with new IDs; intentionally omits summaries and vectors | Rebuild memory in the fork; never reuse parent source IDs |
-| `crates/lattice-desktop/src/features/conversation/repository/pruning.rs` | Transactional deletion/truncation | Invalidate derived memory and summaries on transcript rewrites |
+| `crates/sourcework-desktop/src/application/services/context_window_builder.rs` | Charges summary first, scans newest completed messages, silently stops at budget | Delegate to bounded context assembly; dropping unprocessed originals requires compaction first |
+| `crates/sourcework-desktop/src/application/services/conversation_context.rs` | Combines history and system prompt; linked web context is separately built | Accept current query and explicit budget reservations; provide the shared typed plan |
+| `crates/sourcework-desktop/src/application/services/completion_input.rs::from_context` | Parses `Vec<String>` prefixes, trims content, promotes unmatched strings to supplemental instructions | Introduce a typed path for memory-bearing context and preserve content exactly |
+| `crates/sourcework-desktop/src/infrastructure/services/context_manager.rs::build_context_for_llm` | Conversational QA uses raw aggregate messages and a different truncation strategy | Use the same memory selection and budgeting contract |
+| `crates/sourcework-desktop/src/features/conversation/chat/retrieval/conversation_helpers.rs::build_hyde_context_window_for_conversation` | Concatenates completed raw history | Use an explicitly bounded projection; do not replay the archive |
+| `crates/sourcework-desktop/src/features/conversation/chat/tool_loop.rs` | Builds typed native requests from string context; tool results grow the prompt | Maintain the assembled memory and shared remaining budget through every tool iteration/retry |
+| `crates/sourcework-desktop/src/features/conversation/repository/conversations.rs` | Loads aggregate and upserts a single summary row | Add transactional memory snapshot read/commit |
+| `crates/sourcework-desktop/src/features/conversation/repository/messages.rs::get_messages` | Orders by `created_at` | Introduce stable sequence ordering; timestamps alone are insufficient |
+| `crates/sourcework-desktop/src/features/conversation/repository/fork.rs` | Copies messages with new IDs; intentionally omits summaries and vectors | Rebuild memory in the fork; never reuse parent source IDs |
+| `crates/sourcework-desktop/src/features/conversation/repository/pruning.rs` | Transactional deletion/truncation | Invalidate derived memory and summaries on transcript rewrites |
 | `conversation_search_fts` in the init schema | Existing FTS5 index over titles, messages, bookmarks | Reuse only message rows for history retrieval, with strict conversation ownership |
 | `conversation_memory_vectors` and `chat/persistence.rs` | Message embeddings are written asynchronously | Potential optional retrieval source, not a validated factual-memory ledger |
-| `crates/lattice-desktop/src/features/conversation/chat/fetch_memory.rs` | Bounded per-turn web-fetch state | Keep separate; this is not conversational instruction memory |
-| `crates/lattice-backup/src/archive/snapshot.rs` | Backups exclude conversation vectors but retain ordinary conversation data | Include memory state/items/evidence; vector absence must not affect constraints |
+| `crates/sourcework-desktop/src/features/conversation/chat/fetch_memory.rs` | Bounded per-turn web-fetch state | Keep separate; this is not conversational instruction memory |
+| `crates/sourcework-backup/src/archive/snapshot.rs` | Backups exclude conversation vectors but retain ordinary conversation data | Include memory state/items/evidence; vector absence must not affect constraints |
 
 Current tests cover aggregate summary boundaries and summary persistence, but are not evidence for real-model memory extraction or repeated semantic preservation.
 
@@ -89,7 +89,7 @@ Follow `CONTRIBUTING.md` and `docs/RUST_ARCHITECTURE.md`:
 - Avoid further growth of large façade files; create directory modules for the new workflow.
 - Rust DTOs exported over IPC must generate their TypeScript definitions.
 - Backend-owned state belongs in React Query, not a second client-side memory store.
-- The documented schema policy is one pre-release squashed migration: `crates/lattice-desktop/migrations/20260916000000_init_schema.sql`. Update that file if this policy still applies; do not invent a migration chain contrary to repository conventions.
+- The documented schema policy is one pre-release squashed migration: `crates/sourcework-desktop/migrations/20260916000000_init_schema.sql`. Update that file if this policy still applies; do not invent a migration chain contrary to repository conventions.
 - Use isolated temporary databases for tests. This design does not authorize deleting a user's local database. If schema policy has changed by implementation time, use the repository's then-current migration procedure and document the deviation.
 
 ## 4. Invariants
@@ -766,7 +766,7 @@ This is part of the implementation deliverable, not a future optional idea. Runn
 
 ### 17.1 Harness
 
-Add an integration target such as `crates/lattice-desktop/tests/conversation_memory_evals.rs` with ignored tests carrying a reason string. Use existing provider adapters and production extraction, validation, compaction, repository, context assembly, and continuation code. Do not duplicate the algorithm in the test harness.
+Add an integration target such as `crates/sourcework-desktop/tests/conversation_memory_evals.rs` with ignored tests carrying a reason string. Use existing provider adapters and production extraction, validation, compaction, repository, context assembly, and continuation code. Do not duplicate the algorithm in the test harness.
 
 Configuration should identify the continuation model, utility model, endpoint/runtime, context capacity, and output limits. Read credentials from the existing provider configuration or explicit environment variables; never commit credentials. Support a local llama.cpp/Ollama instance. Do not assume that a particular Qwen variant or endpoint is available; record the exact model artifact/version used.
 
@@ -919,9 +919,9 @@ Exit: handoff contains tested implementation, clear model-specific evaluation re
 Use existing scripts where applicable. Re-check package scripts and feature flags at implementation time.
 
 ```bash
-cargo fmt --manifest-path crates/lattice-desktop/Cargo.toml --all -- --check
-cargo test --manifest-path crates/lattice-desktop/Cargo.toml --lib
-cargo clippy --manifest-path crates/lattice-desktop/Cargo.toml --all-targets
+cargo fmt --manifest-path crates/sourcework-desktop/Cargo.toml --all -- --check
+cargo test --manifest-path crates/sourcework-desktop/Cargo.toml --lib
+cargo clippy --manifest-path crates/sourcework-desktop/Cargo.toml --all-targets
 bash scripts/check-repository-barrier.sh
 bash scripts/check-rust-layer-boundaries.sh
 python3 scripts/check-sql-contracts.py
@@ -939,18 +939,18 @@ ollama serve &
 ollama pull qwen3:8b            # any instruct model; record which one
 
 SQLX_OFFLINE=true \
-LATTICE_EVAL_UTILITY_MODEL=qwen3:8b \
-LATTICE_EVAL_CONTINUATION_MODEL=qwen3:8b \
-LATTICE_EVAL_PROVIDER=ollama \
-LATTICE_EVAL_ENDPOINT=http://127.0.0.1:11434 \
-LATTICE_EVAL_RUNS=3 \
-  cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
+SOURCEWORK_EVAL_UTILITY_MODEL=qwen3:8b \
+SOURCEWORK_EVAL_CONTINUATION_MODEL=qwen3:8b \
+SOURCEWORK_EVAL_PROVIDER=ollama \
+SOURCEWORK_EVAL_ENDPOINT=http://127.0.0.1:11434 \
+SOURCEWORK_EVAL_RUNS=3 \
+  cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
     --test conversation_memory_evals -- --ignored --nocapture
 ```
 
 For an authenticated OpenAI-compatible llama.cpp endpoint, set
-`LATTICE_EVAL_PROVIDER=llamacpp`, use the endpoint's `/v1` base URL, and supply
-`LATTICE_EVAL_AUTH_HEADER_NAME` plus `LATTICE_EVAL_AUTH_HEADER_VALUE`. Credentials
+`SOURCEWORK_EVAL_PROVIDER=llamacpp`, use the endpoint's `/v1` base URL, and supply
+`SOURCEWORK_EVAL_AUTH_HEADER_NAME` plus `SOURCEWORK_EVAL_AUTH_HEADER_VALUE`. Credentials
 come from the existing provider configuration or the process environment; the
 harness does not write them to traces or artifact identity.
 
@@ -966,28 +966,28 @@ to the endpoint's available slots:
 
 ```bash
 SQLX_OFFLINE=true \
-LATTICE_EVAL_PROVIDER=llamacpp \
-LATTICE_EVAL_UTILITY_MODEL=/models/example.gguf \
-LATTICE_EVAL_CONTINUATION_MODEL=/models/example.gguf \
-LATTICE_EVAL_ENDPOINT=https://example.test/v1 \
-LATTICE_EVAL_AUTH_HEADER_NAME=Authorization \
-LATTICE_EVAL_AUTH_HEADER_VALUE='Bearer …' \
-LATTICE_EVAL_PROVIDER_ATTEMPTS=3 \
-LATTICE_EVAL_RETRY_BASE_DELAY_MS=1000 \
-LATTICE_EVAL_RUNS=3 \
-LATTICE_EVAL_CONCURRENCY=4 \
-  cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
+SOURCEWORK_EVAL_PROVIDER=llamacpp \
+SOURCEWORK_EVAL_UTILITY_MODEL=/models/example.gguf \
+SOURCEWORK_EVAL_CONTINUATION_MODEL=/models/example.gguf \
+SOURCEWORK_EVAL_ENDPOINT=https://example.test/v1 \
+SOURCEWORK_EVAL_AUTH_HEADER_NAME=Authorization \
+SOURCEWORK_EVAL_AUTH_HEADER_VALUE='Bearer …' \
+SOURCEWORK_EVAL_PROVIDER_ATTEMPTS=3 \
+SOURCEWORK_EVAL_RETRY_BASE_DELAY_MS=1000 \
+SOURCEWORK_EVAL_RUNS=3 \
+SOURCEWORK_EVAL_CONCURRENCY=4 \
+  cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
     --test conversation_memory_evals \
     release_baseline_covers_every_family_baseline_and_ablation -- \
     --ignored --nocapture --test-threads=1
 ```
 
 The full environment table is in the module doc comment at the top of
-`crates/lattice-desktop/tests/conversation_memory_evals.rs`. Blank completions and transient
+`crates/sourcework-desktop/tests/conversation_memory_evals.rs`. Blank completions and transient
 provider errors are retried with bounded exponential backoff; every logical
 call records its attempt count and retry reasons, and an exhausted retry budget
 fails the release baseline. Traces containing conversation text go to the
-system temp dir by default, overridable with `LATTICE_EVAL_LOG_DIR`, and must
+system temp dir by default, overridable with `SOURCEWORK_EVAL_LOG_DIR`, and must
 never be committed.
 
 The deterministic answer contract is a provenance check: it requires annotated
@@ -998,7 +998,7 @@ five tool rounds, matching the production loop; reaching that ceiling without a
 final answer is an explicit release-gate failure.
 
 For a long Qwen run interrupted after some cells complete, set
-`LATTICE_EVAL_RESUME_TRACE` to that run's JSONL file and rerun the same release
+`SOURCEWORK_EVAL_RESUME_TRACE` to that run's JSONL file and rerun the same release
 command. The harness reuses only `run_complete` checkpoints whose harness
 version, model endpoint and names, context and deadline settings, retry policy,
 prompt and validator versions, cycle cap, family, arm, and repeat index match.
@@ -1047,14 +1047,14 @@ Run tests against a temporary database; schema evolution must not be verified by
 
 ## 22. Research basis and limits
 
-These sources motivate the architecture, not proof that this exact design works in Lattice or with its chosen model:
+These sources motivate the architecture, not proof that this exact design works in Sourcework or with its chosen model:
 
 - [Anthropic: Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) describes compaction, structured notes outside the context window, and the risk of losing critical details through aggressive summarization. It motivates bounded working context plus durable memory.
 - [Letta: Memory blocks](https://www.letta.com/blog/memory-blocks/) describes persistent, size-limited blocks. It motivates explicit memory budgets rather than unrestricted transcript replay.
 - [LongMemEval, ICLR 2025](https://arxiv.org/abs/2410.10813) evaluates extraction, cross-session reasoning, temporal reasoning, updates, and abstention. It motivates separate correction/recall/continuation metrics.
 - [Mem0: Scalable long-term memory](https://arxiv.org/abs/2504.19413) studies extraction, consolidation, and retrieval as an alternative to supplying all history. Its reported benchmark results do not transfer automatically to this product.
 
-Source-linked exact evidence, the conservative transition rules, the repository schema, and the budget defaults in this document are design recommendations for Lattice. They require the tests and evaluations specified here.
+Source-linked exact evidence, the conservative transition rules, the repository schema, and the budget defaults in this document are design recommendations for Sourcework. They require the tests and evaluations specified here.
 
 ## 23. Instructions to the implementing agent
 

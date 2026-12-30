@@ -15,7 +15,7 @@ uses two providers selected explicitly when an activity is created:
 
 Python also has an optional container preset. Runtime support never gates notes,
 flashcards, lessons, quizzes, simulations or other subjects. Setup starts from
-the environment chooser; Lattice owns image selection, preparation and immutable
+the environment chooser; Sourcework owns image selection, preparation and immutable
 image resolution. Generated material receives the actual language, command and
 supported-dependency contract before generating the brief and independent checks.
 The model does not select images or execution commands.

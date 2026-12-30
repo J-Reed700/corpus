@@ -1,6 +1,6 @@
 # Source provenance and trust
 
-The labelled data that the source-trust rules are tested and calibrated against. The rules are in `crates/lattice-core/src/domain/provenance/`, and the design is in [`docs/design/2026-10-18-source-provenance-and-trust.md`](../../docs/design/2026-10-18-source-provenance-and-trust.md) (cited below as §n). Every file here is read by `cargo test -p lattice-core --lib provenance`, so if a rule or a label drifts, a test fails.
+The labelled data that the source-trust rules are tested and calibrated against. The rules are in `crates/sourcework-core/src/domain/provenance/`, and the design is in [`docs/design/2026-10-18-source-provenance-and-trust.md`](../../docs/design/2026-10-18-source-provenance-and-trust.md) (cited below as §n). Every file here is read by `cargo test -p sourcework-core --lib provenance`, so if a rule or a label drifts, a test fails.
 
 | File | Items | What it holds | Test |
 | --- | --- | --- | --- |
@@ -47,12 +47,12 @@ The pairs are built to be separable: the sweep finds a range of thresholds at F1
 
 ## How to run
 
-The tests run with `cargo test -p lattice-core --lib provenance`.
+The tests run with `cargo test -p sourcework-core --lib provenance`.
 
 After changing the pairs, the corpus or phrase-window sizing:
 
 1. `python3 -I evals/provenance/scripts/build_independence_pairs.py`
-2. `cargo test -p lattice-core --lib provenance::fixture_tests::record_independence_thresholds -- --ignored` rewrites `results/independence-thresholds.json`.
+2. `cargo test -p sourcework-core --lib provenance::fixture_tests::record_independence_thresholds -- --ignored` rewrites `results/independence-thresholds.json`.
 3. Set `POLICY.copy_overlap_threshold` and `POLICY.contained_copy_threshold` (`domain/provenance/policy.rs`) to the recorded thresholds. Until they match, `the_copy_thresholds_are_the_sweeps_f1_optimum` fails.
 
 After changing a source row, run `python3 -I evals/provenance/scripts/build_sources.py`.

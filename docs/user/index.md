@@ -1,7 +1,7 @@
-# Lattice User Documentation
+# Sourcework User Documentation
 
-Lattice is a local-first desktop knowledge base. You import documents and web
-pages, and Lattice indexes them on your computer so you can search them by
+Sourcework is a local-first desktop knowledge base. You import documents and web
+pages, and Sourcework indexes them on your computer so you can search them by
 keyword and by meaning, ask questions in a chat that cites its sources, keep a
 journal, save passages as references, work through a folder of code, review Git
 diffs, pull/merge requests, documents and folders with domain Lenses and inline
@@ -16,7 +16,7 @@ Edit mode, and build learning programs with flashcards.
   your computer.
 - **Answers with citations.** Chat answers point back to the passages they came
   from, and you can open the source from the citation.
-- **Pre-release.** Lattice does not migrate data from earlier pre-release
+- **Pre-release.** Sourcework does not migrate data from earlier pre-release
   builds. Keep a backup or export before you update.
 
 ## Documentation Guide
@@ -40,7 +40,7 @@ Edit mode, and build learning programs with flashcards.
 1. Check the [FAQ](faq.md) and the [Troubleshooting](troubleshooting.md) guide.
 2. Look at **Settings → System → Logs**, which shows recent log messages you can search
    and filter by severity.
-3. Report a problem on [GitHub Issues](https://github.com/J-Reed700/lattice/issues)
+3. Report a problem on [GitHub Issues](https://github.com/J-Reed700/sourcework/issues)
    with your operating system, what you did, what happened, and any relevant
    log lines.
 

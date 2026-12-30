@@ -1,8 +1,8 @@
 use super::*;
 
-const SERVICE: &str = "crates/lattice-learning/src/lessons/service.rs";
-const REPOSITORY: &str = "crates/lattice-learning/src/lessons/repository.rs";
-const TRANSACTIONS: &str = "crates/lattice-core/src/shared/persistence/transactions.rs";
+const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
+const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
+const TRANSACTIONS: &str = "crates/sourcework-core/src/shared/persistence/transactions.rs";
 const DEFERRED: &str = "begins a deferred transaction; use begin_write() or begin_read()";
 const BEGIN_WITH: &str = "begins with begin_with(); use begin_write() or begin_read()";
 
@@ -65,7 +65,7 @@ fn the_sync_server_may_begin_a_postgres_transaction() {
 }
 "#;
     assert_eq!(
-        found("crates/lattice-sync/src/service.rs", source),
+        found("crates/sourcework-sync/src/service.rs", source),
         Vec::<String>::new()
     );
     assert_eq!(
@@ -102,12 +102,12 @@ fn sql_in_a_service_a_di_file_and_a_trait_impl_is_flagged() {
             names(SERVICE, 2, "sqlx::query")
         ]
     );
-    let di = "crates/lattice-desktop/src/interfaces/di/memory.rs";
+    let di = "crates/sourcework-desktop/src/interfaces/di/memory.rs";
     assert_eq!(
         found(di, call),
         vec![sql(di, 2, "sqlx::query"), names(di, 2, "sqlx::query")]
     );
-    let port = "crates/lattice-core/src/application/ports/lessons.rs";
+    let port = "crates/sourcework-core/src/application/ports/lessons.rs";
     let implementation = r#"impl Port for Adapter {
     async fn get(&self, tx: &mut ReadTx) {
         sqlx::query_as::<_, Row>("SELECT 1").fetch_all(&mut **tx).await.unwrap();
@@ -137,11 +137,11 @@ fn the_same_sql_in_a_data_module_is_fine() {
         ]
     );
     for path in [
-        "crates/lattice-learning/src/lessons/repository.rs",
-        "crates/lattice-learning/src/lessons/repository/claims.rs",
-        "crates/lattice-index/src/embedding_store.rs",
-        "crates/lattice-store/src/lib.rs",
-        "crates/lattice-desktop/src/features/x/persistence/mod.rs",
+        "crates/sourcework-learning/src/lessons/repository.rs",
+        "crates/sourcework-learning/src/lessons/repository/claims.rs",
+        "crates/sourcework-index/src/embedding_store.rs",
+        "crates/sourcework-store/src/lib.rs",
+        "crates/sourcework-desktop/src/features/x/persistence/mod.rs",
     ] {
         assert_eq!(found(path, call), Vec::<String>::new(), "{path}");
     }
@@ -663,28 +663,28 @@ async fn helper(pool: &Database) {
 #[test]
 fn data_modules_are_matched_by_segment_or_stem() {
     for path in [
-        "crates/lattice-store/src/lib.rs",
-        "crates/lattice-learning/src/lessons/repository.rs",
-        "crates/lattice-learning/src/lessons/repository/claims.rs",
-        "crates/lattice-learning/src/repositories/claims.rs",
-        "crates/lattice-index/src/embedding_store.rs",
-        "crates/lattice-index/src/embedding_store/rows.rs",
-        "crates/lattice-index/src/lessons_repository.rs",
-        "crates/lattice-core/src/shared/persistence/mod.rs",
-        "crates/lattice-core/src/shared/storage.rs",
-        "crates/lattice-core/src/shared/database/pool.rs",
-        "crates/lattice-core/src/shared/migrations.rs",
-        "crates/lattice-core/src/store/mod.rs",
+        "crates/sourcework-store/src/lib.rs",
+        "crates/sourcework-learning/src/lessons/repository.rs",
+        "crates/sourcework-learning/src/lessons/repository/claims.rs",
+        "crates/sourcework-learning/src/repositories/claims.rs",
+        "crates/sourcework-index/src/embedding_store.rs",
+        "crates/sourcework-index/src/embedding_store/rows.rs",
+        "crates/sourcework-index/src/lessons_repository.rs",
+        "crates/sourcework-core/src/shared/persistence/mod.rs",
+        "crates/sourcework-core/src/shared/storage.rs",
+        "crates/sourcework-core/src/shared/database/pool.rs",
+        "crates/sourcework-core/src/shared/migrations.rs",
+        "crates/sourcework-core/src/store/mod.rs",
     ] {
         assert!(is_data_module(path), "{path}");
     }
     for path in [
-        "crates/lattice-learning/src/lessons/service.rs",
-        "crates/lattice-learning/src/lessons/restore.rs",
-        "crates/lattice-learning/src/lessons/storefront.rs",
-        "crates/lattice-learning/src/lessons/store_things.rs",
-        "crates/lattice-learning/src/lessons/repository_helpers.rs",
-        "crates/lattice-desktop/src/interfaces/di/memory.rs",
+        "crates/sourcework-learning/src/lessons/service.rs",
+        "crates/sourcework-learning/src/lessons/restore.rs",
+        "crates/sourcework-learning/src/lessons/storefront.rs",
+        "crates/sourcework-learning/src/lessons/store_things.rs",
+        "crates/sourcework-learning/src/lessons/repository_helpers.rs",
+        "crates/sourcework-desktop/src/interfaces/di/memory.rs",
     ] {
         assert!(!is_data_module(path), "{path}");
     }

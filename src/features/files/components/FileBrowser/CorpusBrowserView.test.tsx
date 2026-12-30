@@ -73,9 +73,9 @@ function makeApi(): ApiClient {
 const makeSource = (overrides: Partial<CorpusSourceDto> = {}): CorpusSourceDto => ({
   id: 'explorer:abc',
   provider: 'explorer',
-  name: 'lattice',
-  displayPath: '~/Projects/lattice',
-  rootPath: '/Users/ada/Projects/lattice',
+  name: 'sourcework',
+  displayPath: '~/Projects/sourcework',
+  rootPath: '/Users/ada/Projects/sourcework',
   exists: true,
   pinned: false,
   entryCount: 3,
@@ -188,7 +188,7 @@ describe('CorpusBrowserView', () => {
     expect(screen.queryByRole('menuitem', { name: 'Rename' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Explorer' }));
-    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/lattice', 'src/app.ts');
+    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/sourcework', 'src/app.ts');
   });
 
   it('lazily expands directories in tree mode without fetching collapsed subtrees', async () => {
@@ -261,7 +261,7 @@ describe('CorpusBrowserView', () => {
     expect(screen.getByText('L40–L45')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open corpus.rs in Explorer at L40–L45' }));
-    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/lattice', 'src/corpus.rs', 40);
+    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/sourcework', 'src/corpus.rs', 40);
 
     fireEvent.click(screen.getByText('pub struct CorpusSourceDto {'));
     expect(onEntryOpen).toHaveBeenCalledWith(
@@ -283,7 +283,7 @@ describe('CorpusBrowserView', () => {
     expect(screen.getByText('This workspace has not been indexed yet.')).toBeInTheDocument();
     const openButtons = screen.getAllByRole('button', { name: 'Open in Explorer' });
     fireEvent.click(openButtons[0]);
-    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/lattice');
+    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/sourcework');
   });
 
   it('hides Open in Explorer button when capability is false', () => {

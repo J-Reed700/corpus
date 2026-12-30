@@ -93,7 +93,7 @@ function VirtualizedMessageListImpl<T>(
     window.addEventListener('focus', refresh);
     window.addEventListener('resize', refresh);
     window.addEventListener('pageshow', refresh);
-    window.addEventListener('lattice:window-focused', refresh);
+    window.addEventListener('sourcework:window-focused', refresh);
     document.addEventListener('visibilitychange', refresh);
     refresh();
 
@@ -105,7 +105,7 @@ function VirtualizedMessageListImpl<T>(
       window.removeEventListener('focus', refresh);
       window.removeEventListener('resize', refresh);
       window.removeEventListener('pageshow', refresh);
-      window.removeEventListener('lattice:window-focused', refresh);
+      window.removeEventListener('sourcework:window-focused', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [refreshMeasurements]);

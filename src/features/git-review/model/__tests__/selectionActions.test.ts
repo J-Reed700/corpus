@@ -14,7 +14,7 @@ import type { RoundRevisions } from '../tangents';
 
 const WORKTREE: RoundRevisions = { headKind: 'worktree', headCommit: 'h'.repeat(40), baseCommit: 'b'.repeat(40) };
 const COMMITS: RoundRevisions = { headKind: 'commit', headCommit: 'h'.repeat(40), baseCommit: 'b'.repeat(40) };
-const ROOT = '/code/lattice';
+const ROOT = '/code/sourcework';
 
 describe('availableActions', () => {
   it('allows every action on lines of a file’s new version in a repository on disk', () => {

@@ -13,7 +13,7 @@ export function ForgeHostsDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Code hosts</DialogTitle>
-          <DialogDescription>Where Lattice reads change requests from, and publishes your comments to when you choose.</DialogDescription>
+          <DialogDescription>Where Sourcework reads change requests from, and publishes your comments to when you choose.</DialogDescription>
         </DialogHeader>
         <ForgeHostsSettings inDialog />
       </DialogContent>

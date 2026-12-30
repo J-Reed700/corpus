@@ -4,7 +4,7 @@ export const MEMORY_ROOT_QUERY_KEY = ['memory'] as const;
 
 /**
  * Invalidates every view of a memory: the Memory page, the in-chat drawers, and
- * who outside Lattice can read it.
+ * who outside Sourcework can read it.
  */
 export async function invalidateAllMemoryQueries(queryClient: QueryClient): Promise<void> {
   await Promise.all([

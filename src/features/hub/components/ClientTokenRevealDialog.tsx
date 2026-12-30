@@ -54,12 +54,12 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
     return <Icon className={className} />;
   };
 
-  const claudeCodeSnippet = `claude mcp add --transport http lattice "${result.mcpEndpoint}" \\\n  --header "Authorization: Bearer ${result.token}"`;
+  const claudeCodeSnippet = `claude mcp add --transport http sourcework "${result.mcpEndpoint}" \\\n  --header "Authorization: Bearer ${result.token}"`;
 
   const desktopJsonSnippet = JSON.stringify(
     {
       mcpServers: {
-        lattice: {
+        sourcework: {
           url: result.mcpEndpoint,
           headers: {
             Authorization: `Bearer ${result.token}`,
@@ -74,11 +74,11 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
   const stdioSnippet = JSON.stringify(
     {
       mcpServers: {
-        lattice: {
-          command: 'lattice-mcp-stdio',
+        sourcework: {
+          command: 'sourcework-mcp-stdio',
           args: ['--hub', result.mcpEndpoint],
           env: {
-            LATTICE_HUB_TOKEN: result.token,
+            SOURCEWORK_HUB_TOKEN: result.token,
           },
         },
       },
@@ -96,7 +96,7 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
           <DialogTitle>Save bearer token for {result.name}</DialogTitle>
         </div>
         <DialogDescription>
-          This 256-bit token is shown <strong>once</strong>. Lattice stores only its SHA-256
+          This 256-bit token is shown <strong>once</strong>. Sourcework stores only its SHA-256
           digest and cannot reveal it again — if lost, rotate the token.
         </DialogDescription>
 

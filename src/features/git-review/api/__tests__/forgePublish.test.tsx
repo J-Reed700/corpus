@@ -57,7 +57,7 @@ const PUBLISHED = [
   gitReviewKeys.reviewLists,
 ];
 
-/** A change of publish mode is Lattice's own: the host is not asked, so the change request is left as it is. */
+/** A change of publish mode is Sourcework's own: the host is not asked, so the change request is left as it is. */
 const GATHERED = [discussionKeys.of('r1'), gitReviewKeys.filesOf('r1'), gitReviewKeys.review('r1'), gitReviewKeys.reviewLists];
 
 describe('gathering comments into the review', () => {
@@ -94,7 +94,7 @@ describe('gathering comments into the review', () => {
     expect(gitReviewSetPublishMode).toHaveBeenCalledWith(['newer'], 'pending');
   });
 
-  it('does not reject when the comment could not be gathered: it stays in Lattice with its badge', async () => {
+  it('does not reject when the comment could not be gathered: it stays in Sourcework with its badge', async () => {
     api = createTestApi({ gitReviewSetPublishMode: vi.fn().mockResolvedValue(failed('This host takes no comments')) });
     const { result } = renderHook(() => useQueueForReview('r1'), { wrapper });
     await act(async () => {

@@ -39,7 +39,7 @@ const discussions = (): Wire.DiscussionDto[] => [
     anchorStatus: 'outdated',
     comments: [pending('c3', 'Old remark')],
   }),
-  // Not the reader's yet, only in Lattice, or already on the host: none of them is in a review.
+  // Not the reader's yet, only in Sourcework, or already on the host: none of them is in a review.
   discussionFixture({ id: 'd4', comments: [draftFixture({ id: 'draft', publishState: 'pending' }), ownCommentFixture({ id: 'kept', publishState: 'local' })] }),
   discussionFixture({ id: 'd5', comments: [ownCommentFixture({ id: 'done', publishState: 'published' })] }),
 ];
@@ -84,7 +84,7 @@ describe('what will be published', () => {
     expect(items[2]).toHaveTextContent('src/c.rs');
   });
 
-  it('never lists a model’s draft, a comment kept to Lattice, or one already published', async () => {
+  it('never lists a model’s draft, a comment kept to Sourcework, or one already published', async () => {
     open();
     await screen.findByText('3 comments will be published');
     const text = dialog().textContent ?? '';
@@ -441,7 +441,7 @@ describe('when the change request has new commits', () => {
   });
 
   it('does not ask for a refresh for another conflict, such as drafts of someone else’s on the host', async () => {
-    const message = 'There are drafts on this merge request that Lattice did not make. Publish or discard them on GitLab first.';
+    const message = 'There are drafts on this merge request that Sourcework did not make. Publish or discard them on GitLab first.';
     const gitReviewSubmitForgeReview = vi.fn().mockResolvedValue({
       ok: false,
       error: message,

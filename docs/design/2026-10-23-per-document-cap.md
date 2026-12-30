@@ -25,7 +25,7 @@ Line numbers are `main` (`c694fc79`) unless marked
 ## 1. Verdict: harmful, and never justified by a measurement
 
 **What it is.** `PER_DOCUMENT_CAP = 4`,
-`crates/lattice-desktop/src/features/search/use_cases/hybrid_search.rs:86`. In `fuse()`
+`crates/sourcework-desktop/src/features/search/use_cases/hybrid_search.rs:86`. In `fuse()`
 (:395-452) the RRF-ordered list is walked once; a document's 5th and later passages go to
 `deferred`, which is appended after every `selected` passage, then `truncate(limit)`
 (:433-451). So the cap does not reorder within the list so much as **cut**: in any library
@@ -55,7 +55,7 @@ that answers"). Two of the five fusion call sites have already opted out because
   text: `deduplicate_sources` (`retrieval/source_citations.rs:190`) keys on
   `(document_id, chunk_id)` (URL for web); the reranker reorders but does not dedup;
   neighbour expansion adds adjacent chunks; `EvidenceBudget::select`
-  (`lattice-core/.../context_assembler/budget.rs:407`) charges tokens and does not
+  (`sourcework-core/.../context_assembler/budget.rs:407`) charges tokens and does not
   recognise repeats. So there is no duplicate handling anywhere, and the cap is not one.
 - Its real effect is a document-diversity prior on every ranked list: chat first pass,
   the corrective pass union (`fuse_passes`), the model's `semantic_search` tool
@@ -166,9 +166,9 @@ or the candidate pool; nothing is thresholded on a guessed similarity.
 - `PER_DOCUMENT_CAP` and the `per_document`/`deferred` walk in `fuse()`
   (`hybrid_search.rs:83-86, 433-451`); `fuse` becomes: RRF order, apply branch signals,
   `truncate(limit)`.
-- `Spread` (`lattice-core/src/application/contracts/search/ranking.rs:29-36`), its
+- `Spread` (`sourcework-core/src/application/contracts/search/ranking.rs:29-36`), its
   re-export (`contracts/search.rs:19`), the `spread` parameter on the port
-  (`lattice-core/src/application/ports/hybrid_search.rs:50-55`), on the impl
+  (`sourcework-core/src/application/ports/hybrid_search.rs:50-55`), on the impl
   (`search/trait_def.rs` fuse), and on `HybridSearchUseCase::fuse`.
 - Call sites (branch line numbers): `hybrid_search.rs:318`; `library_search.rs:112, 181,
   386`; `learning/.../ranking.rs:146`. Each loses the third argument. No flag, no shim.
@@ -230,7 +230,7 @@ is structural (previous/self/next chunk inside the same section, SQL `LIMIT 3`,
 is the same 8 in the eval (`NEIGHBOR_HEADROOM`, `examples/retrieval_eval/main.rs:176`).
 
 Derivation: `kb_search_limit = retrieval_depth(evidence_tokens, passage_chars, ...)`
-(`kb_retrieval.rs:149`; `lattice-core/.../grounded_generation/mod.rs:246`) is already the
+(`kb_retrieval.rs:149`; `sourcework-core/.../grounded_generation/mod.rs:246`) is already the
 evidence budget expressed in passages. Neighbours are evidence and cost budget like any
 passage, and the rework's own placement says anchor and context are "kept or cut
 together". So:
@@ -278,7 +278,7 @@ of number and out of scope here; note it for the follow-up list.
 
 Related fixed numbers seen on the way, not in scope, listed so they are not mistaken for
 derived ones: `BRANCH_DEPTH = 3` (`hybrid_search.rs:76`), `POOL_MULTIPLIER = 3` and
-`POOL_MAX = 64` (`lattice-core/.../ranking.rs:47-49`, the latter with a cost rationale),
+`POOL_MAX = 64` (`sourcework-core/.../ranking.rs:47-49`, the latter with a cost rationale),
 `HYBRID_VECTOR_FLOOR = 0.15` (:82), `CONVERSATION_TERMS = 12`.
 
 ## 4. Sequencing: follow the rework branch, do not fold into it

@@ -66,7 +66,7 @@ type LearningState = {
 /** Holds the first lesson for review with these claims; returns its id and title. */
 export async function holdLessonForReview(page: Page, claims: ReturnType<typeof claimFixture>[], verified = 9) {
   return page.evaluate(({ claims: held, verified: alreadyVerified }) => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: LearningState }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: LearningState }).__SOURCEWORK_LEARNING_STATE__;
     const lesson = state.program.modules[0].lessons[0];
     lesson.preparation = 'outline';
     lesson.blocks = [];
@@ -89,5 +89,5 @@ export async function holdLessonForReview(page: Page, claims: ReturnType<typeof 
 }
 
 export async function unsupportedCommands(page: Page) {
-  return page.evaluate(() => (window as unknown as { __LATTICE_LEARNING_STATE__: { unsupportedCommands: string[] } }).__LATTICE_LEARNING_STATE__.unsupportedCommands);
+  return page.evaluate(() => (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { unsupportedCommands: string[] } }).__SOURCEWORK_LEARNING_STATE__.unsupportedCommands);
 }

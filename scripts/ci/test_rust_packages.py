@@ -38,22 +38,22 @@ def metadata(*members):
     return {"workspace_root": ROOT, "packages": list(members)}
 
 
-def lattice():
+def sourcework():
     return metadata(
-        member("lattice-core"),
-        member("lattice-index", [("lattice-core", None)]),
-        member("lattice-store", [("lattice-core", None)]),
+        member("sourcework-core"),
+        member("sourcework-index", [("sourcework-core", None)]),
+        member("sourcework-store", [("sourcework-core", None)]),
         member(
-            "lattice-learning",
-            [("lattice-core", None), ("lattice-index", None), ("lattice-store", None)],
+            "sourcework-learning",
+            [("sourcework-core", None), ("sourcework-index", None), ("sourcework-store", None)],
         ),
         member(
-            "lattice-desktop",
+            "sourcework-desktop",
             [
-                ("lattice-core", None),
-                ("lattice-index", None),
-                ("lattice-store", None),
-                ("lattice-learning", None),
+                ("sourcework-core", None),
+                ("sourcework-index", None),
+                ("sourcework-store", None),
+                ("sourcework-learning", None),
             ],
             bins=["export_bindings"],
         ),
@@ -62,38 +62,38 @@ def lattice():
 
 class SelectTests(unittest.TestCase):
     def check(self, files, expected, meta=None):
-        self.assertEqual(rust_packages.select(files, meta or lattice()), expected, files)
+        self.assertEqual(rust_packages.select(files, meta or sourcework()), expected, files)
 
     def test_desktop_changes_select_only_desktop(self):
-        self.check(["crates/lattice-desktop/src/a.rs"], "-p lattice-desktop")
-        self.check(["crates/lattice-desktop/tests/x.rs"], "-p lattice-desktop")
+        self.check(["crates/sourcework-desktop/src/a.rs"], "-p sourcework-desktop")
+        self.check(["crates/sourcework-desktop/tests/x.rs"], "-p sourcework-desktop")
 
     def test_dependents_are_added(self):
         self.check(
-            ["crates/lattice-learning/src/a.rs"],
-            "-p lattice-desktop -p lattice-learning",
+            ["crates/sourcework-learning/src/a.rs"],
+            "-p sourcework-desktop -p sourcework-learning",
         )
         self.check(
-            ["crates/lattice-index/src/a.rs"],
-            "-p lattice-desktop -p lattice-index -p lattice-learning",
+            ["crates/sourcework-index/src/a.rs"],
+            "-p sourcework-desktop -p sourcework-index -p sourcework-learning",
         )
         self.check(
-            ["crates/lattice-store/src/a.rs"],
-            "-p lattice-desktop -p lattice-learning -p lattice-store",
+            ["crates/sourcework-store/src/a.rs"],
+            "-p sourcework-desktop -p sourcework-learning -p sourcework-store",
         )
 
     def test_core_selects_everything(self):
-        self.check(["crates/lattice-core/src/a.rs"], "--workspace")
+        self.check(["crates/sourcework-core/src/a.rs"], "--workspace")
 
     def test_several_files_union(self):
         self.check(
-            ["crates/lattice-desktop/src/a.rs", "crates/lattice-learning/src/a.rs"],
-            "-p lattice-desktop -p lattice-learning",
+            ["crates/sourcework-desktop/src/a.rs", "crates/sourcework-learning/src/a.rs"],
+            "-p sourcework-desktop -p sourcework-learning",
         )
 
     def test_generated_bindings_select_the_exporting_member(self):
-        self.check(["src/lib/bindings.ts"], "-p lattice-desktop")
-        self.check(["src/shared/ipc/routes.generated.ts"], "-p lattice-desktop")
+        self.check(["src/lib/bindings.ts"], "-p sourcework-desktop")
+        self.check(["src/shared/ipc/routes.generated.ts"], "-p sourcework-desktop")
 
     def test_bindings_without_exporter_select_workspace(self):
         self.check(["src/lib/bindings.ts"], "--workspace", metadata(member("a"), member("b")))
@@ -104,15 +104,15 @@ class SelectTests(unittest.TestCase):
 
     def test_everything_else_selects_workspace(self):
         for path in [
-            "crates/lattice-desktop/Cargo.toml",
-            "crates/lattice-desktop/build.rs",
-            "crates/lattice-desktop/scripts/sidecar/llama-architectures.txt",
-            "crates/lattice-desktop/resources/learning-node/Dockerfile",
+            "crates/sourcework-desktop/Cargo.toml",
+            "crates/sourcework-desktop/build.rs",
+            "crates/sourcework-desktop/scripts/sidecar/llama-architectures.txt",
+            "crates/sourcework-desktop/resources/learning-node/Dockerfile",
             "Cargo.lock",
             "Cargo.toml",
             "evals/provenance/x.json",
             "scripts/x.py",
-            "crates/lattice-sync/src/lib.rs",
+            "crates/sourcework-sync/src/lib.rs",
             "crates/vendor/readability-js/src/lib.rs",
             ".cargo/config.toml",
         ]:
@@ -120,7 +120,7 @@ class SelectTests(unittest.TestCase):
                 self.check([path], "--workspace")
 
     def test_one_unmapped_file_widens_the_selection(self):
-        self.check(["crates/lattice-desktop/src/a.rs", "Cargo.lock"], "--workspace")
+        self.check(["crates/sourcework-desktop/src/a.rs", "Cargo.lock"], "--workspace")
 
     def test_empty_list_selects_workspace(self):
         self.check([], "--workspace")
@@ -164,7 +164,7 @@ class MainTests(unittest.TestCase):
         return str(path)
 
     def test_cargo_metadata_failure_falls_back(self):
-        path = self.files("crates/lattice-desktop/src/a.rs\n")
+        path = self.files("crates/sourcework-desktop/src/a.rs\n")
         code, printed = self.run_main(
             path, side_effect=subprocess.CalledProcessError(101, "cargo")
         )
@@ -172,7 +172,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual(printed, [("packages=--workspace",)])
 
     def test_cargo_metadata_timeout_falls_back(self):
-        path = self.files("crates/lattice-desktop/src/a.rs\n")
+        path = self.files("crates/sourcework-desktop/src/a.rs\n")
         code, printed = self.run_main(
             path, side_effect=subprocess.TimeoutExpired("cargo", 120)
         )
@@ -185,11 +185,11 @@ class MainTests(unittest.TestCase):
         self.assertEqual(printed, [("packages=--workspace",)])
 
     def test_prints_the_selection(self):
-        path = self.files("\ncrates/lattice-desktop/src/a.rs\n\n")
-        done = subprocess.CompletedProcess([], 0, stdout=json.dumps(lattice()))
+        path = self.files("\ncrates/sourcework-desktop/src/a.rs\n\n")
+        done = subprocess.CompletedProcess([], 0, stdout=json.dumps(sourcework()))
         code, printed = self.run_main(path, return_value=done)
         self.assertEqual(code, 0)
-        self.assertEqual(printed, [("packages=-p lattice-desktop",)])
+        self.assertEqual(printed, [("packages=-p sourcework-desktop",)])
 
 
 class RepoGuardTests(unittest.TestCase):

@@ -2,14 +2,14 @@
 
 **Last updated:** 2026-12-24
 
-Lattice currently has three programmatic surfaces with different compatibility
+Sourcework currently has three programmatic surfaces with different compatibility
 boundaries:
 
 1. the desktop application's Tauri IPC contract, which ships with its renderer;
-2. the headless Memory Hub Streamable HTTP MCP surface in `crates/lattice-mcp/`
-   (hosted by `crates/lattice-desktop/src/bin/lattice-hub.rs`, with the
-   standalone stdio bridge in `crates/lattice-mcp-stdio/`);
-3. the optional Rust sync-service scaffold in `crates/lattice-sync/`, which exposes HTTP
+2. the headless Memory Hub Streamable HTTP MCP surface in `crates/sourcework-mcp/`
+   (hosted by `crates/sourcework-desktop/src/bin/sourcework-hub.rs`, with the
+   standalone stdio bridge in `crates/sourcework-mcp-stdio/`);
+3. the optional Rust sync-service scaffold in `crates/sourcework-sync/`, which exposes HTTP
    routes under `/v1/sync` but is not connected to the desktop application.
 
 None of these surfaces is a supported third-party desktop plugin API.
@@ -40,19 +40,19 @@ permission, binding export inventory, generated binding, and frontend call site
 in the same change. The detailed checklist is in
 [Function Calling Implementation Guide](FUNCTION_CALLING_IMPLEMENTATION_GUIDE.md#adding-or-changing-an-ipc-command).
 
-Because Lattice is pre-release, old desktop builds are not promised
+Because Sourcework is pre-release, old desktop builds are not promised
 compatibility with a newer backend or renderer. A released application always
 uses the IPC implementation bundled with that release.
 
 ## Memory Hub Streamable HTTP MCP
 
-`crates/lattice-mcp/` exposes the stateless Streamable HTTP MCP router for the
-memory hub (`crates/lattice-hub/`), hosted by the `lattice-hub` binary
-(`crates/lattice-desktop/src/bin/lattice-hub.rs`) and reachable from stdio-only
-MCP clients through `crates/lattice-mcp-stdio/`.
+`crates/sourcework-mcp/` exposes the stateless Streamable HTTP MCP router for the
+memory hub (`crates/sourcework-hub/`), hosted by the `sourcework-hub` binary
+(`crates/sourcework-desktop/src/bin/sourcework-hub.rs`) and reachable from stdio-only
+MCP clients through `crates/sourcework-mcp-stdio/`.
 
 Its current routes (source of truth:
-[`crates/lattice-mcp/src/transport/protocol.rs`](../../crates/lattice-mcp/src/transport/protocol.rs)) are:
+[`crates/sourcework-mcp/src/transport/protocol.rs`](../../crates/sourcework-mcp/src/transport/protocol.rs)) are:
 
 - `POST /mcp` — authenticated JSON-RPC 2.0 endpoint supporting MCP protocol
   revisions `2025-06-18`, `2025-03-26`, and `2024-11-05` with no
@@ -71,11 +71,11 @@ before bearer-token authentication (`Authorization: Bearer …`), and all
 authenticated routes reject unauthorized requests before buffering body bytes.
 Protocol version negotiation on `/mcp` follows the MCP specification via
 `initialize` and the `MCP-Protocol-Version` header; `/v1/*` routes remain
-pre-release and update in lockstep with `lattice-hub` and `lattice-mcp-stdio`.
+pre-release and update in lockstep with `sourcework-hub` and `sourcework-mcp-stdio`.
 
 ## Sync HTTP scaffold
 
-[`crates/lattice-sync/`](../../crates/lattice-sync/README.md) contains an implemented Axum service
+[`crates/sourcework-sync/`](../../crates/sourcework-sync/README.md) contains an implemented Axum service
 scaffold. The desktop application does not call it yet. Its current routes are:
 
 - `GET /healthz`
@@ -87,13 +87,13 @@ scaffold. The desktop application does not call it yet. Its current routes are:
 - `GET /v1/sync/status/{device_id}`
 
 The route registration is the source of truth:
-[`crates/lattice-sync/src/http/mod.rs`](../../crates/lattice-sync/src/http/mod.rs) and
-[`crates/lattice-sync/src/http/routes/sync.rs`](../../crates/lattice-sync/src/http/routes/sync.rs).
+[`crates/sourcework-sync/src/http/mod.rs`](../../crates/sourcework-sync/src/http/mod.rs) and
+[`crates/sourcework-sync/src/http/routes/sync.rs`](../../crates/sourcework-sync/src/http/routes/sync.rs).
 
 `v1` is the current route namespace, not a production stability or support
 promise. While the service remains a disconnected scaffold, request and response
 shapes may change without a deprecation window. Any such change must update the
-route types, service and persistence tests, and `crates/lattice-sync/README.md` together.
+route types, service and persistence tests, and `crates/sourcework-sync/README.md` together.
 
 Once the desktop app or an external client depends on the service, incompatible
 changes require a new major route namespace. Removing or renaming routes,
@@ -120,13 +120,13 @@ npm run contracts:commands
 Memory Hub MCP checks run from the repository root:
 
 ```bash
-cargo test -p lattice-hub -p lattice-mcp -p lattice-mcp-stdio --lib
+cargo test -p sourcework-hub -p sourcework-mcp -p sourcework-mcp-stdio --lib
 ```
 
 Sync service checks run from its crate:
 
 ```bash
-cd crates/lattice-sync
+cd crates/sourcework-sync
 cargo test --lib
 ```
 
@@ -134,6 +134,6 @@ PostgreSQL persistence contracts are opt-in because they require a disposable
 database:
 
 ```bash
-cd crates/lattice-sync
+cd crates/sourcework-sync
 cargo test --test sync_persistence -- --ignored
 ```

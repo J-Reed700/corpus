@@ -97,7 +97,7 @@ export function CustomLensDialog({ lens, onClose, onSaved, onDeleted }: CustomLe
           <DialogHeader>
             <DialogTitle>{lens ? 'Edit review rubric' : 'Create custom rubric'}</DialogTitle>
             <DialogDescription>
-              Define the criteria Lattice uses when reviewing with AI and framing feedback.
+              Define the criteria Sourcework uses when reviewing with AI and framing feedback.
             </DialogDescription>
           </DialogHeader>
 

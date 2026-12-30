@@ -5,11 +5,11 @@
 **Superseded** - Originally implemented in Phase 1 (2025-11-15)
 
 - **2026-10-02:** `ort` (and `fastembed`) were removed in favor of Candle.
-- **Current (v1.0):** Local embeddings, cross-encoder reranking, and local chat generation all run on GGUF models via the bundled `llama-server` sidecar (`crates/lattice-desktop/src/features/embedding/llama_cpp/` and `crates/lattice-desktop/src/features/search/engine/reranker/`), removing the separate Rust ML runtime dependency.
+- **Current (v1.0):** Local embeddings, cross-encoder reranking, and local chat generation all run on GGUF models via the bundled `llama-server` sidecar (`crates/sourcework-desktop/src/features/embedding/llama_cpp/` and `crates/sourcework-desktop/src/features/search/engine/reranker/`), removing the separate Rust ML runtime dependency.
 
 ## Context
 
-The Lattice desktop application requires **local embedding generation** to convert text documents into semantic vectors for similarity search. This is a core capability that must work:
+The Sourcework desktop application requires **local embedding generation** to convert text documents into semantic vectors for similarity search. This is a core capability that must work:
 
 - **Offline**: No internet connection or API calls required
 - **Fast**: Sub-second embedding generation for typical documents (<10K tokens)
@@ -99,7 +99,7 @@ impl EmbeddingModel {
 ### Model Files
 
 ```
-crates/lattice-desktop/models/
+crates/sourcework-desktop/models/
 ├── all-MiniLM-L6-v2/
 │   ├── model_quantized.onnx          # ~25MB (INT8 quantized)
 │   ├── tokenizer.json                # ~1.3MB

@@ -2,7 +2,7 @@
  * Unified CorpusSource domain and wire DTO types.
  *
  * Kept 1:1 with the Specta-exported Rust contracts in
- * `crates/lattice-core/src/{domain,application/contracts}/corpus.rs`
+ * `crates/sourcework-core/src/{domain,application/contracts}/corpus.rs`
  * so consumer features (`corpus`, `files`, `reading`, `explorer`) never
  * statically value-import `@/lib/bindings` and never couple across features.
  */

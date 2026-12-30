@@ -1,8 +1,8 @@
 use super::*;
 
-const SERVICE: &str = "crates/lattice-learning/src/lessons/service.rs";
-const REPOSITORY: &str = "crates/lattice-learning/src/lessons/repository.rs";
-const OWNER: &str = "crates/lattice-desktop/src/features/indexing/library_owner.rs";
+const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
+const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
+const OWNER: &str = "crates/sourcework-desktop/src/features/indexing/library_owner.rs";
 
 fn found(path: &str, source: &str) -> Vec<String> {
     let ast = syn::parse_file(source).unwrap();
@@ -126,7 +126,7 @@ fn the_same_types_are_fine_in_a_data_module_and_test_code_and_refused_in_the_syn
 pub async fn go(tx: &mut sqlx::Transaction<'_, Sqlite>, c: &mut sqlx::SqliteConnection) {}
 "#;
     assert_eq!(found(REPOSITORY, source), Vec::<String>::new());
-    let sync = "crates/lattice-sync/src/service.rs";
+    let sync = "crates/sourcework-sync/src/service.rs";
     assert_eq!(
         found(sync, source),
         vec![

@@ -6,18 +6,18 @@
  * pair already exists.
  */
 
-.lattice-passage-block {
+.sourcework-passage-block {
   background-color: hsl(var(--accent-muted));
   box-shadow: inset 2px 0 0 hsl(var(--accent));
   border-radius: 2px;
 }
 
-.lattice-passage-term {
+.sourcework-passage-term {
   background-color: hsl(var(--accent-muted));
   border-radius: 2px;
 }
 
-.lattice-pdf-mark {
+.sourcework-pdf-mark {
   background-color: hsl(var(--highlight));
   color: transparent;
   border-radius: 2px;

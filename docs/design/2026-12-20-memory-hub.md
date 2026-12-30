@@ -1,11 +1,11 @@
-# Memory hub: Lattice as the personal memory every agent reads
+# Memory hub: Sourcework as the personal memory every agent reads
 
 2026-12-20 (revised). Status: P1–P3.5 implemented; P4 deferred. Research behind it:
 `~/Code/reports/Personal AI memory layer.md` and its notes folder.
 
 ## 1. What it is
 
-Lattice already holds the user's library, a hybrid search over it, local
+Sourcework already holds the user's library, a hybrid search over it, local
 embedding and reranking models, span-exact citations, and a memory ledger
 with a `personal` scope. The memory hub adds a way in. It is a headless-first
 MCP endpoint and spoke uplink that lets Builder, Claude Code, Claude Desktop,
@@ -18,19 +18,19 @@ Cursor, and remote connectors:
 
 Each client sees only the vaults it has been granted.
 
-One always-on headless Lattice server is the **hub**: the single source of
-truth that agents query. Other Lattices (such as the Mac desktop app) are
+One always-on headless Sourcework server is the **hub**: the single source of
+truth that agents query. Other Sourceworks (such as the Mac desktop app) are
 **spokes**: they push new documents and extracted memories up to the hub and
 never answer external agent queries. Federation (querying every instance and
 merging the results) is rejected in §12.
 
 ```
- Builder ─stdio─▶ lattice-mcp-stdio ─┐
- Claude Code ──────── HTTP ──────────┤        ┌──────────── Lattice (hub) ─────────────┐
- Claude Desktop / Cursor ── HTTP ────┼─▶ /mcp │ lattice-mcp ─▶ lattice-hub ─▶ ports    │
+ Builder ─stdio─▶ sourcework-mcp-stdio ─┐
+ Claude Code ──────── HTTP ──────────┤        ┌──────────── Sourcework (hub) ─────────────┐
+ Claude Desktop / Cursor ── HTTP ────┼─▶ /mcp │ sourcework-mcp ─▶ sourcework-hub ─▶ ports    │
  claude.ai connector ─ HTTPS (P4) ───┘        │ (transport)    (policy,        │       │
                                               │                 use cases)     ▼       │
- Lattice (spoke) ── PUT /v1/blobs ──────────▶ │ adapters in lattice-desktop over the   │
+ Sourcework (spoke) ── PUT /v1/blobs ──────────▶ │ adapters in sourcework-desktop over the   │
                  ── import / remember ──────▶ │ existing search, ledger, CAS, jobs     │
                                               └─────────────────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ merging the results) is rejected in §12.
 | Open/closed | New clients, auth schemes, search sources and hosts arrive as new adapters. The hub's code doesn't change. |
 | Liskov | Every `PassageSearch` returns the same `Passage` contract (library, folder index, test fake), so callers never branch on the source. |
 | Interface segregation | Read ports and write ports are split. A read-only deployment wires no writer. |
-| Dependency inversion | `lattice-hub` owns its ports. `lattice-desktop` implements them, and the hub never names sqlx, Tauri or axum. |
+| Dependency inversion | `sourcework-hub` owns its ports. `sourcework-desktop` implements them, and the hub never names sqlx, Tauri or axum. |
 | Illegal states unrepresentable | A use case only accepts a `Permit<A>`, which only `Policy` can mint. `Restricted` data cannot be granted at all. |
 | One path for cross-cutting concerns | Authorization, scope, deadlines and audit happen in one generic guard, not per tool. |
 | No arbitrary limits (`AGENTS.md`) | Filtering pushes down to SQL/deny-sets rather than capping corpora. Every bound is a documented protocol, memory, or security constraint (§10). |
@@ -51,28 +51,28 @@ merging the results) is rejected in §12.
 ## 3. Crates and dependency direction
 
 ```
-lattice-core            existing: domain, ports (HybridSearchTrait, EmbeddingPort,
+sourcework-core            existing: domain, ports (HybridSearchTrait, EmbeddingPort,
                         HubSpokeTriggerPort, …)
-lattice-hub      NEW    standalone hub domain, Policy, use cases, ports (Clock,
+sourcework-hub      NEW    standalone hub domain, Policy, use cases, ports (Clock,
    ▲                    IdGenerator, MemorySyncFeed, …), cohesive HubBuilder.
-   │                    Depends on NO Lattice crate. No I/O, no Tauri, no sqlx, no axum.
-lattice-mcp      NEW    MCP transport (axum + stateless Streamable HTTP), header-level
+   │                    Depends on NO Sourcework crate. No I/O, no Tauri, no sqlx, no axum.
+sourcework-mcp      NEW    MCP transport (axum + stateless Streamable HTTP), header-level
    ▲                    require_auth middleware, Origin/Host guard, staged blob & sync routes.
-   │                    Depends on lattice-hub.
-lattice-desktop         adapters implementing lattice-hub ports over existing repositories
+   │                    Depends on sourcework-hub.
+sourcework-desktop         adapters implementing sourcework-hub ports over existing repositories
                         and shared memory_ledger writer; features/hub/ (mount, settings,
-                        uplink/forward/pull-sync jobs, review UI commands); bin/lattice-hub.
+                        uplink/forward/pull-sync jobs, review UI commands); bin/sourcework-hub.
 
-lattice-mcp-stdio NEW   standalone stdio ↔ Streamable HTTP bridge for stdio-only clients
+sourcework-mcp-stdio NEW   standalone stdio ↔ Streamable HTTP bridge for stdio-only clients
                         (Builder). Refuses non-loopback plain http:// by default.
-                        Depends on no Lattice crate.
+                        Depends on no Sourcework crate.
 ```
 
-**Why the ports live in `lattice-hub` and not in core.** Only the hub
+**Why the ports live in `sourcework-hub` and not in core.** Only the hub
 consumes them, and under DIP the consumer owns the abstraction. Keeping
-`lattice-hub` completely standalone (zero `lattice-core` dependency) keeps
-domain, policy, and use-case tests pure and instant; `lattice-desktop` bridges
-`lattice-hub` ports to `lattice-core` and SQLite.
+`sourcework-hub` completely standalone (zero `sourcework-core` dependency) keeps
+domain, policy, and use-case tests pure and instant; `sourcework-desktop` bridges
+`sourcework-hub` ports to `sourcework-core` and SQLite.
 
 **Ports that already exist are reused, not wrapped twice.** The desktop
 adapter for `PassageSearch` uses `HybridSearchTrait::search_branches`, `fuse`,
@@ -81,11 +81,11 @@ single-branch degradation).
 
 **Enforce crate boundaries in `Cargo.toml` and `scripts/check-rust-layer-boundaries.sh`**
 (`scripts/rust-architecture-check`):
-- `lattice-hub` may not depend on `tauri`, `sqlx`, `axum`, `hyper`, `reqwest` or `rmcp`;
-- `lattice-mcp` may not depend on `lattice-desktop`;
-- `lattice-mcp-stdio` may not depend on any `lattice-*` crate.
+- `sourcework-hub` may not depend on `tauri`, `sqlx`, `axum`, `hyper`, `reqwest` or `rmcp`;
+- `sourcework-mcp` may not depend on `sourcework-desktop`;
+- `sourcework-mcp-stdio` may not depend on any `sourcework-*` crate.
 
-## 4. Domain (`lattice-hub::domain`)
+## 4. Domain (`sourcework-hub::domain`)
 
 ```rust
 /// Who is calling. Built per request by an Authenticator, never from a request body.
@@ -125,7 +125,7 @@ pub enum Trust { Owner, Client, Untrusted }
 
 /// Where a document or memory came from. Stamped once, at ingest or proposal.
 pub struct Provenance {
-    instance: InstanceId,          // which Lattice first held it
+    instance: InstanceId,          // which Sourcework first held it
     client: Option<ClientId>,      // which agent proposed it, if any
     trust: Trust,                  // Untrusted for web, email, anything third-party
     observed_at: DateTime<Utc>,
@@ -203,7 +203,7 @@ impl Policy {
 1. **Deny by default, no silent narrowing.** When a query explicitly names a
    vault outside the client's grant, `Policy` returns `Denied(ForbiddenVault)`
    so misconfigured agents fail loudly.
-2. **Max-sensitivity dominance for multi-space documents.** Lattice's
+2. **Max-sensitivity dominance for multi-space documents.** Sourcework's
    `document_space_memberships` is many-to-many (`PRIMARY KEY (document_id,
    space_id)`). A document's effective sensitivity is:
    - `MAX(sensitivity)` across **every** space it belongs to; or
@@ -215,7 +215,7 @@ impl Policy {
 3. **Chat attachments never leak into the default vault.** Documents with
    `documents.owner_conversation_id IS NOT NULL` are private chat attachments,
    not library documents, and are excluded from hub search and read queries.
-   *(Important: Lattice's `text_search::scoped_rows` only auto-excludes chat
+   *(Important: Sourcework's `text_search::scoped_rows` only auto-excludes chat
    attachments when `allowed_document_ids` is `None`, so the hub's scope filter
    must always enforce `owner_conversation_id IS NULL` explicitly.)*
 4. **Memory scope mapping (`conversation_memory_attributes`).**
@@ -231,7 +231,7 @@ impl Policy {
    `EffectiveScope` and return `not_found` — never `forbidden_vault` — when an
    ID exists only outside the caller's scope.
 
-## 6. Ports (`lattice-hub::ports`)
+## 6. Ports (`sourcework-hub::ports`)
 
 Ports are split by direction and responsibility (ISP):
 
@@ -331,7 +331,7 @@ impl Hub {
   `Cancelled` audit event if a permitted future is dropped before completion.
 - **Batched audit writer:** `AuditLog` enqueues onto a bounded channel drained
   by a background task that flushes batches to SQLite (and flushes on
-  shutdown), so read-only MCP calls never contend on Lattice's single SQLite
+  shutdown), so read-only MCP calls never contend on Sourcework's single SQLite
   write lock.
 
 ### 7.1 The write path: propose, then accept
@@ -348,7 +348,7 @@ caller-supplied `trust` field) and applies pure, table-tested `AcceptanceRules`:
 | Space scope, trusted client with `Propose` and `auto_accept_pool_memory` enabled | applied |
 | Otherwise | queued |
 
-**Atomic proposal → ledger commit.** Lattice's existing `ConversationRepository::knowledge`
+**Atomic proposal → ledger commit.** Sourcework's existing `ConversationRepository::knowledge`
 (`remember` action) does *not* implement compare-and-swap or `operation_id`
 idempotency (it generates a fresh UUID per call). Therefore, accepting a
 proposal in the desktop adapter runs **in one SQLite write transaction**:
@@ -357,14 +357,14 @@ proposal in the desktop adapter runs **in one SQLite write transaction**:
 
 **One fix at the seam.** `KnowledgeRequestDto` carries `action`, `kind` and
 `scope` as `String`. The hub never constructs those strings. It speaks a typed
-`KnowledgeCommand` enum in `lattice-core`, with `TryFrom<KnowledgeRequestDto>`
+`KnowledgeCommand` enum in `sourcework-core`, with `TryFrom<KnowledgeRequestDto>`
 converting at the existing IPC seam.
 
 **Follow-up (separate PR).** Deserialize `KnowledgeRequestDto` straight into
 `KnowledgeCommand` with `#[serde(tag = "action")]` so the string form
 disappears from IPC as well.
 
-## 8. Transport (`lattice-mcp`)
+## 8. Transport (`sourcework-mcp`)
 
 **Tools.** Small and orthogonal; parameter structs derive `schemars::JsonSchema`:
 
@@ -388,7 +388,7 @@ disappears from IPC as well.
   `2025-03-26`, not `2024-11-05` (which Builder pins over stdio). During P0,
   verify whether `rmcp` accepts `2024-11-05` over stateless Streamable HTTP and
   allows per-request omission of `structuredContent`; if `rmcp` fights that,
-  keep `lattice-mcp` as a thin `axum` JSON-RPC 2.0 handler (small, zero
+  keep `sourcework-mcp` as a thin `axum` JSON-RPC 2.0 handler (small, zero
   dependency churn against `axum 0.8.9` and `schemars`).
 
 **Errors.** Two channels, never mixed:
@@ -417,7 +417,7 @@ disappears from IPC as well.
   `Capability::Import`.
 - Separate from MCP because JSON tool arguments inflate binary files by ~33%
   via base64 and force the whole file into memory (a physical constraint).
-- **Staging, not direct CAS writes:** Lattice's `ContentAddressedStorage` stores
+- **Staging, not direct CAS writes:** Sourcework's `ContentAddressedStorage` stores
   files at `~/.lattice/files/{sha256}/{original_filename.ext}` and protects
   in-flight imports from `LibraryGc` via an in-memory `BlobLease`. `PUT` has no
   filename yet and finishes before `import` runs. Therefore:
@@ -439,37 +439,37 @@ disappears from IPC as well.
   existence oracle).
 
 **Binding.** Binds to `127.0.0.1` by default. Remote reach comes from a reverse
-tunnel (Pangolin / Tailscale) forwarding `/mcp` and `/v1/blobs`, with Lattice's
+tunnel (Pangolin / Tailscale) forwarding `/mcp` and `/v1/blobs`, with Sourcework's
 own `Authenticator` as the gate (the tunnel must not place an interactive login
 in front of those paths).
 
 ## 9. Hosts: headless-first, one mount function
 
 ```rust
-// lattice-desktop/src/features/hub/di.rs
+// sourcework-desktop/src/features/hub/di.rs
 pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle // Router + shutdown token
 ```
 
-- **Headless server host (primary, P1):** `bin/lattice-hub` builds
+- **Headless server host (primary, P1):** `bin/sourcework-hub` builds
   `Container::new(db, None, …)` (following `examples/shipped_path_eval/app.rs`)
   and serves `mount_hub` on the always-on Linux server.
-  - **Shared cross-process instance lock:** `lattice-desktop` currently only
+  - **Shared cross-process instance lock:** `sourcework-desktop` currently only
     uses `tauri_plugin_single_instance` (GUI-only). Add a shared OS file lock
     (`std::fs::File::try_lock` on `data_dir/.lattice.lock`) acquired by **both**
-    `lattice-desktop` bootstrap and `bin/lattice-hub`, so two processes can
+    `sourcework-desktop` bootstrap and `bin/sourcework-hub`, so two processes can
     never open the same `lattice.db` concurrently.
   - **Headless credential storage:** `keyring` uses `sync-secret-service` on
-    Linux, which fails without a D-Bus daemon. Support `LATTICE_HUB_TOKEN` /
+    Linux, which fails without a D-Bus daemon. Support `SOURCEWORK_HUB_TOKEN` /
     `0600` token files on headless Linux alongside OS keychain on macOS/Windows.
   - **Build caveat:** `Container::new` currently names `tauri::AppHandle`, so
-    building `bin/lattice-hub` on Linux initially requires WebKitGTK libraries
+    building `bin/sourcework-hub` on Linux initially requires WebKitGTK libraries
     installed (no display needed). Feature-gating Tauri types out of
     `Container` is a clean follow-up, not a blocker.
 - **In-app host (optional toggle):** Calls the same `mount_hub` against the
   live desktop `Container` when running locally without a Linux server.
-- **Stdio bridge (`lattice-mcp-stdio --hub <url>`):** Forwards
+- **Stdio bridge (`sourcework-mcp-stdio --hub <url>`):** Forwards
   newline-delimited JSON-RPC to stateless Streamable HTTP. Reads its bearer
-  token from OS keychain or `LATTICE_HUB_TOKEN` / `0600` file. Exists only for
+  token from OS keychain or `SOURCEWORK_HUB_TOKEN` / `0600` file. Exists only for
   stdio-only clients (Builder); Claude Code, Claude Desktop, and Cursor connect
   over HTTP directly.
 
@@ -508,7 +508,7 @@ flow from spoke → hub automatically so nothing is stranded locally:
      preservation of local spoke forgets/corrections/verifications, explicit
      tombstones for hub forgets/deletes/un-shares, scope-revocation pruning,
      and idempotent retries.
-   - **Read-only sync endpoints (`lattice-mcp`):**
+   - **Read-only sync endpoints (`sourcework-mcp`):**
      * `GET /v1/sync/documents` (`DocumentManifest` port, `Permit<Sync>`) —
        deterministic `(created_at, id)` keyset-paginated manifest of readable
        non-chat library documents (`DEFAULT_MANIFEST_LIMIT = 50`,
@@ -527,7 +527,7 @@ flow from spoke → hub automatically so nothing is stranded locally:
        `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`,
        returning `404` when no readable non-chat document in scope references
        `sha256` (zero cross-vault existence oracle).
-   - **Resumable checkpoints & relational idempotency (`lattice-desktop`):**
+   - **Resumable checkpoints & relational idempotency (`sourcework-desktop`):**
      * `hub_pull_sync_state` persists `hub_url`, `hub_instance_id`,
        `doc_cursor`, `memory_cursor`, `docs_complete`, `memories_complete`, and
        completion/error status so interrupted and incremental syncs resume from
@@ -586,12 +586,12 @@ flow from spoke → hub automatically so nothing is stranded locally:
 | `hub_memory_tombstones(item_id, scope_kind, scope_key, origin_client_id, origin_operation_id, tombstoned_at)` | Standalone tombstone ledger (no cascading FK) populated by `forget_memory_tx`, un-sharing `set_scope_tx`, and `BEFORE DELETE` triggers on `conversation_memory_items` and `conversations`. |
 | `hub_audit(id, at, client_id, operation, outcome, result_ids_json, latency_ms)` | IDs and outcomes only, never query text or document content. |
 
-> **Default General space mapping:** Every Lattice install starts with `space_general`. Unmapped spokes deliberately map `space_general` directly to the hub's `space_general` vault so default-space knowledge converges across devices; set an explicit `hub_uplink_spaces.remote_vault_id` mapping to isolate a spoke's General space into a separate hub vault.
+> **Default General space mapping:** Every Sourcework install starts with `space_general`. Unmapped spokes deliberately map `space_general` directly to the hub's `space_general` vault so default-space knowledge converges across devices; set an explicit `hub_uplink_spaces.remote_vault_id` mapping to isolate a spoke's General space into a separate hub vault.
 
 The hub adds no new database or writer: everything goes through the existing
 write connection and transactions.
 
-**Encryption at rest (OS full-disk encryption, no SQLCipher).** Lattice stores
+**Encryption at rest (OS full-disk encryption, no SQLCipher).** Sourcework stores
 sensitive data across `lattice.db`, `~/.lattice/files/{sha256}/` (raw PDFs and
 notes), USearch vector indexes, web snapshots, and chat images. Encrypting only
 `lattice.db` via SQLCipher would leave raw files in plaintext on disk while
@@ -620,8 +620,8 @@ overhead.
   measured benefit at a fraction of the cost.
 - **No shared crate with Builder.** `libsqlite3-sys` versions conflict at link
   time (0.35 vs 0.39). The two share MCP instead.
-- **No business logic in the transport.** Removing `lattice-mcp` leaves a fully
-  tested `lattice-hub`.
+- **No business logic in the transport.** Removing `sourcework-mcp` leaves a fully
+  tested `sourcework-hub`.
 - **No new `impl Container` sprawl.** The hub feature adds one accessor,
   `hub()`, in its own `di.rs`.
 
@@ -630,11 +630,11 @@ overhead.
 Per `AGENTS.md`: one verifier, no concurrent builds, and never the live
 database.
 
-- **`lattice-hub`:**
+- **`sourcework-hub`:**
   - Table tests for `Policy` (grant × request × read/write vaults × sensitivity)
     and `AcceptanceRules` (including empty evidence & untrusted provenance).
   - Use-case tests against in-memory fakes of every port (`tokio::test` only).
-- **`lattice-mcp`:**
+- **`sourcework-mcp`:**
   - Golden JSON-RPC transcripts: `initialize` (`2024-11-05` and current),
     `tools/list`, each tool's success and denial, `not_found` on out-of-scope
     IDs, `401` (unknown & revoked identical), `403` on bad `Origin`/`Host`.
@@ -651,8 +651,8 @@ database.
   - Atomic proposal acceptance test: concurrent/retried accept writes exactly
     one memory item.
   - Shared `.lattice.lock` test: second process fails fast when lock is held.
-- **End to end:** run `bin/lattice-hub` on a temp dir, push a document via the
-  spoke uplink client, connect `lattice-mcp-stdio`, and verify Builder / Claude
+- **End to end:** run `bin/sourcework-hub` on a temp dir, push a document via the
+  spoke uplink client, connect `sourcework-mcp-stdio`, and verify Builder / Claude
   Code retrieval with citations.
 - **Architecture:** `scripts/check-rust-layer-boundaries.sh` passes with the
   new crate rules (§3).
@@ -661,8 +661,8 @@ database.
 
 | Phase | Ships | Done when |
 |---|---|---|
-| **P1** Headless read-only hub + vaults | `lattice-hub` (search, read, recall, policy), `lattice-mcp` (stateless Streamable HTTP, `Host`/`Origin`, bearer auth), `bin/lattice-hub` + shared `.lattice.lock`, `lattice-mcp-stdio`, `hub_clients`/`hub_grants`, space `sensitivity` (max-sensitivity dominance + SQL filtering), batched `hub_audit` | Headless server runs; Builder and Claude Code search the library with citations and recall memories; all scope-leak tests pass |
-| **P2** Spoke document uplink | Staged blob route (`HEAD`/`PUT /v1/blobs/{sha256}` + 24h sweep), `import` tool adopting into CAS under `BlobLease`, `document_provenance`, spoke `hub.uplink` job on `JobRuntime` + Settings hub URL/token | Dropping a PDF into Lattice on Mac automatically uploads (deduplicated) and indexes it on the Linux hub |
+| **P1** Headless read-only hub + vaults | `sourcework-hub` (search, read, recall, policy), `sourcework-mcp` (stateless Streamable HTTP, `Host`/`Origin`, bearer auth), `bin/sourcework-hub` + shared `.lattice.lock`, `sourcework-mcp-stdio`, `hub_clients`/`hub_grants`, space `sensitivity` (max-sensitivity dominance + SQL filtering), batched `hub_audit` | Headless server runs; Builder and Claude Code search the library with citations and recall memories; all scope-leak tests pass |
+| **P2** Spoke document uplink | Staged blob route (`HEAD`/`PUT /v1/blobs/{sha256}` + 24h sweep), `import` tool adopting into CAS under `BlobLease`, `document_provenance`, spoke `hub.uplink` job on `JobRuntime` + Settings hub URL/token | Dropping a PDF into Sourcework on Mac automatically uploads (deduplicated) and indexes it on the Linux hub |
 | **P3** Memory write path & forwarding | `remember`/`revise` tools, `ProvenanceLookup` guard, `hub_proposals` review queue inside the existing memory panel, atomic proposal → ledger commit (`KnowledgeCommand`), spoke `MemoryForwarding` | Mac-extracted facts and agent proposals appear in the memory panel; accepting writes once to the hub's ledger |
 | **P3.5** Idempotent pull sync & safe disconnect | `Capability::Sync` (separate from `Read`), `GET /v1/sync/documents`, `GET /v1/sync/memories` (explicit `active`/`resolved`/`superseded`/`forgotten` entries, `watermark`, caller-scoped `originOperationId`, `scope_summary`), `GET /v1/blobs/{sha256}`, `DocumentManifest`/`MemorySyncFeed`/`BlobReader` ports, `hub_pull_sync_state` resumable watermark checkpoint, `hub_pulled_memories` + `hub_memory_origins` + `hub_forwarded_memories` + `hub_memory_tombstones` (no cascade, `BEFORE DELETE` triggers), monotonic space sensitivity, scope-revocation pruning, canonical `memory_ledger` reconciliation, atomic `role = 'hub'` disconnect | A spoke pulls its readable library and memories back idempotently with resumable cursor watermarks, non-destructive preservation of local spoke forgets/corrections/verifications, explicit tombstones for hub forgets/deletes/un-shares, scope-revocation pruning, idempotent retries, and atomic disconnect only after complete sync |
 | **P4** Anywhere (deferred) | `OAuthResource` (`OAuth 2.1 + PKCE`), Settings → Connections client management polish | `claude.ai` remote connector works |

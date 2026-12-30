@@ -2,7 +2,7 @@
  * BackupSection
  *
  * Back up, restore, and export — the three things a user does when they want
- * their data out of, or back into, Lattice.
+ * their data out of, or back into, Sourcework.
  *
  * There is no folder picker for the local backups. `BackupAdapter::create_backup`
  * confines writes to the app's backups folder and returns PermissionDenied for
@@ -147,12 +147,12 @@ export function BackupSection() {
               markRestored(true, false, result.vaultError);
               if (result.vaultError) {
                 toast.warning('Database restored, but not the vault folder', {
-                  message: `${result.vaultError} Quit and reopen Lattice.`,
+                  message: `${result.vaultError} Quit and reopen Sourcework.`,
                   duration: 10000,
                 });
               } else {
                 toast.success('Backup restored', {
-                  message: 'Quit and reopen Lattice.',
+                  message: 'Quit and reopen Sourcework.',
                   duration: 10000,
                 });
               }
@@ -245,7 +245,7 @@ export function BackupSection() {
         setPendingRestore(null);
         markRestored(false);
         toast.success('Backup restored', {
-          message: 'Quit and reopen Lattice.',
+          message: 'Quit and reopen Sourcework.',
           duration: 10000,
         });
       },
@@ -307,8 +307,8 @@ export function BackupSection() {
           </p>
           <p className="mt-0.5 text-sm text-text-secondary">
             {restoreFailed
-              ? 'The restore closed the library connection before it finished. Quit Lattice and open it again to reconnect.'
-              : 'Quit Lattice and open it again to use the restored library.'}
+              ? 'The restore closed the library connection before it finished. Quit Sourcework and open it again to reconnect.'
+              : 'Quit Sourcework and open it again to use the restored library.'}
           </p>
           {vaultError && !restoreFailed ? (
             <p className="mt-0.5 text-sm text-text-secondary">{vaultError}</p>
@@ -469,7 +469,7 @@ export function BackupSection() {
         isOpen={pendingRestore !== null}
         title="Restore this backup?"
         message={`Replaces your current library with the backup from ${restoreDate}.`}
-        details="Changes since then will be lost. Quit and reopen Lattice after restoring."
+        details="Changes since then will be lost. Quit and reopen Sourcework after restoring."
         variant="danger"
         confirmLabel="Restore"
         requireConfirmation="restore"

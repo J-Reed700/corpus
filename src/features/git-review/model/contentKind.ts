@@ -12,7 +12,7 @@ export type FileContentKind = 'prose' | 'code';
 
 /**
  * File extensions treated as prose/document text rather than source code.
- * Mirrors `crates/lattice-core/src/domain/git_review/lens.rs::is_prose_path`.
+ * Mirrors `crates/sourcework-core/src/domain/git_review/lens.rs::is_prose_path`.
  * Tabular formats (`.csv`, `.tsv`) stay on virtualized code diffs.
  */
 const PROSE_EXTENSIONS: ReadonlySet<string> = new Set([

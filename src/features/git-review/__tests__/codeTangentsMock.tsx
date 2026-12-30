@@ -29,7 +29,7 @@ export const tangentFixture = (id: string, over: Partial<CodeAnchor> = {}, rest:
   parentId: 'parent',
   inherited: 1,
   anchor: {
-    root: '/code/lattice',
+    root: '/code/sourcework',
     path: 'src/a.rs',
     startLine: 2,
     lineCount: 1,

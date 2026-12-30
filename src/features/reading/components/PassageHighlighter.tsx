@@ -26,9 +26,9 @@ import './reading.css';
  */
 
 const BLOCK_SELECTOR =
-  'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, .lattice-line';
+  'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, .sourcework-line';
 
-const BLOCK_CLASS = 'lattice-passage-block';
+const BLOCK_CLASS = 'sourcework-passage-block';
 
 interface TextSpan {
   node: Text;

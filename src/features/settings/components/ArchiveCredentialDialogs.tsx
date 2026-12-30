@@ -127,7 +127,7 @@ export function PassphraseDialog({
             {hasPassphrase ? 'Change passphrase' : 'Set a passphrase'}
           </DialogTitle>
           <DialogDescription>
-            Easier to type than 24 words. Lattice cannot reset it; your recovery code always works.
+            Easier to type than 24 words. Sourcework cannot reset it; your recovery code always works.
           </DialogDescription>
         </DialogHeader>
 

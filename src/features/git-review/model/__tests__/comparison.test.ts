@@ -19,8 +19,8 @@ import {
 } from '../comparison';
 
 const repository = (head: Wire.HeadStateDto): Wire.GitRepositoryDto => ({
-  root: '/code/lattice',
-  name: 'lattice',
+  root: '/code/sourcework',
+  name: 'sourcework',
   head,
   defaultBranch: 'main',
   detectedDefaultBranch: 'main',
@@ -207,8 +207,8 @@ describe('names', () => {
   });
 
   it('names a repository by its folder', () => {
-    expect(baseName('/Users/me/code/lattice')).toBe('lattice');
-    expect(baseName('C:\\code\\lattice\\')).toBe('lattice');
+    expect(baseName('/Users/me/code/sourcework')).toBe('sourcework');
+    expect(baseName('C:\\code\\sourcework\\')).toBe('sourcework');
     expect(baseName(null)).toBe('Repository');
   });
 });

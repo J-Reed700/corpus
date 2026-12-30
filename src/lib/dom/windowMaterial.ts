@@ -4,5 +4,5 @@
  * browser, Linux and Windows 10 have none.
  */
 export function hasWindowMaterial(): boolean {
-  return window.__LATTICE_WINDOW_MATERIAL__ === true;
+  return window.__SOURCEWORK_WINDOW_MATERIAL__ === true;
 }

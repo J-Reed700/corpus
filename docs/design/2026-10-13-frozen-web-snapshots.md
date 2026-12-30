@@ -15,11 +15,11 @@ The answer: at citation time the app captures the page into **one self-contained
 | Text snapshot per citation | `conversation_web_sources.content` (64k chars, first write wins) via `features/conversation/chat/source_snapshots.rs` | Archives the extracted *text* of every page a conversation read |
 | Reader view | `src/features/reading/components/WebArticleView.tsx`, mounted by `SourceReaderBody.tsx` | Renders that text as paragraphs with cited-passage marks. This is the "weird mock" |
 | HTTP page read | `features/web/services/web/page.rs` (`read_page`), `address_guard.rs` (SSRF guard, redirect policy, public-only resolver), `stealth.rs` (client builder, browser headers, pacing) | Fetches and extracts page text; falls back to the hidden browser on 403/503 or thin text |
-| Hidden browser reader | `features/web/services/browser_reader.rs` | Loads a page in an incognito, capability-less hidden window; the page reports its text by navigating to `lattice-page-reader.invalid#…`, intercepted by `on_navigation` |
+| Hidden browser reader | `features/web/services/browser_reader.rs` | Loads a page in an incognito, capability-less hidden window; the page reports its text by navigating to `sourcework-page-reader.invalid#…`, intercepted by `on_navigation` |
 | Saved web articles (imports) | `features/web/services/archive/` (`~/.lattice/web-archive/<domain>/<slug>-<uuid>/{article.md,…}`), `HTMLViewer.tsx` (srcdoc iframe with `allow-same-origin`) | A *different* feature: imported articles as library documents |
 | Durable jobs | `shared/runtime/jobs` (`JobRuntime`, `JobHandler`, `JobKindConfig`, `NewJob`) | Persisted background work with retry/backoff, used by explorer indexing and learning |
 | Backups | `features/backup/archive` packs `files/**`, `vault/**`, `web-archive/**` and the DB | Encrypted archive |
-| App CSP | `crates/lattice-desktop/tauri.conf.json` `app.security.csp` | No `frame-src`, so `default-src 'self'` governs frames today |
+| App CSP | `crates/sourcework-desktop/tauri.conf.json` `app.security.csp` | No `frame-src`, so `default-src 'self'` governs frames today |
 
 The Reader view's passage marks are good and stay. The new work adds a second way of looking at the same citation, the **Page** view, and the capture behind it.
 
@@ -74,12 +74,12 @@ Modules (new unless marked):
 
 | Module | Owner | Role |
 | --- | --- | --- |
-| `crates/lattice-desktop/src/features/web/services/snapshot/` (`mod.rs`, `capture.rs`, `sanitize.rs`, `css.rs`, `resources.rs`, `clutter.rs`, `tests.rs`) | Agent A | Pure capture engine: URL in, `CapturedPage` out |
-| `crates/lattice-desktop/src/features/web/traits/page_snapshot.rs` | A (trait), B (consumer) | `PageCapturePort` |
-| `crates/lattice-desktop/src/features/web/snapshots/` (`mod.rs`, `store.rs`, `repository.rs`, `job.rs`, `protocol.rs`, `gc.rs`, `dto.rs`, `commands.rs`) | Agent B | Storage, DB, job, protocol handler, commands, GC, backup |
-| `crates/lattice-desktop/migrations/20261013200000_web_page_snapshots.sql` | B | Table |
-| `crates/lattice-desktop/src/main.rs` (edit) | B | `register_asynchronous_uri_scheme_protocol("lattice-snapshot", …)` |
-| `crates/lattice-desktop/tauri.conf.json` (edit) | C | `frame-src lattice-snapshot: http://lattice-snapshot.localhost` |
+| `crates/sourcework-desktop/src/features/web/services/snapshot/` (`mod.rs`, `capture.rs`, `sanitize.rs`, `css.rs`, `resources.rs`, `clutter.rs`, `tests.rs`) | Agent A | Pure capture engine: URL in, `CapturedPage` out |
+| `crates/sourcework-desktop/src/features/web/traits/page_snapshot.rs` | A (trait), B (consumer) | `PageCapturePort` |
+| `crates/sourcework-desktop/src/features/web/snapshots/` (`mod.rs`, `store.rs`, `repository.rs`, `job.rs`, `protocol.rs`, `gc.rs`, `dto.rs`, `commands.rs`) | Agent B | Storage, DB, job, protocol handler, commands, GC, backup |
+| `crates/sourcework-desktop/migrations/20261013200000_web_page_snapshots.sql` | B | Table |
+| `crates/sourcework-desktop/src/main.rs` (edit) | B | `register_asynchronous_uri_scheme_protocol("lattice-snapshot", …)` |
+| `crates/sourcework-desktop/tauri.conf.json` (edit) | C | `frame-src lattice-snapshot: http://lattice-snapshot.localhost` |
 | `src/features/reading/snapshot/` (`WebPageSnapshotView.tsx`, `SnapshotToolbar.tsx`, `LinkBar.tsx`, `useWebPageSnapshot.ts`, `snapshotFrameUrl.ts`, `webPageSnapshotStore.ts`, tests) | Agent C | Viewer |
 | `src/features/reading/components/SourceReaderBody.tsx` (edit) | C | Reader/Page toggle, mounts the viewer |
 | `features/web/services/browser_reader.rs` (extend) + `snapshot/browser_capture.rs` | Wave 2 | Rendered-DOM capture |
@@ -267,7 +267,7 @@ For pages the HTTP path reports `Blocked`, or whose sanitized text (rendered-tex
 
 1. `browser_reader` gains a `capture_dom(url, timeout) -> Result<RenderedDom { final_url, title, html }>` beside `read`.
 2. The injected script, after the existing settle logic: scroll the document in viewport steps to the bottom and back (≤ 5 s, 250 ms per step) to fire lazy loaders; await `document.fonts.ready`; for every `img` set `src = currentSrc` and remove `srcset`/`sizes`/`loading`; write live `value`/`checked` into attributes; convert untainted `canvas` to `<img src=data:>`; serialize with `document.documentElement.getHTML({ serializableShadowRoots: true })` when available, else `outerHTML`.
-3. Transport: the page cannot talk to the app, so it reports by navigating to the reserved host in chunks. Each `location.href = 'https://lattice-page-reader.invalid/#c;<nonce>;<seq>;<total>;<base64url>'` is cancelled by `on_navigation`; Rust stores the chunk and `eval`s `window.__latticeAck(<seq>)`, and only then does the page send the next one. Chunks are 192 KiB; total is capped at 24 MiB; a missing ack for 10 s fails the capture. Ack-driven sending is required because a second navigation issued before the first's policy decision cancels the first.
+3. Transport: the page cannot talk to the app, so it reports by navigating to the reserved host in chunks. Each `location.href = 'https://sourcework-page-reader.invalid/#c;<nonce>;<seq>;<total>;<base64url>'` is cancelled by `on_navigation`; Rust stores the chunk and `eval`s `window.__sourceworkAck(<seq>)`, and only then does the page send the next one. Chunks are 192 KiB; total is capped at 24 MiB; a missing ack for 10 s fails the capture. Ack-driven sending is required because a second navigation issued before the first's policy decision cancels the first.
 4. The rendered HTML then goes through the same sanitizer and resource fetch as the HTTP path, with `noscript` removed outright and `method = Browser`.
 
 ## 7. Storage and integrity

@@ -1,0 +1,34 @@
+[package]
+name = "sourcework-store"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Shared SQLite repositories and persistence mappers used across Sourcework workspace crates."
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+lazy-regex = "3"
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "test-util"] }

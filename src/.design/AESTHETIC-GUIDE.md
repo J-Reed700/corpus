@@ -1,4 +1,4 @@
-# Lattice — Aesthetic Guide
+# Sourcework — Aesthetic Guide
 
 Strategic north star for all visual decisions. No tokens, no code. This doc defines the DNA.
 
@@ -6,7 +6,7 @@ Strategic north star for all visual decisions. No tokens, no code. This doc defi
 
 ## 1. Product soul
 
-Lattice is a local-first tool for thought: a private index of the files, notes, and conversations that make up a person's working memory. It is an instrument, not a destination. The aesthetic must therefore recede — the interface is a lens onto the user's own material, and the user's material is what should look good. Lattice is closer to a well-made text editor or a code IDE than to a SaaS dashboard: calm, legible, high-density when asked, quiet when idle, and trustworthy because it never performs.
+Sourcework is a local-first tool for thought: a private index of the files, notes, and conversations that make up a person's working memory. It is an instrument, not a destination. The aesthetic must therefore recede — the interface is a lens onto the user's own material, and the user's material is what should look good. Sourcework is closer to a well-made text editor or a code IDE than to a SaaS dashboard: calm, legible, high-density when asked, quiet when idle, and trustworthy because it never performs.
 
 ---
 
@@ -56,7 +56,7 @@ Five adjectives, chosen to resolve the tension between the references:
 
 Dark mode is the primary design target. Light mode is a derivation.
 
-Lattice is a thinking tool, used for long sessions, often in low light, frequently alongside a code editor or terminal. The dominant reference apps all design dark-first (Linear, Vercel, Arc) or achieve their signature look through it. Designing dark-first forces discipline around contrast, depth, and accent restraint — mistakes are louder in dark mode, and anything that survives translates cleanly to light. Light mode will be derived, tuned, and shipped — but it is not where decisions are made.
+Sourcework is a thinking tool, used for long sessions, often in low light, frequently alongside a code editor or terminal. The dominant reference apps all design dark-first (Linear, Vercel, Arc) or achieve their signature look through it. Designing dark-first forces discipline around contrast, depth, and accent restraint — mistakes are louder in dark mode, and anything that survives translates cleanly to light. Light mode will be derived, tuned, and shipped — but it is not where decisions are made.
 
 ---
 

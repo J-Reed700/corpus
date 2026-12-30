@@ -1,6 +1,6 @@
 /**
  * Surfaces `vault:note-conflict` events (plus any conflicts recorded before
- * the frontend mounted) as persistent toasts: a note changed in Lattice and
+ * the frontend mounted) as persistent toasts: a note changed in Sourcework and
  * outside it at once, and both versions were kept.
  * Mount once in App.tsx.
  */

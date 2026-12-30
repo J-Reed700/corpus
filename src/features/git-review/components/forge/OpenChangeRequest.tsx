@@ -18,7 +18,7 @@ export interface OpenChangeRequestProps {
 
 /** What each way of failing says first; the backend's own words follow. */
 const HEADINGS: Record<OpenFailure, (host: string) => string | null> = {
-  'no-host': (host) => `Lattice isn't connected to ${host}.`,
+  'no-host': (host) => `Sourcework isn't connected to ${host}.`,
   'no-token': (host) => `There is no token for ${host} yet.`,
   'no-access': (host) => `${host} didn't let the token in.`,
   'not-found': () => 'That one could not be found.',

@@ -22,7 +22,7 @@ record/replay of the web so two runs see the same pages, and `compare` with a
 | Headline numbers | (1) slots passed (mechanical and judged), (2) lessons that reached Ready, (3) share of lesson claims supported by a cited passage (and general-knowledge share), (4) wall minutes per lesson. |
 | Web | Record/replay at the `WebServiceTrait` port with a per-request trace; misses counted and reported, never hidden. Traces are not committed (page text, size); their index hash is. |
 | Model sampling | The app's shipped settings, merged with the recipe's patch as the chat eval does. Sampling noise stays and the exact paired test absorbs it. |
-| Judge | An independent OpenAI-compatible endpoint named on the `score` command line, identity recorded in the manifest, key from `LATTICE_JUDGE_AUTH`; same code as the chat judge (`scripts/shipped_path_eval.py`). |
+| Judge | An independent OpenAI-compatible endpoint named on the `score` command line, identity recorded in the manifest, key from `SOURCEWORK_JUDGE_AUTH`; same code as the chat judge (`scripts/shipped_path_eval.py`). |
 | Statistics | `scripts/shipped_path_stats.py compare`, `calibration-sample`, `calibration-score` unchanged; the course scorer writes rows in the shape they read. One three-line extension to `rubric_lines`. |
 | Requests | The 3 committed topic-only requests, a terse variant of each (6 committed), plus Josh's local `.NET` request when present (7). Default stage set: outline plus lesson `m1.l1`. |
 | Results | `evals/courses/results/<model>/<date>-course-eval-v1-<label>/` committed: manifest, outline and lesson text, metrics, scored rows, summary. Raw run dirs (`course.sqlite`, `call-N.json`, traces) stay under gitignored `artifacts/course-eval/`. |
@@ -149,14 +149,14 @@ judge is weak at it, which is why its rate is only quoted after calibration.
 ### 2.2 Decision: a traced web port
 
 Every learning entry point takes `&dyn WebServiceTrait`
-(`lattice_core::application::ports::web_service`); the lesson worker takes
+(`sourcework_core::application::ports::web_service`); the lesson worker takes
 `Option<Arc<dyn WebServiceTrait>>` (`research_web`). That port is the seam.
 
 `TracedWeb` (new, test-only: `lessons/live_web_trace.rs`) implements
 `WebServiceTrait`, wraps `Arc<dyn WebServiceTrait>` (the real `WebService`)
 and a trace directory, and runs in one of three modes:
 
-| `LATTICE_COURSE_WEB_MODE` | Hit | Miss |
+| `SOURCEWORK_COURSE_WEB_MODE` | Hit | Miss |
 |---|---|---|
 | `live` | no trace is read or written | — |
 | `replay` (default) | serve the stored entry | go live, store the entry, count a filled miss |
@@ -302,7 +302,7 @@ model; the first 9B run establishes it and is written into the history.
 - never applies a wall-clock limit to anything. A stuck request is stopped by
   Josh (Ctrl-C or `kill`), which is the user Stop the rules allow.
 
-The Rust test resumes from what is on disk when `LATTICE_COURSE_RUN` exists:
+The Rust test resumes from what is on disk when `SOURCEWORK_COURSE_RUN` exists:
 
 | On disk | Action |
 |---|---|
@@ -336,7 +336,7 @@ fields mean the same thing:
     "model": "Qwen3.5-9B-Q4_K_M.gguf",
     "gguf": "~/.cache/lattice-evals/models/Qwen3.5-9B-Q4_K_M.gguf",
     "gguf_sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
-    "launch": "crates/lattice-desktop/binaries/llama-server-aarch64-apple-darwin -m ~/.cache/lattice-evals/models/Qwen3.5-9B-Q4_K_M.gguf --port 8089 --host 127.0.0.1 --no-webui -ngl 99 --ctx-size 32768 -np 1 --jinja",
+    "launch": "crates/sourcework-desktop/binaries/llama-server-aarch64-apple-darwin -m ~/.cache/lattice-evals/models/Qwen3.5-9B-Q4_K_M.gguf --port 8089 --host 127.0.0.1 --no-webui -ngl 99 --ctx-size 32768 -np 1 --jinja",
     "expected_ctx": 32768,
     "expected_slots": 1,
     "thinking": "off"
@@ -356,8 +356,8 @@ constant in code.
 
 ```json
 "server": {
-  "url_env": "LATTICE_COURSE_SERVER_URL",
-  "auth_env": "LATTICE_COURSE_SERVER_AUTH",
+  "url_env": "SOURCEWORK_COURSE_SERVER_URL",
+  "auth_env": "SOURCEWORK_COURSE_SERVER_AUTH",
   "model": "Qwen3.8-27B",
   "model_revision": "operator-supplied: fill in the served weights' hash or tag",
   "expected_ctx": 131072,
@@ -370,7 +370,7 @@ Rules the harness enforces:
 
 - `url` or `url_env` (never both); `auth_env` names a variable holding
   `Header-Name: value`, sent only to the model server and never written to a
-  result, exactly as `LATTICE_JUDGE_AUTH` is handled. No URL of a remote
+  result, exactly as `SOURCEWORK_JUDGE_AUTH` is handled. No URL of a remote
   server is written to a committed result; the manifest records
   `server.identity` (requested model, `/v1/models` listing, probed context and
   slots) and `server.url_sha256`.
@@ -463,8 +463,8 @@ renders chat rubric keys, so WP-B adds an early return for a `lines` key
 
 ```sh
 # 1. snapshot the test binary (as the testing doc already says)
-cd crates/lattice-desktop && CARGO_INCREMENTAL=0 cargo test --lib --no-run -j 2 2>&1 | grep 'Executable unittests'
-mkdir -p ../../artifacts/course-eval/bin && cp <target>/debug/deps/lattice-<hash> ../../artifacts/course-eval/bin/base-$(git rev-parse --short HEAD)
+cd crates/sourcework-desktop && CARGO_INCREMENTAL=0 cargo test --lib --no-run -j 2 2>&1 | grep 'Executable unittests'
+mkdir -p ../../artifacts/course-eval/bin && cp <target>/debug/deps/sourcework-<hash> ../../artifacts/course-eval/bin/base-$(git rev-parse --short HEAD)
 
 # 2. run every request of the set, resumable, one at a time
 scripts/course-eval.sh run evals/courses/recipes/course-eval-9b-local.json base \
@@ -484,15 +484,15 @@ Environment the driver sets for the Rust test (all read by
 
 | Variable | Meaning |
 |---|---|
-| `LATTICE_COURSE_RECIPE` | recipe JSON (section 4) |
-| `LATTICE_COURSE_REQUEST` | one request JSON (existing `GenerateLearningProgramRequestDto`, topic-only) |
-| `LATTICE_COURSE_REQUEST_ID` | the set's id for this request (directory and item names) |
-| `LATTICE_COURSE_RUN` | run directory; may exist (resume) |
-| `LATTICE_COURSE_LESSONS` | comma-separated selectors (`m1.l1`); empty = outline only; overrides the recipe |
-| `LATTICE_COURSE_WEB_MODE`, `LATTICE_COURSE_WEB_TRACE` | section 2.2; override the recipe's `web` block |
-| `LATTICE_COURSE_SERVER_URL`, `LATTICE_COURSE_SERVER_AUTH` | as named by the recipe's `url_env`/`auth_env` |
+| `SOURCEWORK_COURSE_RECIPE` | recipe JSON (section 4) |
+| `SOURCEWORK_COURSE_REQUEST` | one request JSON (existing `GenerateLearningProgramRequestDto`, topic-only) |
+| `SOURCEWORK_COURSE_REQUEST_ID` | the set's id for this request (directory and item names) |
+| `SOURCEWORK_COURSE_RUN` | run directory; may exist (resume) |
+| `SOURCEWORK_COURSE_LESSONS` | comma-separated selectors (`m1.l1`); empty = outline only; overrides the recipe |
+| `SOURCEWORK_COURSE_WEB_MODE`, `SOURCEWORK_COURSE_WEB_TRACE` | section 2.2; override the recipe's `web` block |
+| `SOURCEWORK_COURSE_SERVER_URL`, `SOURCEWORK_COURSE_SERVER_AUTH` | as named by the recipe's `url_env`/`auth_env` |
 
-`LATTICE_LLAMACPP_SETTINGS` is not read: the recipe is the settings. The
+`SOURCEWORK_LLAMACPP_SETTINGS` is not read: the recipe is the settings. The
 acceptance test `live_topic_course_passes_review_and_prepares_its_first_lesson`
 and `scripts/live-course-e2e.sh` are unchanged in behaviour.
 
@@ -584,13 +584,13 @@ limit anyway). No new crates, no new Python packages (stdlib `urllib`, `json`,
 
 Owns:
 
-- `crates/lattice-desktop/src/features/learning/lessons/live_course_eval.rs` (new)
-- `crates/lattice-desktop/src/features/learning/lessons/live_course_eval_tests.rs` (new; unit tests)
-- `crates/lattice-desktop/src/features/learning/lessons/live_web_trace.rs` (new)
-- `crates/lattice-desktop/src/features/learning/lessons/live_web_trace_tests.rs` (new)
-- `crates/lattice-desktop/src/features/learning/lessons/live_lesson_tests.rs` (edit: add `#[path = "live_course_eval.rs"] mod course_eval;` and `#[path = "live_web_trace.rs"] mod web_trace;`)
-- `crates/lattice-desktop/src/features/learning/lessons/live_course_e2e.rs` (edit: make `record` and `review_status` `pub(super)` so the eval reuses them; no behaviour change)
-- `crates/lattice-desktop/src/features/learning/lessons/live_small_lesson.rs` (edit: split `run_and_confirm` into `run_job(pool, options, model, job_id, directory, observe: &dyn Fn(&LearningGenerationJob))` that polls, records and returns the final job, and the existing `run_and_confirm` that calls it and keeps its asserts and files; same signature as today)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_course_eval.rs` (new)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_course_eval_tests.rs` (new; unit tests)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_web_trace.rs` (new)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_web_trace_tests.rs` (new)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_lesson_tests.rs` (edit: add `#[path = "live_course_eval.rs"] mod course_eval;` and `#[path = "live_web_trace.rs"] mod web_trace;`)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_course_e2e.rs` (edit: make `record` and `review_status` `pub(super)` so the eval reuses them; no behaviour change)
+- `crates/sourcework-desktop/src/features/learning/lessons/live_small_lesson.rs` (edit: split `run_and_confirm` into `run_job(pool, options, model, job_id, directory, observe: &dyn Fn(&LearningGenerationJob))` that polls, records and returns the final job, and the existing `run_and_confirm` that calls it and keeps its asserts and files; same signature as today)
 - `scripts/course-eval.sh` (new driver, section 3.4)
 
 Builds:
@@ -605,7 +605,7 @@ Tests it writes (not runs):
 - `live_web_trace_tests.rs`: record through `MockWebService` (`features/web/mocks/web.rs`) then replay with the inner set to a mock that errors on every call, asserting identical outputs and zero misses; a miss in `replay` fills and counts; a miss in `replay-strict` returns `InvalidInput` and counts; an error entry replays as `InvalidInput` with the recorded text; the key is stable across field order and ignores nulls; `fetch_reference_content` and `fetch_reference_page` share one entry; `index_sha256` changes when an entry is added.
 - `live_course_eval_tests.rs`: recipe parsing (url vs url_env exclusivity, missing `model_revision` without `gguf`, unknown settings key refused, thinking disagreement refused); lesson selector parsing (`m1.l1`, bad forms); `metrics.json` extraction from a fixture `report_json` and lesson DTO (verdict counts, general-knowledge count, unmatched supporting quote detected, unresolved source id detected); resume state decision table (section 3.4) from a fixture of program status and job status.
 
-Done when: `cargo check --lib --tests` in `crates/lattice-desktop`
+Done when: `cargo check --lib --tests` in `crates/sourcework-desktop`
 is clean; the files above exist with the names and signatures here; the
 driver's `--help` matches section 6.1; pointing the test at
 a recipe and a request produces the section 6.2 files.
@@ -707,7 +707,7 @@ links it.
 - **No paid services, anonymity**: searches and fetches go through the app's
   own `WebService`; the trace is a local file.
 - **800 lines, layers**: new Rust files are test modules under
-  `features/learning/lessons`, depend on `lattice_core` ports and on the
+  `features/learning/lessons`, depend on `sourcework_core` ports and on the
   `WebService` construction the sibling live tests already do; the ratchet
   skips `#[cfg(test)]` items and the layer check sees no new production edge.
 - **Extends existing harnesses**: `live_course_e2e` helpers and

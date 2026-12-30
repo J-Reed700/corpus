@@ -1,0 +1,71 @@
+name: Deploy Website (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/site/**'
+      - 'docs/user/**'
+      - 'docs/screenshots/**'
+      - 'public/favicon.svg'
+      - '.github/workflows/pages.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Resolve latest app release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=30" \
+            --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("app/v")))] | .[0] // {}' \
+            > release-meta.json
+          if [ ! -s release-meta.json ] || [ "$(jq -r '.tag_name // empty' release-meta.json)" = "" ]; then
+            echo "No published app/v* release found via API; using fallback metadata in build.mjs"
+            rm -f release-meta.json
+          else
+            echo "Resolved latest app release: $(jq -r '.tag_name' release-meta.json)"
+          fi
+
+      - name: Build static site
+        run: |
+          if [ -f release-meta.json ]; then
+            node docs/site/build.mjs --base-path=/sourcework/ --release-json=release-meta.json
+          else
+            node docs/site/build.mjs --base-path=/sourcework/
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs/site/_site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

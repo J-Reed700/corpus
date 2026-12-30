@@ -25,8 +25,8 @@ describe('gitReviewApi', () => {
   });
 
   it('names its arguments as the commands receive them', async () => {
-    await gitReviewApi.gitReviewOpenRepository('/code/lattice');
-    expect(lastCall()).toEqual(['plugin:git-review|git_review_open_repository', { path: '/code/lattice' }]);
+    await gitReviewApi.gitReviewOpenRepository('/code/sourcework');
+    expect(lastCall()).toEqual(['plugin:git-review|git_review_open_repository', { path: '/code/sourcework' }]);
 
     await gitReviewApi.gitReviewGet('r1');
     expect(lastCall()[1]).toEqual({ reviewId: 'r1' });
@@ -42,20 +42,20 @@ describe('gitReviewApi', () => {
   });
 
   it('leaves what a call does not give as null, for the commands that take it', async () => {
-    await gitReviewApi.gitReviewListRefs('/code/lattice');
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', query: null, limit: null });
-    await gitReviewApi.gitReviewListRefs('/code/lattice', 'feat', 50);
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', query: 'feat', limit: 50 });
+    await gitReviewApi.gitReviewListRefs('/code/sourcework');
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', query: null, limit: null });
+    await gitReviewApi.gitReviewListRefs('/code/sourcework', 'feat', 50);
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', query: 'feat', limit: 50 });
 
-    await gitReviewApi.gitReviewListCommits('/code/lattice', 'main');
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', head: 'main', exclude: null, path: null, limit: null });
-    await gitReviewApi.gitReviewListCommits('/code/lattice', 'feat', { exclude: 'main', path: 'src', limit: 20 });
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', head: 'feat', exclude: 'main', path: 'src', limit: 20 });
+    await gitReviewApi.gitReviewListCommits('/code/sourcework', 'main');
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', head: 'main', exclude: null, path: null, limit: null });
+    await gitReviewApi.gitReviewListCommits('/code/sourcework', 'feat', { exclude: 'main', path: 'src', limit: 20 });
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', head: 'feat', exclude: 'main', path: 'src', limit: 20 });
 
     await gitReviewApi.gitReviewList();
     expect(lastCall()[1]).toEqual({ root: null });
-    await gitReviewApi.gitReviewCreate('/code/lattice', { mode: 'staged' });
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', comparison: { mode: 'staged' }, title: null });
+    await gitReviewApi.gitReviewCreate('/code/sourcework', { mode: 'staged' });
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', comparison: { mode: 'staged' }, title: null });
   });
 
   it('asks for a file diff by round, path, options and whether to read past the limit', async () => {
@@ -71,21 +71,21 @@ describe('gitReviewApi', () => {
     const filter = { statuses: null, include: [], exclude: [], pathText: null, languages: null, hideGenerated: true, hideWhitespaceOnly: false, hideViewed: false, withDiscussionsOnly: false, withUnresolvedOnly: false };
     await gitReviewApi.gitReviewFiles('r1', 's1', filter);
     expect(lastCall()[1]).toEqual({ reviewId: 'r1', snapshotId: 's1', filter });
-    await gitReviewApi.gitReviewPresets('/code/lattice');
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice' });
+    await gitReviewApi.gitReviewPresets('/code/sourcework');
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework' });
     await gitReviewApi.gitReviewPresets(null);
     expect(lastCall()[1]).toEqual({ root: null });
   });
 
   it('saves a preset flat, reorders by the repository and ids, and saves settings whole', async () => {
     const filter = { statuses: null, include: [], exclude: [], pathText: null, languages: null, hideGenerated: true, hideWhitespaceOnly: false, hideViewed: false, withDiscussionsOnly: false, withUnresolvedOnly: false };
-    await gitReviewApi.gitReviewSavePreset({ id: null, root: '/code/lattice', name: 'Quiet', filter });
-    expect(lastCall()[1]).toEqual({ id: null, root: '/code/lattice', name: 'Quiet', filter });
+    await gitReviewApi.gitReviewSavePreset({ id: null, root: '/code/sourcework', name: 'Quiet', filter });
+    expect(lastCall()[1]).toEqual({ id: null, root: '/code/sourcework', name: 'Quiet', filter });
     await gitReviewApi.gitReviewDeletePreset('p1');
     expect(lastCall()[1]).toEqual({ id: 'p1' });
-    await gitReviewApi.gitReviewReorderPresets('/code/lattice', ['p2', 'p1']);
-    expect(lastCall()[1]).toEqual({ root: '/code/lattice', ids: ['p2', 'p1'] });
-    const settings = { root: '/code/lattice', defaultBase: 'develop', generatedGlobs: ['a'], lastPresetId: 'p1' };
+    await gitReviewApi.gitReviewReorderPresets('/code/sourcework', ['p2', 'p1']);
+    expect(lastCall()[1]).toEqual({ root: '/code/sourcework', ids: ['p2', 'p1'] });
+    const settings = { root: '/code/sourcework', defaultBase: 'develop', generatedGlobs: ['a'], lastPresetId: 'p1' };
     await gitReviewApi.gitReviewSetRepositorySettings(settings);
     expect(lastCall()[1]).toEqual({ settings });
   });

@@ -117,7 +117,7 @@ export namespace EventSchemas {
       noteId: z.string(),
     });
 
-    /// A note changed in Lattice and outside it at once; both versions were kept.
+    /// A note changed in Sourcework and outside it at once; both versions were kept.
     export const NoteConflict = z.discriminatedUnion('kind', [
       z.object({
         kind: z.literal('keptCopy'),

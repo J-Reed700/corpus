@@ -309,7 +309,7 @@ describe('ToolsTab', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Export' }));
       await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Tools exported'));
       expect(h.files.saveTextFile).toHaveBeenCalledWith(
-        'lattice-custom-tools.json',
+        'sourcework-custom-tools.json',
         JSON_FILTERS,
         JSON.stringify({ version: 1, customTools: [tidesTool] }, null, 2),
       );

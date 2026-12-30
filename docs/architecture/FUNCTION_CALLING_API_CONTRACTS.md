@@ -4,9 +4,9 @@
 its Python backend, per-tool rate limits and audit events were never built or
 have been removed)
 
-This document defines the tools Lattice offers an LLM during a chat turn, and
+This document defines the tools Sourcework offers an LLM during a chat turn, and
 the IPC commands that expose the same tools to the frontend. The JSON schemas
-in `crates/lattice-desktop/src/features/function_calling/registry.rs` are the source of
+in `crates/sourcework-desktop/src/features/function_calling/registry.rs` are the source of
 truth; this page summarizes them.
 
 ## Table of Contents
@@ -27,17 +27,17 @@ truth; this page summarizes them.
 
 | Piece | Path |
 |-------|------|
-| Tool schemas, `init_function_registry`, `register_custom_query_tools` | `crates/lattice-desktop/src/features/function_calling/registry.rs` |
-| Wire types (`ToolDefinition`, `FunctionCall`, `FunctionResult`, `RegistryStats`) | `crates/lattice-core/src/application/contracts/tools/calls.rs` |
-| Tool input/output DTOs | `crates/lattice-core/src/application/contracts/tools/dto.rs` |
-| The model-side `ToolDefinition` (`parameters`), its `From` conversion, the OpenAI `tools` shape and the invalid-call marker | `crates/lattice-core/src/application/ports/llm_port{.rs,/tools.rs}` |
+| Tool schemas, `init_function_registry`, `register_custom_query_tools` | `crates/sourcework-desktop/src/features/function_calling/registry.rs` |
+| Wire types (`ToolDefinition`, `FunctionCall`, `FunctionResult`, `RegistryStats`) | `crates/sourcework-core/src/application/contracts/tools/calls.rs` |
+| Tool input/output DTOs | `crates/sourcework-core/src/application/contracts/tools/dto.rs` |
+| The model-side `ToolDefinition` (`parameters`), its `From` conversion, the OpenAI `tools` shape and the invalid-call marker | `crates/sourcework-core/src/application/ports/llm_port{.rs,/tools.rs}` |
 | `FunctionExecutor` (validation + dispatch) | `features/function_calling/executor.rs`, handlers in `executor/{search,document,web,custom}_tools.rs` |
 | Tauri plugin `functions` | `features/function_calling/plugin.rs` |
 | Per-turn tool selection and the tool loop | `features/conversation/chat.rs` (`build_llm_tool_definitions`), `features/conversation/chat/tool_loop.rs` |
 | Space/focus scoping for library tools | `features/conversation/chat/tool_loop/scoped_document_tools.rs` |
 
 The registry and executor are built once in the DI container
-(`crates/lattice-desktop/src/interfaces/di/container.rs`).
+(`crates/sourcework-desktop/src/interfaces/di/container.rs`).
 
 ### IPC commands (plugin `functions`)
 
@@ -218,7 +218,7 @@ page's lead section. Both call the Wikipedia API.
 ## Custom query tools
 
 Users can define HTTP lookup tools in settings (`llm.customTools`,
-`CustomToolSettingsDto` in `crates/lattice-core/src/application/contracts/settings.rs`):
+`CustomToolSettingsDto` in `crates/sourcework-core/src/application/contracts/settings.rs`):
 `enabled`, `name`, `description`, `endpoint`, `query_param`,
 `max_results_param?`, `default_max_results`. Each enabled tool is registered
 with the schema `{ query: string (required), max_results: integer 1-100 }`.

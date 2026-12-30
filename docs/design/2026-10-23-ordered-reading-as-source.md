@@ -1,7 +1,7 @@
 # Retrieval design: the four "not in your documents" misses (9B, desktop-path-v1, 2026-10-23)
 
 Branch `eval/retrieval-rework-local` (`0026ce4e`).
-Paths are relative to `crates/lattice-desktop/src/features/conversation/chat/retrieval/` unless stated.
+Paths are relative to `crates/sourcework-desktop/src/features/conversation/chat/retrieval/` unless stated.
 
 ## 0. What actually happened (verified)
 
@@ -115,7 +115,7 @@ tell), and for a flag-false turn where the planner's wording misses the needle's
 `document_opening` results from `retrieval_openings(…, limit)`; no fusion ran in the flag path and the scoped `ByRelevance` search
 never executed (`:92`). On 10-22 the cap was in force and the agreement item passed. Neither the cap nor its bypass is implicated.
 In the planner half the bypass is right: the chosen document's passages compete on relevance and the reranker orders them. What
-should replace the fixed 4 in the whole-space fusion (follow-up, lattice-core, measured on v3 before merging): a further passage from a
+should replace the fixed 4 in the whole-space fusion (follow-up, sourcework-core, measured on v3 before merging): a further passage from a
 document that already holds slots earns one only when it covers a query term that document's selected passages do not; otherwise it
 is deferred, as the cap defers today. No constant; a slot is earned by new information.
 
@@ -123,7 +123,7 @@ is deferred, as the cap defers today. No constant; a slot is earned by new infor
 
 C1. Branch weight from branch spread in `fuse`: weight each branch by the normalised spread of its top-`limit` scores instead of the
 fixed `DEFAULT_*_FUSION_WEIGHT`; a vector branch over 48 near-identical chunks is flat and should count less (the test `sufficiency.rs`
-already applies to a flat reranker). Parameter-free. Touches lattice-core → v3 recall must be measured; separate PR.
+already applies to a flat reranker). Parameter-free. Touches sourcework-core → v3 recall must be measured; separate PR.
 C2. Do not change chunking: chunks are heading spans ≤ 800 tokens (`indexing/commands.rs:66`), which already isolates sections; a
 chunker change needs an index-generation bump and a full re-embed of every library on next start (nothing re-indexes today;
 generation is keyed on the embedding model). Not justified by the evidence.
