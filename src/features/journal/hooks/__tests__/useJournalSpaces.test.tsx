@@ -34,7 +34,15 @@ function setup(overrides: Partial<Options> = {}) {
   return { ...options, ...view, client };
 }
 
+/** A reply that arrives only when told to, for going to another page while it is awaited. */
+function heldReply() {
+  let reply!: (value: unknown) => void;
+  const promise = new Promise((resolve) => { reply = resolve; });
+  return { promise, reply };
+}
+
 beforeEach(() => {
+  window.history.replaceState({}, '', '/journals');
   for (const fn of Object.values(api)) fn.mockReset();
   localStorage.clear();
   api.listJournals.mockResolvedValue(ok([journal('garden', 'Garden'), journal('history', 'History')]));
@@ -202,6 +210,59 @@ describe('journal actions', () => {
     api.deleteJournal.mockResolvedValueOnce({ ok: false, error: 'in use' });
     await act(() => s.result.current.handleDeleteJournal());
     expect(s.notify).toHaveBeenCalledWith('error', 'in use');
+  });
+});
+
+// The address changes at once; the journal page stays mounted until the next page has loaded.
+describe('going to another page while the journal page is still working', () => {
+  const goToChat = () => window.history.pushState({}, '', '/chat');
+
+  it('does not pull the person back when the journal list arrives', async () => {
+    const list = heldReply();
+    api.listJournals.mockReturnValue(list.promise);
+    const s = setup();
+    await waitFor(() => expect(api.listJournals).toHaveBeenCalled());
+    goToChat();
+    await act(async () => { list.reply(ok([journal('garden', 'Garden')])); });
+    await waitFor(() => expect(s.client.isFetching()).toBe(0));
+    expect(s.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not pull the person back when the first journal has been created', async () => {
+    const creation = heldReply();
+    api.listJournals.mockResolvedValue(ok([]));
+    api.createJournal.mockReturnValue(creation.promise);
+    const s = setup();
+    await waitFor(() => expect(api.createJournal).toHaveBeenCalled());
+    goToChat();
+    await act(async () => { creation.reply(ok(journal('first', 'Journal 1'))); });
+    expect(s.navigate).not.toHaveBeenCalled();
+  });
+
+  it('still says a journal was created or deleted, without opening one', async () => {
+    const s = setup({ requestedJournalSpaceId: 'garden', journalSpace: journal('garden', 'Garden') });
+    const creation = heldReply();
+    api.createJournal.mockReturnValue(creation.promise);
+    const deletion = heldReply();
+    api.deleteJournal.mockReturnValue(deletion.promise);
+    let done!: Promise<unknown>;
+    act(() => { done = Promise.all([s.result.current.handleCreateJournal(), s.result.current.handleDeleteJournal()]); });
+    await waitFor(() => expect(api.createJournal).toHaveBeenCalled());
+    goToChat();
+    await act(async () => { creation.reply(ok(journal('new-j', 'Journal 3'))); deletion.reply(ok(null)); await done; });
+    expect(s.notify).toHaveBeenCalledWith('success', 'Created "Journal 3".');
+    expect(s.notify).toHaveBeenCalledWith('success', 'Deleted journal "Garden".');
+    expect(s.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not rewrite the address of the next page when a linked note is found', async () => {
+    const notes = heldReply();
+    api.listWorkspaceNotes.mockReturnValue(notes.promise);
+    const options = { requestedNoteIdParam: 'n1', searchParams: new URLSearchParams('noteId=n1'), setSearchParams: vi.fn(), setRequestedNoteId: vi.fn() };
+    renderHook(() => useFollowNoteIdParam(options));
+    goToChat();
+    await act(async () => { notes.reply(ok({ notes: [{ id: 'n1', journalId: 'history' }] })); });
+    expect(options.setSearchParams).not.toHaveBeenCalled();
   });
 });
 
