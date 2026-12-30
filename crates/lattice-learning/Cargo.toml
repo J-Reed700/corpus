@@ -58,11 +58,8 @@ lattice-index = { path = "../lattice-index", features = ["test-support"] }
 anyhow = { workspace = true }
 futures = { workspace = true }
 rand = { workspace = true }
-reqwest = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber = { workspace = true }
 walkdir = "2.5"
-wiremock = "0.6"
 
 [features]
 default = ["learning-labs"]

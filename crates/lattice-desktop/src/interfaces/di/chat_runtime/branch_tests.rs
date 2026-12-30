@@ -1,14 +1,13 @@
 //! A copy of a course chat, made through the branching port the container hands
 //! the chat, is the same kind of course chat as its source: Learning's copies
 //! are wired into the conversation feature's forks, continuations and tangents.
-use super::Container;
 use crate::features::conversation::chat::ports::{ChatStorage, ConversationBranches};
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::space_dto::ListConversationsExplorerQueryDto;
 use crate::features::conversation::tangent_dto::CreateTangentRequestDto;
 use crate::features::learning::repository::LearningRepository;
 use crate::features::learning::tutor::{create_tutor_chat, CourseTurn, CreateTutorChatRequestDto};
-use crate::tests::common::setup_test_container;
+use crate::tests::common::{setup_test_container, TestContainer};
 use lattice_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::domain::conversation::MessageRole;
@@ -32,8 +31,10 @@ type Registration = (
 const SELECTION: &str = "What decides the pace of a tide?";
 
 struct Course {
-    container: Container,
+    // Drop `db` before `container` so its SQLite pool releases handles before
+    // `TestContainer`'s `TempDir` removes the database directory.
     db: Database,
+    container: TestContainer,
     program: String,
     module: String,
     lesson: String,

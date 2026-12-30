@@ -138,13 +138,9 @@ mod tests {
     use super::*;
     use crate::tests::common::setup_test_container;
 
-    async fn create_test_container() -> Result<Container> {
-        setup_test_container().await
-    }
-
     #[tokio::test]
     async fn test_list_available_functions() -> Result<()> {
-        let container = create_test_container().await?;
+        let container = setup_test_container().await?;
 
         let result = list_available_functions_impl(&container).await?;
 
@@ -155,7 +151,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_execute_function() -> Result<()> {
-        let container = create_test_container().await?;
+        let container = setup_test_container().await?;
 
         let call = FunctionCall::new("call_123", "list_documents", serde_json::json!({}));
 

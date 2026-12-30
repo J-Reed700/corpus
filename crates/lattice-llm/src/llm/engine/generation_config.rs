@@ -155,3 +155,21 @@ fn default_repeat_penalty() -> f32 {
 fn default_presence_penalty() -> f32 {
     1.5
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_sampling_matches_qwen_non_thinking_profile() {
+        let cfg = GenerationConfig::default();
+        assert!((cfg.temperature - 0.7).abs() < f32::EPSILON);
+        assert!((cfg.top_p - 0.8).abs() < f32::EPSILON);
+        assert_eq!(cfg.top_k, 20);
+        assert_eq!(cfg.max_tokens, 131_072);
+        assert!((cfg.repeat_penalty - 1.0).abs() < f32::EPSILON);
+        assert!((cfg.presence_penalty - 1.5).abs() < f32::EPSILON);
+        assert_eq!(cfg.thinking, SamplingProfile::thinking());
+        assert_eq!(cfg.thinking_override, ThinkingPolicy::PerRequest);
+    }
+}

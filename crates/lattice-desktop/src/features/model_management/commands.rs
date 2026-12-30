@@ -739,7 +739,6 @@ pub async fn get_model_catalog_stats(
 }
 
 pub use crate::features::model_management::commands_extra::{
-    delete_downloaded_model_and_file_impl, get_active_chat_model_impl,
-    get_models_with_metadata_impl, is_model_already_downloaded_impl, set_active_chat_model_impl,
-    DownloadedModelResponse,
+    delete_downloaded_model_and_file_impl, is_model_already_downloaded_impl,
+    set_active_chat_model_impl, DownloadedModelResponse,
 };

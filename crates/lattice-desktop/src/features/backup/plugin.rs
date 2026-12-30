@@ -434,12 +434,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::common::{cleanup_test_resources, setup_test_container};
+    use crate::tests::common::setup_test_container;
 
     #[tokio::test]
     async fn attach_restart_required_only_marks_closed_database_errors() {
         let container = setup_test_container().await.expect("test container");
-        let data_dir = container.core.data_dir().to_path_buf();
 
         let open_err =
             attach_restart_required_if_closed(ApiError::internal("corrupt backup"), &container)
@@ -451,7 +450,5 @@ mod tests {
             attach_restart_required_if_closed(ApiError::internal("rename failed"), &container)
                 .await;
         assert_eq!(closed_err.details.as_deref(), Some("restart_required"));
-
-        let _ = cleanup_test_resources(&data_dir);
     }
 }

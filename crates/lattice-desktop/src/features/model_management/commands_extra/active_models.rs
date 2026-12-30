@@ -102,12 +102,6 @@ pub async fn get_active_chat_model_typed(
     }
 }
 
-pub async fn get_active_chat_model_impl(container: &Container) -> Result<String, AppError> {
-    let response = get_active_chat_model_typed(container).await?;
-    serde_json::to_string(&response)
-        .map_err(|e| AppError::Serialization(format!("Failed to serialize chat model: {}", e)))
-}
-
 /// Get the currently active embedding model
 ///
 /// Returns the model currently set as active for embeddings, or None if no model is active.
@@ -130,12 +124,6 @@ pub async fn get_active_embedding_model_typed(
             Err(e)
         }
     }
-}
-
-pub async fn get_active_embedding_model_impl(container: &Container) -> Result<String, AppError> {
-    let response = get_active_embedding_model_typed(container).await?;
-    serde_json::to_string(&response)
-        .map_err(|e| AppError::Serialization(format!("Failed to serialize embedding model: {}", e)))
 }
 
 /// Set the active utility model.

@@ -16,17 +16,14 @@ not a claim that each target is comprehensive):
 | Area | Targets |
 |------|---------|
 | Search and retrieval | `test_search_enrichment_service_integration`, `hyde_phase2_tests`, `shipped_path_proxy_test`, `shipped_path_reply_test` (hybrid search orchestration unit tests live in `features::search::use_cases::hybrid_search`) |
-| Indexing and extraction | `indexing_output_test`, `extractor_integration_test`, `test_metadata_extraction_integration`, `test_embedding_persistence_integration`, `article_extraction_demo` |
-| Downloads | `download_manager_tests`, `download_progress_tests`, `download_redirect_test`, `download_engine_validation_test`, `test_download_helpers` |
-| Commands and plugins | `plugins_tests` (includes `tests/plugins/`) |
+| Indexing and extraction | `extractor_integration_test`, `test_embedding_persistence_integration`, `article_extraction_demo` |
+| Downloads | `download_redirect_test` (the engine and the manager are tested in `lattice-llm`, a download's progress in `lattice-core`) |
 | Security | `native_keyring_backend_test` |
-| Lifecycle | `background_lifecycle_test`, `shutdown_tests`, `panic_hook_test`, `sidecar_guard_test` |
+| Lifecycle | `background_lifecycle_test`, `panic_hook_test`, `sidecar_guard_test` |
 | Repositories and services | `tag_repository_test` |
-| LLM | `inference_unit_tests` (includes `tests/inference_helpers/`) |
 | Live-model evals (all `#[ignore]`) | `conversation_memory_evals`, `learning_studio_evals`, `teaching_course_evals` |
 
-Compiled shared helpers: `tests/common/` (download helpers, `MockHttpClient`)
-and `tests/inference_helpers/`. Eval fixtures are JSON under
+Shared helpers: `tests/common/slice_helpers.rs`. Eval fixtures are JSON under
 `tests/fixtures/conversation_memory/`. These JSON fixtures remain inputs to
 compiled evaluation targets.
 
