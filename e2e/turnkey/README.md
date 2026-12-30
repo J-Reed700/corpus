@@ -1,6 +1,6 @@
 # Fresh-machine setup test
 
-This test checks the promise in the README: on a new machine, `./setup.sh`
+This test checks the promise in the README: on a new machine, `./scripts/setup/setup.sh`
 installs everything, and one click in the app's first-run dialog finishes the
 setup. It runs on clean Ubuntu 24.04 containers in Docker, so it covers the
 Linux path only. macOS and Windows are not exercised here.
@@ -37,7 +37,7 @@ The `fresh` image in the `Dockerfile` is `ubuntu:24.04` with sudo for the
 `ubuntu` user and nothing else: no compiler, git, curl, Node.js or Rust.
 `run.sh` copies the working tree into it (tracked files plus untracked files
 that are not ignored, so uncommitted changes are included) and runs
-`./setup.sh --yes --no-launch`.
+`./scripts/setup/setup.sh --yes --no-launch`.
 
 The stage passes when:
 
@@ -45,7 +45,7 @@ The stage passes when:
 - the package it built is installed according to `dpkg`,
 - the package installs `/usr/bin/lattice-llama-server` and the bundled Python
   (`learning-python/python.wasm`),
-- `./setup.sh --check` afterwards reports nothing missing.
+- `./scripts/setup/setup.sh --check` afterwards reports nothing missing.
 
 ## Stage 2: first launch and one click
 

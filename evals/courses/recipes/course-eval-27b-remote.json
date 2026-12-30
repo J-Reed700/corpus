@@ -2,7 +2,7 @@
   "schema": "course-eval-recipe/1",
   "name": "course-eval-qwen3.8-27b-remote",
   "results_model": "qwen3.8-27b-remote",
-  "requests": "evals/courses/course-eval-v1.json",
+  "requests": "evals/courses/datasets/course-eval-v1.json",
   "lessons": ["m1.l1"],
   "embedding_gguf": "~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf",
   "embedding_model_id": "qwen3-embedding-0.6b",

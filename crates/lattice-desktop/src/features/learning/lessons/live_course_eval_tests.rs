@@ -10,7 +10,7 @@ fn recipe(server: Value, settings: Value) -> Result<CourseRecipe> {
     CourseRecipe::parse(
         &json!({
             "schema": "course-eval-recipe/1", "name": "test", "results_model": "test",
-            "requests": "evals/courses/course-eval-v1.json", "lessons": ["m1.l1"],
+            "requests": "evals/courses/datasets/course-eval-v1.json", "lessons": ["m1.l1"],
             "embedding_gguf": "~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf",
             "embedding_model_id": "qwen3-embedding-0.6b",
             "server": server, "settings": settings,

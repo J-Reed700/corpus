@@ -5,7 +5,7 @@
 //!
 //! # What this measures
 //!
-//! For every probe turn of `evals/conversation-memory/recall-floors-v1.json`
+//! For every probe turn of `evals/conversation-memory/datasets/recall-floors-v1.json`
 //! and every candidate it could bring back, the signals the gates read:
 //!
 //! - **Recall** (`gate: "recall"`): the candidate's `lexical_share` from the
@@ -16,7 +16,7 @@
 //!   turn, from `prepare_memory` on a repository with no embedder, and its
 //!   `similarity` from `knowledge_semantic_scores`.
 //!
-//! It applies no floor. `scripts/analyse_memory_floors.py` sweeps them. At the
+//! It applies no floor. `scripts/evals/runners/analyse_memory_floors.py` sweeps them. At the
 //! shipped floors the signals must agree with the shipped code, and the run
 //! stops if they do not: a shared probe's must reproduce what `prepare_memory`
 //! offers with the embedder on, and every older message `recall_for_turn`
@@ -45,7 +45,7 @@
 //! | `LATTICE_EMBED_GGUF` | the embedding model's GGUF | *required* |
 //! | `LATTICE_EVAL_FLOORS_OUT` | the JSONL file to write; it must not exist | *required* |
 //! | `LATTICE_LLAMA_SERVER` | the llama-server binary | the bundled build in `binaries/` |
-//! | `LATTICE_EVAL_FLOORS_SET` | the labelled set | `evals/conversation-memory/recall-floors-v1.json` |
+//! | `LATTICE_EVAL_FLOORS_SET` | the labelled set | `evals/conversation-memory/datasets/recall-floors-v1.json` |
 //! | `LATTICE_EVAL_TIME_LIMIT_SECS` | the run's time limit, after which it stops and writes nothing | `3600` |
 //!
 //! Nothing is written until every probe is scored, and only the rows are
@@ -387,7 +387,7 @@ impl Config {
         let set = std::env::var_os("LATTICE_EVAL_FLOORS_SET").map_or_else(
             || {
                 Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../evals/conversation-memory/recall-floors-v1.json")
+                    .join("../../evals/conversation-memory/datasets/recall-floors-v1.json")
             },
             PathBuf::from,
         );

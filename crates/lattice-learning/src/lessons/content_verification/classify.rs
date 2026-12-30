@@ -35,7 +35,7 @@ const BATCH: usize = 20;
 const OUTPUT_TOKENS: usize = 600;
 
 /// The model layer's instructions: the replay of record's text
-/// (evals/grounding/claim-classes/replay_classes.py, `CLASSIFY_SYSTEM`) with
+/// (evals/grounding/claim-classes/scripts/replay_classes.py, `CLASSIFY_SYSTEM`) with
 /// the lesson's own figures added (design §3.13), not yet measured by the
 /// replay.
 const SYSTEM: &str = concat!(

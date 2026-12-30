@@ -41,7 +41,7 @@ const TRIGRAM_MIN_CHARS: usize = 3;
 /// keyword branch alone from nDCG@5 0.673 to 0.684 (paired 95% CI +0.001 to
 /// +0.022), with recall flat from 1.5 to 6, while the fused hybrid ranking did
 /// not move. Weight 0, the header ignored, cost the keyword branch 3.8 points
-/// of recall. See `evals/retrieval/2026-10-12-RERANKER-FTS-HEADER-FUSION.md`.
+/// of recall. See `evals/retrieval/reports/2026-10-12-RERANKER-FTS-HEADER-FUSION.md`.
 pub const HEADER_BM25_WEIGHT: f64 = 2.0;
 
 /// Which chunk index a normalized query has to run against.
