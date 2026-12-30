@@ -1,10 +1,9 @@
 //! A folder added or removed in Settings must become readable or unreadable at once.
 use super::Container;
 use crate::features::file::commands::read_file_bytes_impl;
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::tests::common::setup_test_container;
 use lattice_core::application::contracts::settings::SettingsCategory;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 fn indexed_paths(paths: &[&str]) -> HashMap<String, serde_json::Value> {
     HashMap::from([("indexedPaths".to_string(), serde_json::json!(paths))])
@@ -24,16 +23,7 @@ async fn readable(container: &Container, path: &str) -> bool {
 #[tokio::test]
 async fn a_watched_folder_is_readable_once_added_and_not_once_removed_or_reset(
 ) -> anyhow::Result<()> {
-    let data = tempfile::tempdir()?;
-    let database = DatabaseConnection::new(data.path().join("app.db")).await?;
-    initialize_database(database.database()).await?;
-    let container = Container::new(
-        database.database().clone(),
-        None,
-        data.path().to_path_buf(),
-        Arc::default(),
-    )
-    .await?;
+    let container = setup_test_container().await?;
     container.refresh_allowed_roots().await?;
 
     let folder = tempfile::tempdir()?;

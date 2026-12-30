@@ -49,25 +49,33 @@ fn has_cargo_hash_suffix(exe: &Path) -> bool {
         .is_some_and(|(name, hash)| !name.is_empty() && is_cargo_hash(hash))
 }
 
-/// Whether `exe` is where Cargo puts the test programs it builds:
-/// `target/<profile>/deps/<name>-<hash>`, or
-/// `target/<profile>/build/<package>/<hash>/out/<name>-<hash>` with a newer
-/// Cargo. Regular binaries (including the app itself) carry no Cargo hash
-/// suffix, so installed app paths cannot match by accident.
+/// Whether `exe` is a test program Cargo built. Regular binaries (including the
+/// app itself) carry no Cargo hash suffix, so installed app paths cannot match
+/// by accident.
 pub fn is_cargo_test_program(exe: &Path) -> bool {
+    cargo_test_programs_folder(exe).is_some()
+}
+
+/// The folder Cargo keeps all of a build's test programs in, when `exe` is one
+/// of them: `target/<profile>/deps/<name>-<hash>`, or
+/// `target/<profile>/build/<package>/<hash>/out/<name>-<hash>` with a newer
+/// Cargo.
+pub(crate) fn cargo_test_programs_folder(exe: &Path) -> Option<&Path> {
     if !has_cargo_hash_suffix(exe) {
-        return false;
+        return None;
     }
-    let folder = |levels_up: usize| {
-        exe.ancestors()
-            .nth(levels_up)
-            .and_then(Path::file_name)
-            .and_then(|name| name.to_str())
-    };
-    folder(1) == Some("deps")
-        || (folder(1) == Some("out")
-            && folder(2).is_some_and(is_cargo_hash)
-            && folder(4) == Some("build"))
+    let folder = |levels_up: usize| exe.ancestors().nth(levels_up);
+    let name = |levels_up: usize| folder(levels_up)?.file_name()?.to_str();
+    if name(1) == Some("deps") {
+        return folder(1);
+    }
+    let has_its_own_folder =
+        name(1) == Some("out") && name(2).is_some_and(is_cargo_hash) && name(4) == Some("build");
+    if has_its_own_folder {
+        folder(4)
+    } else {
+        None
+    }
 }
 
 /// Returns `true` when running inside a Cargo test binary so tests never
@@ -128,6 +136,20 @@ mod tests {
         assert!(!started_from(
             "/Applications/Lattice.app/Contents/MacOS/lattice"
         ));
+    }
+
+    #[test]
+    fn a_builds_test_programs_share_one_folder() {
+        let folder = |exe: &'static str| cargo_test_programs_folder(Path::new(exe));
+
+        assert_eq!(
+            folder("/repo/target/debug/deps/lattice-0123456789abcdef"),
+            Some(Path::new("/repo/target/debug/deps"))
+        );
+        assert_eq!(
+            folder("/repo/target/debug/build/lattice-desktop/0123456789abcdef/out/lattice-0123456789abcdef"),
+            Some(Path::new("/repo/target/debug/build"))
+        );
     }
 
     #[test]

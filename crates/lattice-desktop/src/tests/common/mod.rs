@@ -1,10 +1,12 @@
 //! The app's container for tests: the real one, on a migrated database in a
 //! folder of its own and without an embedding model.
 
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::infrastructure::persistence::database::DatabaseConnection;
 use crate::interfaces::di::Container;
 use lattice_core::shared::error::Result;
+use lattice_core::shared::testing::sqlite::write_migrated;
 use std::ops::Deref;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tempfile::TempDir;
 
@@ -25,10 +27,15 @@ impl Deref for TestContainer {
     }
 }
 
+/// The app's own connection to a new database at the current schema in `path`.
+pub async fn migrated_database(path: PathBuf) -> Result<DatabaseConnection> {
+    write_migrated(&path).await?;
+    DatabaseConnection::new(path).await
+}
+
 pub async fn setup_test_container() -> Result<TestContainer> {
     let data_dir = tempfile::tempdir()?;
-    let connection = DatabaseConnection::new(data_dir.path().join("test.db")).await?;
-    initialize_database(connection.database()).await?;
+    let connection = migrated_database(data_dir.path().join("test.db")).await?;
     let container = Container::new(
         connection.database().clone(),
         None,

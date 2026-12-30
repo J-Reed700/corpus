@@ -1,6 +1,6 @@
 //! Stands in for `lattice_learning::recall::study_tests`, which declared this test.
 
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::tests::common::migrated_database;
 use lattice_learning::lessons::reference_collection::test_support::FakeLibrary;
 use lattice_learning::recall::study_dto::GenerateStudyDeckRequestDto;
 use lattice_learning::recall::study_repository::StudyRepository;
@@ -14,8 +14,7 @@ async fn generates_biology_cards_from_markdown_with_an_optional_learning_goal() 
     use lattice_core::application::contracts::settings::{LLMSettingsDto, LlamaCppSettingsDto};
     use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
     let dir = tempfile::tempdir()?;
-    let db = DatabaseConnection::new(dir.path().join("biology.db")).await?;
-    initialize_database(db.database()).await?;
+    let db = migrated_database(dir.path().join("biology.db")).await?;
     let repo = StudyRepository::new(db.database().clone());
     let id = uuid::Uuid::new_v4().to_string();
     let passage = "Photosynthesis converts light energy into chemical energy. Chlorophyll absorbs the light used in photosynthesis.";
