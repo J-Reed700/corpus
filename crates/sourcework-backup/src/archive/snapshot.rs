@@ -1,4 +1,4 @@
-//! Payload side of a `.lattice-backup` archive: the SQLite snapshot with
+//! Payload side of a `.sourcework-backup` archive: the SQLite snapshot with
 //! derivable tables cleared, plus the files library, vault, saved web
 //! articles, and settings, packed as a zstd-compressed tar.
 //!

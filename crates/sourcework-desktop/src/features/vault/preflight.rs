@@ -24,7 +24,7 @@ async fn probe_vault_writable(root: &std::path::Path) -> Result<()> {
             e
         )));
     }
-    let sentinel = root.join(".lattice-vault-probe");
+    let sentinel = root.join(".sourcework-vault-probe");
     if let Err(e) = tokio::fs::write(&sentinel, b"probe").await {
         return Err(AppError::InvalidInput(format!(
             "Vault folder '{}' is not writable: {}. Check permissions, or pick a different folder.",

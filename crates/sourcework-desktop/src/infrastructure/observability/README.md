@@ -21,11 +21,11 @@ provider on exit.
 
 Both modes log to stdout and to a daily-rotated file, keeping the newest 7:
 
-- macOS: `~/Library/Application Support/lattice/logs/lattice.log.<date>`
-- Linux: `~/.local/share/lattice/logs/lattice.log.<date>`
-- Windows: `%LOCALAPPDATA%\lattice\logs\lattice.log.<date>`
+- macOS: `~/Library/Application Support/sourcework/logs/sourcework.log.<date>`
+- Linux: `~/.local/share/sourcework/logs/sourcework.log.<date>`
+- Windows: `%LOCALAPPDATA%\sourcework\logs\sourcework.log.<date>`
 
-(`dirs::data_local_dir()/lattice/logs`, separate from the app data directory.) When `SOURCEWORK_HOME` is set, the logs go to `<SOURCEWORK_HOME>/logs` instead, so a second copy of the app doesn't write into the first one's logs.
+(`dirs::data_local_dir()/sourcework/logs`, separate from the app data directory.) When `SOURCEWORK_HOME` is set, the logs go to `<SOURCEWORK_HOME>/logs` instead, so a second copy of the app doesn't write into the first one's logs.
 
 `RUST_LOG` sets the filter. When unset, a debug build uses
 `info,sourcework=debug,sourcework_desktop=debug,tokenizers=error` and a release

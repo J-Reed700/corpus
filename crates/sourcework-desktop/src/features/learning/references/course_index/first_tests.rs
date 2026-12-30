@@ -20,7 +20,7 @@ use std::time::Duration;
 /// reads, as the app's has: the one-connection test database would make a
 /// running build's progress write wait on the build's own read.
 pub(super) async fn pool(dir: &Path) -> Result<SqlitePool> {
-    let path = dir.join("lattice.db");
+    let path = dir.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
     let options = sourcework_core::shared::testing::sqlite::file_options(&path);
     let pool = SqlitePoolOptions::new()

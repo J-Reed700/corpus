@@ -49,7 +49,7 @@ pub async fn open(
         .await?
         .save_all(settings)
         .await?;
-    let connection = setup_database(data_dir.join("lattice.db")).await?;
+    let connection = setup_database(data_dir.join("sourcework.db")).await?;
     let container = Container::new(
         connection.database().clone(),
         None,

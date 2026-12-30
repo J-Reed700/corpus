@@ -330,14 +330,14 @@ mod tests {
 
     #[test]
     fn safe_directory_accepts_model_dir_under_models() {
-        let path = Path::new("/home/u/.cache/lattice/models/my-model");
+        let path = Path::new("/home/u/.cache/sourcework/models/my-model");
         assert!(is_safe_model_directory(path, "my-model").expect("should validate"));
     }
 
     #[test]
     fn safe_directory_accepts_dir_whose_parent_is_models() {
         // Directory name need not contain the model id when the parent is `models`.
-        let path = Path::new("/home/u/.cache/lattice/models/some-other-name");
+        let path = Path::new("/home/u/.cache/sourcework/models/some-other-name");
         assert!(is_safe_model_directory(path, "my-model").expect("should validate"));
     }
 
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn safe_directory_rejects_models_root_itself() {
-        let path = Path::new("/home/u/.cache/lattice/models");
+        let path = Path::new("/home/u/.cache/sourcework/models");
         assert!(
             is_safe_model_directory(path, "my-model").is_err(),
             "deleting the models root would wipe every model"
@@ -360,7 +360,7 @@ mod tests {
     fn safe_directory_rejects_deep_mismatched_dir() {
         // Nested two levels below `models/`, name unrelated to the model id,
         // and parent is neither `models` nor `custom`.
-        let path = Path::new("/home/u/.cache/lattice/models/vendor/unrelated");
+        let path = Path::new("/home/u/.cache/sourcework/models/vendor/unrelated");
         assert!(is_safe_model_directory(path, "my-model").is_err());
     }
 

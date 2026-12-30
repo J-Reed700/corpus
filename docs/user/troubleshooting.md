@@ -25,11 +25,11 @@ How to fix common problems with Sourcework. For what a specific error code means
 
 | What | macOS | Windows | Linux |
 |------|-------|---------|-------|
-| App data: the database (`lattice.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
-| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` |
-| Copies of imported files | `~/.lattice/files/` | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` |
-| Log files (`lattice.log.<date>`, last 7 days) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
-| Notes mirrored as Markdown (only if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
+| App data: the database (`sourcework.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
+| Downloaded models | `~/.cache/sourcework/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` |
+| Copies of imported files | `~/.sourcework/files/` | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` |
+| Log files (`sourcework.log.<date>`, last 7 days) | `~/Library/Application Support/sourcework/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/sourcework/logs/` |
+| Notes mirrored as Markdown (only if turned on) | `~/Sourcework/` | `%USERPROFILE%\Sourcework\` | `~/Sourcework/` |
 
 On macOS, `~/Library` is hidden in Finder. To get there, choose **Go > Go to Folder…** and paste the path.
 
@@ -71,7 +71,7 @@ If Sourcework can't start, it shows a dialog and quits.
 
 The first time Sourcework opens, it suggests a chat model and an embedding model that fit your machine, and it shows the total download size first. Downloads come from Hugging Face.
 
-- **Not enough space.** The setup dialog says "Not enough free disk" with the space needed. Models are stored in `~/.cache/lattice/models/`, so the space has to be free on the drive that holds your home folder.
+- **Not enough space.** The setup dialog says "Not enough free disk" with the space needed. Models are stored in `~/.cache/sourcework/models/`, so the space has to be free on the drive that holds your home folder.
 - **The download stops or fails.** Check your connection and retry from **Settings → Models & AI → Catalog**. If the error mentions a rate limit, Hugging Face is throttling downloads. Wait a minute and retry.
 - **A model in the catalog needs a token.** Some models on Hugging Face are gated. Create a token on Hugging Face and paste it in the **Hugging Face** section of **Settings → Models & AI → Catalog**.
 - **You skipped setup.** Open **Settings → Models & AI → Catalog**, download a chat model and an embedding model, then give each its role in **Settings → Models & AI → Models & Roles**: open the row's **Configure model** menu and switch on **Chat** or **Embedding**.
@@ -157,7 +157,7 @@ The index is stored in Sourcework's app data (`folder-index/`), never in your fo
 
 ## My notes don't appear as Markdown files
 
-Writing notes out as Markdown files is off by default. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**. The first time you turn it on, Sourcework writes out your existing notes. The default folder is `~/Lattice`, and **Choose** picks a different one.
+Writing notes out as Markdown files is off by default. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**. The first time you turn it on, Sourcework writes out your existing notes. The default folder is `~/Sourcework`, and **Choose** picks a different one.
 
 To have edits you make to those files in another app flow back into Sourcework, turn on **Watch for external edits**. It takes effect the next time Sourcework starts.
 
@@ -192,17 +192,17 @@ Use this when the database won't open, or after an update that can't use your ol
 
 1. Quit Sourcework.
 2. Open the app data folder (see [Where Sourcework keeps things](#where-sourcework-keeps-things)).
-3. Move `lattice.db`, `lattice.db-wal` and `lattice.db-shm` out of the folder or to the Trash.
+3. Move `sourcework.db`, `sourcework.db-wal` and `sourcework.db-shm` out of the folder or to the Trash.
 4. Open Sourcework. It creates a new, empty database.
 
 What survives:
 
-- Your downloaded models (they're in `~/.cache/lattice/models/`). Don't delete that folder to fix a database problem.
+- Your downloaded models (they're in `~/.cache/sourcework/models/`). Don't delete that folder to fix a database problem.
 - Your settings (`settings.json`).
 - Backups in `backups/` and any off-device archives.
 - Your original files, wherever they are on disk.
 
-What doesn't: Sourcework's copies of imported files in `~/.lattice/files/` are cleaned up the next time it starts, because nothing refers to them anymore.
+What doesn't: Sourcework's copies of imported files in `~/.sourcework/files/` are cleaned up the next time it starts, because nothing refers to them anymore.
 
 To get your data back, restore an off-device backup archive with **Restore from file** in **Settings → Storage & Backups → Vault**. Archives include your imported files. A local **Back up now** copy holds only the database. **Restore from file** appears only once off-device backup is set up on this computer. If it isn't, click **Set up encrypted backup** first. When the restore asks, enter the passphrase or recovery code of the archive you are restoring.
 
@@ -218,7 +218,7 @@ Report a bug if Sourcework crashes, loses data, or a problem survives the steps 
 - **Your operating system and version, and your processor** (Apple Silicon, Intel, AMD).
 - **What you did, what you expected, and what happened.**
 - **The app's diagnostics.** In **Settings → System → Logs**, use **Export logs**. Secrets are redacted, but read the file before sharing.
-- **The engine log.** The newest `lattice.log.<date>` from the logs folder (see [the table above](#where-sourcework-keeps-things)). It can contain file paths, URLs and search queries, so check it before sharing.
+- **The engine log.** The newest `sourcework.log.<date>` from the logs folder (see [the table above](#where-sourcework-keeps-things)). It can contain file paths, URLs and search queries, so check it before sharing.
 - **Crash reports**, if any, from the `crashes/` folder in the app data folder.
 
 ## See also

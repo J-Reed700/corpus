@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// Infrastructure adapter for model storage paths.
 ///
 /// Every model lives under the single unified location
-/// (`~/.cache/lattice/models/`).
+/// (`~/.cache/sourcework/models/`).
 ///
 /// # Security
 ///
@@ -44,7 +44,7 @@ impl ModelPaths {
     /// Get the unified storage path.
     ///
     /// This is the canonical location where models should be stored:
-    /// `~/.cache/lattice/models/{model_id}/`
+    /// `~/.cache/sourcework/models/{model_id}/`
     pub fn unified_path(&self) -> &Path {
         &self.unified_path
     }
@@ -125,9 +125,9 @@ impl ModelPaths {
         Ok(())
     }
 
-    /// Build the unified storage path: `~/.cache/lattice/models/{model_id}`
+    /// Build the unified storage path: `~/.cache/sourcework/models/{model_id}`
     /// The directory every downloaded model must live under:
-    /// `~/.cache/lattice/models`.
+    /// `~/.cache/sourcework/models`.
     ///
     /// Exposed so command handlers can confine caller-supplied destinations to
     /// it. Creates the directory if absent, because confinement checks need a
@@ -148,13 +148,13 @@ impl ModelPaths {
         Ok(root)
     }
 
-    /// `~/.cache/lattice`, the folder that holds [`Self::models_root`]. Home is
+    /// `~/.cache/sourcework`, the folder that holds [`Self::models_root`]. Home is
     /// `HOME`, or `USERPROFILE` where Windows sets no `HOME`.
     pub fn cache_root() -> Result<PathBuf, AppError> {
         let home = std::env::var("HOME")
             .or_else(|_| std::env::var("USERPROFILE"))
             .map_err(|_| AppError::InvalidConfig("Cannot determine home directory".into()))?;
-        Ok(PathBuf::from(home).join(".cache").join("lattice"))
+        Ok(PathBuf::from(home).join(".cache").join("sourcework"))
     }
 
     fn build_unified_path(model_id: &str) -> Result<PathBuf, AppError> {
@@ -283,11 +283,11 @@ mod tests {
         assert_eq!(paths.model_id(), "phi-3-mini");
 
         // Assert on path *structure*, not on one platform's spelling of it: the
-        // rendered string is `…\.cache\lattice\models\phi-3-mini` on Windows, so
+        // rendered string is `…\.cache\sourcework\models\phi-3-mini` on Windows, so
         // a `/`-separated substring search fails there even though the path is
         // exactly right. `Path::ends_with` matches whole components.
         let expected_tail = Path::new(".cache")
-            .join("lattice")
+            .join("sourcework")
             .join("models")
             .join("phi-3-mini");
         assert!(
@@ -305,7 +305,7 @@ mod tests {
 
         assert!(path_str.ends_with("test-model"));
         assert!(path_str.contains(".cache"));
-        assert!(path_str.contains("lattice"));
+        assert!(path_str.contains("sourcework"));
         assert!(path_str.contains("models"));
     }
 }

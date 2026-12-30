@@ -418,7 +418,7 @@ disappears from IPC as well.
 - Separate from MCP because JSON tool arguments inflate binary files by ~33%
   via base64 and force the whole file into memory (a physical constraint).
 - **Staging, not direct CAS writes:** Sourcework's `ContentAddressedStorage` stores
-  files at `~/.lattice/files/{sha256}/{original_filename.ext}` and protects
+  files at `~/.sourcework/files/{sha256}/{original_filename.ext}` and protects
   in-flight imports from `LibraryGc` via an in-memory `BlobLease`. `PUT` has no
   filename yet and finishes before `import` runs. Therefore:
   1. `PUT /v1/blobs/{sha256}` streams into `data_dir/hub_staging/{sha256}.part`,
@@ -455,9 +455,9 @@ pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle // Route
   and serves `mount_hub` on the always-on Linux server.
   - **Shared cross-process instance lock:** `sourcework-desktop` currently only
     uses `tauri_plugin_single_instance` (GUI-only). Add a shared OS file lock
-    (`std::fs::File::try_lock` on `data_dir/.lattice.lock`) acquired by **both**
+    (`std::fs::File::try_lock` on `data_dir/.sourcework.lock`) acquired by **both**
     `sourcework-desktop` bootstrap and `bin/sourcework-hub`, so two processes can
-    never open the same `lattice.db` concurrently.
+    never open the same `sourcework.db` concurrently.
   - **Headless credential storage:** `keyring` uses `sync-secret-service` on
     Linux, which fails without a D-Bus daemon. Support `SOURCEWORK_HUB_TOKEN` /
     `0600` token files on headless Linux alongside OS keychain on macOS/Windows.
@@ -592,9 +592,9 @@ The hub adds no new database or writer: everything goes through the existing
 write connection and transactions.
 
 **Encryption at rest (OS full-disk encryption, no SQLCipher).** Sourcework stores
-sensitive data across `lattice.db`, `~/.lattice/files/{sha256}/` (raw PDFs and
+sensitive data across `sourcework.db`, `~/.sourcework/files/{sha256}/` (raw PDFs and
 notes), USearch vector indexes, web snapshots, and chat images. Encrypting only
-`lattice.db` via SQLCipher would leave raw files in plaintext on disk while
+`sourcework.db` via SQLCipher would leave raw files in plaintext on disk while
 adding heavy maintenance overhead. Instead, at-rest encryption is provided by
 the OS (**FileVault** on macOS — already enabled — and **LUKS2** on the
 headless Linux server), covering every file together with zero application
@@ -650,7 +650,7 @@ database.
     - single-branch failure surfaces `Degradation::EmbeddingsUnavailable`.
   - Atomic proposal acceptance test: concurrent/retried accept writes exactly
     one memory item.
-  - Shared `.lattice.lock` test: second process fails fast when lock is held.
+  - Shared `.sourcework.lock` test: second process fails fast when lock is held.
 - **End to end:** run `bin/sourcework-hub` on a temp dir, push a document via the
   spoke uplink client, connect `sourcework-mcp-stdio`, and verify Builder / Claude
   Code retrieval with citations.
@@ -661,7 +661,7 @@ database.
 
 | Phase | Ships | Done when |
 |---|---|---|
-| **P1** Headless read-only hub + vaults | `sourcework-hub` (search, read, recall, policy), `sourcework-mcp` (stateless Streamable HTTP, `Host`/`Origin`, bearer auth), `bin/sourcework-hub` + shared `.lattice.lock`, `sourcework-mcp-stdio`, `hub_clients`/`hub_grants`, space `sensitivity` (max-sensitivity dominance + SQL filtering), batched `hub_audit` | Headless server runs; Builder and Claude Code search the library with citations and recall memories; all scope-leak tests pass |
+| **P1** Headless read-only hub + vaults | `sourcework-hub` (search, read, recall, policy), `sourcework-mcp` (stateless Streamable HTTP, `Host`/`Origin`, bearer auth), `bin/sourcework-hub` + shared `.sourcework.lock`, `sourcework-mcp-stdio`, `hub_clients`/`hub_grants`, space `sensitivity` (max-sensitivity dominance + SQL filtering), batched `hub_audit` | Headless server runs; Builder and Claude Code search the library with citations and recall memories; all scope-leak tests pass |
 | **P2** Spoke document uplink | Staged blob route (`HEAD`/`PUT /v1/blobs/{sha256}` + 24h sweep), `import` tool adopting into CAS under `BlobLease`, `document_provenance`, spoke `hub.uplink` job on `JobRuntime` + Settings hub URL/token | Dropping a PDF into Sourcework on Mac automatically uploads (deduplicated) and indexes it on the Linux hub |
 | **P3** Memory write path & forwarding | `remember`/`revise` tools, `ProvenanceLookup` guard, `hub_proposals` review queue inside the existing memory panel, atomic proposal → ledger commit (`KnowledgeCommand`), spoke `MemoryForwarding` | Mac-extracted facts and agent proposals appear in the memory panel; accepting writes once to the hub's ledger |
 | **P3.5** Idempotent pull sync & safe disconnect | `Capability::Sync` (separate from `Read`), `GET /v1/sync/documents`, `GET /v1/sync/memories` (explicit `active`/`resolved`/`superseded`/`forgotten` entries, `watermark`, caller-scoped `originOperationId`, `scope_summary`), `GET /v1/blobs/{sha256}`, `DocumentManifest`/`MemorySyncFeed`/`BlobReader` ports, `hub_pull_sync_state` resumable watermark checkpoint, `hub_pulled_memories` + `hub_memory_origins` + `hub_forwarded_memories` + `hub_memory_tombstones` (no cascade, `BEFORE DELETE` triggers), monotonic space sensitivity, scope-revocation pruning, canonical `memory_ledger` reconciliation, atomic `role = 'hub'` disconnect | A spoke pulls its readable library and memories back idempotently with resumable cursor watermarks, non-destructive preservation of local spoke forgets/corrections/verifications, explicit tombstones for hub forgets/deletes/un-shares, scope-revocation pruning, idempotent retries, and atomic disconnect only after complete sync |

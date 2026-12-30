@@ -1,6 +1,6 @@
 //! Garbage collection for the content-addressed library.
 //!
-//! One blob lives under `~/.lattice/files/{sha256}/` per distinct piece of
+//! One blob lives under `~/.sourcework/files/{sha256}/` per distinct piece of
 //! imported content, and `documents.checksum` is that same SHA-256. A blob is
 //! removed only when a record this database wrote names it (`file_intents`:
 //! an import that never committed, or a delete that let it go), no document

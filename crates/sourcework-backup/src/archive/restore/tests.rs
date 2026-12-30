@@ -162,7 +162,7 @@ async fn restore_places_owner_restore_marker_beside_files_root_so_may_sweep_adop
     std::fs::create_dir_all(&source_app_data).unwrap();
     std::fs::create_dir_all(&source_files_root).unwrap();
 
-    let source_db_path = source_app_data.join("lattice.db");
+    let source_db_path = source_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
@@ -217,7 +217,7 @@ async fn restore_places_owner_restore_marker_beside_files_root_so_may_sweep_adop
     let owner_file = target_sourcework_home.join("owner");
     std::fs::write(&owner_file, "existing-host-owner-id\n").unwrap();
 
-    let target_db_path = target_app_data.join("lattice.db");
+    let target_db_path = target_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
@@ -297,7 +297,7 @@ async fn cross_key_restore_keeps_this_devices_key_and_recovery_words() {
     let source = tempfile::tempdir().unwrap();
     let source_app_data = source.path().join("app-data");
     std::fs::create_dir_all(&source_app_data).unwrap();
-    let source_db_path = source_app_data.join("lattice.db");
+    let source_db_path = source_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
@@ -343,7 +343,7 @@ async fn cross_key_restore_keeps_this_devices_key_and_recovery_words() {
     let target_app_data = target.path().join("app-data");
     let target_dest = target.path().join("my-backups");
     std::fs::create_dir_all(&target_app_data).unwrap();
-    let target_db_path = target_app_data.join("lattice.db");
+    let target_db_path = target_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
@@ -436,7 +436,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
     std::fs::create_dir_all(&source_app_data).unwrap();
     write(&source_vault.join("note.md"), "vault note");
 
-    let source_db_path = source_app_data.join("lattice.db");
+    let source_db_path = source_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
@@ -484,7 +484,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
     let target = tempfile::tempdir().unwrap();
     let target_app_data = target.path().join("app-data");
     std::fs::create_dir_all(&target_app_data).unwrap();
-    let target_db_path = target_app_data.join("lattice.db");
+    let target_db_path = target_app_data.join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
@@ -557,7 +557,7 @@ async fn adopting_restorer(app_data: &Path, key_store: &Arc<MasterKeyStore>) -> 
         .unwrap();
     ArchiveRestorer::new(
         Database::new(pool),
-        app_data.join("lattice.db"),
+        app_data.join("sourcework.db"),
         app_data.to_path_buf(),
         Arc::new(MockSettingsRepository::new()),
         Arc::clone(key_store),

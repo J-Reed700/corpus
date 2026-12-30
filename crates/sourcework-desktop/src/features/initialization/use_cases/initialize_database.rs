@@ -170,15 +170,15 @@ mod tests {
     async fn test_initialize_database_reports_configured_path_and_skips_redundant_migration() {
         let pool = create_test_pool().await;
         let use_case = InitializeDatabaseUseCase::new(Database::new(pool))
-            .with_db_path("/var/lib/sourcework/lattice.db");
+            .with_db_path("/var/lib/sourcework/sourcework.db");
 
         let first = use_case.execute().await.unwrap();
         assert!(first.is_new_database);
-        assert_eq!(first.database_path, "/var/lib/sourcework/lattice.db");
+        assert_eq!(first.database_path, "/var/lib/sourcework/sourcework.db");
 
         let second = use_case.execute().await.unwrap();
         assert!(!second.is_new_database);
-        assert_eq!(second.database_path, "/var/lib/sourcework/lattice.db");
+        assert_eq!(second.database_path, "/var/lib/sourcework/sourcework.db");
         assert_eq!(first.schema_version, second.schema_version);
     }
 }

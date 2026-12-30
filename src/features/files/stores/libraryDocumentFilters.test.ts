@@ -48,7 +48,7 @@ describe('libraryDocumentFilters', () => {
     const docs = [
       doc('local', { fileName: 'Bread notes.md' }),
       doc('web', { fileName: 'Rye', filePath: 'https://example.org/rye', category: 'web_article', fileType: 'html', web: true }),
-      doc('archived', { fileName: 'Spelt', filePath: '/data/.lattice/web-archive/spelt', category: 'web', fileType: 'html', web: true }),
+      doc('archived', { fileName: 'Spelt', filePath: '/data/.sourcework/web-archive/spelt', category: 'web', fileType: 'html', web: true }),
       doc('pdf', { fileName: 'Grain atlas.pdf', fileType: 'pdf', filePath: 'C:\\Notes\\Grain\\atlas.pdf' }),
     ];
 

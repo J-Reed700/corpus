@@ -10,7 +10,7 @@
 //!
 //! Tauri-free database and encrypted off-device backup archive engine:
 //! - [`adapter`] — SQLite implementation of `BackupPort`
-//! - [`archive`] — encrypted `.lattice-backup` archive format, streaming AEAD
+//! - [`archive`] — encrypted `.sourcework-backup` archive format, streaming AEAD
 //!   crypto, key store, cloud-placeholder detection, snapshot/restore, and
 //!   orchestration
 //! - [`database_repository`] — SQLite inspection and snapshot cleanup queries

@@ -30,7 +30,7 @@ export interface SearchFacets {
 }
 
 /**
- * Strip internal `.lattice/files/<id>/` and `.lattice/web-archive/<domain>/`
+ * Strip internal `.sourcework/files/<id>/` and `.sourcework/web-archive/<domain>/`
  * prefixes so UI never leaks raw vault implementation paths.
  */
 export function cleanSearchPath(path: string | undefined): string | null {

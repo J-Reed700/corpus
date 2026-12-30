@@ -185,7 +185,7 @@ describe('Study request activity', () => {
 
     const saved = beginStudyActivity('learning', 'save_learning_pack_as', { request: { programId: 'course' } })!;
     await vi.advanceTimersByTimeAsync(800);
-    saved.finish(undefined, { outcome: 'saved', export: { destinationPath: '/Volumes/USB/course.lattice-learning' } });
+    saved.finish(undefined, { outcome: 'saved', export: { destinationPath: '/Volumes/USB/course.sourcework-learning' } });
     expect(activities()).toMatchObject([{ status: 'completed', command: 'save_learning_pack_as' }]);
     expect(JSON.stringify(activities())).not.toContain('/Volumes/USB');
   });

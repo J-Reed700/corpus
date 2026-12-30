@@ -7,7 +7,9 @@ use async_trait::async_trait;
 use sourcework_core::shared::error::Result;
 use std::path::{Path, PathBuf};
 
-pub const PACK_EXTENSION: &str = "lattice-learning";
+pub const PACK_EXTENSION: &str = "sourcework-learning";
+/// What course files were called while the app was called Lattice; they still open.
+const FORMER_PACK_EXTENSION: &str = "lattice-learning";
 const MAX_STEM_BYTES: usize = 80;
 /// Physical 1 GiB compressed pack file OOM guard matching `pack::MAX_COMPRESSED_BYTES`.
 const MAX_PACK_BYTES: u64 = 1024 * 1024 * 1024;
@@ -24,7 +26,7 @@ pub trait DestinationPicker: Send + Sync {
     async fn pick_folder(&self) -> Result<Option<PathBuf>>;
 }
 
-/// `<title>.lattice-learning`, safe as a file name on every desktop OS.
+/// `<title>.sourcework-learning`, safe as a file name on every desktop OS.
 pub(crate) fn pack_file_name(title: &str) -> String {
     let cleaned: String = title
         .chars()
@@ -102,7 +104,11 @@ async fn write_then_rename(
 fn has_pack_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(PACK_EXTENSION))
+        .is_some_and(|extension| {
+            [PACK_EXTENSION, FORMER_PACK_EXTENSION]
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
 }
 
 /// The first of `name`, `name (2)`, `name (3)`, ... that does not exist yet.
@@ -228,7 +234,7 @@ pub(super) async fn chosen_folder(app_data_dir: &Path, chosen: &Path) -> Result<
     Ok(folder)
 }
 
-/// A fresh `<title>.lattice-learning` in the app's own pack folder,
+/// A fresh `<title>.sourcework-learning` in the app's own pack folder,
 /// suffixing ` (2)`, ` (3)`, ... on a name collision.
 pub(super) async fn managed_path(managed: &Path, title: &str) -> Result<PathBuf> {
     tokio::fs::create_dir_all(managed).await.map_err(io_error)?;
@@ -307,7 +313,7 @@ mod tests {
         let elsewhere = tempfile::tempdir()?;
         // The temporary file is written beside the target, then renamed over
         // it; renaming a file over a folder fails after the write succeeded.
-        let target = elsewhere.path().join("course.lattice-learning");
+        let target = elsewhere.path().join("course.sourcework-learning");
         tokio::fs::create_dir(&target).await?;
         tokio::fs::write(target.join("keep.txt"), b"keep me").await?;
         atomic_write(&target, b"pack")
@@ -317,7 +323,7 @@ mod tests {
             .map(|entry| entry.map(|entry| entry.file_name()))
             .collect::<std::io::Result<Vec<_>>>()?;
         names.sort();
-        assert_eq!(names, ["course.lattice-learning"]);
+        assert_eq!(names, ["course.sourcework-learning"]);
         assert_eq!(tokio::fs::read(target.join("keep.txt")).await?, b"keep me");
         Ok(())
     }
@@ -325,21 +331,21 @@ mod tests {
     #[tokio::test]
     async fn read_untrusted_rejects_empty_directories_and_symlinks() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
-        let empty = dir.path().join("empty.lattice-learning");
+        let empty = dir.path().join("empty.sourcework-learning");
         tokio::fs::write(&empty, b"").await?;
         assert!(read_untrusted(&empty).await.is_err());
 
-        let folder = dir.path().join("folder.lattice-learning");
+        let folder = dir.path().join("folder.sourcework-learning");
         tokio::fs::create_dir(&folder).await?;
         assert!(read_untrusted(&folder).await.is_err());
 
-        let valid = dir.path().join("valid.lattice-learning");
+        let valid = dir.path().join("valid.sourcework-learning");
         tokio::fs::write(&valid, b"payload").await?;
         assert_eq!(read_untrusted(&valid).await?, b"payload");
 
         #[cfg(unix)]
         {
-            let link = dir.path().join("link.lattice-learning");
+            let link = dir.path().join("link.sourcework-learning");
             std::os::unix::fs::symlink(&valid, &link)?;
             assert!(read_untrusted(&link).await.is_err());
         }

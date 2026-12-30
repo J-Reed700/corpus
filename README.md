@@ -168,7 +168,7 @@ Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-
 | --- | --- | --- | --- |
 | Build tools | Visual Studio 2022 Build Tools (C++), Git, Python 3 | Xcode Command Line Tools | WebKitGTK 4.1, GTK, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), C/C++ toolchain, git, curl, python3, Vulkan loader |
 | Rust | rustup + toolchain pinned in `rust-toolchain.toml` | same | same |
-| Node.js | Node.js LTS | Node 24 in `~/.local/share/lattice/toolchain` | same |
+| Node.js | Node.js LTS | Node 24 in `~/.local/share/sourcework/toolchain` | same |
 | Project | `npm ci` + pinned `llama-server` sidecar | same | same |
 | App | NSIS installer (current user) | `Sourcework.app` in `/Applications` | `.deb` or `.rpm` |
 

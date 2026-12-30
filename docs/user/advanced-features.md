@@ -109,7 +109,7 @@ Each row on that page shows the roles it holds. To change them, open the row's *
   configuration, and unknown sizes are shown as unknown.
 - **External model folders** on the same page let you add folders of `.gguf` (and `.onnx`) files you already have.
 - Some models on Hugging Face are gated. Save a token in the **Hugging Face** section of the same page to download them.
-- Downloads are stored in `~/.cache/lattice/models/`.
+- Downloads are stored in `~/.cache/sourcework/models/`.
 
 ---
 
@@ -171,7 +171,7 @@ It stays inside the folder, and it skips anything the folder's `.gitignore` excl
 - It needs an active embedding model.
 - It skips `.gitignore`d and binary files.
 - It stays up to date while the folder is open.
-- It's stored in Sourcework's app data under `folder-index/`, outside both your folder and `lattice.db`, and isn't part of backups.
+- It's stored in Sourcework's app data under `folder-index/`, outside both your folder and `sourcework.db`, and isn't part of backups.
 - The pill beside the folder path shows the percentage done and the time left; its panel gives the passage and file counts, the rate and **Rebuild index**, and **Retry** appears if indexing failed. A line above the chat composer shows while it builds.
 - A folder inside one that already has an index uses that index, limited to the sub-folder.
 - Sourcework won't index a drive's root folder, your whole home folder or Sourcework's own data folder. Explorer still opens them, and the chat falls back to text search. Large repositories have no fixed file-count cap and are indexed incrementally in batches.
@@ -183,7 +183,7 @@ It stays inside the folder, and it skips anything the folder's `.gitignore` excl
 
 **Settings → Storage & Backups → Vault** can mirror your notes to Markdown files on disk:
 
-- **Mirror notes to disk** writes every note as a `.md` file in the vault folder. The default is `~/Lattice`, and **Choose** picks another folder. The first time you turn it on, Sourcework writes out your existing notes. Mirrored journal pages are also indexed, so chat can retrieve them.
+- **Mirror notes to disk** writes every note as a `.md` file in the vault folder. The default is `~/Sourcework`, and **Choose** picks another folder. The first time you turn it on, Sourcework writes out your existing notes. Mirrored journal pages are also indexed, so chat can retrieve them.
 - **Watch for external edits** imports changes you make to those files in another editor. It takes effect after a restart.
 
 Both are off by default.
@@ -220,7 +220,7 @@ Set these before starting Sourcework, for example by launching it from a termina
 There are two logs:
 
 - **Settings → System → Logs** shows the newest 300 errors, warnings and events from the interface. You can filter them by severity, search them, export them as JSON, and clear them. Common secrets are redacted.
-- **The engine log** is written by Sourcework's backend to `lattice.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/lattice/logs/`, on Windows in `%LOCALAPPDATA%\lattice\logs\`, and on Linux in `~/.local/share/lattice/logs/`. These files can contain file paths, URLs you opened and search queries.
+- **The engine log** is written by Sourcework's backend to `sourcework.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/sourcework/logs/`, on Windows in `%LOCALAPPDATA%\sourcework\logs\`, and on Linux in `~/.local/share/sourcework/logs/`. These files can contain file paths, URLs you opened and search queries.
 
 ---
 

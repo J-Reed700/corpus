@@ -100,7 +100,7 @@ pub fn build_page_snapshots(
     )))
 }
 
-/// Chat pictures: rows, files under `~/.lattice/chat-images`, and fetches
+/// Chat pictures: rows, files under `~/.sourcework/chat-images`, and fetches
 /// through the one web service so they share its guard, client and pacer.
 pub fn build_chat_images(
     database: Database,

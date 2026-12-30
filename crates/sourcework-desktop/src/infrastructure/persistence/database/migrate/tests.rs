@@ -334,7 +334,7 @@ async fn a_database_that_already_matches_is_not_touched() {
 #[tokio::test]
 async fn a_database_file_recorded_with_the_other_line_endings_opens_on_the_next_start() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("lattice.db");
+    let path = dir.path().join("sourcework.db");
     let migrator = embedded();
 
     let first_start = DatabaseConnection::new(path.clone()).await.unwrap();

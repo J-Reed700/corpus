@@ -2526,7 +2526,7 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     await expect(portability.getByRole("heading", { name: "Move this course to another computer" })).toBeVisible();
     await expect(portability.getByText("1 lesson note stays on this computer.")).toBeVisible();
     await portability.getByRole("button", { name: "Save to…" }).click();
-    await expect(portability.getByText(/Course file saved to \/Downloads\/.+\.lattice-learning/)).toBeVisible();
+    await expect(portability.getByText(/Course file saved to \/Downloads\/.+\.sourcework-learning/)).toBeVisible();
     const saved = await page.evaluate(() => {
       const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__SOURCEWORK_LEARNING_STATE__;
       return state.packMutationCalls.find((item) => item.command === "save_learning_pack_as")?.request;

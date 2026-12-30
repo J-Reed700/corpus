@@ -129,13 +129,13 @@ interface PortabilityRunStore {
   runProgramExport: (programId: string, action: ExportAction, api: ApiClient, client: QueryClient) => Promise<void>;
 }
 
-/** Prompt user to choose a course file (.lattice-learning). */
+/** Prompt user to choose a course file (.sourcework-learning). */
 export async function promptChooseCourseFile(): Promise<string | null> {
   const chosen = await open({
     multiple: false,
     directory: false,
     title: 'Choose a course file',
-    filters: [{ name: 'Sourcework course', extensions: ['lattice-learning'] }],
+    filters: [{ name: 'Sourcework course', extensions: ['sourcework-learning', 'lattice-learning'] }],
   });
   if (!chosen || Array.isArray(chosen)) return null;
   return chosen;

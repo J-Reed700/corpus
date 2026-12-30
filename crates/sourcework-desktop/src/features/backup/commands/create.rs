@@ -9,7 +9,7 @@ use std::path::PathBuf;
 ///
 /// Creates a complete backup of the Sourcework database (documents, chunks, embeddings,
 /// tags, conversations) and saves it to the specified path or a default location.
-/// Backups are saved with a `.lattice-backup` extension in version 1.0 format. Useful
+/// Backups are saved with a `.sourcework-backup` extension in version 1.0 format. Useful
 /// for disaster recovery, pre-upgrade snapshots, or data migration.
 ///
 /// # Errors
@@ -19,7 +19,7 @@ use std::path::PathBuf;
 ///
 /// # Backup Format
 ///
-/// **File Extension**: `.lattice-backup`
+/// **File Extension**: `.sourcework-backup`
 /// **Format Version**: 1.0
 /// **Content**: SQLite database snapshot with all indexed data
 ///
@@ -44,7 +44,7 @@ use std::path::PathBuf;
 ///
 /// If `backup_path` is `None`, backup is saved to:
 /// ```text
-/// {app_data_dir}/backups/sourcework-{timestamp}.lattice-backup
+/// {app_data_dir}/backups/sourcework-{timestamp}.sourcework-backup
 /// ```
 ///
 /// # Architecture

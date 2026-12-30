@@ -75,7 +75,7 @@ fn the_catalog_is_listed_smallest_working_set_first() {
 /// catalog download of it lands: the plain 9B publishes the same file name.
 #[test]
 fn only_the_mtp_build_is_served_with_mtp() {
-    let models = Path::new("/Users/someone/.cache/lattice/models");
+    let models = Path::new("/Users/someone/.cache/sourcework/models");
     assert!(chat_model_uses_mtp_draft(
         &models.join("qwen3.5-9b-mtp-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf")
     ));
@@ -583,7 +583,7 @@ fn every_chat_entry_pins_a_projector_and_is_tagged_as_seeing() {
 /// weights, and the MTP build gets its own repository's projector.
 #[test]
 fn a_downloaded_entry_finds_its_projector_beside_its_weights() {
-    let models = Path::new("/Users/someone/.cache/lattice/models");
+    let models = Path::new("/Users/someone/.cache/sourcework/models");
     let plain = chat_model_vision(&models.join("qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf"))
         .expect("the 9B declares a projector");
     assert_eq!(

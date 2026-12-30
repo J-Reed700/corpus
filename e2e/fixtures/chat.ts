@@ -5,7 +5,7 @@ import { gate, installShell, type ShellBackend } from './shell';
 import { serveCommands, type Fixture, type MockArgs } from './tauri';
 
 const STAMP = '2026-10-22T14:05:00Z';
-const FILES = '/home/test/.lattice/files';
+const FILES = '/home/test/.sourcework/files';
 
 export const QUESTION = 'Why do some volcanoes erupt explosively while others ooze lava?';
 

@@ -142,7 +142,7 @@ async fn a_pack_written_before_the_mark_imports_by_the_migrations_rule() -> Resu
         }
         entry.bytes = serde_json::to_vec(&library).expect("the library as JSON");
     })?;
-    let old_path = home_dir.path().join("before-the-mark.lattice-learning");
+    let old_path = home_dir.path().join("before-the-mark.sourcework-learning");
     std::fs::write(&old_path, old)?;
 
     let fresh = pool().await?;

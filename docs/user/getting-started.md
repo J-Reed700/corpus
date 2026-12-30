@@ -170,11 +170,11 @@ The [User Manual](user-manual.md) covers each of these in detail.
 | What | Windows | macOS | Ubuntu |
 | --- | --- | --- | --- |
 | Database, settings, backups, exports, Explorer folder indexes | `%APPDATA%\tech.lattice.app\` | `~/Library/Application Support/tech.lattice.app/` | `~/.local/share/tech.lattice.app/` |
-| Copies of imported files | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` | `~/.lattice/files/` |
-| Downloaded models | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` | `~/.cache/lattice/models/` |
-| Logs | `%LOCALAPPDATA%\lattice\logs\` | `~/Library/Application Support/lattice/logs/` | `~/.local/share/lattice/logs/` |
+| Copies of imported files | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` | `~/.sourcework/files/` |
+| Downloaded models | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` | `~/.cache/sourcework/models/` |
+| Logs | `%LOCALAPPDATA%\sourcework\logs\` | `~/Library/Application Support/sourcework/logs/` | `~/.local/share/sourcework/logs/` |
 
-The database file is `lattice.db`. If you turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, your notes are also written as Markdown files to a folder you choose (`~/Lattice` by default).
+The database file is `sourcework.db`. If you turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, your notes are also written as Markdown files to a folder you choose (`~/Sourcework` by default).
 
 ---
 
@@ -196,7 +196,7 @@ The database file is `lattice.db`. If you turn on **Mirror notes to disk** in **
 - **Chat or Studio says there's no model.** Open **Settings → Models & AI → Connections** to check your server or cloud provider, or **Settings → Models & AI → Models & Roles** to assign a model to Chat or Learning.
 - **Import says the embedding model is not ready.** Install an embedding model in **Settings → Models & AI → Catalog**, assign it to **Embedding** under **Settings → Models & AI → Models & Roles**, then import again.
 - **Search finds nothing.** Check that your import finished in **Import → History**.
-- **The app won't start because the database won't open.** Quit Sourcework, move `lattice.db` out of the data folder (keep it in case you need it), and start again with a fresh database. Don't delete the models folder; it has nothing to do with database problems.
+- **The app won't start because the database won't open.** Quit Sourcework, move `sourcework.db` out of the data folder (keep it in case you need it), and start again with a fresh database. Don't delete the models folder; it has nothing to do with database problems.
 
 For more, see the [Troubleshooting](troubleshooting.md) guide and the [FAQ](faq.md). **Settings → System → Logs** shows recent log messages.
 

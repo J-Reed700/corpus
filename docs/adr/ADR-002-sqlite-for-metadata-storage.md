@@ -4,7 +4,7 @@
 
 **Accepted** - Implemented in Phase 1 (2025-11-15)
 
-Status (2026-10-02, updated v1.0): decision stands. Current details: SQLx (0.9 track via `transact-rs/sqlx` in workspace `Cargo.toml`) with separate reader and writer pools (busy timeout 5 s, WAL, `synchronous=NORMAL`, 20 MB cache) in `crates/sourcework-desktop/src/infrastructure/persistence/database/connection.rs`; migrations are applied at startup by `initialize_database` (`database/init.rs`), not by `sqlx-cli`; vectors live in USearch files beside `lattice.db`, not in SQLite (see ADR-001). Explorer's per-folder index uses its own SQLite file per folder (`<app data>/folder-index/<folder>/passages.db`, the shared passage store in `crates/sourcework-index/src/passage_index/store.rs`), outside `lattice.db`; the list of folders (`explorer_folders`) is in `lattice.db`.
+Status (2026-10-02, updated v1.0): decision stands. Current details: SQLx (0.9 track via `transact-rs/sqlx` in workspace `Cargo.toml`) with separate reader and writer pools (busy timeout 5 s, WAL, `synchronous=NORMAL`, 20 MB cache) in `crates/sourcework-desktop/src/infrastructure/persistence/database/connection.rs`; migrations are applied at startup by `initialize_database` (`database/init.rs`), not by `sqlx-cli`; vectors live in USearch files beside `sourcework.db`, not in SQLite (see ADR-001). Explorer's per-folder index uses its own SQLite file per folder (`<app data>/folder-index/<folder>/passages.db`, the shared passage store in `crates/sourcework-index/src/passage_index/store.rs`), outside `sourcework.db`; the list of folders (`explorer_folders`) is in `sourcework.db`.
 
 ## Context
 
@@ -92,7 +92,7 @@ use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
 // Connection pool initialization
 let pool = SqlitePool::connect_with(
     SqliteConnectOptions::new()
-        .filename("lattice.db")
+        .filename("sourcework.db")
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         .foreign_keys(true)
@@ -276,7 +276,7 @@ Migrations are managed via `sqlx-cli`:
 sqlx migrate add create_documents_table
 
 # Apply migrations
-sqlx migrate run --database-url sqlite:lattice.db
+sqlx migrate run --database-url sqlite:sourcework.db
 ```
 
 Migration files in `crates/sourcework-desktop/migrations/`, embedded with `sqlx::migrate!` and
@@ -296,7 +296,7 @@ against this schema.
 
 For user data protection:
 
-1. **Automatic backups**: Copy `lattice.db` + `lattice.db-wal` + `lattice.db-shm` daily
+1. **Automatic backups**: Copy `sourcework.db` + `sourcework.db-wal` + `sourcework.db-shm` daily
 2. **Export functionality**: Provide JSON export of all documents and metadata
 3. **Cloud sync**: Users can sync database file via Dropbox/iCloud (with file locking caveats)
 

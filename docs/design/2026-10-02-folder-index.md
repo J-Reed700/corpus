@@ -7,14 +7,14 @@ never says "retry".
 
 ## Decisions
 
-- **Its own store, outside `lattice.db`.** One directory per indexed folder:
+- **Its own store, outside `sourcework.db`.** One directory per indexed folder:
   `<data_dir>/folder-index/<first 16 hex of sha256(canonical root)>/` holding
   `chunks.db` (SQLite) and `vectors-<identity>.usearch`. No passage, vector
-  or file row is written to `lattice.db`. Why: backups are `VACUUM INTO` of
-  `lattice.db` and would carry a copy of every indexed repo; library chunk
+  or file row is written to `sourcework.db`. Why: backups are `VACUUM INTO` of
+  `sourcework.db` and would carry a copy of every indexed repo; library chunk
   writes bump `vector_index_state`; and a separate store cannot leak into
   library search. Same pattern as `summaries-<identity>.usearch`. The one
-  thing `lattice.db` does hold is the folders list (`explorer_folders`, see
+  thing `sourcework.db` does hold is the folders list (`explorer_folders`, see
   "Your folders" below): names and pins, not index content.
 - **Indexing starts when a folder is picked.** The Explorer locks the scope
   (see the Explorer doc), so an index exists only for a folder the user chose.

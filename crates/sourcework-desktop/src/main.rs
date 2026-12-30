@@ -160,7 +160,7 @@ fn main() {
     if sourcework::features::learning::lab_runner::is_runner_invocation() {
         std::process::exit(sourcework::features::learning::lab_runner::run_child());
     }
-    // The app, and only the app, keeps its files in the user's ~/.lattice;
+    // The app, and only the app, keeps its files in the user's ~/.sourcework;
     // a test or an eval gets a scratch home unless it sets SOURCEWORK_HOME.
     sourcework_core::shared::fs::roots::use_the_users_home();
     // SAFETY: both set environment variables, which is only sound here while

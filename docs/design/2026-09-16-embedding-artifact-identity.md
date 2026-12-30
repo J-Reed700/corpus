@@ -57,7 +57,7 @@ that owns it. Reads never rehash.**
 - No compatibility shims, no mtime/size caches, no fallback hashing at
   startup. Pre-release rule applies (`docs/design/...`, memory
   `no-legacy-support`): schema change goes into the single squashed
-  migration; the local `lattice.db` is deleted.
+  migration; the local `sourcework.db` is deleted.
 
 Explicitly rejected: a metadata-validated identity cache (a second, weaker
 source of truth with a stale-cache failure mode).
@@ -350,7 +350,7 @@ python3 scripts/check-sql-contracts.py
 Crate lints deny `unwrap`, `expect`, `panic`, and slice indexing outside
 tests. Bindings must not change (no DTO exposes the identity).
 
-Manual acceptance, after `rm ~/Library/Application\ Support/tech.lattice.app/lattice.db`:
+Manual acceptance, after `rm ~/Library/Application\ Support/tech.lattice.app/sourcework.db`:
 
 1. `npm run tauri:dev`, download or re-register Qwen3-Embedding-0.6B and
    activate it. Activation logs one identity computation.

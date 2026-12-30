@@ -1,7 +1,7 @@
 //! # Frozen web snapshots: storage, rows, job, URL scheme
 //!
 //! Everything around the capture engine (`services::snapshot`):
-//! the files under `~/.lattice/web-snapshots/`, the `web_page_snapshots` rows,
+//! the files under `~/.sourcework/web-snapshots/`, the `web_page_snapshots` rows,
 //! the durable `web_page_snapshot` job, the private `lattice-snapshot` URL
 //! scheme, the commands, and the sweep. Design:
 //! `docs/design/2026-10-13-frozen-web-snapshots.md` §7, §8, §10, §11.

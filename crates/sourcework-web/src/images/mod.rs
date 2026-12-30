@@ -2,7 +2,7 @@
 //!
 //! The `find_image` tool's backend: a picture is found on Wikimedia Commons or
 //! a named page, fetched through the guarded client, sniffed and bounded,
-//! stored under `~/.lattice/chat-images/`, leased to the turn's request until
+//! stored under `~/.sourcework/chat-images/`, leased to the turn's request until
 //! the answer attaches it, and served over the private `lattice-image` scheme
 //! after a hash check. Reached through `ChatImagesPort`.
 //! Design: `docs/design/2026-10-17-chat-images-and-diagrams.md` §5, §7.3–7.7.

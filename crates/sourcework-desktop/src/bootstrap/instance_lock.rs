@@ -1,8 +1,8 @@
 //! Shared cross-process instance lock for a Sourcework data directory.
 //!
 //! Both the desktop application (`bootstrap::app`) and the headless hub server
-//! (`bin/sourcework-hub`) acquire `data_dir/.lattice.lock` before opening
-//! `lattice.db`. `tauri_plugin_single_instance` only guards against two GUI
+//! (`bin/sourcework-hub`) acquire `data_dir/.sourcework.lock` before opening
+//! `sourcework.db`. `tauri_plugin_single_instance` only guards against two GUI
 //! launches; this OS file lock prevents a desktop app and a headless server
 //! (or two headless servers) from migrating, sweeping, or mutating the same
 //! SQLite database concurrently.
@@ -13,12 +13,12 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Lock filename placed directly inside the Sourcework data directory.
-pub const LOCK_FILE_NAME: &str = ".lattice.lock";
+pub const LOCK_FILE_NAME: &str = ".sourcework.lock";
 
 /// Sibling metadata filename storing the lock holder's PID so Windows
-/// mandatory file locks on [`.lattice.lock`](LOCK_FILE_NAME) do not block
+/// mandatory file locks on [`.sourcework.lock`](LOCK_FILE_NAME) do not block
 /// diagnostics when a second instance fails to acquire the lock.
-pub const LOCK_PID_FILE_NAME: &str = ".lattice.lock.pid";
+pub const LOCK_PID_FILE_NAME: &str = ".sourcework.lock.pid";
 
 /// Holds the exclusive OS file lock for a data directory until dropped.
 ///
@@ -51,7 +51,7 @@ impl Drop for InstanceLockGuard {
     }
 }
 
-/// Outcome of a non-blocking attempt to acquire `data_dir/.lattice.lock`.
+/// Outcome of a non-blocking attempt to acquire `data_dir/.sourcework.lock`.
 #[derive(Debug)]
 pub enum InstanceLockAttempt {
     /// Lock acquired; hold the guard for the lifetime of the operation.
@@ -61,7 +61,7 @@ pub enum InstanceLockAttempt {
     Busy(String),
 }
 
-/// Attempt to acquire an exclusive non-blocking lock on `data_dir/.lattice.lock`
+/// Attempt to acquire an exclusive non-blocking lock on `data_dir/.sourcework.lock`
 /// without treating contention as an error.
 pub fn try_acquire_instance_lock(data_dir: &Path) -> Result<InstanceLockAttempt> {
     std::fs::create_dir_all(data_dir).map_err(|err| {
@@ -73,8 +73,8 @@ pub fn try_acquire_instance_lock(data_dir: &Path) -> Result<InstanceLockAttempt>
 
     let lock_path = data_dir.join(LOCK_FILE_NAME);
     let pid_path = data_dir.join(LOCK_PID_FILE_NAME);
-    // Keep `.lattice.lock` strictly for the OS lock so mandatory Windows locks
-    // never block reading PID diagnostics from `.lattice.lock.pid`.
+    // Keep `.sourcework.lock` strictly for the OS lock so mandatory Windows locks
+    // never block reading PID diagnostics from `.sourcework.lock.pid`.
     let file = OpenOptions::new()
         .create(true)
         .read(true)
@@ -117,7 +117,7 @@ pub fn try_acquire_instance_lock(data_dir: &Path) -> Result<InstanceLockAttempt>
     }
 }
 
-/// Acquire an exclusive non-blocking lock on `data_dir/.lattice.lock`.
+/// Acquire an exclusive non-blocking lock on `data_dir/.sourcework.lock`.
 ///
 /// Creates `data_dir` if it does not already exist. Returns an actionable
 /// error immediately if another Sourcework desktop or `sourcework-hub` process

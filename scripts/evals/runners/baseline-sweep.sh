@@ -221,7 +221,7 @@ if [[ -f $DIR/done/build ]] && ! (cd $DIR/bin && shasum -a 256 -s -c SHA256SUMS)
   exit 2
 fi
 
-EMB=$HOME/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
+EMB=$HOME/.cache/sourcework/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
 V3=evals/retrieval/datasets/synthetic-library-v3.json
 TERSE=evals/retrieval/datasets/synthetic-library-v3-terse.json
 CHAT_RECIPE=evals/retrieval/recipes/shipped-path-recipe-9b-local.json

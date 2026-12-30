@@ -18,7 +18,7 @@ pub struct ArchiveInputs {
     /// Output of `snapshot_database`.
     pub db_snapshot: PathBuf,
     pub migration_version: Option<i64>,
-    /// Content-addressed files library root (`~/.lattice/files`), if it exists.
+    /// Content-addressed files library root (`~/.sourcework/files`), if it exists.
     pub files_root: Option<PathBuf>,
     /// Blob hashes the archived database references, from
     /// [`referenced_blob_hashes`]. Only these blob directories are packed.
@@ -28,7 +28,7 @@ pub struct ArchiveInputs {
     pub referenced_blob_hashes: Option<HashSet<String>>,
     /// Vault markdown folder, if the vault is enabled and the folder exists.
     pub vault_root: Option<PathBuf>,
-    /// Saved web articles (`~/.lattice/web-archive`), if the folder exists.
+    /// Saved web articles (`~/.sourcework/web-archive`), if the folder exists.
     /// Web documents' `file_path` points into it, and the reader opens the
     /// page snapshot from there.
     pub web_archive_root: Option<PathBuf>,

@@ -1,5 +1,5 @@
 //! Content-addressed storage port: the library of imported files
-//! (`~/.lattice/files/{hash}/filename`), the copy Sourcework owns and may delete.
+//! (`~/.sourcework/files/{hash}/filename`), the copy Sourcework owns and may delete.
 //! Duplicates are detected by content hash and original filenames kept.
 //! Removal goes only through
 //! [`ContentAddressedStoragePort::remove_if_unreferenced`], which refuses

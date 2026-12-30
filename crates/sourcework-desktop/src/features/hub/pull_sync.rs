@@ -874,7 +874,8 @@ mod tests {
         assert!(!busy_msg.contains("write tx"));
 
         let io_msg = PullSyncError::Spoke(SpokeError::Io(
-            "failed to open /Users/alice/.lattice/hub_pull_tmp/blob.part: permission denied".into(),
+            "failed to open /Users/alice/.sourcework/hub_pull_tmp/blob.part: permission denied"
+                .into(),
         ))
         .user_facing_message();
         assert!(

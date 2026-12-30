@@ -681,13 +681,13 @@ async fn start_with_saved_settings_locked(
     Ok(HostStartOutcome::Running((runtime, settings)))
 }
 
-/// Loads or creates the persistent [`InstanceId`] stored in `data_dir/.lattice-instance-id`.
+/// Loads or creates the persistent [`InstanceId`] stored in `data_dir/.sourcework-instance-id`.
 /// The app and the headless `sourcework-hub` share it.
 pub fn load_or_create_instance_id(
     data_dir: &std::path::Path,
 ) -> std::result::Result<InstanceId, String> {
     use std::io::Write;
-    let path = data_dir.join(".lattice-instance-id");
+    let path = data_dir.join(".sourcework-instance-id");
     if path.exists() {
         let raw = std::fs::read_to_string(&path)
             .map_err(|err| format!("failed to read instance id {}: {err}", path.display()))?;
@@ -938,9 +938,9 @@ mod tests {
     #[tokio::test]
     async fn instance_id_io_error_does_not_leak_data_dir_path() {
         let (tmp, container, controller) = test_container().await;
-        // A directory at `.lattice-instance-id` forces `read_to_string` to fail
+        // A directory at `.sourcework-instance-id` forces `read_to_string` to fail
         // with an OS error whose raw string mentions `tmp.path()`.
-        std::fs::create_dir(tmp.path().join(".lattice-instance-id")).unwrap();
+        std::fs::create_dir(tmp.path().join(".sourcework-instance-id")).unwrap();
         control_store::save_host_config(
             container.database(),
             &control_store::HubHostConfig {
@@ -960,7 +960,7 @@ mod tests {
         let msg = ApiError::sanitized_reason(err);
         let dir_str = tmp.path().display().to_string();
         assert!(
-            !msg.contains(&dir_str) && !msg.contains(".lattice-instance-id"),
+            !msg.contains(&dir_str) && !msg.contains(".sourcework-instance-id"),
             "data_dir path leaked into IPC error: {msg}"
         );
     }

@@ -162,7 +162,7 @@ pub async fn count_chunks_with_content(db: &Database) -> Result<i64> {
 ///
 /// Called iteratively by idle maintenance (yielding between batches) so
 /// switching embedding models does not permanently retain hundreds of megabytes
-/// of old float32 BLOBs in `lattice.db` and every local backup.
+/// of old float32 BLOBs in `sourcework.db` and every local backup.
 pub async fn prune_superseded_batch(
     db: &Database,
     active_identity: &str,

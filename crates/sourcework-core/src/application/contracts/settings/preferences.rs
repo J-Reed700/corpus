@@ -82,7 +82,7 @@ pub struct PrivacySettingsDto {
 #[serde(rename_all = "camelCase")]
 #[derive(Default)]
 pub struct VaultSettingsDto {
-    /// Empty string = `~/Lattice`.
+    /// Empty string = `~/Sourcework`.
     #[serde(default)]
     pub vault_path: String,
 

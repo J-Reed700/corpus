@@ -57,6 +57,14 @@ pub struct DatabaseConnection {
 /// and support can find it.
 pub const DB_RECOVERY_TARGET: &str = "sourcework::db_recovery";
 
+/// Whether SQLite's message says the file itself is damaged.
+pub(crate) fn reports_corruption(message: &str) -> bool {
+    message.contains("corrupt")
+        || message.contains("database disk image is malformed")
+        || message.contains("SQLITE_CORRUPT")
+        || message.contains("file is not a database")
+}
+
 /// Rename `db_path` to `backup_path`, moving its `-wal`, `-shm`, and `-journal`
 /// sidecars FIRST (and rolling back any already-moved files on error).
 ///
@@ -64,7 +72,7 @@ pub const DB_RECOVERY_TARGET: &str = "sourcework::db_recovery";
 /// Windows lock timeout or mid-recovery crash) can never leave `db_path`
 /// absent next to an orphaned corrupt WAL that SQLite would replay into a
 /// freshly created database on the next launch.
-async fn move_database_aside(db_path: &Path, backup_path: &Path) -> std::io::Result<()> {
+pub(crate) async fn move_database(db_path: &Path, backup_path: &Path) -> std::io::Result<()> {
     let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
     for suffix in ["-wal", "-shm", "-journal"] {
         let from = sidecar_path(db_path, suffix);
@@ -98,7 +106,7 @@ async fn rollback_renamed_files(moved: &[(PathBuf, PathBuf)]) {
     }
 }
 
-/// `lattice.db` + `-wal` → `lattice.db-wal`, SQLite's own naming.
+/// `sourcework.db` + `-wal` → `sourcework.db-wal`, SQLite's own naming.
 fn sidecar_path(db_path: &Path, suffix: &str) -> PathBuf {
     let mut name = db_path.as_os_str().to_owned();
     name.push(suffix);
@@ -189,7 +197,7 @@ impl DatabaseConnection {
     /// Recovery Strategy:
     /// 1. Attempt to connect to database
     /// 2. If connection fails due to corruption:
-    ///    - Rename lattice.db to lattice.db.corrupted-{timestamp}.bak
+    ///    - Rename sourcework.db to sourcework.db.corrupted-{timestamp}.bak
     ///    - Retry connection (creates fresh DB via create_if_missing)
     /// 3. If corruption detected during pragma check:
     ///    - Same recovery procedure
@@ -217,13 +225,7 @@ impl DatabaseConnection {
             Err(e) => {
                 let error_msg = e.to_string();
 
-                // Detect corruption errors
-                let is_corrupt = error_msg.contains("corrupt")
-                    || error_msg.contains("database disk image is malformed")
-                    || error_msg.contains("SQLITE_CORRUPT")
-                    || error_msg.contains("file is not a database");
-
-                if is_corrupt && db_path.exists() {
+                if reports_corruption(&error_msg) && db_path.exists() {
                     tracing::error!("Database corruption detected: {}", error_msg);
                     tracing::warn!("Attempting automatic recovery...");
 
@@ -232,7 +234,7 @@ impl DatabaseConnection {
                         db_path.with_extension(format!("corrupted-{}.bak", timestamp));
 
                     // Move corrupted database to backup
-                    match move_database_aside(db_path, &backup_path).await {
+                    match move_database(db_path, &backup_path).await {
                         Ok(()) => {
                             tracing::warn!(
                                 target: DB_RECOVERY_TARGET,
@@ -440,7 +442,7 @@ mod tests {
     #[tokio::test]
     async fn each_connection_bounds_its_analysis() {
         let dir = tempfile::tempdir().unwrap();
-        let connection = DatabaseConnection::new(dir.path().join("lattice.db"))
+        let connection = DatabaseConnection::new(dir.path().join("sourcework.db"))
             .await
             .unwrap();
 
@@ -459,13 +461,13 @@ mod tests {
     #[tokio::test]
     async fn a_stale_wal_and_shm_move_with_the_corrupt_database() {
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("lattice.db");
-        let backup = dir.path().join("lattice.corrupted-20260925_000000.bak");
+        let db = dir.path().join("sourcework.db");
+        let backup = dir.path().join("sourcework.corrupted-20260925_000000.bak");
         std::fs::write(&db, b"not a database").unwrap();
         std::fs::write(sidecar_path(&db, "-wal"), b"stale frames").unwrap();
         std::fs::write(sidecar_path(&db, "-shm"), b"stale index").unwrap();
 
-        move_database_aside(&db, &backup).await.unwrap();
+        move_database(&db, &backup).await.unwrap();
 
         assert!(!db.exists());
         assert!(
@@ -487,11 +489,11 @@ mod tests {
     #[tokio::test]
     async fn a_database_without_a_wal_moves_alone() {
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("lattice.db");
-        let backup = dir.path().join("lattice.bak");
+        let db = dir.path().join("sourcework.db");
+        let backup = dir.path().join("sourcework.bak");
         std::fs::write(&db, b"x").unwrap();
 
-        move_database_aside(&db, &backup).await.unwrap();
+        move_database(&db, &backup).await.unwrap();
         assert!(backup.exists());
     }
 
@@ -501,8 +503,8 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
 
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("lattice.db");
-        let backup = dir.path().join("lattice.bak");
+        let db = dir.path().join("sourcework.db");
+        let backup = dir.path().join("sourcework.bak");
         let wal = sidecar_path(&db, "-wal");
         std::fs::write(&db, b"corrupt database").unwrap();
         std::fs::write(&wal, b"stale frames").unwrap();
@@ -512,7 +514,7 @@ mod tests {
             .open(&wal)
             .unwrap();
 
-        let mut moving = Box::pin(move_database_aside(&db, &backup));
+        let mut moving = Box::pin(move_database(&db, &backup));
         assert!(futures::poll!(moving.as_mut()).is_pending());
         // Sidecars move BEFORE the main DB so a locked WAL never orphans itself
         // beside a missing DB file.
@@ -533,12 +535,12 @@ mod tests {
     async fn rollback_journal_moves_and_sidecar_failure_rolls_back_without_orphaning_wal() {
         // 1. `-journal` moves alongside `-wal` and `-shm`.
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("lattice.db");
-        let backup = dir.path().join("lattice.corrupted.bak");
+        let db = dir.path().join("sourcework.db");
+        let backup = dir.path().join("sourcework.corrupted.bak");
         std::fs::write(&db, b"corrupt").unwrap();
         std::fs::write(sidecar_path(&db, "-journal"), b"rollback journal").unwrap();
 
-        move_database_aside(&db, &backup).await.unwrap();
+        move_database(&db, &backup).await.unwrap();
         assert!(!db.exists());
         assert!(!sidecar_path(&db, "-journal").exists());
         assert_eq!(
@@ -550,8 +552,8 @@ mod tests {
         //    already-moved `-wal` is rolled back and `db` stays untouched so no
         //    corrupt sidecar can ever be orphaned beside a fresh database.
         let dir2 = tempfile::tempdir().unwrap();
-        let db2 = dir2.path().join("lattice.db");
-        let backup2 = dir2.path().join("lattice.corrupted.bak");
+        let db2 = dir2.path().join("sourcework.db");
+        let backup2 = dir2.path().join("sourcework.corrupted.bak");
         std::fs::write(&db2, b"corrupt-db").unwrap();
         std::fs::write(sidecar_path(&db2, "-wal"), b"corrupt-wal").unwrap();
         std::fs::write(sidecar_path(&db2, "-shm"), b"corrupt-shm").unwrap();
@@ -559,7 +561,7 @@ mod tests {
         std::fs::create_dir_all(&blocking_dir).unwrap();
         std::fs::write(blocking_dir.join("blocker"), b"x").unwrap();
 
-        assert!(move_database_aside(&db2, &backup2).await.is_err());
+        assert!(move_database(&db2, &backup2).await.is_err());
         assert!(
             db2.exists(),
             "db_path must remain in place when sidecar rename fails"
@@ -601,7 +603,7 @@ mod tests {
     #[tokio::test]
     async fn opening_a_corrupt_file_records_where_it_was_moved() {
         let dir = tempfile::tempdir().unwrap();
-        let db = dir.path().join("lattice.db");
+        let db = dir.path().join("sourcework.db");
         std::fs::write(&db, vec![0x42u8; 8192]).unwrap();
         std::fs::write(sidecar_path(&db, "-wal"), b"stale frames").unwrap();
 

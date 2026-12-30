@@ -16,7 +16,7 @@ The answer: at citation time the app captures the page into **one self-contained
 | Reader view | `src/features/reading/components/WebArticleView.tsx`, mounted by `SourceReaderBody.tsx` | Renders that text as paragraphs with cited-passage marks. This is the "weird mock" |
 | HTTP page read | `features/web/services/web/page.rs` (`read_page`), `address_guard.rs` (SSRF guard, redirect policy, public-only resolver), `stealth.rs` (client builder, browser headers, pacing) | Fetches and extracts page text; falls back to the hidden browser on 403/503 or thin text |
 | Hidden browser reader | `features/web/services/browser_reader.rs` | Loads a page in an incognito, capability-less hidden window; the page reports its text by navigating to `sourcework-page-reader.invalid#…`, intercepted by `on_navigation` |
-| Saved web articles (imports) | `features/web/services/archive/` (`~/.lattice/web-archive/<domain>/<slug>-<uuid>/{article.md,…}`), `HTMLViewer.tsx` (srcdoc iframe with `allow-same-origin`) | A *different* feature: imported articles as library documents |
+| Saved web articles (imports) | `features/web/services/archive/` (`~/.sourcework/web-archive/<domain>/<slug>-<uuid>/{article.md,…}`), `HTMLViewer.tsx` (srcdoc iframe with `allow-same-origin`) | A *different* feature: imported articles as library documents |
 | Durable jobs | `shared/runtime/jobs` (`JobRuntime`, `JobHandler`, `JobKindConfig`, `NewJob`) | Persisted background work with retry/backoff, used by explorer indexing and learning |
 | Backups | `features/backup/archive` packs `files/**`, `vault/**`, `web-archive/**` and the DB | Encrypted archive |
 | App CSP | `crates/sourcework-desktop/tauri.conf.json` `app.security.csp` | No `frame-src`, so `default-src 'self'` governs frames today |
@@ -61,7 +61,7 @@ Sources: SingleFile FAQ (git.tdem.in mirror of gildas-lormeau/SingleFile/faq.md)
 
 ```
  citation stored ──► job: web_page_snapshot ──► Capture ──► Sanitize ──► Store ──► (event) ──► Viewer
- (first text        (JobRuntime, kind-level     HTTP fetch   lol_html     ~/.lattice/        React pane
+ (first text        (JobRuntime, kind-level     HTTP fetch   lol_html     ~/.sourcework/        React pane
   snapshot wins)     concurrency 2, retry)      + resources  two-pass     web-snapshots/     <iframe sandbox>
                                                  │                        <id>.html          src = lattice-snapshot://
                                                  ▼                        + DB row (sha256)  localhost/<id>/index.html
@@ -272,7 +272,7 @@ For pages the HTTP path reports `Blocked`, or whose sanitized text (rendered-tex
 
 ## 7. Storage and integrity
 
-Directory: `~/.lattice/web-snapshots/` beside `files/` and `web-archive/` (the same root the backup packs). File: `<id>.html`, written to `<id>.html.part` and renamed, 0600. `id` = `uuid::Uuid::new_v4().simple()`.
+Directory: `~/.sourcework/web-snapshots/` beside `files/` and `web-archive/` (the same root the backup packs). File: `<id>.html`, written to `<id>.html.part` and renamed, 0600. `id` = `uuid::Uuid::new_v4().simple()`.
 
 ```sql
 CREATE TABLE web_page_snapshots (

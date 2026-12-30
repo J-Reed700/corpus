@@ -16,7 +16,7 @@ export every course at once into a folder as a backup.
 
 ## What exists (do not rebuild)
 
-`.lattice-learning` packs: zstd tar with `manifest.json`, per-entry SHA-256, root
+`.sourcework-learning` packs: zstd tar with `manifest.json`, per-entry SHA-256, root
 checksum, format version 3 (`crates/sourcework-desktop/src/features/learning/portability/pack.rs`).
 Decode never extracts to disk (entries live in a `BTreeMap`), `validate_pack_path`
 rejects absolute/`..`/`\`/`:` paths (pack.rs:112-137), non-regular tar entries are
@@ -135,7 +135,7 @@ pack_repository.rs:368-380) and the decoder, so the worst case is "not a pack".
 ### Changed behaviour, same shape
 
 `export_learning_pack(request)` still writes to `<app data>/learning-packs/`.
-On a name collision it writes `<stem> (2).lattice-learning`, `(3)`, ... instead of
+On a name collision it writes `<stem> (2).sourcework-learning`, `(3)`, ... instead of
 failing. It refuses (typed `AppError::InvalidInput`, surfaced as the error string)
 when the course has a pending/running job or fails `validate_program`
 (message names the reason: "still being prepared" / "has no modules yet").
@@ -171,7 +171,7 @@ type SaveLearningPackAsResultDto = {
 };
 ```
 `request.fileName` is only the dialog's suggested name. Rules applied to the chosen
-path in Rust: must end in `.lattice-learning` (appended if missing); must not be
+path in Rust: must end in `.sourcework-learning` (appended if missing); must not be
 inside the app data directory (same rule as the backup destination); if it exists
 it must be a regular file with that extension (never a symlink or directory), and
 it is replaced atomically because the OS dialog already asked; parent directory is

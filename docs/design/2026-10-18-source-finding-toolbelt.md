@@ -666,7 +666,7 @@ Built on `fix/research-full-toolbelt` off main. Every research planner (lesson c
 
 ## Appendix A. Log statistics (2026-10-16 + 2026-10-17; 2026-10-18 had no web activity)
 
-Source files: `~/Library/Application Support/lattice/logs/lattice.log.2026-10-1{6,7,8}` (17 747 + 3 596 + 473 lines). Counts by `grep -c`/`awk`; the message shapes are those of `providers.rs`, `web.rs`, `page.rs`, `browser_reader.rs`, `research.rs`, `outline_references.rs`.
+Source files: `~/Library/Application Support/sourcework/logs/sourcework.log.2026-10-1{6,7,8}` (17 747 + 3 596 + 473 lines). Counts by `grep -c`/`awk`; the message shapes are those of `providers.rs`, `web.rs`, `page.rs`, `browser_reader.rs`, `research.rs`, `outline_references.rs`.
 
 **Provider requests**
 

@@ -1,4 +1,4 @@
-//! Producing one `.lattice-backup` file.
+//! Producing one `.sourcework-backup` file.
 //!
 //! The sequence is deliberately boring: snapshot the database into a scratch
 //! directory, stream `tar(zstd(...))` through the AEAD encryptor into a
@@ -55,9 +55,39 @@ pub struct ArchiveFileInfo {
     pub availability: FileAvailability,
 }
 
-/// `<destination>/Lattice Backups`.
+/// `<destination>/Sourcework Backups`, holding also the archives the app wrote
+/// into `Lattice Backups` under its former name.
 pub fn archive_dir(destination: &Path) -> PathBuf {
-    destination.join(format::ARCHIVE_SUBDIR)
+    let dir = destination.join(format::ARCHIVE_SUBDIR);
+    if let Err(error) = take_in_former_archives(destination, &dir) {
+        warn!(%error, "could not move the backups made as Lattice");
+    }
+    dir
+}
+
+/// Moves the archives, and nothing else, out of the folder's former name.
+/// Another computer that syncs this folder may still run Lattice and fill it
+/// again, so this looks every time.
+fn take_in_former_archives(destination: &Path, dir: &Path) -> std::io::Result<()> {
+    let former = destination.join(format::FORMER_ARCHIVE_SUBDIR);
+    // repository-barrier-allow: the user's own backup folder.
+    let entries = match std::fs::read_dir(&former) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    std::fs::create_dir_all(dir)?;
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let to = dir.join(&name);
+        if name.to_str().is_some_and(format::is_archive_file_name) && !to.exists() {
+            std::fs::rename(entry.path(), to)?;
+        }
+    }
+    // Stays if it holds anything else, such as an archive still being written.
+    let _ = std::fs::remove_dir(&former);
+    Ok(())
 }
 
 /// Does this path exist? Kept here so the orchestration layer never has to
@@ -68,7 +98,7 @@ pub fn path_exists(path: &Path) -> bool {
     path.exists()
 }
 
-/// Every archive in `<destination>/Lattice Backups`, newest first.
+/// Every archive in `<destination>/Sourcework Backups`, newest first.
 ///
 /// Never touches file *contents*, so a folder full of evicted iCloud
 /// placeholders lists instantly instead of triggering 5 GB of downloads.
@@ -108,10 +138,9 @@ pub fn list_archives(destination: &Path) -> Vec<ArchiveFileInfo> {
         })
         .collect();
 
-    // Names are `lattice-backup-<YYYYMMDDTHHMMSSZ>`, so lexicographic
-    // descending is chronological descending and does not depend on mtimes
-    // that a sync client may have rewritten.
-    archives.sort_by(|a, b| b.name.cmp(&a.name));
+    // By the time in the name, not by mtimes that a sync client may have
+    // rewritten.
+    archives.sort_by(|a, b| format::archive_stamp(&b.name).cmp(&format::archive_stamp(&a.name)));
     archives
 }
 
@@ -127,7 +156,7 @@ pub struct ArchiveWriter {
     /// instead of packing (and later restoring into) the developer's own
     /// library.
     files_root: Option<PathBuf>,
-    /// Saved web articles (`~/.lattice/web-archive`). Injected for the same
+    /// Saved web articles (`~/.sourcework/web-archive`). Injected for the same
     /// reason as `files_root`.
     web_archive_root: Option<PathBuf>,
 }
@@ -234,7 +263,7 @@ impl ArchiveWriter {
         started: std::time::Instant,
     ) -> Result<ArchiveRun, ArchiveError> {
         let created_at = chrono::Utc::now();
-        let snapshot_path = scratch.join("lattice.db");
+        let snapshot_path = scratch.join("sourcework.db");
         let report = snapshot::snapshot_database(&self.database, &snapshot_path).await?;
         debug!(
             bytes = report.bytes,
@@ -412,18 +441,17 @@ fn build_header(
     })
 }
 
-/// Age after which an orphaned `*.lattice-backup.part` file in the archive
+/// Age after which an orphaned `*.sourcework-backup.part` file in the archive
 /// destination is assumed abandoned by a prior crash and deleted.
 pub const STALE_ARCHIVE_PART_MAX_AGE: std::time::Duration =
     std::time::Duration::from_secs(24 * 60 * 60);
 
-/// Sweep stale `lattice-backup-*.lattice-backup.part` files left behind in
+/// Sweep stale `sourcework-backup-*.sourcework-backup.part` files left behind in
 /// `out_dir` by an interrupted/crashed archive run. Active runs' recent `.part`
 /// files (younger than `max_age`) are left untouched.
 pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Duration) -> usize {
     let dir = out_dir.to_path_buf();
     let now = std::time::SystemTime::now();
-    let part_suffix = format!(".{}{}", format::ARCHIVE_EXTENSION, PART_SUFFIX);
     let stale_paths = match tokio::task::spawn_blocking(move || {
         // repository-barrier-allow: sweeping stale partial archives in backup destination.
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -434,7 +462,10 @@ pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Durat
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            if !name.starts_with(format::ARCHIVE_PREFIX) || !name.ends_with(&part_suffix) {
+            if !name
+                .strip_suffix(PART_SUFFIX)
+                .is_some_and(format::is_archive_file_name)
+            {
                 continue;
             }
             let Ok(meta) = entry.metadata() else {
@@ -479,7 +510,7 @@ pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Durat
 }
 
 /// Delete all but the newest `keep_count` archives, and remove any abandoned
-/// `.lattice-backup.part` files older than [`STALE_ARCHIVE_PART_MAX_AGE`].
+/// `.sourcework-backup.part` files older than [`STALE_ARCHIVE_PART_MAX_AGE`].
 ///
 /// Only files whose name `format::is_archive_file_name` accepts are ever
 /// considered for retention. The destination is a folder the user picked — very
@@ -531,7 +562,7 @@ fn archive_names(dir: &Path) -> Vec<String> {
             Some(name)
         })
         .collect();
-    names.sort_by(|a, b| b.cmp(a));
+    names.sort_by(|a, b| format::archive_stamp(b).cmp(&format::archive_stamp(a)));
     names
 }
 
@@ -544,7 +575,7 @@ mod tests {
     }
 
     fn stamped(n: u32) -> String {
-        format!("lattice-backup-2026091{n}T000000Z.lattice-backup")
+        format!("sourcework-backup-2026091{n}T000000Z.sourcework-backup")
     }
 
     #[tokio::test]
@@ -561,6 +592,30 @@ mod tests {
         assert_eq!(left, vec![stamped(4), stamped(5)]);
     }
 
+    /// What a user of Lattice has in the folder they chose.
+    #[tokio::test]
+    async fn archives_made_as_lattice_are_listed_and_retained_by_age() {
+        let dest = tempfile::tempdir().unwrap();
+        let former = dest.path().join("Lattice Backups");
+        std::fs::create_dir_all(&former).unwrap();
+        let old = |n: u32| format!("lattice-backup-2026091{n}T000000Z.lattice-backup");
+        touch(&former, &old(1));
+        touch(&former, &old(3));
+        let dir = dest.path().join("Sourcework Backups");
+        std::fs::create_dir_all(&dir).unwrap();
+        touch(&dir, &stamped(2));
+
+        let listed: Vec<String> = list_archives(dest.path())
+            .into_iter()
+            .map(|archive| archive.name)
+            .collect();
+        assert_eq!(listed, [old(3), stamped(2), old(1)]);
+        assert!(!former.exists());
+
+        apply_retention(&dir, 2).await;
+        assert_eq!(archive_names(&dir), [old(3), stamped(2)]);
+    }
+
     #[tokio::test]
     async fn retention_never_touches_files_we_did_not_write() {
         let dir = tempfile::tempdir().unwrap();
@@ -569,19 +624,19 @@ mod tests {
         }
         // A user's own files, and an in-flight write, sharing the folder.
         touch(dir.path(), "tax-return.pdf");
-        touch(dir.path(), "notes.lattice-backup");
+        touch(dir.path(), "notes.sourcework-backup");
         touch(
             dir.path(),
-            "lattice-backup-20250101T000000Z.lattice-backup.part",
+            "sourcework-backup-20250101T000000Z.sourcework-backup.part",
         );
 
         apply_retention(dir.path(), 1).await;
 
         assert!(dir.path().join("tax-return.pdf").exists());
-        assert!(dir.path().join("notes.lattice-backup").exists());
+        assert!(dir.path().join("notes.sourcework-backup").exists());
         assert!(dir
             .path()
-            .join("lattice-backup-20250101T000000Z.lattice-backup.part")
+            .join("sourcework-backup-20250101T000000Z.sourcework-backup.part")
             .exists());
         assert_eq!(archive_names(dir.path()), vec![stamped(4)]);
     }
@@ -627,10 +682,12 @@ mod tests {
 
     #[test]
     fn part_suffix_is_appended_not_substituted() {
-        let path = Path::new("/tmp/Lattice Backups/lattice-backup-20260916T120000Z.lattice-backup");
+        let path = Path::new(
+            "/tmp/Sourcework Backups/sourcework-backup-20260916T120000Z.sourcework-backup",
+        );
         assert_eq!(
             with_part_suffix(path).to_string_lossy(),
-            "/tmp/Lattice Backups/lattice-backup-20260916T120000Z.lattice-backup.part"
+            "/tmp/Sourcework Backups/sourcework-backup-20260916T120000Z.sourcework-backup.part"
         );
     }
 
@@ -658,7 +715,7 @@ mod tests {
     #[tokio::test]
     async fn sweep_stale_archive_parts_removes_expired_parts_and_keeps_unrelated_files() {
         let dir = tempfile::tempdir().unwrap();
-        let part = "lattice-backup-20250101T000000Z.lattice-backup.part";
+        let part = "sourcework-backup-20250101T000000Z.sourcework-backup.part";
         let final_archive = stamped(1);
         let stranger = "other.part";
         touch(dir.path(), part);

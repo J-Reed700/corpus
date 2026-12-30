@@ -1,6 +1,6 @@
 //! The forge content cache (design §11.4).
 //!
-//! Files read through a forge's API are kept on disk, outside `lattice.db`,
+//! Files read through a forge's API are kept on disk, outside `sourcework.db`,
 //! so a change request can be read again without asking again and, once
 //! cloned, without the cache at all. Two kinds of entry:
 //!

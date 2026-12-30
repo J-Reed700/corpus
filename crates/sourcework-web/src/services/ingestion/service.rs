@@ -110,7 +110,7 @@ impl WebIngestionServiceTrait for WebIngestionService {
             ));
         }
 
-        // 4. Archive article as markdown file in ~/.lattice/web-archive, once
+        // 4. Archive article as markdown file in ~/.sourcework/web-archive, once
         // nothing slow is left before its row: the file first, then the row
         // that names it, and the file goes again if the row cannot be written.
         let file_path = self

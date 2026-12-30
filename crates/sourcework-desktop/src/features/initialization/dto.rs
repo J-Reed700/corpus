@@ -30,7 +30,7 @@ mod tests {
     fn test_initialize_database_response_serialization() {
         let response = InitializeDatabaseResponseDto {
             success: true,
-            database_path: "/path/to/lattice.db".to_string(),
+            database_path: "/path/to/sourcework.db".to_string(),
             schema_version: Some(1),
             is_new_database: true,
         };
@@ -39,7 +39,7 @@ mod tests {
         let deserialized: InitializeDatabaseResponseDto = serde_json::from_str(&json).unwrap();
 
         assert!(deserialized.success);
-        assert_eq!(deserialized.database_path, "/path/to/lattice.db");
+        assert_eq!(deserialized.database_path, "/path/to/sourcework.db");
         assert_eq!(deserialized.schema_version, Some(1));
         assert!(deserialized.is_new_database);
     }

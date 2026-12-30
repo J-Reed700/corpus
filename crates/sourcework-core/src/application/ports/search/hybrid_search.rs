@@ -65,7 +65,7 @@ pub trait HybridSearchTrait: Send + Sync {
 ///
 /// The search feature implements it with the library's orchestrator and none
 /// of the library's own stages (reranker, chunk repository),
-/// which read `lattice.db`. A feature that keeps a passage index takes this
+/// which read `sourcework.db`. A feature that keeps a passage index takes this
 /// port from the composition root, so it searches through the shared fusion
 /// without depending on the search feature.
 pub trait HybridSearchFactory: Send + Sync {

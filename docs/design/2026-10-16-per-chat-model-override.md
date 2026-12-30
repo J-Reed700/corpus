@@ -642,7 +642,7 @@ Built by tracks A0 (`bf661de2`), B (`b9c892ad`…`faec7fad`), C (`71c52a83`…`0
 
 ## 18. Live checklist (Josh)
 
-Run on the built app with a real model set. Logs: `~/Library/Application Support/lattice/logs/lattice.log.<date>`; `grep -E "model\.(resolved|refused|admission|evicted|invalidated|degraded)|chat\.model_choice_set|settings\.learning_model_set"` shows every decision. Names below use Qwen3.5-27B as the Settings default and Ornith-1.5-9B as the second model; substitute yours. Tick each box only when every "Expect" holds.
+Run on the built app with a real model set. Logs: `~/Library/Application Support/sourcework/logs/sourcework.log.<date>`; `grep -E "model\.(resolved|refused|admission|evicted|invalidated|degraded)|chat\.model_choice_set|settings\.learning_model_set"` shows every decision. Names below use Qwen3.5-27B as the Settings default and Ornith-1.5-9B as the second model; substitute yours. Tick each box only when every "Expect" holds.
 
 **0. Setup**
 - [ ] Settings → Models: Qwen3.5-27B holds Chat. Learning not set yet. Ornith-1.5-9B downloaded, its window (Configure model) on Auto.

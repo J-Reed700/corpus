@@ -1,7 +1,7 @@
 //! # Course index
 //!
 //! Every course keeps an index of its evidence on disk, apart from
-//! `lattice.db`: `<data_dir>/course-index/<program_id>/` holds the shared
+//! `sourcework.db`: `<data_dir>/course-index/<program_id>/` holds the shared
 //! passage index (`sourcework_index::passage_index`) over the course's
 //! active source versions, keyed by immutable version id and cut into the byte
 //! spans the reference collection ranks. [`CourseIndexes::ensure_current`] is

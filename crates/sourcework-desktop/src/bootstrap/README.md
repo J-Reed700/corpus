@@ -39,7 +39,7 @@ module calls them:
 ```
 infrastructure/setup/
 ├── directories.rs               # setup_app_directories, setup_model_directory
-├── database.rs                  # setup_database: open lattice.db + run migrations
+├── database.rs                  # setup_database: open sourcework.db + run migrations
 ├── observability.rs             # setup_tracing (see infrastructure/observability)
 ├── indexing_config.rs           # indexing config file shape
 ├── renderer_shutdown.rs         # Lets the renderer finish writes before quit
@@ -59,7 +59,7 @@ infrastructure/setup/
      (`~/Library/Application Support/tech.lattice.app/` on macOS), takes the
      lock that keeps a second process off the library, and creates
      `<app_data>/models`;
-   - `open_container`: opens `<app_data>/lattice.db` (WAL, foreign keys on,
+   - `open_container`: opens `<app_data>/sourcework.db` (WAL, foreign keys on,
      corrupt files moved aside), applies every pending sqlx migration from
      `crates/sourcework-desktop/migrations/`, builds the DI `Container`, and widens
      file access to the user's folders;

@@ -509,7 +509,7 @@ async fn a_pack_from_a_different_schema_is_blocked_at_preview() -> Result<()> {
     let pack = export_pack(&home_packs, &course).await?;
     let decoded = decode_learning_pack(&tokio::fs::read(&pack).await?)?;
     let other_build = repack(&decoded, |input| input.schema_version += 1)?;
-    let other_path = home_dir.path().join("other-build.lattice-learning");
+    let other_path = home_dir.path().join("other-build.sourcework-learning");
     tokio::fs::write(&other_path, other_build).await?;
 
     let fresh = pool().await?;

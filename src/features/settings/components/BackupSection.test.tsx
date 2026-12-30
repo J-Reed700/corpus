@@ -147,22 +147,22 @@ function configuredStatus(overrides: Partial<ArchiveStatus> = {}): ArchiveStatus
     destinationProvider: 'iCloud Drive',
     recoveryConfirmed: true,
     lastSuccess: {
-      path: '/Users/x/Lattice Backups/lattice-backup-20260915.lattice-backup',
+      path: '/Users/x/Sourcework Backups/sourcework-backup-20260915.sourcework-backup',
       createdAt: '2026-09-15T12:00:00.000Z',
       size: 104857600,
       durationMs: 4500,
     },
     archives: [
       {
-        path: '/Users/x/Lattice Backups/lattice-backup-20260915.lattice-backup',
-        name: 'lattice-backup-20260915.lattice-backup',
+        path: '/Users/x/Sourcework Backups/sourcework-backup-20260915.sourcework-backup',
+        name: 'sourcework-backup-20260915.sourcework-backup',
         createdAt: '2026-09-15T12:00:00.000Z',
         size: 104857600,
         availability: 'local',
       },
       {
-        path: '/Users/x/Lattice Backups/lattice-backup-20260914.lattice-backup',
-        name: 'lattice-backup-20260914.lattice-backup',
+        path: '/Users/x/Sourcework Backups/sourcework-backup-20260914.sourcework-backup',
+        name: 'sourcework-backup-20260914.sourcework-backup',
         createdAt: '2026-09-14T12:00:00.000Z',
         size: 103809024,
         availability: 'placeholder',
@@ -265,7 +265,7 @@ describe('BackupSection', () => {
     mockCreateArchiveNow.mockResolvedValue({
       ok: true,
       data: {
-        path: '/Users/x/Lattice Backups/lattice-backup-20260916.lattice-backup',
+        path: '/Users/x/Sourcework Backups/sourcework-backup-20260916.sourcework-backup',
         createdAt: '2026-09-16T12:00:00.000Z',
         size: 104857600,
         durationMs: 4200,
