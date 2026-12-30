@@ -131,8 +131,8 @@ pub(super) async fn with_archived_page_text(
         if !saved_sources::is_web_page(url) {
             continue;
         }
-        let url = url.to_string();
-        let snapshot = repository.web_source_snapshot(conversation_id, &url).await;
+        let url = url.trim();
+        let snapshot = repository.web_source_snapshot(conversation_id, url).await;
         if let Ok(Some(snapshot)) = snapshot {
             if !snapshot.content.trim().is_empty() {
                 source.content = snapshot.content;
