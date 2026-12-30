@@ -181,7 +181,7 @@ mod tests {
         let live = temp.path().join("lattice.db");
         std::fs::write(&restored, b"restored").unwrap();
         std::fs::write(&live, b"live").unwrap();
-        let held = std::fs::OpenOptions::new()
+        let still_open = std::fs::OpenOptions::new()
             .read(true)
             .share_mode(0)
             .open(&live)
@@ -192,7 +192,7 @@ mod tests {
         let renaming = tokio::spawn(rename_closed_file(restored, live.clone()));
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert!(!renaming.is_finished());
-        drop(held);
+        drop(still_open);
 
         renaming.await.unwrap().unwrap();
         assert_eq!(std::fs::read(&live).unwrap(), b"restored");
