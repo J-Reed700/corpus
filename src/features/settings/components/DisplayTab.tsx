@@ -37,6 +37,7 @@ export function DisplayTab() {
   const updateSettings = useUpdateSettingsMutation();
   const activeTheme = settings?.ui.theme ?? 'system';
   const preset = useAppearanceStore((state) => state.preset);
+  const activePreset = THEME_PRESETS.find((item) => item.id === preset) ?? THEME_PRESETS[0];
   const setPreset = useAppearanceStore((state) => state.setPreset);
   const vibrancy = useAppearanceStore((state) => state.vibrancy);
   const setVibrancy = useAppearanceStore((state) => state.setVibrancy);
@@ -145,19 +146,20 @@ export function DisplayTab() {
                       : [theme.value]
                     ).map((scene) => {
                       const isDark = scene === 'dark';
+                      const swatch = isDark ? activePreset.swatchDark : activePreset.swatchLight;
                       return (
                         <span
                           key={scene}
                           className="theme-preview-scene"
                           data-scene={scene}
-                          style={{ backgroundColor: isDark ? '#1c1917' : '#faf7f2' }}
+                          style={{ backgroundColor: swatch.bg }}
                         >
                           <span
                             className="theme-preview-sidebar"
-                            style={{ backgroundColor: isDark ? '#141210' : '#efeae2' }}
+                            style={{ backgroundColor: swatch.rail }}
                           >
                             <span
-                              style={{ backgroundColor: isDark ? '#24211e' : '#ffffff' }}
+                              style={{ backgroundColor: swatch.surface }}
                             />
                             <span />
                             <span />
@@ -165,10 +167,10 @@ export function DisplayTab() {
                           <span className="theme-preview-page">
                             <span
                               className="theme-preview-card"
-                              style={{ backgroundColor: isDark ? '#24211e' : '#ffffff' }}
+                              style={{ backgroundColor: swatch.surface }}
                             >
                               <span
-                                style={{ backgroundColor: isDark ? '#d98c6c' : '#9b4431' }}
+                                style={{ backgroundColor: swatch.accent }}
                               />
                               <span />
                               <span />

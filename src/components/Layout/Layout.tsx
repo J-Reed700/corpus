@@ -342,8 +342,10 @@ export function Layout() {
       </aside>
 
       {/* The page: one lit sheet set into the chrome. */}
-      <div className="relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-bg shadow-sheet">
-        <Outlet />
+      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl shadow-sheet">
+        <div key={activeView} className="page-reveal flex min-h-0 min-w-0 flex-1 flex-col">
+          <Outlet />
+        </div>
       </div>
 
       {/* Downloads UI. The single IPC listener lives in App.tsx; this only reads the store. */}
