@@ -1,4 +1,4 @@
-use super::{
+use crate::{
     curriculum::{
         LearningCurriculumLesson, LearningCurriculumLessonState, LearningCurriculumOperation,
     },

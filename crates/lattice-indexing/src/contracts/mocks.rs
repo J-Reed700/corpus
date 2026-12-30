@@ -3,7 +3,7 @@
 //! This module provides mock implementations of service traits.
 
 #[cfg(test)]
-use super::trait_def::IndexStorageTrait;
+use crate::trait_def::IndexStorageTrait;
 #[cfg(test)]
 use async_trait::async_trait;
 #[cfg(test)]

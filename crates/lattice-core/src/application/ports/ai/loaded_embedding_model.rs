@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::EmbeddingPort;
+use crate::application::ports::EmbeddingPort;
 use crate::shared::error::Result;
 
 /// Read-only access to the loaded embedding model; never initiates loading.

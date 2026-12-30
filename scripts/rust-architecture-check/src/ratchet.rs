@@ -107,6 +107,7 @@ const PROCESS_BUILDER: &str = "shared/process";
 const GIT_ADAPTER: &str = "lattice-git/";
 const FORGE_ADAPTER: &str = "lattice-forge/";
 const REVIEW_CRATE: &str = "lattice-review/";
+const REVIEW_PORTS: &str = "application/ports/review/";
 /// The crates the adapters own, and the crates that name the adapters, as
 /// they are written in Rust paths.
 const ADAPTER_NAMED: [&str; 5] = [
@@ -698,17 +699,12 @@ fn adapter_named_outside_its_place(name: &str, prefix: &str, relative: &str) -> 
 /// `features/git_review` shell, core's `git_review` modules, and the ports
 /// Review adds to core.
 fn is_review_code(prefix: &str, relative: &str) -> bool {
-    const REVIEW_PORTS: [&str; 3] = [
-        "application/ports/forge.rs",
-        "application/ports/git_repository.rs",
-        "application/ports/text_diff.rs",
-    ];
     prefix == REVIEW_CRATE
         || (prefix.is_empty()
             && (relative
                 .split('/')
                 .any(|part| part == "git_review" || part.trim_end_matches(".rs") == "git_review")
-                || REVIEW_PORTS.contains(&relative)))
+                || relative.starts_with(REVIEW_PORTS)))
 }
 
 /// Maps an extracted feature crate path (`lattice_{audio,backup,chat,explorer,
@@ -2395,6 +2391,15 @@ use gix::Repository as Repo;";
     }
 
     #[test]
+    fn reviews_ports_are_where_the_reqwest_rule_looks() {
+        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/lattice-core/src");
+        for port in ["forge.rs", "git_repository.rs", "text_diff.rs"] {
+            let file = core.join(REVIEW_PORTS).join(port);
+            assert!(file.is_file(), "{} has moved", file.display());
+        }
+    }
+
+    #[test]
     fn reqwest_is_for_the_forge_adapter_only_in_reviews_own_code() {
         let text = "use reqwest::Client;
 fn go() { reqwest::get(\"u\"); }";
@@ -2403,9 +2408,9 @@ fn go() { reqwest::get(\"u\"); }";
             "features/git_review/mod.rs",
             "domain/git_review/forge.rs",
             "application/contracts/git_review/forge.rs",
-            "application/ports/forge.rs",
-            "application/ports/git_repository.rs",
-            "application/ports/text_diff.rs",
+            "application/ports/review/forge.rs",
+            "application/ports/review/git_repository.rs",
+            "application/ports/review/text_diff.rs",
         ] {
             assert_eq!(
                 adapter_imports("", review, text),

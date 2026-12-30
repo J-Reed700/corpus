@@ -1,4 +1,4 @@
-use super::{
+use crate::{
     curriculum::{
         advance_generation_job, cancel_generation_job, fail_generation_job, finish_generation_job,
         recover_interrupted_jobs, start_generation_job, validate_generation_job,

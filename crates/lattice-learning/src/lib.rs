@@ -13,12 +13,13 @@ pub mod canvas;
 pub mod drills;
 pub mod dto;
 pub mod edits;
-mod field_checks;
 pub mod lessons;
-mod model_call;
+pub mod model;
 pub mod model_requirements;
 pub(crate) mod operations;
-pub mod patient_model;
+use model::model_call;
+pub use model::patient_model;
+use service::field_checks;
 pub mod persistence;
 pub mod planning;
 pub mod portability;
@@ -99,19 +100,9 @@ pub use references::source_identity;
 pub use references::source_workflows;
 
 #[cfg(test)]
-mod backend_boundary_tests;
-
-#[cfg(test)]
 mod tests;
-
 #[cfg(test)]
-mod clean_slate_tests;
-#[cfg(test)]
-mod consistency_tests;
-#[cfg(test)]
-mod content_caps_tests;
-#[cfg(test)]
-mod found_by_search_tests;
+use tests::content_caps as content_caps_tests;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;

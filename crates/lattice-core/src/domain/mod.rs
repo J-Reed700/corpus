@@ -6,17 +6,14 @@
 //! primitives. Repository traits and external-access ports define boundaries;
 //! implementations belong to infrastructure or the owning feature.
 
-pub mod citation;
 pub mod conversation;
-pub mod corpus;
 pub mod download;
 pub mod entities;
 pub mod error;
-pub mod file_edit;
+pub mod files;
 pub mod git_review;
-pub mod knowledge_command;
+pub mod knowledge;
 pub mod learning;
-pub mod memory_catalog;
 pub mod models;
 pub mod ports;
 pub mod provenance;
@@ -25,7 +22,9 @@ pub mod repositories;
 pub mod services;
 pub mod sourcing;
 pub mod value_objects;
-pub mod watched_file;
+
+pub use files::{file_edit, watched_file};
+pub use knowledge::{citation, corpus, knowledge_command, memory_catalog};
 
 pub use entities::document::{Document, DocumentStatus};
 
