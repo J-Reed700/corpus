@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { CalendarClock, RotateCcw } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Button } from '@/components/ui/primitives/button';
 import { checkCardContent, checkCardId } from '@/features/learning/lessons/active/checkReveal';
 import { useLearningRecallV2, useReviewLearningRecallCard, useSaveLearningRecallCard } from '@/features/learning/portability/useLearningPortability';
 import type { LearningCheckDto, StudyRating } from '@/lib/bindings';

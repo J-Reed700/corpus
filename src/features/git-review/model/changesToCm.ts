@@ -43,7 +43,7 @@
 import { Change, diff as cmDiff } from '@codemirror/merge';
 
 import type * as Wire from '@/lib/bindings';
-import { logger } from '@/utils/logger';
+import { logger } from '@/utils/diagnostics/logger';
 
 type Span = Wire.LineSpanDto;
 type Block = Wire.LineChangeDto;

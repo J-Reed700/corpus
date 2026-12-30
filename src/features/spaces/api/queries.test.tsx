@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   updateConversationSpace: vi.fn(),
   archiveConversationSpace: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const space = (id: string, name: string, isArchived = false) => ({
   id, name, description: null, icon: null, accentColor: null, spacePrompt: null,

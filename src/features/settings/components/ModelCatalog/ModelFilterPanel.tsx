@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { Button, SidebarTabs } from '@/components/ui';
 import { useModelCatalogStore } from '@/features/model';
-import type { ModelCategory, ModelSortBy } from '@/types/modelCatalog';
+import type { ModelCategory, ModelSortBy } from '@/types/models/modelCatalog';
 
 import { CATALOG_TEXT_BUTTON_CLASS, hasActiveFilters } from './catalogUtils';
 import { SettingsSelect } from '../SettingControls';

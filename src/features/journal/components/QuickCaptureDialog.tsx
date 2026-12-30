@@ -12,7 +12,7 @@ import {
 import { useWebImport } from '@/features/files';
 import { useQuickCapture } from '@/features/journal/hooks/useQuickCapture';
 import { toast } from '@/stores/toastStore';
-import { clipboardUrl } from '@/utils/clipboard';
+import { clipboardUrl } from '@/utils/ui/clipboard';
 
 
 interface QuickCaptureDialogProps {

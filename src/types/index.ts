@@ -1,8 +1,8 @@
 export type { ApiResult } from './api/result';
 
 
-export type { SearchResultMetadata, SearchFilter, PerformanceStats, PerformanceReport } from './metadata';
-export type { SearchResult } from './searchResult';
+export type { SearchResultMetadata, SearchFilter, PerformanceStats, PerformanceReport } from './domain/metadata';
+export type { SearchResult } from './domain/searchResult';
 
 type SearchOptionsWire = import('../lib/bindings').SearchOptions;
 export type SearchOptions = Pick<SearchOptionsWire, 'query'> & Partial<Omit<SearchOptionsWire, 'query'>>;
@@ -32,14 +32,14 @@ export type {
   ToolPreferences,
   CompactionRecord,
   SpaceDocument,
-} from './conversation';
+} from './domain/conversation';
 
 export * from './api';
 
-export type { ModelRecommendation, ModelSearchResult, CacheStats as ModelCatalogCacheStats } from './modelCatalog';
+export type { ModelRecommendation, ModelSearchResult, CacheStats as ModelCatalogCacheStats } from './models/modelCatalog';
 
 // Chat starters
 export type { ChatStarter, ChatStarters } from './api/chatStarters';
 
 // Transcription
-export type { TranscriptionStatus } from './transcription';
+export type { TranscriptionStatus } from './domain/transcription';

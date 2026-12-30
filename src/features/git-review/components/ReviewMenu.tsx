@@ -1,7 +1,7 @@
 import { CheckCheck, Ellipsis, FileDown, MessageSquarePlus, Pencil, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/controls/Menu';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

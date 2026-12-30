@@ -4,10 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { ConversationTangents } from './ConversationTangents';
 import { TangentSelectionContext } from './TangentSelection';
@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 vi.mock('@/features/reading/components/CitationVisibilityToggle', () => ({ CitationVisibilityToggle: () => null }));
 vi.mock('./TangentPanel', () => ({

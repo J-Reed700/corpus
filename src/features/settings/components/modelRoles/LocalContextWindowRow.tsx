@@ -6,7 +6,7 @@ import {
   useUpdateSettingsMutation,
 } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { SettingsNullableNumberField } from '../SettingControls';
 

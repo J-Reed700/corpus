@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SETTINGS_QUERY_KEY } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { reportWarmupFailure, useDownloadedModels, useDownloadedModelsListener } from '../useDownloadedModels';
 
@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
-vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
 const model = (id: string, overrides: Partial<DownloadedModel> = {}) => ({
   id, model_id: `org/${id}`, model_name: id, is_active_for_chat: false, is_active_for_embedding: false, is_active_for_utility: false, ...overrides,

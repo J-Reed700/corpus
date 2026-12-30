@@ -2,10 +2,10 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { fileEdit, fileOnDisk, resetFileEdit, typedInto } from '../../__tests__/fileEditMock';
 import { failed, ok, refFixture, repositoryFixture, reviewFixture, ROOT } from '../../__tests__/fixtures';

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { EventSchemas, listenValidated, TauriEventNames } from '@/types/events';
+import { EventSchemas, listenValidated, TauriEventNames } from '@/types/runtime/events';
 
 import { captureWebPageSnapshot, getWebPageSnapshot, type WebPageSnapshotDto } from './api';
 import { normalizeSnapshotUrl } from './snapshotFrameUrl';

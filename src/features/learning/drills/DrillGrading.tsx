@@ -1,6 +1,6 @@
 import { LoaderCircle } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type { CodeReviewResultDto } from '@/lib/bindings';
 
 /** A review that is handed in and waits for its grade, or could not be graded and can be graded again. */

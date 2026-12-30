@@ -13,7 +13,7 @@ import { useModelLimits } from '@/features/model';
 import type { ModelRef, ModelWindowDto } from '@/lib/bindings';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { CLOUD_PROVIDER_NAMES, modelRefKey } from '@/utils/chatModelSelection';
+import { CLOUD_PROVIDER_NAMES, modelRefKey } from '@/utils/chat/chatModelSelection';
 
 import { MIN_CONTEXT_LENGTH, TokenLimitField } from './TokenLimitField';
 import { normalizeNumericSetting } from '../SettingControls';

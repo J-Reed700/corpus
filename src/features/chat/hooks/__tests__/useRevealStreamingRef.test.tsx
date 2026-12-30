@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useRevealStreamingRef } from '@/features/chat/hooks/useRevealStreamingRef';
-import type { FileTarget } from '@/utils/replyPieces';
+import type { FileTarget } from '@/utils/chat/replyPieces';
 
 const h = vi.hoisted(() => ({ reveal: vi.fn() }));
 vi.mock('@/features/chat/model/folderThreadHost', () => ({ revealInFolder: h.reveal }));

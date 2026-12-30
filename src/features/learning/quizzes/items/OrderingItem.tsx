@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
-import { SortableList } from '@/components/ui/SortableList';
+import { SortableList } from '@/components/ui/controls/SortableList';
+import { Button } from '@/components/ui/primitives/button';
 import { shownOrder } from '@/features/learning/quizzes/items/itemResponse';
 import type { EditorProps, ReviewProps } from '@/features/learning/quizzes/items/itemTypes';
 import { KeyExplanation, PartMark, partAt, PartWhy } from '@/features/learning/quizzes/items/ReviewParts';

@@ -1,5 +1,5 @@
-import type { SourceWithMetadata } from '@/types/conversation';
-import type { ReplyPiece } from '@/utils/replyPieces';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { ReplyPiece } from '@/utils/chat/replyPieces';
 
 import type { AnchoredOccurrence } from './types';
 

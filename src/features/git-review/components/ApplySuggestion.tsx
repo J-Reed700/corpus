@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 
 import { Replace } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
 
 import { useApplySuggestion } from '../hooks/useApplySuggestion';

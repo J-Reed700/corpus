@@ -9,11 +9,11 @@ import { LessonPreparationStatus, type ReviewOpener } from '@/features/learning/
 import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ErrorCode, LearningGenerationJob } from '@/lib/bindings';
 import { learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
-import { expectPlainError, findAlertWith } from '@/tests/plainErrors';
+import { expectPlainError, findAlertWith } from '@/tests/helpers/plainErrors';
 
 
 const api = vi.hoisted(() => ({ plan: vi.fn(), cancel: vi.fn(), retry: vi.fn(), review: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan, cancelLearningGenerationJob: api.cancel, retryLearningGenerationJob: api.retry,
   getLearningLessonClaimReview: api.review,
 } }));

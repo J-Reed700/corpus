@@ -5,12 +5,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCloudApiKeyMutation } from '@/shared/settings/useSettingsQuery';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useCloudModelCatalogs, useCloudModels } from './useCloudModels';
 
 const api = vi.hoisted(() => ({ listCloudModels: vi.fn(), setCloudApiKey: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api }));
+vi.mock('@/lib/api/api', () => ({ default: api }));
 
 const catalog = (id: string) => ({ hasApiKey: true, models: [{ id, name: id }] });
 const ok = <T,>(data: T) => ({ ok: true as const, data });

@@ -6,10 +6,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { LeftoverEmbeddingFilesDto } from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 export const LEFTOVER_EMBEDDING_FILES_QUERY_KEY = ['leftover-embedding-files'] as const;
 

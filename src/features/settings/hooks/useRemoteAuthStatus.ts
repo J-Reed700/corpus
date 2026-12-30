@@ -3,7 +3,7 @@ import { useContext } from 'react';
 import { QueryClient, QueryClientContext, queryOptions, useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { RemoteAuthStatusDto } from '@/lib/bindings';
 import { REMOTE_AUTH_STATUS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 

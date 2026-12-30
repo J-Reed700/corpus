@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { Columns3 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import {
   selectSelectedDocumentIds,
   useFileBrowserStore,
 } from '@/features/files/stores/fileBrowserStore';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { type ConversationSpaceDto } from '@/types';

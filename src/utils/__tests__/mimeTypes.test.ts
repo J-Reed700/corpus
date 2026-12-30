@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FILE_TYPES } from '@/lib/bindings';
 
-import { MIME_BY_EXTENSION, mimeTypeForPath } from '../mimeTypes';
+import { MIME_BY_EXTENSION, mimeTypeForPath } from '../files/mimeTypes';
 
 describe('mimeTypeForPath', () => {
   it('maps the extensions the preview modal routes on', () => {

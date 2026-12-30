@@ -1,6 +1,6 @@
 import type { BackendLogEntry } from '@/lib/bindings';
-import type { DiagnosticEntry, DiagnosticLevel } from '@/utils/diagnostics';
-import { redact } from '@/utils/redact';
+import type { DiagnosticEntry, DiagnosticLevel } from '@/utils/diagnostics/diagnostics';
+import { redact } from '@/utils/diagnostics/redact';
 
 /** Which side of the app wrote an entry. */
 export type LogOrigin = 'app' | 'backend';

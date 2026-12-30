@@ -3,12 +3,12 @@ import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderInDom, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CodeReviewResultDto, CourseDrillAttemptDto, CourseDrillsDto, DrillLessonDto, DrillModuleDto, JobDto, StartedCodeReviewDto } from '@/lib/bindings';
-import { deferred } from '@/tests/deferred';
 import { jobFixture } from '@/tests/fixtures/jobs';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { CourseDrillsPanel } from './CourseDrillsPanel';
 import { momentOf } from './reveal/revealCopy';

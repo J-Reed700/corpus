@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { lensFixture, ok, reviewFixture, savedLensFixture } from '../../__tests__/fixtures';
 import { gitReviewKeys } from '../keys';

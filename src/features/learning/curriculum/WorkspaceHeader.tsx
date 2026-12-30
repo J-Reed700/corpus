@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 import { ArrowLeft } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { CoursePlanStatus } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
 import { OutlineReviewPanel, type OutlineOperation } from '@/features/learning/curriculum/OutlineReviewPanel';
 import type { useRepairLearningOutline } from '@/features/learning/workspace/useLearningStudio';

@@ -2,13 +2,13 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { ActiveModels, ChatModelChoice } from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 import { stubGlobalChatModelWrites } from '@/tests/fixtures/globalChatModelWrites';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import type { CloudModelCatalogs } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import type { CloudModelCatalogs } from '@/utils/chat/chatModelSelection';
 
 const cloud = vi.hoisted(() => ({ catalogs: {} as CloudModelCatalogs }));
 vi.mock('@/features/model/hooks/useCloudModels', () => ({ useCloudModelCatalogs: () => cloud }));

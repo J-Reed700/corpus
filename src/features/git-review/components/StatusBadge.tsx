@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { statusLabel, statusLetter, type ChangeStatus } from '../model/filter';
 

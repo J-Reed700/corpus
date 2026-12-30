@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { chatReferenceKey } from '@/utils/chatReferenceIndex';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { chatReferenceKey } from '@/utils/chat/chatReferenceIndex';
 
 import { SidebarReferences } from './SidebarReferences';
 
@@ -27,7 +27,7 @@ vi.mock('@/features/chat/hooks/workspaceQueries', () => ({
   useSidebarBookmarksQuery: (...args: unknown[]) => { h.bookmarkArgs = args; return h.bookmarks; },
   useCapturedReferencesQuery: (...args: unknown[]) => { h.captureArgs = args; return h.captures; },
 }));
-vi.mock('@/utils/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
+vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
 
 const bookmark = (id: string, role: string, overrides: Record<string, unknown> = {}) => ({
   id,

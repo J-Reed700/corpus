@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationNavigator } from '@/features/chat/components/ConversationNavigator';
 import { useChatNavigationStore } from '@/features/chat/stores/chatNavigationStore';
-import type { ConversationMessage, OptimisticMessage } from '@/types/conversation';
+import type { ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
 
 
 

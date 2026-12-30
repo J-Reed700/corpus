@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import type { LearningPackImportPreviewDto } from '@/lib/bindings';
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 import {
   LEARNING_ALL_TANGENTS_KEY,
   LEARNING_PRACTICE_SESSION_ROOT,
@@ -31,9 +31,9 @@ import {
   learningVerifierAuditKey,
   tutorChatsKey,
 } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
-import { ok } from '@/tests/learningStudioFixtures';
+import { ok } from '@/tests/fixtures/learningStudioFixtures';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 const applyLearningPackImport = vi.fn();
 const api = createTestApi({ applyLearningPackImport });

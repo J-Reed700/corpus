@@ -1,8 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
 
 import { CommitSelect } from './CommitSelect';

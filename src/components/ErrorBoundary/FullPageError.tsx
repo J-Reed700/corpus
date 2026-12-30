@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 
 import { requestWindowReload } from '@/shared/runtime/reloadGuard';
 
-import { getUserFriendlyMessage, redact, sanitizeErrorMessage } from '../../utils/redact';
+import { getUserFriendlyMessage, redact, sanitizeErrorMessage } from '../../utils/diagnostics/redact';
 
 export interface FullPageErrorProps {
   error: Error;

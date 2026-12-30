@@ -11,7 +11,7 @@ import type { CourseIndexStatusDto, JobDto } from '@/lib/bindings';
 import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 
 const api = vi.hoisted(() => ({ status: vi.fn(), downloadedModels: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { courseIndexStatus: api.status, getDownloadedModels: api.downloadedModels } }));
+vi.mock('@/lib/api/api', () => ({ default: { courseIndexStatus: api.status, getDownloadedModels: api.downloadedModels } }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 type Indexing = Extract<CourseIndexStatusDto, { state: 'indexing' }>;

@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Network, SlidersHorizontal } from 'lucide-react';
 
 import { IconButton } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import {
   CONNECTION_ROLES,
   roleDescriptor,
@@ -23,7 +23,7 @@ import {
   useUpdateSettingsMutation,
 } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { modelRefLabel, sameModelRef } from '@/utils/chatModelSelection';
+import { modelRefLabel, sameModelRef } from '@/utils/chat/chatModelSelection';
 
 import { ConnectionRolesDialog } from './ConnectionRolesDialog';
 import { LearningWindowNotice } from './LearningWindowNotice';

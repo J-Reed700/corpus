@@ -3,16 +3,16 @@ import { useMemo, useState } from 'react';
 import { FolderPlus, Search } from 'lucide-react';
 
 
-import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/primitives/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from '@/components/ui/primitives/dialog';
 import { useCustomCollectionsQuery, useCustomCollectionActions } from '@/features/files/hooks/useCustomCollectionsQuery';
 import { metaLine } from '@/features/files/model/documentMetadata';
 import { toast } from '@/stores/toastStore';
-import { type CustomCollection, type DocumentMetadata } from '@/types/fileBrowser';
-import { voidAsync } from '@/utils/promiseHandlers';
+import { type CustomCollection, type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { voidAsync } from '@/utils/ui/promiseHandlers';
 
 import { FileIcon } from './FileIcon';
 

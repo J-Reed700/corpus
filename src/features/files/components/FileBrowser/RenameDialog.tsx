@@ -15,14 +15,14 @@ import { useState, useRef } from 'react';
 
 import { X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useRenameDocument } from '@/features/files/hooks/useRenameDocument';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
-import { type DocumentMetadata } from '@/types/fileBrowser';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 interface RenameDialogProps {
   document: DocumentMetadata;

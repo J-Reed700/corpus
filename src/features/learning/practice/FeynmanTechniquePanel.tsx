@@ -18,7 +18,7 @@ import {
 import { CardText } from '@/features/learning/recall/CardText';
 import type * as Wire from '@/lib/bindings';
 import { useDraft } from '@/shared/drafts/drafts';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { analyzeFeynmanExplanation, lessonPoints } from './feynmanAnalysis';
 import { SaveAsReviewCard } from './shared/SaveAsReviewCard';

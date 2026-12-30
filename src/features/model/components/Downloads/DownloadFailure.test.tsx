@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
 
 import { DownloadFailure } from './DownloadFailure';
 

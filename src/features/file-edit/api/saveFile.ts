@@ -1,4 +1,4 @@
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { folderFileKey } from '@/shared/files/folderFileKeys';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
 import { toast } from '@/stores/toastStore';

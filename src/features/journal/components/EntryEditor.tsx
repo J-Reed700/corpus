@@ -23,12 +23,12 @@ import {
   useReaderStore,
 } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { cn } from '@/lib/dom/utils';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import type { SnapshotMessage, WorkspaceNote } from '@/types/api/dailyNotes';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import type { Editor } from '@tiptap/react';
 

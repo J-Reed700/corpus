@@ -7,8 +7,8 @@ import type { ChatModelChoice } from '@/lib/bindings';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { buildChatModelOptions, resolveDefaultChatOption, sameModelRef } from '@/utils/chatModelSelection';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
+import { buildChatModelOptions, resolveDefaultChatOption, sameModelRef } from '@/utils/chat/chatModelSelection';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 
 const DEFAULT_CHOICE: ChatModelChoice = { kind: 'default' };
 

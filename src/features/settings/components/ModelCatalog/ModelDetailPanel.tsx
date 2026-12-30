@@ -25,13 +25,13 @@ import {
 } from '@/features/model';
 import { startModelDownload } from '@/features/settings/hooks/startModelDownload';
 import { useHuggingFaceTokenStatusQuery } from '@/features/settings/hooks/useHuggingFaceTokenQuery';
-import { getErrorMessage } from '@/lib/errorUtils';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { useToastStore } from '@/stores/toastStore';
-import type { ModelMetadata, ModelRecommendation } from '@/types/modelCatalog';
-import { handleAsyncEvent, voidAsync } from '@/utils/promiseHandlers';
+import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
+import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
 import {
   CATEGORY_LABELS,

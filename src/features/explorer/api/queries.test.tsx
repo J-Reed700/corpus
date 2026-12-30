@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   apiCall: vi.fn(),
   listeners: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: mocks.api, default: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: mocks.api, default: mocks.api }));
 vi.mock('@/shared/ipc/transport', () => ({ apiCall: mocks.apiCall }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {

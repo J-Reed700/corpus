@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import type { TranscriptionStatusDto } from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
-import type { DownloadStatus } from '@/types/downloads';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { ListeningModelSection } from './ListeningModelSection';
 import { startModelDownload } from '../hooks/startModelDownload';

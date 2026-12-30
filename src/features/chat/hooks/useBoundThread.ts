@@ -6,7 +6,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { useRenameConversation } from './useRenameConversation';
 import { fetchConversationList } from '../api/conversationQueryData';

@@ -11,8 +11,8 @@ import { PracticeSession } from '../../../session/PracticeSession';
 import { sessionApi } from '../../../session/sessionApi';
 import { programApi } from '../programApi';
 
-vi.mock('@/lib/api', () => ({ default: {}, VaultAPI: {} }));
-vi.mock('@/lib/apiResult', () => {
+vi.mock('@/lib/api/api', () => ({ default: {}, VaultAPI: {} }));
+vi.mock('@/lib/contracts/apiResult', () => {
   let count = 0;
   return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, isConflict: () => false };
 });

@@ -8,7 +8,7 @@ import {
   READER_MIN_WIDTH,
   useReaderStore,
 } from '@/features/reading/stores/readerStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 // The document itself is `SourceReaderBody`'s business and is tested through

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useCachedDiff } from '../hooks/useCachedDiff';
 import { MINIMAP_CELLS, minimapCells, minimapGradient, sizeGradient, type MinimapCell } from '../model/minimap';

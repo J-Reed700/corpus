@@ -8,7 +8,7 @@ import { SpacePickerPopover } from '@/features/spaces/components/SpacePickerPopo
 
 const listConversationSpaces = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/api', () => ({ default: { listConversationSpaces } }));
+vi.mock('@/lib/api/api', () => ({ default: { listConversationSpaces } }));
 
 const space = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
   id,

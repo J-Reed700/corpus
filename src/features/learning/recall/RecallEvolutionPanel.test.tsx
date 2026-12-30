@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   resetProgress: vi.fn(),
   deleteCard: vi.fn(),
 }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningRecallWorkspace: mocks.recall,
   getLearningSourceWorkspace: mocks.sources,
   saveLearningRecallCard: mocks.save,

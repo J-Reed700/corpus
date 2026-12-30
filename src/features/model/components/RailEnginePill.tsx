@@ -1,8 +1,8 @@
 import { Cpu } from 'lucide-react';
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 
 import { useLoadedModels } from '../hooks/useLoadedModels';
 import { selectIsChatWarming, useModelWarmupStore } from '../stores/modelWarmupStore';

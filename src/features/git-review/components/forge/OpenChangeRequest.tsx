@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { Button } from '@/components/ui/primitives/button';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
 
 import { ChangeRequestPicker } from './ChangeRequestPicker';

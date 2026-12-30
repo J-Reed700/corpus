@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadedVisionDto } from '@/lib/bindings';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { LocalVisionControl } from './LocalVisionControl';
 

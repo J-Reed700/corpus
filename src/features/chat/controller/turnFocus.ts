@@ -1,6 +1,6 @@
 import { folderFocusFor } from '@/features/chat/model/folderThreadHost';
 import { reviewFocusFor } from '@/features/chat/model/reviewThreadHost';
-import type { Conversation, ToolPreferences } from '@/types/conversation';
+import type { Conversation, ToolPreferences } from '@/types/domain/conversation';
 
 /**
  * A turn from a conversation bound to a surface carries what that surface

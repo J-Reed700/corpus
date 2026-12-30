@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { Loader2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 
 /** Asks before a conversation goes, and stays open with the reason if it cannot. */
 export function DeleteConversationDialog({ conversation, onDelete, onClose }: {

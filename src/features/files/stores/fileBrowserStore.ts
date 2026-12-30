@@ -14,7 +14,7 @@ import {
   type SortField,
   type SortOrder,
   type DocumentMetadata,
-} from '@/types/fileBrowser';
+} from '@/types/domain/fileBrowser';
 
 import { loadSavedSearches } from './fileBrowserPersistence';
 import { type FileBrowserStore } from './fileBrowserStore.types';

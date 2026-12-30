@@ -1,11 +1,11 @@
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { MessageDto } from '@/lib/bindings';
 import type { ConversationListParams } from '@/shared/conversations/conversationKeys';
 import type {
   ApiResult, ConversationLinkedDocumentDto,
   ConversationWebSourceDto,
 } from '@/types';
-import type { Conversation, ConversationMessage, ConversationMessageBookmark } from '@/types/conversation';
+import type { Conversation, ConversationMessage, ConversationMessageBookmark } from '@/types/domain/conversation';
 
 export const unwrap = <T,>(result: ApiResult<T>): T => {
   if (!result.ok) {

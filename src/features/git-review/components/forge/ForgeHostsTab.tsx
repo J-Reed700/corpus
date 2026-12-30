@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/ui/PageHeader';
+import { PageHeader } from '@/components/ui/layout/PageHeader';
 
 import { ForgeHostsSettings } from './ForgeHostsSettings';
 import { EVERY_NOUN_PLURAL } from '../../model/forgeLabels';

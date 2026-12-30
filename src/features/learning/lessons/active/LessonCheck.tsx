@@ -2,7 +2,7 @@ import { useId, useRef, type ReactNode } from 'react';
 
 import { Eye } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { checkCardName } from '@/features/learning/lessons/active/checkReveal';
 import { CheckScheduling } from '@/features/learning/lessons/active/CheckScheduling';
 import { useLessonAnswerText } from '@/features/learning/lessons/active/LessonAnswer';

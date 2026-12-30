@@ -7,7 +7,7 @@
 
 import { create } from 'zustand';
 
-import type { EventSchemas } from '@/types/events';
+import type { EventSchemas } from '@/types/runtime/events';
 
 export type WarmupRole = EventSchemas.Models.WarmupStatus['role'];
 export type WarmupPhase = 'idle' | EventSchemas.Models.WarmupStatus['phase'];

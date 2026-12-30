@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
 
 import { completedAtMs, downloadPhase, FINISHING_WINDOW_MS, type DownloadPhase } from '../utils/downloadPhase';
 

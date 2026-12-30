@@ -1,4 +1,4 @@
-import type { TurnStep, TurnStepKind } from '@/types/conversation';
+import type { TurnStep, TurnStepKind } from '@/types/domain/conversation';
 
 /**
  * A turn's steps, split where the model went back for more.

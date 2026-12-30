@@ -15,11 +15,11 @@ import { Cloud, SlidersHorizontal } from 'lucide-react';
 
 import { IconButton } from '@/components/ui';
 import type { ModelRef } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { CONNECTION_ROLES, roleDescriptor, type ConnectionRole } from '@/shared/settings/roleConfig';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { CLOUD_PROVIDER_NAMES, sameModelRef } from '@/utils/chatModelSelection';
+import { CLOUD_PROVIDER_NAMES, sameModelRef } from '@/utils/chat/chatModelSelection';
 
 import { ConnectionRolesDialog } from './ConnectionRolesDialog';
 import { LearningWindowNotice } from './LearningWindowNotice';

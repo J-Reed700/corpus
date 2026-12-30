@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 
 import type * as Wire from '@/lib/bindings';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { DiffView, type DiffViewHandle, type DiffViewMemory, type DiffViewProps } from './DiffView';
 import { ProseDocumentView } from './ProseDocumentView';

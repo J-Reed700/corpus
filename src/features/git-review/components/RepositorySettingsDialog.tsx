@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';

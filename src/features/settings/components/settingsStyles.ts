@@ -2,8 +2,8 @@
  * Class strings shared by Settings panes.
  */
 
-import { settingsFieldClass } from '@/components/ui/SettingsSection';
-import { cn } from '@/lib/utils';
+import { settingsFieldClass } from '@/components/ui/layout/SettingsSection';
+import { cn } from '@/lib/dom/utils';
 
 /** A number or otherwise short field parked in a row's control column. */
 export const NUMBER_FIELD_CLASS = cn(settingsFieldClass, 'w-28 text-right tabular-nums');

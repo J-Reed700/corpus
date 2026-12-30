@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectFileType, isSupportedFileType } from '../fileTypeDetector';
+import { detectFileType, isSupportedFileType } from '../files/fileTypeDetector';
 
 describe('detectFileType', () => {
   it.each([

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatCompaction } from '@/features/chat/hooks/useChatCompaction';
 import { useCompactionStore } from '@/features/chat/stores/compactionStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const h = vi.hoisted(() => ({
   compactConversation: vi.fn(),

@@ -2,8 +2,7 @@ import { create } from 'zustand';
 
 import { invalidateLearningSourceDependents, invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
 import { failureLine } from '@/features/learning/lessons/review/claimReviewCopy';
-import type { ApiClient } from '@/lib/api';
-import { isConflict } from '@/lib/apiResult';
+import type { ApiClient } from '@/lib/api/api';
 import type {
   AddLearningDocumentSourceRequestDto,
   AddLearningTextSourceRequestDto,
@@ -18,8 +17,9 @@ import type {
   UpdateLearningSourcePolicyRequestDto,
   WaitingClaimsRecheckDto,
 } from '@/lib/bindings';
-import { failureToError } from '@/lib/errorHandling';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { isConflict } from '@/lib/contracts/apiResult';
+import { failureToError } from '@/lib/errors/errorHandling';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
 
 import type { QueryClient } from '@tanstack/react-query';

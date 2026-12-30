@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 
 import { ArrowDownToLine, Ban, Check, CircleAlert, Clock3, ListX, Pause, Play, RotateCw, X, type LucideIcon } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { cn } from '@/lib/utils';
-import type { DownloadState } from '@/types/downloads';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { cn } from '@/lib/dom/utils';
+import type { DownloadState } from '@/types/models/downloads';
 
 import { STATE_LABELS } from './downloadFormat';
 

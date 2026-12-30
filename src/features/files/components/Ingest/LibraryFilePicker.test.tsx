@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LibraryFilePicker } from './LibraryFilePicker';
 
 const list = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/api', () => ({ default: { listAllDocuments: list } }));
+vi.mock('@/lib/api/api', () => ({ default: { listAllDocuments: list } }));
 
 describe('reuse saved PDFs', () => {
   it('filters the library and selects saved files without another upload', async () => {

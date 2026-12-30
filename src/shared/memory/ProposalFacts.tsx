@@ -7,7 +7,7 @@
 import { ChevronRight } from 'lucide-react';
 
 import type { HubProposalDto } from '@/lib/bindings';
-import { localDayOf } from '@/utils/validityDates';
+import { localDayOf } from '@/utils/formatting/validityDates';
 
 interface ProposalFactProps {
   proposal: HubProposalDto;

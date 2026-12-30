@@ -1,4 +1,4 @@
-import { formatRelativeTime } from '@/utils/formatters';
+import { formatRelativeTime } from '@/utils/formatting/formatters';
 
 /** "1 file", "23 files". */
 export const plural = (count: number, one: string, many: string): string =>

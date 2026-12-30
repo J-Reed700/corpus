@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { Check, NotebookPen, X } from 'lucide-react';
 
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useCaptureToJournalMutation } from '@/features/reading/hooks/useCaptureToJournalMutation';
 
 interface JournalCapturePreviewProps {

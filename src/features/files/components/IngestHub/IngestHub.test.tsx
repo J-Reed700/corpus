@@ -10,7 +10,7 @@ import { IngestHub } from './IngestHub';
 const renderHub = (ui: ReactElement, initialEntry = '/ingest') =>
   render(<MemoryRouter initialEntries={[initialEntry]}>{ui}</MemoryRouter>);
 
-vi.mock('@/hooks/useToast', () => ({
+vi.mock('@/hooks/ui/useToast', () => ({
   useToast: () => ({
     toast: {
       success: vi.fn(),

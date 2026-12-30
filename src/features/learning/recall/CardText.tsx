@@ -1,5 +1,5 @@
 import { MarkdownViewer } from '@/features/reading/viewers';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /**
  * A review card's prompt, answer or explanation as written. Cards made from

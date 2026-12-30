@@ -2,15 +2,15 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useContext, useLayo
 
 import { ArrowUpRight, Bookmark, Check, Copy, Cpu, GitBranch, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { AnswerActionsMenu } from '@/features/chat/components/actions/AnswerActionsMenu';
 import { ModelPickerPopover } from '@/features/chat/components/ModelPickerPopover';
 import { TangentReplyAction, type TangentReplySource } from '@/features/chat/components/tangents/TangentReplyAction';
 import { TangentSelectionContext } from '@/features/chat/components/tangents/TangentSelection';
 import { ListenButton } from '@/features/speech';
 import type { ChatModelChoice } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
-import type { MessageVerificationSummary, SourceWithMetadata } from '@/types/conversation';
+import { cn } from '@/lib/dom/utils';
+import type { MessageVerificationSummary, SourceWithMetadata } from '@/types/domain/conversation';
 
 const DEFAULT_CHOICE: ChatModelChoice = { kind: 'default' };
 

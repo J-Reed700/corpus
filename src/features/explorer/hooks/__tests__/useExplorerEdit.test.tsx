@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { useFileBuffer } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { flushPendingEdit } from '../../stores/explorerStore';
 import { useExplorerEdit } from '../useExplorerEdit';

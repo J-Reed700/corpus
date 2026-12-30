@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { loadNeighborhood } from './useNeighborhoodQuery';
 
@@ -10,7 +10,7 @@ const getBacklinksForMention = vi.fn();
 const findSimilarDocuments = vi.fn();
 const listConversationsCitingDocument = vi.fn();
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     getMentionsForDocument: (...args: unknown[]) => getMentionsForDocument(...args),
     getBacklinksForMention: (...args: unknown[]) => getBacklinksForMention(...args),

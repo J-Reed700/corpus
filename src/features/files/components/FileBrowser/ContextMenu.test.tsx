@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import VaultAPI from '@/lib/api';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import VaultAPI from '@/lib/api/api';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { ContextMenu } from './ContextMenu';
 

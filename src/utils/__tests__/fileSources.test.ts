@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '../fileSources';
+import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '../files/fileSources';
 
 describe('isRemoteFileSource', () => {
   it.each([

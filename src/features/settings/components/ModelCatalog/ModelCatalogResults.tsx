@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { AudioLines, ChevronLeft, ChevronRight, FileText, MessageSquare, Search } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import type { ModelCategory, ModelRecommendation } from '@/types/modelCatalog';
+import type { ModelCategory, ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { CATALOG_TEXT_BUTTON_CLASS } from './catalogUtils';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeLineRange, quotedLines, shortRevision } from '../codeRange';
+import { describeLineRange, quotedLines, shortRevision } from '../formatting/codeRange';
 
 describe('describeLineRange', () => {
   it('names one line and a run of lines', () => {

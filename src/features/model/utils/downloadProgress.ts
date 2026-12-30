@@ -1,4 +1,4 @@
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 /** How far a set of files has come, taken together. */
 export interface TransferProgress {

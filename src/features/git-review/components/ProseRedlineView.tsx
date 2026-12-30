@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Plus } from 'lucide-react';
 
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useVirtualizedBlockReveal } from '../hooks/useVirtualizedBlockReveal';
 import { selectedRange } from '../model/anchors';

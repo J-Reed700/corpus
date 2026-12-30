@@ -6,8 +6,8 @@ import { ChevronDown, ChevronRight, File, FileCode, FileJson, FileText, Folder, 
 import { useExplorerDirListings } from '@/features/explorer/api/queries';
 import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import type { ExplorerEntryDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
-import { createObserveElementRect } from '@/utils/virtualizerRect';
+import { cn } from '@/lib/dom/utils';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 const INDENT_PX = 12;
 const ROW_HEIGHT = 26;

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Bold, Highlighter, Italic, Link as LinkIcon } from 'lucide-react';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { clipboardUrl } from '@/utils/clipboard';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { clipboardUrl } from '@/utils/ui/clipboard';
 
 import type { Editor } from '@tiptap/react';
 

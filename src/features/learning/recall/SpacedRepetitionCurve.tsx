@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { Layers, Sparkles, TrendingUp } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export interface SpacedRepetitionCard {
   id: string;

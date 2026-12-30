@@ -4,7 +4,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { readDocumentText } from '@/features/files/hooks/useLibraryDocumentActions';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
 import { matchesTypeFilter } from '@/features/files/stores/libraryDocumentFilters';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { ContentSearchCache } from './contentSearchCache';
 import { canSearchByContent, normalizeSearchToken } from './fileBrowserHelpers';

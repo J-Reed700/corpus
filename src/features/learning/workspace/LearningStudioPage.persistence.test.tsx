@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,12 +14,12 @@ import type {
   LearningProgramDto,
   LearningProgramSummaryDto,
 } from '@/lib/bindings';
-import { queryClient as activityClient } from '@/lib/queryClient';
-import { STUDY_ACTIVITY_KEY } from '@/lib/studyActivity';
+import { STUDY_ACTIVITY_KEY } from '@/lib/lifecycle/studyActivity';
+import { queryClient as activityClient } from '@/lib/query/queryClient';
 import { readDraft } from '@/shared/drafts/drafts';
-import { deferred } from '@/tests/deferred';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { apiFailure, expectPlainError, findAlertWith } from '@/tests/plainErrors';
+import { deferred } from '@/tests/helpers/deferred';
+import { apiFailure, expectPlainError, findAlertWith } from '@/tests/helpers/plainErrors';
 
 vi.mock('@/features/learning/practice/practical/PracticalWorkbenchPanel', () => ({
   PracticalWorkbenchPanel: () => null,
@@ -52,13 +52,13 @@ const mocks = vi.hoisted(() => ({
   memory: vi.fn(),
 }));
 
-vi.mock('@/lib/pendingSaves', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/pendingSaves')>()),
+vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>()),
   flushPendingSaves: async () => true,
 }));
 
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
+vi.mock('@/lib/api/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/api')>()),
   default: {
     listConversationSpaces: async () => ({ ok: true, data: [] }),
     listSpaceDocuments: async () => ({ ok: true, data: [] }),

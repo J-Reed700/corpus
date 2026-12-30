@@ -9,7 +9,7 @@ import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { ExplorerSearch } from '../ExplorerSearch';
 
 const api = vi.hoisted(() => ({ explorerSearch: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const reveal = vi.fn();
 const initialReveal = useExplorerStore.getState().reveal;

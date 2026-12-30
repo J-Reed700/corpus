@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { ClaimHoverCard } from '@/features/chat/components/ClaimHoverCard';
-import type { ClaimVerdict } from '@/types/conversation';
+import type { ClaimVerdict } from '@/types/domain/conversation';
 
 
 const hover = { index: 0, rect: new DOMRect(40, 400, 200, 20), maxRight: 800 };

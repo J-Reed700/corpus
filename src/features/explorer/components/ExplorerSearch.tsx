@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react';
 
 import { useExplorerSearchQuery } from '@/features/explorer/api/queries';
 import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
-import { createObserveElementRect } from '@/utils/virtualizerRect';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 const MIN_QUERY = 2;
 const DEBOUNCE_MS = 250;

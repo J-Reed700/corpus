@@ -1,4 +1,4 @@
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 
 /** Asks for files to add; answers with none when the dialog is dismissed. */
 export const chooseFiles = (api: ApiClient = VaultAPI): Promise<string[]> => api.selectMultipleFiles();

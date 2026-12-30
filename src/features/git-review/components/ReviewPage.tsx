@@ -9,7 +9,7 @@ import { useExplorerIndexCommands } from '@/features/explorer';
 import { registerEditorFlush } from '@/features/file-edit';
 import { useDockedSplitLayout } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

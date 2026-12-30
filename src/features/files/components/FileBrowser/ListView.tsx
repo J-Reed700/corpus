@@ -10,8 +10,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { FileBrowserSkeleton } from '@/components/Skeleton';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import { type DocumentMetadata } from '@/types/fileBrowser';
-import { getDateGroup, groupBy, type DateGroup } from '@/utils/dateUtils';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { getDateGroup, groupBy, type DateGroup } from '@/utils/formatting/dateUtils';
 
 import { CorpusRow, ROW_HEIGHT } from './CorpusRow';
 import { CorpusEmptyState, ErrorState, FilterEmptyState } from './EmptyStates';

@@ -27,7 +27,7 @@ import {
 } from '@/shared/queryKeys/learningQueryKeys';
 
 const api = vi.hoisted(() => ({ lesson: vi.fn(), outline: vi.fn(), source: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonEvidence: api.lesson,
   getLearningOutlineEvidence: api.outline,
   addLearningTextSource: api.source,

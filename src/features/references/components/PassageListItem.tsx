@@ -1,6 +1,6 @@
 import { ArrowUpRight, Copy, Quote, Trash2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import { formatInboxTime, InboxRow } from '@/features/references/components/InboxRow';
 import { PASSAGE_ORIGIN, passagePreview, passageTitle } from '@/features/references/model/inboxItems';
 import type { PassageReferenceDto } from '@/types/api/references';

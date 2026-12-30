@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import type { HfTokenStatus } from '@/types/api/credentials';
 
 export const HF_TOKEN_QUERY_KEY = ['huggingface', 'token-status'] as const;

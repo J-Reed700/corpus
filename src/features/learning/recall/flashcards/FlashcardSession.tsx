@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { PageHeader } from '@/components/ui/layout/PageHeader';
+import { Button } from '@/components/ui/primitives/button';
 import { CardText } from '@/features/learning/recall/CardText';
 import { FlashcardSource } from '@/features/learning/recall/flashcards/FlashcardSource';
 import {
@@ -19,8 +19,8 @@ import {
 } from '@/features/learning/recall/flashcards/retrieval';
 import { useReviewFlashcard } from '@/features/learning/recall/flashcards/useFlashcards';
 import type { StudyCardDto, StudyRating } from '@/lib/bindings';
-import { coveringModal } from '@/lib/modalDialog';
-import { cn } from '@/lib/utils';
+import { coveringModal } from '@/lib/dom/modalDialog';
+import { cn } from '@/lib/dom/utils';
 
 
 export type FlashcardMode = 'flashcard' | 'quiz';

@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   unlisten: vi.fn(),
   focusHandler: null as null | ((event: { payload: boolean }) => void),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: { rescanVault: mocks.rescanVault }, default: { rescanVault: mocks.rescanVault } }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: { rescanVault: mocks.rescanVault }, default: { rescanVault: mocks.rescanVault } }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ onFocusChanged: mocks.onFocusChanged }) }));
 
 const focus = (focused = true) => act(async () => { mocks.focusHandler!({ payload: focused }); });

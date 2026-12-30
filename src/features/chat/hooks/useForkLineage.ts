@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 /**
  * Where a branched conversation came from.

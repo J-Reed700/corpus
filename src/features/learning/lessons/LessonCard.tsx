@@ -2,9 +2,9 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 
 import { ArrowRight, Check, CheckCircle2, ChevronDown, ClipboardCheck, Clock3 } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
-import { ResizableColumns } from '@/components/ui/ResizableColumns';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { ResizableColumns } from '@/components/ui/layout/ResizableColumns';
+import { Button } from '@/components/ui/primitives/button';
 import { useLearningLessonEvidence } from '@/features/learning/api/evidenceQueries';
 import { OutlineCitation } from '@/features/learning/curriculum/OutlineEvidence';
 import { useCancelLearningGenerationJob, useLearningPlan, useRetryLearningGenerationJob } from '@/features/learning/curriculum/useLearningPlan';
@@ -28,9 +28,9 @@ import { SectionTangentBar, StudyTangentSelection } from '@/features/learning/ta
 import { useCitationDisplayStore } from '@/features/reading';
 import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LearningLessonDto, LearningOutlineCitationDto, LearningOutlineEvidenceDto, LearningProgramDto } from '@/lib/bindings';
-import { jobErrorToError } from '@/lib/errorHandling';
+import { jobErrorToError } from '@/lib/errors/errorHandling';
 import { Editable } from '@/shared/edits/Editable';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 export function LessonCard({ lesson, moduleId, outlineEvidence, onOpenOutlineCitation, program, isCurrent, selected, pending, onPrepare, onComplete, onSelect, onPractice, onReview, quizCallout, topics, number, notebook, contextVisible = true, onSources }: {
   lesson: LearningLessonDto;

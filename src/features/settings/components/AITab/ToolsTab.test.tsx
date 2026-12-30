@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import VaultAPI from '@/lib/api';
-import { deferred } from '@/tests/deferred';
+import VaultAPI from '@/lib/api/api';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { ToolsTab } from './ToolsTab';
 import { chooseRadixOption } from '../radixSelectTestUtils';
@@ -20,7 +20,7 @@ const JSON_FILTERS = [{ name: 'JSON', extensions: ['json'] }];
 vi.mock('./useLlmSettings', () => ({ useLlmSettings: () => h.llm }));
 vi.mock('@/features/settings/hooks/connectionProbes', () => ({ probeCustomTool: h.probe }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
-vi.mock('@/lib/api', () => ({ __esModule: true, VaultAPI: h.files, default: h.files }));
+vi.mock('@/lib/api/api', () => ({ __esModule: true, VaultAPI: h.files, default: h.files }));
 
 const tidesTool = {
   enabled: true,

@@ -9,8 +9,8 @@ import { CardLifecycleDialogs, type CardTarget } from '@/features/learning/recal
 import { useSetFlashcardSuspended } from '@/features/learning/recall/flashcards/useFlashcards';
 import { SpacedRepetitionCurve } from '@/features/learning/recall/SpacedRepetitionCurve';
 import { useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
-import { newId } from '@/lib/apiResult';
 import type { LearningRecallCardDto, LearningRecallCardFormat, LearningRecallContentDto, StudyRating } from '@/lib/bindings';
+import { newId } from '@/lib/contracts/apiResult';
 import { Editable } from '@/shared/edits/Editable';
 import { openEditor } from '@/shared/edits/editorStore';
 

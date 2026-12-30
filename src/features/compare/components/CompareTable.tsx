@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { type CitationHover, CitationHoverCard } from '@/features/reading';
 import type { CompareCellDto, CompareRowDto, CompareTableDto } from '@/types/api/compare';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import { compareCitationSource } from '../model/compareCitationSource';
 

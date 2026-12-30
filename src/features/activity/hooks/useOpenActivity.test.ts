@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   setRoot: vi.fn(),
 }));
 
-vi.mock('@/hooks/useAppNavigate', () => ({
+vi.mock('@/hooks/app/useAppNavigate', () => ({
   useAppNavigate: () => mocks.navigate,
 }));
 

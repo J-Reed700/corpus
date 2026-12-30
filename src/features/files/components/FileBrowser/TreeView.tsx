@@ -12,7 +12,7 @@ import { FileBrowserSkeleton } from '@/components/Skeleton';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
 import { isContentAddressedImportPath, normalizeSlashPath } from '@/shared/sources/libraryPaths';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { CorpusRow, ROW_HEIGHT } from './CorpusRow';
 import { CorpusEmptyState, ErrorState, FilterEmptyState } from './EmptyStates';

@@ -6,7 +6,7 @@ import {
   TurnModelSchema,
   TurnRecordSchema,
   TurnStepSchema,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 
 describe('TurnModelSchema', () => {
   it('reads a record written before turns named their model', () => {

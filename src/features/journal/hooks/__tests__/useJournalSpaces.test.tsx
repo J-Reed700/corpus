@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   deleteJournal: vi.fn(),
   listWorkspaceNotes: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const journal = (id: string, name: string, isArchived = false) => ({ id, name, isArchived } as ConversationJournalDto);
 const ok = <T,>(data: T) => ({ ok: true as const, data });

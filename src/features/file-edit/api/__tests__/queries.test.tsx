@@ -8,7 +8,7 @@ import { ApiProvider } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { folderFileKey } from '@/shared/files/folderFileKeys';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { bufferKey, useBufferStore } from '../../stores/bufferStore';
 import { useDialogStore, type DialogRequest } from '../../stores/dialogStore';

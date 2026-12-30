@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Bookmark, Loader2, MessageSquare, Search } from 'lucide-react';
 
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { SPOTLIGHT_PAGE_SIZE, useSpotlightSearch } from '@/features/chat/hooks/useSpotlightSearch';
 import { normalizeHexColor } from '@/features/spaces';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationDto, ConversationMessageBookmarkDto } from '@/types';
-import { scrollToMessage } from '@/utils/chatMessageNavigation';
-import { formatChatTimestamp } from '@/utils/dateUtils';
+import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
+import { formatChatTimestamp } from '@/utils/formatting/dateUtils';
 
 
 interface ConversationSpotlightProps {

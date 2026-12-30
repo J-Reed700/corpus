@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { NumberStepper } from '@/components/ui/number-stepper';
+import { Button } from '@/components/ui/primitives/button';
 import {
   Select,
   SelectContent,
@@ -10,9 +10,9 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/ui/primitives/select';
 import type { CourseDrillAttemptDto, DrillLessonDto, NextDrillDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import {
   languageLabel,

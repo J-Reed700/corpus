@@ -2,11 +2,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { Button } from '../button';
-import { Card } from '../card';
 import { Input } from '../input';
-import { PageHeader } from '../PageHeader';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs';
+import { PageHeader } from '../layout/PageHeader';
+import { Button } from '../primitives/button';
+import { Card } from '../primitives/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../primitives/tabs';
 
 describe('Button', () => {
   it('uses action tokens for primary CTA and compact h-8 rounded-lg defaults', () => {

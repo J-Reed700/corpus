@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/navigation/appNavigator', () => ({ navigateApp: vi.fn() }));
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({ useModelCatalog: () => ({ systemCapabilities: null, compatibleModels: [] }) }));
-vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
 const GB = 1_073_741_824;
 const RTX = { name: 'NVIDIA GeForce RTX 4080', kind: 'dedicated', totalBytes: 16 * GB };

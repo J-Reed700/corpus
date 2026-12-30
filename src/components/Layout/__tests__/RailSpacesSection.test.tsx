@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ConversationsProvider } from '@/features/chat/controller/ConversationsProvider';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { spaceGlyphColor } from '@/features/spaces/model/spaces';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { ConversationSpaceDto } from '@/types';
 

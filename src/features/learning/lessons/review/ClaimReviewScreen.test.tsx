@@ -15,7 +15,7 @@ import { useEditorStore } from '@/shared/edits/editorStore';
 const api = vi.hoisted(() => ({
   review: vi.fn(), resolve: vi.fn(), resume: vi.fn(), audit: vi.fn(), settle: vi.fn(), trust: vi.fn(), setTrust: vi.fn(), clearTrust: vi.fn(), version: vi.fn(), plan: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve, resumeLearningLessonReview: api.resume,
   settleLearningTeachingFindings: api.settle, getLearningLessonAudit: api.audit, getLearningSourceTrust: api.trust,
   setSourceTrustOverride: api.setTrust, clearSourceTrustOverride: api.clearTrust, getLearningSourceVersion: api.version,

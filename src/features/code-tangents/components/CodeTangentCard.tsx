@@ -3,12 +3,12 @@ import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, GitBranch, PanelRightOpen, Pencil, X } from 'lucide-react';
 
-import { CodeExcerpt } from '@/components/CodeExcerpt';
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
+import { CodeExcerpt } from '@/components/CodeExcerpt/CodeExcerpt';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import { ChatPanel, conversationUiStore, TangentConversation, useRenameConversation } from '@/features/chat';
-import { cn } from '@/lib/utils';
-import { describeLineRange, quotedLines, shortRevision } from '@/utils/codeRange';
+import { cn } from '@/lib/dom/utils';
+import { describeLineRange, quotedLines, shortRevision } from '@/utils/formatting/codeRange';
 
 import { refreshCodeTangent } from '../api/queries';
 import { describeAnchor, type CodeTangent } from '../model/anchor';

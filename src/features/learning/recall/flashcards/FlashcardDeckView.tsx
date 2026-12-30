@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, PencilLine, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { PageHeader, SectionHeading } from '@/components/ui/PageHeader';
+import { PageHeader, SectionHeading } from '@/components/ui/layout/PageHeader';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { CardAuthorDialog } from '@/features/learning/recall/flashcards/CardAuthorDialog';
 import { isCardActive, isCardDue, supportsQuiz } from '@/features/learning/recall/flashcards/cardForm';
 import { CardFormatDialog } from '@/features/learning/recall/flashcards/CardFormatDialog';

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchConversationSpaceId } from '@/features/journal/api/queries';
 import { EntryFromConversation } from '@/features/journal/components/EntryFromConversation';
 import type { JournalSourceSummary } from '@/features/journal/hooks/useJournalSources';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';

@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/primitives/dialog';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
 import { captureWebPageSnapshot } from '@/features/reading/snapshot/api';
 import { useWebPageSnapshotStore } from '@/features/reading/snapshot/webPageSnapshotStore';
-import VaultAPI from '@/lib/api';
-import type { SourceWithMetadata } from '@/types/conversation';
+import VaultAPI from '@/lib/api/api';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   activeConversationId: null as string | null,
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: { readFileContent: mocks.readFileContent, savedWebArticle: mocks.savedWebArticle },
   VaultAPI: { readFileContent: mocks.readFileContent, savedWebArticle: mocks.savedWebArticle },
 }));

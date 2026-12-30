@@ -20,7 +20,7 @@ import {
   dayToDate,
   localDayOf,
   validityRangeInstants,
-} from '@/utils/validityDates';
+} from '@/utils/formatting/validityDates';
 
 const requestFor = (conversationId: string, action: string): KnowledgeRequestDto => ({
   conversationId, action, itemId: null, text: null, scope: null, kind: null,

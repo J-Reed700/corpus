@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /**
  * One persisted reading preference shared by Chat, Explorer, tangents and

@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { FileQuestion } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { svgImageUrl } from '@/lib/svgImage';
-import { formatBytes } from '@/utils/formatters';
+import { svgImageUrl } from '@/lib/dom/svgImage';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { imageMimeType, type ExplorerBinaryPreviewKind, type ExplorerTextPreviewKind } from '../model/previewKind';
 

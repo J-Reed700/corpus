@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   saveLearningCardDraft: vi.fn(), acceptLearningCardDraft: vi.fn(), discardLearningCardDraft: vi.fn(),
   updateWorkspaceNote: vi.fn(), reviewStudyCard: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 vi.mock('@/components/TiptapEditor', () => ({
   TiptapEditor: ({ value, onChange, placeholder, ariaLabel }: { value: string; onChange: (value: string) => void; placeholder?: string; ariaLabel?: string }) => <textarea aria-label={ariaLabel} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />,
   // Card text renders as Markdown; the test reads its words.

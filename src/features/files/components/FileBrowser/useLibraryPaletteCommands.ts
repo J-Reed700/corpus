@@ -4,7 +4,7 @@ import { EyeOff, Layers, MessageSquare, PanelRight, RefreshCw } from 'lucide-rea
 
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 /** Registers the Library's command-palette entries for the focused document. */
 export function useLibraryPaletteCommands({

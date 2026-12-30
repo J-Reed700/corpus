@@ -9,7 +9,7 @@ import { ConversationsProvider } from '@/features/chat/controller/ConversationsP
 import { MAX_OBSERVED_CONVERSATIONS, MAX_OBSERVED_MEMBERSHIPS } from '@/features/chat/controller/useConversationsController';
 import { useSidebarBookmarksQuery } from '@/features/chat/hooks/workspaceQueries';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';

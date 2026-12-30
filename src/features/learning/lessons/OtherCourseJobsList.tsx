@@ -1,6 +1,6 @@
 import { Square } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type { OtherCourseJobRow } from '@/features/learning/lessons/preparationControlModel';
 import type { LearningGenerationJob } from '@/lib/bindings';
 

@@ -9,7 +9,7 @@ import {
   formatTimeLeft,
   indexPercent,
   progressPercent,
-} from '../formatters';
+} from '../formatting/formatters';
 
 describe('file sizes from incomplete download metadata', () => {
   it.each([

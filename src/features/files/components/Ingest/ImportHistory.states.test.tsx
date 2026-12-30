@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 
 import { ImportHistory } from './ImportHistory';
 
@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   deleteBatchJob: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock('@/utils/batchHistory', () => api);
+vi.mock('@/utils/files/batchHistory', () => api);
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: api.open }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: () => Promise.resolve(() => {}) }));
 

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { jobFixture } from '@/tests/fixtures/jobs';
 
@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({
   deleteBatchJob: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock('@/utils/batchHistory', () => api);
+vi.mock('@/utils/files/batchHistory', () => api);
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: api.open }));
 const events = vi.hoisted(() => new Map<string, Set<(event: { payload: unknown }) => void>>());
 // A plain function, so `resetAllMocks` leaves the listener working.

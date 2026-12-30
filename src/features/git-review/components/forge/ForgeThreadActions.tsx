@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
 import { clearDraft, readDraft } from '@/shared/drafts/drafts';
 

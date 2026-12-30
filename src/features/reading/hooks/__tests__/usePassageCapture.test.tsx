@@ -14,12 +14,12 @@ import {
   fromLearningSourceVersion,
 } from '@/features/reading/model/sourceAdapter';
 import { toast } from '@/stores/toastStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import { usePassageCapture } from '../usePassageCapture';
 
 const api = vi.hoisted(() => ({ createPassageReference: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const source = (overrides: Partial<SourceWithMetadata> = {}) => ({
   documentId: 'doc 1', chunkId: 'doc-1#3', filePath: '/library/silk-road.pdf', fileName: 'Silk Road.pdf', ...overrides,

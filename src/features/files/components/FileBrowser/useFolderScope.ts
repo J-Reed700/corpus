@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import { useIndexedFoldersQuery } from '@/features/files/hooks/useIndexedFoldersQuery';
-import type { FileBrowserActions, LibraryScope } from '@/types/fileBrowser';
+import type { FileBrowserActions, LibraryScope } from '@/types/domain/fileBrowser';
 
 /**
  * Goes back to the whole library once the chosen folder is no longer watched:

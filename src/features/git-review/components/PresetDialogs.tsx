@@ -1,10 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { SortableList } from '@/components/ui/controls/SortableList';
 import { Input } from '@/components/ui/input';
-import { SortableList } from '@/components/ui/SortableList';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 import type * as Wire from '@/lib/bindings';
 
 const MAX_NAME_LENGTH = 80;

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArticleText, type ArticlePassage } from '@/features/reading/components/ArticleText';
 
 const mocks = vi.hoisted(() => ({ why: vi.fn(), error: vi.fn() }));
-vi.mock('@/utils/openExternalUrl', () => ({ whyExternalUrlDidNotOpen: mocks.why }));
+vi.mock('@/utils/ui/openExternalUrl', () => ({ whyExternalUrlDidNotOpen: mocks.why }));
 vi.mock('@/stores/toastStore', () => ({ toast: { error: mocks.error } }));
 
 beforeEach(() => {

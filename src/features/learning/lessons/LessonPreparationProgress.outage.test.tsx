@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLearningPlan } from '@/features/learning/curriculum/useLearningPlan';
 import { LessonPreparationStatus } from '@/features/learning/lessons/LessonPreparationProgress';
 import type { LearningGenerationJob } from '@/lib/bindings';
-import { expectPlainError, findAlertWith } from '@/tests/plainErrors';
+import { expectPlainError, findAlertWith } from '@/tests/helpers/plainErrors';
 
 /**
  * A lesson preparation that hit a model or network outage waits and retries by
@@ -17,7 +17,7 @@ import { expectPlainError, findAlertWith } from '@/tests/plainErrors';
  */
 
 const api = vi.hoisted(() => ({ plan: vi.fn(), cancel: vi.fn(), retry: vi.fn(), review: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan, cancelLearningGenerationJob: api.cancel, retryLearningGenerationJob: api.retry,
   getLearningLessonClaimReview: api.review,
 } }));

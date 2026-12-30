@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { commentFixture, discussionFixture, draftFixture } from '../../__tests__/discussionFixtures';
 import { fileFixture, listFixture, ok, reviewFixture, ROOT } from '../../__tests__/fixtures';

@@ -12,7 +12,7 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { preparationDuration } from '@/features/learning/lessons/lessonPreparationActivity';
 import type {
   LessonPreparationControlStatus,
@@ -20,7 +20,7 @@ import type {
   ModulePreparationGroup,
 } from '@/features/learning/lessons/preparationControlModel';
 import type { LearningGenerationJob, LearningModuleDto } from '@/lib/bindings';
-import { jobErrorToError, learnerError } from '@/lib/errorHandling';
+import { jobErrorToError, learnerError } from '@/lib/errors/errorHandling';
 import { ErrorCode } from '@/types/api/errorCodes';
 
 const STATUS_BADGE_STYLES: Record<LessonPreparationControlStatus, string> = {

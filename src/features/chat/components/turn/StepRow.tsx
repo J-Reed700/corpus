@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 /**
  * When the in-flight turn began, as a wall clock.

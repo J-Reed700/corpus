@@ -9,7 +9,7 @@ import {
   useOpenActivity,
 } from '@/features/activity';
 import type { ActivityEntryDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { IrisOrb } from './IrisOrb';
 

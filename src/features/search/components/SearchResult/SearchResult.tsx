@@ -3,9 +3,9 @@ import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { Eye } from 'lucide-react';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import type { SearchResult as SearchResultType } from '@/types';
-import { selectInformativeTerms } from '@/utils/sourcePreview';
+import { selectInformativeTerms } from '@/utils/files/sourcePreview';
 
 import {
   cleanSearchPath,

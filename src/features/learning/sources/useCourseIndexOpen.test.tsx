@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCourseIndexOpen } from '@/features/learning/sources/useCourseIndexStatus';
 
 const api = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { courseIndexOpen: api.open, courseIndexClose: api.close } }));
+vi.mock('@/lib/api/api', () => ({ default: { courseIndexOpen: api.open, courseIndexClose: api.close } }));
 
 describe('The course workspace puts its index first', () => {
   beforeEach(() => {

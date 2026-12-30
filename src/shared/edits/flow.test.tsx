@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastContainer } from '@/components/Toast/ToastContainer';
-import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useKeyboardShortcuts } from '@/hooks/ui/useKeyboardShortcuts';
 import { clearDraft, flushDrafts } from '@/shared/drafts/drafts';
 import { useToastStore } from '@/stores/toastStore';
 

@@ -2,10 +2,10 @@ import { type FC, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Maximize2, X } from 'lucide-react';
 
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
-import { focusReturnTarget } from '@/lib/focusReturn';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import { focusReturnTarget } from '@/lib/dom/focusReturn';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 
 /**

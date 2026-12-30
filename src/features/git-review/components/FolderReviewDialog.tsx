@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react';
 
 import { FolderOpen, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import { Input } from '@/components/ui/input';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 
 import { LensPicker } from './LensPicker';
 import { useCreateReview } from '../api/queries';

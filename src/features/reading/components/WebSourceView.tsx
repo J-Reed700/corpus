@@ -1,6 +1,6 @@
 import { WebArticleView } from '@/features/reading/components/WebArticleView';
 import { ReaderPageToggle, WebPageSnapshotView, type useWebPageMode } from '@/features/reading/snapshot';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 interface WebSourceViewProps {
   source: SourceWithMetadata;

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
-import { SplitHandle } from '@/components/ui/SplitHandle';
+import { SplitHandle } from '@/components/ui/layout/SplitHandle';
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore, useRequestedTangentHost, useRequestedThread } from '@/features/chat';
 import { useCodeTangentSurface } from '@/features/code-tangents';

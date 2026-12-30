@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
 import { useWebPageSnapshotStore } from '@/features/reading/snapshot/webPageSnapshotStore';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { useToastStore } from '@/stores/toastStore';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 const mocks = vi.hoisted(() => ({
   resolveSourcePath: vi.fn(),
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: { readFileContent: mocks.readFileContent, savedWebArticle: mocks.savedWebArticle, createPassageReference: mocks.createPassageReference },
   VaultAPI: { readFileContent: mocks.readFileContent, savedWebArticle: mocks.savedWebArticle, createPassageReference: mocks.createPassageReference },
 }));

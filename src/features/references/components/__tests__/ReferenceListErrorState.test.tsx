@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ReferenceList } from '@/features/references/components/ReferenceList';
 import type { UseReferenceInboxResult } from '@/features/references/hooks/useReferenceInbox';
 import type { PassageReferenceDto } from '@/types/api/references';

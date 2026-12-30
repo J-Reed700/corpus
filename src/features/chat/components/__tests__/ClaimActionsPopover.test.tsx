@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ClaimActionsPopover } from '@/features/chat/components/actions/ClaimActionsPopover';
 import { clearDraft, conversationDraftKey, setDraft } from '@/shared/drafts/drafts';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
 
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -20,7 +20,7 @@ vi.mock('react-router', async () => {
   return { ...actual, useNavigate: () => navigate };
 });
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   VaultAPI: { quickCapture },
   default: { quickCapture },
 }));

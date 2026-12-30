@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cpu } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from '@/components/ui/primitives/dialog';
 import { useApi } from '@/contexts/ApiContext';
 import { ApiKeyForm } from '@/features/model/components/FirstRun/ApiKeyForm';
 import { RecommendationCardBody } from '@/features/model/components/RecommendationCardBody';
@@ -26,12 +26,12 @@ import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
 import { firstRunStatusQueryOptions, useFirstRunDownloads } from '@/features/model/hooks/useFirstRunSetup';
 import { useModelCatalog } from '@/features/model/hooks/useModelCatalog';
 import { useRecommendedChatModels } from '@/features/model/hooks/useRecommendedChatModels';
-import { getErrorMessage } from '@/lib/errorUtils';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { navigateApp } from '@/shared/navigation/appNavigator';
 import { toast } from '@/stores/toastStore';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
-import { VISION_CAPABILITY } from '@/utils/visionGeometry';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
+import { VISION_CAPABILITY } from '@/utils/ui/visionGeometry';
 
 interface ModelSetupModalProps {
   open: boolean;

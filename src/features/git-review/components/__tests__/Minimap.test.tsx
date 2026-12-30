@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { fileFixture } from '../../__tests__/fixtures';
 import { gitReviewKeys } from '../../api/queries';

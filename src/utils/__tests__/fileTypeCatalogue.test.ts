@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FILE_TYPES } from '@/lib/bindings';
 
-import { isSupportedFileType } from '../fileTypeDetector';
-import { validateIndexablePath } from '../indexingFileValidation';
+import { isSupportedFileType } from '../files/fileTypeDetector';
+import { validateIndexablePath } from '../files/indexingFileValidation';
 
 const indexable = FILE_TYPES.filter(format => format.route !== null);
 const notIndexable = FILE_TYPES.filter(format => format.route === null);

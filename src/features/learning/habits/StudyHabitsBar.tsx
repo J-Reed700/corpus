@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { cn } from '@/lib/dom/utils';
 
 import { BREAK_SUGGESTION_MINUTES, PRESETS, SECONDS_PER_MINUTE, useFocusTimer } from './focusTimer';
 import { RetentionFrameworksModal } from './RetentionFrameworksModal';

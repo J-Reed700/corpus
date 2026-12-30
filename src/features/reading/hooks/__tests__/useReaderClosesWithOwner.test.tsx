@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useReaderClosesWithOwner } from '@/features/reading/hooks/useReaderClosesWithOwner';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const source: SourceWithMetadata = {
   documentId: 'doc-1', chunkId: 'chunk-1', fileName: 'Doc', filePath: '/doc', mimeType: 'text/plain',

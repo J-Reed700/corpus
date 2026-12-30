@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import { readingKeys, readSavedWebArticle } from '@/features/reading/hooks/readSourceFile';
 import type { SavedWebArticleDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { isCourseSource, isHttpUrl } from '@/utils/sourcePreview';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { isCourseSource, isHttpUrl } from '@/utils/files/sourcePreview';
 
 /**
  * The saved web article the source's file is, as the web archive says, or null

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { ModelRef } from '@/lib/bindings';
-import { modelRefKey } from '@/utils/chatModelSelection';
+import { modelRefKey } from '@/utils/chat/chatModelSelection';
 
 /** What a connected model's provider reports it can take. */
 export function useModelLimits(model: ModelRef) {

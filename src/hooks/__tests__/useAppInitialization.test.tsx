@@ -4,11 +4,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 import type { ApiResult } from '@/types';
 
-import { useAppInitialization } from '../useAppInitialization';
+import { useAppInitialization } from '../app/useAppInitialization';
 
 describe('useAppInitialization', () => {
   it('waits for the bridge before becoming ready', async () => {

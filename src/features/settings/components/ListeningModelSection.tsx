@@ -26,7 +26,7 @@ import {
   useTranscriptionStatusQuery,
 } from '@/features/transcription/hooks/useTranscriptionStatus';
 import { useToastStore } from '@/stores/toastStore';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { startModelDownload } from '../hooks/startModelDownload';
 

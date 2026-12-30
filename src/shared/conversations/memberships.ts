@@ -1,4 +1,4 @@
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { DocumentSpaceMembershipDto } from '@/types';
 import { unwrapApiResult } from '@/types/api/result';
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { roundCount, roundOf, sectionsOf } from '@/features/chat/components/turn/rounds';
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 
 const step = (id: string, kind: TurnStep['kind']): TurnStep => ({

@@ -11,8 +11,8 @@ import { LessonDeepDiveScope, useSectionDeepDive } from '@/features/learning/les
 import { SectionFooter } from '@/features/learning/lessons/SectionFooter';
 import type { LearningDeepDiveDto } from '@/lib/bindings';
 import { learningProgramKey, learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
-import { deferred } from '@/tests/deferred';
-import { apiWrapper, renderWithApi } from '@/tests/renderWithApi';
+import { deferred } from '@/tests/helpers/deferred';
+import { apiWrapper, renderWithApi } from '@/tests/helpers/renderWithApi';
 
 vi.mock('@/features/reading/components/viewers/MarkdownViewer', () => ({
   MarkdownViewer: ({ content }: { content: string }) => <div>{content}</div>,

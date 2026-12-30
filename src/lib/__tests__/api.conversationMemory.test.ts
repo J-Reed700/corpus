@@ -1,12 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '../api';
+import { VaultAPI } from '../api/api';
 
 // The suite mocks `src/lib/api` globally so components get a stubbed VaultAPI.
 // This file is about the real routing table, so it opts back out. `vi.unmock`
 // is hoisted above the import, so the real module is what loads.
-vi.unmock('../api');
+vi.unmock('../api/api');
 
 const mockInvoke = vi.mocked(invoke);
 

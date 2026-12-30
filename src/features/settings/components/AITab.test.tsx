@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
-import '@/tests/interactionDom';
+import { VaultAPI } from '@/lib/api/api';
+import '@/tests/helpers/interactionDom';
 
 import { ChatTab } from './AITab/ChatTab';
 import { PromptsTab } from './AITab/PromptsTab';

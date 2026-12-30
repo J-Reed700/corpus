@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import type { RecentDocument } from '@/types';
 import type {

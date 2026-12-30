@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 
 import { ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldOff, Sparkles, type LucideIcon } from 'lucide-react';
 
-import type { MessageVerificationSummary } from '@/types/conversation';
+import type { MessageVerificationSummary } from '@/types/domain/conversation';
 
 interface VerificationBadge {
   label: string;

@@ -35,7 +35,7 @@ const h = vi.hoisted(() => ({
     deleteConversation: vi.fn(),
   },
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const refused = (error: string) => ({ ok: false as const, error });

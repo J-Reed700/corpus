@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { ArrowRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { kindOf } from '@/features/learning/drills/drillMaterial';
 import { CodeContrast, type ContrastFocus } from '@/features/learning/drills/reveal/CodeContrast';
 import { FindingList } from '@/features/learning/drills/reveal/FindingList';

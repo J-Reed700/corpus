@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { RotateCcw } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type { FolderIndexStatus } from '@/features/explorer/stores/explorerStore';
 
 import { count, formatEta, formatRate, indexPercent } from '../model/indexProgress';

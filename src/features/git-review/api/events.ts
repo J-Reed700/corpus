@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event';
 import { useApi, type ApiClient } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
-import { logger } from '@/utils/logger';
+import { logger } from '@/utils/diagnostics/logger';
 
 import { discussionsChanged, forgeSynced, refsChanged } from './invalidation';
 import { discussionKeys, gitReviewKeys } from './keys';

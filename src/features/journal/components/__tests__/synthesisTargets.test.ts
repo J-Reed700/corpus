@@ -7,7 +7,7 @@ import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     listWorkspaceNotes: vi.fn(),
     createWorkspaceNote: vi.fn(),

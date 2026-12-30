@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import type { ConversationDto, CreateTutorChatRequestDto, LearningProgramDto } from '@/lib/bindings';
@@ -13,9 +13,9 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { ConversationSnapshotProvider, useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { tutorChatsKey } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { lesson, ok, program, programSummary } from '@/tests/learningStudioFixtures';
-import type { Conversation } from '@/types/conversation';
+import { lesson, ok, program, programSummary } from '@/tests/fixtures/learningStudioFixtures';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { TutorPanel } from './TutorPanel';
 

@@ -9,7 +9,7 @@ import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curr
 import { CoursePlanStatus, LessonTopics } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), plan: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningCoursePlan: api.get, planLearningCourse: api.plan } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningCoursePlan: api.get, planLearningCourse: api.plan } }));
 
 function show(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

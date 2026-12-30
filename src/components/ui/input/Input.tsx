@@ -1,7 +1,7 @@
 import { type InputHTMLAttributes, forwardRef, useState, useEffect, useId } from 'react';
 
 import { FieldError, FieldFooter, FieldLabel } from '@/components/ui/field/FieldMessage';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /**
  * Input

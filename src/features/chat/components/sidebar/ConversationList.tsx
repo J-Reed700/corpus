@@ -20,10 +20,10 @@ import {
 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import {
   formatJournalGroupLabel,
   formatShortRelativeTime,
@@ -39,13 +39,13 @@ import type { ConversationExportActions } from '@/features/chat/hooks/useConvers
 import { useForkLineage } from '@/features/chat/hooks/useForkLineage';
 import { useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
 import { normalizeHexColor } from '@/features/spaces';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import type { ConversationMessage } from '@/types/conversation';
-import { scrollToMessage } from '@/utils/chatMessageNavigation';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
-import { plainTextOf } from '@/utils/replyPieces';
+import type { ConversationMessage } from '@/types/domain/conversation';
+import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
+import { plainTextOf } from '@/utils/chat/replyPieces';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 /** Turns a conversation into flashcards. Learning owns this, so the page above both passes it in. */
 export interface CreateFlashcardsAction {

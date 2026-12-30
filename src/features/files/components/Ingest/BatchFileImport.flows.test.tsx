@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { resetBatchFileImportWorkflow } from '@/features/files/hooks/batchFileImportWatcher';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { BatchFileImport } from './BatchFileImport';
 
@@ -49,7 +49,7 @@ vi.mock('@/features/files/hooks/useIndexing', async (importOriginal) => ({
     historyError: mocks.historyError,
   }),
 }));
-vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/ui/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: { selectedSpaceId: string | null }) => unknown) => select({ selectedSpaceId: mocks.selectedSpaceId }),
 }));
@@ -58,7 +58,7 @@ vi.mock('@/features/files/hooks/useCustomCollectionsQuery', () => ({
   useCustomCollectionActions: () => mocks.collectionActions,
 }));
 vi.mock('@/features/spaces/api/queries', () => ({ useSpacesQuery: () => ({ data: mocks.spaces, isLoading: false }) }));
-vi.mock('@/lib/api', () => ({ default: { selectMultipleFiles: mocks.selectFiles, getBatchJobStatus: mocks.getBatchJobStatus } }));
+vi.mock('@/lib/api/api', () => ({ default: { selectMultipleFiles: mocks.selectFiles, getBatchJobStatus: mocks.getBatchJobStatus } }));
 
 const renderImport = (props: Parameters<typeof BatchFileImport>[0] = {}) =>
   render(<TooltipProvider><BatchFileImport {...props} /></TooltipProvider>);

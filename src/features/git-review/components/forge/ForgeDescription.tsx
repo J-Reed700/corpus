@@ -4,7 +4,7 @@ import { ImageDown } from 'lucide-react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
 import type { ChatFigure } from '@/components/TiptapEditor/extensions/chatImage';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 import { useRemoteImages } from '../../api/forge';
 import { pictureAlts, prepareMarkdown } from '../../model/forgeMarkdown';

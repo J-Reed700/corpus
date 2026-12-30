@@ -6,8 +6,8 @@
  * missing ETA) that only matter to the drawer and its indicators.
  */
 
-import type { DownloadState } from '@/types/downloads';
-import { formatBytes, formatEta as canonicalFormatEta } from '@/utils/formatters';
+import type { DownloadState } from '@/types/models/downloads';
+import { formatBytes, formatEta as canonicalFormatEta } from '@/utils/formatting/formatters';
 
 /** Bytes-per-second rendered as a transfer rate, e.g. `1.2 MB/s`. */
 export function formatSpeed(bytesPerSecond: number): string {

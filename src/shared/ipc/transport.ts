@@ -1,9 +1,9 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core';
 
 import type { CommandArgs, CommandResults } from '@/lib/bindings';
-import { parseApiError } from '@/lib/errorHandling';
+import { parseApiError } from '@/lib/errors/errorHandling';
 import type { ApiResult } from '@/types';
-import { diagnostics } from '@/utils/diagnostics';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { COMMAND_PLUGINS, type CommandName } from './routes.generated';
 

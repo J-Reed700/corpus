@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 
 import { Maximize2, Minimize2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { SplitHandle } from '@/components/ui/SplitHandle';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { SplitHandle } from '@/components/ui/layout/SplitHandle';
 
 import './tangents.css';
 

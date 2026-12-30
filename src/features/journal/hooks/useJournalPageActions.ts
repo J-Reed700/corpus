@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { pageTitle as rawPageTitle } from '@/features/journal/components/PageList';
 import { defaultJournalTitle, UNTITLED_PAGE } from '@/features/journal/hooks/useJournalNote';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 

@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import { corpusKeys, type CorpusEntriesParams } from '@/shared/queryKeys/corpusKeys';
 import { unwrapApiResult } from '@/types/api/result';
 

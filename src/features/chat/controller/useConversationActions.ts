@@ -6,7 +6,7 @@ import { useCompactionStore } from '@/features/chat/stores/compactionStore';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { migrateStagedFiles, useStagedFilesStore } from '@/features/chat/stores/stagedFilesStore';
 import { GENERAL_SPACE_ID, spacesQueryOptions } from '@/features/spaces';
-import type { VaultAPI } from '@/lib/api';
+import type { VaultAPI } from '@/lib/api/api';
 import type { ChatModelChoice, ConversationTangentDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { CompactionResult, CreateConversationOptions } from '@/shared/conversations/conversationsStore.types';
@@ -14,7 +14,7 @@ import { patchRenamedConversationCaches } from '@/shared/conversations/renameCac
 import { clearDraft, conversationDraftKey } from '@/shared/drafts/drafts';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import { ErrorCode } from '@/types/api/errorCodes';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import {
   forgetRequestedConversation,

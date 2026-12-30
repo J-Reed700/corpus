@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
-import { createCitationMap } from '../citations';
+import { createCitationMap } from '../chat/citations';
 
 describe('createCitationMap', () => {
   const mockSources: SourceWithMetadata[] = [

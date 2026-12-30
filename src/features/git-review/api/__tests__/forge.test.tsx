@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 import { ErrorCode } from '@/types/api/errorCodes';
 
 import { failed, ok, reviewFixture } from '../../__tests__/fixtures';

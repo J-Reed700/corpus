@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
-import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 import { InlineDownloadStatus } from './InlineDownloadStatus';
 

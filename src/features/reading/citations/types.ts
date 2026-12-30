@@ -1,1 +1,1 @@
-export type { AnchoredOccurrence } from '@/types/conversation';
+export type { AnchoredOccurrence } from '@/types/domain/conversation';

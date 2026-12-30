@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui';
 import { WebArticleView } from '@/features/reading/components/WebArticleView';
 import type { QuoteDto } from '@/lib/bindings';
-import { reply } from '@/tests/replyFixtures';
-import type { SourceWithMetadata } from '@/types/conversation';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const messageVerification = new Map();
 let conversations: unknown[] = [];

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import { IconButton, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
-import { SidebarHeader, SidebarSearch } from '@/components/ui/SidebarHeader';
+import { SidebarHeader, SidebarSearch } from '@/components/ui/layout/SidebarHeader';
 import { ConversationList, type CreateFlashcardsAction } from '@/features/chat/components/sidebar/ConversationList';
 import { SidebarReferences } from '@/features/chat/components/sidebar/SidebarReferences';
 import { SpacesPanel } from '@/features/chat/components/sidebar/SpacesPanel';
@@ -26,12 +26,12 @@ import { useNewSpaceForm } from '@/features/chat/components/sidebar/useNewSpaceF
 import { useConversationExport } from '@/features/chat/hooks/useConversationExport';
 import { useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
 import { useSpaceEditor } from '@/features/spaces';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 interface ConversationSidebarProps {
   /** Hide the sidebar. Owned by ChatView, which also binds ⌘\. */

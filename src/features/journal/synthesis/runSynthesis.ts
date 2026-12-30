@@ -1,9 +1,9 @@
 import { WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/api/queries';
 import { weeklySynthesisCandidatesKey } from '@/features/journal/hooks/useWeeklySynthesisCandidatesQuery';
 import { appendToNote, buildSynthesisBlock, resolveWeekPage } from '@/features/journal/model/synthesisTargets';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { SynthesizeJournalEntriesRequestDto, SynthesizeJournalEntriesResponseDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 import { unwrapApiResult } from '@/types/api/result';
 
 import {

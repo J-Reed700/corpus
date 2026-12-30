@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
-import { MediaLightbox } from '@/components/MediaLightbox';
+import { MediaLightbox } from '@/components/MediaLightbox/MediaLightbox';
 import { useApi } from '@/contexts/ApiContext';
 import { chatImageUrl } from '@/features/chat/images/chatImageUrl';
 import { restagePicture } from '@/features/chat/images/stagedPictures';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 interface UserPicturesProps {
   pictures: readonly ChatImage[];

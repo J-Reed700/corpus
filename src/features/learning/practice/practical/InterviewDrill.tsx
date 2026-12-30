@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Layers, LoaderCircle } from "lucide-react";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/primitives/dialog";
 import { practiceProfileQuery } from "@/features/learning/practice/home/practiceProfileQuery";
 import { FlashcardSession } from "@/features/learning/recall/flashcards/FlashcardSession";
 import { useCreateInterviewDeck } from "@/features/learning/recall/flashcards/useFlashcards";

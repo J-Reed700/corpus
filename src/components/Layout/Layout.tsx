@@ -20,18 +20,18 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
-import { LatticeMark } from '@/components/ui/LatticeMark';
+import { LatticeMark } from '@/components/ui/display/LatticeMark';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { RailSpacesSection } from './RailSpacesSection';
 import { useRailHighlight } from './useRailHighlight';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/primitives/tooltip';
 
 const KeyboardShortcutsModal = lazy(async () => ({
   default: (await import('@/features/palette/components/KeyboardShortcutsModal')).KeyboardShortcutsModal,

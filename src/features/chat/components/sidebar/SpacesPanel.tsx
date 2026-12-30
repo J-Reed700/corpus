@@ -34,7 +34,7 @@ import {
   type useSpaceEditor,
 } from '@/features/spaces';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 const ARCHITECTURAL_SWATCHES = [
   { name: 'Terracotta', hex: '#aa503d' },

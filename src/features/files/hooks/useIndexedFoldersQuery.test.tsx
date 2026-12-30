@@ -9,7 +9,7 @@ import { SETTINGS_QUERY_KEY } from '@/shared/settings/useSettingsQuery';
 import { INDEXED_FOLDERS_QUERY_KEY, useIndexedFoldersQuery, useSetWatchFolderEnabledMutation } from './useIndexedFoldersQuery';
 
 const h = vi.hoisted(() => ({ api: { getIndexedFolders: vi.fn(), addWatchFolder: vi.fn(), removeWatchFolder: vi.fn() } }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 
 const api = h.api;
 let client: QueryClient;

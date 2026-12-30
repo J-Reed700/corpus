@@ -8,15 +8,15 @@ import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
 import { LOADED_MODELS_QUERY_KEY } from '@/features/model/hooks/useLoadedModels';
 import { SPEECH_STATUS_QUERY_KEY } from '@/features/speech';
 import { TRANSCRIPTION_STATUS_QUERY_KEY } from '@/features/transcription/hooks/useTranscriptionStatus';
-import { VaultAPI, type ApiClient } from '@/lib/api';
-import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/queryClient';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
+import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/query/queryClient';
 import { LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 import { toast } from '@/stores/toastStore';
 import type { ApiResult } from '@/types';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { TauriEventNames, EventSchemas, listenValidated } from '@/types/events';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 
 /** Surface the backend's specific reason (`details.details`) when `ApiError.message` is only a generic category. */

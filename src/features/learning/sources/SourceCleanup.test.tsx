@@ -9,7 +9,7 @@ import { SourceCleanup } from '@/features/learning/sources/SourceCleanup';
 import type { LearningRemovableSourceDto } from '@/lib/bindings';
 
 const mocks = vi.hoisted(() => ({ remove: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { deleteLearningSource: mocks.remove } }));
+vi.mock('@/lib/api/api', () => ({ default: { deleteLearningSource: mocks.remove } }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const fail = (error: string) => ({ ok: false as const, error });

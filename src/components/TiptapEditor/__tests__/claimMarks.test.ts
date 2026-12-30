@@ -2,8 +2,8 @@ import { Editor } from '@tiptap/core';
 import { Markdown } from 'tiptap-markdown';
 import { describe, expect, it, vi } from 'vitest';
 
-import { reply } from '@/tests/replyFixtures';
-import { drawReply, markFor, type ReplyPiece } from '@/utils/replyPieces';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import { drawReply, markFor, type ReplyPiece } from '@/utils/chat/replyPieces';
 
 import { createExtensions } from '../extensions';
 import { ClaimMarks, claimMarksKey, type ClaimMark } from '../extensions/claimMarks';

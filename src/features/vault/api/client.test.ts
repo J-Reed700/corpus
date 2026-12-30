@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 
 import { COMMAND_PLUGINS } from '@/shared/ipc/routes.generated';
-import { mockIPC } from '@/tests/setup';
+import { mockIPC } from '@/tests/setup/setup';
 
 import { vaultApi } from './client';
 

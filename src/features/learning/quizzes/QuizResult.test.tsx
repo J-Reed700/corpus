@@ -25,7 +25,7 @@ const api = vi.hoisted(() => ({
   correctedSince: vi.fn((_content: { kind: string; key: string } | null, _since: number | null) => false),
 }));
 vi.mock('@/shared/edits/useCorrectedSince', () => ({ useCorrectedSince: api.correctedSince }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   resumeLearningQuizGrading: api.resume, cancelLearningGenerationJob: api.cancel, getLearningPlan: api.plan, contestLearningQuizGrade: api.contest,
   overrideLearningQuizGrade: api.override, reportLearningQuizItem: api.report, addLearningQuizMissesToRecall: api.misses,
 } }));

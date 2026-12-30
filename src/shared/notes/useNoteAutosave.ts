@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 const pendingFlushes = new Set<Promise<unknown>>();
 

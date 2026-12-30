@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { useApi } from '@/contexts/ApiContext';
-import { BATCH_IMPORT_JOBS_QUERY_KEY, getBatchJobDetails, listAllBatchJobs } from '@/utils/batchHistory';
+import { BATCH_IMPORT_JOBS_QUERY_KEY, getBatchJobDetails, listAllBatchJobs } from '@/utils/files/batchHistory';
 
 /** Durable import history, including failures that finished while Chat was open. */
 export function ImportFailuresNotice() {

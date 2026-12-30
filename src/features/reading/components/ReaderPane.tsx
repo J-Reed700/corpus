@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
-import { useSplitDrag } from '@/components/ui/useSplitDrag';
+import { useSplitDrag } from '@/components/ui/layout/useSplitDrag';
 import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
@@ -11,7 +11,7 @@ import {
   READER_MIN_WIDTH,
   useReaderStore,
 } from '@/features/reading/stores/readerStore';
-import { focusReturnTarget } from '@/lib/focusReturn';
+import { focusReturnTarget } from '@/lib/dom/focusReturn';
 import { locatorFromSource, rememberLocation } from '@/shared/sources/passageLocator';
 
 

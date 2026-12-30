@@ -2,11 +2,11 @@ import { useState } from 'react';
 
 import { ArrowDownUp, BookmarkPlus, Check, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
 import { PresetNameDialog, ReorderPresetsDialog } from './PresetDialogs';

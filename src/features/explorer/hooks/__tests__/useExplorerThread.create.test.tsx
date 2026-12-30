@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
     deleteConversation: vi.fn(),
   },
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: mocks.api, default: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: mocks.api, default: mocks.api }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: typeof mocks.store) => unknown) => select(mocks.store),
   useOptionalConversationsStore: (select: (state: typeof mocks.store) => unknown) => select(mocks.store),

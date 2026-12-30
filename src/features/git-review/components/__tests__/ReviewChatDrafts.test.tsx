@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type * as Wire from '@/lib/bindings';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { ok } from '../../__tests__/fixtures';
 import { ReviewChatDrafts } from '../ReviewChatDrafts';

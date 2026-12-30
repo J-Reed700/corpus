@@ -3,7 +3,7 @@ import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttribute
 import { Check, Minus } from 'lucide-react';
 
 import { FieldError } from '@/components/ui/field/FieldMessage';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /**
  * Checkbox

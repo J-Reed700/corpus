@@ -15,7 +15,7 @@ import {
 import { learningCoursePlanKey } from '@/shared/queryKeys/learningQueryKeys';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), plan: vi.fn(), edit: vi.fn(), change: vi.fn(), undo: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningCoursePlan: api.get,
   planLearningCourse: api.plan,
   editLearningCoursePlanEntry: api.edit,

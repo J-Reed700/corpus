@@ -7,10 +7,10 @@ import { useExplorerFileQuery, useExplorerLocateQuery } from '@/features/explore
 import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { EditToggle, whyNotEditable } from '@/features/file-edit';
 import { resolveLanguage } from '@/lib/code/languages';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { useDiscoverabilityHint } from '@/shared/discoverability/hints';
 import { toast } from '@/stores/toastStore';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { ExplorerCode } from './ExplorerCode';
 import { useExplorerEditMode } from '../hooks/useExplorerEditMode';

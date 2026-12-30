@@ -5,9 +5,9 @@ import { Message } from '@/features/chat/components/Message';
 import { citationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type { ReplyPieceDto } from '@/lib/bindings';
-import { render } from '@/tests/renderWithQueryClient';
-import type { DisplayMessage, SourceWithMetadata } from '@/types/conversation';
-import { withoutMarks } from '@/utils/replyPieces';
+import { render } from '@/tests/helpers/renderWithQueryClient';
+import type { DisplayMessage, SourceWithMetadata } from '@/types/domain/conversation';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (selector: (_state: unknown) => unknown) =>

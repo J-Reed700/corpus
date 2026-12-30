@@ -26,7 +26,7 @@ tool loop (chat/tool_loop.rs)
 
 The same `FunctionExecutor` backs the `functions` Tauri plugin
 (`list_available_functions`, `execute_function`, `get_function_stats`), which
-the frontend reaches through `src/lib/api.ts`. Both the registry and the
+the frontend reaches through `src/lib/api/api.ts`. Both the registry and the
 executor are built in `crates/lattice-desktop/src/interfaces/di/container.rs`.
 
 ## Adding a built-in tool

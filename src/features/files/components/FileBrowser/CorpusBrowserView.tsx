@@ -3,13 +3,13 @@ import { useCallback, useState } from 'react';
 import { FolderTree } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState/EmptyState';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type {
   CorpusEntryDto,
   CorpusSearchHitDto,
   CorpusSourceDto,
 } from '@/features/corpus';
-import type { ViewMode } from '@/types/fileBrowser';
+import type { ViewMode } from '@/types/domain/fileBrowser';
 
 import { CorpusContextMenu } from './CorpusContextMenu';
 import { CorpusListView } from './CorpusListView';

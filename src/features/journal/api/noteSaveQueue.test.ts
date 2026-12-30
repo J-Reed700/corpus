@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 import { createNoteSaveQueue } from './noteSaveQueue';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { updateWorkspaceNote: vi.fn() };
   return { VaultAPI: mockApi, default: mockApi };
 });

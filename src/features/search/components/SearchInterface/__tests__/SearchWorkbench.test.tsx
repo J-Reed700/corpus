@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
   openFile: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   VaultAPI: {
     searchHybrid: h.searchHybrid,
     searchDocuments: h.searchDocuments,

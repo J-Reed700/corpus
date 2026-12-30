@@ -26,10 +26,10 @@ import {
 } from '@/features/model';
 import { canModelFulfillRole, isLearningModel, isUtilityModel, roleDescriptor, ROLES } from '@/shared/settings/roleConfig';
 import { toast } from '@/stores/toastStore';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { NO_WINDOW_FITS_WARNING, fittedLaunchWindow, modelRefForRow, tokensThatFit } from '@/utils/chatModelSelection';
-import { formatFileSize, formatRelativeDate } from '@/utils/formatters';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { NO_WINDOW_FITS_WARNING, fittedLaunchWindow, modelRefForRow, tokensThatFit } from '@/utils/chat/chatModelSelection';
+import { formatFileSize, formatRelativeDate } from '@/utils/formatting/formatters';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { LearningWindowNotice } from './LearningWindowNotice';
 import { LocalModelConfigModal } from './LocalModelConfigModal';

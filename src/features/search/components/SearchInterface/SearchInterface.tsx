@@ -10,11 +10,11 @@ import { fromSearchResult, type ResolvedReaderTarget } from '@/features/reading'
 import { FilePreviewModal } from '@/features/reading/viewers';
 import { scaleFusedScores } from '@/features/search/fusedScores';
 import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
-import { useDebounce } from '@/hooks/useDebounce';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
+import { useDebounce } from '@/hooks/ui/useDebounce';
+import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { cn } from '@/lib/dom/utils';
 import type { SearchResult } from '@/types';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { SearchEmptyState } from './SearchEmptyState';
 import { extractSearchFacets, filterSearchResults } from './searchFacets';

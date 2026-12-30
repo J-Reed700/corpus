@@ -13,7 +13,7 @@
 
 import { create } from 'zustand';
 
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 /** Narrower than this and the reader is a column of broken lines. */
 export const READER_MIN_WIDTH = 380;

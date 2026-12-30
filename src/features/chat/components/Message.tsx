@@ -31,13 +31,13 @@ import {
   useCitationDisplayStore,
   useReaderStore,
 } from '@/features/reading';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';
 import { markHintSeen, useDiscoverabilityHint } from '@/shared/discoverability/hints';
-import type { DisplayMessage, SourceWithMetadata } from '@/types/conversation';
-import { withoutMarks } from '@/utils/replyPieces';
+import type { DisplayMessage, SourceWithMetadata } from '@/types/domain/conversation';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 const lookupConversation = (s: ConversationsState, id: string | undefined) => (
   id ? (s.conversationsById?.get(id) ?? s.conversations.find((c) => c.id === id)) : undefined

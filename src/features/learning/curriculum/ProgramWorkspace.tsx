@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useLearningOutlineEvidence } from '@/features/learning/api/evidenceQueries';
 import { CourseCoach } from '@/features/learning/curriculum/CourseCoach';
 import { LessonTopics } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
@@ -47,10 +47,10 @@ import { ProgramTangents } from '@/features/learning/tangents/ProgramTangents';
 import { TutorPanel } from '@/features/learning/tutor/TutorPanel';
 import { useRepairLearningOutline } from '@/features/learning/workspace/useLearningStudio';
 import { useCitationDisplayStore, useReaderClosesWithOwner } from '@/features/reading';
-import { useEffectiveTheme } from '@/hooks/useApplyTheme';
+import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
 import type { LearningLessonDto, LearningModuleDto, LearningOutlineCitationDto, LearningProgramDto } from '@/lib/bindings';
-import type { StudyDestination } from '@/lib/studyActivity';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
+import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { learningQuizOverviewKey } from '@/shared/queryKeys/learningQueryKeys';
 
 const LazyCanvasPanel = lazy(() => import('@/features/learning/canvas/CanvasPanel'));

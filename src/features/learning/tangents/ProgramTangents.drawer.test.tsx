@@ -3,7 +3,7 @@ import { useContext, type ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import type { LearningProgramDto, LearningTangentDto } from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

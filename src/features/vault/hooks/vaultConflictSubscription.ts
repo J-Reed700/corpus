@@ -1,6 +1,6 @@
 import type { ApiClient } from '@/contexts/ApiContext';
 import { toast, useToastStore } from '@/stores/toastStore';
-import { TauriEventNames, EventSchemas, listenValidated } from '@/types/events';
+import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
 
 import type { UnlistenFn } from '@tauri-apps/api/event';
 

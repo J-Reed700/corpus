@@ -5,7 +5,7 @@ import { Link, MemoryRouter, Route, Routes, useSearchParams } from 'react-router
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { registerLearningAffected } from '@/features/learning/edits/affected';
 import { FlashcardDeckView } from '@/features/learning/recall/flashcards/FlashcardDeckView';
 import { FlashcardSession } from '@/features/learning/recall/flashcards/FlashcardSession';
@@ -13,7 +13,7 @@ import { FlashcardsSection } from '@/features/learning/recall/flashcards/Flashca
 import { NewFlashcardDeck } from '@/features/learning/recall/flashcards/NewFlashcardDeck';
 import * as useFlashcards from '@/features/learning/recall/flashcards/useFlashcards';
 import type { StudyCardDto } from '@/lib/bindings';
-import { queryClient } from '@/lib/queryClient';
+import { queryClient } from '@/lib/query/queryClient';
 import * as affected from '@/shared/edits/affected';
 import { useEditMode } from '@/shared/edits/editMode';
 import { useEditorStore } from '@/shared/edits/editorStore';
@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
   setCardSuspended: vi.fn(),
   resetCardProgress: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     reviewStudyCard: mocks.review,
     generateStudyDeck: mocks.generate,

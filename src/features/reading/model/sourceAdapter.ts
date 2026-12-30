@@ -20,10 +20,10 @@ import type {
 import { displayHostname } from '@/shared/sources/libraryPaths';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
 import type { DocumentMetadata, SearchResult } from '@/types';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
-import type { CorpusEntryDto, CorpusSearchHitDto, CorpusSourceDto } from '@/types/corpus';
-import { mimeTypeForPath } from '@/utils/mimeTypes';
-import { getSourceExternalUrl, isCourseSource, isHttpUrl, isWebSource } from '@/utils/sourcePreview';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
+import type { CorpusEntryDto, CorpusSearchHitDto, CorpusSourceDto } from '@/types/domain/corpus';
+import { mimeTypeForPath } from '@/utils/files/mimeTypes';
+import { getSourceExternalUrl, isCourseSource, isHttpUrl, isWebSource } from '@/utils/files/sourcePreview';
 
 export interface ResolvedReaderTarget {
   source: SourceWithMetadata;

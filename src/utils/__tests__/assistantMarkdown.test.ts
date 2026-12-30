@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { hasUnclosedFence, normalizeAssistantMarkdown } from '../assistantMarkdown';
+import { hasUnclosedFence, normalizeAssistantMarkdown } from '../chat/assistantMarkdown';
 
 describe('normalizeAssistantMarkdown', () => {
   it('normalizes unicode bullet lists', () => {

@@ -1,16 +1,16 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { Message } from '@/features/chat/components/Message';
 import { TangentDock, TangentExpandButton } from '@/features/chat/components/tangents/TangentDock';
 import { setFolderThreadHost } from '@/features/chat/model/folderThreadHost';
 import { setReviewThreadHost } from '@/features/chat/model/reviewThreadHost';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import { render } from '@/tests/renderWithQueryClient';
-import { reply } from '@/tests/replyFixtures';
-import type { MessageVerificationSummary, SourceWithMetadata } from '@/types/conversation';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import { render } from '@/tests/helpers/renderWithQueryClient';
+import type { MessageVerificationSummary, SourceWithMetadata } from '@/types/domain/conversation';
 
 
 const DEFAULT_SUMMARY: MessageVerificationSummary = {

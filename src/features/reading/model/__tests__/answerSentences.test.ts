@@ -5,7 +5,7 @@ import {
   sentencesCiting,
   splitAnswerSentences,
 } from '@/features/reading/model/answerSentences';
-import { reply } from '@/tests/replyFixtures';
+import { reply } from '@/tests/fixtures/replyFixtures';
 
 const PLAIN = [
   '**Short version:** about 1.2 °C of daytime cooling per 10 points of canopy.',

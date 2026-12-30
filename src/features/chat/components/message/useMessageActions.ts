@@ -9,15 +9,15 @@ import { useConversationsStore } from '@/shared/conversations/conversationsStore
 import type { GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { ConversationMessage, DisplayMessage } from '@/types/conversation';
+import type { ConversationMessage, DisplayMessage } from '@/types/domain/conversation';
 import {
   buildChatModelOptions,
   isUnavailableChatModel,
   resolveEffectiveChatOption,
   sameModelRef,
-} from '@/utils/chatModelSelection';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
-import { plainTextOf } from '@/utils/replyPieces';
+} from '@/utils/chat/chatModelSelection';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
+import { plainTextOf } from '@/utils/chat/replyPieces';
 
 /**
  * What to say about a regenerate that failed.

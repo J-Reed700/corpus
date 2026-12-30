@@ -2,10 +2,10 @@ import { useCallback } from 'react';
 
 import { type ApiClient, useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useAppNavigate, type AppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate, type AppNavigate } from '@/hooks/app/useAppNavigate';
 import { boundScopeOf, conversationHref } from '@/shared/conversations/conversationHref';
 import { toast } from '@/stores/toastStore';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import type { NavigateOptions } from 'react-router';
 

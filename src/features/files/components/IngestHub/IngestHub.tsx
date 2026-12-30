@@ -11,8 +11,8 @@ import { BatchUrlImport } from '@/features/files/components/Ingest/BatchUrlImpor
 import { ImportHistory } from '@/features/files/components/Ingest/ImportHistory';
 import { UrlImport } from '@/features/files/components/Ingest/UrlImport';
 import { openLibraryRoot } from '@/features/files/hooks/batchUrlImportRunner';
-import { useToast } from '@/hooks/useToast';
-import type { ApiClient } from '@/lib/api';
+import { useToast } from '@/hooks/ui/useToast';
+import type { ApiClient } from '@/lib/api/api';
 import type { CorpusShapeDto } from '@/types';
 
 import { composeIngestSummary, type IngestNoun } from './ingestSummary';

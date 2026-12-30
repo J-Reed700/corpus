@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { initialsOf, type ForgeUser } from '../../model/forge';
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '../../ui/tooltip';
+import { TooltipProvider } from '../../ui/primitives/tooltip';
 import { Layout } from '../Layout';
 
 vi.mock('@/features/model/components/Downloads/DownloadsDrawerOnDemand', () => ({ DownloadsDrawerOnDemand: () => null }));

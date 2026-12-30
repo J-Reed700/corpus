@@ -44,11 +44,11 @@ import {
   useLibraryDocumentActions,
 } from '@/features/files/hooks/useLibraryDocumentActions';
 import { useSpacesQuery } from '@/features/spaces';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { describeError } from '@/lib/errorHandling';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { describeError } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
-import { type DocumentMetadata } from '@/types/fileBrowser';
-import { isSupportedFileType } from '@/utils/fileTypeDetector';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { isSupportedFileType } from '@/utils/files/fileTypeDetector';
 
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));

@@ -13,9 +13,9 @@ import {
   Input,
   PageHeader,
 } from '@/components/ui';
-import { describeFailure } from '@/lib/errorHandling';
-import { cn } from '@/lib/utils';
-import { diagnostics } from '@/utils/diagnostics';
+import { cn } from '@/lib/dom/utils';
+import { describeFailure } from '@/lib/errors/errorHandling';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import {
   exportLogEntries,

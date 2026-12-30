@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { CalendarClock } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { SectionHeading } from '@/components/ui/PageHeader';
+import { SectionHeading } from '@/components/ui/layout/PageHeader';
+import { Button } from '@/components/ui/primitives/button';
 import { fromNow, prepPlan } from '@/features/learning/recall/flashcards/retrieval';
 import { useSetFlashcardDeckTarget } from '@/features/learning/recall/flashcards/useFlashcards';
 import type { StudyDeckDto } from '@/lib/bindings';

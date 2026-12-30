@@ -1,11 +1,11 @@
 import { Pause, Play, RotateCcw, Shuffle, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { CardText, cardPreview } from '@/features/learning/recall/CardText';
 import { canSwitchStudyFormat, cardFormatBadge } from '@/features/learning/recall/flashcards/cardForm';
 import { FlashcardSource } from '@/features/learning/recall/flashcards/FlashcardSource';
 import type { StudyCardDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { Editable } from '@/shared/edits/Editable';
 import { openEditor } from '@/shared/edits/editorStore';
 

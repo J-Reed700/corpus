@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CitedSection } from '@/features/learning/lessons/CitedSection';
 import { fromLearningEvidencePassage } from '@/features/reading/model/sourceAdapter';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type { LearningCitationDto, LearningClaimEvidenceDto, LearningLessonEvidenceDto, QuoteDto, Relation } from '@/lib/bindings';
-import { cites, said } from '@/tests/replyFixtures';
-import type { ReplyPiece } from '@/utils/replyPieces';
+import { cites, said } from '@/tests/fixtures/replyFixtures';
+import type { ReplyPiece } from '@/utils/chat/replyPieces';
 
 const BOILING = 'Boiling needs a vapour pressure that meets the air pressure.';
 const ICE = 'Ice floats on water because it is less dense.';

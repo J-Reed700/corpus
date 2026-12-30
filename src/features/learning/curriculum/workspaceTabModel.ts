@@ -1,4 +1,4 @@
-import type { StudyTab } from '@/lib/studyActivity';
+import type { StudyTab } from '@/lib/lifecycle/studyActivity';
 
 /**
  * A tab the workspace shows. The Study destination opens Lessons, and the

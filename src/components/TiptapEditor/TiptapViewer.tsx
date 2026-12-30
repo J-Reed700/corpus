@@ -3,10 +3,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import { Markdown } from 'tiptap-markdown';
 
-import { MediaLightbox } from '@/components/MediaLightbox';
-import { hasUnclosedFence } from '@/utils/assistantMarkdown';
-import { openExternalUrl } from '@/utils/openExternalUrl';
-import { fileLabel, findReplyMarks, writeMarksAsNumbers, type FileTarget } from '@/utils/replyPieces';
+import { MediaLightbox } from '@/components/MediaLightbox/MediaLightbox';
+import { hasUnclosedFence } from '@/utils/chat/assistantMarkdown';
+import { fileLabel, findReplyMarks, writeMarksAsNumbers, type FileTarget } from '@/utils/chat/replyPieces';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { createExtensions } from './extensions';
 import { chatImagesKey, figureCredit, type ChatFigure, type ChatImageHost } from './extensions/chatImage';

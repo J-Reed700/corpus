@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
   setDocumentSpaceMembership: vi.fn(),
   setDocumentsSpaceMembership: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const doc = (id: string, filePath = `/vault/${id}.pdf`) => ({ id, filePath, fileName: `${id}.pdf` });

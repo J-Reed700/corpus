@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 
-import { formatBytes as canonicalFormatBytes } from '@/utils/formatters';
+import { formatBytes as canonicalFormatBytes } from '@/utils/formatting/formatters';
 
 export function formatBytes(bytes: number): string {
   return canonicalFormatBytes(bytes, { emptyForNonPositive: true });

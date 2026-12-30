@@ -7,7 +7,7 @@ import { InterviewDrill } from '@/features/learning/practice/practical/Interview
 import type { LearningPracticalActivityDto } from '@/lib/bindings';
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), profile: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { createInterviewStudyDeck: mocks.create } }));
+vi.mock('@/lib/api/api', () => ({ default: { createInterviewStudyDeck: mocks.create } }));
 vi.mock('@/features/learning/practice/home/practiceHomeApi', () => ({ practiceHomeApi: { getProfile: mocks.profile } }));
 vi.mock('@/features/learning/recall/flashcards/FlashcardSession', () => ({
   FlashcardSession: ({ title, onClose }: { title: string; onClose: () => void }) => (

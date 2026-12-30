@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/primitives/badge';
 import type { ReviewKind } from '@/features/learning/drills/drillOptions';
 import { DECIDED_BY, FIX_OUTCOME } from '@/features/learning/drills/reveal/revealCopy';
 import {

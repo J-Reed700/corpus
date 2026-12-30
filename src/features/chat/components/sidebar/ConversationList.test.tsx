@@ -4,8 +4,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { deferred } from '@/tests/deferred';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { ConversationList } from './ConversationList';
 
@@ -25,7 +25,7 @@ vi.mock('@/shared/conversations/conversationsStore', () => ({
 vi.mock('@/features/chat/hooks/workspaceQueries', () => ({ useJournalsQuery: () => ({ journals: h.journals }) }));
 vi.mock('@/features/chat/hooks/useForkLineage', () => ({ useForkLineage: () => h.forkLineage }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
-vi.mock('@/utils/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
+vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
   useReducedMotion: () => h.reducedMotion,

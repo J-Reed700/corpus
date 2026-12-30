@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { UserPictures } from '@/features/chat/components/message/UserPictures';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 
 const restagePicture = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock('@/features/chat/images/stagedPictures', () => ({ restagePicture }));

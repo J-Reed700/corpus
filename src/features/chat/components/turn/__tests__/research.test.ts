@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deckOf, hasWebResearch, returnLine, roundLine, type DeckRound, type DeckThinking } from '@/features/chat/components/turn/research';
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 
 const step = (overrides: Partial<TurnStep> & Pick<TurnStep, 'id' | 'kind'>): TurnStep => ({

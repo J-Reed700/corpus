@@ -1,9 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { JournalSynthesisDto } from '@/lib/bindings';
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 import { apiCall } from '@/shared/ipc/transport';
 import { jobFixture } from '@/tests/fixtures/jobs';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
@@ -12,7 +12,7 @@ import { synthesisKeys } from './api';
 import { applySynthesis, runSynthesis } from './runSynthesis';
 import { useSynthesisPanel } from './synthesisPanel';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { quickCapture: vi.fn(), listWorkspaceNotes: vi.fn(), updateWorkspaceNote: vi.fn(), createWorkspaceNote: vi.fn() };
   return { VaultAPI: api, default: api };
 });

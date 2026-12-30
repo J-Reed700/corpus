@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Layers } from 'lucide-react';
 
 import { useSaveLearningCardDraft } from '@/features/learning/memory/useLearningMemory';
 import { useLearningProgram } from '@/features/learning/workspace/useLearningStudio';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 /** Offers one question and answer as a recall card draft, with the answer editable. */
 export function SaveAsReviewCard({

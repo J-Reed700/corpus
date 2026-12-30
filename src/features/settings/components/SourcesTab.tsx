@@ -22,10 +22,10 @@ import type {
   SourcingAddress,
   SourcingSettingsDto,
 } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { SWITCH_CLASS } from './settingsStyles';
 import { keyServiceOf, REACH_LABELS, statusLine, type Tone } from './sourcesLabels';

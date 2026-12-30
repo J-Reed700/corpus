@@ -5,10 +5,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { citationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { ReferenceReader } from '@/features/references/components/ReferenceReader';
 import type { ReplyPieceDto } from '@/lib/bindings';
-import { reply } from '@/tests/replyFixtures';
+import { reply } from '@/tests/fixtures/replyFixtures';
 import type { ConversationMessageBookmarkDto } from '@/types';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { withoutMarks } from '@/utils/replyPieces';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 vi.mock('@/features/reading/components/SourceCitations', () => ({
   SourceCitations: () => <div>Saved source cards</div>,

@@ -19,7 +19,7 @@ import {
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 /** Poll a batch job until it stops moving, or five minutes elapse. */
 const BATCH_POLL_INTERVAL_MS = 1000;

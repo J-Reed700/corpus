@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
-import { SectionHeading } from '@/components/ui/PageHeader';
+import { SectionHeading } from '@/components/ui/layout/PageHeader';
+import { Button } from '@/components/ui/primitives/button';
 import { useDismissFlashcardGeneration, useGenerateConversationFlashcardDeck, useGenerateFlashcardDeck, useFlashcardGenerations } from '@/features/learning/recall/flashcards/useFlashcards';
 
 export function FlashcardGenerations() {

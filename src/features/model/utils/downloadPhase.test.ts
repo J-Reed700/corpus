@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 import { completedAtMs, downloadPhase, FINISHING_WINDOW_MS, latestDownloadFor } from './downloadPhase';
 

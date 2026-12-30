@@ -7,8 +7,8 @@ import { useApi } from '@/contexts/ApiContext';
 import { claimsNeedYou } from '@/features/learning/lessons/review/claimReviewCopy';
 import { isWaitingForYou } from '@/features/learning/lessons/review/claimReviewPresentation';
 import type { LessonClaimReviewDto } from '@/lib/bindings';
-import { queryClient } from '@/lib/queryClient';
-import { dismissStudyActivity, EMPTY_STUDY_ACTIVITY, STUDY_ACTIVITY_KEY, type StudyActivity, type StudyDestination } from '@/lib/studyActivity';
+import { dismissStudyActivity, EMPTY_STUDY_ACTIVITY, STUDY_ACTIVITY_KEY, type StudyActivity, type StudyDestination } from '@/lib/lifecycle/studyActivity';
+import { queryClient } from '@/lib/query/queryClient';
 import { learningClaimReviewKey } from '@/shared/queryKeys/learningQueryKeys';
 
 function duration(milliseconds: number) {

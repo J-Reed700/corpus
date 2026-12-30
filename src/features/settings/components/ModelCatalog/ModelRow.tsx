@@ -10,9 +10,9 @@ import { Check, CircleCheck, Download, Loader2, Play, RotateCw, TriangleAlert } 
 
 import { Button } from '@/components/ui';
 import { fitLabel, fitUsage, type ModelDownloadSummary, SeesImagesMark, type ShownFit } from '@/features/model';
-import { cn } from '@/lib/utils';
-import type { ModelRecommendation } from '@/types/modelCatalog';
-import { VISION_CAPABILITY } from '@/utils/visionGeometry';
+import { cn } from '@/lib/dom/utils';
+import type { ModelRecommendation } from '@/types/models/modelCatalog';
+import { VISION_CAPABILITY } from '@/utils/ui/visionGeometry';
 
 import { embeddingBlockReason, formatCompact, formatSize, modelMetaLine } from './catalogUtils';
 import { hasModelVersions, modelQuantization } from './quantization';

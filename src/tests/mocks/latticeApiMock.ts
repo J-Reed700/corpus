@@ -1,6 +1,6 @@
 import { vi, type Mock } from 'vitest';
 
-import type { VaultClients } from '@/lib/apiClients';
+import type { VaultClients } from '@/lib/api/apiClients';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 import { createHubMemoryAPIMock } from '@/tests/mocks/hubMemoryApiMock';
 

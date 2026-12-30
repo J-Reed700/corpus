@@ -1,6 +1,6 @@
 import type { DownloadPhase } from '@/features/model';
 import type { RerankerStatusDto } from '@/lib/bindings';
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
 
 
 export function formatDownloadSize(bytes: number): string {

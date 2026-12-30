@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatEmptyStateStats } from '@/features/chat/hooks/useChatEmptyStateStats';
 
 const h = vi.hoisted(() => ({ api: { getIndexingStats: vi.fn(), listAllDocuments: vi.fn(), getCorpusShape: vi.fn() } }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 
 const NOW = new Date(2026, 4, 15, 12, 0, 0);
 const shape = (grownToday: number, grownLast7Days: number) => ({

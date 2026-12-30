@@ -18,9 +18,9 @@ import { useState } from 'react';
 
 import { Check, Plus } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { canModelFulfillRole, isReferenceRole, type RoleDescriptor, type RoleId } from '@/shared/settings/roleConfig';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { useModelRoles } from './ModelRolesContext';
 

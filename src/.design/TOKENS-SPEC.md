@@ -441,7 +441,7 @@ This section records the migration as planned. It has landed: the shadcn and the
 | `tailwind.config.js` | Remove `brand.*`, `accent.{purple,pink,orange,emerald}`, fluid `fontSize`, `fluid-*` spacing, `boxShadow.glow/elevation-*`, `backdropBlur.xs`, all `keyframes`/`animation` entries, `bounce-in`. Add new `fontSize` map, confirm `letterSpacing` removed or simplified, point `boxShadow` entries at `--shadow-sm/md`, point `borderRadius` at `--radius-sm/md/lg`. |
 | `src/styles/themes.css` | **Delete entire file.** Remove imports. |
 | `src/styles/command-palette.css` | Audit for hardcoded hex literals (166 across codebase, some here). Replace with tokens or move to component styling phase. |
-| `src/hooks/useApplyTheme.ts` | **Keep dual-apply as-is.** Both `.dark` and `[data-theme="dark"]` remain applied in sync, pointing at the same values. Collapsing to a single mechanism is out of scope for this phase and tracked as tech debt (see Decisions log §12). |
+| `src/hooks/app/useApplyTheme.ts` | **Keep dual-apply as-is.** Both `.dark` and `[data-theme="dark"]` remain applied in sync, pointing at the same values. Collapsing to a single mechanism is out of scope for this phase and tracked as tech debt (see Decisions log §12). |
 | `src/main.tsx` (font loader) | **Add Source Serif 4.** Done: `@fontsource-variable/source-serif-4` (with Inter and JetBrains Mono) is imported in `src/main.tsx`. |
 
 ### 9.3 Not handled by this spec (Phase 4 lint)

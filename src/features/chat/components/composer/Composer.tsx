@@ -14,8 +14,8 @@ import type { AttachmentImport } from '@/features/chat/hooks/useAttachmentImport
 import type { ComposerState } from '@/features/chat/hooks/useComposer';
 import { SpacePickerPopover } from '@/features/spaces';
 import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
-import { isUnavailableChatModel } from '@/utils/chatModelSelection';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { isUnavailableChatModel } from '@/utils/chat/chatModelSelection';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 /** The textarea points at the suggestion list through this, for screen readers. */
 const SUGGEST_LIST_ID = 'composer-suggest-list';

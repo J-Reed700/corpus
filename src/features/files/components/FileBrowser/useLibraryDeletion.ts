@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { useLibraryDocumentActions } from '@/features/files/hooks/useLibraryDocumentActions';
 import { toast } from '@/stores/toastStore';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { errorMessage, plural } from './fileBrowserHelpers';
 

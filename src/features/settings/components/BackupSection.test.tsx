@@ -58,7 +58,7 @@ const {
   mockRestoreArchive: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   __esModule: true,
   default: {
     listBackups: mockListBackups,

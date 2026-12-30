@@ -166,7 +166,7 @@ export const hubApi = {
 };
 
 /**
- * Prefixed client facade registered into `vaultClients` (`src/lib/apiClients.ts`).
+ * Prefixed client facade registered into `vaultClients` (`src/lib/api/apiClients.ts`).
  */
 export const hubVaultClient = {
   hubListProposals: hubApi.listProposals,

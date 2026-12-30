@@ -7,7 +7,7 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-import { useToast } from '../../../hooks/useToast';
+import { useToast } from '../../../hooks/ui/useToast';
 import { toastStore, toast} from '../../../stores/toastStore';
 import { ToastContainer } from '../ToastContainer';
 import { ToastItem } from '../ToastItem';

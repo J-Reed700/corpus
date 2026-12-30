@@ -1,5 +1,5 @@
-import type { PassageMatchTier, SourceWithMetadata } from '@/types/conversation';
-import { formatFileSize } from '@/utils/files';
+import type { PassageMatchTier, SourceWithMetadata } from '@/types/domain/conversation';
+import { formatFileSize } from '@/utils/files/files';
 
 /**
  * The two honest lines in the file preview: what we know about the file, and

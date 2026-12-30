@@ -21,14 +21,14 @@ vi.mock('@/features/chat/hooks/useSpotlightSearch', () => ({
   SPOTLIGHT_PAGE_SIZE: 50,
   useSpotlightSearch: (...args: unknown[]) => { h.searchArgs = args; return h.search; },
 }));
-vi.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value }));
+vi.mock('@/hooks/ui/useDebounce', () => ({ useDebounce: (value: unknown) => value }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: unknown) => unknown) => select({
     selectConversation: h.selectConversation,
     spaces: [{ id: 's-hist', name: 'History', accentColor: '#884422' }, { id: 's-plain', name: 'Plain', accentColor: null }],
   }),
 }));
-vi.mock('@/utils/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
+vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
   useReducedMotion: () => h.reducedMotion,

@@ -1,4 +1,4 @@
-import type { CorpusListMode, CorpusSourceId } from '@/types/corpus';
+import type { CorpusListMode, CorpusSourceId } from '@/types/domain/corpus';
 
 export interface CorpusEntriesParams {
   parentPath?: string;

@@ -10,9 +10,9 @@
 import { create } from 'zustand';
 
 import { parseImages } from '@/features/chat/controller/messageMetadata';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import { toast } from '@/stores/toastStore';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 interface StagedPicturesState {
   byConversation: Readonly<Record<string, readonly ChatImage[]>>;

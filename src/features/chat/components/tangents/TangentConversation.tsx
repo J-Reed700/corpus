@@ -15,7 +15,7 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { ConversationSnapshotProvider, useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState, RegenerateOptions } from '@/shared/conversations/conversationsStore.types';
 import { conversationDraftKey, setDraft } from '@/shared/drafts/drafts';
-import type { Conversation, ConversationMessage, ConversationMessageBookmark } from '@/types/conversation';
+import type { Conversation, ConversationMessage, ConversationMessageBookmark } from '@/types/domain/conversation';
 
 const EMPTY_MESSAGES: ConversationMessage[] = [];
 const NO_BOOKMARKS: ConversationMessageBookmark[] = [];

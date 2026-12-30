@@ -10,7 +10,7 @@ import type { CoursePlanEntryDto, LearningProgramDto } from '@/lib/bindings';
 import { learningCoursePlanKey } from '@/shared/queryKeys/learningQueryKeys';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), edit: vi.fn(), change: vi.fn(), undo: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningCoursePlan: api.get,
   editLearningCoursePlanEntry: api.edit,
   changeLearningCoursePlanEntries: api.change,

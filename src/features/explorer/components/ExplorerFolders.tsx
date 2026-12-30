@@ -2,13 +2,13 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Database, Folder, FolderX, MoreHorizontal, Pencil, Pin, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
-import { formatFileSize } from '@/utils/files';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { cn } from '@/lib/dom/utils';
+import { formatFileSize } from '@/utils/files/files';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { FolderSettingsDialog } from './FolderSettingsDialog';
 import { count, formatEta, indexPercent, tildePath } from '../model/indexProgress';

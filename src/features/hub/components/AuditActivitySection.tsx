@@ -18,7 +18,7 @@ import {
   useHubControlMutations,
   useHubStagingStatusQuery,
 } from '@/features/hub/api/queries';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { formatByteSize } from '@/shared/memory/formatters';
 import { toast } from '@/stores/toastStore';
 

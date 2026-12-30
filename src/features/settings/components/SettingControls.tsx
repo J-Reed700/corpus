@@ -16,7 +16,7 @@ import {
   Slider,
   type NumberStepperSize,
 } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 const EMPTY_SENTINEL = '__lattice_select_empty__';
 

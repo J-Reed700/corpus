@@ -10,8 +10,8 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { FileBrowserSkeleton } from '@/components/Skeleton';
-import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { PageHeader } from '@/components/ui/layout/PageHeader';
+import { Button } from '@/components/ui/primitives/button';
 import { useApi } from '@/contexts/ApiContext';
 import {
   corpusSourceProvider,
@@ -31,13 +31,13 @@ import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocum
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
 import { fromCorpusEntry, fromDocumentMetadata } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { toast } from '@/stores/toastStore';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
-import { type DocumentMetadata, type SortField, type SortOrder } from '@/types/fileBrowser';
-import { isSupportedFileType } from '@/utils/fileTypeDetector';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
-import { isHttpUrl } from '@/utils/sourcePreview';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
+import { type DocumentMetadata, type SortField, type SortOrder } from '@/types/domain/fileBrowser';
+import { isSupportedFileType } from '@/utils/files/fileTypeDetector';
+import { isHttpUrl } from '@/utils/files/sourcePreview';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { ContextMenu } from './ContextMenu';
 import { CorpusBrowserView } from './CorpusBrowserView';

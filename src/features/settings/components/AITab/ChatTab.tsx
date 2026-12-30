@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button, PageHeader, SettingsRow, SettingsSection } from '@/components/ui';
 import type { LLMSettings } from '@/types/api/settings';
-import { isCloudProvider } from '@/utils/chatModelSelection';
+import { isCloudProvider } from '@/utils/chat/chatModelSelection';
 
 import { CloudConnection } from './CloudConnection';
 import { SelfHostedServerSection } from './SelfHostedServerSection';

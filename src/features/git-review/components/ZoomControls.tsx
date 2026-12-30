@@ -1,7 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { cn } from '@/lib/dom/utils';
 
 import { shortcutFor } from '../model/keymap';
 import { describeCodePx, ZOOM_LABELS, ZOOM_LEVELS, type ZoomLevel } from '../model/zoom';

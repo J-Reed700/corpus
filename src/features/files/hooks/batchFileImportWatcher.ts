@@ -2,7 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type { IndexingOperation } from '@/features/files/hooks/useIndexing';
 import { useBatchFileImportStore } from '@/features/files/stores/batchFileImportStore';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { toast as globalToast } from '@/stores/toastStore';
 

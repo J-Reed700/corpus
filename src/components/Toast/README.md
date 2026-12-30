@@ -27,7 +27,7 @@ function App() {
 ### 2. Use in Components
 
 ```tsx
-import { useToast } from '@/hooks/useToast';
+import { useToast } from '@/hooks/ui/useToast';
 
 function MyComponent() {
   const { toast } = useToast();
@@ -93,7 +93,7 @@ Each creator returns the toast's id. `options` takes `message`, `duration`,
 ### Utility Functions
 
 ```tsx
-import { showSuccessToast, showErrorToast, showPromiseToast } from '@/utils/toast';
+import { showSuccessToast, showErrorToast, showPromiseToast } from '@/utils/ui/toast';
 
 showSuccessToast('Saved!');
 showErrorToast('Failed', error);   // error's message becomes the toast message

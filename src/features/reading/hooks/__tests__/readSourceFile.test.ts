@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 
 import { readSourceBytes } from '../readSourceFile';
 
@@ -9,11 +9,11 @@ const mocks = vi.hoisted(() => ({
   readFileBytes: vi.fn(),
 }));
 
-vi.mock('@/utils/assetUrl', () => ({
+vi.mock('@/utils/files/assetUrl', () => ({
   assetUrl: mocks.assetUrl,
 }));
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { readFileBytes: mocks.readFileBytes };
   return { default: api, VaultAPI: api };
 });

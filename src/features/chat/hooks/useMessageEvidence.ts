@@ -4,7 +4,7 @@ import { provenanceLabel, sourceProvenance } from '@/features/chat/model/sourceP
 import { useCitationInteractions, usePassageReferenceIds } from '@/features/reading';
 import type { LinesDto, RevisionTargetDto } from '@/lib/bindings';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
 
 interface MessageEvidenceOptions {
   sources: SourceWithMetadata[];

@@ -3,7 +3,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useApi } from '@/contexts/ApiContext';
 import { fetchLibraryDocuments, LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files/shell';
 import { invalidateRecallChanged } from '@/features/learning/api/learningInvalidation';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type {
   AddStudyCardRequestDto,
   CreateInterviewStudyDeckRequestDto,

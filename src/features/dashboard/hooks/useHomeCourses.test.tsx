@@ -11,7 +11,7 @@ import { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/shared/queryKeys/le
 const listLearningPrograms = vi.fn();
 const getLearningProgram = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     listLearningPrograms: () => listLearningPrograms(),
     getLearningProgram: (id: string) => getLearningProgram(id),

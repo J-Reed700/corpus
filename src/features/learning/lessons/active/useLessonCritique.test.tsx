@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '@/contexts/ApiContext';
 import { useLessonCritique } from '@/features/learning/lessons/active/useLessonCritique';
 import type { LessonResponseCritiqueDto, LessonResponseDto } from '@/lib/bindings';
-import { deferred } from '@/tests/deferred';
-import { apiWrapper } from '@/tests/renderWithApi';
+import { deferred } from '@/tests/helpers/deferred';
+import { apiWrapper } from '@/tests/helpers/renderWithApi';
 
 type Critique = ApiClient['critiqueLessonResponse'];
 type Judgement = Awaited<ReturnType<Critique>>;

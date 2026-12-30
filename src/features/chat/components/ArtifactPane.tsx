@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 
 import { Check, Code2, Copy, Eye, WrapText, X } from 'lucide-react';
 
-import { useSplitDrag } from '@/components/ui/useSplitDrag';
+import { useSplitDrag } from '@/components/ui/layout/useSplitDrag';
 import { useReaderStore } from '@/features/reading';
-import { svgImageUrl } from '@/lib/svgImage';
-import { cn } from '@/lib/utils';
+import { svgImageUrl } from '@/lib/dom/svgImage';
+import { cn } from '@/lib/dom/utils';
 import {
   ARTIFACT_DEFAULT_WIDTH,
   ARTIFACT_MAX_WIDTH,
@@ -14,7 +14,7 @@ import {
   useArtifactStore,
 } from '@/shared/artifacts/artifactStore';
 import { toast } from '@/stores/toastStore';
-import { copyText } from '@/utils/clipboard';
+import { copyText } from '@/utils/ui/clipboard';
 
 const KEY_STEP = 16;
 

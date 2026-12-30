@@ -3,14 +3,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { BackendLogEntry } from '@/lib/bindings';
-import { diagnostics } from '@/utils/diagnostics';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { LogsTab } from './LogsTab';
 import { chooseRadixOption } from './radixSelectTestUtils';
 
 const mockGetBackendLogs = vi.hoisted(() => vi.fn());
 const mockSaveTextFile = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/api', () => ({ __esModule: true, default: { getBackendLogs: mockGetBackendLogs, saveTextFile: mockSaveTextFile } }));
+vi.mock('@/lib/api/api', () => ({ __esModule: true, default: { getBackendLogs: mockGetBackendLogs, saveTextFile: mockSaveTextFile } }));
 
 const backendLines: BackendLogEntry[] = [
   { timestamp: '2026-10-14T09:15:02.123456Z', level: 'error', target: 'lattice::search', message: 'Index missing at /Users/alice/vault/index.db' },

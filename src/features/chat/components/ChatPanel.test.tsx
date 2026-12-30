@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
-import { deferred } from '@/tests/deferred';
-import { render } from '@/tests/renderWithQueryClient';
+import { deferred } from '@/tests/helpers/deferred';
+import { render } from '@/tests/helpers/renderWithQueryClient';
 
 import { ChatPanel } from './ChatPanel';
 
@@ -60,14 +60,14 @@ vi.mock('@/features/model/stores/modelWarmupStore', () => ({
   useModelWarmupStore: (selector: (state: unknown) => unknown) => selector(h.warmup),
   selectIsChatWarming: (state: { warming: boolean }) => state.warming,
 }));
-vi.mock('@/utils/chatModelSelection', () => ({
+vi.mock('@/utils/chat/chatModelSelection', () => ({
   resolveEffectiveChatOption: () => h.effective,
   resolveDefaultChatOption: () => h.defaultOption,
   buildChatModelOptions: () => h.options,
   isUnavailableChatModel: (option: { unavailable?: boolean } | null) => option?.unavailable === true,
   sameModelRef: (a: { id: string } | null, b: { id: string } | null) => Boolean(a && a.id === b?.id),
 }));
-vi.mock('@/utils/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
+vi.mock('@/utils/chat/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 vi.mock('@/features/chat/hooks/useThreadMessages', () => ({
   useThreadMessages: () => ({

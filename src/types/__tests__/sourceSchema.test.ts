@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SourcesArraySchema } from '../conversation';
+import { SourcesArraySchema } from '../domain/conversation';
 
 describe('SourceWithMetadataSchema', () => {
   it('keeps a source whose page text, excerpt or URL is long', () => {

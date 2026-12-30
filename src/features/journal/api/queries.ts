@@ -7,14 +7,14 @@ import {
 } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/queryClient';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import type { ApiResult } from '@/types';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import { unwrapApiResult } from '@/types/api/result';
-import { buildCapturedChatReferenceIndex } from '@/utils/chatReferenceIndex';
+import { buildCapturedChatReferenceIndex } from '@/utils/chat/chatReferenceIndex';
 
 export const JOURNALS_QUERY_KEY = ['journals'] as const;
 export { WORKSPACE_NOTES_QUERY_KEY };

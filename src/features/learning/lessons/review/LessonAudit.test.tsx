@@ -9,7 +9,7 @@ import { AuditLessonNow, LessonAuditLine } from '@/features/learning/lessons/rev
 import { resetLessonAuditStore } from '@/features/learning/lessons/review/lessonAuditStore';
 import type { LearningLessonAuditDto, LearningLessonAuditResultDto, LearningPlanDto } from '@/lib/bindings';
 import { learningClaimReviewKey, learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const api = vi.hoisted(() => ({
   verifier: vi.fn(),
@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   auditNow: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     getLearningProgramVerifierAudit: api.verifier,
     getLearningLessonAudit: api.lessonAudit,

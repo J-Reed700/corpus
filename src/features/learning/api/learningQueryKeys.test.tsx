@@ -11,7 +11,7 @@ import { usePracticeDue } from '@/features/learning/practice/home/usePracticeDat
 import { useFlashcardDeck, useFlashcardDecks } from '@/features/learning/recall/flashcards/useFlashcards';
 import { useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
 import type { LearningMemoryDto, LearningSourceWorkspaceDto, StudyCardDto, StudyDeckDto } from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 const practice = vi.hoisted(() => ({ due: vi.fn() }));
 vi.mock('@/features/learning/practice/home/practiceHomeApi', () => ({ practiceHomeApi: practice }));

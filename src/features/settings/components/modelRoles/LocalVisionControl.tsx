@@ -23,7 +23,7 @@ import {
 import type { DownloadedVisionDto, JsonValue } from '@/lib/bindings';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { useModelRoles } from './ModelRolesContext';
 import { SWITCH_CLASS } from '../settingsStyles';

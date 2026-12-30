@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
+import { PlainError } from '@/components/PlainError/PlainError';
 import type { CritiqueCardState } from '@/features/learning/lessons/active/useLessonCritique';
 import { MarkdownViewer } from '@/features/reading/viewers';
 import type { LessonCritiqueVerdict } from '@/lib/bindings';

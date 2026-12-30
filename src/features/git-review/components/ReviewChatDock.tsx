@@ -1,5 +1,5 @@
-import { SplitHandle } from '@/components/ui/SplitHandle';
-import { cn } from '@/lib/utils';
+import { SplitHandle } from '@/components/ui/layout/SplitHandle';
+import { cn } from '@/lib/dom/utils';
 
 import { ReviewChat } from './ReviewChat';
 

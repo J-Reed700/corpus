@@ -9,7 +9,7 @@ import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 // The review screen of a lesson that published with statements it could not verify says so, in place of
 // "Every claim is verified ..." (design-publish-unverified.md, "Wording").
 const api = vi.hoisted(() => ({ review: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, getLearningLessonAudit: api.audit, getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),
 } }));

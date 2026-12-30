@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { linkedFixture, renderLinked, syncFixture } from './forgeFixtures';
 import { forgeLabels } from '../../../model/forgeLabels';

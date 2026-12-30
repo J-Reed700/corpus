@@ -17,10 +17,10 @@ import {
   type SourcedPassage,
 } from '@/features/reading/model/sourcedPassages';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
-import { formatRelativeTime } from '@/utils/formatters';
-import { replyOf, type ReplyPiece } from '@/utils/replyPieces';
-import { isCourseSource } from '@/utils/sourcePreview';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
+import { replyOf, type ReplyPiece } from '@/utils/chat/replyPieces';
+import { isCourseSource } from '@/utils/files/sourcePreview';
+import { formatRelativeTime } from '@/utils/formatting/formatters';
 
 
 /**

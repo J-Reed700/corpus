@@ -11,8 +11,8 @@ import type {
   TurnModel,
   TurnRecord as TurnRecordData,
   TurnStep,
-} from '@/types/conversation';
-import { runningOnCpuSentence } from '@/utils/chatModelSelection';
+} from '@/types/domain/conversation';
+import { runningOnCpuSentence } from '@/utils/chat/chatModelSelection';
 
 import '@/features/chat/components/turn/turn-record.css';
 

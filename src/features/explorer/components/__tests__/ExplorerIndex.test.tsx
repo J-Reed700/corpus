@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = {
     explorerIndexOpen: mocks.indexOpen,
     explorerIndexClose: mocks.indexClose,

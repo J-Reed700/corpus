@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { SavedSearchPreset } from '@/types/fileBrowser';
+import type { SavedSearchPreset } from '@/types/domain/fileBrowser';
 
 import { loadSavedSearches } from './fileBrowserPersistence';
 import { createSavedSearchActions } from './savedSearchActions';

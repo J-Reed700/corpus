@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { ChevronDown, Folder, GitBranch, GitCompareArrows } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { ComparisonPicker } from './ComparisonPicker';
 import { useStartReview } from '../hooks/useStartReview';

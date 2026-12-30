@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useLessonAnswerText } from '@/features/learning/lessons/active/LessonAnswer';
 
 /**

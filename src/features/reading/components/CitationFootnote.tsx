@@ -4,7 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 
 import { CitationCard, citationCardProps } from '@/features/reading/citations';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 /**

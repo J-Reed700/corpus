@@ -84,7 +84,7 @@ export const corpusApi = {
 };
 
 /**
- * Prefixed client facade registered into `vaultClients` (`src/lib/apiClients.ts`)
+ * Prefixed client facade registered into `vaultClients` (`src/lib/api/apiClients.ts`)
  * so `useApi()` / `ApiClient` consumers (including isolated features such as
  * `src/features/reading`) can call corpus commands without cross-feature imports.
  */

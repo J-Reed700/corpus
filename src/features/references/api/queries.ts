@@ -7,12 +7,12 @@ import {
 } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import { unwrapApiResult } from '@/types/api/result';
-import { resolveBookmarkPayload } from '@/utils/chatBookmarks';
+import { resolveBookmarkPayload } from '@/utils/chat/chatBookmarks';
 
 export const bookmarkPayloadKey = (conversationId: string, messageId: string) =>
   ['references', 'bookmark-payload', conversationId, messageId] as const;

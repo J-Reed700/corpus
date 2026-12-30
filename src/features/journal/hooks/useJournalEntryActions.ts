@@ -5,12 +5,12 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
 import { GENERAL_SPACE_ID } from '@/features/spaces';
-import type { AppNavigate } from '@/hooks/useAppNavigate';
+import type { AppNavigate } from '@/hooks/app/useAppNavigate';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { clearDraft, conversationDraftKey } from '@/shared/drafts/drafts';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 
 /** Starts, renames and deletes the conversations filed under a journal. */
 export function useJournalEntryActions(options: {

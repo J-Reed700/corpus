@@ -17,7 +17,7 @@ import {
 } from '@/components/ui';
 import { useHubAccessPreviewQuery } from '@/features/hub/api/queries';
 import type { HubClientDto, HubGrantDto, HubVaultDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { formatBlockReason } from '@/shared/memory/formatters';
 
 import {

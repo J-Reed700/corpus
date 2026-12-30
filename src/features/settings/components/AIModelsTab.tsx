@@ -20,7 +20,7 @@ import { useActiveModels } from '@/features/model';
 import type { ModelRef } from '@/lib/bindings';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { LLMSettings } from '@/types/api/settings';
-import { isCloudProvider, sameModelRef } from '@/utils/chatModelSelection';
+import { isCloudProvider, sameModelRef } from '@/utils/chat/chatModelSelection';
 
 import { CloudMetaRow } from './modelRoles/CloudMetaRow';
 import { LearningModelBanner } from './modelRoles/LearningModelBanner';

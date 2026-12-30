@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { X } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
+import { PlainError } from '@/components/PlainError/PlainError';
 
 /** An error under a tab's content, which the learner can dismiss; a different error shows again. */
 export function InlineErrorBanner({ error, visible }: { error: Error | undefined; visible: boolean }) {

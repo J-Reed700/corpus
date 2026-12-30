@@ -2,11 +2,11 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { isConflict, newId } from '@/lib/apiResult';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/primitives/tabs';
+import { isConflict, newId } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import {

@@ -1,10 +1,10 @@
 import { ChevronsLeftRight, Copy, FolderOpen, GitBranch, History, MessageSquare, MoreHorizontal, Save, UnfoldVertical } from 'lucide-react';
 import { useNavigate } from 'react-router';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/controls/Menu';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
 import { StatusBadge } from './StatusBadge';

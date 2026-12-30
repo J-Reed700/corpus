@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { createJournal } from '@/features/journal/shell';
-import type { VaultAPI } from '@/lib/api';
+import type { VaultAPI } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { ApiResult } from '@/types';
 

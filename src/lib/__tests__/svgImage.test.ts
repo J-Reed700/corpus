@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { svgImageUrl } from '../svgImage';
+import { svgImageUrl } from '../dom/svgImage';
 
 function drawing(url: string | null) {
   const xml = decodeURIComponent(url!.slice(url!.indexOf(',') + 1));

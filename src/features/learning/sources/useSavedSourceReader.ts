@@ -13,7 +13,7 @@ import type { LearningSourceLibraryItemDto, LearningSourceWorkspaceDto, SupportD
 import { learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
 import { toast } from '@/stores/toastStore';
 import { unwrapApiResult as unwrap } from '@/types/api/result';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 /** One saved source version to read, and the words of it a citation quotes. */
 export interface SavedSourceTarget {

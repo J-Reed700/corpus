@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog } from '@/components/ui/primitives/dialog';
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
 import { ImageViewer } from '@/features/reading/components/viewers/ImageViewer';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),

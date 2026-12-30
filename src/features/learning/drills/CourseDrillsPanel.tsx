@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import { ArrowLeft } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/primitives/button';
+import { cn } from '@/lib/dom/utils';
 
 import { DrillBuilding } from './DrillBuilding';
 import { DrillChoose } from './DrillChoose';

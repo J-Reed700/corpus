@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
-import type { DisplayMessage, MessageVerificationSummary } from '@/types/conversation';
+import type { DisplayMessage, MessageVerificationSummary } from '@/types/domain/conversation';
 
 import type { useMessageVerification } from './useMessageVerification';
 

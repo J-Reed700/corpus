@@ -2,7 +2,7 @@ import { format, isThisYear } from 'date-fns';
 
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type { ConversationSpaceDto } from '@/types/api/conversation';
-import type { CapturedChatReference } from '@/utils/chatReferenceIndex';
+import type { CapturedChatReference } from '@/utils/chat/chatReferenceIndex';
 
 interface ReferenceHeaderProps {
   bookmark: ConversationMessageBookmarkDto;

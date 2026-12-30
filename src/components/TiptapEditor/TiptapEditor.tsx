@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { Markdown } from 'tiptap-markdown';
 
-import { findNoteMarks } from '@/utils/noteCitations';
+import { findNoteMarks } from '@/utils/chat/noteCitations';
 
 import { createExtensions } from './extensions';
 import { CitationMarks, citationMarksKey } from './extensions/citationMarks';

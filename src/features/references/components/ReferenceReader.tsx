@@ -11,9 +11,9 @@ import { ReferenceHeader } from '@/features/references/components/ReferenceHeade
 import type { CaptureDestination } from '@/features/references/hooks/useReferenceInbox';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type { ConversationSpaceDto } from '@/types/api/conversation';
-import type { SourceWithMetadata } from '@/types/conversation';
-import type { BookmarkPayload } from '@/utils/chatBookmarks';
-import type { CapturedChatReference } from '@/utils/chatReferenceIndex';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { BookmarkPayload } from '@/utils/chat/chatBookmarks';
+import type { CapturedChatReference } from '@/utils/chat/chatReferenceIndex';
 
 
 interface ReferenceReaderProps {

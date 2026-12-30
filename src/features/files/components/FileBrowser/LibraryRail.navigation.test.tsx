@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import type { CustomCollection } from '@/types/fileBrowser';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import type { CustomCollection } from '@/types/domain/fileBrowser';
 
 import { LibraryRail } from './LibraryRail';
 

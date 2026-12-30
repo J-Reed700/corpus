@@ -1,4 +1,4 @@
-import type { DownloadState } from '@/types/downloads';
+import type { DownloadState } from '@/types/models/downloads';
 
 /**
  * The subset of `useDownloadActions` a row needs. Passing the actions in

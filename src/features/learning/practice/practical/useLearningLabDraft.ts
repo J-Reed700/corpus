@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { isConflict, newId, unwrap } from '@/lib/apiResult';
 import type { LearningLabFile, LearningPracticalDraftDto, SaveLearningPracticalDraftRequestDto } from '@/lib/bindings';
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { isConflict, newId, unwrap } from '@/lib/contracts/apiResult';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 const AUTOSAVE_DELAY_MS = 550;
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';

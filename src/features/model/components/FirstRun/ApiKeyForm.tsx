@@ -1,14 +1,14 @@
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/primitives/button';
+import { DialogFooter } from '@/components/ui/primitives/dialog';
 import { useCloudModels } from '@/features/model/hooks/useCloudModels';
 import type { CloudProvider } from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { useCloudApiKeyMutation, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { CLOUD_PROVIDER_NAMES } from '@/utils/chatModelSelection';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { CLOUD_PROVIDER_NAMES } from '@/utils/chat/chatModelSelection';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 const PROVIDERS = Object.keys(CLOUD_PROVIDER_NAMES) as CloudProvider[];
 const FIELD_CLASS =
