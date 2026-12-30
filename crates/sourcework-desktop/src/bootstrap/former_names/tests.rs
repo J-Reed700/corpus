@@ -24,7 +24,7 @@ impl Lattice {
             write(&home.join(file), file);
         }
         if let Some(vault) = vault_setting {
-            let model = home.join(".cache/lattice/models/m/m.gguf");
+            let model = lattice.at(".cache/lattice/models/m/m.gguf");
             write(
                 &lattice.data().join("settings.json"),
                 &serde_json::json!({
@@ -56,7 +56,7 @@ impl Lattice {
             "data/.lattice-hub-spoke.1.token",
         ] {
             sqlx::query("INSERT INTO paths VALUES (?)")
-                .bind(home.join(file).to_str())
+                .bind(lattice.at(file).to_str())
                 .execute(&pool)
                 .await
                 .unwrap();
@@ -69,14 +69,20 @@ impl Lattice {
         self.root.path().to_path_buf()
     }
 
+    /// `path` in the home folder, with the separators the app saves on this
+    /// system.
+    fn at(&self, path: &str) -> PathBuf {
+        self.home().join(path).components().collect()
+    }
+
     fn data(&self) -> PathBuf {
         self.home().join("data")
     }
 
     fn folder(&self, from: &str, to: &str) -> FolderMove {
         FolderMove {
-            from: self.home().join(from),
-            to: self.home().join(to),
+            from: self.at(from),
+            to: self.at(to),
         }
     }
 
@@ -151,7 +157,7 @@ async fn a_library_made_as_lattice_gets_todays_names() {
     }
     assert!(library.has("data/.sourcework-instance-id"));
     assert!(library.has("data/backups/before-sourcework-names.db"));
-    let model = library.home().join(".cache/sourcework/models/m/m.gguf");
+    let model = library.at(".cache/sourcework/models/m/m.gguf");
     assert_eq!(
         library.settings().pointer("/settings/model"),
         Some(&serde_json::json!(model))

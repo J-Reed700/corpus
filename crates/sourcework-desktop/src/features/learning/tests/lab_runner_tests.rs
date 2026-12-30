@@ -44,6 +44,6 @@ fn python_runs_keep_their_compiled_interpreter_out_of_the_app_cache() {
         .expect("the source tree's Python bundle");
     assert_eq!(
         bundle.module_cache,
-        Some(std::env::temp_dir().join("lattice-learning-python-test-modules"))
+        Some(std::env::temp_dir().join("sourcework-learning-python-test-modules"))
     );
 }
