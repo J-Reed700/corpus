@@ -23,12 +23,6 @@ mod tests {
             "document_mentions",
             "document_tags",
             "documents",
-            "documents_fts",
-            "documents_fts_config",
-            "documents_fts_content",
-            "documents_fts_data",
-            "documents_fts_docsize",
-            "documents_fts_idx",
             "favorites",
             // Note: image_embeddings and image_metadata are planned features, not yet implemented
             "mentions",
@@ -163,7 +157,7 @@ mod tests {
         );
 
         let required_indexes = vec![
-            "idx_chunks_document", // Updated to match actual schema
+            "idx_chunks_composite",
             "idx_documents_file_path",
             "idx_embeddings_chunk", // Updated to match actual schema
             "idx_documents_status_updated",
@@ -175,24 +169,7 @@ mod tests {
     }
 
     #[tokio::test]
-
-    async fn test_fts5_table_exists() {
-        let pool = SqlitePool::connect(":memory:").await.unwrap();
-        let db = Database::new(pool.clone());
-        run_migrations(&db).await.unwrap();
-
-        let (count,): (i32,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='documents_fts'",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-
-        assert_eq!(count, 1, "documents_fts FTS5 table should exist");
-    }
-
-    #[tokio::test]
-    async fn chunk_search_stays_current_without_legacy_document_rewrites() {
+    async fn chunk_search_stays_current() {
         let pool = SqlitePool::connect(":memory:").await.unwrap();
         let db = Database::new(pool.clone());
         run_migrations(&db).await.unwrap();
@@ -225,13 +202,6 @@ mod tests {
             .unwrap();
         assert_eq!(search("revised").await, 0);
         assert_eq!(search("second").await, 1);
-        assert_eq!(
-            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents_fts")
-                .fetch_one(&pool)
-                .await
-                .unwrap(),
-            0
-        );
     }
 
     #[tokio::test]

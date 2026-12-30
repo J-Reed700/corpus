@@ -21,13 +21,19 @@ pub fn fields_of(json: &str, names: &[&str]) -> Value {
         .filter(|(i, name)| names.iter().take(*i).all(|seen| seen != *name))
         .count();
     let mut found = Map::new();
-    let read = serde_json::Deserializer::from_str(json).deserialize_map(Named {
+    let mut de = serde_json::Deserializer::from_str(json);
+    let read = de.deserialize_map(Named {
         names,
         wanted,
         found: &mut found,
     });
-    // Stopping early is an error to the reader, which expects the object's end.
-    if read.is_err() && found.len() < wanted {
+    let malformed = if read.is_err() {
+        // Stopping early is an error to the reader, which expects the object's end.
+        found.len() < wanted
+    } else {
+        de.end().is_err()
+    };
+    if malformed {
         found.clear();
     }
     Value::Object(found)
@@ -51,7 +57,7 @@ impl<'de> Visitor<'de> for Named<'_> {
             let Some(name) = object.next_key::<String>()? else {
                 break;
             };
-            if self.names.contains(&name.as_str()) {
+            if self.names.contains(&name.as_str()) && !self.found.contains_key(&name) {
                 self.found.insert(name, object.next_value()?);
             } else {
                 object.next_value::<IgnoredAny>()?;
@@ -109,5 +115,23 @@ mod tests {
             json!({"references": []})
         );
         assert_eq!(fields_of(cut_short, &[]), json!({}));
+    }
+
+    #[test]
+    fn first_occurrence_wins_on_duplicate_keys_even_when_waiting_for_other_fields() {
+        let with_other = r#"{"a": 1, "a": 2, "b": 3}"#;
+        let without_other = r#"{"a": 1, "a": 2}"#;
+
+        assert_eq!(fields_of(with_other, &["a", "b"]), json!({"a": 1, "b": 3}));
+        assert_eq!(fields_of(without_other, &["a", "b"]), json!({"a": 1}));
+    }
+
+    #[test]
+    fn trailing_tokens_after_object_are_rejected() {
+        let trailing = r#"{"a": 1} trailing"#;
+
+        assert_eq!(fields_of(trailing, &["a"]), json!({}));
+        assert_eq!(fields_of(trailing, &["a", "b"]), json!({}));
+        assert_eq!(fields_of("{\"a\": 1}  \n", &["a", "b"]), json!({"a": 1}));
     }
 }
