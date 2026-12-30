@@ -6,7 +6,7 @@
 #![cfg_attr(test, allow(clippy::string_slice))]
 #![deny(unsafe_code)]
 
-//! # Backup (`lattice-backup`) engine
+//! # Backup (`sourcework-backup`) engine
 //!
 //! Tauri-free database and encrypted off-device backup archive engine:
 //! - [`adapter`] — SQLite implementation of `BackupPort`

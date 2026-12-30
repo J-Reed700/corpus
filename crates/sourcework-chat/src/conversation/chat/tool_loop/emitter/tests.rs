@@ -181,3 +181,41 @@ fn discarding_a_tool_round_keeps_only_the_subsequent_answer_on_cancel() {
         Some("Partial answer".to_string())
     );
 }
+
+/// The events of a reply streamed in `chunks` while `READ_ON` is held back.
+fn stream_holding(chunks: &[&str]) -> String {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let captured = Arc::clone(&events);
+    let sink: ChatEventSink = Arc::new(move |event| {
+        captured.lock().unwrap().push(event);
+        Ok(())
+    });
+    {
+        let names = Arc::new(TurnNames::unstored());
+        let emitter = StreamEmitter::new(&sink, "conversation", "request", names, markers(None));
+        emitter.hold_back("READ_ON");
+        for chunk in chunks {
+            emitter.content(chunk).unwrap();
+        }
+        emitter.flush().unwrap();
+    }
+    let events = events.lock().unwrap();
+    text(&events)
+}
+
+#[test]
+fn a_reply_that_is_the_held_word_is_never_shown() {
+    assert_eq!(stream_holding(&["READ", "_ON"]), "");
+    assert_eq!(stream_holding(&["\n", "READ_", "ON", "\n"]), "");
+}
+
+#[test]
+fn a_reply_that_only_starts_like_the_held_word_is_shown_whole() {
+    assert_eq!(
+        stream_holding(&["RE", "AD the ", "manual."]),
+        "READ the manual."
+    );
+    assert_eq!(stream_holding(&["It ", "opened."]), "It opened.");
+    // Ended before it could be told apart: an answer of one letter.
+    assert_eq!(stream_holding(&["R"]), "R");
+}

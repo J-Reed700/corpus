@@ -417,7 +417,7 @@ fn build_header(
 pub const STALE_ARCHIVE_PART_MAX_AGE: std::time::Duration =
     std::time::Duration::from_secs(24 * 60 * 60);
 
-/// Sweep stale `lattice-backup-*.lattice-backup.part` files left behind in
+/// Sweep stale `sourcework-backup-*.lattice-backup.part` files left behind in
 /// `out_dir` by an interrupted/crashed archive run. Active runs' recent `.part`
 /// files (younger than `max_age`) are left untouched.
 pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Duration) -> usize {

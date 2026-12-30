@@ -244,6 +244,8 @@ pub struct ConversationFlowTimingMetrics {
     pub prompt_build_ms: u64,
     pub persist_user_message_ms: u64,
     pub tool_prep_ms: u64,
+    /// Fitting the history, the memory and what was found into the request.
+    pub memory_plan_ms: u64,
     pub generation_ms: u64,
     pub generation_subtimings: Option<ToolLoopTimingMetrics>,
     pub verification_ms: u64,

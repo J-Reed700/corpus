@@ -8,6 +8,7 @@ use sourcework_core::application::services::model_contract::reply::{
 use sourcework_core::application::services::model_contract::shown::Kind;
 use sourcework_core::application::services::tool_handles::{picture_line, Picture};
 use sourcework_core::shared::error::Result;
+use std::borrow::Cow;
 use std::sync::{Arc, Mutex, PoisonError};
 use tracing::warn;
 
@@ -29,6 +30,15 @@ pub(super) struct StreamEmitter<'a> {
     round: Mutex<Splitter>,
     /// Reply text emitted so far (with markers preserved), so a user stop keeps partial tokens.
     written: Mutex<String>,
+    /// A word a reply may consist of that is meant for the app: the reply is
+    /// held while it could still be that word.
+    held: Mutex<Option<Held>>,
+}
+
+/// The start of a reply not shown yet, and the word it may turn out to be.
+struct Held {
+    word: &'static str,
+    text: String,
 }
 
 impl<'a> StreamEmitter<'a> {
@@ -48,12 +58,44 @@ impl<'a> StreamEmitter<'a> {
             round: Mutex::new(Splitter::new(markers.clone())),
             markers,
             written: Mutex::new(String::new()),
+            held: Mutex::new(None),
         }
     }
 
     /// Emit reply text: its text as `content` events and each marker that
     /// resolves as one `reference` event, in reply order.
     pub(super) fn content(&self, chunk: &str) -> Result<()> {
+        match self.past_held_word(chunk) {
+            Some(text) => self.show(&text),
+            None => Ok(()),
+        }
+    }
+
+    /// Keeps a reply that consists of `word` out of the bubble, from the next
+    /// text to the next [`Self::flush`].
+    pub(super) fn hold_back(&self, word: &'static str) {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = Some(Held {
+            word,
+            text: String::new(),
+        });
+    }
+
+    /// `chunk` as it may be shown, with whatever was held before it; `None`
+    /// while the reply may still be the word held back.
+    fn past_held_word<'t>(&self, chunk: &'t str) -> Option<Cow<'t, str>> {
+        let mut slot = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(held) = slot.as_mut() else {
+            return Some(Cow::Borrowed(chunk));
+        };
+        held.text.push_str(chunk);
+        let start = held.text.trim_start();
+        if held.word.starts_with(start) || start.starts_with(held.word) {
+            return None;
+        }
+        slot.take().map(|held| Cow::Owned(held.text))
+    }
+
+    fn show(&self, chunk: &str) -> Result<()> {
         let pieces = self.names.with(|scope| {
             self.round
                 .lock()
@@ -66,6 +108,15 @@ impl<'a> StreamEmitter<'a> {
     /// Ends the round in progress: what the splitter still holds is text from here on,
     /// and the next text starts a new round.
     pub(super) fn flush(&self) -> Result<()> {
+        let held = self
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .filter(|held| !held.text.is_empty() && !held.text.trim_start().starts_with(held.word));
+        if let Some(held) = held {
+            self.show(&held.text)?;
+        }
         let ended = std::mem::replace(
             &mut *self.round.lock().unwrap_or_else(PoisonError::into_inner),
             Splitter::new(self.markers.clone()),
@@ -78,6 +129,14 @@ impl<'a> StreamEmitter<'a> {
     /// provider-level retry starts with a clean bubble and clean `written`
     /// buffer, honoring `LLMPort::complete_with_retry_progress`'s reset contract.
     pub(super) fn reset_retry(&self) -> Result<()> {
+        if let Some(held) = self
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
+            held.text.clear();
+        }
         *self.round.lock().unwrap_or_else(PoisonError::into_inner) =
             Splitter::new(self.markers.clone());
         let had_written = {

@@ -467,9 +467,8 @@ async fn adjacent_turn_expansion_explains_a_short_reply_and_stays_inside_budget(
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "which option did we settle on",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -503,6 +502,52 @@ async fn adjacent_turn_expansion_explains_a_short_reply_and_stays_inside_budget(
     }
 }
 
+/// A one-word reply is not in the prompt because a longer message there uses the
+/// same word.
+#[tokio::test]
+async fn a_short_reply_is_recalled_though_a_recent_turn_holds_the_same_word() {
+    let pool = migrated_pool().await;
+    let db = Database::new(pool.clone());
+    seed_conversation(&pool, "conv-mine", "Work").await;
+    let mut recent = String::new();
+    let mut recent_from = 0;
+    for (id, role, content) in [
+        (
+            "q",
+            "assistant",
+            "Should the importer run in streaming mode?",
+        ),
+        ("a", "user", "Yes"),
+        ("pad1", "assistant", "Noted."),
+        ("pad2", "user", "Next topic."),
+        ("pad3", "assistant", "Go ahead."),
+        ("recent", "user", "Yes, the invoices are paid."),
+    ] {
+        recent_from = seed_message(&pool, "conv-mine", id, role, content, "completed").await;
+        recent = content.to_string();
+    }
+
+    let recalled = recall_for_turn(
+        &port(&db),
+        &scope("conv-mine"),
+        &RecallRequest {
+            user_input: "did we pick streaming mode for the importer",
+            recent_turns: &[recent],
+            in_prompt_from: Some(recent_from),
+            max_bytes: 4096,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    let selected = recalled.diagnostics.selected_message_ids;
+    for id in ["q", "a"] {
+        assert!(selected.contains(&id.to_string()), "{id}: {selected:?}");
+    }
+    assert!(!selected.contains(&"recent".to_string()), "{selected:?}");
+}
+
 /// §9.1 step 8. A passage the prompt already carries is named, not repeated:
 /// the link survives and the bytes are not spent twice.
 #[tokio::test]
@@ -529,15 +574,15 @@ async fn a_passage_already_in_the_prompt_is_referenced_rather_than_repeated() {
     )
     .await;
 
-    let already = ["User: the deploy freeze lasts until Friday".to_string()];
+    let already = ["the deploy freeze lasts until Friday".to_string()];
     let recalled = recall_for_turn(
         &port(&db),
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "deploy freeze",
-            recent_turns: &already,
-            active_memory: &[],
+            active_memory: &already,
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -575,15 +620,14 @@ async fn a_group_with_nothing_new_to_add_is_dropped() {
     )
     .await;
 
-    let already = ["the deploy freeze lasts until Friday".to_string()];
     let recalled = recall_for_turn(
         &port(&db),
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "deploy freeze",
-            recent_turns: &already,
-            active_memory: &[],
+            in_prompt_from: Some(1),
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -624,8 +668,9 @@ async fn the_message_being_answered_is_not_recalled_as_an_older_passage() {
         &RecallRequest {
             user_input: question,
             recent_turns: &earlier,
-            active_memory: &[],
+            in_prompt_from: Some(1),
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -739,9 +784,8 @@ async fn the_strongest_fused_candidate_is_the_first_one_packed() {
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "interview schedule",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 80,
+            ..Default::default()
         },
     )
     .await
@@ -758,9 +802,8 @@ async fn the_strongest_fused_candidate_is_the_first_one_packed() {
 fn recall_request(input: &'static str) -> RecallRequest<'static> {
     RecallRequest {
         user_input: input,
-        recent_turns: &[],
-        active_memory: &[],
         max_bytes: 64 * 1024,
+        ..Default::default()
     }
 }
 
@@ -902,8 +945,8 @@ async fn recent_turns_answer_only_for_a_message_with_no_words_of_its_own() {
                 &RecallRequest {
                     user_input: input,
                     recent_turns: recent,
-                    active_memory: &[],
                     max_bytes: 64 * 1024,
+                    ..Default::default()
                 },
             )
             .await
@@ -1161,9 +1204,8 @@ async fn automatic_retrieval_separates_a_miss_from_an_unavailable_index() {
     let scope = scope("conv-mine");
     let request = |input: &'static str| RecallRequest {
         user_input: input,
-        recent_turns: &[],
-        active_memory: &[],
         max_bytes: 4096,
+        ..Default::default()
     };
 
     let miss = recall_for_turn(&port, &scope, &request("helicopter"))
@@ -1447,9 +1489,8 @@ async fn an_expired_turn_deadline_stops_a_history_tool_before_it_reads() {
         &scope,
         &RecallRequest {
             user_input: "importer",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -1764,9 +1805,8 @@ async fn retrieval_diagnostics_report_ids_and_counts_only() {
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "passphrase",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -1806,9 +1846,8 @@ async fn passage_groups_fill_the_budget_rather_than_a_fixed_count() {
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "importer decision",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 64 * 1024,
+            ..Default::default()
         },
     )
     .await
@@ -1859,9 +1898,8 @@ async fn groups_render_chronologically_while_the_flattened_list_stays_worst_last
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "deploy window v9.9.9",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 8192,
+            ..Default::default()
         },
     )
     .await
@@ -1935,9 +1973,8 @@ async fn reading_history_leaves_the_conversation_untouched() {
         &scope,
         &RecallRequest {
             user_input: "importer",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 4096,
+            ..Default::default()
         },
     )
     .await
@@ -2011,9 +2048,8 @@ async fn a_message_longer_than_the_recall_budget_is_cut_and_marked() {
         &scope("conv-mine"),
         &RecallRequest {
             user_input: "importer decision",
-            recent_turns: &[],
-            active_memory: &[],
             max_bytes: 2_048,
+            ..Default::default()
         },
     )
     .await

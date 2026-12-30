@@ -5,6 +5,8 @@
 //! These assert on what survives a squeeze, because that is the whole point of
 //! the module: any code can assemble a prompt that fits when everything fits.
 
+mod carried;
+mod closing;
 mod eviction;
 mod prefix;
 mod turn_evidence;

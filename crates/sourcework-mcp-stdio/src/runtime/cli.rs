@@ -15,9 +15,9 @@ pub const ENV_HUB_ACCOUNT: &str = "SOURCEWORK_HUB_ACCOUNT";
 pub const ENV_HUB_ALLOW_INSECURE_HTTP: &str = "SOURCEWORK_HUB_ALLOW_INSECURE_HTTP";
 
 /// The value of a `SOURCEWORK_HUB_*` variable, else of the same variable under
-/// the `LATTICE_HUB_*` name it had before the app was renamed.
+/// the `SOURCEWORK_HUB_*` name it had before the app was renamed.
 pub(crate) fn hub_variable(name: &str) -> Option<String> {
-    let old = name.replacen("SOURCEWORK_", "LATTICE_", 1);
+    let old = name.replacen("SOURCEWORK_", "SOURCEWORK_", 1);
     std::env::var(name).or_else(|_| std::env::var(old)).ok()
 }
 

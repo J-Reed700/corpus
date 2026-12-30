@@ -8,6 +8,8 @@
 //! 5. [`assemble`]: fit evidence to the budget, number it, render the prompt,
 //!    and plan the typed request, which may cut the lowest-ranked evidence
 //!    when the window cannot hold all of it.
+//!    A library question is first asked with its best passages alone
+//!    ([`first_read`]).
 //! 6. [`generate`]: the agentic tool loop.
 //! 7. [`finalize`]: persist the answer, then start the background check.
 //!
@@ -28,6 +30,7 @@ mod budget;
 mod carry;
 mod classify;
 mod finalize;
+mod first_read;
 mod generate;
 mod message;
 mod pictures;
@@ -417,6 +420,8 @@ async fn resume_stages(
         // Not saved with the turn. If the window still has to move, the next
         // turn's plan asks again.
         summary_refold: None,
+        // A research turn has none.
+        first_read: None,
     };
     let generated = generate::generate_answer_outcome(
         container,

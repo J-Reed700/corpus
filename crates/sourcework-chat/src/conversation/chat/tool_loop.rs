@@ -6,6 +6,7 @@ mod document_evidence;
 mod document_progress;
 mod emitter;
 mod final_round;
+mod first_read;
 mod generation;
 mod image_pick;
 mod images;
@@ -20,6 +21,8 @@ mod run;
 mod scoped_document_tools;
 mod tool_sources;
 mod written_calls;
+
+pub(in crate::conversation::chat) use first_read::READ_ON;
 
 use crate::conversation::chat::ports::ChatRuntime;
 use serde::{Deserialize, Serialize};
@@ -72,10 +75,15 @@ pub struct ToolLoopOutcome {
     /// Compact cross-turn working-state summary of tool calls made in this
     /// turn, persisted so a follow-up `"continue"` retains working state.
     pub work_summary: Option<TurnWorkSummary>,
+    /// The answer came from the first read, and `input` was never sent.
+    pub from_first_read: bool,
 }
 
 /// The request the turn assembled, as the loop sends its first round.
 pub(super) struct LoopRequest<'a> {
+    /// `input` with only its best evidence, asked first; `input` is sent when
+    /// it does not settle the question.
+    pub(super) first_read: Option<Vec<CompletionInput>>,
     /// Policy, memory or history, and the turn's prompt, already planned
     /// against the window by the context assembler.
     pub(super) input: Vec<CompletionInput>,
@@ -160,6 +168,7 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
         ..
     } = turn;
     let LoopRequest {
+        first_read,
         mut input,
         tools: tools_ref,
         max_output_tokens,
@@ -277,6 +286,7 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
         sources,
     );
     let loop_result = run::LoopRun {
+        first_read,
         conversation,
         calls,
         window,

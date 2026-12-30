@@ -16,6 +16,8 @@
 
 mod anchor;
 pub mod budget;
+mod closing;
+mod opening;
 pub mod plan;
 pub mod render;
 mod wording;
@@ -31,6 +33,8 @@ pub use budget::{
     EvidenceShare, HistoryCharge, ModelCapacity, PromptBudgetExceeded, TokenAccounting,
     MIN_USABLE_CAPACITY,
 };
+pub use closing::{ClosingMessage, ShorterMessage};
+pub use opening::CarriedRecent;
 pub use plan::{ContextAccounting, ContextPlan, RecallDiagnostics, SelectedPassage};
 pub use render::MEMORY_USE_POLICY;
 pub use wording::EvidenceWording;
@@ -204,115 +208,24 @@ impl ContextAssembler {
         request: &ContextRequest<'_>,
         prepared: Option<&crate::application::ports::conversation_memory::PreparedMemory>,
     ) -> Result<ContextPlan> {
-        // --- 1. fixed costs -------------------------------------------------
-        // The date line and the request are the part of the final message no
-        // eviction removes, so both are charged as fixed. Evidence rendered
-        // into the request is not: it is added at step 8.
-        let (policy_message, mut last) =
-            fixed_messages(request.system_policy, request.current_input, request.today);
-
-        let policy_tokens = self.count_input(&policy_message);
-        let plan_for = |input_tokens: usize| {
-            BudgetAllocation::plan(
-                &request.capacity,
-                &BudgetRequest::new(policy_tokens, request.tool_schema_tokens, input_tokens),
-            )
-        };
-        // The longest wording is reserved. When that does not fit beside the
-        // rest, eviction can still reach the wording with no evidence.
-        let (longest, bare) = self.input_costs(request);
-        let (allocation, current_tokens) = match plan_for(longest) {
-            Ok(allocation) => (allocation, longest),
-            Err(_) => (plan_for(bare)?, bare),
-        };
-        let mut accounting =
-            ContextAccounting::from_allocation(&allocation, &request.capacity.model_identity);
-        accounting.fixed_policy = policy_tokens;
-        accounting.current_input = current_tokens;
-        accounting.tool_schemas = request.tool_schema_tokens;
-
-        // --- 2. mandatory memory -------------------------------------------
-        let MandatoryMemorySelection {
-            section: memory_section,
+        let opening::Opening {
+            policy,
+            mut last,
+            allocation,
+            mut accounting,
+            memory_section,
             mut used_memory_ids,
-            mandatory_count,
-            tokens: memory_tokens,
-        } = self.select_mandatory_memory(request, prepared, &mut accounting);
-
-        // --- 3. reserve the newest complete turn ---------------------------
-        let newest_turn_tokens = request
-            .recent
-            .last()
-            .map(|message| self.count_input(&render::render_recent(message)))
-            .unwrap_or(0);
-
-        // --- 4. validate mandatory capacity, borrowing if needed ----------
-        // Only reserve the newest turn when that turn itself can fit in the
-        // window; an oversized single historical turn is omitted after
-        // compaction rather than starving active constraints into a deadlock.
-        let reserved_turn_tokens = if newest_turn_tokens <= allocation.available {
-            newest_turn_tokens
-        } else {
-            0
-        };
-        let ceiling = allocation.mandatory_ceiling_with_turn_reserved(reserved_turn_tokens);
-        if memory_tokens > allocation.mandatory_memory {
-            if memory_tokens > ceiling {
-                // A real finite-context limit. Not resolved by dropping the
-                // oldest restriction or truncating a negation.
-                return Err(ActiveMemoryBudgetExceeded {
-                    count: mandatory_count,
-                    required: memory_tokens,
-                    available: ceiling,
-                }
-                .into());
-            }
-            accounting.mandatory_borrowed = true;
-        }
-        accounting.active_memory = memory_tokens;
-
-        // Room left for everything selectable after mandatory memory is paid.
-        let mut remaining = allocation.available.saturating_sub(memory_tokens);
-
-        // --- 5. recent whole turns ----------------------------------------
-        // Chosen before the summary: the user's own turns outrank a model's
-        // paraphrase of them, and whether the summary is needed at all depends
-        // on how far back the window reaches. Newest first so the most recent
-        // turn is the one that survives, then restored to chronological order.
-        //
-        // A transcript that fits whole is carried whole. Otherwise, with a
-        // summary to carry, the window opens right after the last message it
-        // covers and never reaches further back, even when there is room: the
-        // summary and the oldest turns then stay the same from one turn to the
-        // next, and each request extends the one before it. A summary too
-        // large for its pool is not carried, so it anchors nothing, and nor
-        // does one whose boundary cannot be placed.
-        let summary = request
-            .snapshot
-            .filter(|snapshot| snapshot.is_usable())
-            .and_then(|snapshot| {
-                let section = render::render_summary(snapshot.summary.as_deref()?)?;
-                let cost = self.section_cost(&section);
-                Some((snapshot.summary_through_sequence, section, cost))
-            });
-        let recent_pool = allocation
-            .recent_history
-            .max(reserved_turn_tokens)
-            .min(remaining);
+            summary,
+            recent,
+            mut remaining,
+        } = self.open(request, prepared)?;
+        let window_holds_everything = recent.holds_whole_transcript(request);
         let anchor::RecentWindow {
             messages: recent_messages,
-            tokens: recent_tokens,
             oldest_kept_sequence,
             anchored_after,
-        } = self.recent_window(
-            request,
-            summary.as_ref(),
-            recent_pool,
-            remaining,
-            allocation.summary,
-        );
-        remaining = remaining.saturating_sub(recent_tokens);
-        accounting.recent_history = recent_tokens;
+            ..
+        } = recent;
 
         // Any eligible message above the watermark that did not fit exists
         // nowhere else: there is no memory record of it and no summary covering
@@ -328,9 +241,7 @@ impl ContextAssembler {
 
         // --- 6. working summary --------------------------------------------
         let summary_section = Self::select_working_summary(
-            request,
-            summary,
-            oldest_kept_sequence,
+            summary.filter(|_| !window_holds_everything),
             allocation.summary,
             &mut remaining,
             &mut accounting,
@@ -351,7 +262,7 @@ impl ContextAssembler {
         last.memory = memory_section;
         last.evidence = evidence_section;
         let mut layout = Layout {
-            policy: policy_message,
+            policy,
             recent: recent_messages,
             last,
             evidence_blocks: kept_evidence_blocks,
@@ -384,8 +295,12 @@ impl ContextAssembler {
         // move its start too.
         let summary_refold = self.summary_refold(request, &layout.recent, anchored_after);
 
+        // Evidence the caller rendered itself cannot be asked for in part.
+        let closing = layout.inline.is_none().then(|| layout.closing());
+
         Ok(ContextPlan {
             messages: layout.into_messages(),
+            closing,
             memory_revision: request
                 .snapshot
                 .map(|snapshot| snapshot.state.memory_revision)
@@ -404,73 +319,17 @@ impl ContextAssembler {
         })
     }
 
-    /// Loaded whole and validated against live source. An item whose evidence
-    /// no longer resolves is not carried as fact: it is counted as a conflict
-    /// and left out, because the alternative is quoting text the user does
-    /// not have any more.
-    fn select_mandatory_memory(
-        &self,
-        request: &ContextRequest<'_>,
-        prepared: Option<&crate::application::ports::conversation_memory::PreparedMemory>,
-        accounting: &mut ContextAccounting,
-    ) -> MandatoryMemorySelection {
-        let (mut mandatory_blocks, mandatory_items, unresolvable) = match request.snapshot {
-            Some(snapshot) if snapshot.is_usable() => self.render_items(snapshot, request.recent),
-            _ => (Vec::new(), Vec::new(), 0),
-        };
-        let mut used_memory_ids: Vec<String> = mandatory_items
-            .iter()
-            .map(|item| item.id.as_str().to_owned())
-            .collect();
-        if let Some(prepared) = prepared {
-            mandatory_blocks = prepared.mandatory.clone();
-            used_memory_ids = prepared
-                .mandatory
-                .iter()
-                .filter_map(|text| prepared_memory_id(text))
-                .collect();
-        }
-        let mandatory_count = mandatory_blocks.len();
-        accounting.active_mandatory_count = mandatory_count;
-        accounting.active_conflict_count = if prepared.is_some() { 0 } else { unresolvable }
-            + mandatory_items
-                .iter()
-                .filter(|item| {
-                    item.review == crate::domain::conversation::memory::MemoryReview::Ambiguous
-                })
-                .count();
-
-        let section = render::render_memory_block(&mandatory_blocks);
-        let tokens = section
-            .as_deref()
-            .map(|section| self.section_cost(section))
-            .unwrap_or(0);
-        MandatoryMemorySelection {
-            section,
-            used_memory_ids,
-            mandatory_count,
-            tokens,
-        }
-    }
-
-    /// Carried only once older turns have left the window. While the window
-    /// still holds the whole transcript the summary would only repeat text
-    /// the model has verbatim, and a request without it stays append-only
+    /// `summary` is given only once older turns have left the window. While the
+    /// window still holds the whole transcript the summary would only repeat
+    /// text the model has verbatim, and a request without it stays append-only
     /// from the first turn.
     fn select_working_summary(
-        request: &ContextRequest<'_>,
-        summary: Option<(Option<i64>, String, usize)>,
-        oldest_kept_sequence: i64,
+        summary: Option<anchor::SummaryCandidate>,
         summary_budget: usize,
         remaining: &mut usize,
         accounting: &mut ContextAccounting,
     ) -> Option<String> {
-        let window_reaches_start = request.recent_reaches_start
-            && request
-                .recent
-                .first()
-                .is_none_or(|first| oldest_kept_sequence == first.sequence);
-        let (_, section, cost) = summary.filter(|_| !window_reaches_start)?;
+        let (_, section, cost) = summary?;
         // Dropped whole rather than sliced: cutting a summary mid-clause
         // can invert a condition it was describing.
         if cost <= summary_budget.min(*remaining) {
@@ -819,17 +678,10 @@ impl ContextAssembler {
     }
 }
 
-/// Mandatory memory selected for a turn, with its rendered section and token cost.
-struct MandatoryMemorySelection {
-    section: Option<String>,
-    used_memory_ids: Vec<String>,
-    mandatory_count: usize,
-    tokens: usize,
-}
-
 /// One ranked evidence block carried inside `FinalUserMessage::evidence`,
 /// retaining its source provenance so overflow eviction drops lowest-ranked
 /// items one by one and reports exactly what survived.
+#[derive(Debug, Clone)]
 struct KeptEvidenceBlock {
     label: String,
     block: String,
@@ -896,6 +748,10 @@ fn fixed_messages(
 }
 
 impl Layout<'_> {
+    fn closing(&self) -> ClosingMessage {
+        ClosingMessage::new(self.last.clone(), self.evidence_blocks.clone())
+    }
+
     fn into_messages(self) -> Vec<CompletionInput> {
         let mut messages = Vec::with_capacity(self.recent.len() + 2);
         messages.push(self.policy);

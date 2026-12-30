@@ -63,13 +63,7 @@ pub(super) async fn generate_answer_outcome(
     emit: &ChatEventSink,
     metrics: &mut ConversationFlowTimingMetrics,
 ) -> Result<GenerateOutcome> {
-    let RenderedPrompt {
-        mut sources,
-        mut retrieval_trace,
-        short_circuit_response,
-        pages_read,
-        ..
-    } = prompt;
+    let mut prompt = prompt;
     let PlannedRequest {
         input,
         tools,
@@ -77,13 +71,18 @@ pub(super) async fn generate_answer_outcome(
         input_budget,
         memory_usage,
         summary_refold,
+        first_read,
     } = request;
+    let (first_input, first_documents) = first_read
+        .map(|first| (first.input, first.documents))
+        .unzip();
     turn.names.save().await?;
+    let pages_read = std::mem::take(&mut prompt.pages_read);
     let generation_start = Instant::now();
     let mut tokens = TurnTokensDto::default();
     let mut partial_text: Option<String> = None;
     let mut work_summary: Option<TurnWorkSummary> = None;
-    let response = match short_circuit_response {
+    let response = match prompt.short_circuit_response.take() {
         Some(response) => {
             metrics.generation_subtimings = Some(ToolLoopTimingMetrics::default());
             Ok(response)
@@ -93,6 +92,7 @@ pub(super) async fn generate_answer_outcome(
             turn.chat_turn(),
             emit,
             LoopRequest {
+                first_read: first_input,
                 input,
                 tools: (!tools.is_empty()).then_some(tools.as_slice()),
                 max_output_tokens,
@@ -107,8 +107,8 @@ pub(super) async fn generate_answer_outcome(
                 research,
             },
             &turn.settings.llm.tool_output,
-            &mut sources,
-            &mut retrieval_trace,
+            &mut prompt.sources,
+            &mut prompt.retrieval_trace,
             pages_read,
             turn.source.as_ref(),
             &mut partial_text,
@@ -121,10 +121,19 @@ pub(super) async fn generate_answer_outcome(
                 context_used: outcome.input_tokens,
             };
             work_summary = outcome.work_summary;
+            if outcome.from_first_read {
+                // What it was not shown is not a source of the answer.
+                prompt.keep_evidence_indices(first_documents.as_deref().unwrap_or_default());
+            }
             outcome.response
         }),
     };
     metrics.generation_ms = elapsed_ms(generation_start);
+    let RenderedPrompt {
+        sources,
+        retrieval_trace,
+        ..
+    } = prompt;
     match response {
         Ok(response) => Ok(GenerateOutcome::Completed(GeneratedAnswer {
             response,

@@ -180,6 +180,11 @@ impl TurnMessage {
     /// framing and rules and the user's question, and nothing that was read,
     /// which travels as that evidence.
     pub(super) fn render_trusted_frame(&self, kept: &[usize]) -> String {
+        let carried = (0..self.items.len()).filter(|index| kept.contains(index));
+        self.trusted_frame(kept, carried.count() < self.items.len())
+    }
+
+    fn trusted_frame(&self, kept: &[usize], evidence_cut: bool) -> String {
         let frame = &self.frame;
         let carried: Vec<&Item> = self
             .items
@@ -215,13 +220,20 @@ impl TurnMessage {
         .with_kb_unavailable_reason(frame.kb_unavailable_reason.clone())
         .with_kb_attempted(frame.kb_attempted)
         .with_kb_sufficiency(frame.sufficiency.as_ref())
-        .with_evidence_cut(carried.len() < self.items.len())
+        .with_evidence_cut(evidence_cut)
         .with_document_tools(frame.document_tools_available);
         if carried.is_empty() {
             builder.build()
         } else {
             builder.build_external_evidence_frame(has(Section::Library), has(Section::WebPages))
         }
+    }
+
+    /// [`Self::render_trusted_frame`] for a first read of the items at `kept`:
+    /// the items not carried are waiting, not cut, so it does not say the
+    /// window had no room for them.
+    pub(super) fn render_first_read_frame(&self, kept: &[usize]) -> String {
+        self.trusted_frame(kept, false)
     }
 
     /// The message carrying only the best `keep` items. With every item it is

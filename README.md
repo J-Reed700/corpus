@@ -8,15 +8,17 @@ Sourcework has been in development for about two years. It moved to this reposit
 
 ## Screenshots
 
-Screenshots from the desktop app (dark theme). Click any image to view it at full size.
+Screenshots from the desktop app (dark and light Copper themes; 4 color presets included). Click any image to view it at full size.
 
-| Home dashboard | Chat with citations |
+| Home dashboard | Chat with citations & code blocks |
 | --- | --- |
-| [![Home dashboard with library stats, spaces, today's journal, and saved references](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Chat answering with clickable footnoted citations beside the highlighted source document](docs/screenshots/chat.png)](docs/screenshots/chat.png) |
+| [![Home dashboard with library stats, spaces, today's journal, and saved references](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Chat answering with clickable footnoted citations, framed code blocks, and highlighted source document](docs/screenshots/chat.png)](docs/screenshots/chat.png) |
 | **Review** | **Explorer** |
-| [![Review showing unified Git diffs, inline suggested changes, Lenses, and side-by-side AI chat](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Explorer with a Rust folder tree, selected lines offering Ask a tangent, and side-by-side chat](docs/screenshots/explorer.png)](docs/screenshots/explorer.png) |
+| [![Review showing unified Git diffs, inline suggested changes, Lenses, and side-by-side AI chat](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Explorer with a Rust folder tree, syntax-highlighted code, and side-by-side code-aware chat](docs/screenshots/explorer.png)](docs/screenshots/explorer.png) |
 | **Learning Studio** | **Journal** |
-| [![Learning Studio showing an active course with spaced-recall warm-up, citations, and lesson outline](docs/screenshots/studio.png)](docs/screenshots/studio.png) | [![Journal with rich notes, linked conversations, and side-by-side context rail](docs/screenshots/journal.png)](docs/screenshots/journal.png) |
+| [![Learning Studio showing an active course with spaced-recall warm-up, citations, and lesson outline](docs/screenshots/studio.png)](docs/screenshots/studio.png) | [![Journal with editorial serif typography, inset blockquotes, concentric formatting pill, and linked conversation rail](docs/screenshots/journal.png)](docs/screenshots/journal.png) |
+| **Search workbench (light theme)** | **Command Palette ⌘K (light theme)** |
+| [![Search workbench in light theme with hybrid results, highlighted excerpts, and side-by-side preview pane](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Two-pane Command Palette HUD in light theme with live document preview and Ask in Chat action](docs/screenshots/palette.png)](docs/screenshots/palette.png) |
 
 ## Quickstart
 
