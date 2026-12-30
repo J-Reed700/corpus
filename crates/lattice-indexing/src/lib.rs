@@ -22,9 +22,9 @@ pub mod contracts;
 pub mod dto;
 pub mod engine;
 pub mod extraction;
+pub mod library;
 pub mod library_owner;
 pub mod ocr;
-pub mod storage;
 pub mod use_cases;
 pub mod watched_folders;
 
@@ -32,7 +32,7 @@ pub mod watched_folders;
 pub use contracts::mocks;
 pub use contracts::{ports, trait_def};
 pub use extraction::{content_extraction_adapter, metadata_extraction};
-pub use storage::{folder_files, library_gc, mapper};
+pub use library::{folder_files, library_gc, mapper};
 
 pub use content_extraction_adapter::ContentExtractionAdapter;
 pub use library_gc::{LibraryGc, SweepReport};
