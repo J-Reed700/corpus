@@ -15,7 +15,7 @@ describe('svgImageUrl', () => {
       '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><style>circle{fill:red}</style><circle r="4"/></svg>',
     ));
     expect(svg.querySelector('circle')).not.toBeNull();
-    expect(svg.querySelector('style')).toHaveTextContent('circle{fill:red}');
+    expect(svg.querySelector('style')?.textContent).toBe('circle{fill:red}');
     expect(svg.querySelector('script')).toBeNull();
     expect(svg.hasAttribute('onload')).toBe(false);
   });
