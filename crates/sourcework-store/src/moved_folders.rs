@@ -288,6 +288,26 @@ mod tests {
         assert_eq!(message.1, "see /Users/o'neil/.lattice/files");
     }
 
+    /// Windows writes the separators in a JSON string twice.
+    #[tokio::test]
+    async fn a_path_in_json_changes_with_this_systems_separators() {
+        let folder = home_move();
+        let saved = |root: &Path| {
+            serde_json::json!({ "p": root.join("files").join("a.pdf"), "root": root }).to_string()
+        };
+        let (_dir, pool, again) = updated(&format!(
+            "CREATE TABLE files (meta TEXT); INSERT INTO files VALUES ('{}');",
+            saved(&folder.from).replace('\'', "''")
+        ))
+        .await;
+        assert_eq!(again, 0, "a second run finds nothing left to change");
+        let meta: String = sqlx::query_scalar("SELECT meta FROM files")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(meta, saved(&folder.to));
+    }
+
     /// Triggers and checks in the real schema must let the update through.
     #[tokio::test]
     async fn the_real_schema_accepts_the_update() {
