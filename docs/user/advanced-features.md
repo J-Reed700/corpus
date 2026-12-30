@@ -93,7 +93,7 @@ Each row on that page shows the roles it holds. To change them, open the row's *
 
 **Context window.** A cloud or Ollama model has a **Context window** in its **Configure model** menu on **Settings → Models & AI → Models & Roles**. Until you set one, it uses the app's default. Whatever the model does, chatting, preparing lessons or background work, it keeps its prompt and answer within that window, and Ollama loads its model with it. A `llama-server` reports the window it was started with, and Sourcework uses that instead. A downloaded model loads with the largest window that fits your computer's memory, up to the window it was trained for. To change that, set **Default context window** on **Models & Roles** or a window in the model's own **Configure model** menu. A window too large for your graphics memory fails to load and says how much it needed.
 
-**The built-in engine** is a llama.cpp `lattice-llama-server` that ships inside Sourcework and runs GGUF models on your computer. It's reachable only from your computer. It uses Metal on Apple Silicon. On Windows and Linux it uses Vulkan, and falls back to a CPU build if the GPU build can't run. If neither can run, Sourcework says why, and what to do, in its error message.
+**The built-in engine** is a llama.cpp `llama-server` that ships inside Sourcework and runs GGUF models on your computer. It's reachable only from your computer. It uses Metal on Apple Silicon. On Windows and Linux it uses Vulkan, and falls back to a CPU build if the GPU build can't run. If neither can run, Sourcework says why, and what to do, in its error message.
 
 **Getting models:**
 

@@ -64,7 +64,7 @@ If you cloned this repo (or clicked **Code → Download ZIP** and unzipped it), 
 
 The first time you open Sourcework, a **Set up AI** window appears. Pick whichever path fits your setup:
 
-#### Path A: Run locally (built-in `lattice-llama-server`, no API key)
+#### Path A: Run locally (built-in `llama-server`, no API key)
 
 1. In the **Set up AI** window, pick one of the recommended chat models sized to your machine's memory (Sourcework includes an embedding model automatically and shows the total download size).
 2. Click **Install**. Downloads run in the background and activate automatically when finished.
@@ -143,13 +143,13 @@ FTS5 + USearch;    (Wasmtime/QuickJS), Pure-Rust gix +       Memory hub domain &
 extraction, OCR    FSRS flashcards     imara-diff;           Streamable HTTP MCP  sidecar management
      │             (+ sourcework-store)   GitHub/GitLab              ▲                    │ (spawns, HTTP)
      └───────────────────┴──────────────────┘                     │ (HTTP)             ▼
-                         ▼                                 sourcework-mcp-stdio        lattice-llama-server
+                         ▼                                 sourcework-mcp-stdio        llama-server
         sourcework-core (domain, ports, contracts,            Standalone stdio bridge  (Metal / Vulkan / CPU,
                       SQLite RW lanes)                                              128-bit OsRng bearer
                                                                                     auth, SHA-256 locked)
 ```
 
-- **Local inference runtime:** Bundled `lattice-llama-server` sidecars run chat, embeddings, and cross-encoder reranking locally (Metal on Apple Silicon, Vulkan/CPU on Windows and Linux; NVIDIA/ROCm users can also point **Settings → Models & AI → Connections** at an external CUDA/ROCm `llama-server` or Ollama instance). Pre-download HTTP Range probes validate GGUF headers and KV-cache footprint (including split-GGUF shards) before downloading gigabytes. On-device Whisper STT (with a persistent thread pool) and Kokoro TTS run in pure Rust via `candle`.
+- **Local inference runtime:** Bundled `llama-server` sidecars run chat, embeddings, and cross-encoder reranking locally (Metal on Apple Silicon, Vulkan/CPU on Windows and Linux; NVIDIA/ROCm users can also point **Settings → Models & AI → Connections** at an external CUDA/ROCm `llama-server` or Ollama instance). Pre-download HTTP Range probes validate GGUF headers and KV-cache footprint (including split-GGUF shards) before downloading gigabytes. On-device Whisper STT (with a persistent thread pool) and Kokoro TTS run in pure Rust via `candle`.
 - **Hybrid local retrieval:** SQLite WAL with dedicated reader/writer pools and a fair write-turn queue (`sourcework-core`) paired with document-level FTS5 BM25 (with identifier phrase matching), `USearch` HNSW vector indexes, NEON/AVX SIMD hot paths, lock-free `pread` full-precision rescoring (`sourcework-index`), and score-adaptive hybrid rank fusion.
 - **Pure-Rust git & sandboxed labs:** `sourcework-git` reads repositories strictly read-only through `gix` + `imara-diff` (no `git` subprocess, in-memory lockdown of `.gitattributes` filter/diff drivers). Coding labs execute in isolated Wasmtime / QuickJS runtimes.
 - **Safety, testing & boundary enforcement:** Workspace-wide `unsafe_code = "deny"` (with `#[allow(unsafe_code)]` restricted to audited OS FFI, SIMD, and Wasmtime precompiled-module boundaries), plus `unwrap_used`, `expect_used`, `panic`, `unwrap_in_result`, `indexing_slicing`, and `string_slice` denied in production code, backed by a custom `syn`-based architecture checker (`scripts/rust-architecture-check`) enforcing feature isolation, zero raw process spawns outside `BoundCommand`, and transactional SQL boundaries, verified by 14,000+ Rust tests and Playwright renderer smoke suites.
