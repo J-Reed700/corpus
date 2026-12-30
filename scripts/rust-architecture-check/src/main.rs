@@ -544,7 +544,7 @@ fn check_app(
 ) -> Result<(), Box<dyn std::error::Error>> {
     check_integration_tests(root, failures)?;
     check_feature_entrypoints(&root.join("features"), failures)?;
-    // Conversation workflows live in `lattice-chat` once extracted, falling
+    // Conversation workflows live in `sourcework-chat` once extracted, falling
     // back to `features/conversation` for fixtures and older layouts.
     let conversation_root = libraries
         .iter()
@@ -629,7 +629,7 @@ fn check_core(root: &Path, failures: &mut usize) -> Result<(), Box<dyn std::erro
 }
 
 /// Every crate source root checked against `crate_boundaries::RULES`: `--core`
-/// (`lattice-core`), the standalone API crate (`lattice-sync`, when given),
+/// (`sourcework-core`), the standalone API crate (`sourcework-sync`, when given),
 /// and every `--library` crate.
 fn crate_boundary_roots(options: &Options) -> Vec<PathBuf> {
     let mut roots = Vec::with_capacity(options.libraries.len() + 2);
@@ -716,7 +716,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let scratch = Scratch(std::env::temp_dir().join(format!(
-            "lattice-test-inventory-{}-{unique}",
+            "sourcework-test-inventory-{}-{unique}",
             std::process::id()
         )));
         let source = scratch.0.join("src");
@@ -845,7 +845,7 @@ mod tests {
             .as_nanos();
         let core = std::env::temp_dir()
             .join(format!(
-                "lattice-architecture-core-{}-{unique}",
+                "sourcework-architecture-core-{}-{unique}",
                 std::process::id()
             ))
             .join("src");
@@ -954,7 +954,7 @@ mod tests {
     #[test]
     fn plugin_boundary_follows_ordinary_child_modules() {
         let root =
-            std::env::temp_dir().join(format!("lattice-architecture-{}", std::process::id()));
+            std::env::temp_dir().join(format!("sourcework-architecture-{}", std::process::id()));
         fs::create_dir_all(root.join("plugin_impl")).unwrap();
         fs::write(root.join("plugin_impl.rs"), "mod hidden;\n").unwrap();
         fs::write(
@@ -979,28 +979,28 @@ mod tests {
     fn crate_boundary_roots_include_core_api_and_all_libraries() {
         let parse = |arguments: &[&str]| parse_args(arguments.iter().map(OsString::from)).unwrap();
         let options = parse(&[
-            "crates/lattice-desktop/src",
-            "crates/lattice-sync/src",
+            "crates/sourcework-desktop/src",
+            "crates/sourcework-sync/src",
             "--core",
-            "crates/lattice-core/src",
+            "crates/sourcework-core/src",
             "--library",
-            "crates/lattice-backup/src",
+            "crates/sourcework-backup/src",
             "--library",
-            "crates/lattice-chat/src",
+            "crates/sourcework-chat/src",
             "--library",
-            "crates/lattice-explorer/src",
+            "crates/sourcework-explorer/src",
             "--library",
-            "crates/lattice-review/src",
+            "crates/sourcework-review/src",
         ]);
         assert_eq!(
             crate_boundary_roots(&options),
             vec![
-                PathBuf::from("crates/lattice-core/src"),
-                PathBuf::from("crates/lattice-sync/src"),
-                PathBuf::from("crates/lattice-backup/src"),
-                PathBuf::from("crates/lattice-chat/src"),
-                PathBuf::from("crates/lattice-explorer/src"),
-                PathBuf::from("crates/lattice-review/src"),
+                PathBuf::from("crates/sourcework-core/src"),
+                PathBuf::from("crates/sourcework-sync/src"),
+                PathBuf::from("crates/sourcework-backup/src"),
+                PathBuf::from("crates/sourcework-chat/src"),
+                PathBuf::from("crates/sourcework-explorer/src"),
+                PathBuf::from("crates/sourcework-review/src"),
             ]
         );
     }
@@ -1012,7 +1012,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let base =
-            std::env::temp_dir().join(format!("lattice-lib-tests-{}-{unique}", std::process::id()));
+            std::env::temp_dir().join(format!("sourcework-lib-tests-{}-{unique}", std::process::id()));
         let no_tests_src = base.join("no-tests/src");
         let with_tests_src = base.join("with-tests/src");
         let with_tests_dir = base.join("with-tests/tests/helpers");

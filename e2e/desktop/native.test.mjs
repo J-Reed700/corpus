@@ -28,10 +28,10 @@ let conversationId;
 const spokenWords = 'The quick brown fox jumps over the lazy dog.';
 // Startup sweeps the library folders for anything its database doesn't know,
 // and a test library's database knows nothing.
-const scratchHome = path.join(output, 'lattice-home');
+const scratchHome = path.join(output, 'sourcework-home');
 // Folders a user might open. The app refuses its own data folder, and e2e-results
 // is gitignored, which Explorer search and Review honour.
-const userFolders = await mkdtemp(path.join(os.tmpdir(), 'lattice-compatibility-'));
+const userFolders = await mkdtemp(path.join(os.tmpdir(), 'sourcework-compatibility-'));
 
 async function invoke(command, args = {}) {
   const response = await browser.execute(async (command, args) => {
@@ -48,7 +48,7 @@ async function invoke(command, args = {}) {
 // One WebDriver request gives up after connectionRetryTimeout, so a command that
 // can take longer starts in the page and is polled until it settles.
 async function invokeLong(command, args = {}, timeout = 180_000) {
-  const key = `latticeInvoke${Date.now()}${Math.random().toString(36).slice(2)}`;
+  const key = `sourceworkInvoke${Date.now()}${Math.random().toString(36).slice(2)}`;
   await browser.execute((command, args, key) => {
     window[key] = { done: false };
     window.__TAURI__.core.invoke(command, args)
@@ -112,8 +112,8 @@ async function launch(env = {}) {
   const log = openSync(path.join(reports, `app-${++launches}.log`), 'w');
   app = spawn(manifest.binary, [], {
     cwd: path.dirname(manifest.binary),
-    env: { ...process.env, ...env, TAURI_WEBDRIVER_PORT: String(port), LATTICE_HOME: scratchHome,
-      ...(process.platform === 'darwin' && process.env.LATTICE_NATIVE_LEAK_SCAN === '1'
+    env: { ...process.env, ...env, TAURI_WEBDRIVER_PORT: String(port), SOURCEWORK_HOME: scratchHome,
+      ...(process.platform === 'darwin' && process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1'
         ? { MallocStackLogging: '1' } : {}),
     },
     stdio: ['ignore', log, log],
@@ -140,7 +140,7 @@ async function launch(env = {}) {
   // deadline: retrying a session request that timed out could leave the first
   // one to open a session nobody holds.
   const attachDeadline = Date.now() + 90_000;
-  const minimumRequestTimeout = process.env.LATTICE_NATIVE_LEAK_SCAN === '1' ? 45_000 : 15_000;
+  const minimumRequestTimeout = process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1' ? 45_000 : 15_000;
   for (let attempt = 1; ; attempt++) {
     try {
       browser = await remote({
@@ -164,7 +164,7 @@ async function launch(env = {}) {
   const titled = await browser.execute(async () => {
     try {
       const candidate = window.__TAURI__.window.getCurrentWindow();
-      await candidate.setTitle('Lattice Compatibility Test — isolated test library');
+      await candidate.setTitle('Sourcework Compatibility Test — isolated test library');
       await candidate.show();
       await candidate.setFocus();
       return true;
@@ -604,7 +604,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
         request: { outputPath: null, pretty: true },
       });
       assert.ok(exported.count >= 1, 'JSON export must include the created conversation');
-      const exportedJson = JSON.parse(await readFile(path.join(exported.outputDir, 'lattice-export.json'), 'utf8'));
+      const exportedJson = JSON.parse(await readFile(path.join(exported.outputDir, 'sourcework-export.json'), 'utf8'));
       assert.ok(
         exportedJson.conversations.some(conv => conv.id === conversationId && conv.title === 'Renamed compatibility thread'),
         'Exported JSON must contain the renamed conversation',
@@ -708,7 +708,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       const title = await displayedElement('textarea[aria-label="Page title"]');
       assert.equal(await title.getValue(), expectedTitle);
       await browser.saveScreenshot(path.join(reports, 'journal-after-restart.png'));
-      if (process.env.LATTICE_NATIVE_LEAK_SCAN === '1') {
+      if (process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1') {
         results.nativeLeaksBaseline = await scanNativeLeaks(app.pid);
         await writeFile(path.join(reports, 'native-leaks-baseline.txt'),
           results.nativeLeaksBaseline.output ?? results.nativeLeaksBaseline.reason);
@@ -735,7 +735,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       results.resources = { workload: '25 panel open/close cycles and 250 native note reads',
         coverage: 'Tauri parent and descendants; macOS WebKit XPC/Metal require separate profiling',
         residentGrowthBytes, samples };
-      if (process.env.LATTICE_NATIVE_LEAK_SCAN === '1') {
+      if (process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1') {
         results.nativeLeaks = await scanNativeLeaks(app.pid);
         await writeFile(path.join(reports, 'native-leaks.txt'), results.nativeLeaks.output ?? results.nativeLeaks.reason);
       }

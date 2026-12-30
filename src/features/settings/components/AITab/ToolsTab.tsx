@@ -129,7 +129,7 @@ export function ToolsTab() {
         customTools: customToolsDraft.map(normalizeCustomTool),
       };
       const saved = await saveJsonFile(
-        'lattice-custom-tools.json',
+        'sourcework-custom-tools.json',
         JSON.stringify(payload, null, 2),
       );
       if (!saved.ok) {

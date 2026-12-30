@@ -1,0 +1,66 @@
+//! The database and program every test starts from, shared with sourcework-desktop's live evals.
+
+#![allow(clippy::indexing_slicing)]
+
+use crate::dto::*;
+pub use sourcework_core::shared::testing::sqlite::{file_options, migrated_in_memory as pool};
+pub fn id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+pub fn fixture() -> LearningProgramDto {
+    let mut modules = Vec::new();
+    for mi in 0..2 {
+        let mid = id();
+        let mut lessons = Vec::new();
+        for li in 0..2 {
+            lessons.push(LearningLessonDto {
+                id: id(),
+                title: format!("Lesson {mi}-{li}"),
+                objective: "Explain the central idea".into(),
+                estimated_minutes: 20,
+                preparation: LearningPreparation::Outline,
+                blocks: vec![],
+                deepenable: vec![],
+                deep_dives: vec![],
+                completed: false,
+            });
+        }
+        modules.push(LearningModuleDto {
+            prerequisite_module_ids: vec![],
+            project: None,
+            id: mid,
+            title: format!("Module {mi}"),
+            summary: "A subject-neutral module".into(),
+            outcomes: vec!["Describe a concept".into()],
+            lessons,
+        });
+    }
+    let current = modules[0].lessons[0].id.clone();
+    LearningProgramDto {
+        outline_review: None,
+        summary: LearningProgramSummaryDto {
+            id: id(),
+            title: "A generic learning program".into(),
+            goal: "Learn a subject".into(),
+            status: LearningProgramStatus::Draft,
+            revision: 0,
+            module_count: 2,
+            lesson_count: 4,
+            completed_lessons: 0,
+            current_lesson_id: Some(current),
+            created_at: chrono::Utc::now().timestamp_millis(),
+        },
+        prior_knowledge: "Some familiarity".into(),
+        minutes_per_session: 30,
+        course_depth: None,
+        model_name: "fixture-model".into(),
+        modules,
+        sources: vec![LearningSourceDto {
+            id: id(),
+            title: "A selected source".into(),
+            url: None,
+            excerpt: "A bounded passage used by this generic course.".into(),
+            acquired_at: 1,
+        }],
+    }
+}

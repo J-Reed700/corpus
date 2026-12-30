@@ -26,7 +26,7 @@ interface RecommendationCardBodyProps {
   seesImages?: boolean;
 }
 
-/** One recommended model: what it is, what it costs here, and what Lattice knows about it. */
+/** One recommended model: what it is, what it costs here, and what Sourcework knows about it. */
 export function RecommendationCardBody({ recommendation, seesImages = false }: RecommendationCardBodyProps) {
   const { verdict, labels, evidence } = recommendation;
   return (

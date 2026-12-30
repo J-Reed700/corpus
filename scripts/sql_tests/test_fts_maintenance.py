@@ -5,7 +5,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MIGRATIONS = ROOT / "crates/lattice-desktop/migrations"
+MIGRATIONS = ROOT / "crates/sourcework-desktop/migrations"
 sys.path.insert(0, str(ROOT / "scripts" / "checks"))
 import sqlx_migrations  # noqa: E402
 TARGET = MIGRATIONS / "20261025120000_fts_rowid_maintenance.sql"

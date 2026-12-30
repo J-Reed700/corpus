@@ -78,7 +78,7 @@ screen. The screenshots are there to explain a failure.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `TURNKEY_CACHE` | off | `1` keeps the cargo registry, npm cache and target directory in Docker volumes between runs. Faster, but no longer a from-nothing run. Remove the `lattice-turnkey-cargo`, `-npm` and `-target` volumes to drop them. |
+| `TURNKEY_CACHE` | off | `1` keeps the cargo registry, npm cache and target directory in Docker volumes between runs. Faster, but no longer a from-nothing run. Remove the `sourcework-turnkey-cargo`, `-npm` and `-target` volumes to drop them. |
 | `TURNKEY_FULL_LTO` | off | `1` builds with the shipping release profile. By default the run sets `codegen-units=16` and turns LTO off, because one codegen unit for the app crate takes hours under emulation and the profile is not what this test checks. |
 | `TURNKEY_CPUS`, `TURNKEY_MEMORY` | `8`, `7g` | Container limits. |
 | `TURNKEY_KEEP` | off | `1` leaves the containers running afterwards. |
@@ -98,5 +98,5 @@ screen. The screenshots are there to explain a failure.
   because generated tokens arrived more than 30 seconds apart. The limit only
   applies between generated chunks: before the first one, the app asks for
   `return_progress` and counts prompt-progress events as signs of life
-  (`crates/lattice-llm/src/llm/llama_cpp/retry.rs`), and
+  (`crates/sourcework-llm/src/llm/llama_cpp/retry.rs`), and
   streamed reasoning counts too. Real hardware emits many tokens a second.

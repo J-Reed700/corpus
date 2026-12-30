@@ -13,7 +13,7 @@ eggs/
 lib/
 lib64/
 !src/lib/
-!crates/lattice-desktop/resources/learning-python/lib/
+!crates/sourcework-desktop/resources/learning-python/lib/
 parts/
 sdist/
 var/
@@ -60,7 +60,7 @@ Thumbs.db
 
 # Test and coverage output
 coverage/
-!crates/lattice-desktop/src/features/learning/lessons/content_verification/coverage/
+!crates/sourcework-desktop/src/features/learning/lessons/content_verification/coverage/
 htmlcov/
 .coverage
 *.coverage
@@ -73,7 +73,7 @@ coverage-final.json
 target/
 node_modules/
 models/
-!/crates/lattice-core/src/domain/models/
+!/crates/sourcework-core/src/domain/models/
 .cache/
 .fastembed_cache/
 .turbo/
@@ -84,7 +84,7 @@ models/
 /.audit/
 /.claude/
 /AGENTS.md
-/lattice/
+/sourcework/
 /artifacts/
 /crashes/
 /archive/crashes/
@@ -99,7 +99,7 @@ e2e/videos/
 
 # Compiled test binaries
 test_context_manager
-crates/lattice-desktop/test_web_archive_security
+crates/sourcework-desktop/test_web_archive_security
 
 # Database files
 *.db
@@ -107,10 +107,10 @@ crates/lattice-desktop/test_web_archive_security
 *.db-wal
 
 # Runtime artifacts
-crates/lattice-desktop/crashes/
-crates/lattice-desktop/test_output.txt
-crates/lattice-desktop/build_output.txt
-crates/lattice-desktop/build_error.txt
+crates/sourcework-desktop/crashes/
+crates/sourcework-desktop/test_output.txt
+crates/sourcework-desktop/build_output.txt
+crates/sourcework-desktop/build_error.txt
 /build_output.txt
 /CHAT_QA_TEST_REPORT.md
 /SEARCH_E2E_TEST_REPORT.md
@@ -124,8 +124,8 @@ docs/audit/
 
 # Conversation-memory evaluation traces. These contain conversation text; the
 # harness writes them to the system temp dir by default, and this covers the case
-# where someone points LATTICE_EVAL_LOG_DIR at the repository.
-lattice-conversation-memory-evals-*.jsonl
+# where someone points SOURCEWORK_EVAL_LOG_DIR at the repository.
+sourcework-conversation-memory-evals-*.jsonl
 
 # Personal course requests stay local (the repository is public)
 /evals/courses/requests/1-dotnet-interview.json

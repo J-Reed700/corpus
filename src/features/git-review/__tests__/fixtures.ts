@@ -16,11 +16,11 @@ export const ok = <T>(data: T): { ok: true; data: T } => ({ ok: true, data });
 /** A command's failure: the backend's words. */
 export const failed = (error: string) => ({ ok: false as const, error });
 
-export const ROOT = '/code/lattice';
+export const ROOT = '/code/sourcework';
 
 export const repositoryFixture = (overrides: Partial<Wire.GitRepositoryDto> = {}): Wire.GitRepositoryDto => ({
   root: ROOT,
-  name: 'lattice',
+  name: 'sourcework',
   head: { kind: 'branch', name: 'feat/review', commit: 'a'.repeat(40) },
   defaultBranch: 'main',
   detectedDefaultBranch: 'main',

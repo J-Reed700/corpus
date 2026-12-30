@@ -1,4 +1,4 @@
-# Lattice Tokens — Specification
+# Sourcework Tokens — Specification
 
 **Status:** adopted. Token names and values below match `src/index.css` and `tailwind.config.js` as of 2026-10-02. Where the shipped values moved away from the first draft (warm neutrals, a copper accent, more surface, shadow and radius steps), the tables give the shipped value; §11–§12 keep the draft's reasoning as history.
 **Supersedes:** the old shadcn block in `src/index.css`, `src/styles/themes.css` (deleted), and in `tailwind.config.js` the `brand.*` and `accent.{purple,pink,orange,emerald}` colors, fluid `fontSize`, `fluid-*` spacing, glow shadow, bounce easing, and shimmer/fadeIn/glow-pulse animations
@@ -476,9 +476,9 @@ Candidates considered: **neutral-zinc (shadcn default), violet, amber, steel blu
 - **IA-orange / red-orange** (~`15°`) is warm and editorial but sits too close to `--danger`.
 - **Steel blue** (~`215°`) paired beautifully with the Source Serif 4 decision but sits only 5° from the `220°` neutrals — functionally invisible at the sizes accents actually appear (1px focus rings, 2px borders, 12px chips). Identity cost: high. Rejected.
 - **Amber (`38°`)** was the previous pick. It was warm, editorial, legibly distinct from cool-neutral surfaces, and nodded to analog / paper / editor highlight. **Rejected because it's not industry-standard for AI tools** — amber signals "editorial" or "writing tool," not "LLM-adjacent knowledge product." For a local-first tool that runs AI workflows, the category signal matters: users reach for violet UIs to mean "this is the kind of place where AI happens." Amber read as craft but not as *tribe*.
-- **Violet (`252°`)** — claude.ai, Perplexity, Linear all run a near-identical hue. Adopting it places Lattice in the AI-tooling tribe it belongs to without copying any one app outright. At L=72% it holds 5.35:1 on dark bg (AA body), has unmistakable presence at 1px, and gives maximum hue distance (224°) from the orange warning.
+- **Violet (`252°`)** — claude.ai, Perplexity, Linear all run a near-identical hue. Adopting it places Sourcework in the AI-tooling tribe it belongs to without copying any one app outright. At L=72% it holds 5.35:1 on dark bg (AA body), has unmistakable presence at 1px, and gives maximum hue distance (224°) from the orange warning.
 
-**Defense in one sentence:** Violet because it's the category signal for AI-adjacent knowledge tools, clears AA at the lifted L=72% tuning, and leaves warning orange unambiguous at the opposite side of the wheel — so Lattice reads as part of the right tribe without copying any single app.
+**Defense in one sentence:** Violet because it's the category signal for AI-adjacent knowledge tools, clears AA at the lifted L=72% tuning, and leaves warning orange unambiguous at the opposite side of the wheel — so Sourcework reads as part of the right tribe without copying any single app.
 
 **Discipline cost noted.** Violet wants to expand: any gradient, panel fill, or large hero use will push the app toward generic-AI-startup chrome. Restrict to focus rings, selected-state borders, link text, and ≤32px solid surfaces. Enforced in review + lint.
 
@@ -500,7 +500,7 @@ The first draft of this spec ended with a list of open questions. This revision 
 
 | Question | Decision | Rationale |
 |---|---|---|
-| Accent hue: amber, steel blue, or violet? | **Violet.** Final: `#8B72FF` (`252 100% 72%`) dark; `#5538E0` (`252 75% 55%`) light. | Amber was the prior pick (warm, editorial) but doesn't read as industry-standard for AI tools. Violet is the category signal (claude.ai, Perplexity, Linear). Steel blue paired best with the serif but sat only 5° from the `220°` neutrals — functionally invisible. Violet clears AA at L=72% and places Lattice in the right tribe. |
+| Accent hue: amber, steel blue, or violet? | **Violet.** Final: `#8B72FF` (`252 100% 72%`) dark; `#5538E0` (`252 75% 55%`) light. | Amber was the prior pick (warm, editorial) but doesn't read as industry-standard for AI tools. Violet is the category signal (claude.ai, Perplexity, Linear). Steel blue paired best with the serif but sat only 5° from the `220°` neutrals — functionally invisible. Violet clears AA at L=72% and places Sourcework in the right tribe. |
 | Should accent amber be brighter (`#f5a524`) or darker? | **Superseded.** Accent moved to violet entirely. | Kept in log for history: during the amber phase, darker (`#cb8919`) was chosen over brighter for editorial read. Moot now. |
 | Warning hue at `38°` or shift to `28°`? | **`28°`.** | Decided during the amber phase to avoid accent/warning collision. Still correct under violet — with accent at `252°`, warning at `28°` gives 224° hue distance (maximum) and reads as unambiguous red-orange caution. |
 | `text-base` at 15px (density) or 16px (convention)? | **16px.** | Josh chose convention. Gives up ~6% vertical density per body line; gains zero-surprise behavior for rendered prose, OS zoom, and accessibility. Density is still recoverable via `text-sm` (14px) where chrome needs it. |

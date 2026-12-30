@@ -36,7 +36,7 @@ describe('buildPassageTextRenderer', () => {
   it('wraps only the needle and escapes the rest', () => {
     const render = buildPassageTextRenderer('the sample');
     const output = render({ str: 'before the sample <b>after</b>' });
-    expect(output).toContain('<mark class="lattice-pdf-mark">the sample</mark>');
+    expect(output).toContain('<mark class="sourcework-pdf-mark">the sample</mark>');
     expect(output).toContain('&lt;b&gt;after&lt;/b&gt;');
   });
 
@@ -51,7 +51,7 @@ describe('buildPassageTextRenderer', () => {
   it('escapes a needle that itself contains markup', () => {
     const render = buildPassageTextRenderer('<b>');
     const output = render({ str: 'x <b> y' });
-    expect(output).toBe('x <mark class="lattice-pdf-mark">&lt;b&gt;</mark> y');
+    expect(output).toBe('x <mark class="sourcework-pdf-mark">&lt;b&gt;</mark> y');
   });
 
   it('matches case-insensitively', () => {

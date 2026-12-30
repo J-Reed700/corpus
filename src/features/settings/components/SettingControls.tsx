@@ -18,7 +18,7 @@ import {
 } from '@/components/ui';
 import { cn } from '@/lib/dom/utils';
 
-const EMPTY_SENTINEL = '__lattice_select_empty__';
+const EMPTY_SENTINEL = '__sourcework_select_empty__';
 
 export interface SelectOption {
   value: string;

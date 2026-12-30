@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Lattice will be documented in this file.
+All notable changes to Sourcework will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Memory** (`/memory`, ⌘9): one page for everything Lattice remembers. Add, search, check, correct, forget and restore memories, see the words each came from and its earlier versions, and change which chats use it. Restoring a memory never shares it more widely than before, and memories suggested by connected apps wait in **Proposals** for you to accept
+- **Memory** (`/memory`, ⌘9): one page for everything Sourcework remembers. Add, search, check, correct, forget and restore memories, see the words each came from and its earlier versions, and change which chats use it. Restoring a memory never shares it more widely than before, and memories suggested by connected apps wait in **Proposals** for you to accept
   - Migrations `20261223180000_memory_control_plane.sql`, `20261223190000_memory_forget_requested_here.sql`
 - **Memory Hub settings** (**Settings → Storage & Backups → Memory Hub**): run the Hub inside the app, connect to a Hub on another machine, set each space's sensitivity, create and revoke tokens for AI apps with a preview of what each can read, and read the access log. A saved Hub token is only ever sent to the Hub it was saved for
 - **Where a document came from**: the Library's **Related** panel names the app or device that added a document through the Memory Hub, and warns about untrusted sources
@@ -56,16 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Performance & hot-path hardening**: NEON/AVX SIMD cosine similarity on unaligned slices, O(N) SSE stream buffering, compiled static regexes, split-GGUF memory estimation, persistent Whisper thread pool, and removal of arbitrary internal truncation caps in favor of pagination/streaming
 - **Rust safety & lifecycle hardening**: workspace-wide `unsafe_code = "deny"` and clippy panic, indexing, and `string_slice` denials, safe UTF-8 char-boundary chunking, durable shutdown flushing, and cleaner process/Wasmtime lifecycle boundaries
-- **Opening Lattice no longer loads the chat and utility models**: each loads when something first needs it, so a large local model takes no memory until then. The first answer after opening waits for the load, and suggested questions in an empty chat wait for a model that is already loaded
+- **Opening Sourcework no longer loads the chat and utility models**: each loads when something first needs it, so a large local model takes no memory until then. The first answer after opening waits for the load, and suggested questions in an empty chat wait for a model that is already loaded
 - The navigation rail can be collapsed to icons on a wide window (**Collapse** at its bottom); the choice is remembered
-- **Study left the rail**: flashcard decks moved into Learning Studio's Recall (`lattice-learning::recall`), with study commands served by the `learning` plugin (no separate `study` plugin)
+- **Study left the rail**: flashcard decks moved into Learning Studio's Recall (`sourcework-learning::recall`), with study commands served by the `learning` plugin (no separate `study` plugin)
   - Explorer took Study's ⌘6 slot
 - Startup JavaScript is back under the 1,050,000-byte budget checked by `scripts/check-initial-js-budget.mjs`: icon, date and command-menu code now loads with the page that uses it
 - Learning Studio's library text read moved behind a repository so the repository-barrier and layer-boundary checks pass
 - **Developer scripts**: `npm run dev` and `npm run build` now run `tauri dev` and `tauri build`. The old launchers under `scripts/dev/` and `scripts/build/` are gone, with their `build:*`, `checksums` and `bundle:python` shortcuts: they built a Python backend and sidecar the app no longer has, asked Cargo for features that don't exist, and their `kill`, `restart` and `clean-all` commands killed every Node and Cargo process on the machine. The eval-integrity workflow now runs every test in `scripts/` and `scripts/catalog/`, whatever it is named, which picks up five that no workflow ran
 - **Studio's Sources list pages instead of running on forever**: the Library column of an active program shows 10 sources at a time, with first/previous/next/last controls and a 10/25/50/100 per-page choice above the list. The choice is remembered, a new filter or search starts again at page 1, and opening a search match turns to the page that holds it
 - **Search and download failures say what went wrong**: the four search commands return a real error instead of a failure inside a successful reply, so the command palette and search show the backend's reason; download, Hugging Face and search messages add the detail after a generic message ("Network error: connection reset")
-- **Backend structure**: cross-feature dependency cycles (`feature-cycle`) and unallowlisted cross-feature edges (`feature-edge`) are both down to `0` (with only 6 explicit reasoned edges in `scripts/rust-architecture-check/feature-graph.txt`), enforced in CI by `scripts/rust-architecture-check`. Shared types moved into `lattice-core`, the largest backend files were split by responsibility, and `Result<_, String>` errors were replaced with `AppError` and `ApiError`
+- **Backend structure**: cross-feature dependency cycles (`feature-cycle`) and unallowlisted cross-feature edges (`feature-edge`) are both down to `0` (with only 6 explicit reasoned edges in `scripts/rust-architecture-check/feature-graph.txt`), enforced in CI by `scripts/rust-architecture-check`. Shared types moved into `sourcework-core`, the largest backend files were split by responsibility, and `Result<_, String>` errors were replaced with `AppError` and `ApiError`
 - **Smaller files**: 38 more large backend files (search, indexing, downloads, models, tags, Learning repositories, DTOs, lesson generation and curriculum planning, settings contracts, IPC, the explorer index, the web archive, Whisper transcription, document storage) and 9 of the largest React components and hooks (chat panel, composer, message, library browser, practical workbench, search and tuning settings) were split by responsibility; behaviour and import paths are unchanged
 - **BREAKING**: FTS5 schema changed from chunk-level to document-level; existing databases are automatically migrated on startup and the FTS5 index is rebuilt from existing chunks with no manual steps required
 
@@ -100,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Before this repository (to 2026-04-27)
 
-Lattice was developed in a private repository for over a year before moving here on 2026-04-27. That initial import established the Tauri v2 + React/TypeScript desktop shell, local SQLite + FTS5 + vector hybrid search, markdown notes with wikilinks/backlinks/tags/daily notes, cited chat over local files, and local-first storage with no telemetry. See [README.md](README.md) and [docs/RUST_ARCHITECTURE.md](docs/architecture/RUST_ARCHITECTURE.md) for current architecture, platform support, and setup.
+Sourcework was developed in a private repository for over a year before moving here on 2026-04-27. That initial import established the Tauri v2 + React/TypeScript desktop shell, local SQLite + FTS5 + vector hybrid search, markdown notes with wikilinks/backlinks/tags/daily notes, cited chat over local files, and local-first storage with no telemetry. See [README.md](README.md) and [docs/RUST_ARCHITECTURE.md](docs/architecture/RUST_ARCHITECTURE.md) for current architecture, platform support, and setup.
 
 ---
 
@@ -130,4 +130,4 @@ We follow Semantic Versioning:
 
 ---
 
-[Unreleased]: https://github.com/J-Reed700/lattice/commits/main
+[Unreleased]: https://github.com/J-Reed700/sourcework/commits/main

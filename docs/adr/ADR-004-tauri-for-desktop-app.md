@@ -4,11 +4,11 @@
 
 **Accepted** - Implemented in Phase 1 (2025-11-15)
 
-Status (2026-10-02): decision stands (Tauri 2.11, React 19, Vite). The snippets below are illustrative and partly Tauri 1-shaped: the real config is `crates/lattice-desktop/tauri.conf.json` (identifier `tech.lattice.app`), permissions are Tauri 2 capabilities in `crates/lattice-desktop/capabilities/main.json` (there is no allowlist), commands are grouped into one Tauri plugin per feature and registered by `crates/lattice-desktop/src/plugins/mod.rs`, bindings are generated to `src/lib/bindings.ts` by the `export_bindings` binary (`npm run bindings:generate`), there is no system tray or Tauri updater (update checks query GitHub Releases in `features/updates/`), and `tauri-plugin-single-instance` allows one running instance.
+Status (2026-10-02): decision stands (Tauri 2.11, React 19, Vite). The snippets below are illustrative and partly Tauri 1-shaped: the real config is `crates/sourcework-desktop/tauri.conf.json` (identifier `tech.lattice.app`), permissions are Tauri 2 capabilities in `crates/sourcework-desktop/capabilities/main.json` (there is no allowlist), commands are grouped into one Tauri plugin per feature and registered by `crates/sourcework-desktop/src/plugins/mod.rs`, bindings are generated to `src/lib/bindings.ts` by the `export_bindings` binary (`npm run bindings:generate`), there is no system tray or Tauri updater (update checks query GitHub Releases in `features/updates/`), and `tauri-plugin-single-instance` allows one running instance.
 
 ## Context
 
-Lattice requires a **cross-platform desktop application** that provides:
+Sourcework requires a **cross-platform desktop application** that provides:
 
 - **Local-first architecture**: All data processing happens on the user's device
 - **Native performance**: Fast vector search, embedding generation, and file system monitoring
@@ -35,7 +35,7 @@ We will use **Tauri 2.0** as the desktop application framework, combining:
 ```json
 {
   "package": {
-    "productName": "Lattice",
+    "productName": "Sourcework",
     "version": "0.1.0"
   },
   "build": {
@@ -46,7 +46,7 @@ We will use **Tauri 2.0** as the desktop application framework, combining:
   },
   "tauri": {
     "bundle": {
-      "identifier": "com.lattice.app",
+      "identifier": "com.sourcework.app",
       "targets": ["dmg", "msi", "appimage", "deb"],
       "icon": ["icons/icon.png"]
     },
@@ -111,7 +111,7 @@ const results = await invoke<SearchResult[]>('search_documents', {
 #### Project Structure
 
 ```
-lattice/
+sourcework/
 ├── src/                      # React frontend
 │   ├── components/          # UI components
 │   ├── hooks/               # Custom hooks
@@ -119,7 +119,7 @@ lattice/
 │   ├── lib/bindings.ts      # Generated IPC bindings
 │   ├── types/               # TypeScript types
 │   └── main.tsx             # Entry point
-├── crates/lattice-desktop/               # Rust backend
+├── crates/sourcework-desktop/               # Rust backend
 │   ├── src/
 │   │   ├── features/        # One vertical slice per feature (commands, plugin.rs, use cases)
 │   │   ├── plugins/mod.rs   # Registers every feature plugin
@@ -263,7 +263,7 @@ lattice/
 
 ## Performance Benchmarks
 
-Comparing Tauri vs Electron for Lattice use case:
+Comparing Tauri vs Electron for Sourcework use case:
 
 | Metric | Tauri | Electron | Improvement |
 |--------|-------|----------|-------------|
@@ -392,7 +392,7 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateResponse, Stri
 
 1. **Mobile support**: Tauri Mobile (iOS/Android) when stable
 2. **Plugin system**: Allow community extensions via WebAssembly
-3. **Multi-instance**: Support multiple Lattice instances with different databases
+3. **Multi-instance**: Support multiple Sourcework instances with different databases
 4. **Cloud sync**: Optional backend integration for cross-device sync
 
 ## References

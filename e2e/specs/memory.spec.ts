@@ -109,11 +109,11 @@ test('a long list draws only what is on screen, and a bulk action reaches only w
 
 test('a memory is moved to another project and found under it', async ({ page, backend }) => {
   backend.state.memories = [memoryItem({
-    id: 'mem_pr', label: 'Prefers small pull requests', scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice',
+    id: 'mem_pr', label: 'Prefers small pull requests', scope: 'folder', folderRoot: '/work/sourcework', folderName: 'sourcework',
   })];
   await page.goto('/memory');
-  await expect(rows(page)).toContainText(['Project: lattice']);
-  await views(page).getByRole('button', { name: /lattice/ }).click();
+  await expect(rows(page)).toContainText(['Project: sourcework']);
+  await views(page).getByRole('button', { name: /sourcework/ }).click();
   await rows(page).getByRole('button', { name: /Prefers small/ }).click();
   await details(page).getByRole('combobox', { name: 'Change memory scope' }).click();
   await page.getByRole('option', { name: /^other Project/ }).click();

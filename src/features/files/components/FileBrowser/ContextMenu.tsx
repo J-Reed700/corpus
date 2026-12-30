@@ -181,7 +181,7 @@ export function ContextMenu({
       disabled: false,
     }] : []),
     ...(canPreview && onViewInRecall ? [{
-      id: 'view-in-lattice',
+      id: 'view-in-sourcework',
       label: 'View in Sourcework',
       icon: <Eye className="w-4 h-4" />,
       action: () => {

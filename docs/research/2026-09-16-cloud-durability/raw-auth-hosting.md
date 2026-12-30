@@ -1,6 +1,6 @@
 I have comprehensive coverage across all seven topics. Delivering the report now — the hosting and compliance agents are still running, but I covered both areas independently.
 
-# Accounts / Auth + Hosting for Lattice Cloud Sync — Research Report
+# Accounts / Auth + Hosting for Sourcework Cloud Sync — Research Report
 
 **Compiled 2026-09-16.** Sources are linked inline. Confidence markers: **[V]** = verified on a primary page this session · **[S]** = secondary source only · **[U]** = unverified / conflicting. A session-wide WebSearch cap was hit partway through, so later work was done via direct WebFetch and the GitHub API; that's why some items are marked [U] rather than confirmed.
 
@@ -30,7 +30,7 @@ I have comprehensive coverage across all seven topics. Delivering the report now
 
 1. **WorkOS AuthKit is free to 1,000,000 MAU**, then $2,500 per additional 1M. **[V]** Passkeys, MFA, social, and Magic Auth are included. It supports **PKCE without a client secret**, and — critically for you — its docs carry an explicit exception: *"`http://127.0.0.1` allowed in production for native clients."* **[V]** That single line is why it beats Clerk and Supabase for a desktop app; most vendors don't document desktop at all.
 
-2. **Use loopback, not a `lattice://` deep link.** Google's own docs now say *"Custom URI schemes are no longer supported due to the risk of app impersonation"*, while loopback remains the recommended desktop mechanism. **[V]** Apple refuses both — its redirect URI *"must use the HTTPS protocol, include a domain name, and can't contain an IP address or `localhost`."* **[V]** And Tauri's deep-link path is **currently broken on packaged Linux builds** — [tauri#15928](https://github.com/tauri-apps/tauri/issues/15928), open since 2026-08-28, the bundler omits `%u` from the `.desktop` Exec line so the callback URL is silently dropped. Verified still unfixed on `dev` today.
+2. **Use loopback, not a `sourcework://` deep link.** Google's own docs now say *"Custom URI schemes are no longer supported due to the risk of app impersonation"*, while loopback remains the recommended desktop mechanism. **[V]** Apple refuses both — its redirect URI *"must use the HTTPS protocol, include a domain name, and can't contain an IP address or `localhost`."* **[V]** And Tauri's deep-link path is **currently broken on packaged Linux builds** — [tauri#15928](https://github.com/tauri-apps/tauri/issues/15928), open since 2026-08-28, the bundler omits `%u` from the `.desktop` Exec line so the callback URL is silently dropped. Verified still unfixed on `dev` today.
 
 3. **You almost certainly don't need Sign in with Apple.** Current Guideline 4.8 **[V]** exempts apps where *"Your app exclusively uses your company's own account setup and sign-in systems."* Ship only your own email/passkey login and 4.8 never triggers. Ship outside the Mac App Store (notarized DMG) and App Review doesn't apply at all. The moment you add "Sign in with Google," you owe an equivalent privacy-preserving option.
 
@@ -44,19 +44,19 @@ I have comprehensive coverage across all seven topics. Delivering the report now
 
 ---
 
-## 2. Findings specific to the Lattice codebase
+## 2. Findings specific to the Sourcework codebase
 
 These are grounded in the repo, not the web, and several change the plan.
 
-**The existing sync API has no authentication and trusts a client-supplied header.** `crates/lattice-sync/src/http/routes/sync.rs:87` reads `x-user-id`, parses it as `i64`, and uses it as the tenant key. Any client can set it to any integer and read any user's data. It's clearly placeholder code, but it's the exact seam where auth must land and it must not ship.
+**The existing sync API has no authentication and trusts a client-supplied header.** `crates/sourcework-sync/src/http/routes/sync.rs:87` reads `x-user-id`, parses it as `i64`, and uses it as the tenant key. Any client can set it to any integer and read any user's data. It's clearly placeholder code, but it's the exact seam where auth must land and it must not ship.
 
-**The sync schema stores plaintext notes.** `crates/lattice-sync/migrations/0001_sync_init.sql` defines `document_heads` and `document_ops` with `title TEXT`, `content TEXT`, `path TEXT`. There are **no crypto dependencies anywhere** in either `Cargo.toml`. The current design is a plaintext server-side note store — the opposite of the E2EE posture the privacy positioning implies.
+**The sync schema stores plaintext notes.** `crates/sourcework-sync/migrations/0001_sync_init.sql` defines `document_heads` and `document_ops` with `title TEXT`, `content TEXT`, `path TEXT`. There are **no crypto dependencies anywhere** in either `Cargo.toml`. The current design is a plaintext server-side note store — the opposite of the E2EE posture the privacy positioning implies.
 
 **E2EE vs. the current conflict model is a real design tension.** The schema has `conflicts.resolution_content TEXT`, implying server-side merge. That's incompatible with E2EE, where the server sees only opaque ciphertext. **Decide on E2EE before you freeze the wire format**, because it changes the API shape, kills server-side merge, and determines the recovery UX.
 
 **There is already a home-rolled auth system — in Python.** `src/api/src/auth/` (FastAPI) has JWT, bcrypt, MFA rate limiting, and a token blacklist. `jwt.py` signs with a **shared secret** (`settings.jwt_secret_key`, separate access/refresh secrets) — i.e. HS256, no JWKS, no asymmetric keys. The Rust rewrite hasn't carried any of it over. So the real decision is: **port home-rolled auth to Rust, or adopt an IdP during the rewrite.** Adopting an IdP means moving from HS256 shared-secret to RS256/ES256 + JWKS.
 
-**JWKS crate compatibility.** Your `lattice-sync` is on **axum 0.8**. The most-cited crate, `jwt-authorizer` 0.15.0, depends on **axum ^0.7** and was last published **2024-08-27** **[V]** — it will not work. Use **`axum-jwt-auth` 0.7.0** (published 2026-05-19, axum ^0.8, jsonwebtoken ^10, remote JWKS with automatic caching and hourly background refresh) **[V]**, or `axum-jwks` 0.12.0 (2025-06-06, axum ^0.8) **[V]**.
+**JWKS crate compatibility.** Your `sourcework-sync` is on **axum 0.8**. The most-cited crate, `jwt-authorizer` 0.15.0, depends on **axum ^0.7** and was last published **2024-08-27** **[V]** — it will not work. Use **`axum-jwt-auth` 0.7.0** (published 2026-05-19, axum ^0.8, jsonwebtoken ^10, remote JWKS with automatic caching and hourly background refresh) **[V]**, or `axum-jwks` 0.12.0 (2025-06-06, axum ^0.8) **[V]**.
 
 **macOS signing is ad-hoc.** `tauri.conf.json` has `"signingIdentity": "-"` and `"entitlements": null`. Ad-hoc signing means the macOS Keychain designated requirement changes between builds, which triggers the "app wants to access keychain" prompt — and blocks notarization entirely. You need a real Developer ID identity before shipping keyring-stored refresh tokens.
 
@@ -123,7 +123,7 @@ Lower than folklore suggests. Clerk exports users **including password hashes** 
 
 **Plugin versions [V]:** `tauri-plugin-deep-link` 2.4.10 (2026-08-31; 3.0.0-alpha.0 on 2026-09-13) · `tauri-plugin-single-instance` 2.4.4 · `tauri-plugin-oauth` 2.1.0 (2026-07-07, 215 stars, last push 2026-09-15) · `tauri-plugin-opener` 2.5.5.
 
-**RFC 8252 is normative and unambiguous [V]:** *"native apps MUST NOT use embedded user-agents to perform authorization requests"*; *"Public native app clients MUST implement PKCE"*; *"The authorization server MUST allow any port to be specified at the time of the request for loopback IP redirect URIs."* Note that RFC-conformant private-use schemes are reverse-DNS (`tech.lattice.app:/callback`), not `lattice://`.
+**RFC 8252 is normative and unambiguous [V]:** *"native apps MUST NOT use embedded user-agents to perform authorization requests"*; *"Public native app clients MUST implement PKCE"*; *"The authorization server MUST allow any port to be specified at the time of the request for loopback IP redirect URIs."* Note that RFC-conformant private-use schemes are reverse-DNS (`tech.lattice.app:/callback`), not `sourcework://`.
 
 **Google bans embedded webviews outright [V]** (policy page last modified 2026-08-05): *"A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control."* Tauri's webview *is* WKWebView/WebView2 — exactly the class named. Violations return `disallowed_useragent`.
 
@@ -263,7 +263,7 @@ All figures verified on vendor pages this session unless marked.
 3. **Split account-recovery from data-recovery.** Proton is the clearest model **[V]**: recovery *phrase* restores password **and** data; recovery *file* restores data only; recovery email/phone resets password only — *"If you have a password reset method and no data recovery method, you'll lose access to everything that was on your account before the password reset."*
 4. **Enclave-escrowed secret behind a low-entropy PIN.** Signal SVR. **Out of reach for a 1–2 person team** — it needs HSM/enclave infrastructure and attestation.
 
-**The local-first insight that makes this easy for Lattice:** because the vault lives on disk, losing the sync passphrase costs the user their *backup*, not their *notes*. Obsidian's documented remedy is exactly that — reset the remote vault and re-upload from a device that still has the data. That makes **pattern 1 (unrecoverable) genuinely shippable**, with pattern 2 as a later upgrade. Ship a downloadable recovery key at setup and a blunt confirmation dialog.
+**The local-first insight that makes this easy for Sourcework:** because the vault lives on disk, losing the sync passphrase costs the user their *backup*, not their *notes*. Obsidian's documented remedy is exactly that — reset the remote vault and re-upload from a device that still has the data. That makes **pattern 1 (unrecoverable) genuinely shippable**, with pattern 2 as a later upgrade. Ship a downloadable recovery key at setup and a blunt confirmation dialog.
 
 ---
 
@@ -280,7 +280,7 @@ All figures verified on vendor pages this session unless marked.
 
 **What BYOS costs:** credential-entry friction; conflict resolution with no server arbiter; no server-side versioning or dedup; no cross-device discovery; no share links; support burden multiplied across N backends that each fail differently; and **you still need some identity to license the paid tier**.
 
-**The honest reading for Lattice:** BYOS is a strong *free tier* and a poor *only* option. Obsidian's model is the proof — free users bring their own Dropbox/iCloud/Syncthing, and **Obsidian Sync at $4/user/mo annual** (1 GB, 5 MB file cap, 1-month history) or **$8/mo Plus** (10 GB, 200 MB files, 12-month history) exists precisely because BYOS doesn't deliver the experience people will pay for. **[V]** Given you already have a sync server and schema in the repo, BYOS is a complement, not a pivot.
+**The honest reading for Sourcework:** BYOS is a strong *free tier* and a poor *only* option. Obsidian's model is the proof — free users bring their own Dropbox/iCloud/Syncthing, and **Obsidian Sync at $4/user/mo annual** (1 GB, 5 MB file cap, 1-month history) or **$8/mo Plus** (10 GB, 200 MB files, 12-month history) exists precisely because BYOS doesn't deliver the experience people will pay for. **[V]** Given you already have a sync server and schema in the repo, BYOS is a complement, not a pivot.
 
 ---
 
@@ -310,7 +310,7 @@ All figures verified on vendor pages this session unless marked.
 
 Two sibling tracks are still running despite wrap-up requests. I have independent coverage of their topics, so here is the report.
 
-# Lattice: Accounts, Auth, Hosting & Ops — Research Report
+# Sourcework: Accounts, Auth, Hosting & Ops — Research Report
 **Compiled 2026-09-16.** Confidence markers: `[V]` = verified on a primary/vendor page this session · `[S]` = secondary source only · `[U]` = unverified, conflicting, or possibly stale.
 
 > **Two caveats up front.** (1) This session's WebSearch budget was exhausted early (200/200), so later work was done via direct WebFetch on guessed URLs and the `gh` CLI. Coverage of vendor primary docs and GitHub is strong; coverage of forums/blogs is thin. (2) Two sibling research tracks (hosting deep-dive, compliance/BYOS deep-dive) were still running at delivery; I covered both topics independently, but their reports may add depth later.
@@ -321,13 +321,13 @@ Two sibling tracks are still running despite wrap-up requests. I have independen
 
 Before the market research, four facts from the repository that change what you're actually deciding:
 
-1. **The sync server already exists and has no authentication.** `crates/lattice-sync/` is axum 0.8 + sqlx 0.8 + Postgres with `/devices/register`, `/push`, `/pull`, `/ack`, `/conflicts/resolve`. Identity comes from `user_id_from_headers`, which reads a plaintext `x-user-id` header and parses it as an `i64`. Any client can be any user by setting one header. This is the exact seam where auth goes, and it must not ship as-is.
+1. **The sync server already exists and has no authentication.** `crates/sourcework-sync/` is axum 0.8 + sqlx 0.8 + Postgres with `/devices/register`, `/push`, `/pull`, `/ack`, `/conflicts/resolve`. Identity comes from `user_id_from_headers`, which reads a plaintext `x-user-id` header and parses it as an `i64`. Any client can be any user by setting one header. This is the exact seam where auth goes, and it must not ship as-is.
 
-2. **The current schema is the opposite of end-to-end encrypted.** `crates/lattice-sync/migrations/0001_sync_init.sql` stores `path TEXT`, `title TEXT`, `content TEXT` in plaintext, and `conflicts.resolution_content TEXT` implies **server-side** conflict resolution. There are no crypto crates in either `Cargo.toml`. **The E2EE decision must be made before you freeze this schema and wire format** — E2EE makes server-side content merge impossible, which directly contradicts the design already in the migration.
+2. **The current schema is the opposite of end-to-end encrypted.** `crates/sourcework-sync/migrations/0001_sync_init.sql` stores `path TEXT`, `title TEXT`, `content TEXT` in plaintext, and `conflicts.resolution_content TEXT` implies **server-side** conflict resolution. There are no crypto crates in either `Cargo.toml`. **The E2EE decision must be made before you freeze this schema and wire format** — E2EE makes server-side content merge impossible, which directly contradicts the design already in the migration.
 
 3. **You already rolled your own auth once, in Python.** `src/api/src/auth/` is a FastAPI JWT system (bcrypt, MFA rate limiter, token blacklist, separate access/refresh secrets). `jwt.py` signs with `settings.jwt_secret_key` — a **shared secret (HS256-style), not asymmetric**, so there is no JWKS. Any move to a hosted IdP (or to a sane self-issued scheme) means switching to RS256/ES256 + JWKS.
 
-4. **macOS signing is ad-hoc.** `crates/lattice-desktop/tauri.conf.json` has `"signingIdentity": "-"`, `"entitlements": null`, identifier `tech.lattice.app`, and only the `shell` plugin registered. Ad-hoc signing means the macOS Keychain designated requirement changes between builds → **keychain re-prompts on every rebuild**, and no notarized distribution. You need a real Developer ID ($99/yr) before storing refresh tokens in the keyring is pleasant.
+4. **macOS signing is ad-hoc.** `crates/sourcework-desktop/tauri.conf.json` has `"signingIdentity": "-"`, `"entitlements": null`, identifier `tech.lattice.app`, and only the `shell` plugin registered. Ad-hoc signing means the macOS Keychain designated requirement changes between builds → **keychain re-prompts on every rebuild**, and no notarized distribution. You need a real Developer ID ($99/yr) before storing refresh tokens in the keyring is pleasant.
 
 Good news: `tauri-plugin-shell` resolves to **2.3.4** in `Cargo.lock`, past the 2.2.1 fix for CVE-2025-31477, so you are **not** exposed to that. `keyring` resolves to **3.6.3** (current is 4.2.0); `tauri` is pinned at `=2.9.5`.
 
@@ -435,7 +435,7 @@ The community plugin [`Profiidev/tauri-plugin-webauthn`](https://github.com/Prof
 - *"native apps MUST NOT use embedded user-agents to perform authorization requests"* (§8.12)
 - *"Public native app clients MUST implement the Proof Key for Code Exchange (PKCE)"* (§8.1)
 - *"The authorization server MUST allow any port to be specified at the time of the request for loopback IP redirect URIs"* (§7.3)
-- Private-use schemes *"MUST use a URI scheme based on a domain name under their control, expressed in reverse order"* — so RFC-conformant for you is `tech.lattice.app:/callback`, **not** `lattice://callback`.
+- Private-use schemes *"MUST use a URI scheme based on a domain name under their control, expressed in reverse order"* — so RFC-conformant for you is `tech.lattice.app:/callback`, **not** `sourcework://callback`.
 
 **Google bans embedded webviews outright** `[V]` (policy page last modified 2026-08-05): *"A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control."* Tauri's webview **is** WKWebView/WebView2 — precisely the named class.
 
@@ -619,7 +619,7 @@ On whether E2EE ciphertext is itself personal data in your hands: the governing 
 | **3. Split account-recovery vs data-recovery** | **Proton** — recovery *phrase* restores password **and** data; recovery *file* restores data only; recovery email/phone restores password only. *"If you have a password reset method and no data recovery method, you'll lose access to everything that was on your account before the password reset"* `[V]` | Most complete; conceptually hard to explain | Yes, with care |
 | **4. Enclave-escrowed secret behind a low-entropy PIN** | Signal SVR (HSM/SGX, guess-limited) | Best UX by far | **No — out of reach.** Requires operating attested secure hardware |
 
-**The insight that makes this easy for Lattice:** because you are **local-first**, losing the sync passphrase loses the *backup*, not the *notes*. Obsidian makes exactly this point — local copies stay safe; you reset the remote vault and re-upload. That reframes pattern 1 from "catastrophic" to "annoying", and it's the honest, shippable answer. **Say it in plain language at setup, not in a tooltip.**
+**The insight that makes this easy for Sourcework:** because you are **local-first**, losing the sync passphrase loses the *backup*, not the *notes*. Obsidian makes exactly this point — local copies stay safe; you reset the remote vault and re-upload. That reframes pattern 1 from "catastrophic" to "annoying", and it's the honest, shippable answer. **Say it in plain language at setup, not in a tooltip.**
 
 ---
 
@@ -684,7 +684,7 @@ Both remaining agents are still running despite wrap-up requests. I have indepen
 
 ---
 
-# Lattice: Accounts, Auth, Hosting & Ops for Optional Cloud Backup/Sync
+# Sourcework: Accounts, Auth, Hosting & Ops for Optional Cloud Backup/Sync
 **Research date: 2026-09-16.** Confidence markers: `[V]` verified on a primary/vendor page this session · `[S]` secondary source · `[U]` unverified or conflicting.
 
 > **Two caveats up front.** (1) This session's WebSearch budget was exhausted early (200/200), so later work was done via direct WebFetch on guessed URLs plus the `gh` CLI. Coverage of forums/Reddit/blog anecdotes is thin; vendor-primary-doc and GitHub coverage is strong. (2) Two sub-researchers (hosting breadth, compliance depth) had not returned when I wrote this; I re-verified their topics myself, but the compliance section has real gaps I flag explicitly in §6.
@@ -697,8 +697,8 @@ Both remaining agents are still running despite wrap-up requests. I have indepen
 
 Before any vendor decision, note what is already in the repo:
 
-- `crates/lattice-sync/src/http/routes/sync.rs` derives identity from a **plaintext `x-user-id` header**. `user_id_from_headers` parses an integer and trusts it. Any client can impersonate any user by setting a header. This is the exact seam where auth goes, and it must not ship.
-- `crates/lattice-sync/migrations/0001_sync_init.sql` stores `title`, `content`, and `path` as **plaintext `TEXT`**. There are **no crypto crates** in either `Cargo.toml`. The current prototype is a plaintext server-side note store — the opposite of the privacy posture the product markets.
+- `crates/sourcework-sync/src/http/routes/sync.rs` derives identity from a **plaintext `x-user-id` header**. `user_id_from_headers` parses an integer and trusts it. Any client can impersonate any user by setting a header. This is the exact seam where auth goes, and it must not ship.
+- `crates/sourcework-sync/migrations/0001_sync_init.sql` stores `title`, `content`, and `path` as **plaintext `TEXT`**. There are **no crypto crates** in either `Cargo.toml`. The current prototype is a plaintext server-side note store — the opposite of the privacy posture the product markets.
 - `conflicts.resolution_content TEXT` implies **server-side conflict resolution on note content**, which is fundamentally incompatible with E2EE.
 
 **The E2EE decision must be made before you freeze the sync wire format**, because it changes the schema, deletes server-side merge, and determines the entire account-recovery UX. Retrofitting E2EE after launch means a migration of every user's data plus a breaking protocol change.
@@ -752,7 +752,7 @@ Self-hosted / other:
 
 ### 1.2 Rust / JWKS verification story
 
-This is where Lattice's existing stack constrains you. `lattice-sync` is on **axum 0.8**.
+This is where Sourcework's existing stack constrains you. `sourcework-sync` is on **axum 0.8**.
 
 | Crate | Version | Published | axum | Verdict |
 |---|---|---|---|---|
@@ -803,7 +803,7 @@ The community plugin `Profiidev/tauri-plugin-webauthn` (MIT, 20 stars, last push
 - *"native apps MUST NOT use embedded user-agents to perform authorization requests"*
 - *"Public native app clients MUST implement the Proof Key for Code Exchange (PKCE)"*
 - *"The authorization server MUST allow any port to be specified at the time of the request for loopback IP redirect URIs"*
-- RFC-conformant private-use schemes are reverse-DNS: `tech.lattice.app:/callback`, **not** `lattice://callback`. (Your identifier is already `tech.lattice.app` `[V]`.)
+- RFC-conformant private-use schemes are reverse-DNS: `tech.lattice.app:/callback`, **not** `sourcework://callback`. (Your identifier is already `tech.lattice.app` `[V]`.)
 
 **Google bans embedded webviews by policy** `[V]` (policy page last modified 2026-08-05): *"A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control."* Tauri's webview **is** WKWebView on macOS and WebView2 on Windows — precisely the class named.
 
@@ -815,9 +815,9 @@ It is masked in dev because `register_all()` writes a *different* `.desktop` fil
 
 **Loopback sidesteps all of this**, plus the cold-start race (your Rust listener is already running before you open the browser).
 
-### 2.3 Plugin inventory vs. what Lattice has
+### 2.3 Plugin inventory vs. what Sourcework has
 
-| Plugin | Latest | Lattice has |
+| Plugin | Latest | Sourcework has |
 |---|---|---|
 | `tauri-plugin-deep-link` | 2.4.10 (2026-08-31) | ❌ |
 | `tauri-plugin-single-instance` | 2.4.4 (2026-08-31) | ❌ |
@@ -835,7 +835,7 @@ If you do add deep links: **single-instance must be registered first** (docs: *"
 
 > *"Another login service is not required if: Your app exclusively uses your company's own account setup and sign-in systems."*
 
-**So: if Lattice offers only its own email/magic-link/passkey login and no Google/GitHub social sign-in, Guideline 4.8 does not apply.** That is a strong argument for skipping social login entirely — which also matches the privacy positioning. (Note the trap if you *do* add Google: your own plain email login would not satisfy the second bullet, since it can't keep the user's address private without an email-relay feature.)
+**So: if Sourcework offers only its own email/magic-link/passkey login and no Google/GitHub social sign-in, Guideline 4.8 does not apply.** That is a strong argument for skipping social login entirely — which also matches the privacy positioning. (Note the trap if you *do* add Google: your own plain email login would not satisfy the second bullet, since it can't keep the user's address private without an email-relay feature.)
 
 Guideline 4.8 **does** apply to the Mac App Store. But **a notarized direct-download DMG is not reviewed against the guidelines at all** — so if you distribute outside the Mac App Store, none of this binds you.
 
@@ -857,7 +857,7 @@ Two limits to design around: **100 refresh tokens per Google Account per client 
 
 ### 2.6 Keyring storage — three real pitfalls
 
-Lattice is on `keyring` **3.6.3**; latest is **4.2.0** (2026-08-29) `[V]`. The crate was restructured in 4.0 into `keyring-core` plus per-backend crates, but `keyring = "4"` with the `v1` feature keeps the old API — that's the right call for a small team.
+Sourcework is on `keyring` **3.6.3**; latest is **4.2.0** (2026-08-29) `[V]`. The crate was restructured in 4.0 into `keyring-core` plus per-backend crates, but `keyring = "4"` with the `v1` feature keeps the old API — that's the right call for a small team.
 
 **Windows: the cap is 2,560 bytes, not 512.** From Microsoft's `CREDENTIALA` reference `[V]`: `CredentialBlobSize` *"cannot be larger than CRED_MAX_CREDENTIAL_BLOB_SIZE (5\*512) bytes."* A refresh token fits easily; a **bundle** of ID + access + refresh token as one JSON blob does not — Entra access tokens alone run 2–4KB. **Store only the refresh token; keep access and ID tokens in memory.**
 
@@ -886,7 +886,7 @@ Lattice is on `keyring` **3.6.3**; latest is **4.2.0** (2026-08-29) `[V]`. The c
 
 ### The Cloudflare Workers verdict
 
-`workers-rs` does support axum via its `http` feature `[V]`. But the README states plainly: *"You've got to leave your threaded async runtimes at home; meaning no Tokio or async_std support"*, and *"All crates in your Worker project must compile to wasm32-unknown-unknown."* Lattice's `lattice-sync` is built on **tokio + sqlx with `runtime-tokio-rustls`** `[V]`. That does not port. You would rewrite the entire data layer against D1 or Hyperdrive, and the README itself warns to *"expect a few rough edges."* Combined with the 128MB isolate memory limit and the Free plan's 10ms CPU ceiling, **this is a rewrite, not a deployment target.** Rule it out.
+`workers-rs` does support axum via its `http` feature `[V]`. But the README states plainly: *"You've got to leave your threaded async runtimes at home; meaning no Tokio or async_std support"*, and *"All crates in your Worker project must compile to wasm32-unknown-unknown."* Sourcework's `sourcework-sync` is built on **tokio + sqlx with `runtime-tokio-rustls`** `[V]`. That does not port. You would rewrite the entire data layer against D1 or Hyperdrive, and the README itself warns to *"expect a few rough edges."* Combined with the 128MB isolate memory limit and the Free plan's 10ms CPU ceiling, **this is a rewrite, not a deployment target.** Rule it out.
 
 ### Object storage for encrypted blobs
 
@@ -988,7 +988,7 @@ Proton draws the distinction that matters most clearly `[V]`: **account recovery
 | **4. Enclave-escrowed secret, PIN-gated** | **Signal** SVR | Best UX; requires HSM/SGX infrastructure and audited attestation | ❌ Out of reach |
 | **5. Delegated/social** | **Apple ADP** recovery contacts; 1Password Business admin recovery | Needs a second trusted party | ❌ Not for consumer solo use |
 
-**Lattice's structural advantage: you are local-first.** Losing the sync passphrase loses the *backup*, not the *notes* — the local vault is untouched. Obsidian's help page makes exactly this point, recommending users disconnect and create a new remote vault. That means **Pattern 1 (+ an optional Pattern 2 recovery key) is defensible here in a way it wouldn't be for a cloud-primary product.** Say so loudly in the UI at setup.
+**Sourcework's structural advantage: you are local-first.** Losing the sync passphrase loses the *backup*, not the *notes* — the local vault is untouched. Obsidian's help page makes exactly this point, recommending users disconnect and create a new remote vault. That means **Pattern 1 (+ an optional Pattern 2 recovery key) is defensible here in a way it wouldn't be for a cloud-primary product.** Say so loudly in the UI at setup.
 
 ---
 
@@ -1056,7 +1056,7 @@ The compliance agent is still running; I have enough independent coverage to del
 
 ---
 
-# Accounts, Auth, Hosting & Ops for Lattice Cloud Backup/Sync
+# Accounts, Auth, Hosting & Ops for Sourcework Cloud Backup/Sync
 **Research date: 2026-09-16.** Confidence markers: `[V]` verified on a primary source this session · `[S]` secondary source · `[U]` unverified / conflicting / possibly stale.
 
 > **Method caveat up front:** this session's shared WebSearch budget (200 calls) was exhausted partway through by parallel research tracks. Later work was done via direct WebFetch on known URLs and the `gh` CLI. Several pricing pages (Hetzner, Render) render client-side and resisted fetching. Everything unresolved is listed in §10.
@@ -1067,9 +1067,9 @@ The compliance agent is still running; I have enough independent coverage to del
 
 ### The finding that should reframe the whole project
 
-Before any vendor decision, look at what's already in the repo. `crates/lattice-sync/` is a working axum 0.8 + sqlx 0.8 + Postgres sync service with device registration, push/pull, checkpoints and conflict resolution. Two things about it are load-bearing:
+Before any vendor decision, look at what's already in the repo. `crates/sourcework-sync/` is a working axum 0.8 + sqlx 0.8 + Postgres sync service with device registration, push/pull, checkpoints and conflict resolution. Two things about it are load-bearing:
 
-**1. There is no authentication at all.** `crates/lattice-sync/src/http/routes/sync.rs:87` derives user identity like this:
+**1. There is no authentication at all.** `crates/sourcework-sync/src/http/routes/sync.rs:87` derives user identity like this:
 
 ```
 fn user_id_from_headers(headers: &HeaderMap) -> AppResult<i64> {
@@ -1078,7 +1078,7 @@ fn user_id_from_headers(headers: &HeaderMap) -> AppResult<i64> {
 
 Any client can become any user by setting an integer header. That is fine as a prototype seam and catastrophic as a shipped artifact. It is also exactly where a JWT-verifying middleware layer drops in.
 
-**2. The schema is the opposite of end-to-end encrypted.** `crates/lattice-sync/migrations/0001_sync_init.sql` stores `path TEXT`, `title TEXT`, `content TEXT` in `document_heads` and `document_ops`, plus `conflicts.resolution_content TEXT`. There are no crypto crates in either `Cargo.toml`. The server currently reads users' notes in plaintext and performs server-side conflict resolution on content.
+**2. The schema is the opposite of end-to-end encrypted.** `crates/sourcework-sync/migrations/0001_sync_init.sql` stores `path TEXT`, `title TEXT`, `content TEXT` in `document_heads` and `document_ops`, plus `conflicts.resolution_content TEXT`. There are no crypto crates in either `Cargo.toml`. The server currently reads users' notes in plaintext and performs server-side conflict resolution on content.
 
 **The E2EE decision must be made before you freeze this schema and wire format**, because `conflicts.resolution_content` implies server-side merge, and server-side merge is incompatible with E2EE. This is the single highest-leverage architectural choice in the whole brief, and it cascades into compliance exposure (§8), recovery UX (§8.4), and whether BYOS (§9) is even a meaningful alternative.
 
@@ -1098,7 +1098,7 @@ Also grounded from the repo: Tauri pinned at `=2.9.5`, identifier `tech.lattice.
 
 **Why WorkOS AuthKit.** It is free to 1,000,000 MAU, then $2,500 per additional million `[V]`. It supports **PKCE for public clients with no client secret**, and — the detail that actually decides it — its docs state that `http://127.0.0.1` is **allowed in production for native clients** `[V]`, which is precisely the loopback redirect a Tauri app needs (§2). It exposes standard OIDC + JWKS, so Rust-side verification is `axum-jwt-auth` 0.7.0 (axum ^0.8, remote JWKS with caching) `[V]`. Because it is standard OIDC, swapping it out later is configuration, not a rewrite.
 
-**Why DigitalOcean over the cheaper option.** Hetzner is ~$29/mo and is EU-only by construction with no CLOUD Act exposure — genuinely better for Lattice's positioning. But it has **no managed Postgres** (six independent first-party checks, all negative `[V]`), so you own pgBackRest, restore drills, and major-version upgrades. DO includes **7-day PITR at no extra charge** `[V]` with ~30 min/month of ops. For a 1–2 person team the honest comparison is *$29 plus your weekends* vs *$42*.
+**Why DigitalOcean over the cheaper option.** Hetzner is ~$29/mo and is EU-only by construction with no CLOUD Act exposure — genuinely better for Sourcework's positioning. But it has **no managed Postgres** (six independent first-party checks, all negative `[V]`), so you own pgBackRest, restore drills, and major-version upgrades. DO includes **7-day PITR at no extra charge** `[V]` with ~30 min/month of ops. For a 1–2 person team the honest comparison is *$29 plus your weekends* vs *$42*.
 
 ### Five things to internalize
 
@@ -1161,7 +1161,7 @@ The Rust ecosystem is in good shape:
 | `axum-jwks` | 0.12.0 | 2025-06-06 `[V]` | axum ^0.8, jsonwebtoken ^9 |
 | ⚠️ `jwt-authorizer` | 0.15.0 | **2024-08-27** `[V]` | **axum ^0.7 — incompatible with your axum 0.8** |
 
-**Concrete trap:** `jwt-authorizer` is the most-cited JWKS crate and still gets ~500k recent downloads, but it pins **axum ^0.7** and hasn't shipped since August 2024 `[V]`. `lattice-sync` is on axum 0.8. Use **`axum-jwt-auth` 0.7.0** instead.
+**Concrete trap:** `jwt-authorizer` is the most-cited JWKS crate and still gets ~500k recent downloads, but it pins **axum ^0.7** and hasn't shipped since August 2024 `[V]`. `sourcework-sync` is on axum 0.8. Use **`axum-jwt-auth` 0.7.0** instead.
 
 **What rolling your own actually costs.** For an E2EE backup service the account is genuinely thin: email → device token → paid-tier flag. You don't need orgs, roles, MFA or social. But you own rate limiting, token entropy, user enumeration, replay, and — the underrated one — **email deliverability** (SPF/DKIM/DMARC, bounce handling, reputation). Magic links are only as good as your mail. Resend: 3,000/mo free, then $20/mo for 50,000 `[V]`; AWS SES ~$0.10/1,000 but you own IP warmup and complaint feedback loops `[S]`.
 
@@ -1179,7 +1179,7 @@ The Rust ecosystem is in good shape:
 - §4 / §8.12: *"native apps MUST use an external user-agent"* and *"MUST NOT use embedded user-agents to perform authorization requests"*
 - §8.1: *"Public native app clients MUST implement PKCE... and authorization servers MUST support PKCE for such clients"*
 - §7.3: *"The authorization server MUST allow any port to be specified at the time of the request for loopback IP redirect URIs"*
-- §7.1: a conformant private-use scheme is reverse-DNS — `tech.lattice.app:/callback`, **not** `lattice://callback`
+- §7.1: a conformant private-use scheme is reverse-DNS — `tech.lattice.app:/callback`, **not** `sourcework://callback`
 
 **What providers actually allow:**
 
@@ -1247,7 +1247,7 @@ Other limits: **100 refresh tokens per Google account per client** — exceeding
 - **macOS re-prompts are about the designated requirement, not the cdhash.** Per Apple DTS: the ACL is tagged with the creating app's DR, and *"This happens automatically if you use Developer ID (or Mac App Store) signing"* `[V]`. So normal updates don't re-prompt — but **your `signingIdentity: "-"` ad-hoc config will**, on every rebuild.
 - **Linux is the hard platform.** Secret Service needs a running daemon and session bus; `linux-keyutils` is explicitly *"completely in-memory and will not persist across reboots"* `[V]` — unusable for a weeks-offline app. Flatpak needs the `org.freedesktop.portal.Secret` portal. **Degrade loudly** ("you'll need to sign in again after restart") rather than falling back silently to a file.
 - **Skip `tauri-plugin-stronghold`.** The wrapper is maintained (2.3.2, 2026-08-31) but the underlying `iota_stronghold` crate last published **2024-05-13** and the upstream repo's last commit was **2023-06-29** `[V]`. It also doesn't solve the problem — you still need somewhere to put its password.
-- **Token rotation:** rotate on use with reuse detection and family revocation; absolute lifetime 30–90 days. **Avoid sliding 7-day windows** — they break a laptop closed over a holiday. Treat "token is gone" as a normal path: Lattice must stay fully functional with sync signed out.
+- **Token rotation:** rotate on use with reuse detection and family revocation; absolute lifetime 30–90 days. **Avoid sliding 7-day windows** — they break a laptop closed over a holiday. Treat "token is gone" as a normal path: Sourcework must stay fully functional with sync signed out.
 
 ---
 
@@ -1404,7 +1404,7 @@ Four real patterns:
 3. **Split account-recovery from data-recovery.** Proton is the clearest articulation `[V]`: recovery **phrase** restores password *and* data; recovery **file** restores data only; recovery **email/phone** resets the password only — and *"If you have a password reset method and no data recovery method, you'll lose access to everything that was on your account before the password reset."*
 4. **Enclave-escrowed secret behind a low-entropy PIN.** Signal's SVR. **Out of reach for a 1–2 person team** — it requires HSM/enclave infrastructure and attestation.
 
-**The local-first insight that makes this easy for Lattice.** Obsidian's guidance is that losing the sync password costs you the *remote* vault, not your notes — local copies are untouched, and the fix is to reset the remote vault and re-upload. Lattice is local-first, so **forgetting the backup passphrase should lose the backup, never the data**. That makes pattern 1 (with a downloadable recovery key, i.e. a light pattern 2) entirely shippable, and it's a far kinder failure mode than a cloud-first product can offer. Say so explicitly in the UI, in Proton's blunt register.
+**The local-first insight that makes this easy for Sourcework.** Obsidian's guidance is that losing the sync password costs you the *remote* vault, not your notes — local copies are untouched, and the fix is to reset the remote vault and re-upload. Sourcework is local-first, so **forgetting the backup passphrase should lose the backup, never the data**. That makes pattern 1 (with a downloadable recovery key, i.e. a light pattern 2) entirely shippable, and it's a far kinder failure mode than a cloud-first product can offer. Say so explicitly in the UI, in Proton's blunt register.
 
 ---
 
@@ -1423,7 +1423,7 @@ No servers, no storage cost, no Postgres, no PITR, no backup drills. Compliance 
 ### What it costs in UX
 Credential friction; conflict resolution with no server arbiter; no server-side versioning or dedup; no cross-device discovery; no share links; and **N heterogeneous backends each failing differently** — the support burden is the thing BYOS products consistently underestimate. And you still need *some* identity to license a paid tier.
 
-**The pragmatic read:** Obsidian's own model is the proof. They give free users BYOS (iCloud/Dropbox/Syncthing) *and* sell **Obsidian Sync at $4/user/mo annual** (1 GB, 1-month history) or **$8** (10 GB, 12-month history) `[V]`. BYOS is the free tier and the escape hatch; hosted sync is the product. That is very likely the right shape for Lattice too — and it means the hosted path in §0 is still what you build.
+**The pragmatic read:** Obsidian's own model is the proof. They give free users BYOS (iCloud/Dropbox/Syncthing) *and* sell **Obsidian Sync at $4/user/mo annual** (1 GB, 1-month history) or **$8** (10 GB, 12-month history) `[V]`. BYOS is the free tier and the escape hatch; hosted sync is the product. That is very likely the right shape for Sourcework too — and it means the hosted path in §0 is still what you build.
 
 ---
 

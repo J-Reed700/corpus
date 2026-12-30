@@ -26,14 +26,14 @@
 #   -h, --help    show this text
 #
 # Environment:
-#   LATTICE_DIR   where the curl mode puts the source (default: ~/lattice)
-#   LATTICE_REF   branch or tag the curl mode downloads (default: main)
+#   SOURCEWORK_DIR   where the curl mode puts the source (default: ~/sourcework)
+#   SOURCEWORK_REF   branch or tag the curl mode downloads (default: main)
 #
 # Windows: run setup.ps1 in PowerShell instead.
 
 set -euo pipefail
 
-REPO_SLUG="J-Reed700/lattice"
+REPO_SLUG="J-Reed700/sourcework"
 NODE_MAJOR=24
 DEFAULT_RUST_CHANNEL="1.100.0"
 
@@ -74,16 +74,16 @@ ROOT=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
-if [[ -z "$ROOT" || ! -f "$ROOT/crates/lattice-desktop/tauri.conf.json" ]]; then
-  dest="${LATTICE_DIR:-$HOME/lattice}"
-  ref="${LATTICE_REF:-main}"
-  if [[ -f "$dest/crates/lattice-desktop/tauri.conf.json" ]]; then
+if [[ -z "$ROOT" || ! -f "$ROOT/crates/sourcework-desktop/tauri.conf.json" ]]; then
+  dest="${SOURCEWORK_DIR:-$HOME/sourcework}"
+  ref="${SOURCEWORK_REF:-main}"
+  if [[ -f "$dest/crates/sourcework-desktop/tauri.conf.json" ]]; then
     step "Using the Sourcework source in $dest"
     if [[ -d "$dest/.git" ]] && command -v git >/dev/null 2>&1; then
       git -C "$dest" pull --ff-only || note "Could not fast-forward $dest; building it as it is."
     fi
   elif [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
-    die "$dest exists and is not a Sourcework checkout. Set LATTICE_DIR to another folder."
+    die "$dest exists and is not a Sourcework checkout. Set SOURCEWORK_DIR to another folder."
   else
     step "Downloading the Sourcework source ($ref) to $dest"
     if command -v git >/dev/null 2>&1; then
@@ -132,7 +132,7 @@ case "$OS" in
     ;;
   Linux)
     PLATFORM=linux
-    # The pinned llama-server release (crates/lattice-desktop/scripts/sidecar/llama-server.lock)
+    # The pinned llama-server release (crates/sourcework-desktop/scripts/sidecar/llama-server.lock)
     # has Linux binaries for x86_64 only.
     [[ "$ARCH" == x86_64 ]] || die "Sourcework builds on x86_64 Linux only; this machine is $ARCH."
     for candidate in apt-get dnf pacman; do
@@ -409,7 +409,7 @@ lock_digest() {
 }
 
 ensure_npm_packages() {
-  local stamp="node_modules/.lattice-setup-lock" digest
+  local stamp="node_modules/.sourcework-setup-lock" digest
   digest="$(lock_digest package-lock.json)"
   if [[ -f "$stamp" && "$(cat "$stamp")" == "$digest" ]]; then
     ok "npm packages match package-lock.json"
@@ -424,7 +424,7 @@ ensure_npm_packages() {
 }
 
 ensure_sidecar() {
-  local fetch="crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh"
+  local fetch="crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh"
   if [[ "$MODE" == check ]]; then
     if bash "$fetch" --check >/dev/null 2>&1; then
       ok "llama-server sidecar matches the lock"
@@ -451,7 +451,7 @@ bundle_kind() {
 }
 
 cargo_target_dir() {
-  (cd crates/lattice-desktop && cargo metadata --format-version 1 --no-deps \
+  (cd crates/sourcework-desktop && cargo metadata --format-version 1 --no-deps \
     | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 }
 
@@ -527,7 +527,7 @@ install_app() {
         # --reinstall: the version number does not change between local builds.
         as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall "$artifact"
         APP_BIN="$(dpkg -L "$(dpkg-deb -f "$artifact" Package)" \
-          | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
+          | grep -Fx '/usr/bin/sourcework-desktop' | head -n1 || true)"
       else
         local name
         name="$(rpm -qp --queryformat '%{NAME}' "$artifact")"
@@ -536,9 +536,9 @@ install_app() {
         else
           as_root dnf install -y "$artifact"
         fi
-        APP_BIN="$(rpm -ql "$name" | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
+        APP_BIN="$(rpm -ql "$name" | grep -Fx '/usr/bin/sourcework-desktop' | head -n1 || true)"
       fi
-      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it did not install /usr/bin/lattice-desktop."
+      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it did not install /usr/bin/sourcework-desktop."
       ok "Installed $APP_BIN"
       ;;
     app)

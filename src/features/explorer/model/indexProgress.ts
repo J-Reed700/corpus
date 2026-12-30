@@ -16,7 +16,7 @@ export function formatRate(perSecond: number): string {
   return `${shown} passages/s`;
 }
 
-/** `~/Code/lattice` for a folder under the home folder; the path as is otherwise. */
+/** `~/Code/sourcework` for a folder under the home folder; the path as is otherwise. */
 export function tildePath(path: string, home: string | null | undefined): string {
   if (!home) return path;
   if (path === home) return '~';

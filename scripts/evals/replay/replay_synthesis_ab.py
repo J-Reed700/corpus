@@ -37,7 +37,7 @@ MAPS, ROLLUPS, NOTES_PER_ROLLUP = 8, 4, 3
 SEPARATOR = "\n\n---\n\n"
 NO_CONTEXT = ("The user asked: \"{question}\"\n\nNo passages from their documents were available for this turn.\n\n"
               "Answer from general knowledge where you can, and say plainly that this answer is not backed by their own "
-              "documents. If they want sourced evidence, offer a web search or adding documents to their lattice.")
+              "documents. If they want sourced evidence, offer a web search or adding documents to their sourcework.")
 DISCLAIMERS = ("not backed", "general knowledge", "web search")
 MAP_SECTIONS = ("### Entry Highlights", "### Practical Details", "### Decisions & Constraints",
                 "### Open Questions & Risks", "### Evidence Notes")

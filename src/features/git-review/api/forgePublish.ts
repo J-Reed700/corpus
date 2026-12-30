@@ -20,7 +20,7 @@ import type { SubmitVerdict } from '../model/forgeLabels';
 
 type Failure = ApiError;
 
-/** Gathers comments into the review being built, or keeps them to Lattice. Nothing reaches the host. */
+/** Gathers comments into the review being built, or keeps them to Sourcework. Nothing reaches the host. */
 export function useSetPublishMode() {
   const api = useApi();
   const client = useQueryClient();
@@ -39,7 +39,7 @@ export function useSetPublishMode() {
  * alone. The caller decides whether the review is linked and writable.
  *
  * It never rejects: the comment is already written, and one that could not be
- * gathered stays in Lattice with its badge offering "Add to review" to try
+ * gathered stays in Sourcework with its badge offering "Add to review" to try
  * again, so a refusal here has nothing left to stop.
  */
 export function useQueueForReview(reviewId: string) {

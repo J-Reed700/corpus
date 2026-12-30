@@ -54,12 +54,12 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
     return <Icon className={className} />;
   };
 
-  const claudeCodeSnippet = `claude mcp add --transport http lattice "${result.mcpEndpoint}" \\\n  --header "Authorization: Bearer ${result.token}"`;
+  const claudeCodeSnippet = `claude mcp add --transport http sourcework "${result.mcpEndpoint}" \\\n  --header "Authorization: Bearer ${result.token}"`;
 
   const desktopJsonSnippet = JSON.stringify(
     {
       mcpServers: {
-        lattice: {
+        sourcework: {
           url: result.mcpEndpoint,
           headers: {
             Authorization: `Bearer ${result.token}`,
@@ -74,11 +74,11 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
   const stdioSnippet = JSON.stringify(
     {
       mcpServers: {
-        lattice: {
-          command: 'lattice-mcp-stdio',
+        sourcework: {
+          command: 'sourcework-mcp-stdio',
           args: ['--hub', result.mcpEndpoint],
           env: {
-            LATTICE_HUB_TOKEN: result.token,
+            SOURCEWORK_HUB_TOKEN: result.token,
           },
         },
       },

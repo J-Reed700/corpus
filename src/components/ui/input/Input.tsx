@@ -6,7 +6,7 @@ import { cn } from '@/lib/dom/utils';
 /**
  * Input
  *
- * Compact desktop text input field matching the Lattice 2.0 minimalist system.
+ * Compact desktop text input field matching the Sourcework 2.0 minimalist system.
  * Default density is `md` (`h-8` / 32px, `rounded-lg`), with optional `sm` (28px)
  * and `lg` (40px) sizes.
  */

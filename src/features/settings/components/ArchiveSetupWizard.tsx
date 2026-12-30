@@ -36,7 +36,7 @@ export type ArchiveWizardMode = 'setup' | 'rotate';
 type Step = 'intro' | 'words' | 'confirm' | 'passphrase' | 'destination';
 
 const MIN_PASSPHRASE_LENGTH = 8;
-const PRINT_CONTAINER_ID = 'lattice-recovery-print';
+const PRINT_CONTAINER_ID = 'sourcework-recovery-print';
 
 interface ArchiveSetupWizardProps {
   open: boolean;

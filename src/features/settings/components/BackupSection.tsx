@@ -2,7 +2,7 @@
  * BackupSection
  *
  * Back up, restore, and export — the three things a user does when they want
- * their data out of, or back into, Lattice.
+ * their data out of, or back into, Sourcework.
  *
  * There is no folder picker for the local backups. `BackupAdapter::create_backup`
  * confines writes to the app's backups folder and returns PermissionDenied for

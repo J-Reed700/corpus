@@ -12,7 +12,7 @@ from chat_rag_eval import aggregate, evaluate_answer, extract_citations, load_js
 from eval_integrity import digest, finite_number, unique_records, validate_expectations
 from rag_eval import validate_dataset, query_dimensions
 
-RUBRIC = 'lattice-claim-review-v1'
+RUBRIC = 'sourcework-claim-review-v1'
 
 
 def packets(dataset, rows):

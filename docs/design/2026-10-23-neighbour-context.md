@@ -38,7 +38,7 @@ of ranked hits costs far more than it earns.
 
 | Fact | Where |
 |---|---|
-| `kb_search_limit = retrieval_depth(evidence_tokens, passage_chars, chars_per_token)` = `ceil(evidence_tokens / mean passage tokens)`, the evidence budget expressed in passages, sized so the hits alone can fill it | `kb_retrieval.rs:138-149`; `lattice-core/.../grounded_generation/mod.rs:245-262` |
+| `kb_search_limit = retrieval_depth(evidence_tokens, passage_chars, chars_per_token)` = `ceil(evidence_tokens / mean passage tokens)`, the evidence budget expressed in passages, sized so the hits alone can fill it | `kb_retrieval.rs:138-149`; `sourcework-core/.../grounded_generation/mod.rs:245-262` |
 | `evidence_tokens` is `evidence.remaining()` when KB retrieval starts; web context is charged later, so the real passage room is ≤ that | `pipeline.rs:164-168`; `turn/assemble.rs:128-135` |
 | The prompt carries passages by **tokens, in list order, skip-and-continue**: each result is kept when its rendered cost fits what is left and skipped otherwise | `turn/assemble.rs:136-140`; `context_assembler/budget.rs:404-419` |
 | A passage is priced as rendered (document name, id, heading, OCR note, content) | `prompting.rs:519-547` (`kb_passage`) |
@@ -231,13 +231,13 @@ thing v3 cannot: whether carried context holds answers that hits alone miss.
 
 ## 9. Build split
 
-**Track 1 — app** (`crates/lattice-desktop/src/features/conversation/chat/retrieval/`):
+**Track 1 — app** (`crates/sourcework-desktop/src/features/conversation/chat/retrieval/`):
 - `corpus_plan/library_search.rs`: `expand_evidence` → `append_context` as in §4; delete
   `place_after_anchor`; tests 1–6; `mitose` kept, `crónica` added.
 - `corpus_plan/mod.rs` (re-export rename) and `kb_retrieval.rs:400-412` (call + comment).
   No signature change on `ChatRecords::retrieval_neighbors`; no change in `turn/assemble.rs`.
 
-**Track 2 — eval** (`crates/lattice-desktop/examples/retrieval_eval/`, `evals/`, `docs/evals/`):
+**Track 2 — eval** (`crates/sourcework-desktop/examples/retrieval_eval/`, `evals/`, `docs/evals/`):
 - `production.rs`: `mean_chunk_chars()` on the index; `expand` → `carry_context(ranked,
   budget_chars) -> usize` (carried count); subsection clause in `neighbors`; tests 7–9.
 - `main.rs`: delete `NEIGHBOR_HEADROOM`; `budget_chars = top_k × mean`; row fields per §4.1;

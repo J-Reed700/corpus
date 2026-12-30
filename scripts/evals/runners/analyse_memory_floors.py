@@ -3,7 +3,7 @@
 
     python3 scripts/evals/runners/analyse_memory_floors.py ROWS.jsonl [--step 0.05]
 
-Each row is one probe against one candidate (see crates/lattice-desktop/tests/memory_floors_eval.rs). The gates are
+Each row is one probe against one candidate (see crates/sourcework-desktop/tests/memory_floors_eval.rs). The gates are
 applied here, as the code combines their signals:
 
 - recall (history_tools/recall.rs): the shipped search returned the candidate, and it is an exact identifier, or its

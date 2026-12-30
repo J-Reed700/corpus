@@ -74,9 +74,9 @@ describe('the keys', () => {
     expect(files.slice(0, gitReviewKeys.filesOfSnapshot('r1', 's1').length)).toEqual(gitReviewKeys.filesOfSnapshot('r1', 's1'));
     expect(gitReviewKeys.filesOfSnapshot('r1', 's1').slice(0, gitReviewKeys.filesOf('r1').length)).toEqual(gitReviewKeys.filesOf('r1'));
     expect(gitReviewKeys.filesOf('r1').slice(0, gitReviewKeys.filesAll.length)).toEqual(gitReviewKeys.filesAll);
-    expect(gitReviewKeys.reviews('/code/lattice').slice(0, gitReviewKeys.reviewLists.length)).toEqual(gitReviewKeys.reviewLists);
-    expect(gitReviewKeys.presets('/code/lattice').slice(0, gitReviewKeys.presetsAll.length)).toEqual(gitReviewKeys.presetsAll);
-    expect(gitReviewKeys.repository('/code/lattice').slice(0, gitReviewKeys.repositories.length)).toEqual(gitReviewKeys.repositories);
+    expect(gitReviewKeys.reviews('/code/sourcework').slice(0, gitReviewKeys.reviewLists.length)).toEqual(gitReviewKeys.reviewLists);
+    expect(gitReviewKeys.presets('/code/sourcework').slice(0, gitReviewKeys.presetsAll.length)).toEqual(gitReviewKeys.presetsAll);
+    expect(gitReviewKeys.repository('/code/sourcework').slice(0, gitReviewKeys.repositories.length)).toEqual(gitReviewKeys.repositories);
     expect(gitReviewKeys.diff('r1', 's1', 'a.rs', OPTIONS, false).slice(0, gitReviewKeys.diffsOf('r1').length)).toEqual(gitReviewKeys.diffsOf('r1'));
   });
 
@@ -192,8 +192,8 @@ describe('what each write makes stale (design §12.7)', () => {
     const gitReviewCreate = vi.fn().mockResolvedValue(ok(review()));
     api = createTestApi({ gitReviewCreate });
     const { result } = renderHook(() => useCreateReview(), { wrapper });
-    await run(result, { root: '/code/lattice', comparison: { mode: 'uncommitted', untracked: true } });
-    expect(gitReviewCreate).toHaveBeenCalledWith('/code/lattice', { mode: 'uncommitted', untracked: true }, undefined);
+    await run(result, { root: '/code/sourcework', comparison: { mode: 'uncommitted', untracked: true } });
+    expect(gitReviewCreate).toHaveBeenCalledWith('/code/sourcework', { mode: 'uncommitted', untracked: true }, undefined);
     expect(invalidatedKeys()).toEqual([gitReviewKeys.reviewLists, gitReviewKeys.review('r1')]);
   });
 
@@ -303,17 +303,17 @@ describe('what each write makes stale (design §12.7)', () => {
       { id: 'p1', root: null, name: 'One', filter: EMPTY_FILTER, position: 0 },
       { id: 'p2', root: null, name: 'Two', filter: EMPTY_FILTER, position: 1 },
     ];
-    client.setQueryData(gitReviewKeys.presets('/code/lattice'), presets);
+    client.setQueryData(gitReviewKeys.presets('/code/sourcework'), presets);
     const reordering = deferred<{ ok: true; data: null }>();
     const gitReviewReorderPresets = vi.fn().mockReturnValue(reordering.promise);
     api = createTestApi({ gitReviewReorderPresets });
     const { result } = renderHook(() => useReorderPresets(), { wrapper });
     let done!: Promise<unknown>;
     act(() => {
-      done = result.current.mutateAsync({ root: '/code/lattice', ids: ['p2', 'p1'] });
+      done = result.current.mutateAsync({ root: '/code/sourcework', ids: ['p2', 'p1'] });
     });
-    await waitFor(() => expect(client.getQueryData<Wire.PresetDto[]>(gitReviewKeys.presets('/code/lattice'))?.map((preset) => preset.id)).toEqual(['p2', 'p1']));
-    expect(gitReviewReorderPresets).toHaveBeenCalledWith('/code/lattice', ['p2', 'p1']);
+    await waitFor(() => expect(client.getQueryData<Wire.PresetDto[]>(gitReviewKeys.presets('/code/sourcework'))?.map((preset) => preset.id)).toEqual(['p2', 'p1']));
+    expect(gitReviewReorderPresets).toHaveBeenCalledWith('/code/sourcework', ['p2', 'p1']);
     await act(async () => {
       reordering.resolve(ok(null));
       await done;
@@ -326,13 +326,13 @@ describe('what each write makes stale (design §12.7)', () => {
       { id: 'p1', root: null, name: 'One', filter: EMPTY_FILTER, position: 0 },
       { id: 'p2', root: null, name: 'Two', filter: EMPTY_FILTER, position: 1 },
     ];
-    client.setQueryData(gitReviewKeys.presets('/code/lattice'), presets);
+    client.setQueryData(gitReviewKeys.presets('/code/sourcework'), presets);
     api = createTestApi({ gitReviewReorderPresets: vi.fn().mockResolvedValue({ ok: false, error: 'The new order must list every preset once.' }) });
     const { result } = renderHook(() => useReorderPresets(), { wrapper });
     await act(async () => {
-      await expect(result.current.mutateAsync({ root: '/code/lattice', ids: ['p2', 'p1'] })).rejects.toThrow('The new order must list every preset once.');
+      await expect(result.current.mutateAsync({ root: '/code/sourcework', ids: ['p2', 'p1'] })).rejects.toThrow('The new order must list every preset once.');
     });
-    expect(client.getQueryData<Wire.PresetDto[]>(gitReviewKeys.presets('/code/lattice'))?.map((preset) => preset.id)).toEqual(['p1', 'p2']);
+    expect(client.getQueryData<Wire.PresetDto[]>(gitReviewKeys.presets('/code/sourcework'))?.map((preset) => preset.id)).toEqual(['p1', 'p2']);
   });
 
   it("saving a repository's settings: the settings, the repository reads and every file list", async () => {
@@ -340,7 +340,7 @@ describe('what each write makes stale (design §12.7)', () => {
     api = createTestApi({ gitReviewSetRepositorySettings });
     const { result } = renderHook(() => useSetRepositorySettings(), { wrapper });
     await run(result, SETTINGS);
-    expect(invalidatedKeys()).toEqual([gitReviewKeys.repositorySettings('/code/lattice'), gitReviewKeys.repositories, gitReviewKeys.filesAll]);
+    expect(invalidatedKeys()).toEqual([gitReviewKeys.repositorySettings('/code/sourcework'), gitReviewKeys.repositories, gitReviewKeys.filesAll]);
   });
 
   it('remembering the last preset: the settings only, with the rest of them kept', async () => {
@@ -350,7 +350,7 @@ describe('what each write makes stale (design §12.7)', () => {
     const { result } = renderHook(() => useRememberPreset(), { wrapper });
     await run(result, { settings: withBase, presetId: 'p1' });
     expect(gitReviewSetRepositorySettings).toHaveBeenCalledWith({ ...withBase, lastPresetId: 'p1' });
-    expect(invalidatedKeys()).toEqual([gitReviewKeys.repositorySettings('/code/lattice')]);
+    expect(invalidatedKeys()).toEqual([gitReviewKeys.repositorySettings('/code/sourcework')]);
   });
 
   it('a write that fails marks nothing stale and says why', async () => {

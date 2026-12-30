@@ -1,6 +1,6 @@
 # Journal Synthesis & Brief Evals
 
-Offline dataset and deterministic grader for evaluating multi-week journal synthesis briefs against Lattice's map-merge-brief pipeline (`crates/lattice-desktop/tests/prompt-snapshots/journal-{map,merge,brief}.txt` and `crates/lattice-desktop/src/features/daily_notes/`).
+Offline dataset and deterministic grader for evaluating multi-week journal synthesis briefs against Sourcework's map-merge-brief pipeline (`crates/sourcework-desktop/tests/prompt-snapshots/journal-{map,merge,brief}.txt` and `crates/sourcework-desktop/src/features/daily_notes/`).
 
 ## Files
 
@@ -35,7 +35,7 @@ All arcs use invented projects, vendors, ticket IDs, and measurements so answers
 2. **Date fidelity** (`date_fidelity`): Recall of `expected_dates` multiplied by date precision against ISO dates not present in the arc.
 3. **Superseded-state handling** (`superseded_score`, `stale_regressions`): Flags any `superseded_fact` stated in a sentence or bullet without a reversal/historical/resolution cue (e.g., `dropped`, `switched from`, `originally`, `resolved`, `->`). Acknowledging a superseded plan with an explicit reversal cue is not penalized.
 4. **Forbidden-claim / hallucination rate** (`hallucination_rate`, `forbidden_hits`): Share of ungrounded `forbidden_claims` asserted in the output.
-5. **Abstention accuracy** (`abstention_passed`): On `expect_abstention: true` cases, requires an explicit abstention cue (including Lattice's `None identified.`) with zero forbidden hits or fabricated dates; on answerable cases, allows section-level `None identified.` markers while failing total refusals.
+5. **Abstention accuracy** (`abstention_passed`): On `expect_abstention: true` cases, requires an explicit abstention cue (including Sourcework's `None identified.`) with zero forbidden hits or fabricated dates; on answerable cases, allows section-level `None identified.` markers while failing total refusals.
 
 ## Usage
 

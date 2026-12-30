@@ -75,7 +75,7 @@ SET = {"schema": "course-eval-requests/1", "name": "course-eval-test", "items": 
 # Appendix A, copied by hand: a drift in the scorer's constants fails here.
 O1_INTRO = ("Each of the following topics must be the stated objective or outcome of at least one module or lesson, "
             "not merely mentioned in passing:")
-# Appendix C (`lattice-course-judge/2`), copied by hand.
+# Appendix C (`sourcework-course-judge/2`), copied by hand.
 Q1_TEXT = ("A learner who read only this lesson can answer the item; it needs no outside fact the lesson does not "
            "teach.")
 Q3_TEXT = ("Each wrong option is one a learner who missed the point could pick; none is a joke, a category error, or "
@@ -177,7 +177,7 @@ class Rendering(unittest.TestCase):
             self.assertIn(f"## [{block['kind']}] {block['title']}\n\n{block['body']}\n", text)
         self.assertIn("- Names the scan: Identifies the sequential scan (2 points)", text)
         self.assertIn("Prior knowledge: Knows SQL, never tuned a database\nMinutes per session: 45", text)
-        # Under lattice-course-judge/2 the questions are quiz items: the lesson text never carries their keys.
+        # Under sourcework-course-judge/2 the questions are quiz items: the lesson text never carries their keys.
         self.assertNotIn("Which node reads every row?", text)
         self.assertNotIn("Correct:", text)
 

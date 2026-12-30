@@ -2,7 +2,7 @@
 // this machine's copy is missing or out of date.
 //
 // The binaries are not committed, so a pull that moves
-// crates/lattice-desktop/scripts/sidecar/llama-server.lock (a new release, a renamed
+// crates/sourcework-desktop/scripts/sidecar/llama-server.lock (a new release, a renamed
 // file) leaves the old ones behind and build.rs refuses to build. This brings
 // them up to date first. build.rs still has the final say: this only runs the
 // fetch script, which installs nothing whose hash the lock does not pin.
@@ -16,7 +16,7 @@ import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ALLOW_UNPINNED_ENV = 'LATTICE_ALLOW_UNPINNED_SIDECAR';
+const ALLOW_UNPINNED_ENV = 'SOURCEWORK_ALLOW_UNPINNED_SIDECAR';
 const TRIPLES = {
   'darwin-arm64': 'aarch64-apple-darwin',
   'darwin-x64': 'x86_64-apple-darwin',
@@ -25,8 +25,8 @@ const TRIPLES = {
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const crate = path.join(root, 'crates', 'lattice-desktop');
-const fetchScript = 'crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh';
+const crate = path.join(root, 'crates', 'sourcework-desktop');
+const fetchScript = 'crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh';
 
 function isCurrent({ hash, file }) {
   const installed = path.join(crate, 'binaries', file);

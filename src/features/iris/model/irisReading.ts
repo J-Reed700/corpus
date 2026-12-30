@@ -1,7 +1,7 @@
 import type { ActivityEntryDto, ActivitySnapshotDto } from '@/lib/bindings';
 
 /**
- * Iris: the app's small light. She reads what Lattice already knows (the
+ * Iris: the app's small light. She reads what Sourcework already knows (the
  * activity snapshot, the index's failures, failed downloads, due flashcards)
  * and says it in one line. She never guesses and never calls a model: every
  * word here comes from a number the backend reported.

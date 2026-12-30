@@ -209,7 +209,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
         <p className="text-xs leading-relaxed text-text-muted">
           Want a Hub that is always on? Run{' '}
           <code className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-xxs">
-            lattice-hub serve --bind 127.0.0.1:7420
+            sourcework-hub serve --bind 127.0.0.1:7420
           </code>{' '}
           on another machine. The app and that command cannot open the same library at once.
         </p>

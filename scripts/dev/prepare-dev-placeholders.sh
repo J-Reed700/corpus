@@ -22,7 +22,7 @@ if [ -z "$triple" ]; then
     exit 1
 fi
 
-BIN_DIR="$ROOT/crates/lattice-desktop/binaries"
+BIN_DIR="$ROOT/crates/sourcework-desktop/binaries"
 mkdir -p "$BIN_DIR"
 
 placeholders=()

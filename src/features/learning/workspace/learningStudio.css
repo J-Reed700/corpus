@@ -1,4 +1,4 @@
-/* Learning Studio inherits Lattice's warm stone / warm obsidian palette,
+/* Learning Studio inherits Sourcework's warm stone / warm obsidian palette,
    copper --accent, and --action CTA tokens directly from src/index.css. */
 .learning-studio {
   color: hsl(var(--text-primary));
@@ -52,7 +52,7 @@
   gap: 8px;
 }
 
-/* Studio buttons aligned to Lattice 2.0 compact desktop density + --action primary */
+/* Studio buttons aligned to Sourcework 2.0 compact desktop density + --action primary */
 .learning-studio .studio-button {
   display: inline-flex;
   align-items: center;

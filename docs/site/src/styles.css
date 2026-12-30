@@ -641,7 +641,7 @@ table.data-table td {
   color: hsl(var(--text-secondary));
 }
 
-table.data-table .col-lattice {
+table.data-table .col-sourcework {
   color: hsl(var(--text-primary));
   font-weight: 500;
 }

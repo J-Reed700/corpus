@@ -259,7 +259,7 @@ class CitationsComeFromTheReplyPieces(unittest.TestCase):
 
     def test_rows_written_before_turns_kept_their_pieces_are_refused(self):
         old = row("one", [turn("14 days [1].")])
-        old["schema"] = "lattice-shipped-path-answers/1"
+        old["schema"] = "sourcework-shipped-path-answers/1"
         with self.assertRaisesRegex(ValueError, "rescore"):
             spe.validate_row(old)
 

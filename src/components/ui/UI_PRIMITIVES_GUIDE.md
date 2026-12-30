@@ -1,6 +1,6 @@
 # UI Primitives Guide
 
-This guide covers the Tooltip and DatePicker components in the Lattice desktop
+This guide covers the Tooltip and DatePicker components in the Sourcework desktop
 app, and indexes the other primitives in `src/components/ui/`.
 
 ## Table of Contents

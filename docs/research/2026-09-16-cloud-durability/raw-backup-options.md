@@ -2,7 +2,7 @@ All five research tracks are complete. Here is the consolidated report.
 
 ---
 
-# Cloud Backup Options for Lattice — Research Report
+# Cloud Backup Options for Sourcework — Research Report
 
 **Date: 2026-09-16.** Scope: off-device *backup* durability (not real-time multi-device sync). Target: Tauri 2 desktop app, Rust backend, one SQLite DB via sqlx (~50 tables incl. large re-derivable embedding tables), plus a markdown vault and imported PDFs/DOCX. Marketed local-first and privacy-focused.
 
@@ -85,7 +85,7 @@ v0.5.0 was a major rewrite ([fly.io/blog/litestream-v050-is-here](https://fly.io
 - It fails if there is an open transaction on the connection running it.
 - Output is a single file with no `-wal`/`-shm`, and it drops free pages, so it is smaller than the live DB.
 
-**This is the right primitive for Lattice**, and it is reachable from sqlx today as a plain SQL statement with no extra dependency.
+**This is the right primitive for Sourcework**, and it is reachable from sqlx today as a plain SQL statement with no extra dependency.
 
 **The online backup API** ([sqlite.org/c3ref/backup_finish.html](https://sqlite.org/c3ref/backup_finish.html)) is the incremental alternative. Key semantics:
 - *"If the source database is modified by an external process or via a database connection other than the one being used by the backup operation, then the backup will be automatically restarted by the next call to sqlite3_backup_step()."* — on a busy DB this can livelock; on a desktop app it is fine.
@@ -94,7 +94,7 @@ v0.5.0 was a major rewrite ([fly.io/blog/litestream-v050-is-here](https://fly.io
 
 **From Rust:** `rusqlite`'s `backup` module (feature flag `backup`) wraps this with `Backup::new(src, &mut dst)`, `step(pages)`, `progress()` and `run_to_completion(pages_per_step, sleep, callback)` ([docs.rs/rusqlite/latest/rusqlite/backup](https://docs.rs/rusqlite/latest/rusqlite/backup/index.html)). rusqlite is at **0.40.2 (2026-08-08)**.
 
-**🔴 Concrete blocker for Lattice — you cannot just add rusqlite alongside sqlx today.** Verified via the crates.io dependencies API:
+**🔴 Concrete blocker for Sourcework — you cannot just add rusqlite alongside sqlx today.** Verified via the crates.io dependencies API:
 - `sqlx-sqlite` 0.9.0 requires `libsqlite3-sys >=0.30.1, <0.38.0`
 - `rusqlite` 0.40.2 requires `libsqlite3-sys ^0.38.1`
 - `libsqlite3-sys`'s Cargo.toml declares **`links = "sqlite3"`** (confirmed from the raw manifest)
@@ -233,7 +233,7 @@ This is the least ambiguous finding in the report; the evidence is unanimous and
 
 ✅ **Obsidian** warns that running two sync mechanisms at once *"may cause data loss, corruption, and other issues"*, and its own docs state *"iCloud Drive on Windows may lead to file duplication or corruption"* ([obsidian.md/help/sync-notes](https://obsidian.md/help/sync-notes)). ⚠️ Community reports of the same pattern exist for Joplin, Trilium ([#3856](https://github.com/zadam/trilium/discussions/3856)) and onedrive-abraunegg ([#688 "Sqlite database corrupted prevents synchronization"](https://github.com/abraunegg/onedrive/issues/688)) — forum-quality evidence, flagged as such.
 
-**The mechanism for Lattice specifically:** in WAL mode a consistent database is `foo.db` + `foo.db-wal` + `foo.db-shm`. `-shm` is shared memory that must never be synced or restored; `-wal` is meaningless without its matching `.db`. Sync clients upload files independently at different times and write them back in arbitrary order, so you will eventually pair a `-wal` from one moment with a `.db` from another → *"database disk image is malformed."* On top of that, sync daemons rewrite files in place and take their own locks, and `fcntl` advisory locks mean nothing to a userspace sync daemon or a File Provider extension.
+**The mechanism for Sourcework specifically:** in WAL mode a consistent database is `foo.db` + `foo.db-wal` + `foo.db-shm`. `-shm` is shared memory that must never be synced or restored; `-wal` is meaningless without its matching `.db`. Sync clients upload files independently at different times and write them back in arbitrary order, so you will eventually pair a `-wal` from one moment with a `.db` from another → *"database disk image is malformed."* On top of that, sync daemons rewrite files in place and take their own locks, and `fcntl` advisory locks mean nothing to a userspace sync daemon or a File Provider extension.
 
 The irony worth noting: **Google's own Drive client keeps a live SQLite DB with a `-wal`, and third-party detectors copy it to temp before opening rather than reading it in place.**
 
@@ -525,7 +525,7 @@ The supporting data point is `sqlite3_rsync`: page-hash exchange, no CDC anywher
 | 1Password | No for password/Secret Key; **yes** for vault keys | Shipped recovery codes in 2024 |
 | Apple ADP | No keys held; **mandatory** recovery contact or key | |
 
-**1Password's 2SKD**, ✅ verified from the [white paper PDF](https://1passwordstatic.com/files/security/1password-white-paper.pdf) (⚠️ PDF CreationDate **2024-12-10**, ~21 months stale): Secret Key is 26 random chars from a 31-char alphabet ≈ 2¹²⁸·⁸. The derivation: password NFKD-normalized → salt stretched with **HKDF salted by the lowercased email** → **PBKDF2-HMAC-SHA256, 650,000 iterations** → 32 bytes; Secret Key → HKDF (salt = account ID) → 32 bytes; **XOR** → the Account Unlock Key. They chose PBKDF2 *"largely a function of there being (reasonably) efficient implementations available for all our clients"* — a **browser-JavaScript** constraint Lattice does not have. Their candid admission about the Emergency Kit: *"It's a challenge for us to find ways to encourage people to print and save their Emergency Kits."*
+**1Password's 2SKD**, ✅ verified from the [white paper PDF](https://1passwordstatic.com/files/security/1password-white-paper.pdf) (⚠️ PDF CreationDate **2024-12-10**, ~21 months stale): Secret Key is 26 random chars from a 31-char alphabet ≈ 2¹²⁸·⁸. The derivation: password NFKD-normalized → salt stretched with **HKDF salted by the lowercased email** → **PBKDF2-HMAC-SHA256, 650,000 iterations** → 32 bytes; Secret Key → HKDF (salt = account ID) → 32 bytes; **XOR** → the Account Unlock Key. They chose PBKDF2 *"largely a function of there being (reasonably) efficient implementations available for all our clients"* — a **browser-JavaScript** constraint Sourcework does not have. Their candid admission about the Emergency Kit: *"It's a challenge for us to find ways to encourage people to print and save their Emergency Kits."*
 
 **The most telling datapoint in the whole survey:** 1Password shipped **recovery codes on 2024-06-20**, and framed it as *"before recovery codes, if Family Organizers and customers using 1Password Individual forgot their password or lost their Secret Key, even with 1Password Support, they wouldn't be able to regain access."* A vendor admitting the pure "we can never recover" model was failing real users. The mechanism: 32 CSPRNG bytes, client-generated, stored server-side wrapped under the user's key-set key, with **HKDF yielding three subkeys** — `_AUTH_v1` (SRP-x), `_ENC_v1` (wraps the key-set key), `_UUID` (16-byte non-secret identifier).
 
@@ -546,9 +546,9 @@ The supporting data point is `sqlite3_rsync`: page-hash exchange, no CDC anywher
 
 - **One random 256-bit data key `DK`**, never leaving the device unwrapped. Per-object subkeys via `HKDF-SHA256(DK, salt, info)`. Content encryption **XChaCha20-Poly1305** chunked via `aead-stream`'s STREAM so truncation and reordering are detected.
 - **Slot 0 (passphrase):** `KEK = Argon2id(passphrase, salt₀, m=256MiB, t=3, p=4)`, params in the header, wrap `DK` with the **entire header as AAD**.
-- **Slot 1 (recovery code):** 256 CSPRNG bits, not derived from anything. Because it's already full-entropy, **skip Argon2** — `HKDF-SHA256(ikm=recovery_entropy, salt=salt₁, info="lattice/recovery/v1")`, exactly 1Password's `_ENC_v1` shape. Derive a 16-byte non-secret slot ID too, so the UI can say "recovery code #2, generated 2026-03-11" without holding the secret.
+- **Slot 1 (recovery code):** 256 CSPRNG bits, not derived from anything. Because it's already full-entropy, **skip Argon2** — `HKDF-SHA256(ikm=recovery_entropy, salt=salt₁, info="sourcework/recovery/v1")`, exactly 1Password's `_ENC_v1` shape. Derive a 16-byte non-secret slot ID too, so the UI can say "recovery code #2, generated 2026-03-11" without holding the secret.
 - **Encoding:** BIP-39, 24 words — the checksum catches typos *before* a failed decryption.
-- **Key check value:** `truncate(HMAC-SHA256(DK, "lattice/kcv/v1"), 8)` in the header, so you can distinguish "wrong passphrase" from "backup corrupt." Eliminates a whole class of support tickets.
+- **Key check value:** `truncate(HMAC-SHA256(DK, "sourcework/kcv/v1"), 8)` in the header, so you can distinguish "wrong passphrase" from "backup corrupt." Eliminates a whole class of support tickets.
 - **Store the header in three places:** in the backup, in the local app dir, and as a QR code in the Emergency Kit.
 - **Re-wrap, never re-encrypt.** Changing the passphrase touches slot 0 only — unwrap `DK`, derive new KEK, re-wrap, write ~100 bytes. This is why the recovery code must be a *slot*, not the data key itself; Signal made the opposite choice and rotating their 64-char key means re-uploading everything.
 
@@ -559,7 +559,7 @@ The supporting data point is `sqlite3_rsync`: page-hash exchange, no CDC anywher
 4. **"Save to password manager" as a first-class button** next to "Print." The SOUPS data is unambiguous about who succeeds.
 5. **Generate the passphrase by default** (6-word Diceware). You have no HSM and no server-side guess limiting, so a user-chosen passphrase is your weakest link.
 6. **Name it unambiguously** — "Backup encryption passphrase," never "password," kept far from any login UI. The recurring structural failure across every product surveyed is users confusing the encryption secret with the login secret.
-7. **Note the genuine advantage you have:** in every Obsidian/Joplin/Standard Notes forum thread, the resolution is *"are you still signed in on another device?"* — the local copy is the de facto recovery mechanism. Lattice is local-first, so this safety net is real. Say so in the docs; don't rely on it.
+7. **Note the genuine advantage you have:** in every Obsidian/Joplin/Standard Notes forum thread, the resolution is *"are you still signed in on another device?"* — the local copy is the de facto recovery mechanism. Sourcework is local-first, so this safety net is real. Say so in the docs; don't rely on it.
 
 ### 4.5 Performance — encryption is a rounding error
 
@@ -598,7 +598,7 @@ Chunked-AEAD overhead is negligible either way — 64 KiB chunks cost 0.0244% in
 
 **2. The apps that achieve real E2EE mostly do it by not hosting anything.** Bear → the user's CloudKit. Cryptomator → the user's Dropbox. Joplin → whatever the user picks. Notion, which *does* host, cannot offer E2EE at all because server-side search, real-time collaboration and AI all need plaintext. **The tradeoff is not negotiable: if you host ciphertext you get no server-side search, no web viewer, no cross-user dedup.** Bear documents exactly this cost — *"full-text search does not work on encrypted notes"* — and notes that ADP would break its planned web app. **Decide whether you ever want a web viewer before choosing option 3.**
 
-**3. "Free hosted sync" is a cache with an expiry date, not durability.** ✅ AnkiWeb: *"If you haven't accessed your account or synced in the last 6 months, the data on your account might get deleted"* and *"once your deck data has expired, it is not possible for us to recover your data from AnkiWeb"* ([docs.ankiweb.net/syncing.html](https://docs.ankiweb.net/syncing.html)). Notion keeps 7 days of history on free; Obsidian Standard keeps 1 month and counts version history against a 1 GB quota. **This is the strongest argument for making Lattice's backup explicitly a backup — named, dated, restorable, with stated retention — rather than a sync feature with an implied safety net.**
+**3. "Free hosted sync" is a cache with an expiry date, not durability.** ✅ AnkiWeb: *"If you haven't accessed your account or synced in the last 6 months, the data on your account might get deleted"* and *"once your deck data has expired, it is not possible for us to recover your data from AnkiWeb"* ([docs.ankiweb.net/syncing.html](https://docs.ankiweb.net/syncing.html)). Notion keeps 7 days of history on free; Obsidian Standard keeps 1 month and counts version history against a 1 GB quota. **This is the strongest argument for making Sourcework's backup explicitly a backup — named, dated, restorable, with stated retention — rather than a sync feature with an implied safety net.**
 
 **4. Pricing anchors cluster in three shapes, and storage-based is the worst one for you.** Feature-based with zero marginal cost: Bear $2.99/mo, Cryptomator €29.99 once. Storage-based: Obsidian $4–8/mo for 1–10 GB, Joplin €2.99–9.99/mo. Seat-based: Notion $10–20. A knowledge base of markdown is *tiny* — Anki's own calibration is 25,000 cards ≈ 25 MB. **If you host, you'll be selling gigabytes nobody uses while carrying the liability, and anything above ~$3/mo gets compared directly against Bear's entire subscription.**
 

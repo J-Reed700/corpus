@@ -15,7 +15,7 @@ type Review = Extract<TimelineItem, { kind: 'review' }>;
 
 export interface ForgeTimelineProps {
   items: readonly TimelineItem[];
-  /** The host held more than Lattice reads, so the newest entries are missing. */
+  /** The host held more than Sourcework reads, so the newest entries are missing. */
   truncated?: boolean;
   labels: ForgeLabels;
   /** The change request's address, which relative links in a comment resolve against. */

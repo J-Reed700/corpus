@@ -39,7 +39,7 @@ const discussions = (): Wire.DiscussionDto[] => [
     anchorStatus: 'outdated',
     comments: [pending('c3', 'Old remark')],
   }),
-  // Not the reader's yet, only in Lattice, or already on the host: none of them is in a review.
+  // Not the reader's yet, only in Sourcework, or already on the host: none of them is in a review.
   discussionFixture({ id: 'd4', comments: [draftFixture({ id: 'draft', publishState: 'pending' }), ownCommentFixture({ id: 'kept', publishState: 'local' })] }),
   discussionFixture({ id: 'd5', comments: [ownCommentFixture({ id: 'done', publishState: 'published' })] }),
 ];

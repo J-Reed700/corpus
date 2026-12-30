@@ -19,7 +19,7 @@ native CI evidence, physical-hardware acceptance, and signed/notarized installer
 validation. Its runtime dependency is published: the pinned `llama/v0.7.0-r3`
 sidecar release contains all six platform binaries, including
 `lattice-llama-server-x86_64-apple-darwin`. Fetch, install, and production-build checks
-require the checksum in `crates/lattice-desktop/scripts/sidecar/llama-server.lock`.
+require the checksum in `crates/sourcework-desktop/scripts/sidecar/llama-server.lock`.
 
 ### Development
 
@@ -28,13 +28,13 @@ and build the target normally:
 
 ```bash
 rustup target add x86_64-apple-darwin
-bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh
+bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh
 npm run tauri -- build --debug --target x86_64-apple-darwin --bundles app
 ```
 
 To exercise the source-build path instead, install CMake and Python 3.9+, run
-`bash crates/lattice-desktop/scripts/sidecar/build-intel-macos-sidecar.sh`, and set
-`LATTICE_ALLOW_UNPINNED_SIDECAR=1` for the following debug build. The script
+`bash crates/sourcework-desktop/scripts/sidecar/build-intel-macos-sidecar.sh`, and set
+`SOURCEWORK_ALLOW_UNPINNED_SIDECAR=1` for the following debug build. The script
 uses the pinned llama.cpp tag and release flags, signs the Intel binary, deletes
 the build tree, and checks its architecture, dependencies, and minimum OS. On
 an Intel host it also requires successful execution. On Apple Silicon it
@@ -64,7 +64,7 @@ The source-built binary does not change the repository release lock.
   restarts, and executes the packaged AI engine with a checksum-pinned tiny
   model to exercise CPU generation. See the [native test guide](../../e2e/desktop/README.md).
   All four platforms (including Intel macOS) fetch and verify the published
-  sidecars pinned in `crates/lattice-desktop/scripts/sidecar/llama-server.lock`.
+  sidecars pinned in `crates/sourcework-desktop/scripts/sidecar/llama-server.lock`.
   Jobs upload results, screenshots and logs. The instrumented Mac bundles are
   ad-hoc signed test candidates, not notarized public installers.
 - The binary verifier tests thin Intel executables, wrong architectures,
@@ -79,7 +79,7 @@ The source-built binary does not change the repository release lock.
 3. Measure memory use and model latency on a lower-memory Intel Mac. Recommend
    models using measured CPU performance; do not promise Apple Silicon speed.
 4. On the clean Intel test machine, fetch the six-file sidecar release pinned in
-   `crates/lattice-desktop/scripts/sidecar/llama-server.lock` and confirm the packaged application
+   `crates/sourcework-desktop/scripts/sidecar/llama-server.lock` and confirm the packaged application
    runs that exact verified binary.
 5. Build, sign and notarize the separate Mac installers and test installation
    on clean machines before advertising Intel as released support.

@@ -262,7 +262,7 @@ export async function installLearningStudioBackend(page: Page) {
     const nextTick = () => ++clock;
     // The factory runs in the page; the claim review helpers wait there for it.
     const { attachEvidence, clearTrustOverride, recheckWaiting, setTrustOverride, trustImpacts, withReviewFields } =
-      (window as unknown as { __LATTICE_CLAIM_REVIEW_BACKEND__: ClaimReviewBackend }).__LATTICE_CLAIM_REVIEW_BACKEND__;
+      (window as unknown as { __SOURCEWORK_CLAIM_REVIEW_BACKEND__: ClaimReviewBackend }).__SOURCEWORK_CLAIM_REVIEW_BACKEND__;
     let profileState = { programId: "", details: "", language: null as string | null, interviewAt: null as number | null, company: null as string | null, role: null as string | null, revision: 0 };
     const practiceProfile = (programId: string) => {
       if (!profileState.programId) profileState = { ...profileState, programId };
@@ -345,7 +345,7 @@ export async function installLearningStudioBackend(page: Page) {
         },
       ],
     } as LearningProgramDto;
-    const quiz = (window as unknown as { __LATTICE_QUIZ_BACKEND__: QuizBackend }).__LATTICE_QUIZ_BACKEND__({
+    const quiz = (window as unknown as { __SOURCEWORK_QUIZ_BACKEND__: QuizBackend }).__SOURCEWORK_QUIZ_BACKEND__({
       programId: program.summary.id, lessonId: lesson.id, moduleId: program.modules[0].id, lessonTitle: lesson.title, moduleTitle: program.modules[0].title,
     });
     const memory: LearningMemoryDto = {
@@ -770,8 +770,8 @@ export async function installLearningStudioBackend(page: Page) {
       );
     };
     (
-      window as unknown as { __LATTICE_LEARNING_STATE__: typeof state }
-    ).__LATTICE_LEARNING_STATE__ = state;
+      window as unknown as { __SOURCEWORK_LEARNING_STATE__: typeof state }
+    ).__SOURCEWORK_LEARNING_STATE__ = state;
 
     let pendingOutline: { id: string; reject: (error: unknown) => void; send: (update: LearningOutlineProgressDto) => void } | null = null;
     const outlineControl = {
@@ -786,7 +786,7 @@ export async function installLearningStudioBackend(page: Page) {
       update(update: LearningOutlineProgressDto) { pendingOutline?.send(update); },
       fail(error: unknown) { pendingOutline?.reject(error); pendingOutline = null; },
     };
-    (window as unknown as { __LATTICE_OUTLINE_TEST__: typeof outlineControl }).__LATTICE_OUTLINE_TEST__ = outlineControl;
+    (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: typeof outlineControl }).__SOURCEWORK_OUTLINE_TEST__ = outlineControl;
 
     const copyMemory = () => JSON.parse(JSON.stringify(memory));
     const now = () => new Date(nextTick()).toISOString();
@@ -2875,8 +2875,8 @@ export async function installLearningStudioBackend(page: Page) {
         state.packMutationCalls.push({ command, request });
         return {
           outcome: "exported",
-          destinationDir: "/Downloads/Lattice courses",
-          exported: [{ programId: program.summary.id, title: program.summary.title, path: `/Downloads/Lattice courses/${program.summary.title}.lattice-learning` }],
+          destinationDir: "/Downloads/Sourcework courses",
+          exported: [{ programId: program.summary.id, title: program.summary.title, path: `/Downloads/Sourcework courses/${program.summary.title}.lattice-learning` }],
           failed: [{ programId: "program-draft-e2e", title: "Statistics draft", error: "This course is still being prepared. Export or replace it after its lessons finish generating." }],
         } satisfies ExportAllLearningPacksResultDto;
       },

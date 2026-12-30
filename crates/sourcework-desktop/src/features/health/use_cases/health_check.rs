@@ -1,0 +1,196 @@
+//! Checks database connectivity, embedding availability, and LLM readiness.
+
+use chrono::Utc;
+use std::sync::Arc;
+
+use crate::features::health::dto::HealthCheckResponseDto;
+use sourcework_core::application::ports::EmbeddingPort;
+use sourcework_core::shared::error::Result;
+use sourcework_core::shared::persistence::Database;
+
+/// Health check use case.
+///
+/// Coordinates system health checks by verifying the availability of core services:
+/// - Database connection
+/// - Embedding service
+/// - LLM readiness
+///
+/// The `llm` flag means "a language model is loaded and not degraded" (not
+/// on the CPU fallback, and not given a smaller window than asked for).
+/// Models load lazily, on first use, so it reads `false` until one has.
+///
+/// ## Dependencies
+///
+/// - `database` - Database connection pool for health checks
+/// - `embedding_service` - Embedding service to verify availability
+pub struct HealthCheckUseCase {
+    database: Database,
+    embedding_service: Arc<dyn EmbeddingPort>,
+}
+
+impl HealthCheckUseCase {
+    /// Create a new health check use case.
+    pub fn new(database: Database, embedding_service: Arc<dyn EmbeddingPort>) -> Self {
+        Self {
+            database,
+            embedding_service,
+        }
+    }
+
+    /// Execute health check.
+    ///
+    /// `llm_ready` is whether a language model is loaded and not degraded;
+    /// it is reported as given.
+    ///
+    /// # Errors
+    ///
+    /// This operation is designed to never fail. Individual service failures
+    /// are captured in the response as `false` values, but the overall
+    /// health check always returns a response.
+    pub async fn execute(&self, llm_ready: bool) -> Result<HealthCheckResponseDto> {
+        // 1. Check database health
+        let db_healthy = self.check_database().await;
+
+        // 2. Check embedding service health
+        let embedding_healthy = self.check_embedding_service().await;
+
+        // 3. LLM readiness, as the caller read it
+        let llm_healthy = llm_ready;
+
+        // 4. Determine overall system status
+        let status = self.determine_status(db_healthy, embedding_healthy, llm_healthy);
+
+        // 5. Build response
+        Ok(HealthCheckResponseDto {
+            status,
+            database: db_healthy,
+            embedding_model: embedding_healthy,
+            llm: llm_healthy,
+            timestamp: Utc::now().to_rfc3339(),
+        })
+    }
+
+    /// Check database connectivity.
+    ///
+    /// Attempts to acquire a connection from the pool. If successful,
+    /// the database is considered healthy.
+    async fn check_database(&self) -> bool {
+        self.database.is_reachable().await
+    }
+
+    /// Check embedding service availability.
+    ///
+    /// Calls the service's `is_ready()` method to verify availability.
+    /// Returns false if the service is not ready or if the check fails.
+    async fn check_embedding_service(&self) -> bool {
+        self.embedding_service.is_ready().await.unwrap_or(false)
+    }
+
+    /// Determine overall system status based on individual component health.
+    ///
+    /// Status logic:
+    /// - "healthy": Database and embedding service are both healthy (LLM is optional)
+    /// - "degraded": Database is healthy but embedding service is not
+    /// - "unhealthy": Database is not healthy (critical failure)
+    fn determine_status(
+        &self,
+        db_healthy: bool,
+        embedding_healthy: bool,
+        _llm_healthy: bool,
+    ) -> String {
+        if db_healthy && embedding_healthy {
+            "healthy".to_string()
+        } else if db_healthy {
+            "degraded".to_string()
+        } else {
+            "unhealthy".to_string()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+    use sqlx::SqlitePool;
+
+    struct MockEmbedder {
+        is_ready: bool,
+    }
+
+    #[async_trait]
+    impl EmbeddingPort for MockEmbedder {
+        async fn embed_single(&self, _text: &str) -> Result<Vec<f32>> {
+            Ok(vec![0.1, 0.2, 0.3])
+        }
+
+        async fn embed_batch(&self, _texts: &[String]) -> Result<Vec<Vec<f32>>> {
+            Ok(vec![vec![0.1, 0.2, 0.3]])
+        }
+
+        fn dimension(&self) -> usize {
+            3
+        }
+
+        async fn is_ready(&self) -> Result<bool> {
+            Ok(self.is_ready)
+        }
+    }
+
+    async fn create_test_pool() -> Database {
+        Database::new(SqlitePool::connect(":memory:").await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn test_health_check_all_healthy() {
+        let pool = create_test_pool().await;
+        let embedder = Arc::new(MockEmbedder { is_ready: true });
+
+        let use_case = HealthCheckUseCase::new(pool, embedder);
+        let response = use_case.execute(true).await.unwrap();
+
+        assert_eq!(response.status, "healthy");
+        assert!(response.database);
+        assert!(response.embedding_model);
+        assert!(response.llm);
+    }
+
+    #[tokio::test]
+    async fn test_health_check_embedding_down() {
+        let pool = create_test_pool().await;
+        let embedder = Arc::new(MockEmbedder { is_ready: false });
+
+        let use_case = HealthCheckUseCase::new(pool, embedder);
+        let response = use_case.execute(true).await.unwrap();
+
+        assert_eq!(response.status, "degraded");
+        assert!(response.database);
+        assert!(!response.embedding_model);
+    }
+
+    #[tokio::test]
+    async fn test_health_check_llm_optional() {
+        let pool = create_test_pool().await;
+        let embedder = Arc::new(MockEmbedder { is_ready: true });
+
+        let use_case = HealthCheckUseCase::new(pool, embedder);
+        let response = use_case.execute(false).await.unwrap();
+
+        // LLM is optional, so status should still be healthy if db and embedding are ok
+        assert_eq!(response.status, "healthy");
+        assert!(response.database);
+        assert!(response.embedding_model);
+        assert!(!response.llm);
+    }
+
+    #[tokio::test]
+    async fn test_health_check_timestamp() {
+        let pool = create_test_pool().await;
+        let embedder = Arc::new(MockEmbedder { is_ready: true });
+
+        let use_case = HealthCheckUseCase::new(pool, embedder);
+        let response = use_case.execute(true).await.unwrap();
+
+        chrono::DateTime::parse_from_rfc3339(&response.timestamp).unwrap();
+    }
+}

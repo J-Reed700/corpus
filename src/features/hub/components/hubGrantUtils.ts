@@ -61,7 +61,7 @@ export const PRESET_GRANTS: Record<HubClientPresetId, HubGrantDto> = {
     capabilities: ['import', 'propose'],
     autoAcceptPoolMemory: false,
   },
-  // Mirrors the `spoke-sync` preset of the `lattice-hub` command line.
+  // Mirrors the `spoke-sync` preset of the `sourcework-hub` command line.
   spokeSync: {
     readVaultsMode: 'all',
     readVaultIds: [],

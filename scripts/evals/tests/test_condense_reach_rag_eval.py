@@ -14,13 +14,13 @@ for _eval_dir in ('runners',):
 import condense_reach as reach
 
 ROOT = Path(__file__).resolve().parents[3]
-CHAT = ROOT / "crates/lattice-chat/src/conversation/chat"
+CHAT = ROOT / "crates/sourcework-chat/src/conversation/chat"
 NOTES_RS = CHAT / "tool_loop/research_notes.rs"
 ROOM_RS = CHAT / "tool_loop/room.rs"
 TOOL_LOOP_RS = CHAT / "tool_loop.rs"
 PROMPT_SETTINGS_RS = CHAT / "prompt_settings.rs"
-LLM_PORT_RS = ROOT / "crates/lattice-core/src/application/ports/ai/llm_port/mod.rs"
-BUDGET_RS = ROOT / "crates/lattice-core/src/application/services/context_assembler/budget.rs"
+LLM_PORT_RS = ROOT / "crates/sourcework-core/src/application/ports/ai/llm_port/mod.rs"
+BUDGET_RS = ROOT / "crates/sourcework-core/src/application/services/context_assembler/budget.rs"
 STRING = r'"((?:[^"\\]|\\.)*)"'
 
 

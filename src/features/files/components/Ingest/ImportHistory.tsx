@@ -5,7 +5,7 @@ import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } f
 
 import { useApi } from '@/contexts/ApiContext';
 import { BATCH_IMPORT_JOBS } from '@/features/batch/jobKinds';
-import { formatDisplayPath, isInternalLatticePath } from '@/features/files/model/documentMetadata';
+import { formatDisplayPath, isInternalSourceworkPath } from '@/features/files/model/documentMetadata';
 import type { ApiClient } from '@/lib/api/api';
 import { useJobStatus } from '@/shared/jobs/jobs';
 import { openNativeDialog } from '@/shared/runtime/nativeDialogs';
@@ -209,7 +209,7 @@ export const ImportHistory: FC<ImportHistoryProps> = ({ onRefresh }) => {
                   <p className="wrap-break-word text-sm text-text-primary">{job.jobType === 'file_import' ? fileName(item.target) : item.target}</p>
                   {job.jobType === 'file_import' && (
                     <p className="truncate text-xs text-text-muted" title={item.target}>
-                      {isInternalLatticePath(item.target)
+                      {isInternalSourceworkPath(item.target)
                         ? (formatDisplayPath(item.target) ?? item.target)
                         : item.target}
                     </p>

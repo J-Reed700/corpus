@@ -12,7 +12,7 @@ and `calibration-score` read. Design: docs/design/2026-10-20-course-eval.md.
   takes; a prompt over the judge's window is refused, never truncated. It resumes past scored items.
 * `summarize` writes the headline, the criterion and request tables and the `compare` commands.
 
-Rubric `lattice-course-judge/2` (design Appendix C) adds the `quiz` stage of docs/design/2026-10-23-quizzes-and-tests.md
+Rubric `sourcework-course-judge/2` (design Appendix C) adds the `quiz` stage of docs/design/2026-10-23-quizzes-and-tests.md
 section 7.1: each Ready lesson's quiz bank (the harness's `quiz-<sel>.json`, or the lesson's own six questions when no
 bank was recorded) gets mechanical item checks in `metrics.json` and judged criteria Q1-Q5 per item, one call each;
 its slot `<request>/<lesson>/quiz` passes when the mechanical checks pass and at least 90 % of items pass every judged
@@ -42,14 +42,14 @@ from eval_integrity import SCHEMA_VERSION, digest, unique_records, wilson
 from shipped_path_eval import http_judge, judge_headers, judge_identity, judge_request
 
 ROOT = Path(__file__).resolve().parents[3]
-RUBRIC = "lattice-course-judge/2"
+RUBRIC = "sourcework-course-judge/2"
 SET_SCHEMA = "course-eval-requests/1"
 ITEMS_SCHEMA = "course-eval-items/1"
 RESULTS_SCHEMA = "course-eval-results/1"
-CHARS_PER_TOKEN = 4.0  # the app's own default, `DEFAULT_CHARS_PER_TOKEN` in lattice-core's llm_port
+CHARS_PER_TOKEN = 4.0  # the app's own default, `DEFAULT_CHARS_PER_TOKEN` in sourcework-core's llm_port
 TOO_LONG = "too long for the judge window"
 NO_ARTIFACT = "no artifact to grade"
-LESSONS_DIR = "crates/lattice-desktop/src/features/learning/lessons/"
+LESSONS_DIR = "crates/sourcework-desktop/src/features/learning/lessons/"
 HARNESS_FILES = (*(LESSONS_DIR + name for name in ("live_course_eval.rs", "live_web_trace.rs", "live_small_lesson.rs")),
                  "scripts/evals/runners/course-eval.sh")
 COPIED = ("request.json", "outline.json", "web-trace-report.json", "phases.jsonl")
@@ -57,7 +57,7 @@ CALL_FILE = re.compile(r"call-(\d+)\.json")
 LESSON_FILE = re.compile(r"lesson-(.+)\.json")
 QUIZ_ITEM_PASS_SHARE = Fraction(9, 10)  # design 2026-10-23 section 7.1: a bank, unlike a lesson, tolerates a few drops
 
-# --- rubric texts, Appendix A (`lattice-course-judge/1`) and C (`/2`), verbatim ----------
+# --- rubric texts, Appendix A (`sourcework-course-judge/1`) and C (`/2`), verbatim ----------
 
 COURSE_JUDGE_SYSTEM = (
     "You grade one artifact of a learning app, an outline or a lesson, against one criterion written by the "
@@ -114,7 +114,7 @@ LESSON_CRITERIA = {
            "contradicts another. Fail on a contradiction, a recap that lists things not taught, or a section that "
            "belongs to a different lesson."),
 }
-# `lattice-course-judge/2`: L5 (questions) is retired; the quiz stage's Q2-Q4 judge every question instead.
+# `sourcework-course-judge/2`: L5 (questions) is retired; the quiz stage's Q2-Q4 judge every question instead.
 RETIRED = {"L5": "Questions"}
 QUIZ_JUDGE_SYSTEM = (
     "You grade one quiz item of a learning app against one criterion written by the person who built the test. "
@@ -319,7 +319,7 @@ def answer_key(question, document):
 
 def render_lesson(document, request):
     """A prepared lesson as the judge and the labeller read it. Its questions are not part of it: under
-    `lattice-course-judge/2` they are quiz items with their own criteria, and a quiz judge must not see their keys
+    `sourcework-course-judge/2` they are quiz items with their own criteria, and a quiz judge must not see their keys
     in the lesson text."""
     lesson, asked = document["lesson"], request_lines(request)
     lines = [f"# {lesson.get('title', '')}", "", f"Objective: {lesson.get('objective', '')}", asked[1], asked[2], ""]

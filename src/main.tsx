@@ -55,10 +55,10 @@ if (!rootElement) {
 // fallback still counts as a first screen while a root-level crash (which commits nothing) does not.
 function BootSignal() {
   useEffect(() => {
-    window.__LATTICE_BOOT__?.markMounted()
+    window.__SOURCEWORK_BOOT__?.markMounted()
     // Emitted here, not by boot-guard.js, so the native handshake survives that script failing to load.
     if (isTauri()) {
-      void emit('lattice:boot-mounted').catch(() => {})
+      void emit('sourcework:boot-mounted').catch(() => {})
     }
   }, [])
   return null
@@ -89,4 +89,4 @@ ReactDOM.createRoot(rootElement).render(
 
 // Last statement: the module graph loaded and evaluated. From here React's boundaries and
 // installGlobalDiagnostics own errors, so the guard stops listening for stray rejections.
-window.__LATTICE_BOOT__?.markLoaded()
+window.__SOURCEWORK_BOOT__?.markLoaded()

@@ -56,7 +56,7 @@ export function ComparisonPicker({ repository, value = null, submitLabel, pendin
   const [edited, setEdited] = useState(false);
   const comparison = buildComparison(draft, repository);
   const { root } = repository;
-  // A change request is opened from its host: offered where the repository's remotes are on one Lattice is connected to,
+  // A change request is opened from its host: offered where the repository's remotes are on one Sourcework is connected to,
   // and where nothing is connected yet, so the way in is there to find.
   const projects = useForgeProjects(root);
   const hosts = useForgeHosts();

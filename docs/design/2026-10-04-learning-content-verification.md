@@ -85,7 +85,7 @@ it receives a generic `LLMPort`.
 
 ## Research and its implications
 
-These are findings from the cited work; the proposed Lattice design is an
+These are findings from the cited work; the proposed Sourcework design is an
 engineering inference, not a claim that published benchmark scores transfer here.
 
 - **Individual claims and external evidence:** [FActScore](https://aclanthology.org/2023.emnlp-main.741/)

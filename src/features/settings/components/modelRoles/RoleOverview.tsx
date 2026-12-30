@@ -1,6 +1,6 @@
 /**
  * RoleOverview — the model each role runs on now, at the top of Models &
- * Roles. It answers "what is Lattice using?" without reading every row for
+ * Roles. It answers "what is Sourcework using?" without reading every row for
  * its badges. It reads what the backend resolved for Chat and Utility, so a
  * role that falls back shows what it falls back to.
  */

@@ -32,7 +32,7 @@ change, not on a schedule.
 
 - `base` and `head` are every file before and after, so a file in one and not the other is added or deleted (for a
   standalone document review, `base` is `[]`). The pass eval runner commits both and reviews `head` against `base`; the
-  non-Git lens integration suite (`crates/lattice-desktop/tests/review_lenses_eval_test.rs`) additionally executes sets
+  non-Git lens integration suite (`crates/sourcework-desktop/tests/review_lenses_eval_test.rs`) additionally executes sets
   `11`–`16` through the real `Document`, `DocumentComparison`, and `FolderBaseline` review pipelines.
 - Optional fields `mode`, `lens`, and `rubric` configure non-Git review sources and domain lenses:
   - `mode`: `git` (default when omitted), `document`, `document_comparison`, `folder_baseline`, or `folder_comparison`
@@ -42,7 +42,7 @@ change, not on a schedule.
   - `rubric`: custom review checklist text (required when `lens` is `custom`).
 - A defect names the lines of the **new** version it is on (both included), the kind of comment it deserves
   (`must_fix`, `question`, `comment`, `nit`, `praise`) and the pattern of the code-review drills' catalogue it is an
-  instance of (`crates/lattice-core/src/domain/learning/drills/catalogue/patterns.rs`, from the 2026-11-04 design),
+  instance of (`crates/sourcework-core/src/domain/learning/drills/catalogue/patterns.rs`, from the 2026-11-04 design),
   which covers both code and prose/passage defect families (`fidelity.*`, `scope.*`, `reasoning.*`, `definition.*`,
   `consistency.*`).
 - A set with no defects plants nothing. It is how precision is measured: every draft on it is a false alarm.
@@ -63,7 +63,7 @@ No prompt or check of the pass names a language or a project, and the sets are n
 set, in a language or document domain the pass has not seen, before adding a rule.
 
 The data is checked by `the_sets_plant_defects_in_the_change_and_mix_languages_and_kinds_of_change` in `pass_eval.rs` and
-by `crates/lattice-desktop/tests/review_lenses_eval_test.rs` (schema/span/pattern integrity, non-Git review execution,
+by `crates/sourcework-desktop/tests/review_lenses_eval_test.rs` (schema/span/pattern integrity, non-Git review execution,
 lens resolution, and custom rubric prompt-injection fencing).
 
 ## What is scored
@@ -87,14 +87,14 @@ right one), so the scoring and the plumbing are checked on every test run. Over 
 makes real requests:
 
 ```sh
-LATTICE_LLAMACPP_SETTINGS=settings.json LATTICE_REVIEW_EVAL_OUT=run-1.json \
-  cargo test -p lattice-desktop --lib live_pass_eval -- --ignored --nocapture --test-threads=1
+SOURCEWORK_LLAMACPP_SETTINGS=settings.json SOURCEWORK_REVIEW_EVAL_OUT=run-1.json \
+  cargo test -p sourcework-desktop --lib live_pass_eval -- --ignored --nocapture --test-threads=1
 ```
 
-`LATTICE_LLAMACPP_SETTINGS` names the settings file the live tests read, as for the drill and coding evals, and
-`LATTICE_LLAMACPP_AUTH_HEADER_VALUE` carries the value of the header it names, if it names one. Set
-`LATTICE_REVIEW_EVAL_VERIFY=0` to run without the second look (the check of each draft against its lines) and see what it
-buys: run both, and compare recall and precision. The report is written to `LATTICE_REVIEW_EVAL_OUT` as JSON.
+`SOURCEWORK_LLAMACPP_SETTINGS` names the settings file the live tests read, as for the drill and coding evals, and
+`SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE` carries the value of the header it names, if it names one. Set
+`SOURCEWORK_REVIEW_EVAL_VERIFY=0` to run without the second look (the check of each draft against its lines) and see what it
+buys: run both, and compare recall and precision. The report is written to `SOURCEWORK_REVIEW_EVAL_OUT` as JSON.
 
 Each set runs through the shipped code: a review of the change in an in-memory repository, a chat bound to it, and the
 pass's `PassRun` over the files the filter shows, so the grouping, the prompts, the checks of `propose_comment` and the

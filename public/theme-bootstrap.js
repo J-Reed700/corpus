@@ -25,7 +25,7 @@
   root.dataset.preset = preset;
   root.dataset.vibrancy = vibrancy;
   // Set by the app where the system draws a material behind the window.
-  root.toggleAttribute('data-window-material', window.__LATTICE_WINDOW_MATERIAL__ === true);
+  root.toggleAttribute('data-window-material', window.__SOURCEWORK_WINDOW_MATERIAL__ === true);
   root.classList.toggle('dark', theme === 'dark');
   root.style.colorScheme = theme;
 })();

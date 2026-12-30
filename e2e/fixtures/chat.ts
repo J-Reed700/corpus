@@ -45,7 +45,7 @@ export async function streamAnswer(page: Page, requestId: string, pieces: ReplyP
         piece.type === 'reference'
           ? { reference: piece.reference }
           : { content: piece.type === 'quoted' ? `“${piece.text}”` : piece.text };
-      window.__LATTICE_IPC__.emit('llm-stream', { conversationId, requestId, done: false, ...part });
+      window.__SOURCEWORK_IPC__.emit('llm-stream', { conversationId, requestId, done: false, ...part });
     }
   }, { conversationId: CONVERSATION.id!, requestId, pieces });
 }

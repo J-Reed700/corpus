@@ -202,7 +202,7 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
 /**
  * Start a review of a single document (calm reading & annotation) or compare
  * two versions side by side / in editorial redline, picking from disk or the
- * Lattice Library.
+ * Sourcework Library.
  */
 export function DocumentReviewDialog({ onClose }: DocumentReviewDialogProps) {
   const navigate = useAppNavigate();

@@ -3,59 +3,59 @@
 ## Dependency direction
 
 The core layers (`domain`, `application` and `shared`) are their own crate,
-`lattice-core` (lib `lattice_core`) at `crates/lattice-core`. It
+`sourcework-core` (lib `sourcework_core`) at `crates/sourcework-core`. It
 does not depend on Tauri or on the desktop crate, so the compiler rejects any
 core import of features, infrastructure or interfaces. The desktop crate
-(`lattice-desktop`, lib `lattice`) names core items as `lattice_core::…`.
+(`sourcework-desktop`, lib `sourcework`) names core items as `sourcework_core::…`.
 Sixteen Tauri-free library, engine, adapter, and transport crates sit alongside
-`lattice-core` and `lattice-desktop` in the 18-crate workspace:
+`sourcework-core` and `sourcework-desktop` in the 18-crate workspace:
 
 | Crate | Responsibility | Workspace dependencies |
 | --- | --- | --- |
-| `lattice-core` | Domain types, application ports/contracts, shared runtime/persistence/fs primitives | — |
-| `lattice-index` | Per-directory passage indexes and USearch vector indexes | `lattice-core` |
-| `lattice-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `lattice-core` |
-| `lattice-audio` | On-device Whisper and Kokoro speech engines on Candle | `lattice-core` |
-| `lattice-backup` | Local SQLite backups, encrypted `.lattice-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `lattice-core`, `lattice-store` |
-| `lattice-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `lattice-core`, `lattice-index`, `lattice-store` |
-| `lattice-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `lattice-core`, `lattice-index`, `lattice-store` |
-| `lattice-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `lattice-core`, `lattice-store` |
-| `lattice-learning` | Learning Studio engine (curriculum, lessons, practice, labs, Recall, portability) | `lattice-core`, `lattice-index`, `lattice-store` |
-| `lattice-llm` | LLM clients, scheduler, `llama-server` sidecar management, embeddings, and model downloads (`tauri-utils` only for `current_exe()`) | `lattice-core` |
-| `lattice-review` | Review engine (git/document/folder snapshots, discussions, interdiffs, forge sync/publish, AI passes) | `lattice-core` |
-| `lattice-web` | Web search, SSRF-guarded fetch, Readability extraction, frozen web snapshots, source provenance, and chat image pipelines | `lattice-core`, `lattice-store` |
-| `lattice-git` | Read-only pure-Rust git and diff adapters over `gix` and `imara-diff` (named only by `interfaces/di`) | `lattice-core` |
-| `lattice-forge` | GitHub and GitLab HTTPS adapters (named only by `interfaces/di`) | `lattice-core` |
-| `lattice-hub` | Headless memory hub domain, authorization policy, ports, and use cases | — |
-| `lattice-mcp` | Stateless Streamable HTTP MCP transport and auth guard | `lattice-hub` |
-| `lattice-mcp-stdio` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub | — |
-| `lattice-desktop` | Tauri v2 shell, plugins, IPC commands, DI composition root, migrations, and `lattice-hub` / `export_bindings` binaries | All workspace library crates |
+| `sourcework-core` | Domain types, application ports/contracts, shared runtime/persistence/fs primitives | — |
+| `sourcework-index` | Per-directory passage indexes and USearch vector indexes | `sourcework-core` |
+| `sourcework-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `sourcework-core` |
+| `sourcework-audio` | On-device Whisper and Kokoro speech engines on Candle | `sourcework-core` |
+| `sourcework-backup` | Local SQLite backups, encrypted `.lattice-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
+| `sourcework-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `sourcework-core`, `sourcework-index`, `sourcework-store` |
+| `sourcework-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `sourcework-core`, `sourcework-index`, `sourcework-store` |
+| `sourcework-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `sourcework-core`, `sourcework-store` |
+| `sourcework-learning` | Learning Studio engine (curriculum, lessons, practice, labs, Recall, portability) | `sourcework-core`, `sourcework-index`, `sourcework-store` |
+| `sourcework-llm` | LLM clients, scheduler, `llama-server` sidecar management, embeddings, and model downloads (`tauri-utils` only for `current_exe()`) | `sourcework-core` |
+| `sourcework-review` | Review engine (git/document/folder snapshots, discussions, interdiffs, forge sync/publish, AI passes) | `sourcework-core` |
+| `sourcework-web` | Web search, SSRF-guarded fetch, Readability extraction, frozen web snapshots, source provenance, and chat image pipelines | `sourcework-core`, `sourcework-store` |
+| `sourcework-git` | Read-only pure-Rust git and diff adapters over `gix` and `imara-diff` (named only by `interfaces/di`) | `sourcework-core` |
+| `sourcework-forge` | GitHub and GitLab HTTPS adapters (named only by `interfaces/di`) | `sourcework-core` |
+| `sourcework-hub` | Headless memory hub domain, authorization policy, ports, and use cases | — |
+| `sourcework-mcp` | Stateless Streamable HTTP MCP transport and auth guard | `sourcework-hub` |
+| `sourcework-mcp-stdio` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub | — |
+| `sourcework-desktop` | Tauri v2 shell, plugins, IPC commands, DI composition root, migrations, and `sourcework-hub` / `export_bindings` binaries | All workspace library crates |
 
-None of the library crates depends on `lattice-desktop`, and none except `lattice-llm`
+None of the library crates depends on `sourcework-desktop`, and none except `sourcework-llm`
 (which uses `tauri-utils` only to locate the running executable) depends on any
 `tauri*` crate; `scripts/rust-architecture-check` enforces these boundaries on both
 manifests and source imports. The desktop crate keeps thin Tauri plugins, commands,
 DI wiring, and desktop-coupled integration tests, reaching extracted engines through
-their owning `features::<name>` facade modules (`features::backup` -> `lattice_backup`,
-`features::explorer` -> `lattice_explorer`, `features::learning` -> `lattice_learning`,
-`features::speech`/`transcription` -> `lattice_audio`, `features::indexing`/`ocr` ->
-`lattice_indexing`, `features::conversation`/`search`/`function_calling` -> `lattice_chat`,
-`features::git_review` -> `lattice_review`, `features::web` -> `lattice_web`).
+their owning `features::<name>` facade modules (`features::backup` -> `sourcework_backup`,
+`features::explorer` -> `sourcework_explorer`, `features::learning` -> `sourcework_learning`,
+`features::speech`/`transcription` -> `sourcework_audio`, `features::indexing`/`ocr` ->
+`sourcework_indexing`, `features::conversation`/`search`/`function_calling` -> `sourcework_chat`,
+`features::git_review` -> `sourcework_review`, `features::web` -> `sourcework_web`).
 Test doubles that the other crates' tests use sit behind core's
 `test-support` feature, which only their dev-dependencies enable;
-`lattice-learning`, `lattice-llm`, `lattice-audio`, `lattice-explorer`,
-`lattice-chat`, `lattice-review`, `lattice-web`, and `lattice-indexing` expose
+`sourcework-learning`, `sourcework-llm`, `sourcework-audio`, `sourcework-explorer`,
+`sourcework-chat`, `sourcework-review`, `sourcework-web`, and `sourcework-indexing` expose
 their own `test-support` features for desktop tests and live evals.
 Shared dependency pins, lints and build profiles live in the workspace
 manifest, the root `Cargo.toml`. Root `.cargo/config.toml` sets offline SQLx
 and the larger thread stack so `cargo check`, `cargo clippy`, and `cargo test`
-work directly from the repository root (as well as from `crates/lattice-desktop`).
+work directly from the repository root (as well as from `crates/sourcework-desktop`).
 
 The desktop application owns persistence and runtime ports under
-`crates/lattice-core/src/application/ports`. Domain values do not
+`crates/sourcework-core/src/application/ports`. Domain values do not
 own SQL drivers, transport adapters, or application orchestration. Composition
 remains in the DI modules; adapters implement ports in infrastructure,
-existing feature repository modules or `lattice-store`.
+existing feature repository modules or `sourcework-store`.
 
 The sync API follows the same direction: HTTP and PostgreSQL depend on the
 sync service/repository contracts. HTTP error rendering and SQL row decoding
@@ -63,11 +63,11 @@ belong to their respective adapters, not the sync contracts.
 
 ## Module layout
 
-- Each vertical feature under `crates/lattice-desktop/src/features/<name>/` owns its
+- Each vertical feature under `crates/sourcework-desktop/src/features/<name>/` owns its
   engine, repositories, services, commands and plugin; Learning's engine,
-  repositories and services are the `lattice-learning` crate, and the indexing
-  and OCR engines are the `lattice-indexing` crate. Two production
-  modules still load through `#[path]`: lattice-learning's
+  repositories and services are the `sourcework-learning` crate, and the indexing
+  and OCR engines are the `sourcework-indexing` crate. Two production
+  modules still load through `#[path]`: sourcework-learning's
   `planning/curriculum_repository.rs` (`generation_recovery.rs`) and
   the macOS half of `infrastructure/setup/renderer_shutdown.rs`; the other
   `#[path]` uses are test modules. The former `infrastructure::{indexing,llm,
@@ -76,7 +76,7 @@ belong to their respective adapters, not the sync contracts.
   `infrastructure/persistence/repositories/sqlite_model_repository.rs`
   re-exports `model_management`'s `SqliteModelRepository`). Callers import
   `crate::features::<name>::...` directly.
-- Model inference is the `lattice-llm` crate (`llm/`, `embedding/`,
+- Model inference is the `sourcework-llm` crate (`llm/`, `embedding/`,
   `download/`, `ml/` and `llama_server`). The desktop crate's `features/llm`,
   `features/embedding` and `features/download` keep the Tauri commands and
   plugins, the dependency wiring, the embedding repository, the download saga
@@ -85,7 +85,7 @@ belong to their respective adapters, not the sync contracts.
   (`features/conversation/memory/`), the chat intent classifier and router
   (`conversation/chat/{intent,router}.rs`), the article extractor and stealth
   fetching (`features/web/services/{article_extractor,stealth}.rs`). Model
-  files are fetched by the shared download manager (lattice-llm's
+  files are fetched by the shared download manager (sourcework-llm's
   `download/manager.rs`, reached through `features/download`).
 - Domain values that the application layer depends on (search value objects
   and results, conversation aggregates, download sessions and snapshots, QA
@@ -242,7 +242,7 @@ with a pace and time left only where it measured one; the composition root
 that the plugin turns into `activity://changed`; the renderer also reads
 again on `jobs://status`, the download events and `indexing://progress`.
 
-lattice-learning's `lessons/generation_jobs.rs` is Learning's lesson-preparation
+sourcework-learning's `lessons/generation_jobs.rs` is Learning's lesson-preparation
 handler; it receives a pool, model loader, and source refresh callback instead
 of the application container. `practical_runs.rs` owns
 runtime execution, cancellation tokens, and workspace cleanup; its repository
@@ -261,7 +261,7 @@ Driver and LLM conversions live in their respective outer modules, preserving
 IPC shapes without making the shared error contract import those layers.
 
 Empty placeholder suites and orphaned test scaffolding have been removed.
-The active test inventory is in `crates/lattice-desktop/tests/README.md`. CI explicitly executes
+The active test inventory is in `crates/sourcework-desktop/tests/README.md`. CI explicitly executes
 lifecycle, tag repository, and plugin integration tests; the syntax-aware checker
 (`scripts/rust-architecture-check`) rejects empty integration test bodies and Rust
 test files outside the Cargo module graph, and checks the shared error contract
@@ -270,7 +270,7 @@ for reverse dependencies.
 It also ratchets outer-ring rules against
 `scripts/rust-architecture-check/baseline.txt`: infrastructure importing
 features, feature cycles, feature re-exports of
-`lattice_core` or another feature (`pub use`/`pub(crate) use`; callers should
+`sourcework_core` or another feature (`pub use`/`pub(crate) use`; callers should
 import from the source), `Container` imports outside adapter files, the
 composition root (`bootstrap`) referenced outside the entry points, raw spawns
 outside `shared/runtime`, global state, and file length; the header of
@@ -285,7 +285,7 @@ Commit the smaller file; never add lines to get a change through.
 Feature-to-feature edges (`feature-edge`) and cycles (`feature-cycle`) are both
 held at zero: `feature-edge` has no baseline, `--write-baseline` does not record
 it, and any reference from one feature into another fails. A feature reaches
-another through a core port (`lattice_core::application::ports`) or a core
+another through a core port (`sourcework_core::application::ports`) or a core
 contract, and the composition root (`interfaces/di`) wires the adapter in. The
 only exceptions are 6 explicit edges where one feature is built on a lower-level
 one, allowed in `scripts/rust-architecture-check/feature-graph.txt`, one
@@ -333,7 +333,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - `application/services/grounded_generation/` is the one path from gathered
   evidence to an answer for every generator outside chat's tool loop: handoff
   (continue in a new chat), compare, document summaries and every Learning
-  generator (through lattice-learning's `model_call.rs`) use it today. A
+  generator (through sourcework-learning's `model_call.rs`) use it today. A
   request carries instructions, a task, evidence passages under stable ids,
   optional history, an output reservation, priority/cancel/cache key and an
   optional `claim_verification` policy. It plans with `BudgetAllocation`,
@@ -396,12 +396,12 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   `generate*` methods, the engine `LLMClient` trait and the separate sidecar
   client are gone. Responses carry replay items in each provider's own shape.
 - The bundled llama-server sidecar and a remote llama.cpp server share one
-  client, `LlamaCppLlm` (lattice-llm's `llm/llama_cpp/`): messages, streaming,
+  client, `LlamaCppLlm` (sourcework-llm's `llm/llama_cpp/`): messages, streaming,
   retry, `/props`, `/tokenize` and slot pinning (`id_slot` with `cache_prompt`).
-  The cloud provider (lattice-llm's `llm/cloud.rs`) adapts OpenAI Responses and
+  The cloud provider (sourcework-llm's `llm/cloud.rs`) adapts OpenAI Responses and
   Anthropic Messages and is used only when selected explicitly.
 - Every model call is admitted by one `InferenceScheduler` per backend
-  (lattice-llm's `llm/scheduler/`) by `InferencePriority` (interactive,
+  (sourcework-llm's `llm/scheduler/`) by `InferencePriority` (interactive,
   verification, maintenance, background), with one slot kept for interactive
   work and estimated tokens reserved against the window. The per-feature
   limiters (Ollama semaphore, compaction and Learning gates, judge fan-out cap)
@@ -413,7 +413,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   retrieval eval (`examples/retrieval_eval`) all run through it;
   `HybridSearchService` is gone.
 - Weighted reciprocal rank fusion has one implementation,
-  `lattice_core::application::contracts::search::ReciprocalRankFusion`
+  `sourcework_core::application::contracts::search::ReciprocalRankFusion`
   (generic over the id type), and one set of constants (`DEFAULT_RRF_K`,
   `DEFAULT_VECTOR_FUSION_WEIGHT`, `DEFAULT_KEYWORD_FUSION_WEIGHT` in
   `shared::constants`). The library search, the folder index and transcript
@@ -431,10 +431,10 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 
 ## Backup archives
 
-- `crates/lattice-backup` (`archive/`, re-exported at `features/backup/archive`)
+- `crates/sourcework-backup` (`archive/`, re-exported at `features/backup/archive`)
   writes encrypted `.lattice-backup` files to a user-chosen folder, with the
   Tauri plugin, native file/folder pickers, commands, and DI wiring kept in
-  `crates/lattice-desktop/src/features/backup/`. Design and as-built notes:
+  `crates/sourcework-desktop/src/features/backup/`. Design and as-built notes:
   `docs/design/2026-09-16-encrypted-backup-archive.md`.
 - Paths for archive destinations and restore sources come from Rust-side
   native dialogs, never from the webview.
@@ -452,7 +452,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - `shared/fs/roots.rs` resolves the two roots kept outside the app data
   directory, `~/.lattice/files` and `~/.lattice/web-archive`; both hold user
   content a backup must carry.
-- Ownership rule: Lattice deletes a file from disk only when it owns the file.
+- Ownership rule: Sourcework deletes a file from disk only when it owns the file.
   Library blobs are removed by hash through `ContentAddressedStoragePort`,
   never by arbitrary path; web archive articles go through
   `WebArchiveServiceTrait::delete_article`. Anything else — a vault note, a
@@ -470,7 +470,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 
 ## Explorer and folder indexes
 
-- `crates/lattice-explorer` (re-exported through the `features/explorer` Tauri
+- `crates/sourcework-explorer` (re-exported through the `features/explorer` Tauri
   plugin facade) provides a folder on disk beside a chat. The folder is read live and never imported into the library. Every
   path resolves through `scope::Scope`, which confines it to the chosen root;
   `fs` lists, reads, searches and finds with size bounds and `.gitignore`
@@ -484,7 +484,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   `path:10-24` grammar parsed in core's `shared/text/line_refs.rs`.
 - `explorer/index` keeps a semantic index per folder under
   `<data_dir>/folder-index/`: a passage index
-  (lattice-index's `passage_index`), which is a `passages.db` and a vectors file
+  (sourcework-index's `passage_index`), which is a `passages.db` and a vectors file
   keyed by the embedding identity. The index lives outside `lattice.db`, so
   backups do not carry it; it is rebuilt from the folder. Its search is the
   library's hybrid search (`HybridSearchTrait`), built over the folder's own
@@ -510,7 +510,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 ## Learning Studio and flashcards
 
 - `features/learning` is the `learning` plugin behind the Studio surface, over
-  the `lattice-learning` crate:
+  the `sourcework-learning` crate:
   programs, curriculum, sources, practice, practical labs, assessment
   evidence, canvas, portability packs and Recall. Its tables come from the
   `learning_*` migrations dated `20260930020000` onward. Design:
@@ -518,7 +518,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   `docs/development/learning-studio-verification.md`.
 - Every Learning generator — lessons, outlines and their reviews, content
   verification, assessments, practice, practical activities, study decks — sends
-  its strict-JSON call through lattice-learning's `model_call.rs` into
+  its strict-JSON call through sourcework-learning's `model_call.rs` into
   `application/services/grounded_generation`, so the context assembler's
   `BudgetAllocation` decides whether a prompt fits and what the answer may use.
   Generators state an output reservation and, where they choose sources before
@@ -528,7 +528,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - Lab code runs without a host shell and never in the app's process: built-in
   JavaScript (QuickJS) and Python (CPython as a WASI guest on Wasmtime) run in
   the lab runner (`runtime/lab_runner.rs`), a child copy of the app executable
-  started with `--lattice-lab-runner`, which `main.rs` hands off before Tauri
+  started with `--sourcework-lab-runner`, which `main.rs` hands off before Tauri
   starts. The child gets an empty environment and the run's scratch directory,
   speaks length-prefixed JSON over stdin/stdout, and is killed on cancellation
   or when it outlives its limits; the engines' own limits (fuel, epochs, store
@@ -536,10 +536,10 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   live in `runtime/guest/` behind the default-on `learning-labs` cargo feature;
   without it the built-in runtimes report themselves unavailable. The compiled
   interpreter is cached under the OS cache directory
-  (`lattice/learning-python/`). Container presets (`runtime_catalog.rs`,
+  (`sourcework/learning-python/`). Container presets (`runtime_catalog.rs`,
   `lab_runtime.rs`) run fixed argv templates under Docker or Podman.
   Portability packs are stored under `<data_dir>/learning-packs/`.
-- Flashcards are part of Learning's Recall (lattice-learning's `recall/`); there is no
+- Flashcards are part of Learning's Recall (sourcework-learning's `recall/`); there is no
   `study` plugin. FSRS (`recall/schedule.rs`) is the only scheduler, the
   schedule lives on the `study_cards` row, both review paths share
   `record_review`, and the study commands are on the `learning` plugin.
@@ -556,7 +556,7 @@ Rust compiler, so they are the parts that bite a newcomer.
 - Registering a Tauri command takes five separate edits: the
   `#[tauri::command]` function (conversation keeps the bodies as `_impl`
   functions in `plugin_impl.rs`), its `generate_handler!` entry in the
-  feature's `plugin.rs`, the command name in `crates/lattice-desktop/build.rs` under
+  feature's `plugin.rs`, the command name in `crates/sourcework-desktop/build.rs` under
   `InlinedPlugin::commands`, the matching `<feature>:allow-<command>` permission
   in `capabilities/main.json`, and its entry in `export_bindings`'s
   `command_types!` list. Missing any one of the five is not a compile
@@ -592,11 +592,11 @@ Rust compiler, so they are the parts that bite a newcomer.
   from a fresh snapshot instead of overwriting a newer ledger. Re-running the
   same operation id does not apply a second time.
 - Add each schema change as a new dated migration,
-  `crates/lattice-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit one that has been
+  `crates/sourcework-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit one that has been
   applied, the squashed init file included: sqlx stores a checksum of every
   applied migration and startup refuses a database whose history changed. A
   column added by `ALTER TABLE` goes only in the new file, never also in the
-  init schema, or fresh databases fail. Lattice is pre-release and carries no
+  init schema, or fresh databases fail. Sourcework is pre-release and carries no
   compatibility code for old local data; a development database that predates
   a breaking change is deleted, not repaired. The app never resets a database
   on its own.
@@ -614,11 +614,11 @@ python3 scripts/checks/check-tauri-command-inventory.py
 python3 scripts/checks/check-sql-contracts.py
 cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
 cargo test --locked --manifest-path scripts/data-contract-check/Cargo.toml
-cargo test --manifest-path crates/lattice-sync/Cargo.toml --lib
-cargo test --manifest-path crates/lattice-sync/Cargo.toml --test sync_persistence -- --ignored
+cargo test --manifest-path crates/sourcework-sync/Cargo.toml --lib
+cargo test --manifest-path crates/sourcework-sync/Cargo.toml --test sync_persistence -- --ignored
 
-cd crates/lattice-desktop
-cargo test -p lattice-core
+cd crates/sourcework-desktop
+cargo test -p sourcework-core
 cargo test --workspace --lib
 cargo check --workspace --all-targets
 cargo run --features bindings-export --bin export_bindings -- --check
@@ -631,7 +631,7 @@ smaller baselines.
 
 The conversation-memory evaluation suite is opt-in and needs a configured model
 plus the environment documented at the top of
-`crates/lattice-desktop/tests/conversation_memory_evals.rs`. Authenticated Qwen calibrations
+`crates/sourcework-desktop/tests/conversation_memory_evals.rs`. Authenticated Qwen calibrations
 have exercised correction and conflict cases. The corrected-value and
 unresolved-conflict cases pass after repairs to same-batch transitions, repair
 context, and ambiguous-transition review. A subsequent release run found and

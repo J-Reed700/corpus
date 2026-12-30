@@ -24,7 +24,7 @@ function Harness({ filter, onApply, root = ROOT }: { filter: Filter; onApply: (p
   return (
     <>
       <PresetMenu root={root} filter={filter} onApply={onApply} onOpen={setDialog} />
-      <PresetMenuDialogs root={root} repositoryName="lattice" filter={filter} dialog={dialog} onClose={() => setDialog(null)} />
+      <PresetMenuDialogs root={root} repositoryName="sourcework" filter={filter} dialog={dialog} onClose={() => setDialog(null)} />
     </>
   );
 }
@@ -106,7 +106,7 @@ describe('saving the filter in force', () => {
     await user.click(await within(await openMenu(user)).findByRole('button', { name: 'Save as…' }));
     const again = await screen.findByRole('dialog', { name: 'Save filter as a preset' });
     await user.type(within(again).getByRole('textbox', { name: 'Name' }), 'Local');
-    await user.click(within(again).getByRole('checkbox', { name: /Only for lattice/ }));
+    await user.click(within(again).getByRole('checkbox', { name: /Only for sourcework/ }));
     await user.click(within(again).getByRole('button', { name: 'Save' }));
     expect(gitReviewSavePreset).toHaveBeenLastCalledWith({ id: null, root: ROOT, name: 'Local', filter });
   });

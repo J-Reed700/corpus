@@ -22,10 +22,10 @@
 # not finish. A request with done.json is skipped; a missing optional request
 # is skipped with a line in its run.json.
 #
-# Passed through to the test from the environment: LATTICE_COURSE_WEB_MODE
-# (live | replay | replay-strict), LATTICE_COURSE_WEB_TRACE (traces root),
+# Passed through to the test from the environment: SOURCEWORK_COURSE_WEB_MODE
+# (live | replay | replay-strict), SOURCEWORK_COURSE_WEB_TRACE (traces root),
 # and the server variables the recipe's url_env/auth_env name
-# (LATTICE_COURSE_SERVER_URL, LATTICE_COURSE_SERVER_AUTH).
+# (SOURCEWORK_COURSE_SERVER_URL, SOURCEWORK_COURSE_SERVER_AUTH).
 #
 # One run at a time: the model server is single-slot, so this holds
 # artifacts/course-eval/.lock and refuses to start beside another run. Do not
@@ -132,7 +132,7 @@ print "BINARY $BIN sha256=$(shasum -a 256 $BIN | cut -d' ' -f1)"
 print "RECIPE $RECIPE"
 print "SET $REQUESTS (${#items} requests)"
 
-cd $REPO/crates/lattice-desktop
+cd $REPO/crates/sourcework-desktop
 for row in $items; do
   IFS=$'\t' read -r id request optional <<< $row
   dir=$RUN/$id
@@ -148,14 +148,14 @@ for row in $items; do
   fi
   rm -f $dir/exit.json
   lessons=()
-  (( LESSONS_SET )) && lessons=(LATTICE_COURSE_LESSONS=$LESSONS)
+  (( LESSONS_SET )) && lessons=(SOURCEWORK_COURSE_LESSONS=$LESSONS)
   start=$(date +%s)
   print "START $id $(date '+%F %H:%M')"
   print "==== $(date '+%F %H:%M:%S') start" >> $RUN/$id.log
-  env LATTICE_COURSE_RECIPE=$RECIPE \
-      LATTICE_COURSE_REQUEST=$request \
-      LATTICE_COURSE_REQUEST_ID=$id \
-      LATTICE_COURSE_RUN=$dir \
+  env SOURCEWORK_COURSE_RECIPE=$RECIPE \
+      SOURCEWORK_COURSE_REQUEST=$request \
+      SOURCEWORK_COURSE_REQUEST_ID=$id \
+      SOURCEWORK_COURSE_RUN=$dir \
       $lessons \
     $BIN course_eval::live_course_eval --ignored --nocapture --test-threads 1 >> $RUN/$id.log 2>&1
   code=$?

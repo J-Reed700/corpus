@@ -813,42 +813,42 @@ function renderHomePage(basePath, release, hasDemoVideo) {
             <tbody>
               <tr>
                 <th>Runs fully offline, no account</th>
-                <td class="col-lattice">Yes (default)</td>
+                <td class="col-sourcework">Yes (default)</td>
                 <td>No (cloud only)</td>
                 <td>Yes (notes); AI via plugins</td>
                 <td>Yes</td>
               </tr>
               <tr>
                 <th>Runtime footprint</th>
-                <td class="col-lattice">Native Rust + Tauri + llama-server</td>
+                <td class="col-sourcework">Native Rust + Tauri + llama-server</td>
                 <td>Web app</td>
                 <td>Electron</td>
                 <td>Electron / Docker + Node</td>
               </tr>
               <tr>
                 <th>Hybrid vector + FTS5 with clickable citations</th>
-                <td class="col-lattice">Built in</td>
+                <td class="col-sourcework">Built in</td>
                 <td>Cloud citations</td>
                 <td>Third-party plugins</td>
                 <td>Built in</td>
               </tr>
               <tr>
                 <th>Branching tangents from replies &amp; code lines</th>
-                <td class="col-lattice">Built in</td>
+                <td class="col-sourcework">Built in</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
               </tr>
               <tr>
                 <th>Git diff &amp; PR/MR review + inline edit</th>
-                <td class="col-lattice">Built in (gix + imara-diff)</td>
+                <td class="col-sourcework">Built in (gix + imara-diff)</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
               </tr>
               <tr>
                 <th>License</th>
-                <td class="col-lattice">MIT (open source)</td>
+                <td class="col-sourcework">MIT (open source)</td>
                 <td>Proprietary</td>
                 <td>Proprietary (free personal)</td>
                 <td>MIT</td>
@@ -892,7 +892,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
           </div>
           <div class="spec-row">
             <dt>Sandboxed exercises &amp; sync</dt>
-            <dd>Wasmtime / QuickJS sandboxes for Studio; standalone E2EE <code>lattice-sync</code> crate</dd>
+            <dd>Wasmtime / QuickJS sandboxes for Studio; standalone E2EE <code>sourcework-sync</code> crate</dd>
           </div>
         </dl>
 

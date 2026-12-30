@@ -113,8 +113,8 @@ const CONFIRM_INDICES = [2, 10, 17];
 
 function backup(overrides: Partial<BackupInfo> = {}): BackupInfo {
   return {
-    path: '/data/backups/lattice-20260906-140200.db',
-    name: 'lattice-20260906-140200.db',
+    path: '/data/backups/sourcework-20260906-140200.db',
+    name: 'sourcework-20260906-140200.db',
     createdAt: '2026-09-06T14:02:00.000Z',
     version: '1.0',
     fileCount: 1247,
@@ -233,11 +233,11 @@ describe('BackupSection', () => {
     });
     mockExportMarkdown.mockResolvedValue({
       ok: true,
-      data: { count: 12, outputDir: '/data/exports/lattice-export-20260906-140200' },
+      data: { count: 12, outputDir: '/data/exports/sourcework-export-20260906-140200' },
     });
     mockExportJson.mockResolvedValue({
       ok: true,
-      data: { count: 12, outputDir: '/data/exports/lattice-export-20260906-140200' },
+      data: { count: 12, outputDir: '/data/exports/sourcework-export-20260906-140200' },
     });
     mockShowInFolder.mockResolvedValue({ ok: true, data: null });
     mockGetIndexProgress.mockResolvedValue({ ok: true, data: snapshot() });

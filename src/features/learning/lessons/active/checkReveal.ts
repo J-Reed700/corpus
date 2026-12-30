@@ -18,7 +18,7 @@ export function checkCardContent({ question, reveal }: LearningCheckDto): Learni
   };
 }
 
-/** Lattice's namespace for check cards: a fixed, random UUID. */
+/** Sourcework's namespace for check cards: a fixed, random UUID. */
 const CHECK_NAMESPACE = '6f1d3c52-2b8e-4c1a-9a43-7d0e8f5b2c61';
 
 function bytesOf(uuid: string): Uint8Array {

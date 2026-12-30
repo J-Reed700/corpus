@@ -42,7 +42,7 @@ const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\
 
 /**
  * A react-pdf `customTextRenderer` that wraps occurrences of `needle` in
- * `<mark class="lattice-pdf-mark">`. Every non-matching fragment is escaped.
+ * `<mark class="sourcework-pdf-mark">`. Every non-matching fragment is escaped.
  */
 export function buildPassageTextRenderer(
   needle: string
@@ -62,7 +62,7 @@ export function buildPassageTextRenderer(
       .map((part, index) =>
         // split() with one capture group puts matches at odd indices.
         index % 2 === 1
-          ? `<mark class="lattice-pdf-mark">${escapeHtml(part)}</mark>`
+          ? `<mark class="sourcework-pdf-mark">${escapeHtml(part)}</mark>`
           : escapeHtml(part)
       )
       .join('');
@@ -108,7 +108,7 @@ export function buildItemTextRenderer(marks: Record<number, [number, number]>) {
     const range = marks[itemIndex];
     if (!range) return escapeHtml(str);
     const [start, end] = range;
-    return `${escapeHtml(str.slice(0, start))}<mark class="lattice-pdf-mark">${escapeHtml(str.slice(start, end))}</mark>${escapeHtml(str.slice(end))}`;
+    return `${escapeHtml(str.slice(0, start))}<mark class="sourcework-pdf-mark">${escapeHtml(str.slice(start, end))}</mark>${escapeHtml(str.slice(end))}`;
   };
 }
 

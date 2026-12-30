@@ -15,7 +15,7 @@ import { useConnectForgeHost } from '../../hooks/useConnectForgeHost';
 import { EVERY_NOUN_PLURAL, forgeLabels, WELL_KNOWN_HOSTS } from '../../model/forgeLabels';
 import { whenAgo } from '../../model/format';
 
-/** A host as the list shows it: one Lattice has, or one it offers to connect. */
+/** A host as the list shows it: one Sourcework has, or one it offers to connect. */
 interface Entry {
   host: string;
   kind: Wire.ForgeKindDto;
@@ -63,7 +63,7 @@ function HostRow({ entry }: { entry: Entry }) {
       { onError: (error) => toast.error(`${entry.host} didn't accept the token`, { message: error.message }) },
     );
 
-  /** Whether Lattice may publish to the host is the person's to say, whatever the token could do. */
+  /** Whether Sourcework may publish to the host is the person's to say, whatever the token could do. */
   const setReadOnly = (readOnly: boolean) => {
     if (!saved) return;
     save.mutate(
@@ -169,7 +169,7 @@ function HostRow({ entry }: { entry: Entry }) {
 }
 
 /**
- * Settings → Studio & Review → Code hosts (design §11.8): the hosts Lattice has been
+ * Settings → Studio & Review → Code hosts (design §11.8): the hosts Sourcework has been
  * given, each with who its token is for, and the two most common ready to
  * connect. A token is pasted once, tested at once and kept in the keychain.
  */

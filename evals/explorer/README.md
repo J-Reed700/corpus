@@ -119,6 +119,6 @@ Run the deterministic Rust vertical-slice test against Explorer's production
 tools, `file_refs`, path locator, and per-folder hybrid index:
 
 ```sh
-cd crates/lattice-desktop
+cd crates/sourcework-desktop
 RUST_MIN_STACK=16777216 CARGO_BUILD_JOBS=2 cargo test --locked --test explorer_eval_slice_test -j 2 -- --test-threads=2
 ```

@@ -17,7 +17,7 @@ describe('openExternalUrl', () => {
    * These addresses come from search results and model tool calls. A page that
    * lists a `file:` link must not get it handed to the shell by a click.
    */
-  it.each(['file:///etc/passwd', 'javascript:alert(1)', 'lattice://open', 'not a url'])(
+  it.each(['file:///etc/passwd', 'javascript:alert(1)', 'sourcework://open', 'not a url'])(
     'refuses %s',
     async url => {
       expect(await openExternalUrl(url)).toBe(false);

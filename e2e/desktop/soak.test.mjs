@@ -1,7 +1,7 @@
 // Long-running memory soak of the packaged desktop candidate.
 //
 // Builds on native.test.mjs's harness: the same candidate (unique identifier,
-// isolated library via LATTICE_HOME), the same WebDriver attach. It drives a
+// isolated library via SOURCEWORK_HOME), the same WebDriver attach. It drives a
 // mixed workload for SOAK_MINUTES (route changes, Explorer folder indexing,
 // search and file reads, library indexing and search, index close/reopen) and
 // samples resident memory each cycle: the app's process tree (sidecars
@@ -26,7 +26,7 @@ assert.ok(Number.isFinite(minutes) && minutes > 0, `SOAK_MINUTES must be a posit
 const output = path.resolve('e2e-results/desktop');
 const reports = path.join(output, 'soak', String(Date.now()));
 const manifest = JSON.parse(await readFile(path.join(output, 'manifest.json'), 'utf8'));
-const scratchHome = path.join(output, 'lattice-home');
+const scratchHome = path.join(output, 'sourcework-home');
 const explorerRoot = path.resolve(process.env.SOAK_EXPLORER_ROOT ?? 'crates');
 // Library indexing only reads inside allowed roots; the app's data folder is
 // one, so the corpus is copied there once the app has created it.
@@ -64,7 +64,7 @@ async function launch() {
   const log = openSync(path.join(reports, 'app.log'), 'w');
   app = spawn(manifest.binary, [], {
     cwd: path.dirname(manifest.binary),
-    env: { ...process.env, TAURI_WEBDRIVER_PORT: String(port), LATTICE_HOME: scratchHome,
+    env: { ...process.env, TAURI_WEBDRIVER_PORT: String(port), SOURCEWORK_HOME: scratchHome,
       // Stack logging costs memory of its own, so a soak keeps it off unless
       // asked; `leaks` still finds unreachable blocks without it.
       ...(process.platform === 'darwin' && process.env.SOAK_MALLOC_STACKS === '1'
@@ -148,7 +148,7 @@ test(`desktop memory soak (${minutes} min)`, { timeout: (minutes + 20) * 60_000 
     await skip.waitForDisplayed({ timeout: 60_000 });
     // The page has drawn, so its WebKit processes are running. Taken now,
     // before the model download, so another app's WebKit processes that start
-    // meanwhile are not counted as Lattice's.
+    // meanwhile are not counted as Sourcework's.
     webkit = (await webkitProcesses()).filter(row => !webkitBefore.has(row.pid)).map(row => row.pid);
     await skip.click();
 
@@ -211,7 +211,7 @@ test(`desktop memory soak (${minutes} min)`, { timeout: (minutes + 20) * 60_000 
       console.log(`[soak] embedding model ready and library indexing started after ${Math.round((Date.now() - modelStarted) / 1000)}s`);
     }
 
-    const leaksBaseline = process.env.LATTICE_NATIVE_LEAK_SCAN === '1' ? await scanNativeLeaks(app.pid) : null;
+    const leaksBaseline = process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1' ? await scanNativeLeaks(app.pid) : null;
     if (leaksBaseline) await writeFile(path.join(reports, 'leaks-baseline.txt'), leaksBaseline.output ?? '');
 
     const samples = [];
@@ -268,7 +268,7 @@ test(`desktop memory soak (${minutes} min)`, { timeout: (minutes + 20) * 60_000 
       await delay(1000);
     }
 
-    const leaksEnd = process.env.LATTICE_NATIVE_LEAK_SCAN === '1' ? await scanNativeLeaks(app.pid) : null;
+    const leaksEnd = process.env.SOURCEWORK_NATIVE_LEAK_SCAN === '1' ? await scanNativeLeaks(app.pid) : null;
     if (leaksEnd) await writeFile(path.join(reports, 'leaks-end.txt'), leaksEnd.output ?? '');
 
     // After warm-up; a run too short to have any falls back to every sample.

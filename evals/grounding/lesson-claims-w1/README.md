@@ -1,7 +1,7 @@
 # Lesson-claim pairs, wave 1 (.NET)
 
 `gold-w1.jsonl` holds 85 labelled claim/passage pairs for measuring a claim
-checker on the claims Lattice's lesson pipeline really makes. It is the
+checker on the claims Sourcework's lesson pipeline really makes. It is the
 lesson-side companion to
 [`../claim-pairs-v1.jsonl`](../datasets/claim-pairs-v1.jsonl), which is synthetic. Here
 the passages are real web pages, so a checker can lean on what it already
@@ -109,7 +109,7 @@ false-approval rates use 51 as the denominator (4 of 51 = 0.078).
 
 `scripts/evals/runners/lesson_claim_pairs.py` builds every file here, in the order
 `extract`, `add-perturbed`, `blind`, `assemble`, then `spot-check` and
-`compare`. A new subject needs a Lattice database holding prepared lessons
+`compare`. A new subject needs a Sourcework database holding prepared lessons
 with stored verification reports, and ideally a directory of recorded
 `call-N.json` lesson-judge calls for the `rejected` pairs. Run the same steps
 with a new `--subject` and a new edits file.

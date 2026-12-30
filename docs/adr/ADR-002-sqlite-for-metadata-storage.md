@@ -4,11 +4,11 @@
 
 **Accepted** - Implemented in Phase 1 (2025-11-15)
 
-Status (2026-10-02, updated v1.0): decision stands. Current details: SQLx (0.9 track via `transact-rs/sqlx` in workspace `Cargo.toml`) with separate reader and writer pools (busy timeout 5 s, WAL, `synchronous=NORMAL`, 20 MB cache) in `crates/lattice-desktop/src/infrastructure/persistence/database/connection.rs`; migrations are applied at startup by `initialize_database` (`database/init.rs`), not by `sqlx-cli`; vectors live in USearch files beside `lattice.db`, not in SQLite (see ADR-001). Explorer's per-folder index uses its own SQLite file per folder (`<app data>/folder-index/<folder>/passages.db`, the shared passage store in `crates/lattice-index/src/passage_index/store.rs`), outside `lattice.db`; the list of folders (`explorer_folders`) is in `lattice.db`.
+Status (2026-10-02, updated v1.0): decision stands. Current details: SQLx (0.9 track via `transact-rs/sqlx` in workspace `Cargo.toml`) with separate reader and writer pools (busy timeout 5 s, WAL, `synchronous=NORMAL`, 20 MB cache) in `crates/sourcework-desktop/src/infrastructure/persistence/database/connection.rs`; migrations are applied at startup by `initialize_database` (`database/init.rs`), not by `sqlx-cli`; vectors live in USearch files beside `lattice.db`, not in SQLite (see ADR-001). Explorer's per-folder index uses its own SQLite file per folder (`<app data>/folder-index/<folder>/passages.db`, the shared passage store in `crates/sourcework-index/src/passage_index/store.rs`), outside `lattice.db`; the list of folders (`explorer_folders`) is in `lattice.db`.
 
 ## Context
 
-The Lattice desktop application is a **local-first** personal knowledge management system that needs to persist:
+The Sourcework desktop application is a **local-first** personal knowledge management system that needs to persist:
 
 - **Document metadata**: File paths, titles, creation/modification times, content hashes
 - **Embeddings**: 384-dimensional vectors for semantic search
@@ -279,8 +279,8 @@ sqlx migrate add create_documents_table
 sqlx migrate run --database-url sqlite:lattice.db
 ```
 
-Migration files in `crates/lattice-desktop/migrations/`, embedded with `sqlx::migrate!` and
-applied on startup. Lattice is pre-release with no legacy database support: the
+Migration files in `crates/sourcework-desktop/migrations/`, embedded with `sqlx::migrate!` and
+applied on startup. Sourcework is pre-release with no legacy database support: the
 historical chain was squashed into `20260916000000_init_schema.sql`, and
 existing development databases are deleted rather than upgraded. Every later
 schema change goes in a new dated migration; the init file is never edited:
@@ -319,7 +319,7 @@ PRAGMA integrity_check;
 
 If we need to scale beyond SQLite's limitations:
 
-1. **Multi-device sync**: Add separate sync service with PostgreSQL backend (scaffolded in `lattice-sync`; the earlier Python implementation was removed)
+1. **Multi-device sync**: Add separate sync service with PostgreSQL backend (scaffolded in `sourcework-sync`; the earlier Python implementation was removed)
 2. **Sharding**: Split database by document collections or time ranges
 3. **Hybrid approach**: Keep metadata in SQLite, move vectors to specialized store
 4. **Read replicas**: Use SQLite replication tools for read scaling

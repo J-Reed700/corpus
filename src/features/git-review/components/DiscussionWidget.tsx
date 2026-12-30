@@ -193,7 +193,7 @@ export function DiscussionWidget({
                 reply.mutate(
                   { reviewId, discussionId: discussion.id, kind, body, suggestion },
                   {
-                    // A reply here stays in Lattice, in a linked review too: the host takes a reply into a thread
+                    // A reply here stays in Sourcework, in a linked review too: the host takes a reply into a thread
                     // it has, and this discussion is not on it yet, so the review would be refused with the reply in it.
                     onSuccess: () => {
                       clearDraft(key);

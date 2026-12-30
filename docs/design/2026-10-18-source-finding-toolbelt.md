@@ -2,7 +2,7 @@
 
 Research and architecture, decision-complete. Audited against `main` (`6424308e`) and the logs of 2026-10-16/17/18 on 2026-10-18. Companion to `docs/design/2026-10-18-source-provenance-and-trust.md` (cited as PT §n) and `docs/design/2026-10-16-lesson-claim-review.md` (CR §n). The provenance design decides *whether a source counts*; this one decides *how research reaches the sources that count*.
 
-Paths are written relative to the crate so they survive the move `src-tauri/` → `crates/lattice-desktop/`: `<desktop>/src/…` is today's `src-tauri/src/…`; `<core>/src/…` is today's `src-tauri/crates/lattice-core/src/…`.
+Paths are written relative to the crate so they survive the move `src-tauri/` → `crates/sourcework-desktop/`: `<desktop>/src/…` is today's `src-tauri/src/…`; `<core>/src/…` is today's `src-tauri/crates/sourcework-core/src/…`.
 
 ## 0. The rule, in one paragraph
 
@@ -84,7 +84,7 @@ Verification marks: **V** = I read the vendor's page on 2026-10-18; **A** = a re
 
 ### 2.1 General search backends
 
-| Provider | Status | Auth / price | Limits | Fit for Lattice |
+| Provider | Status | Auth / price | Limits | Fit for Sourcework |
 |---|---|---|---|---|
 | DuckDuckGo HTML/lite | Live; unofficial; soft blocks (HTTP 202 / "anomaly" page) for datacentre IPs and fast pacing (R); 0 blocks in our 934 home-IP requests | none | none published | Keep as the default keyless engine, paced; detect the anomaly page (already done) and **fail over** instead of retrying |
 | Bing HTML | Live, unofficial; the **Bing Search APIs were retired 2025-08-11**, replacement is "Grounding with Bing Search" inside Azure AI Agents (summaries, not results) — V | none | — | Keep while it works; treat as the first to break; never the only second engine |
@@ -133,7 +133,7 @@ Takeaway: there is exactly one broad keyless engine left (DDG), one fragile unof
 | Citation-chain following (snowballing) | Wohlin 2014; Semantic Scholar/OpenAlex reference lists; RFC obsoletes/updates; PT §8 | `follow_links` tool + academic reference finders |
 | Claim-type-aware routing | FEVER (Thorne et al. 2018), ClaimBuster, SAFE 2024 (R) | PT §12.3 claim profile → finder kinds (§3.4 table) |
 | Agentic loops: search → read → extract leads → follow | ReAct 2022, WebGPT 2021, Self-RAG 2023, Search-R1 2025, OpenAI deep research 2025 (R) | The lesson loop already is one; give it leads (owner, references) instead of only queries |
-| Snippets are not evidence | Lattice's own grounding-check history (memory 2026-09-23); SAFE reads pages | Unchanged: leads are fetched before they count |
+| Snippets are not evidence | Sourcework's own grounding-check history (memory 2026-09-23); SAFE reads pages | Unchanged: leads are fetched before they count |
 
 ### 2.4 Ranked additions (impact on finding PRIMARY sources)
 
@@ -195,7 +195,7 @@ pub struct FinderDescriptor {
     pub cost: Cost,                          // Free | Credits { per_request } | Metered
     pub rate: RatePolicy,                    // { min_interval: Duration, per_day: Option<u32>, honours_retry_after: bool, source: &'static str /* policy URL */ }
     pub supports_scope: bool,                // native site: / domain filters
-    pub identity: Identity,                  // BrowserLike (HTML scraping) | DeclaredClient (API: "Lattice/<ver> (+https://…; contact?)")
+    pub identity: Identity,                  // BrowserLike (HTML scraping) | DeclaredClient (API: "Sourcework/<ver> (+https://…; contact?)")
 }
 
 pub struct FinderOutcome { pub finder: FinderId, pub leads: Vec<Lead>, pub result: FinderResult, pub elapsed: Duration }
@@ -305,11 +305,11 @@ read_page_as(url, read, want):
   refusal cache remembers a settled refusal only when the archive also had nothing
 ```
 
-The archive is a *read* fallback and a dated read on request; Lattice never asks the archive to save a page (Save Page Now publishes the URL). The archive finders obey one shared per-host pacer slot with their own `RatePolicy` (CDX: documented community limit, R) and open their breaker on the first 429, because the penalty is an hour-long block.
+The archive is a *read* fallback and a dated read on request; Sourcework never asks the archive to save a page (Save Page Now publishes the URL). The archive finders obey one shared per-host pacer slot with their own `RatePolicy` (CDX: documented community limit, R) and open their breaker on the first 429, because the penalty is an hour-long block.
 
 ### 3.9 Identity, robots and terms
 
-- Two HTTP identities: `BrowserLike` (today's stealth profiles) for HTML engines and ordinary pages, where a browser is what the site expects of a user's reading client; `DeclaredClient` (`Lattice/<version> (+https://<project url>)`, plus the user's optional contact for polite pools) for every API finder, as Wikimedia, crates.io, Crossref, SEC and arXiv require. The proxy pool and FlareSolverr code in `stealth.rs:255-410` is deleted (decided 2026-09-23; dead code now).
+- Two HTTP identities: `BrowserLike` (today's stealth profiles) for HTML engines and ordinary pages, where a browser is what the site expects of a user's reading client; `DeclaredClient` (`Sourcework/<version> (+https://<project url>)`, plus the user's optional contact for polite pools) for every API finder, as Wikimedia, crates.io, Crossref, SEC and arXiv require. The proxy pool and FlareSolverr code in `stealth.rs:255-410` is deleted (decided 2026-09-23; dead code now).
 - `robots.txt` is honoured for **site discovery walks** (sitemap reading is crawling); a single page the user or the model asked to read is not a crawl and is fetched as a browser would. The rule and its reason live in the fetcher's doc comment.
 - Licence terms ride on the lead: Stack Exchange leads carry `attribution_required: CcBySa { post_url, author }` which the citation UI already satisfies by linking; Marginalia leads carry `non_commercial`; ISO leads are metadata only. A `Terms` field on `Lead` makes this visible rather than tribal.
 
@@ -399,7 +399,7 @@ Compactness: the four descriptions above total ≈ 330 tokens; the current `web_
 - **Exhaustion**: an empty plan for claim gaps is `Expansion::Exhausted { claims, searched }` (introduced in `fix/lesson-evidence-reach`), never an error; `Findings.exhausted = true` with every finder answered or skipped is the second exhaustion signal and is recorded in the ledger as `ClaimEvent::Researched { needs, outcomes }` so the user can see *what was tried* (CR §5).
 - Budget: `Budget.requests` is the ledger's research allowance per (claim, fingerprint) (CR §4, PT §8); `Budget.deadline` is the job's; the lesson's `Stop` cancels.
 - `outline_references.rs` plans needs the same way (its subtopic queries already name "primary documentation, official specifications, standards").
-- Ratchet: learning imports only `lattice_core::…::{SourceFinding, SourceNeed, …}` and holds `Arc<dyn SourceFinding>` the way it holds `Arc<dyn WebServiceTrait>` (`generation_jobs.rs:42`); the `features::learning → features::web` count stays ≤ 13.
+- Ratchet: learning imports only `sourcework_core::…::{SourceFinding, SourceNeed, …}` and holds `Arc<dyn SourceFinding>` the way it holds `Arc<dyn WebServiceTrait>` (`generation_jobs.rs:42`); the `features::learning → features::web` count stays ≤ 13.
 
 **As built (fix, 2026-10-18).** Wave 1 left three learning paths on plain query strings, and every untyped search went to DuckDuckGo and Bing alone. The fix makes every learning search a typed need (`references/web_research.rs`):
 
@@ -477,7 +477,7 @@ Never: proxies, FlareSolverr, Save Page Now, archive.today, Google/Serper/SerpAp
 
 ## 4. Implementation plan
 
-Base: `main`. Paths below are crate-relative and hold after `src-tauri/` → `crates/lattice-desktop/`. Full tests, clippy, bindings `--check`, `bash scripts/check-rust-layer-boundaries.sh`, and `npm run test:unit` run at the end of each wave during integration.
+Base: `main`. Paths below are crate-relative and hold after `src-tauri/` → `crates/sourcework-desktop/`. Full tests, clippy, bindings `--check`, `bash scripts/check-rust-layer-boundaries.sh`, and `npm run test:unit` run at the end of each wave during integration.
 
 ```
 Wave 0: C0 core types+ports ─┬─► R1 resilience (after C0's first commit) ──┐
@@ -489,7 +489,7 @@ Wave 3: S1 settings+keys+health panel ── E1 eval set+runner+first results �
 
 | Track | Owned files (exclusive) | Depends on | Done when |
 |---|---|---|---|
-| **C0 core** | `<core>/src/domain/sourcing/**`, `application/ports/{source_finder,source_finding}.rs` (+ `ports/mod.rs`), `application/services/sourcing/**` (+ `services/mod.rs`), `contracts/settings/sourcing.rs`, `contracts/web.rs` (new fields), `evals/sourcing/LABEL-RULES.md` (vocabulary only) | nothing; **first commit** = types + port signatures within the first hour so R1 can branch | `cargo test -p lattice-core` green: RRF matches a hand-computed fusion, canonical keys fold the archive/utm/canonical cases, the breaker's transitions and `open_for` derivation are table-tested, routing emits the §3.4 waves for each kind |
+| **C0 core** | `<core>/src/domain/sourcing/**`, `application/ports/{source_finder,source_finding}.rs` (+ `ports/mod.rs`), `application/services/sourcing/**` (+ `services/mod.rs`), `contracts/settings/sourcing.rs`, `contracts/web.rs` (new fields), `evals/sourcing/LABEL-RULES.md` (vocabulary only) | nothing; **first commit** = types + port signatures within the first hour so R1 can branch | `cargo test -p sourcework-core` green: RRF matches a hand-computed fusion, canonical keys fold the archive/utm/canonical cases, the breaker's transitions and `open_for` derivation are table-tested, routing emits the §3.4 waves for each kind |
 | **R1 resilience** | `features/web/services/sourcing/{mod,service,runner,health,cache}.rs`, `services/finders/{duckduckgo,bing_html,wikipedia}.rs` (moved from `providers.rs`), `services/web.rs` (delegation), `services/web/{providers,pacing,results}.rs` (shrink/delete), `services/identity.rs` (from `stealth.rs`, proxy/FlareSolverr removed), `features/web/di.rs`, `interfaces/di` accessor, `mocks/web.rs`, `function_calling/executor/web_tools.rs` (outcomes in the result), `conversation/chat/web_steps.rs` (outcome line) | C0 first commit | `web_search` returns `outcomes`; a forced DDG challenge in a test opens its breaker and the same call still returns Bing's leads with DDG `Skipped`; page 2 of a 12-result search makes **no** provider request when the pool holds it; `Retry-After: 60` is honoured up to the deadline; `grep -rn "FLARESOLVERR\|RECALL_PROXY" <desktop>/src` empty |
 | **R2 archive fallback** | `services/wayback.rs` (+ tests over fixtures), `services/web/page.rs` (chain), `services/page_cache.rs` (archive key, refusal rule), `contracts/web.rs::FetchUrlContentOutput.read_via` (coordinated with C0: C0 adds the field, R2 fills it) | C0 first commit | a 404 fixture with an availability hit returns `read_via: archive`; `as_of` reads the CDX-nearest copy; a CDX 429 opens the archive breaker and the chain reports it; the refusal cache does not remember a rescued URL |
 | **I0** | integration branch; run gates once; as-built notes appended here | R1, R2 | ratchets unchanged; all suites green; live smoke run; health log lines visible |
@@ -555,9 +555,9 @@ Built on `feat/source-finding`. Tests written, not run (they run once at I0). Wh
 
 ### 6.2 R1 resilience (Wave 0, 2026-10-18)
 
-Built on `feat/source-finding` after C0. Tests written, not run (I0 runs them). No lattice-core file was edited.
+Built on `feat/source-finding` after C0. Tests written, not run (I0 runs them). No sourcework-core file was edited.
 
-- **Layout.** `services/finders/{mod,serp,duckduckgo,wikipedia}.rs` replace `web/providers.rs` and `web/results.rs` (both deleted; `serp.rs` is the result-page parser, now free functions keyed on core `canonical::key`). `services/sourcing/{mod,service,runner,health,cache}.rs` hold the `SourceFinding` implementation. `web/search.rs` is the `search_web` delegation (input → `SourceNeed`, findings → `WebSearchOutput`); `web/pacing.rs` keeps only `SitePacer`, now shared (`Arc`) by page reads and finders; the whole-input `SearchCache` is gone (the provider-page cache replaces it, so a regenerate also costs nothing). `stealth.rs` → `identity.rs`: proxy pool, FlareSolverr client and the resolver's proxy exemption deleted; `declared_client_headers` (`Lattice/<version> (+https://github.com/J-Reed700/lattice[; contact])`) added; Wikipedia now uses it. `page.rs` (R2's) changed only its `stealth` import to `identity` (3 lines), which the rename forces.
+- **Layout.** `services/finders/{mod,serp,duckduckgo,wikipedia}.rs` replace `web/providers.rs` and `web/results.rs` (both deleted; `serp.rs` is the result-page parser, now free functions keyed on core `canonical::key`). `services/sourcing/{mod,service,runner,health,cache}.rs` hold the `SourceFinding` implementation. `web/search.rs` is the `search_web` delegation (input → `SourceNeed`, findings → `WebSearchOutput`); `web/pacing.rs` keeps only `SitePacer`, now shared (`Arc`) by page reads and finders; the whole-input `SearchCache` is gone (the provider-page cache replaces it, so a regenerate also costs nothing). `stealth.rs` → `identity.rs`: proxy pool, FlareSolverr client and the resolver's proxy exemption deleted; `declared_client_headers` (`Sourcework/<version> (+https://github.com/J-Reed700/sourcework[; contact])`) added; Wikipedia now uses it. `page.rs` (R2's) changed only its `stealth` import to `identity` (3 lines), which the rename forces.
 - **`FinderEntry { finder, page_size }`.** The runner needs a finder's page size to know whether a page was full ("a short page means the engine has no more"), and `SourceFinder` has no such method; the entry carries it (DDG 10, Bing `count=10`, Wikipedia 10 = MediaWiki's default `srlimit`).
 - **Scraped engines trip on the first refusal.** DDG HTML sets `RatePolicy::trip_on_first_refusal`, so a challenge (or 403/429) opens their breaker at once, which is §3.6's rule; C0's two-refusal streak still governs API finders (Wikipedia). Their `min_interval` is the pacer's 900 ms (DDG publishes no rate), so a first trip holds for 1.8 s and doubles per consecutive trip. Within one call, a finder that refused is never asked again: later steps (deeper pages, reworded waves) record `Skipped(CircuitOpen { last })`.
 - **Retries and waits.** A `Retry-After` (seconds or HTTP-date, no default, no cap) opens the breaker for exactly that long; the runner waits it out once, when the call is still short of `want` and the wait ends before the deadline, else the outcome names it and later calls skip the finder until then (refused at planning when the window outlasts the caller). Transport/5xx failures retry after the finder's `min_interval` until the breaker trips (three in a row): the trip count is the retry bound. The old 3-try loop, 250 ms backoff, retry-on-empty and the three-endpoint retry matrix are gone; DDG tries its next endpoint only on 404/410/5xx.
@@ -571,7 +571,7 @@ Built on `feat/source-finding` after C0. Tests written, not run (I0 runs them). 
 
 ### 6.3 R2 archive fallback (Wave 0, 2026-10-18)
 
-Built on `feat/source-finding` after R1. Tests written, not run (I0 runs them). No lattice-core file was edited. The archive APIs were re-read on 2026-10-18 (Appendix B rows updated); nothing below is sized from an unverified figure.
+Built on `feat/source-finding` after R1. Tests written, not run (I0 runs them). No sourcework-core file was edited. The archive APIs were re-read on 2026-10-18 (Appendix B rows updated); nothing below is sized from an unverified figure.
 
 - **Layout.** `services/wayback.rs`: three endpoint descriptors (`wayback_available`, `wayback_cdx`, `wayback_replay`; `Reach::Archive`, `DeclaredClient`, `QueryLogged { by: "the Internet Archive" }`), one R1 `HealthBook` (made `pub(crate)`; the only R1 edit), answer parsing. `web/page.rs`: `Want::{Live, AsOf}`, `read_live`, `PageText`; `keep_page` takes the `ReadVia`. `web/page_archive.rs`: a child of `page.rs`, split out to keep it under 800 lines (rescue, thin-page top-up, dated reads, refusal rule). `page_cache.rs`: archive entries and `ArchiveAnswer`; its tests moved to `page_cache_tests.rs`. `WebService` holds the `Wayback`, built from the finders' `FinderHttp` and the default sourcing settings (S1 wires the user's).
 - **Chain.** cache → guard → pacer → direct GET → (403/429/503) browser → still nothing → archive. "Still nothing" is any non-success status after the browser step, a transport failure after the guard passed, or a shell the browser did not fill (the archived copy replaces a thin live text only when longer). A URL that fails the address guard, including one that does not resolve, is never sent to the archive; a URL that is itself a Wayback copy is not re-asked. The site's pacer slot is released before the archive steps (pages on archive.org share the archive's slot).
@@ -601,7 +601,7 @@ Built on `feat/sources-settings` off main. Settings → Sources lets the user en
 
 **Settings.** `SettingsDto.sourcing: SourcingSettingsDto` (`#[serde(default)]`, so an older settings file loads with the defaults) and `SettingsCategory::Sourcing` (`"sourcing"`), handled in every per-category arm of the desktop repository and the core mock. Validation is `SourcingSettingsDto::problems()` (`<core>/…/contracts/settings/sourcing.rs`), called from both repositories' `validate` under the `sourcing` key: a set `searxngUrl` is an http(s) URL with a host, a set `contact` is an email address or an http(s) URL, every `finders` key is a registered finder, `finderConcurrency ≥ 1`. Clearing a field is `null`; a blank string is refused. "Registered" is `domain/sourcing/catalogue.rs::FINDER_IDS`: the descriptors live with their adapters in the desktop crate, which settings cannot reach, so core holds the id list and `features/web/sources_tests.rs` fails if the status (registry + archive endpoints) and the list ever differ. A merge import now carries `sourcing` too.
 
-**Keys.** `KeyService::{label, key_page_url}` in core hold the names and the providers' own key pages (each read 2026-10-18; Lattice never fetches them). `KeyServiceDto` (`<core>/…/contracts/settings/sourcing_status.rs`, wire names `brave`, `tavily`, `exa`, `github`, `semanticScholar`, `apiDataGov`, `stackExchange`) is the specta mirror. Keys go only to the keyring (`CredentialsPort`, keyring ids from `keyring_id()`): `features/web/sources.rs::{save_key, remove_key}` trim the key, refuse a blank one, store or delete it, re-register, and answer with the status. No DTO carries a key value, and log lines name only service ids (`Source finders registered keys=[…]`); a key that cannot be read is logged by service id and its finders stay off.
+**Keys.** `KeyService::{label, key_page_url}` in core hold the names and the providers' own key pages (each read 2026-10-18; Sourcework never fetches them). `KeyServiceDto` (`<core>/…/contracts/settings/sourcing_status.rs`, wire names `brave`, `tavily`, `exa`, `github`, `semanticScholar`, `apiDataGov`, `stackExchange`) is the specta mirror. Keys go only to the keyring (`CredentialsPort`, keyring ids from `keyring_id()`): `features/web/sources.rs::{save_key, remove_key}` trim the key, refuse a blank one, store or delete it, re-register, and answer with the status. No DTO carries a key value, and log lines name only service ids (`Source finders registered keys=[…]`); a key that cannot be read is logged by service id and its finders stay off.
 
 **Live re-register.** `SourcingService` keeps its finders in `lineup: RwLock<Arc<Lineup { registry, settings, keys, policy }>>`. `replace()` swaps the `Arc`; a search clones it at its start and finishes on the lineup it began with. The `HealthBook` and `ProviderPageCache` sit outside the lineup and are keyed by finder id, so breakers, counters and cached pages survive the swap. `Wayback` holds `config: RwLock<Arc<Config { http, settings }>>` and `apply()` swaps it the same way (its breakers stay). `WebService::apply_sourcing(settings, keys)` builds `FinderHttp` with the new contact, calls `finders::registry(http, settings, keys)` and swaps both. `sources::reload(web, settings_repo, credentials)` reads the saved settings and every `KeyService` key and applies them, one reload at a time (`WebService::sourcing_reload` mutex), keeping the finders in force when the settings cannot be read. It runs:
 - at startup, in the web plugin's `setup` (`Container::reload_source_finders`), before the first search; tests that build a `Container` never touch the OS keyring;

@@ -22,7 +22,7 @@ COURSE_SPAN = (
 )
 WHERE = (
     D + trace.TARGET + R + D + ":" + R + " " + D
-    + "crates/lattice-learning/src/lessons/trace.rs" + R + D + ":" + R + D + "215:" + R + " "
+    + "crates/sourcework-learning/src/lessons/trace.rs" + R + D + ":" + R + D + "215:" + R + " "
 )
 
 
@@ -62,7 +62,7 @@ PUBLISHED = (
     + field("questions", "4")
     + field("unverified", "0")
 )
-OTHER = HEAD + D + "lattice_learning::model_call" + R + ": other line"
+OTHER = HEAD + D + "sourcework_learning::model_call" + R + ": other line"
 
 
 class ParseTests(unittest.TestCase):

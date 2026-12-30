@@ -15,7 +15,7 @@ prompt, tools or `TurnSourcePort` change, not on a schedule.
 
 ## What a run is
 
-`crates/lattice-desktop/examples/tutor_eval` builds `Container::new` on a fresh database, activates the
+`crates/sourcework-desktop/examples/tutor_eval` builds `Container::new` on a fresh database, activates the
 embedding model through the Settings command, seeds a fresh copy of the course per session through the app's
 repositories, indexes it with the real embedding model, makes a tutor chat as the Tutor tab does, and sends each
 turn through `run_headless_turn`. So `ChatRuntime::turn_source`, `CourseTurn`, the course's tools, the reading
@@ -23,14 +23,14 @@ rounds and the grounding check are the shipped code. After each turn the row kee
 hold, read through their own repositories.
 
 ```text
-cd crates/lattice-desktop
+cd crates/sourcework-desktop
 cargo run --example tutor_eval -- RECIPE_JSON OUT.jsonl [--only ID,ID] [--keep-data]
 python -X utf8 scripts/evals/runners/tutor_eval.py score evals/tutor/datasets/course-v1.json OUT.jsonl OUT.summary.json
 ```
 
 `LLAMA_AUTH_HEADER_NAME` and `LLAMA_AUTH_HEADER_VALUE` carry a server's header, which is sent upstream only and
-never recorded. `OUT.jsonl.calls.jsonl` has every request verbatim. `LATTICE_LLAMA_SERVER` names the llama-server
-for embeddings, else the build in `crates/lattice-desktop/binaries/`.
+never recorded. `OUT.jsonl.calls.jsonl` has every request verbatim. `SOURCEWORK_LLAMA_SERVER` names the llama-server
+for embeddings, else the build in `crates/sourcework-desktop/binaries/`.
 
 The played learner's call goes straight to the server, between tutor turns, so a run's times are not the app's.
 Measure speed with a replay, not with this.

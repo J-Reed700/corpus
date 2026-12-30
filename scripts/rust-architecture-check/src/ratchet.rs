@@ -27,11 +27,11 @@
 //! never read. File length is the exception: it reads every `.rs` file below
 //! the root and skips test-only files by name. The app, core and library
 //! source roots are walked separately and their findings counted together; a
-//! library root's subjects start with its crate directory, `lattice-learning/`.
+//! library root's subjects start with its crate directory, `sourcework-learning/`.
 //!
 //! `adapter-crate-import` is held at zero as well (design §5.5 rule 2). Review's
-//! adapters are the only crates that name gix and imara-diff (`lattice-git`)
-//! or make forge HTTP calls (`lattice-forge`), and only `interfaces/di` names
+//! adapters are the only crates that name gix and imara-diff (`sourcework-git`)
+//! or make forge HTTP calls (`sourcework-forge`), and only `interfaces/di` names
 //! the adapter crates themselves; the check reads their source roots like any
 //! library root.
 //!
@@ -104,9 +104,9 @@ const PROCESS_MARKER: &str = "detached-process:";
 const PROCESS_BUILDER: &str = "shared/process";
 /// Review's adapter crates and engine crate (design §5.5 rule 2), as a library
 /// root's findings name them (`<crate directory>/`).
-const GIT_ADAPTER: &str = "lattice-git/";
-const FORGE_ADAPTER: &str = "lattice-forge/";
-const REVIEW_CRATE: &str = "lattice-review/";
+const GIT_ADAPTER: &str = "sourcework-git/";
+const FORGE_ADAPTER: &str = "sourcework-forge/";
+const REVIEW_CRATE: &str = "sourcework-review/";
 const REVIEW_PORTS: &str = "application/ports/review/";
 /// The crates the adapters own, and the crates that name the adapters, as
 /// they are written in Rust paths.
@@ -114,8 +114,8 @@ const ADAPTER_NAMED: [&str; 5] = [
     "gix",
     "imara_diff",
     "reqwest",
-    "lattice_git",
-    "lattice_forge",
+    "sourcework_git",
+    "sourcework_forge",
 ];
 /// Where the app's composition root may name the adapter crates.
 const ADAPTER_COMPOSITION: &str = "interfaces/di";
@@ -123,9 +123,9 @@ const CONTAINER_TARGET: &str = "interfaces::di";
 /// The app's composition root module: startup wiring and shutdown.
 const COMPOSITION_ROOT: &str = "bootstrap";
 /// The app's library crate, as its binaries name it.
-const APP_LIBRARY: &str = "lattice";
+const APP_LIBRARY: &str = "sourcework";
 /// The core crate. Its paths are another crate's, outside the app's layers.
-const CORE_LIBRARY: &str = "lattice_core";
+const CORE_LIBRARY: &str = "sourcework_core";
 
 const STATE_MARKER: &str = "global-state:";
 /// Macros that declare statics the parser cannot see into. `task_local!` is
@@ -166,11 +166,11 @@ const HEADER: &str = "\
 # the dependency, or mark a deliberate detached task with a
 # `// raw-spawn: <reason>` comment directly above the statement or its fn.
 # Production code starts a child process only through core's `BoundCommand`,
-# which ends it with Lattice (raw-process, held at zero); a launch that must
-# outlive Lattice carries a `// detached-process: <reason>` comment directly
+# which ends it with Sourcework (raw-process, held at zero); a launch that must
+# outlive Sourcework carries a `// detached-process: <reason>` comment directly
 # above the statement or its fn.
-# Review reads git only through crates/lattice-git (the one crate that names
-# gix and imara_diff) and talks to forges only through crates/lattice-forge;
+# Review reads git only through crates/sourcework-git (the one crate that names
+# gix and imara_diff) and talks to forges only through crates/sourcework-forge;
 # the app names those two crates only in interfaces/di (adapter-crate-import,
 # held at zero).
 # State a static holds belongs in a value the composition root builds and
@@ -196,7 +196,7 @@ const HEADER: &str = "\
 #                                                         zero, so never listed here
 #   feature-cycle <features::a> <features::b> <n>         a feature-edge on a cycle; n features share
 #                                                         its strongly connected component
-#   feature-reexport <file> <lattice_core|features::b>    a `use` in a feature, visible outside it,
+#   feature-reexport <file> <sourcework_core|features::b>    a `use` in a feature, visible outside it,
 #                                                         that re-exports core or another feature;
 #                                                         callers should import from the source
 #   container-import <file> interfaces::di                the DI Container outside plugin, command,
@@ -220,12 +220,12 @@ const HEADER: &str = "\
 #                                                         never listed here. Import the module and
 #                                                         write `legacy::...`
 #   adapter-crate-import <file> <crate>                   gix or imara_diff named outside
-#                                                         crates/lattice-git; reqwest named in
-#                                                         Review's forge code (crates/lattice-review,
+#                                                         crates/sourcework-git; reqwest named in
+#                                                         Review's forge code (crates/sourcework-review,
 #                                                         features/git_review, core's git_review
 #                                                         modules and ports) outside
-#                                                         crates/lattice-forge; lattice_git or
-#                                                         lattice_forge named outside interfaces/di;
+#                                                         crates/sourcework-forge; sourcework_git or
+#                                                         sourcework_forge named outside interfaces/di;
 #                                                         held at zero, so never listed here
 ";
 
@@ -677,11 +677,11 @@ pub fn file_findings(file: &SourceFile, modules: &HashSet<Vec<String>>) -> Vec<F
 /// `prefix` is the library root's crate directory (empty for the app and core
 /// roots) and `relative` the file's path below its root.
 ///
-/// - `gix` and `imara_diff` belong to `crates/lattice-git` alone.
-/// - `reqwest` belongs to `crates/lattice-forge` alone as far as Review's
+/// - `gix` and `imara_diff` belong to `crates/sourcework-git` alone.
+/// - `reqwest` belongs to `crates/sourcework-forge` alone as far as Review's
 ///   forge code goes: `features/git_review` and core's git_review modules and
 ///   ports. Other code uses reqwest for its own reasons.
-/// - `lattice_git` and `lattice_forge` are named by the composition root,
+/// - `sourcework_git` and `sourcework_forge` are named by the composition root,
 ///   `interfaces/di`, alone.
 fn adapter_named_outside_its_place(name: &str, prefix: &str, relative: &str) -> bool {
     match name {
@@ -695,7 +695,7 @@ fn adapter_named_outside_its_place(name: &str, prefix: &str, relative: &str) -> 
     }
 }
 
-/// Review's own code: the extracted `lattice-review` crate, the desktop
+/// Review's own code: the extracted `sourcework-review` crate, the desktop
 /// `features/git_review` shell, core's `git_review` modules, and the ports
 /// Review adds to core.
 fn is_review_code(prefix: &str, relative: &str) -> bool {
@@ -707,7 +707,7 @@ fn is_review_code(prefix: &str, relative: &str) -> bool {
                 || relative.starts_with(REVIEW_PORTS)))
 }
 
-/// Maps an extracted feature crate path (`lattice_{audio,backup,chat,explorer,
+/// Maps an extracted feature crate path (`sourcework_{audio,backup,chat,explorer,
 /// hub,indexing,learning,llm,mcp,review,web}::...`) to the desktop
 /// `features::<name>` it owns, or `None` for shared infrastructure modules
 /// housed in those crates (`compute_device`, `metadata_extraction`,
@@ -721,36 +721,36 @@ fn extracted_feature(segments: &[String]) -> Option<&'static str> {
     let crate_name = segments.first()?.as_str();
     let second = segments.get(1).map(String::as_str);
     match crate_name {
-        "lattice_audio" => match second {
+        "sourcework_audio" => match second {
             Some("compute_device") => None,
             Some("speech") => Some("speech"),
             Some("transcription") => Some("transcription"),
             _ => Some("audio"),
         },
-        "lattice_backup" => Some("backup"),
-        "lattice_chat" => match second {
+        "sourcework_backup" => Some("backup"),
+        "sourcework_chat" => match second {
             Some("conversation") => Some("conversation"),
             Some("search") => Some("search"),
             Some("function_calling") => Some("function_calling"),
             _ => Some("chat"),
         },
-        "lattice_hub" | "lattice_mcp" => Some("hub"),
-        "lattice_explorer" => Some("explorer"),
-        "lattice_indexing" => match second {
+        "sourcework_hub" | "sourcework_mcp" => Some("hub"),
+        "sourcework_explorer" => Some("explorer"),
+        "sourcework_indexing" => match second {
             Some("metadata_extraction") => None,
             Some("ocr") => Some("ocr"),
             _ => Some("indexing"),
         },
-        "lattice_learning" => Some("learning"),
-        "lattice_llm" => match second {
+        "sourcework_learning" => Some("learning"),
+        "sourcework_llm" => match second {
             Some("file_cleanup" | "llama_server" | "ml" | "model_paths") => None,
             Some("download") => Some("download"),
             Some("embedding") => Some("embedding"),
             Some("llm") => Some("llm"),
             _ => Some("llm"),
         },
-        "lattice_review" => Some("git_review"),
-        "lattice_web" => Some("web"),
+        "sourcework_review" => Some("git_review"),
+        "sourcework_web" => Some("web"),
         _ => None,
     }
 }
@@ -1020,7 +1020,7 @@ impl Collector<'_> {
     }
 
     /// Resolves a path to the library crate, also mapping extracted feature
-    /// crates (`lattice_{audio,backup,chat,explorer,indexing,learning,llm,review,web}`) into
+    /// crates (`sourcework_{audio,backup,chat,explorer,indexing,learning,llm,review,web}`) into
     /// their logical `features::<name>` path when referenced from the desktop
     /// library crate. Returns `(resolved_path, from_extracted)`.
     fn resolve_with_extracted(
@@ -1158,7 +1158,7 @@ impl Collector<'_> {
     }
 
     /// A path (already expanded through the file's `use`s) that names a
-    /// process `Command`, unless marked as a launch that outlives Lattice.
+    /// process `Command`, unless marked as a launch that outlives Sourcework.
     fn process_command(&mut self, path: &[String], glob: bool, line: usize) {
         if let Some(target) = process_command_target(path, glob) {
             if !self.marked(line, PROCESS_MARKER) {
@@ -1703,8 +1703,8 @@ fn check_zero_rules(current: &Counts, found: &[Finding], failures: &mut usize) {
         } else if key.rule == ADAPTER_CRATE_IMPORT {
             eprintln!(
                 "VIOLATION: {key}: {count} reference(s); gix and imara_diff belong to \
-                 crates/lattice-git, reqwest in Review's forge code to crates/lattice-forge, \
-                 and only interfaces/di may name lattice_git or lattice_forge. Go through the \
+                 crates/sourcework-git, reqwest in Review's forge code to crates/sourcework-forge, \
+                 and only interfaces/di may name sourcework_git or sourcework_forge. Go through the \
                  core port instead"
             );
         } else {
@@ -2071,7 +2071,7 @@ mod tests {
         let wiring = source("bootstrap/app.rs", &["bootstrap", "app"], text);
         assert!(counted(&wiring, &HashSet::new()).is_empty());
 
-        let entry = "use lattice::bootstrap; fn main() { bootstrap::initialize_app(); }";
+        let entry = "use sourcework::bootstrap; fn main() { bootstrap::initialize_app(); }";
         for relative in ["main.rs", "bin/tool.rs"] {
             let mut binary = source(relative, &[], entry);
             binary.library = false;
@@ -2080,7 +2080,7 @@ mod tests {
         let mut e2e = source(
             "desktop_e2e/self_test.rs",
             &["desktop_e2e", "self_test"],
-            "use lattice::bootstrap::graceful_shutdown;",
+            "use sourcework::bootstrap::graceful_shutdown;",
         );
         e2e.library = false;
         assert_eq!(
@@ -2266,17 +2266,17 @@ fn run() {
     }
 
     #[test]
-    fn process_commands_may_be_marked_as_launches_that_outlive_lattice() {
+    fn process_commands_may_be_marked_as_launches_that_outlive_sourcework() {
         let found = process_commands(
             "infrastructure/reveal.rs",
             r#"
 fn statement_marked() {
-    // detached-process: the file manager keeps running after Lattice quits
+    // detached-process: the file manager keeps running after Sourcework quits
     let _ = std::process::Command::new("open").spawn();
 }
 
 /// Docs stay between the marker and the signature.
-// detached-process: the opened app keeps running after Lattice quits
+// detached-process: the opened app keeps running after Sourcework quits
 #[cfg(unix)]
 fn function_marked() {
     use std::process::Command;
@@ -2345,7 +2345,7 @@ fn other_marker_is_not_a_marker() {
     }
 
     #[test]
-    fn gix_and_imara_diff_are_named_only_inside_lattice_git() {
+    fn gix_and_imara_diff_are_named_only_inside_sourcework_git() {
         let text = "use gix::bstr::ByteSlice;
 use imara_diff::{Algorithm, Diff};
 fn run() {
@@ -2364,9 +2364,9 @@ fn run() {
         );
         // Core, and the other library crates, may not either.
         assert_eq!(adapter_imports("", "domain/x.rs", text).len(), 5);
-        assert_eq!(adapter_imports("lattice-index/", "lib.rs", text).len(), 5);
-        assert!(adapter_imports("lattice-git/", "repo.rs", text).is_empty());
-        assert!(adapter_imports("lattice-git/", "lib.rs", text).is_empty());
+        assert_eq!(adapter_imports("sourcework-index/", "lib.rs", text).len(), 5);
+        assert!(adapter_imports("sourcework-git/", "repo.rs", text).is_empty());
+        assert!(adapter_imports("sourcework-git/", "lib.rs", text).is_empty());
     }
 
     #[test]
@@ -2392,7 +2392,7 @@ use gix::Repository as Repo;";
 
     #[test]
     fn reviews_ports_are_where_the_reqwest_rule_looks() {
-        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/lattice-core/src");
+        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/sourcework-core/src");
         for port in ["forge.rs", "git_repository.rs", "text_diff.rs"] {
             let file = core.join(REVIEW_PORTS).join(port);
             assert!(file.is_file(), "{} has moved", file.display());
@@ -2429,24 +2429,24 @@ fn go() { reqwest::get(\"u\"); }";
                 "{elsewhere}"
             );
         }
-        assert!(adapter_imports("lattice-forge/", "client.rs", text).is_empty());
-        assert!(adapter_imports("lattice-learning/", "lib.rs", text).is_empty());
+        assert!(adapter_imports("sourcework-forge/", "client.rs", text).is_empty());
+        assert!(adapter_imports("sourcework-learning/", "lib.rs", text).is_empty());
         for review_file in ["forge/sync.rs", "lib.rs"] {
             assert_eq!(
-                adapter_imports("lattice-review/", review_file, text),
+                adapter_imports("sourcework-review/", review_file, text),
                 vec![
-                    format!("reqwest lattice-review/{review_file}:1"),
-                    format!("reqwest lattice-review/{review_file}:2"),
+                    format!("reqwest sourcework-review/{review_file}:1"),
+                    format!("reqwest sourcework-review/{review_file}:2"),
                 ],
-                "lattice-review/{review_file}"
+                "sourcework-review/{review_file}"
             );
         }
     }
 
     #[test]
     fn only_the_composition_root_names_the_adapter_crates() {
-        let text = "use lattice_git::GixOpener;
-fn build() { let _ = lattice_forge::ForgeRegistry::new(); }";
+        let text = "use sourcework_git::GixOpener;
+fn build() { let _ = sourcework_forge::ForgeRegistry::new(); }";
         for allowed in [
             "interfaces/di/modules/review.rs",
             "interfaces/di/mod.rs",
@@ -2464,15 +2464,15 @@ fn build() { let _ = lattice_forge::ForgeRegistry::new(); }";
             assert_eq!(
                 adapter_imports("", denied, text),
                 vec![
-                    format!("lattice_git {denied}:1"),
-                    format!("lattice_forge {denied}:2")
+                    format!("sourcework_git {denied}:1"),
+                    format!("sourcework_forge {denied}:2")
                 ],
                 "{denied}"
             );
         }
         // A library crate has no composition root.
         assert_eq!(
-            adapter_imports("lattice-learning/", "interfaces/di/x.rs", text).len(),
+            adapter_imports("sourcework-learning/", "interfaces/di/x.rs", text).len(),
             2
         );
     }
@@ -2515,12 +2515,12 @@ fn build() { let _ = lattice_forge::ForgeRegistry::new(); }";
             .unwrap()
             .as_nanos();
         let scratch = std::env::temp_dir().join(format!(
-            "lattice-ratchet-adapters-{}-{unique}",
+            "sourcework-ratchet-adapters-{}-{unique}",
             std::process::id()
         ));
         let app = scratch.join("app");
-        let git = scratch.join("lattice-git/src");
-        let learning = scratch.join("lattice-learning/src");
+        let git = scratch.join("sourcework-git/src");
+        let learning = scratch.join("sourcework-learning/src");
         for directory in [&app, &git, &learning] {
             fs::create_dir_all(directory).unwrap();
         }
@@ -2536,7 +2536,7 @@ fn build() { let _ = lattice_forge::ForgeRegistry::new(); }";
             .map(|finding| finding.key.subject.clone())
             .collect();
         subjects.sort();
-        assert_eq!(subjects, vec!["lattice-learning/lib.rs", "lib.rs"]);
+        assert_eq!(subjects, vec!["sourcework-learning/lib.rs", "lib.rs"]);
     }
 
     #[test]
@@ -2712,7 +2712,7 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "lattice-ratchet-length-{}-{unique}",
+            "sourcework-ratchet-length-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir_all(root.join("unreached/tests")).unwrap();
@@ -2737,7 +2737,7 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "lattice-ratchet-walk-{}-{unique}",
+            "sourcework-ratchet-walk-{}-{unique}",
             std::process::id()
         ));
         for directory in ["features/conversation", "bin/tool", "elsewhere"] {
@@ -2976,7 +2976,7 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "lattice-ratchet-cycle-{}-{unique}",
+            "sourcework-ratchet-cycle-{}-{unique}",
             std::process::id()
         ));
         for feature in ["a", "b"] {
@@ -3039,7 +3039,7 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             .unwrap()
             .as_nanos();
         let scratch = std::env::temp_dir().join(format!(
-            "lattice-ratchet-roots-{}-{unique}",
+            "sourcework-ratchet-roots-{}-{unique}",
             std::process::id()
         ));
         let app = scratch.join("app");
@@ -3087,10 +3087,10 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             .unwrap()
             .as_nanos();
         let scratch = std::env::temp_dir().join(format!(
-            "lattice-ratchet-libraries-{}-{unique}",
+            "sourcework-ratchet-libraries-{}-{unique}",
             std::process::id()
         ));
-        let [a, b] = ["lattice-a", "lattice-b"].map(|name| scratch.join(name).join("src"));
+        let [a, b] = ["sourcework-a", "sourcework-b"].map(|name| scratch.join(name).join("src"));
         for directory in [&a, &b] {
             fs::create_dir_all(directory).unwrap();
             fs::write(
@@ -3107,8 +3107,8 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
         assert_eq!(
             libraries,
             Counts::from([
-                (key(GLOBAL_STATE, "lattice-a/lib.rs", "CACHE"), 1),
-                (key(GLOBAL_STATE, "lattice-b/lib.rs", "CACHE"), 1),
+                (key(GLOBAL_STATE, "sourcework-a/lib.rs", "CACHE"), 1),
+                (key(GLOBAL_STATE, "sourcework-b/lib.rs", "CACHE"), 1),
             ])
         );
         assert_eq!(
@@ -3123,10 +3123,10 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "bin/tool.rs",
             &[],
             r#"
-            use lattice::interfaces::di::Container;
-            use lattice_core::interfaces::di::Wired;
-            use lattice_desktop::interfaces::di::Stale;
-            fn main() { lattice_core::Container::build(); }
+            use sourcework::interfaces::di::Container;
+            use sourcework_core::interfaces::di::Wired;
+            use sourcework_desktop::interfaces::di::Stale;
+            fn main() { sourcework_core::Container::build(); }
         "#,
         );
         binary.library = false;
@@ -3138,9 +3138,9 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
         let feature = source(
             "features/a/mod.rs",
             &["features", "a"],
-            "fn run() { lattice_core::features::b::run(); crate::features::b::run(); }",
+            "fn run() { sourcework_core::features::b::run(); crate::features::b::run(); }",
         );
-        let known = modules(&[&["features", "a", "lattice_core"]]);
+        let known = modules(&[&["features", "a", "sourcework_core"]]);
         assert_eq!(
             counted(&feature, &known),
             vec![row(FEATURE_EDGE, "features::a", "features::b", 1)]
@@ -3201,17 +3201,17 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "features/settings/dto/mod.rs",
             &["features", "settings", "dto"],
             r#"
-            pub use lattice_core::application::contracts::settings::*;
-            pub(crate) use ::lattice_core::domain::{Model, Role as ModelRole};
+            pub use sourcework_core::application::contracts::settings::*;
+            pub(crate) use ::sourcework_core::domain::{Model, Role as ModelRole};
             pub use crate::features::llm::dto::LlmDto;
             pub(crate) use super::super::web::Page;
-            pub use lattice::features::qa::SourceDto;
+            pub use sourcework::features::qa::SourceDto;
             pub(in crate::features) use crate::features::search::Hit;
             pub use crate::features::settings::repository::Store;
             pub use super::types::*;
             pub(super) use crate::features::tags::Tag;
-            pub(in crate::features::settings) use lattice_core::shared::Text;
-            use lattice_core::shared::error::Result;
+            pub(in crate::features::settings) use sourcework_core::shared::Text;
+            use sourcework_core::shared::error::Result;
             use crate::features::download::Progress;
             pub use serde::Serialize;
             #[cfg(test)] pub use crate::features::embedding::Mock;
@@ -3227,19 +3227,19 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
         assert_eq!(
             reexports,
             vec![
-                format!("lattice_core {at}:2 lattice_core::application::contracts::settings::*"),
-                format!("lattice_core {at}:3 lattice_core::domain::Model"),
-                format!("lattice_core {at}:3 lattice_core::domain::Role"),
+                format!("sourcework_core {at}:2 sourcework_core::application::contracts::settings::*"),
+                format!("sourcework_core {at}:3 sourcework_core::domain::Model"),
+                format!("sourcework_core {at}:3 sourcework_core::domain::Role"),
                 format!("features::llm {at}:4 crate::features::llm::dto::LlmDto"),
                 format!("features::web {at}:5 super::super::web::Page"),
-                format!("features::qa {at}:6 lattice::features::qa::SourceDto"),
+                format!("features::qa {at}:6 sourcework::features::qa::SourceDto"),
                 format!("features::search {at}:7 crate::features::search::Hit"),
             ]
         );
         let outside = source(
             "interfaces/di/mod.rs",
             &["interfaces", "di"],
-            "pub use lattice_core::application::ports::*; pub use crate::features::llm::Engine;",
+            "pub use sourcework_core::application::ports::*; pub use crate::features::llm::Engine;",
         );
         assert!(file_findings(&outside, &HashSet::new())
             .iter()
@@ -3253,25 +3253,25 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "features/hub/service.rs",
             &["features", "hub", "service"],
             r#"
-            use lattice_indexing::use_cases::IndexFileUseCase;
-            use ::lattice_web::dto::WebPage;
-            pub use lattice_review::service::ReviewService;
-            use lattice_chat::conversation::dto::MessageDto;
-            use lattice_audio::speech::engine::KokoroSpeech;
-            use lattice_backup::dto::ArchiveStatusDto;
-            use lattice_explorer::dto::ExplorerRootDto;
-            use lattice_learning::dto::LearningProgramDto;
-            use lattice_llm::embedding::dto::EmbeddingDto;
-            extern crate lattice_web;
+            use sourcework_indexing::use_cases::IndexFileUseCase;
+            use ::sourcework_web::dto::WebPage;
+            pub use sourcework_review::service::ReviewService;
+            use sourcework_chat::conversation::dto::MessageDto;
+            use sourcework_audio::speech::engine::KokoroSpeech;
+            use sourcework_backup::dto::ArchiveStatusDto;
+            use sourcework_explorer::dto::ExplorerRootDto;
+            use sourcework_learning::dto::LearningProgramDto;
+            use sourcework_llm::embedding::dto::EmbeddingDto;
+            extern crate sourcework_web;
             fn run() {
-                let lattice_web = 1;
-                let _ = lattice_web;
-                let _ = lattice_chat::search::dto::SearchResult;
-                let _ = format!("{:?}", lattice_indexing::ocr::OcrEngine);
+                let sourcework_web = 1;
+                let _ = sourcework_web;
+                let _ = sourcework_chat::search::dto::SearchResult;
+                let _ = format!("{:?}", sourcework_indexing::ocr::OcrEngine);
                 // Shared infrastructure modules inside extracted crates stay allowed.
-                let _ = lattice_llm::llama_server::RunningLlamaServer;
-                let _ = lattice_audio::compute_device::Device;
-                let _ = lattice_indexing::metadata_extraction::MetadataExtractor;
+                let _ = sourcework_llm::llama_server::RunningLlamaServer;
+                let _ = sourcework_audio::compute_device::Device;
+                let _ = sourcework_indexing::metadata_extraction::MetadataExtractor;
             }
             "#,
         );
@@ -3303,57 +3303,57 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             (
                 "features/backup/mod.rs",
                 &["features", "backup"][..],
-                "pub use lattice_backup::{adapter, archive, dto};",
+                "pub use sourcework_backup::{adapter, archive, dto};",
             ),
             (
                 "features/explorer/mod.rs",
                 &["features", "explorer"][..],
-                "pub use lattice_explorer::{corpus_adapter, dto, index};",
+                "pub use sourcework_explorer::{corpus_adapter, dto, index};",
             ),
             (
                 "features/conversation/mod.rs",
                 &["features", "conversation"][..],
-                "pub use lattice_chat::conversation::{dto, service};",
+                "pub use sourcework_chat::conversation::{dto, service};",
             ),
             (
                 "features/search/mod.rs",
                 &["features", "search"],
-                "pub use lattice_chat::search::engine;",
+                "pub use sourcework_chat::search::engine;",
             ),
             (
                 "features/learning/mod.rs",
                 &["features", "learning"],
-                "pub use lattice_learning::*;",
+                "pub use sourcework_learning::*;",
             ),
             (
                 "features/ocr/mod.rs",
                 &["features", "ocr"],
-                "pub use lattice_indexing::ocr::*;",
+                "pub use sourcework_indexing::ocr::*;",
             ),
             (
                 "features/indexing/mod.rs",
                 &["features", "indexing"],
-                "pub use lattice_indexing::{activity, use_cases};",
+                "pub use sourcework_indexing::{activity, use_cases};",
             ),
             (
                 "features/git_review/mod.rs",
                 &["features", "git_review"],
-                "pub use lattice_review::{forge, service};",
+                "pub use sourcework_review::{forge, service};",
             ),
             (
                 "features/web/mod.rs",
                 &["features", "web"],
-                "pub use lattice_web::{domain, dto};",
+                "pub use sourcework_web::{domain, dto};",
             ),
             (
                 "features/llm/mod.rs",
                 &["features", "llm"],
-                "pub use lattice_llm::llm::engine;",
+                "pub use sourcework_llm::llm::engine;",
             ),
             (
                 "features/speech/mod.rs",
                 &["features", "speech"],
-                "pub use lattice_audio::speech::{dto, engine};",
+                "pub use sourcework_audio::speech::{dto, engine};",
             ),
         ] {
             assert!(
@@ -3368,8 +3368,8 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "features/llm/mod.rs",
             &["features", "llm"],
             r#"
-            pub use lattice_llm::embedding::dto;
-            use lattice_llm as l;
+            pub use sourcework_llm::embedding::dto;
+            use sourcework_llm as l;
             fn sneak() { let _ = l::download::manager::DownloadManager; }
             "#,
         );
@@ -3394,12 +3394,12 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "infrastructure/mod.rs",
             &["infrastructure"],
             r#"
-            pub use lattice_audio::compute_device;
-            pub use lattice_indexing::metadata_extraction;
-            pub use lattice_llm::file_cleanup;
-            pub use lattice_llm::llama_server;
-            pub use lattice_llm::ml::artifact_identity;
-            pub use lattice_llm::model_paths;
+            pub use sourcework_audio::compute_device;
+            pub use sourcework_indexing::metadata_extraction;
+            pub use sourcework_llm::file_cleanup;
+            pub use sourcework_llm::llama_server;
+            pub use sourcework_llm::ml::artifact_identity;
+            pub use sourcework_llm::model_paths;
             "#,
         );
         assert!(counted(&allowed_shims, &HashSet::new()).is_empty());
@@ -3408,16 +3408,16 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             "infrastructure/events/bridge.rs",
             &["infrastructure", "events", "bridge"],
             r#"
-            use lattice_audio::speech::engine::KokoroSpeech;
-            use lattice_backup::dto::ArchiveStatusDto;
-            use lattice_chat::conversation::dto::MessageDto;
-            use lattice_explorer::dto::ExplorerRootDto;
-            use lattice_indexing::use_cases::IndexFileUseCase;
-            use lattice_learning::dto::LearningProgramDto;
-            use lattice_llm::llm::engine::LlmEngine;
-            use lattice_review::service::ReviewService;
-            use lattice_web::dto::WebPage;
-            use lattice_llm::*;
+            use sourcework_audio::speech::engine::KokoroSpeech;
+            use sourcework_backup::dto::ArchiveStatusDto;
+            use sourcework_chat::conversation::dto::MessageDto;
+            use sourcework_explorer::dto::ExplorerRootDto;
+            use sourcework_indexing::use_cases::IndexFileUseCase;
+            use sourcework_learning::dto::LearningProgramDto;
+            use sourcework_llm::llm::engine::LlmEngine;
+            use sourcework_review::service::ReviewService;
+            use sourcework_web::dto::WebPage;
+            use sourcework_llm::*;
             "#,
         );
         assert_eq!(
@@ -3496,7 +3496,7 @@ allow features::b features::c # b is built on c
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "lattice-ratchet-{name}-{}-{unique}",
+            "sourcework-ratchet-{name}-{}-{unique}",
             std::process::id()
         ));
         for feature in ["a", "b", "c"] {
@@ -3686,13 +3686,13 @@ feature-cycle: 1 edges.
     }
 
     #[test]
-    fn lattice_hub_and_mcp_participate_in_feature_edges_reexports_and_infra_rules() {
+    fn sourcework_hub_and_mcp_participate_in_feature_edges_reexports_and_infra_rules() {
         let other_feature = source(
             "features/chat/service.rs",
             &["features", "chat", "service"],
             r#"
-            use lattice_hub::Hub;
-            pub use lattice_mcp::OriginHostPolicy;
+            use sourcework_hub::Hub;
+            pub use sourcework_mcp::OriginHostPolicy;
             "#,
         );
         assert_eq!(
@@ -3712,8 +3712,8 @@ feature-cycle: 1 edges.
             "infrastructure/net/bridge.rs",
             &["infrastructure", "net", "bridge"],
             r#"
-            use lattice_hub::domain::InstanceId;
-            use lattice_mcp::router;
+            use sourcework_hub::domain::InstanceId;
+            use sourcework_mcp::router;
             "#,
         );
         assert_eq!(
@@ -3730,8 +3730,8 @@ feature-cycle: 1 edges.
             "features/hub/di.rs",
             &["features", "hub", "di"],
             r#"
-            use lattice_hub::Hub;
-            pub use lattice_mcp::OriginHostPolicy;
+            use sourcework_hub::Hub;
+            pub use sourcework_mcp::OriginHostPolicy;
             "#,
         );
         assert!(counted(&own_hub, &HashSet::new()).is_empty());
@@ -3744,7 +3744,7 @@ feature-cycle: 1 edges.
             .unwrap()
             .as_nanos();
         let base = std::env::temp_dir().join(format!(
-            "lattice-length-examples-{}-{unique}",
+            "sourcework-length-examples-{}-{unique}",
             std::process::id()
         ));
         let src = base.join("src");

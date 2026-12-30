@@ -50,7 +50,7 @@ def contexts(paths):
             c = row.get("call") or {}
             q = c.get("request") or {}
             m = q.get("messages") or []
-            if c.get("path") != "/v1/chat/completions" or len(m) < 2 or not base.text_of(m[0]).startswith(("You are Lattice", "You are Sourcework")):
+            if c.get("path") != "/v1/chat/completions" or len(m) < 2 or not base.text_of(m[0]).startswith(("You are Sourcework", "You are Sourcework")):
                 continue
             g = by.setdefault(row["query_id"], {})
             last = base.text_of(m[-1])

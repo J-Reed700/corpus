@@ -40,7 +40,7 @@ const defaultSpokeStatus = () => ({
 /**
  * Default mock handlers for Memory Control Plane (`memory_*`) and Memory Hub
  * Control Plane (`hub_*`) IPC methods, kept in a dedicated module so
- * `latticeApiMock.ts` stays concise.
+ * `sourceworkApiMock.ts` stays concise.
  */
 export function createHubMemoryAPIMock() {
   return {

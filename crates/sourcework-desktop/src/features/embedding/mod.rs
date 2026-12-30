@@ -1,0 +1,38 @@
+//! # Embedding feature
+//!
+//! Text embedding generation on a bundled llama-server, plus persistence of
+//! embeddings tied to document chunks. One of the most cross-consumed
+//! features in the app — search, indexing, qa, and mentions all depend on the
+//! shared ports this feature provides. Generation is in the `sourcework-llm`
+//! crate and re-exported here; persistence, the Tauri surface and the
+//! dependency wiring are in this module.
+//!
+//! ## Public surface
+//!
+//! - `crate::features::embedding::llama_cpp` — LlamaEmbeddingService, the `EmbeddingPort` on llama-server
+//! - `crate::features::embedding::repository` — Embedding, EmbeddingRepository (port impl)
+//! - `crate::features::embedding::service` — DynamicEmbedding, the port over the model, loading it on demand
+//! - `crate::features::embedding::commands` — Tauri command handlers
+//! - `crate::features::embedding::plugin::init()` — Tauri plugin
+//!
+//! Ports (EmbeddingPort, EmbeddingRepositoryPort, UnavailableEmbedding)
+//! stay in `application/ports/`.
+
+pub(crate) use sourcework_llm::embedding::activity;
+pub mod commands;
+pub mod di;
+pub use sourcework_llm::embedding::llama_cpp;
+pub(crate) use sourcework_llm::embedding::loading;
+pub mod plugin;
+pub mod repository;
+pub(crate) use sourcework_llm::embedding::runtime;
+pub use sourcework_llm::embedding::service;
+
+#[cfg(test)]
+pub use sourcework_llm::embedding::mocks;
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod mock_repository;
+
+#[cfg(test)]
+mod loading_tests;

@@ -34,10 +34,10 @@ from rag_eval import validate_dataset  # noqa: E402
 from eval_integrity import digest, unique_records  # noqa: E402
 import synthetic_library_v3_data as D  # noqa: E402
 
-SEED = "lattice-synthetic-library-v3/2026-09-18"
+SEED = "sourcework-synthetic-library-v3/2026-09-18"
 OUTPUT = Path(__file__).resolve().parents[3] / "evals/retrieval/datasets/synthetic-library-v3.json"
 
-NAME = "lattice-synthetic-library-v3"
+NAME = "sourcework-synthetic-library-v3"
 DESCRIPTION = (
     "Rowan Selke's vault at Quillon Grid: long handbooks, contracts and transcripts whose "
     "answer is one buried paragraph; weekly note series that differ by a single owner, date or "
@@ -1395,7 +1395,7 @@ def build_unanswerable(lib):
 # documents and queries keep their bytes and per-query comparisons still hold.
 
 # Chat chunks at 800 tokens with 120 of overlap (`ChunkerConfig::default`,
-# crates/lattice-indexing/src/engine/chunker.rs). 800 tokens of this
+# crates/sourcework-indexing/src/engine/chunker.rs). 800 tokens of this
 # English is roughly 3,200 to 4,500 bytes; 6,000 bytes clears one chunk even at 7
 # bytes a token, so two planted facts can never share a chunk.
 MIN_FACT_GAP_BYTES = 6000

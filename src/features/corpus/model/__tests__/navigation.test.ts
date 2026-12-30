@@ -4,8 +4,8 @@ import { buildExplorerUrl, normalizePathForCompare, relativePathUnderRoot } from
 
 describe('buildExplorerUrl', () => {
   it('encodes root path only when path and line are omitted', () => {
-    expect(buildExplorerUrl('/Users/ada/Projects/lattice')).toBe(
-      '/explorer?root=%2FUsers%2Fada%2FProjects%2Flattice',
+    expect(buildExplorerUrl('/Users/ada/Projects/sourcework')).toBe(
+      '/explorer?root=%2FUsers%2Fada%2FProjects%2Fsourcework',
     );
   });
 

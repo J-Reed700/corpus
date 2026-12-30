@@ -26,7 +26,7 @@ Dollar rules follow Pandoc, so prose keeps its prices:
 
 `\(` and `\[` are read before markdown-it's escape rule, which would otherwise turn them into literal brackets. A `\[…\]` inside a paragraph is not math (markdown writers use `\[1\]` to escape brackets); only a line of its own is.
 
-The rules are written once per language: `src/components/TiptapEditor/extensions/mathSyntax.ts` (markdown-it inline and block rules, registered through each math node's tiptap-markdown `parse.setup`) and `crates/lattice-core/src/shared/markdown_math.rs` (the same rules for the checks).
+The rules are written once per language: `src/components/TiptapEditor/extensions/mathSyntax.ts` (markdown-it inline and block rules, registered through each math node's tiptap-markdown `parse.setup`) and `crates/sourcework-core/src/shared/markdown_math.rs` (the same rules for the checks).
 
 ## Rendering
 

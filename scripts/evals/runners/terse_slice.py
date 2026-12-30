@@ -6,7 +6,7 @@ and tuning retrieval on them picks a setup whose keyword side helps only the
 long questions (arXiv 2609.14579). Each query in
 `evals/retrieval/datasets/synthetic-library-v3-terse.json` asks what one v3 query asks
 and keeps its relevance judgements and answer spans; its length follows the
-measured length of real Lattice messages, and it avoids the answering
+measured length of real Sourcework messages, and it avoids the answering
 document's distinctive words, keeping only the names and identifiers a person
 would have to type.
 

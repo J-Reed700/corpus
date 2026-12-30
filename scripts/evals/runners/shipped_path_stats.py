@@ -37,7 +37,7 @@ from exact_stats import (ALPHA, fewest_changed_to_call, fewest_to_call, hypergeo
 from shipped_path_eval import rubric_lines
 
 ROOT = Path(__file__).resolve().parents[3]
-LABELS_SCHEMA = "lattice-judge-calibration/2"
+LABELS_SCHEMA = "sourcework-judge-calibration/2"
 OUTCOMES = ("judge", "mechanical", "both")
 STRATA = ("judge pass", "judge fail")
 # Items with a turn that produced no answer: the judge was never asked, and

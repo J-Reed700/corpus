@@ -26,9 +26,9 @@ How to fix common problems with Sourcework. For what a specific error code means
 | What | macOS | Windows | Linux |
 |------|-------|---------|-------|
 | App data: the database (`lattice.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
-| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` |
+| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/lattice/models/` |
 | Copies of imported files | `~/.lattice/files/` | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` |
-| Log files (`lattice.log.<date>`, last 7 days) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
+| Log files (`lattice.log.<date>`, last 7 days) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/lattice/logs/` |
 | Notes mirrored as Markdown (only if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
 
 On macOS, `~/Library` is hidden in Finder. To get there, choose **Go > Go to Folder…** and paste the path.

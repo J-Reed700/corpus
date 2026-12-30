@@ -7,8 +7,8 @@
   "embedding_gguf": "~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf",
   "embedding_model_id": "qwen3-embedding-0.6b",
   "server": {
-    "url_env": "LATTICE_COURSE_SERVER_URL",
-    "auth_env": "LATTICE_COURSE_SERVER_AUTH",
+    "url_env": "SOURCEWORK_COURSE_SERVER_URL",
+    "auth_env": "SOURCEWORK_COURSE_SERVER_AUTH",
     "model": "Qwen3.8-27B",
     "model_revision": "operator-supplied: fill in the served weights' hash or tag",
     "expected_ctx": 131072,

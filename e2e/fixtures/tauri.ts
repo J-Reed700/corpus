@@ -95,7 +95,7 @@ type CheckedHandler<Handler, Key> = Handler extends (...args: never[]) => infer 
     : { 'returns fields the generated DTO does not have': UnknownFields<Awaited<Returned>, Expected<Key>> }
   : Handler;
 
-/** The page-side bridge, available to handlers and as `window.__LATTICE_IPC__`. */
+/** The page-side bridge, available to handlers and as `window.__SOURCEWORK_IPC__`. */
 export interface MockIpc {
   /** Explicit page-side handlers registered by `mockCommands`; latest wins. */
   handlers: MockHandlers;
@@ -121,9 +121,9 @@ export interface MockIpc {
 
 declare global {
   interface Window {
-    __LATTICE_IPC__: MockIpc;
-    __latticeServeCommand?: (command: string, args: MockArgs) => Promise<unknown>;
-    __latticeReportUnsupported?: (command: string) => Promise<void>;
+    __SOURCEWORK_IPC__: MockIpc;
+    __sourceworkServeCommand?: (command: string, args: MockArgs) => Promise<unknown>;
+    __sourceworkReportUnsupported?: (command: string) => Promise<void>;
   }
 }
 
@@ -134,7 +134,7 @@ declare global {
  */
 export async function installTauriMock(page: Page) {
   const unsupported: string[] = [];
-  await page.exposeFunction('__latticeReportUnsupported', (command: string) => {
+  await page.exposeFunction('__sourceworkReportUnsupported', (command: string) => {
     unsupported.push(command);
   });
   await page.addInitScript(() => {
@@ -204,7 +204,7 @@ export async function installTauriMock(page: Page) {
         const key = plugin === 'dialog' || plugin === 'app' ? `${plugin}|${name}` : name;
         ipc.calls.push({ command: key, args });
         const mockHandler = (ipc.handlers as unknown as Record<string, ((args: MockArgs, ipc: MockIpc) => unknown) | undefined>)[key];
-        const isServed = ipc.served.includes(key) && Boolean(window.__latticeServeCommand);
+        const isServed = ipc.served.includes(key) && Boolean(window.__sourceworkServeCommand);
         const invokeMock = async () => {
           // Tauri rejects with the serialized error, never an Error object.
           try {
@@ -217,7 +217,7 @@ export async function installTauriMock(page: Page) {
           // A Node handler's Error arrives carrying its Node stack; Tauri
           // rejects with the serialized error alone, so pass on its message.
           try {
-            return await window.__latticeServeCommand!(key, args);
+            return await window.__sourceworkServeCommand!(key, args);
           } catch (error) {
             throw error instanceof Error ? error.message : error;
           }
@@ -238,12 +238,12 @@ export async function installTauriMock(page: Page) {
           }
         }
         ipc.unsupported.push(key);
-        void window.__latticeReportUnsupported?.(key);
+        void window.__sourceworkReportUnsupported?.(key);
         throw new Error(`No e2e fixture answers ${command}`);
       },
     };
 
-    Object.defineProperty(window, '__LATTICE_IPC__', { configurable: true, value: ipc });
+    Object.defineProperty(window, '__SOURCEWORK_IPC__', { configurable: true, value: ipc });
     Object.defineProperty(window, 'isTauri', { configurable: true, value: true });
     Object.defineProperty(window, '__TAURI_INTERNALS__', {
       configurable: true,
@@ -411,7 +411,7 @@ async function mockDefaultCommands<Arg, H extends MockHandlers>(
   const serializedArg = arg === undefined ? 'undefined' : JSON.stringify(arg);
   await page.addInitScript({
     content: `(() => {
-      const ipc = window.__LATTICE_IPC__;
+      const ipc = window.__SOURCEWORK_IPC__;
       Object.assign(ipc.defaultHandlers, (${factory.toString()})(${serializedArg}, ipc));
     })();`,
   });
@@ -425,7 +425,7 @@ export async function mockCommands<Arg, H extends MockHandlers>(page: Page, fact
   const serializedArg = arg === undefined ? 'undefined' : JSON.stringify(arg);
   await page.addInitScript({
     content: `(() => {
-      const ipc = window.__LATTICE_IPC__;
+      const ipc = window.__SOURCEWORK_IPC__;
       Object.assign(ipc.handlers, (${factory.toString()})(${serializedArg}, ipc));
     })();`,
   });
@@ -446,7 +446,7 @@ export async function serveCommands<H extends ServedHandlers>(page: Page, define
     const state = { handlers: {} as ServedHandlers, calls: [] as Array<{ command: string; args: MockArgs }>, unsupported: [] as string[] };
     servedByPage.set(page, state);
     served = state;
-    await page.exposeFunction('__latticeServeCommand', async (command: string, args: MockArgs = {}) => {
+    await page.exposeFunction('__sourceworkServeCommand', async (command: string, args: MockArgs = {}) => {
       state.calls.push({ command, args });
       const handler = (state.handlers as unknown as Record<string, ((args: MockArgs) => unknown) | undefined>)[command];
       if (!handler) {
@@ -458,7 +458,7 @@ export async function serveCommands<H extends ServedHandlers>(page: Page, define
   }
   Object.assign(served.handlers, handlers);
   await page.addInitScript((names) => {
-    const ipc = window.__LATTICE_IPC__;
+    const ipc = window.__SOURCEWORK_IPC__;
     ipc.served.push(...names);
     for (const name of names) ipc.handlerSource[name] = 'served';
   }, Object.keys(handlers));

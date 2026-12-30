@@ -37,18 +37,18 @@ The pattern-rating rule is covered by unit tests, not by these evals.
 
 ## Run them
 
-Set `LATTICE_LLAMACPP_SETTINGS` to the settings file the tests read, with `LATTICE_USE_LEARNING_MODEL=1` so they use the
-Learning model it names, as the app does. Set `LATTICE_HOME` to a scratch folder so a test process never touches a real
-home. `LATTICE_CODING_EVAL_OUT` is the output root; each eval writes under `<root>/<eval>/`.
+Set `SOURCEWORK_LLAMACPP_SETTINGS` to the settings file the tests read, with `SOURCEWORK_USE_LEARNING_MODEL=1` so they use the
+Learning model it names, as the app does. Set `SOURCEWORK_HOME` to a scratch folder so a test process never touches a real
+home. `SOURCEWORK_CODING_EVAL_OUT` is the output root; each eval writes under `<root>/<eval>/`.
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `LATTICE_LLAMACPP_SETTINGS`, `LATTICE_USE_LEARNING_MODEL` | all | the model |
-| `LATTICE_CODING_EVAL_OUT` | all | the output root |
-| `LATTICE_CODING_EVAL_COUNT` | builds | the number of builds (default 30) |
-| `LATTICE_CODING_EVAL_PROBLEMS` | hints, sessions | the `builds` output folder of a run of the builds eval |
-| `LATTICE_CODING_EVAL_HINT_DRAFTS` | hints | the number of wrong drafts (default 40); at most ceil(drafts / 10) come from one problem |
-| `LATTICE_CODING_EVAL_SESSION_PROBLEMS` | sessions | the number of problems, five learner levels each (default 4, which is 20 scripts per setting) |
+| `SOURCEWORK_LLAMACPP_SETTINGS`, `SOURCEWORK_USE_LEARNING_MODEL` | all | the model |
+| `SOURCEWORK_CODING_EVAL_OUT` | all | the output root |
+| `SOURCEWORK_CODING_EVAL_COUNT` | builds | the number of builds (default 30) |
+| `SOURCEWORK_CODING_EVAL_PROBLEMS` | hints, sessions | the `builds` output folder of a run of the builds eval |
+| `SOURCEWORK_CODING_EVAL_HINT_DRAFTS` | hints | the number of wrong drafts (default 40); at most ceil(drafts / 10) come from one problem |
+| `SOURCEWORK_CODING_EVAL_SESSION_PROBLEMS` | sessions | the number of problems, five learner levels each (default 4, which is 20 scripts per setting) |
 
 Builds. Writes `<root>/builds/<nn>/build.json` and `build.md` for each build, `problem.json` (the stored form) for each
 proven one, and `<root>/builds/summary.json`: the model, proven out of N, p50 and p90 of wall time and of model calls per
@@ -57,8 +57,8 @@ pattern. A build's Markdown has the statement, every case, the clarifications, e
 numbered reference, each misreading with its numbered code and the cases that kill it, and the target complexity.
 
 ```sh
-LATTICE_CODING_EVAL_OUT=run-1 LATTICE_LLAMACPP_SETTINGS=settings.json LATTICE_USE_LEARNING_MODEL=1 \
-  cargo test -p lattice-desktop --lib live_coding_eval::builds::live_coding_build_eval -- --ignored --nocapture --test-threads=1
+SOURCEWORK_CODING_EVAL_OUT=run-1 SOURCEWORK_LLAMACPP_SETTINGS=settings.json SOURCEWORK_USE_LEARNING_MODEL=1 \
+  cargo test -p sourcework-desktop --lib live_coding_eval::builds::live_coding_build_eval -- --ignored --nocapture --test-threads=1
 ```
 
 Hints. Each killed misreading's code is a wrong draft, spread over at least 10 problems, put through a Coached session
@@ -66,8 +66,8 @@ and asked for a hint at each rung. Writes `<root>/hints/<nn>.json` and `.md` per
 hints given, the errors and p50 and p90 ms, and any hint whose code passes every case, which is a release blocker.
 
 ```sh
-LATTICE_CODING_EVAL_OUT=run-1 LATTICE_CODING_EVAL_PROBLEMS=run-1/builds LATTICE_LLAMACPP_SETTINGS=settings.json LATTICE_USE_LEARNING_MODEL=1 \
-  cargo test -p lattice-desktop --lib live_coding_eval::hints::live_coding_hint_eval -- --ignored --nocapture --test-threads=1
+SOURCEWORK_CODING_EVAL_OUT=run-1 SOURCEWORK_CODING_EVAL_PROBLEMS=run-1/builds SOURCEWORK_LLAMACPP_SETTINGS=settings.json SOURCEWORK_USE_LEARNING_MODEL=1 \
+  cargo test -p sourcework-desktop --lib live_coding_eval::hints::live_coding_hint_eval -- --ignored --nocapture --test-threads=1
 ```
 
 Sessions. Five scripted learner levels, strong to weak, each run in Coached, Mock and Watched. Script text comes only
@@ -76,6 +76,6 @@ per setting the sessions, replies, silences and errors; for Watched, the Checkpo
 question-rule failures and invalid evidence items; and the latency of `respond`, `ask_hint`, `run` and `finish`.
 
 ```sh
-LATTICE_CODING_EVAL_OUT=run-1 LATTICE_CODING_EVAL_PROBLEMS=run-1/builds LATTICE_LLAMACPP_SETTINGS=settings.json LATTICE_USE_LEARNING_MODEL=1 \
-  cargo test -p lattice-desktop --lib live_coding_eval::sessions::live_coding_session_eval -- --ignored --nocapture --test-threads=1
+SOURCEWORK_CODING_EVAL_OUT=run-1 SOURCEWORK_CODING_EVAL_PROBLEMS=run-1/builds SOURCEWORK_LLAMACPP_SETTINGS=settings.json SOURCEWORK_USE_LEARNING_MODEL=1 \
+  cargo test -p sourcework-desktop --lib live_coding_eval::sessions::live_coding_session_eval -- --ignored --nocapture --test-threads=1
 ```

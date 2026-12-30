@@ -30,7 +30,7 @@ describe('DisplayTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    window.__LATTICE_WINDOW_MATERIAL__ = true;
+    window.__SOURCEWORK_WINDOW_MATERIAL__ = true;
     useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
     h.settings = { data: { ui: { theme: 'dark' } }, isLoading: false, isError: false, refetch: vi.fn() };
     h.update = { mutate: vi.fn(), isPending: false, isError: false };
@@ -99,7 +99,7 @@ describe('DisplayTab', () => {
   });
 
   it('does not offer a translucent sidebar where the system draws nothing behind it', () => {
-    window.__LATTICE_WINDOW_MATERIAL__ = undefined;
+    window.__SOURCEWORK_WINDOW_MATERIAL__ = undefined;
     render(<DisplayTab />);
     const toggle = screen.getByRole('switch', { name: 'Translucent sidebar' });
     expect(toggle).toBeDisabled();
@@ -133,10 +133,10 @@ describe('DisplayTab', () => {
     });
 
     it('offers the download for a newer version', () => {
-      h.check.data = { available: true, latestVersion: '1.0.0', downloadUrl: 'https://example.org/lattice.dmg' };
+      h.check.data = { available: true, latestVersion: '1.0.0', downloadUrl: 'https://example.org/sourcework.dmg' };
       render(<DisplayTab />);
       expect(screen.getByText('Version 1.0.0 is available.')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', 'https://example.org/lattice.dmg');
+      expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', 'https://example.org/sourcework.dmg');
     });
 
     it('says up to date, and when the check failed', () => {

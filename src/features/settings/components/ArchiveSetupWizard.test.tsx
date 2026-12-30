@@ -135,7 +135,7 @@ describe('ArchiveSetupWizard', () => {
 
     it('prints only the words, then removes the print page', () => {
       let printed = '';
-      const print = vi.fn(() => { printed = document.getElementById('lattice-recovery-print')?.textContent ?? ''; });
+      const print = vi.fn(() => { printed = document.getElementById('sourcework-recovery-print')?.textContent ?? ''; });
       vi.spyOn(window, 'print').mockImplementation(print);
       render(<ArchiveSetupWizard open mode="setup" onClose={vi.fn()} />);
       toWords();
@@ -143,7 +143,7 @@ describe('ArchiveSetupWizard', () => {
       expect(print).toHaveBeenCalled();
       expect(printed).toContain('Sourcework recovery code');
       expect(printed).toContain('word17');
-      expect(document.getElementById('lattice-recovery-print')).toBeNull();
+      expect(document.getElementById('sourcework-recovery-print')).toBeNull();
     });
 
     it('reports a missing print dialog', () => {

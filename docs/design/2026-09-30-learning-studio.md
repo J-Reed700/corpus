@@ -1,4 +1,4 @@
-# Lattice Studio — a complete learning workspace
+# Sourcework Studio — a complete learning workspace
 
 Status: implemented candidate architecture. Sections 13–17 record the production
 contracts; Sections 3–12 describe the product and its release gates. Deterministic
@@ -66,7 +66,7 @@ courses retain compatibility with their older content and default rubrics.
 
 ## 1. Decision and purpose
 
-Build **Studio**, an enclosed learning module inside Lattice. **Acclimate** is
+Build **Studio**, an enclosed learning module inside Sourcework. **Acclimate** is
 its first complete program: a return to software engineering through C#/.NET,
 Python, and AI-service practice. Studio itself is subject-independent. A person
 learning a language, preparing a presentation, studying history, or developing a
@@ -78,14 +78,14 @@ demonstrate, remember, and use in a new situation.**
 Studio owns the whole learning experience: choosing a goal, building a program,
 taking lessons, attempting work, receiving feedback, recording notes, sketching,
 reviewing cards, and returning later to test what remains. A session should not
-send the learner through Lattice's general Chat, Journal, and Study routes to
+send the learner through Sourcework's general Chat, Journal, and Study routes to
 finish one task. Those existing capabilities become embedded services and
 reusable components behind a consistent Studio shell.
 
 “Enclosed” means a coherent interface, an explicit domain boundary, independent
 session lifecycle, and owned progress data. It does not require a second model
 manager, vector database, notebook store, or desktop process. Use a modular
-monolith with explicit host adapters. Do not fork Lattice or start with a dynamic
+monolith with explicit host adapters. Do not fork Sourcework or start with a dynamic
 plugin marketplace.
 
 The distinctive proposal is a connected cycle:
@@ -132,12 +132,12 @@ consistent across subjects:
 | Evidence | Attempts and artifacts showing what the learner has done, under what conditions, and when. |
 | Sources | Program-scoped library, official references, source versions, and refresh status. |
 
-The header contains the current program, a direct return to Lattice, and model
+The header contains the current program, a direct return to Sourcework, and model
 status. Setup belongs in a compact Studio settings surface using the host's
 existing model configuration. All subject-specific controls live within the
 activity, not in the global navigation.
 
-Use Lattice's warm surfaces, restrained copper accent, serif editorial headings,
+Use Sourcework's warm surfaces, restrained copper accent, serif editorial headings,
 and existing font stack. The visual hierarchy puts the learner's work first.
 Program pages can be spacious; the workbench is focused and compact. Avoid
 constant chat bubbles, completion confetti, shame-inducing streaks, and fictional
@@ -398,7 +398,7 @@ flowchart TB
     Core[Learning core: plans, sessions, attempts, evidence, recommendations]
     Packs[Content packs: engineering, language, writing]
     Tools[Capability extensions: code lab, audio, diagram tools]
-    Host[Lattice adapters: models, retrieval, sources, cards, journals, blobs]
+    Host[Sourcework adapters: models, retrieval, sources, cards, journals, blobs]
     UI --> Core
     Packs --> Core
     Core --> Tools
@@ -439,7 +439,7 @@ text, notes, and recall. Verify it contains no code fields, can run without a
 compiler, and can be completed inside Studio. This is a contract test, not a
 commitment to launch several full curricula at once.
 
-## 5. Lattice integration and verified constraints
+## 5. Sourcework integration and verified constraints
 
 The following observations come from source inspection, not a live audit.
 
@@ -468,13 +468,13 @@ src/components/LearningStudio/
   capabilities/                 # UI adapters registered by capability ID
   hooks/                        # queries/mutations through typed services
 src/lib/services/learning.ts     # proposed transport service
-crates/lattice-desktop/src/domain/learning/   # pure, shared learning values and rules
-crates/lattice-desktop/src/application/ports/learning/  # persistence and host-facing contracts
-crates/lattice-desktop/src/features/learning/
+crates/sourcework-desktop/src/domain/learning/   # pure, shared learning values and rules
+crates/sourcework-desktop/src/application/ports/learning/  # persistence and host-facing contracts
+crates/sourcework-desktop/src/features/learning/
   dto.rs plugin.rs di.rs
   programs/ sessions/ tutor/ evidence/ recommendations/ packs/
   repository/ adapters/ capabilities/
-crates/lattice-desktop/migrations/<new additive migration>.sql
+crates/sourcework-desktop/migrations/<new additive migration>.sql
 ```
 
 Follow existing dependency-direction checks. Domain rules import no SQL, Tauri,
@@ -809,7 +809,7 @@ not satisfy the later Studio v1 release gates in this section.
 - Which generated activities are reliable enough to affect recommendations rather than remain exploratory.
 
 These uncertainties do not block the core product decision: a complete generic
-Studio with an excellent engineering program, sharing Lattice's services through
+Studio with an excellent engineering program, sharing Sourcework's services through
 explicit contracts.
 
 ## 12. Research sources
@@ -986,7 +986,7 @@ set before application code runs, preventing Excalidraw's public-CDN fallback.
 The dependency override set resolves the audited vulnerable transitive versions
 without changing the editor's public API.
 
-Lattice persists an editable scene, not a flattened screenshot. The stored value
+Sourcework persists an editable scene, not a flattened screenshot. The stored value
 must be an Excalidraw object with a positive integer version, an element array, an
 application-state object, and an empty files object. The renderer keeps durable
 canvas preferences while removing selection, cursor, viewport, and deleted-element
@@ -1059,7 +1059,7 @@ rubrics, labs, and adaptive remediation remain governed by the later gates above
 
 The fourth production increment turns the program's source footer into a complete
 source workspace. Sources are program-scoped learning material rather than a global
-bookmark list. A learner can add a public web page, an indexed Lattice document, or
+bookmark list. A learner can add a public web page, an indexed Sourcework document, or
 bounded pasted text after accepting a program; inspect exactly what was saved; search
 the downloaded text; choose a freshness policy; check a web source for changes; and
 explicitly adopt a newer version. The workflow is subject-neutral and remains useful
@@ -1075,10 +1075,10 @@ source excerpts are migrated as version one and explicitly marked as legacy boun
 extractions. IDs already embedded in lessons, questions, attempts, and cards continue
 to identify those exact immutable versions.
 
-Web acquisition reuses Lattice's DNS-aware safe fetch service, including public-only
+Web acquisition reuses Sourcework's DNS-aware safe fetch service, including public-only
 address checks and redirect validation. Text is normalized and capped at 64,000
 Unicode scalar values; pasted material has the same cap. A fetch timestamp describes
-when Lattice captured a representation, not when the publisher last updated it.
+when Sourcework captured a representation, not when the publisher last updated it.
 HTTP entity validators can improve later conditional requests, but the current host
 fetch contract does not expose them. This increment therefore compares the normalized
 content digest and does not claim that an unchanged digest proves publisher freshness.

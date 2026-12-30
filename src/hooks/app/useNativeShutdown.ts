@@ -7,7 +7,7 @@ import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 import { heldForShutdown } from '@/lib/lifecycle/shutdownHolds';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
-const acknowledge = handleAsyncEvent((requestId: number) => emit('lattice:shutdown-acknowledged', { requestId }));
+const acknowledge = handleAsyncEvent((requestId: number) => emit('sourcework:shutdown-acknowledged', { requestId }));
 
 /** Install before making the editor available; native quit waits for this reply. */
 export function useNativeShutdown() {
@@ -26,7 +26,7 @@ export function useNativeShutdown() {
     setIsQuitting(false);
     setCanCancelQuit(false);
     try {
-      await emit('lattice:shutdown-response', { requestId, saved: false });
+      await emit('sourcework:shutdown-response', { requestId, saved: false });
     } catch {
       setError('Could not cancel the quit request. Your work is still open.');
     }
@@ -36,7 +36,7 @@ export function useNativeShutdown() {
     if (!isTauri()) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void listen<number>('lattice:shutdown-requested', handleAsyncEvent(async ({ payload: requestId }) => {
+    void listen<number>('sourcework:shutdown-requested', handleAsyncEvent(async ({ payload: requestId }) => {
       if (disposed) return;
       // Native gives up on a window that does not say it got the request, and then waits as long as the save takes.
       // A repeat of a request already being answered is acknowledged too.
@@ -54,7 +54,7 @@ export function useNativeShutdown() {
       if (heldForShutdown()) {
         setError(null);
         try {
-          await emit('lattice:shutdown-response', { requestId, saved: false });
+          await emit('sourcework:shutdown-response', { requestId, saved: false });
         } catch {
           setError('Could not finish quitting. Your work is still open. Try again.');
         } finally {
@@ -69,7 +69,7 @@ export function useNativeShutdown() {
       if (disposed || activeRequest.current !== attempt) return;
       setCanCancelQuit(false);
       try {
-        await emit('lattice:shutdown-response', { requestId, saved });
+        await emit('sourcework:shutdown-response', { requestId, saved });
         if (!saved) {
           setError('Could not save your work. The app is still open. Try saving again before quitting.');
           setIsQuitting(false);
@@ -83,7 +83,7 @@ export function useNativeShutdown() {
     })).then(async (stop) => {
       if (disposed) { stop(); return; }
       unlisten = stop;
-      await emit('lattice:renderer-ready');
+      await emit('sourcework:renderer-ready');
       if (!disposed) setReady(true);
     }).catch(() => {
       if (!disposed) setError('Could not connect safe shutdown. Restart Sourcework before editing.');

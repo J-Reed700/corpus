@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generates the Sourcework icon: five lines of text that read as an S. Pure
-// geometry, no raster inputs. Writes crates/lattice-desktop/icons/icon.svg
-// (bundle source) and public/favicon.svg; see crates/lattice-desktop/icons/README.md
+// geometry, no raster inputs. Writes crates/sourcework-desktop/icons/icon.svg
+// (bundle source) and public/favicon.svg; see crates/sourcework-desktop/icons/README.md
 // for the full regeneration steps. The one-colour mark inside the app is
 // src/components/ui/display/AppMark.tsx.
 import fs from 'node:fs';
@@ -26,6 +26,6 @@ const svg = (size, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 const icon = svg(1024, `<rect x="100" y="100" width="824" height="824" rx="185" fill="${INK}"/>` + lines({ x: 312, y: 246, w: 400, h: 76, gap: 38, short: 158 }));
 // Favicon: full-bleed, drawn on a 16px grid so every line lands on whole pixels.
 const favicon = svg(16, `<rect width="16" height="16" rx="3.2" fill="${INK}"/>` + lines({ x: 3, y: 1, w: 10, h: 2, gap: 1, short: 4 }));
-fs.writeFileSync(path.join(ROOT, 'crates/lattice-desktop/icons/icon.svg'), icon);
+fs.writeFileSync(path.join(ROOT, 'crates/sourcework-desktop/icons/icon.svg'), icon);
 fs.writeFileSync(path.join(ROOT, 'public/favicon.svg'), favicon);
-console.log('wrote crates/lattice-desktop/icons/icon.svg, public/favicon.svg');
+console.log('wrote crates/sourcework-desktop/icons/icon.svg, public/favicon.svg');

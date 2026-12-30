@@ -27,7 +27,7 @@ export function isContentAddressedImportPath(filePath: string | undefined | null
   return INTERNAL_CAS_FILE_PATTERN.test(normalizeSlashPath(filePath));
 }
 
-export function isInternalLatticePath(filePath: string | undefined | null): boolean {
+export function isInternalSourceworkPath(filePath: string | undefined | null): boolean {
   if (!filePath) return false;
   const normalized = normalizeSlashPath(filePath);
   return (
@@ -45,7 +45,7 @@ export function isWebArchivePath(filePath: string | undefined | null): boolean {
  * Strips `.lattice/files/<id>/` or `.lattice/web-archive/<domain>/` prefixes so
  * UI never leaks raw vault storage paths.
  */
-export function stripInternalLatticePrefix(filePath: string): string {
+export function stripInternalSourceworkPrefix(filePath: string): string {
   const normalized = normalizeSlashPath(filePath.trim());
   const webArchiveMatch = INTERNAL_WEB_ARCHIVE_PATTERN.exec(normalized);
   if (webArchiveMatch) {

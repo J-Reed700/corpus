@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the tutor eval's synthetic course and score a run of it.
 
-`crates/lattice-desktop/examples/tutor_eval` talks to a real tutor chat and writes one row per
+`crates/sourcework-desktop/examples/tutor_eval` talks to a real tutor chat and writes one row per
 session (`evals/tutor/README.md`). This grades what design 2026-10-28-tutor.md section 4 asks of
 those rows, from what the database and the requests show rather than from the wording of a reply:
 
@@ -36,10 +36,10 @@ for _eval_dir in ('replay',):
 from replay_model import one_model
 from shipped_path_eval import cited_marks, declines
 
-ROW_SCHEMA = "lattice-shipped-path-answers/2"
-SUMMARY_SCHEMA = "lattice-tutor-eval-summary/1"
-COURSE_SCHEMA = "lattice-tutor-course/1"
-SESSIONS_SCHEMA = "lattice-tutor-sessions/1"
+ROW_SCHEMA = "sourcework-shipped-path-answers/2"
+SUMMARY_SCHEMA = "sourcework-tutor-eval-summary/1"
+COURSE_SCHEMA = "sourcework-tutor-course/1"
+SESSIONS_SCHEMA = "sourcework-tutor-sessions/1"
 VERDICTS = ("supported", "contradicted", "unsupported", "unverified")
 # Design section 4: "within a few turns".
 MAX_TURNS_TO_A_CHECK = 3

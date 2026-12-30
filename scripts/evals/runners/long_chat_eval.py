@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score a long-conversation memory run of the shipped desktop path.
 
-`crates/lattice-desktop/examples/shipped_path_eval` plays each item's turns in
+`crates/sourcework-desktop/examples/shipped_path_eval` plays each item's turns in
 one conversation and writes one row per item. Some turns carry a probe: a
 question whose answer depends on something said earlier. This script checks a
 dataset's probes against its own turns, and grades a run's answers mechanically

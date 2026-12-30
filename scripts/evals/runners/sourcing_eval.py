@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eval_common
 
-SCHEMA_ID = "lattice-sourcing-eval/1"
+SCHEMA_ID = "sourcework-sourcing-eval/1"
 DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "evals" / "sourcing" / "cases-v1.json"
 
 VALID_CATEGORIES = frozenset(
@@ -51,7 +51,7 @@ VALID_NEED_KINDS = frozenset(
     }
 )
 
-# Mirrors `crates/lattice-core/src/domain/sourcing/canonical.rs`.
+# Mirrors `crates/sourcework-core/src/domain/sourcing/canonical.rs`.
 TRACKING_PARAMS = frozenset(
     {
         "gclid",
@@ -364,7 +364,7 @@ def _unwrap_wayback(raw_url: str) -> str:
 
 
 def canonicalize_url(raw_url: str) -> str:
-    """Return Lattice's canonical URL key (mirrors `domain/sourcing/canonical.rs`).
+    """Return Sourcework's canonical URL key (mirrors `domain/sourcing/canonical.rs`).
 
     Ignores scheme (`http`/`https`), host case, default ports, fragments,
     trailing slashes, tracking query parameters, and Wayback wrappers.
@@ -956,7 +956,7 @@ def _cmd_summary(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Lattice web sourcing & extraction eval harness.")
+    parser = argparse.ArgumentParser(description="Sourcework web sourcing & extraction eval harness.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_val = sub.add_parser("validate", help="Validate sourcing dataset integrity.")

@@ -27,17 +27,17 @@ while IFS= read -r file; do
     package.json | package-lock.json) packages=1 ;;
   esac
   case "$file" in
-    crates/lattice-desktop/src/features/*/*)
-      feature=${file#crates/lattice-desktop/src/features/}
+    crates/sourcework-desktop/src/features/*/*)
+      feature=${file#crates/sourcework-desktop/src/features/}
       feature=${feature%%/*}
       case " ${features[*]} " in *" $feature "*) ;; *) features+=("$feature") ;; esac
       ;;
-    crates/lattice-audio/* | crates/lattice-core/* | crates/lattice-index/* | crates/lattice-indexing/* | crates/lattice-learning/* | crates/lattice-llm/* | crates/lattice-store/*)
+    crates/sourcework-audio/* | crates/sourcework-core/* | crates/sourcework-index/* | crates/sourcework-indexing/* | crates/sourcework-learning/* | crates/sourcework-llm/* | crates/sourcework-store/*)
       crate=${file#crates/}
       crate=${crate%%/*}
       case " ${crates[*]} " in *" $crate "*) ;; *) crates+=("$crate") ;; esac
-      # The learning commands and their tests stay in lattice-desktop.
-      if [ "$crate" = lattice-learning ]; then
+      # The learning commands and their tests stay in sourcework-desktop.
+      if [ "$crate" = sourcework-learning ]; then
         case " ${features[*]} " in *" learning "*) ;; *) features+=(learning) ;; esac
       fi
       ;;
@@ -53,7 +53,7 @@ step() {
 
 if [ $rust -eq 1 ]; then
   cargo=(${CARGO_HOOK_WRAPPER:-} cargo)
-  cd crates/lattice-desktop || exit 1
+  cd crates/sourcework-desktop || exit 1
   step "cargo fmt" cargo fmt --all -- --check
   step "cargo clippy" "${cargo[@]}" clippy --workspace --all-targets -- -D warnings
   for feature in "${features[@]}"; do

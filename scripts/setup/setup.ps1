@@ -27,7 +27,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$RepoSlug = 'J-Reed700/lattice'
+$RepoSlug = 'J-Reed700/sourcework'
 $DefaultRustChannel = '1.100.0'
 
 function Write-Step([string]$Text) { Write-Host ''; Write-Host "==> $Text" -ForegroundColor Cyan }
@@ -40,17 +40,17 @@ function Stop-Setup([string]$Text) { Write-Host ''; Write-Host "error: $Text" -F
 # ---------------------------------------------------------------------------
 # Piped into PowerShell, the script has no folder and $PSScriptRoot is empty.
 $Root = if ($PSScriptRoot) { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) } else { '' }
-if (-not $Root -or -not (Test-Path (Join-Path $Root 'crates\lattice-desktop\tauri.conf.json'))) {
-    $dest = if ($env:LATTICE_DIR) { $env:LATTICE_DIR } else { Join-Path $env:USERPROFILE 'lattice' }
-    $ref = if ($env:LATTICE_REF) { $env:LATTICE_REF } else { 'main' }
-    if (-not (Test-Path (Join-Path $dest 'crates\lattice-desktop\tauri.conf.json'))) {
+if (-not $Root -or -not (Test-Path (Join-Path $Root 'crates\sourcework-desktop\tauri.conf.json'))) {
+    $dest = if ($env:SOURCEWORK_DIR) { $env:SOURCEWORK_DIR } else { Join-Path $env:USERPROFILE 'sourcework' }
+    $ref = if ($env:SOURCEWORK_REF) { $env:SOURCEWORK_REF } else { 'main' }
+    if (-not (Test-Path (Join-Path $dest 'crates\sourcework-desktop\tauri.conf.json'))) {
         if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1)) {
-            Stop-Setup "$dest exists and is not a Sourcework checkout. Set LATTICE_DIR to another folder."
+            Stop-Setup "$dest exists and is not a Sourcework checkout. Set SOURCEWORK_DIR to another folder."
         }
         Write-Step "Downloading the Sourcework source ($ref) to $dest"
-        $zip = Join-Path $env:TEMP "lattice-$ref.zip"
+        $zip = Join-Path $env:TEMP "sourcework-$ref.zip"
         Invoke-WebRequest "https://codeload.github.com/$RepoSlug/zip/$ref" -OutFile $zip -UseBasicParsing
-        $unpack = Join-Path $env:TEMP "lattice-unpack-$([guid]::NewGuid())"
+        $unpack = Join-Path $env:TEMP "sourcework-unpack-$([guid]::NewGuid())"
         Expand-Archive $zip -DestinationPath $unpack
         Move-Item (Get-ChildItem $unpack -Directory | Select-Object -First 1).FullName $dest
         Remove-Item $zip, $unpack -Recurse -Force
@@ -290,7 +290,7 @@ function Test-Node {
     $ErrorActionPreference = 'Continue'
     # A file, not `node -e`: Windows PowerShell drops the quotes inside
     # arguments it passes to native programs.
-    $checker = Join-Path $env:TEMP 'lattice-node-check.js'
+    $checker = Join-Path $env:TEMP 'sourcework-node-check.js'
     Set-Content -Path $checker -Value $NodeCheck -Encoding ASCII
     $script:NodeRange = & node $checker (Join-Path $Root 'package.json') 2>$null
     return ($LASTEXITCODE -eq 0)
@@ -310,7 +310,7 @@ function Confirm-Node {
 # 3. Project dependencies
 # ---------------------------------------------------------------------------
 function Confirm-NpmPackages {
-    $stamp = Join-Path $Root 'node_modules\.lattice-setup-lock'
+    $stamp = Join-Path $Root 'node_modules\.sourcework-setup-lock'
     $digest = (Get-FileHash (Join-Path $Root 'package-lock.json') -Algorithm SHA256).Hash.ToLower()
     if ((Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $digest)) { Write-Ok 'npm packages match package-lock.json'; return }
     Write-Missing 'npm packages'
@@ -323,7 +323,7 @@ function Confirm-NpmPackages {
 
 function Confirm-Sidecar {
     $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
-    $fetch = 'crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh'
+    $fetch = 'crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh'
     if ($Mode -eq 'check') {
         $ErrorActionPreference = 'Continue'
         $sidecarOk = $false
@@ -347,7 +347,7 @@ function Confirm-Sidecar {
 # 4. Build, install, open
 # ---------------------------------------------------------------------------
 function Get-TargetDir {
-    Push-Location (Join-Path $Root 'crates\lattice-desktop')
+    Push-Location (Join-Path $Root 'crates\sourcework-desktop')
     try { return ((& cargo metadata --format-version 1 --no-deps) | ConvertFrom-Json).target_directory }
     finally { Pop-Location }
 }
@@ -358,14 +358,14 @@ function Install-App {
     $bundle = Join-Path (Get-TargetDir) 'release\bundle\nsis'
     $installer = Get-ChildItem $bundle -Filter '*-setup.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $installer) { Stop-Setup "The build produced no installer in $bundle" }
-    Get-Process -Name 'lattice-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'sourcework-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
     Write-Step "Installing $($installer.Name)"
     $process = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
     if ($process.ExitCode -ne 0) { Stop-Setup "The installer exited with code $($process.ExitCode)." }
     $exe = $null
     foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Sourcework'), (Join-Path $env:LOCALAPPDATA 'Programs\Sourcework'), (Join-Path $env:ProgramFiles 'Sourcework'))) {
         if (-not (Test-Path $dir)) { continue }
-        $candidate = Join-Path $dir 'lattice-desktop.exe'
+        $candidate = Join-Path $dir 'sourcework-desktop.exe'
         if (Test-Path $candidate) { $exe = Get-Item $candidate; break }
     }
     if (-not $exe) { Stop-Setup 'The installer finished but the Sourcework executable was not found.' }

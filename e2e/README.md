@@ -92,7 +92,7 @@ unimplemented commands and uncaught renderer exceptions.
 To retain full-page screenshots from a successful focused run:
 
 ```sh
-LATTICE_CAPTURE_E2E_SCREENSHOTS=1 npx playwright test e2e/specs/learning-studio.spec.ts --project=web-smoke
+SOURCEWORK_CAPTURE_E2E_SCREENSHOTS=1 npx playwright test e2e/specs/learning-studio.spec.ts --project=web-smoke
 ```
 
 Screenshots and traces are written beneath `e2e-results/artifacts/`, which is ignored by Git.

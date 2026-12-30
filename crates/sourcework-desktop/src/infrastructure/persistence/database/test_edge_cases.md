@@ -1,0 +1,47 @@
+# FTS5 Chunk-Level Trigger Edge Cases
+
+Lexical search indexes **chunks**, not documents. The schema lives in
+`crates/sourcework-desktop/migrations/20261229090000_one_copy_of_passage_text.sql`:
+
+- `chunks_fts` (`porter unicode61 remove_diacritics 2`): the index every BM25
+  query reads.
+- `chunks_trigram` (`trigram`): the same text as 3-character windows, consulted
+  only for queries containing CJK (`features/search/engine/fts_query.rs`).
+- Neither keeps the text. A hit's `rowid` leads to its chunk through
+  `chunk_fts_rowids`.
+- Triggers on `text_chunks` keep both in step, indexing `content` and, in a
+  `header` column of its own, `context_prefix`:
+  `chunks_fts_insert`, `chunks_fts_update` (delete + re-insert the one row),
+  `chunks_fts_delete`.
+
+An earlier design kept one row per document and rebuilt it with `GROUP_CONCAT`
+on every chunk insert. Re-tokenizing a growing document after each chunk held
+SQLite's single writer for minutes, so it was dropped.
+
+## Edge cases
+
+| Case | Behavior |
+|------|----------|
+| Document with no chunks | Nothing is indexed; BM25 cannot return it. |
+| Single chunk | `chunks_fts_insert` adds one row to each index. |
+| Many chunks (100+) | One row per chunk, each insert O(1); no whole-document rebuild. |
+| Chunk content updated | `chunks_fts_update` replaces only that chunk's rows. |
+| Context prefix added later | `chunks_fts_update` re-indexes the chunk with it. |
+| Chunk deleted | `chunks_fts_delete` removes only that chunk's rows; siblings stay searchable. |
+| Document deleted | `text_chunks.document_id` is `ON DELETE CASCADE`; each cascaded chunk delete fires `chunks_fts_delete`. |
+| CJK query | Routed to `chunks_trigram`; a one- or two-character CJK query skips the lexical branch. |
+
+BM25 rows are per chunk (`features/search/engine/bm25.rs` joins `chunks_fts` to
+`text_chunks` through `chunk_fts_rowids`) and carry the chunk's `document_id` for callers that need one hit
+per document.
+
+## Tests
+
+```bash
+cd crates/sourcework-desktop
+cargo test --lib infrastructure::persistence::database::schema_validation
+cargo test --lib features::search::engine::fts_query
+```
+
+`schema_validation::chunk_search_stays_current` covers insert, update and delete
+against `chunks_fts`; `test_triggers_created` checks the three triggers exist.

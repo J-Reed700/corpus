@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score answers from the shipped desktop chat path.
 
-`crates/lattice-desktop/examples/shipped_path_eval` asks each question of the desktop's own
+`crates/sourcework-desktop/examples/shipped_path_eval` asks each question of the desktop's own
 orchestrator and writes one row per item. This script grades those rows two
 ways and reports both, so each can be checked against the other:
 
@@ -44,8 +44,8 @@ from chat_rag_eval import ABSTENTION_RE, aggregate, evaluate_answer
 from eval_integrity import SCHEMA_VERSION, digest, unique_records, validate_expectations, wilson
 from rag_eval import validate_dataset
 
-ROW_SCHEMA = "lattice-shipped-path-answers/2"
-JUDGE_RUBRIC = "lattice-shipped-path-judge/1"
+ROW_SCHEMA = "sourcework-shipped-path-answers/2"
+JUDGE_RUBRIC = "sourcework-shipped-path-judge/1"
 MIN_QUOTE_WORDS = 5
 
 # Phrases a desktop answer uses to decline that the answer harness's pattern
@@ -457,7 +457,7 @@ def parse_verdict(payload):
 
 # A judge server that wants a key reads it from here as `Header-Name: value`.
 # It is only ever sent to the judge: never printed, logged or written to a result.
-JUDGE_AUTH_ENV = "LATTICE_JUDGE_AUTH"
+JUDGE_AUTH_ENV = "SOURCEWORK_JUDGE_AUTH"
 
 
 def judge_headers():

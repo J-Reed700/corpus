@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { DocumentProvenanceNote } from '@/features/hub/components/DocumentProvenanceNote';
 import type { HubDocumentProvenanceDto } from '@/lib/bindings';
-import { createVaultAPIMock } from '@/tests/mocks/latticeApiMock';
+import { createVaultAPIMock } from '@/tests/mocks/sourceworkApiMock';
 
 function renderNote(origin: Partial<HubDocumentProvenanceDto> | null) {
   const hubGetDocumentProvenance = vi.fn().mockResolvedValue({

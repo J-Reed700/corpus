@@ -194,7 +194,7 @@ Both are off by default.
 
 At the bottom of the Settings sidebar:
 
-- **Export** saves your settings to `lattice-settings.json`.
+- **Export** saves your settings to `sourcework-settings.json`.
 - **Import** loads a settings file.
 - **Reset all** restores every setting to its default.
 
@@ -210,7 +210,7 @@ Set these before starting Sourcework, for example by launching it from a termina
 
 | Variable | Effect |
 |----------|--------|
-| `LATTICE_FORCE_CPU=1` | Runs the embedding model, the reranker and audio transcription on the CPU instead of the GPU. Use it if those crash or misbehave on your graphics hardware. It doesn't affect the chat engine. |
+| `SOURCEWORK_FORCE_CPU=1` | Runs the embedding model, the reranker and audio transcription on the CPU instead of the GPU. Use it if those crash or misbehave on your graphics hardware. It doesn't affect the chat engine. |
 | `RUST_LOG` | Sets how much goes into the log files, for example `RUST_LOG=debug`. The default for a release build is `info`. |
 
 ---
@@ -220,7 +220,7 @@ Set these before starting Sourcework, for example by launching it from a termina
 There are two logs:
 
 - **Settings → System → Logs** shows the newest 300 errors, warnings and events from the interface. You can filter them by severity, search them, export them as JSON, and clear them. Common secrets are redacted.
-- **The engine log** is written by Sourcework's backend to `lattice.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/lattice/logs/`, on Windows in `%LOCALAPPDATA%\lattice\logs\`, and on Linux in `~/.local/share/lattice/logs/`. These files can contain file paths, URLs you opened and search queries.
+- **The engine log** is written by Sourcework's backend to `lattice.log.<date>` files, one per day, with the last seven days kept. On macOS they're in `~/Library/Application Support/lattice/logs/`, on Windows in `%LOCALAPPDATA%\sourcework\logs\`, and on Linux in `~/.local/share/lattice/logs/`. These files can contain file paths, URLs you opened and search queries.
 
 ---
 

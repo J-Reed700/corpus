@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""First launch of an installed Lattice, driven the way a person would do it.
+"""First launch of an installed Sourcework, driven the way a person would do it.
 
 Runs inside the `desktop` image from e2e/turnkey/Dockerfile, after apt has
 installed the .deb. It starts Xvfb, opens the app, finds the "Set up AI"
@@ -182,7 +182,7 @@ def query(sql: str) -> list[tuple]:
 def app_executable() -> str:
     if args.app:
         return args.app
-    package = run("dpkg-deb", "-f", "/tmp/lattice.deb", "Package").stdout.strip()
+    package = run("dpkg-deb", "-f", "/tmp/sourcework.deb", "Package").stdout.strip()
     for path in run("dpkg", "-L", package).stdout.splitlines():
         if path.startswith("/usr/bin/") and "llama-server" not in path and path.count("/") == 3:
             return path
@@ -332,8 +332,8 @@ def app_log_has(needle: str) -> bool:
 
 deadline = time.monotonic() + args.answer_timeout
 if args.first_text_only:
-    # Log lines from crates/lattice-llm/src/llm/engine/sidecar_manager/readiness.rs and
-    # crates/lattice-chat/src/conversation/chat/tool_loop/generation.rs.
+    # Log lines from crates/sourcework-llm/src/llm/engine/sidecar_manager/readiness.rs and
+    # crates/sourcework-chat/src/conversation/chat/tool_loop/generation.rs.
     while not (app_log_has("llama-server sidecar ready") and app_log_has("LLM first answer text received")):
         if app.poll() is not None:
             fail("first-text", f"the app exited with code {app.returncode} while answering")

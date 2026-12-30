@@ -3,10 +3,10 @@
 `scripts/evals/runners/baseline-sweep.sh` sets a new baseline for every eval suite with one command. It runs each suite's established procedure, as that suite's own README describes it, on the current commit. It adds no eval logic of its own: every number comes from the suite's existing runner and scorer.
 
 ```sh
-export LATTICE_JUDGE_URL=…          # the remote judge's OpenAI-compatible base URL
-export LATTICE_JUDGE_MODEL=…        # the model name judge requests carry
-export LATTICE_JUDGE_WINDOW=…       # the judge's context window in tokens
-export LATTICE_JUDGE_AUTH='Header-Name: value'   # only if the server needs it
+export SOURCEWORK_JUDGE_URL=…          # the remote judge's OpenAI-compatible base URL
+export SOURCEWORK_JUDGE_MODEL=…        # the model name judge requests carry
+export SOURCEWORK_JUDGE_WINDOW=…       # the judge's context window in tokens
+export SOURCEWORK_JUDGE_AUTH='Header-Name: value'   # only if the server needs it
 scripts/evals/runners/baseline-sweep.sh           # everything, resumable
 scripts/evals/runners/baseline-sweep.sh --list    # steps, what each needs, state, minutes
 scripts/evals/runners/baseline-sweep.sh --only chat-answers,chat-score
@@ -17,7 +17,7 @@ scripts/evals/runners/baseline-sweep.sh --only chat-answers,chat-score
 A baseline is one commit's numbers on every suite, committed next to the earlier runs. A later change (a candidate) is measured with the same procedure and compared with it using the suite's paired comparison. A comparison is fair only if the baseline is consistent, so the sweep:
 
 - refuses to start on a dirty tree, records the commit in `artifacts/baseline/<date>/commit`, and refuses to resume on another commit;
-- builds the binaries once, at the start, and runs every step on those copies (`bin/` with `SHA256SUMS`, checked again on every resume). The lib test binary is built with `cargo test --lib --no-run` from `crates/lattice-desktop`, as the course README does;
+- builds the binaries once, at the start, and runs every step on those copies (`bin/` with `SHA256SUMS`, checked again on every resume). The lib test binary is built with `cargo test --lib --no-run` from `crates/sourcework-desktop`, as the course README does;
 - uses one local model (Qwen3.5-9B, weights hash checked by each runner) and one judge for the whole sweep;
 - stops if HEAD moves or the tree changes during the sweep, since the scorers are read from the tree.
 
@@ -26,39 +26,39 @@ A judge's pass rate is a smoke signal until a person has checked a sample of its
 ## Before you start
 
 - A clean tree at the commit to measure.
-- `crates/lattice-desktop/binaries/lattice-llama-server-aarch64-apple-darwin`. A fresh worktree needs `crates/lattice-desktop/binaries/` copied in from the main checkout.
+- `crates/sourcework-desktop/binaries/lattice-llama-server-aarch64-apple-darwin`. A fresh worktree needs `crates/sourcework-desktop/binaries/` copied in from the main checkout.
 - The 9B weights at `~/.cache/lattice-evals/models/Qwen3.5-9B-Q4_K_M.gguf`, and the embedding model's GGUF at `~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf`, with its `tokenizer.json` beside it.
 - Port 8089 free. The sweep starts the 9B itself and refuses to start if anything else is listening there. Do not run the chat eval, the course e2e test or another sweep at the same time; the sweep holds `artifacts/baseline/.lock`.
-- The app's settings file (`~/Library/Application Support/tech.lattice.app/settings.json`, or `LATTICE_APP_SETTINGS`). The claim step copies it.
+- The app's settings file (`~/Library/Application Support/tech.lattice.app/settings.json`, or `SOURCEWORK_APP_SETTINGS`). The claim step copies it.
 - Disk space for an `evalopt` build next to the debug build, and for the course run (about 4M input tokens of model calls kept per lesson).
 
 ## Environment
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `LATTICE_JUDGE_URL` | The remote judge's OpenAI-compatible base URL | required by chat-score, claims, course-score |
-| `LATTICE_JUDGE_MODEL` | The model name judge requests carry | required by the same steps |
-| `LATTICE_JUDGE_WINDOW` | The judge's context window in tokens | required by claims and course-score |
-| `LATTICE_JUDGE_AUTH` | One `Header-Name: value` line, sent only to the judge | none |
-| `LATTICE_JUDGE_TAG` | Short judge name used in result file names | the model's file name in lower case, without `.gguf` |
-| `LATTICE_MEMORY_URL`, `LATTICE_MEMORY_MODEL`, `LATTICE_MEMORY_AUTH` | The remote chat model the memory release baseline runs on | the judge's URL, model and auth |
-| `LATTICE_MEMORY_CONCURRENCY` | Memory cells in flight. Keep it at or below the server's free slots | 2, as on 2026-09-26 |
-| `LATTICE_MEMORY_CONTEXT_TOKENS` | The window the memory harness budgets against | 16384, as on 2026-09-26 |
-| `LATTICE_APP_SETTINGS` | The settings file the claim step copies | the app's own |
+| `SOURCEWORK_JUDGE_URL` | The remote judge's OpenAI-compatible base URL | required by chat-score, claims, course-score |
+| `SOURCEWORK_JUDGE_MODEL` | The model name judge requests carry | required by the same steps |
+| `SOURCEWORK_JUDGE_WINDOW` | The judge's context window in tokens | required by claims and course-score |
+| `SOURCEWORK_JUDGE_AUTH` | One `Header-Name: value` line, sent only to the judge | none |
+| `SOURCEWORK_JUDGE_TAG` | Short judge name used in result file names | the model's file name in lower case, without `.gguf` |
+| `SOURCEWORK_MEMORY_URL`, `SOURCEWORK_MEMORY_MODEL`, `SOURCEWORK_MEMORY_AUTH` | The remote chat model the memory release baseline runs on | the judge's URL, model and auth |
+| `SOURCEWORK_MEMORY_CONCURRENCY` | Memory cells in flight. Keep it at or below the server's free slots | 2, as on 2026-09-26 |
+| `SOURCEWORK_MEMORY_CONTEXT_TOKENS` | The window the memory harness budgets against | 16384, as on 2026-09-26 |
+| `SOURCEWORK_APP_SETTINGS` | The settings file the claim step copies | the app's own |
 
-No committed file names a server address or key. The script never prints the auth values. The claim step's settings copy holds only the header name; it is written with mode 600 under `artifacts/` and deleted when the step ends. The header value reaches the eval through `LATTICE_LLAMACPP_AUTH_HEADER_VALUE`, set in the eval's own subshell.
+No committed file names a server address or key. The script never prints the auth values. The claim step's settings copy holds only the header name; it is written with mode 600 under `artifacts/` and deleted when the step ends. The header value reaches the eval through `SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE`, set in the eval's own subshell.
 
 ## The steps, in order
 
 | # | Step | What it runs | Model | Last known duration |
 |---|---|---|---|---|
 | 0 | `build` | `cargo test --lib --no-run`, `cargo test --test conversation_memory_evals --no-run`, `cargo build --example shipped_path_eval`, and the `evalopt` build of `retrieval_eval`. Copies all four into `bin/` | none | not recorded |
-| 1 | `retrieval-v3` | `LATTICE_EMBED_GGUF=<the GGUF> retrieval_eval --mode production --top-k 10 --compression none` on synthetic-library v3, scored with `rag_eval.py --k 5` | embedding model only | Embedding the corpus is "about seven minutes of a run" ([2026-09-19 results](../../evals/retrieval/reports/2026-09-19-V3-MODERNIZATION-RESULTS.md#re-running)). The sweep's embedding cache starts empty |
+| 1 | `retrieval-v3` | `SOURCEWORK_EMBED_GGUF=<the GGUF> retrieval_eval --mode production --top-k 10 --compression none` on synthetic-library v3, scored with `rag_eval.py --k 5` | embedding model only | Embedding the corpus is "about seven minutes of a run" ([2026-09-19 results](../../evals/retrieval/reports/2026-09-19-V3-MODERNIZATION-RESULTS.md#re-running)). The sweep's embedding cache starts empty |
 | 2 | `retrieval-terse` | `terse_slice.py check` and `build`, the same retrieval run on the slice, then `terse_slice.py compare` against step 1's run | embedding model only | With the cache filled, a repeat run "takes about fifteen seconds" (same source) |
 | 3 | `chat-answers` | Starts the 9B from `shipped-path-recipe-9b-local.json`'s `server.launch` (16K). Runs `shipped_path_eval` on `desktop-path-v1`, stops the server, and gzips the call log | local 9B | 2026-10-20, 38 items: 76 min. 2026-10-13, 34 items: 46 min (`started_at`/`finished_at` in each run's `.run.json`). Indexing v3 takes "about 5.5 minutes" of that ([shipped-path baseline](../../evals/retrieval/reports/2026-10-12-SHIPPED-PATH-BASELINE.md#reproduce)) |
 | 4 | `chat-score` | `shipped_path_eval.py score` with the remote judge | remote judge | not recorded |
 | 5 | `memory` | `release_baseline_covers_every_family_baseline_and_ablation`, three repeats | remote chat model | 3 h 20 min on the remote Qwen3.8-27B, 2 of 4 slots, concurrency 2 ([memory design §24.6](../design/2026-09-19-conversation-memory.md)) |
-| 6 | `claims` | `live_claim_pairs_eval` (Lattice's own checker) on `lesson-claims-w1/gold-w1.jsonl` with the remote judge, then `claim_checker_bakeoff_score.py` | remote judge | 2026-10-14: 85 pairs in 11 batches. The batches' `latency_ms` in `2026-10-14-lesson-w1-qwen3.8-27b-lesson-judge.jsonl` sum to about 50 s. Wall time not recorded |
+| 6 | `claims` | `live_claim_pairs_eval` (Sourcework's own checker) on `lesson-claims-w1/gold-w1.jsonl` with the remote judge, then `claim_checker_bakeoff_score.py` | remote judge | 2026-10-14: 85 pairs in 11 batches. The batches' `latency_ms` in `2026-10-14-lesson-w1-qwen3.8-27b-lesson-judge.jsonl` sum to about 50 s. Wall time not recorded |
 | 7 | `course-run` | Starts the 9B from `course-eval-9b-local.json`'s `server.launch` (32K). Runs `scripts/evals/runners/course-eval.sh run … base --lessons m1.l1` on the snapshotted lib binary, then stops the server | local 9B | No 9B figure yet: "the first run sets it" ([course README](../../evals/courses/README.md#before-a-run)). On the remote 27B an outline took 10 to 32 min and a lesson 2 to 3.5 h, so the set with one lesson each took 16 to 28 h |
 | 8 | `course-collect` | `course_eval.py collect` | none | not recorded |
 | 9 | `course-score` | `course_eval.py score` with the remote judge and its window, then `summarize` | remote judge | not recorded |
@@ -79,7 +79,7 @@ How each step resumes:
 |---|---|
 | `retrieval-*` | Runs again; the embedding cache makes this fast |
 | `chat-answers`, `chat-score` | Start over. The runner and scorer never overwrite, so an interrupted attempt's files are moved to `partial/` first |
-| `memory` | Keeps every completed cell. The sweep collects the `run_complete` records from all earlier traces into `memory-resume.jsonl` and passes it as `LATTICE_EVAL_RESUME_TRACE` |
+| `memory` | Keeps every completed cell. The sweep collects the `run_complete` records from all earlier traces into `memory-resume.jsonl` and passes it as `SOURCEWORK_EVAL_RESUME_TRACE` |
 | `claims` | Continues from the last finished batch: the results file is appended per batch |
 | `course-run` | `course-eval.sh` skips requests with `done.json` and continues the rest from their checkpoints. The step is done when every request has `done.json` or was skipped as optional |
 | `course-collect` | Starts over; an earlier partial results directory is moved to `partial/` |
@@ -122,11 +122,11 @@ Never commit anything under `artifacts/`, the memory traces, or the claim step's
 These are the places where a suite's docs leave something open or conflict with the sweep's rules:
 
 - **Memory runs the release baseline on the remote model.** The latest memory baselines (2026-09-26) are the remote Qwen3.8-27B release baseline and its rerun. The design calls the 9B runs "a harness and pipeline check and the floor for the local tier, not a release baseline" (§24.5).
-- **Memory keeps two time limits.** The harness has no unlimited setting for `LATTICE_EVAL_REQUEST_TIMEOUT_SECS` (with llama.cpp this becomes the app's per-request stall timeout) or `LATTICE_EVAL_COMPACTION_DEADLINE_SECS`. The sweep sets both to 900 s, the 2026-09-26 values, so the run is comparable with that baseline. Removing them would need a harness change. They are the only model-call limits in the sweep.
-- **The claim judge comes from a settings copy.** `live_claim_pairs_eval` reads `settings.llm` from `LATTICE_LLAMACPP_SETTINGS`. The testing doc allows "a settings copy pointing at another server", so the sweep copies the app's settings and sets `llamaCpp.url`, `model`, the auth header name and `contextWindow` from the judge's variables, and passes the header value in `LATTICE_LLAMACPP_AUTH_HEADER_VALUE`. Every other setting stays the app's own.
-- **The course baseline records its own web trace.** The README says a baseline replays "against an empty trace", and the recipe's shared `artifacts/course-eval/traces` may already hold pages. The sweep therefore sets `LATTICE_COURSE_WEB_TRACE` to `artifacts/baseline/<date>/course-web-traces`. A candidate replays that same directory by setting the variable to it.
+- **Memory keeps two time limits.** The harness has no unlimited setting for `SOURCEWORK_EVAL_REQUEST_TIMEOUT_SECS` (with llama.cpp this becomes the app's per-request stall timeout) or `SOURCEWORK_EVAL_COMPACTION_DEADLINE_SECS`. The sweep sets both to 900 s, the 2026-09-26 values, so the run is comparable with that baseline. Removing them would need a harness change. They are the only model-call limits in the sweep.
+- **The claim judge comes from a settings copy.** `live_claim_pairs_eval` reads `settings.llm` from `SOURCEWORK_LLAMACPP_SETTINGS`. The testing doc allows "a settings copy pointing at another server", so the sweep copies the app's settings and sets `llamaCpp.url`, `model`, the auth header name and `contextWindow` from the judge's variables, and passes the header value in `SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE`. Every other setting stays the app's own.
+- **The course baseline records its own web trace.** The README says a baseline replays "against an empty trace", and the recipe's shared `artifacts/course-eval/traces` may already hold pages. The sweep therefore sets `SOURCEWORK_COURSE_WEB_TRACE` to `artifacts/baseline/<date>/course-web-traces`. A candidate replays that same directory by setting the variable to it.
 - **Course scoring runs without `--claims`.** The README marks it optional. Run `course_eval.py score <results> … --claims` afterwards to judge every claim as well.
-- **The external claim checkers (Granite, MiniCheck, Laguna) are not run.** The sweep measures Lattice's own checker only.
+- **The external claim checkers (Granite, MiniCheck, Laguna) are not run.** The sweep measures Sourcework's own checker only.
 - **Earlier result files count as dirty.** Run records such as the shipped-path `.run.json` list the result files earlier steps wrote as dirty. The sweep checks that nothing else in the tree is.
 
 ## Where the details are
@@ -135,6 +135,6 @@ These are the places where a suite's docs leave something open or conflict with 
 |---|---|
 | Retrieval | [evals/retrieval/README.md](../../evals/retrieval/README.md): Production mode, Terse slice of v3; the `evalopt` build is in [2026-10-12-RERANKER-FTS-HEADER-FUSION.md](../../evals/retrieval/reports/2026-10-12-RERANKER-FTS-HEADER-FUSION.md#reproducing) |
 | Chat shipped path | [EVALUATION_PROTOCOL.md](../../evals/retrieval/reports/EVALUATION_PROTOCOL.md) (Generate answers with provenance; Against the bundled sidecar; Shipped-path statistics) and [2026-10-12-SHIPPED-PATH-BASELINE.md](../../evals/retrieval/reports/2026-10-12-SHIPPED-PATH-BASELINE.md#reproduce) |
-| Conversation memory | The module comment of `crates/lattice-desktop/tests/conversation_memory_evals.rs` (every variable), and [the memory design](../design/2026-09-19-conversation-memory.md) §17 and §24.6 |
+| Conversation memory | The module comment of `crates/sourcework-desktop/tests/conversation_memory_evals.rs` (every variable), and [the memory design](../design/2026-09-19-conversation-memory.md) §17 and §24.6 |
 | Lesson claim checker | [evals/grounding/README.md](../../evals/grounding/README.md) (Pairs from your own lessons), [lesson-claims-w1/README.md](../../evals/grounding/lesson-claims-w1/README.md), and [course-generation-testing.md §4](course-generation-testing.md#4-claim-checker-measurement) |
 | Course eval | [evals/courses/README.md](../../evals/courses/README.md) and [course-generation-testing.md §7](course-generation-testing.md#7-scored-course-eval) |

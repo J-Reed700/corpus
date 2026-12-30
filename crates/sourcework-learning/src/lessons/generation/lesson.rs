@@ -1,0 +1,815 @@
+//! Lesson preparation: the lesson schema, packing the lesson's evidence into
+//! its prompt (`prompt`), drafting it (`answer`), review and verification, and
+//! validating the result into blocks, questions and keys.
+
+use super::evidence;
+use super::{
+    generated_source_ids, invalid, parse_json, source_index_schema, validate_source_snapshot_ids,
+    validate_text, LESSON_OUTPUT_RESERVE,
+};
+use crate::assessment::assessment_engine::checks::CHOICES_PER_QUESTION;
+use crate::dto::{
+    LearningBlockDto, LearningBlockKind, LearningLessonDto, LearningProgramDto, LearningSourceDto,
+    LessonAnswerKey, LessonQuestion, LessonQuestionKind, PreparedLearningLesson,
+};
+use crate::embedded_runtime::BuiltinRuntimes;
+use crate::lessons::course_plan::CoursePlan;
+use crate::lessons::shape::{self, Lengths, LessonShape};
+use crate::lessons::trace;
+use crate::model_call;
+use crate::reference_collection::ReferenceCollection;
+use crate::review_findings::ReviewFinding;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sourcework_core::application::ports::LLMPort;
+use sourcework_core::application::services::grounded_generation::CallOptions;
+use sourcework_core::application::services::model_contract::ask::Says;
+use sourcework_core::protocol;
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::hash::sha256_hex;
+use sourcework_core::shared::protocol::Protocol;
+
+mod answer;
+mod depth;
+mod prompt;
+mod requirements;
+#[cfg(test)]
+pub(crate) use answer::scripted_lesson;
+#[cfg(test)]
+pub(crate) use answer::{LessonClosingWriter, LessonQuestionsWriter, LessonTeachingWriter};
+pub(crate) use depth::depth_layers;
+use prompt::LessonPrompt;
+pub(super) use requirements::WRONG_CHOICES;
+use requirements::{requirements, Answering};
+
+/// The reason-first call's own step instructions and message framing,
+/// beyond its brief: about what `structured_call` adds to the two steps.
+const REASON_FIRST_STEP_TOKENS: usize = 512;
+
+/// Floor on the scaled evidence ceiling so narrow lessons (1–2 topics) still
+/// have ample room for covering passages and worked examples.
+const MIN_EVIDENCE_CEILING: usize = 16_384;
+
+/// Additional evidence tokens allocated per planned lesson topic as the lesson
+/// grows in scope.
+const EVIDENCE_TOKENS_PER_TOPIC: usize = 4_096;
+
+/// Upper bound on evidence tokens packed into a single lesson prompt (and
+/// carried forward into teaching review and repair), keeping large 128K–256K
+/// context windows from stuffing hundreds of kilobytes of off-topic reference
+/// pages into every authoring and repair round.
+pub(crate) const MAX_EVIDENCE_CEILING: usize = 40_960;
+
+/// Scales the evidence room ceiling with the lesson's planned topic count
+/// (`8K + 4K × topics`, clamped to `16K..=40K`). Models with smaller context
+/// windows stay below this ceiling naturally via [`model_call::source_room`].
+pub(super) fn evidence_ceiling(topic_count: usize) -> usize {
+    const BASE_EVIDENCE_CEILING: usize = 8_192;
+    BASE_EVIDENCE_CEILING
+        .saturating_add(topic_count.saturating_mul(EVIDENCE_TOKENS_PER_TOPIC))
+        .clamp(MIN_EVIDENCE_CEILING, MAX_EVIDENCE_CEILING)
+}
+
+/// The policy a lesson's draft is written under: its stages' contracts, what
+/// each is told and what each saves. It changes whenever any of them does, and
+/// is part of every draft's scope ([`AuthoringScope`]), so no draft written under
+/// another policy is reused or resumed.
+const DRAFT_POLICY: Protocol = protocol!("lesson-draft", 5);
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(
+    any(test, feature = "test-support"),
+    derive(serde::Serialize, PartialEq)
+)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GeneratedLesson {
+    blocks: Vec<GeneratedBlock>,
+    questions: Vec<GeneratedQuestion>,
+}
+
+impl GeneratedLesson {
+    /// A lesson has at least one section.
+    fn has_sections(&self) -> bool {
+        !self.blocks.is_empty()
+    }
+}
+
+/// Whether `candidate` is still the writer's shape of a lesson, as far as
+/// reading it goes; the schema is not consulted.
+pub(crate) fn reads_as_lesson(candidate: &serde_json::Value) -> bool {
+    serde_json::from_value::<GeneratedLesson>(candidate.clone())
+        .is_ok_and(|lesson| lesson.has_sections())
+}
+
+/// Whether `part`, a section when `block` and else a question, still reads as
+/// the writer's shape of one.
+pub(crate) fn reads_as_part(part: &serde_json::Value, block: bool) -> bool {
+    if block {
+        serde_json::from_value::<GeneratedBlock>(part.clone()).is_ok()
+    } else {
+        serde_json::from_value::<GeneratedQuestion>(part.clone()).is_ok()
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(
+    any(test, feature = "test-support"),
+    derive(serde::Serialize, PartialEq)
+)]
+#[serde(rename_all = "camelCase")]
+struct GeneratedBlock {
+    kind: LearningBlockKind,
+    title: String,
+    body: String,
+    rubric: Vec<crate::teaching::GeneratedCriterion>,
+    source_index: Option<usize>,
+    quote: String,
+    #[serde(default)]
+    citations: Vec<GeneratedCitation>,
+}
+
+/// The source a cited sentence adds and the verbatim words of that source
+/// that contain what it states; `teaching::quotes` checks the sentence.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(
+    any(test, feature = "test-support"),
+    derive(serde::Serialize, PartialEq)
+)]
+#[serde(rename_all = "camelCase")]
+struct GeneratedCitation {
+    #[cfg(any(test, feature = "test-support"))]
+    #[serde(default)]
+    sentence: String,
+    source_index: Option<usize>,
+    quote: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(
+    any(test, feature = "test-support"),
+    derive(serde::Serialize, PartialEq)
+)]
+#[serde(rename_all = "camelCase")]
+struct GeneratedQuestion {
+    kind: LessonQuestionKind,
+    prompt: String,
+    options: Vec<String>,
+    correct_index: usize,
+    #[serde(default)]
+    rationales: Vec<String>,
+    explanation: String,
+    source_index: Option<usize>,
+    quote: String,
+    #[serde(default)]
+    citations: Vec<GeneratedCitation>,
+}
+
+/// The writer's view of the course: every objective, and the course plan with
+/// each lesson's place relative to this one. Nothing here reads which lessons
+/// are published, so scheduling cannot change what a lesson is written from.
+pub(super) fn course_context(
+    program: &LearningProgramDto,
+    lesson_id: &str,
+    plan: &CoursePlan,
+) -> serde_json::Value {
+    let module_titles: std::collections::HashMap<&str, &str> = program
+        .modules
+        .iter()
+        .map(|module| (module.id.as_str(), module.title.as_str()))
+        .collect();
+    let sequence: Vec<_> = program
+        .modules
+        .iter()
+        .map(|m| {
+            let prerequisites: Vec<&str> = m
+                .prerequisite_module_ids
+                .iter()
+                .filter_map(|id| module_titles.get(id.as_str()).copied())
+                .collect();
+            json!({"title":m.title,"summary":m.summary,"milestone":m.project,"prerequisites":prerequisites,"outcomes":m.outcomes,"lessons":m.lessons.iter().map(|l|json!({"title":l.title,"objective":l.objective})).collect::<Vec<_>>()})
+        })
+        .collect();
+    let mut position = "earlier";
+    let planned: Vec<_> = program
+        .modules
+        .iter()
+        .flat_map(|m| m.lessons.iter())
+        .map(|l| {
+            if l.id == lesson_id {
+                position = "this";
+            } else if position == "this" {
+                position = "later";
+            }
+            let topics = plan.lesson(&l.id);
+            json!({
+                "title":l.title,"position":position,
+                "ideas":topics.map(|t| t.ideas.as_slice()).unwrap_or_default(),
+                "terms":topics.map(|t| t.terms.as_slice()).unwrap_or_default(),
+                "actions":topics.map(|t| t.actions.as_slice()).unwrap_or_default(),
+                "contrast":topics.map(|t| t.contrast.as_str()).unwrap_or_default()
+            })
+        })
+        .collect();
+    json!({"curriculum":sequence,"coursePlan":planned})
+}
+
+/// The writer's output schema for `source_count` saved sources. It is the one
+/// schema under which teaching review applies the lesson's rules
+/// (`lesson_rules`), so evals that review a lesson use it rather than a copy.
+pub fn lesson_schema(source_count: usize) -> serde_json::Value {
+    shape::policy()
+        .schema(shape::Phase::Draft, source_count)
+        .into_value()
+}
+
+/// The lesson schema with `blocks` and `questions` each bounded to the given
+/// (least, most) item counts: the item shapes are the same whatever the
+/// counts, which the shape policy chooses.
+pub(crate) fn lesson_schema_counting(
+    source_count: usize,
+    blocks: (usize, usize),
+    questions: (usize, usize),
+) -> serde_json::Value {
+    json!({
+        "type":"object","additionalProperties":false,"required":["blocks","questions"],
+        "properties":{
+            "blocks":{"type":"array","minItems":blocks.0,"maxItems":blocks.1,"items":{
+                "type":"object","additionalProperties":false,"required":["kind","title","body","rubric","sourceIndex","quote","citations"],"properties":{
+                    "kind":{"type":"string","enum":LearningBlockKind::ALL.map(|kind| kind.as_str())},"title":{"type":"string"},"body":{"type":"string","minLength":1},"rubric":crate::teaching::rubric_schema(),"sourceIndex":source_index_schema(source_count),"quote":{"type":"string"},"citations":citations_schema(source_count)
+                }
+            }},
+            "questions":{"type":"array","minItems":questions.0,"maxItems":questions.1,"items":{
+                "type":"object","additionalProperties":false,"required":["kind","prompt","options","correctIndex","rationales","explanation","sourceIndex","quote","citations"],"properties":{
+                    "kind":{"type":"string","enum":LessonQuestionKind::ALL.map(|kind| kind.as_str())},"prompt":{"type":"string"},"options":{"type":"array","minItems":CHOICES_PER_QUESTION,"maxItems":CHOICES_PER_QUESTION,"items":{"type":"string"}},"correctIndex":{"type":"integer","minimum":0,"maximum":CHOICES_PER_QUESTION.saturating_sub(1)},"rationales":{"type":"array","minItems":CHOICES_PER_QUESTION,"maxItems":CHOICES_PER_QUESTION,"items":{"type":"string"}},"explanation":{"type":"string"},"sourceIndex":source_index_schema(source_count),"quote":{"type":"string"},"citations":citations_schema(source_count)
+                }
+            }}
+        }
+    })
+}
+
+/// The sentences of a block or question the writer cites, each with its own
+/// source and the words of that source that contain what it states (claim
+/// classes design §3.5): a sentence that states a specific is listed, and no
+/// other. The array is empty for a course without sources.
+fn citations_schema(source_count: usize) -> serde_json::Value {
+    let mut list = json!({"type":"array","items":{
+        "type":"object","additionalProperties":false,"required":["sentence","sourceIndex","quote"],"properties":{
+            "sentence":{"type":"string","minLength":1},"sourceIndex":source_index_schema(source_count),"quote":{"type":"string"}
+        }
+    }});
+    if source_count == 0 {
+        if let Some(object) = list.as_object_mut() {
+            object.insert("maxItems".into(), json!(0));
+        }
+    }
+    list
+}
+
+/// The lesson system text around a statement of how its sources are grounded.
+fn lesson_system_with(grounding: &str) -> String {
+    format!(
+        "Teach one rigorous, accessible lesson aligned to its place in the curriculum. The learner learns by doing the thinking: they predict before an idea that invites a wrong guess, reason through fresh cases and commit to an answer before its reasoning is revealed, say why as well as what, tell an idea apart from its near-misses and from earlier lessons' ideas, and explain the lesson from memory before checking it. {}",
+        grounding
+    )
+}
+
+/// What the writer's request says of grounding: the excerpts' sentences are cited by handle.
+fn writer_grounding() -> String {
+    super::sourced_grounding("Every section and question must cite, by handle in cites and citations, the excerpt sentences shown in sources that it rests on (at least one whenever sources are shown).")
+}
+
+/// What separates the lesson's sentence from the excerpt sentences it cites.
+const WRITER_OWN_SENTENCE: &str = "The lesson states the fact in its own sentence and the cited excerpt sentences hold the source's words: never paste them as the sentence, and never put the source's wording in a sentence outside double quotation marks.";
+
+/// What the writer's request says of citing per sentence.
+fn writer_citation_instructions() -> String {
+    use crate::lessons::text_edits::{
+        NEVER_SAY_WHERE, OWN_FIGURES, QUOTED_WORDING, UNQUOTED_REMARKS,
+    };
+    format!("Cite per sentence. A specific (a figure, date, version, product behaviour, quoted wording, study result) may appear only in a sentence you list in that block's or question's citations: the sentence copied verbatim from the block's or question's text and the handles of the excerpt sentences that state it. A sentence that would state a specific no excerpt contains is written in its general form instead. {OWN_FIGURES} They are not specifics: write them plainly wherever the lesson works a case, and never cite them. {NEVER_SAY_WHERE} State what the excerpt says as the lesson's own sentence and cite that sentence in the citations list. {WRITER_OWN_SENTENCE} A block or question with nothing to cite has an empty citations list. Only explanations, contrasts, recaps, question explanations and the reasons for wrong choices state what is so: a worked example, a practice or a check works a hypothetical case and has an empty citations list. {QUOTED_WORDING} {UNQUOTED_REMARKS}")
+}
+
+/// Prepare one lesson. Exactly two distinct MCQs are created for each
+/// assessment kind; correct indexes and explanations remain internal keys.
+pub async fn prepare_lesson(
+    llm: &dyn LLMPort,
+    runtimes: &BuiltinRuntimes,
+    program: &LearningProgramDto,
+    lesson: &LearningLessonDto,
+    plan: &CoursePlan,
+) -> Result<PreparedLearningLesson> {
+    let references = ReferenceCollection::lexical(&program.sources)?;
+    // On the heap, as the lesson job keeps it: in debug builds the whole
+    // multi-stage future, held inline, overflowed a Windows test thread's
+    // stack before the first model call.
+    Box::pin(prepare_lesson_with_references(
+        llm,
+        runtimes,
+        program,
+        lesson,
+        plan,
+        &references,
+    ))
+    .await
+}
+
+/// The room a lesson prompt built without evidence leaves for it, and the
+/// reservation that room was measured with. The reason-first call carries
+/// the prompt into its answer step beside the draft and the answer, and the
+/// teaching review and section repair that follow carry it again beside the
+/// lesson itself; each is about one answer long. A window that cannot hold
+/// all of that gets the one-step reservation the call falls back to.
+fn evidence_room(
+    llm: &dyn LLMPort,
+    skeleton: &answer::Input,
+    output_tokens: usize,
+    ceiling: usize,
+) -> Result<(usize, usize)> {
+    let says = answer::request(skeleton)?;
+    let room = |reserve: usize| {
+        let request = Says::new(says.instructions.as_str(), says.task.as_str())
+            .with_output_tokens(reserve)
+            .in_prose(CallOptions::default());
+        (model_call::source_room(llm, &request, ceiling), reserve)
+    };
+    let brief = answer::brief_tokens(llm);
+    Ok(
+        match room(3 * output_tokens + brief + REASON_FIRST_STEP_TOKENS) {
+            (0, _) => room(2 * output_tokens),
+            found => found,
+        },
+    )
+}
+
+/// Everything a lesson's draft is written from apart from its evidence: the
+/// policy its stages are written under, what its prompt asks, the lengths its
+/// answer is held to, the course's revision and the model. A saved draft is
+/// reused only in the same scope: its authoring context is kept under
+/// [`Self::hash`], and the draft and each stage's checkpoint under
+/// [`Self::input_hash`], which holds that hash.
+#[derive(Serialize)]
+struct AuthoringScope<'a> {
+    policy: Protocol,
+    request: serde_json::Value,
+    lengths: Lengths,
+    revision: i64,
+    model: &'a str,
+}
+
+impl<'a> AuthoringScope<'a> {
+    /// The scope of the draft `llm` writes from `prompt`, held to `lengths`,
+    /// for a course at `revision`.
+    fn of(
+        llm: &'a dyn LLMPort,
+        prompt: &LessonPrompt,
+        lengths: Lengths,
+        revision: i64,
+    ) -> Result<Self> {
+        Ok(Self {
+            policy: DRAFT_POLICY,
+            request: serde_json::to_value(prompt.unevidenced())?,
+            lengths,
+            revision: crate::lesson_drafts::authoring_revision(revision),
+            model: llm.model_name(),
+        })
+    }
+
+    /// The key the authoring context of a draft in this scope is kept under.
+    fn hash(&self) -> Result<String> {
+        Ok(sha256_hex(serde_json::to_string(self)?))
+    }
+
+    /// The key a draft in this scope is saved and resumed under when it is
+    /// written from the saved `prompt`, answering `schema`, with `references`
+    /// saved for its verification.
+    fn input_hash(
+        &self,
+        prompt: &str,
+        schema: &serde_json::Value,
+        references: &[LearningSourceDto],
+    ) -> Result<String> {
+        Ok(sha256_hex(serde_json::to_string(&json!({
+            "scope": self.hash()?,
+            "prompt": prompt,
+            "schema": schema,
+            "sources": references,
+        }))?))
+    }
+}
+
+/// A lesson's evidence packed into its prompt: the prompt the lesson is
+/// written from, the sources it numbers, and the collection after research
+/// when research saved references.
+struct PackedEvidence<'a> {
+    prompt: LessonPrompt,
+    sources: Vec<LearningSourceDto>,
+    expanded: Option<ReferenceCollection<'a>>,
+}
+
+/// Plans the topics `lesson` teaches, gathers the passages that cover them
+/// (researching the topics nothing covers), and packs into `bare` the longest
+/// start of them the writer's window holds with answers of `lengths`.
+async fn packed_evidence<'a>(
+    llm: &dyn LLMPort,
+    bare: &LessonPrompt,
+    (program, lesson, plan): (&LearningProgramDto, &LearningLessonDto, &CoursePlan),
+    lengths: Lengths,
+    references: &ReferenceCollection<'a>,
+) -> Result<PackedEvidence<'a>> {
+    crate::lesson_progress::phase(
+        crate::lesson_progress::Phase::References,
+        format!("Finding evidence for {}", lesson.title),
+    );
+    let topics = evidence::plan(llm, program, lesson, plan, references).await?;
+    let unmapped: Vec<evidence::Covered> = topics
+        .iter()
+        .map(|topic| evidence::Covered {
+            topic: topic.topic.clone(),
+            covering_source_indexes: Vec::new(),
+        })
+        .collect();
+    let ceiling = evidence_ceiling(topics.len());
+    let skeleton = bare.with_evidence(llm, references, &[], unmapped);
+    let (room, reserve) = evidence_room(
+        llm,
+        &answer::Input::of(&skeleton, &[], lengths),
+        LESSON_OUTPUT_RESERVE,
+        ceiling,
+    )?;
+    let mut gathered = evidence::gather(llm, references, &topics, room).await?;
+    // References that hold only pages of links gather nothing (`evidence::retrieve`).
+    if gathered.is_empty() {
+        return Err(invalid("No saved passages match this lesson. Add relevant references in Sources, or narrow the lesson objective."));
+    }
+    let active = gathered.expanded.as_ref().unwrap_or(references);
+    let added = evidence::pack(llm, &gathered, active, room);
+    // The pack is sized by estimate; the longest start of it the prompt
+    // is measured to fit (and stay within the evidence ceiling after gap
+    // merging and heading prepending) is sent, found by halving.
+    let (mut low, mut high) = (1, added.len());
+    let mut count = high;
+    let mut fitted = None;
+    while low <= high {
+        let (sources, map) = evidence::assemble(
+            &gathered,
+            &topics,
+            active,
+            added.get(..count).unwrap_or_default(),
+        );
+        let assembled_tokens: usize = sources
+            .iter()
+            .map(|source| llm.count_tokens(&source.excerpt))
+            .sum();
+        let prompt = bare.with_evidence(llm, active, &sources, map);
+        if !sources.is_empty()
+            && (count == 1 || assembled_tokens <= ceiling)
+            && answer::fits(llm, &answer::Input::of(&prompt, &sources, lengths), reserve).await?
+        {
+            fitted = Some((count, prompt, sources));
+            low = count + 1;
+        } else {
+            high = count - 1;
+        }
+        count = (low + high) / 2;
+    }
+    let Some((passages, prompt, sources)) = fitted else {
+        return Err(model_call::window_too_small(
+            llm,
+            "No saved passage fits beside this lesson's prompt",
+        ));
+    };
+    tracing::info!(
+        topics = topics.len(),
+        sources = sources.len(),
+        passages,
+        room,
+        "Packed the lesson's evidence"
+    );
+    trace::decided(
+        trace::Stage::ReferenceGathering,
+        "evidence pack",
+        "packed",
+        &format!(
+            "{passages} passages from {} sources for {} topics, room {room} tokens",
+            sources.len(),
+            topics.len()
+        ),
+    );
+    Ok(PackedEvidence {
+        prompt,
+        sources,
+        expanded: gathered.expanded.take(),
+    })
+}
+
+/// `runtimes` runs the lesson's worked examples while it is verified.
+pub async fn prepare_lesson_with_references<'a>(
+    llm: &dyn LLMPort,
+    runtimes: &BuiltinRuntimes,
+    program: &LearningProgramDto,
+    lesson: &LearningLessonDto,
+    plan: &CoursePlan,
+    references: &ReferenceCollection<'a>,
+) -> Result<PreparedLearningLesson> {
+    if references.sources.is_empty() {
+        return Err(invalid("Add reference material in Sources before preparing a lesson. Sourcework checks what it teaches against saved sources."));
+    }
+    validate_source_snapshot_ids(&program.sources)?;
+    if !validate_text(&lesson.title) || !validate_text(&lesson.objective) {
+        return Err(invalid(
+            "This lesson outline is incomplete and cannot be prepared.",
+        ));
+    }
+    let policy = shape::policy();
+    let output_tokens = LESSON_OUTPUT_RESERVE;
+    let bare = LessonPrompt::of(llm, program, lesson, plan, references, policy);
+    // Refused before any research or model call is spent on this lesson: a
+    // prompt that leaves no room for evidence has nothing to check it against.
+    let skeleton = answer::Input::of(&bare, &[], policy.lengths());
+    if evidence_room(llm, &skeleton, output_tokens, MIN_EVIDENCE_CEILING)?.0 == 0 {
+        return Err(model_call::window_too_small(
+            llm,
+            "This course's goal and the lesson brief leave no room for evidence",
+        ));
+    }
+    // Adding research references must not discard an otherwise identical draft.
+    // Retain its original source indices and prompt while all original snapshots
+    // remain unchanged. New evidence still participates in factual verification.
+    let scope = AuthoringScope::of(llm, &bare, policy.lengths(), program.summary.revision)?;
+    let scope_hash = scope.hash()?;
+    let reused = crate::lesson_drafts::reusable_authoring(&scope_hash, &references.sources).await?;
+    let mut expanded: Option<ReferenceCollection<'a>> = None;
+    // The prompt the draft is written from, and that prompt as it is saved
+    // with the draft and read by review and verification.
+    // Each path checks the references it writes from, once.
+    let (prompt, stored, sources, input_hash) = if let Some(kept) = reused {
+        validate_source_snapshot_ids(&references.sources)?;
+        (
+            LessonPrompt::read(&kept.prompt)?,
+            kept.prompt,
+            kept.sources,
+            kept.input_hash,
+        )
+    } else {
+        let packed = packed_evidence(
+            llm,
+            &bare,
+            (program, lesson, plan),
+            policy.lengths(),
+            references,
+        )
+        .await?;
+        expanded = packed.expanded;
+        let active = expanded.as_ref().unwrap_or(references);
+        validate_source_snapshot_ids(&active.sources)?;
+        let stored = packed.prompt.stored()?;
+        let draft_schema = policy.schema(shape::Phase::Draft, packed.sources.len());
+        // Approval is deliberately never cached here.
+        let input_hash = scope.input_hash(&stored, draft_schema.value(), &active.sources)?;
+        // Kept before writing starts, so an interruption after research
+        // resumes with this input hash and reuses the stage checkpoints
+        // keyed by it.
+        crate::lesson_drafts::keep_authoring(
+            &scope_hash,
+            &crate::lesson_drafts::AuthoringContext {
+                input_hash: input_hash.clone(),
+                prompt: stored.clone(),
+                sources: packed.sources.clone(),
+                reference_hashes: crate::teaching::versions(&active.sources),
+            },
+        )
+        .await?;
+        (packed.prompt, stored, packed.sources, input_hash)
+    };
+    // Research before writing saves references the lesson may cite and its
+    // verification checks against.
+    let references = expanded.as_ref().unwrap_or(references);
+    let raw = if let Some(draft) = crate::lesson_drafts::resume(input_hash.clone()).await? {
+        crate::lesson_progress::phase(
+            crate::lesson_progress::Phase::Writing,
+            "Reusing the saved lesson draft; continuing verification",
+        );
+        trace::decided(
+            trace::Stage::Drafting,
+            "lesson draft",
+            "reused a saved draft",
+            "the saved draft was written from the same inputs",
+        );
+        draft
+    } else {
+        crate::lesson_progress::phase(
+            crate::lesson_progress::Phase::Writing,
+            format!("Writing {}", lesson.title),
+        );
+        // Every later stage reads the draft as a lesson; the lesson's own
+        // rules run once review and verification have finished with it.
+        let input = answer::Input::of(&prompt, &sources, policy.lengths());
+        let raw = answer::write(llm, &input, &input_hash).await?;
+        crate::lesson_drafts::save(&raw).await?;
+        trace::changed(trace::Stage::Drafting, &trace::Cause::none(), "", &raw);
+        raw
+    };
+    let drafted = raw.clone();
+    let raw = crate::content_verification::normalize_example_fences(llm, raw).await?;
+    trace::changed(
+        trace::Stage::Drafting,
+        &trace::Cause::none(),
+        &drafted,
+        &raw,
+    );
+    let normalized = raw.clone();
+    let raw = crate::content_verification::clear_right_choice_reasons(raw);
+    trace::changed(
+        trace::Stage::Drafting,
+        &trace::Cause::none(),
+        &normalized,
+        &raw,
+    );
+    // The draft review holds the lesson to what the writer was asked for;
+    // verification, which cuts, holds it to what the lesson is kept with.
+    // Finish an interrupted section repair before reviewing the assembled
+    // lesson. Its checkpoint is scoped to exact inputs and cannot approve it;
+    // the repair path performs teaching review after all patches are saved.
+    // Verification may number a course source the writer was not given, to
+    // cite the passage that supports a claim (course evidence index §5.1).
+    let mut numbered = sources.clone();
+    let restart =
+        crate::content_verification::restart(llm, &stored, policy, &raw, references, &mut numbered)
+            .await?;
+    let raw = if restart.saved.is_some() {
+        trace::decided(
+            trace::Stage::TeachingReview,
+            "lesson draft",
+            "teaching review skipped",
+            "an interrupted section repair is finished first; its own review follows",
+        );
+        raw
+    } else {
+        crate::teaching::review_lesson(
+            llm,
+            crate::teaching::LESSON_REPAIR_SYSTEM,
+            &stored,
+            LessonShape::new(&policy.schema(shape::Phase::Draft, numbered.len()), policy),
+            raw,
+            output_tokens,
+            (references, &numbered),
+            &[],
+        )
+        .await?
+    };
+    let (raw, report) = crate::content_verification::verify_and_repair_with_references(
+        llm,
+        runtimes,
+        &stored,
+        policy,
+        raw,
+        references,
+        crate::content_verification::VerificationBudget {
+            output_tokens,
+            numbered: &mut numbered,
+        },
+        restart,
+    )
+    .await?;
+    let raw = crate::content_verification::clear_right_choice_reasons(raw);
+    let value: serde_json::Value = parse_json(&raw).map_err(unusable)?;
+    // The lesson is saved with the texts its quotations were checked against.
+    let sources: Vec<_> = numbered
+        .iter()
+        .map(|source| crate::teaching::quotes::saved(references, source).clone())
+        .collect();
+    // The lesson's own rules do not stop it here: what the teaching review could
+    // not repair, and any citation that does not match its source, waits for the
+    // user while the lesson publishes.
+    let kept_schema = policy.schema(shape::Phase::Kept, sources.len());
+    let mut findings = crate::teaching::structural_findings(
+        crate::teaching::ReviewSchema::Lesson(LessonShape::new(&kept_schema, policy)),
+        &raw,
+        &crate::lessons::copied_wording::Wording::of(references),
+    )?;
+    let companies = crate::lessons::company_framing::ungrounded_companies(
+        &[&program.summary.goal, &program.prior_knowledge],
+        &references.sources,
+    );
+    findings.extend(super::company_framing_findings(&value, &companies));
+    let (mut prepared, citations) = assemble(&value, &sources)?;
+    findings.extend(citations);
+    crate::teaching::record_waiting(&value, findings).await?;
+    report.cite_user_evidence(&mut prepared);
+    prepared.verification = Some(report.bind(&lesson.id, &prepared)?);
+    Ok(prepared)
+}
+
+/// The model's lesson could not be used as a lesson; never "check your
+/// input": the input is the model's, not the user's.
+fn unusable(error: AppError) -> AppError {
+    match error {
+        AppError::InvalidInput(message) => AppError::ModelAnswerUnusable(message),
+        other => other,
+    }
+}
+
+/// The lesson as it is saved. What the lesson's rules ask of its shape is a
+/// finding (`teaching::structural_findings`), not a refusal; publication
+/// (`service::validate_generated`) refuses only what cannot be saved. A
+/// quotation that matches no source is a finding: its part keeps the source
+/// it names, a cited sentence adds none, and a part naming no source it was
+/// given is saved with none.
+fn assemble(
+    value: &serde_json::Value,
+    sources: &[LearningSourceDto],
+) -> Result<(PreparedLearningLesson, Vec<ReviewFinding>)> {
+    let generated: GeneratedLesson = serde_json::from_value(value.clone())
+        .map_err(|error| AppError::ModelAnswerUnusable(error.to_string()))?;
+    let checks = crate::teaching::quotes::quote_checks_in(
+        value,
+        &crate::teaching::quotes::numbered(sources),
+    );
+    let mut blocks = Vec::with_capacity(generated.blocks.len());
+    for block in generated.blocks {
+        let source_ids = cited_ids(sources, (block.source_index, &block.quote), block.citations);
+        // Criteria the rules refuse are not saved, and a practice section
+        // without them is a finding (`teaching::structural_findings`).
+        let rubric = match crate::teaching::rubric(block.rubric, block.kind.sets_practice()) {
+            Ok(rubric) => rubric,
+            Err(AppError::InvalidInput(_)) => Vec::new(),
+            Err(other) => return Err(other),
+        };
+        blocks.push(LearningBlockDto::new(
+            block.kind,
+            block.title.trim().to_owned(),
+            block.body.trim().to_owned(),
+            source_ids,
+            rubric,
+        ));
+    }
+    let mut questions = Vec::with_capacity(generated.questions.len());
+    let mut keys = Vec::with_capacity(generated.questions.len());
+    for question in generated.questions {
+        let source_ids = cited_ids(
+            sources,
+            (question.source_index, &question.quote),
+            question.citations,
+        );
+        let question_id = uuid::Uuid::new_v4().to_string();
+        questions.push(LessonQuestion {
+            id: question_id.clone(),
+            kind: question.kind,
+            prompt: question.prompt.trim().to_owned(),
+            options: question
+                .options
+                .into_iter()
+                .map(|option| option.trim().to_owned())
+                .collect(),
+            source_ids,
+        });
+        keys.push(LessonAnswerKey {
+            question_id,
+            correct_index: question.correct_index,
+            explanation: question.explanation.trim().to_owned(),
+            rationales: question
+                .rationales
+                .iter()
+                .map(|reason| reason.trim().to_owned())
+                .collect(),
+        });
+    }
+    Ok((
+        PreparedLearningLesson {
+            blocks,
+            questions,
+            keys,
+            verification: None,
+        },
+        crate::teaching::quotation_findings(&checks),
+    ))
+}
+
+/// The sources a part is saved with: the one its quotation confirms, else the
+/// one it names, and those its confirmed cited sentences add.
+fn cited_ids(
+    sources: &[LearningSourceDto],
+    (index, quote): (Option<usize>, &str),
+    citations: Vec<GeneratedCitation>,
+) -> Vec<String> {
+    let mut ids = generated_source_ids(sources, index, quote).unwrap_or_else(|_| {
+        index
+            .and_then(|index| sources.get(index))
+            .map(|source| vec![source.id.clone()])
+            .unwrap_or_default()
+    });
+    for cited in citations {
+        let confirmed =
+            generated_source_ids(sources, cited.source_index, &cited.quote).unwrap_or_default();
+        for id in confirmed {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+#[cfg(test)]
+#[path = "lesson_tests.rs"]
+mod tests;

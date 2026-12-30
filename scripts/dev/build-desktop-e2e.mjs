@@ -13,20 +13,20 @@ const features = ['desktop-e2e', ...(process.argv.includes('--performance') ? ['
 const platform = process.platform;
 if (!['darwin', 'linux', 'win32'].includes(platform)) throw new Error('Unsupported desktop platform');
 await mkdir(output, { recursive: true });
-const config = JSON.parse(await readFile(path.join(root, 'crates/lattice-desktop/tauri.e2e.conf.json'), 'utf8'));
+const config = JSON.parse(await readFile(path.join(root, 'crates/sourcework-desktop/tauri.e2e.conf.json'), 'utf8'));
 const candidateToken = `t${randomUUID().replaceAll('-', '')}`;
-config.identifier = `tech.lattice.compatibility.${candidateToken}`;
+config.identifier = `tech.sourcework.compatibility.${candidateToken}`;
 // Tauri's NSIS bundle chooses its own current-user install location. Give the
 // candidate a unique product name so that default location is isolated and we
 // test a real Unicode-and-spaces installation path on Windows.
-if (platform === 'win32') config.productName = `Lattice Compatibility café ${candidateToken}`;
+if (platform === 'win32') config.productName = `Sourcework Compatibility café ${candidateToken}`;
 // On CI WebView2 never took the fake-device flags from the environment, so the Windows candidate's main window is given them.
 const fakeMicrophone = platform === 'win32' ? path.join(output, 'fake-microphone.wav') : null;
 if (fakeMicrophone && /[\s"]/.test(fakeMicrophone)) {
   throw new Error(`The fake microphone path is split on spaces inside one browser argument, so it cannot hold whitespace or a quote: ${fakeMicrophone}`);
 }
 if (fakeMicrophone) {
-  const base = JSON.parse(await readFile(path.join(root, 'crates/lattice-desktop/tauri.conf.json'), 'utf8'));
+  const base = JSON.parse(await readFile(path.join(root, 'crates/sourcework-desktop/tauri.conf.json'), 'utf8'));
   const windows = base.app?.windows ?? [];
   const main = windows.find(window => window.label === 'main');
   if (!main) throw new Error('tauri.conf.json has no main window');
@@ -75,9 +75,9 @@ async function assertMissing(file) {
 // be copied into a production or compatibility bundle.
 const cargoMetadata = JSON.parse(capture('cargo', [
   'metadata', '--no-deps', '--format-version', '1', '--manifest-path',
-  path.join(root, 'crates/lattice-desktop', 'Cargo.toml'),
+  path.join(root, 'crates/sourcework-desktop', 'Cargo.toml'),
 ]));
-const desktopPackage = cargoMetadata.packages.find(pkg => pkg.name === 'lattice-desktop');
+const desktopPackage = cargoMetadata.packages.find(pkg => pkg.name === 'sourcework-desktop');
 const bindingsTarget = desktopPackage?.targets.find(target => target.name === 'export_bindings');
 if (!bindingsTarget?.['required-features']?.includes('bindings-export')
     || desktopPackage.features.default?.includes('bindings-export')) {
@@ -87,23 +87,23 @@ if (!bindingsTarget?.['required-features']?.includes('bindings-export')
 // the main one fails while another is unsigned. Checked on every platform because
 // pull requests build only the Linux package. The order is read from the file
 // because cargo metadata sorts it.
-const manifest = await readFile(path.join(root, 'crates/lattice-desktop/Cargo.toml'), 'utf8');
+const manifest = await readFile(path.join(root, 'crates/sourcework-desktop/Cargo.toml'), 'utf8');
 const listed = manifest
   .split(/^(?=\[)/m)
   .filter(section => /^\[\[bin\]\]\s*(?:#.*)?$/m.test(section.split(/\r?\n/, 1)[0] ?? ''))
   .map(section => section.match(/^\s*name\s*=\s*["']([^"']+)["']/m)?.[1])
   .filter(Boolean);
-const mainIndex = listed.indexOf('lattice-desktop');
+const mainIndex = listed.indexOf('sourcework-desktop');
 if (mainIndex === -1) {
-  throw new Error('Cargo.toml must explicitly list [[bin]] name = "lattice-desktop" so its signing order can be checked');
+  throw new Error('Cargo.toml must explicitly list [[bin]] name = "sourcework-desktop" so its signing order can be checked');
 }
 const signedFirst = listed.slice(0, mainIndex);
 const signedLate = desktopPackage.targets
   .filter(target => target.kind.includes('bin') && !target['required-features']?.length)
   .map(target => target.name)
-  .filter(name => name !== 'lattice-desktop' && !signedFirst.includes(name));
+  .filter(name => name !== 'sourcework-desktop' && !signedFirst.includes(name));
 if (signedLate.length > 0) {
-  throw new Error(`Cargo.toml must list these programs before lattice-desktop: ${signedLate.join(', ')}`);
+  throw new Error(`Cargo.toml must list these programs before sourcework-desktop: ${signedLate.join(', ')}`);
 }
 const bundle = { darwin: 'app', linux: 'deb', win32: 'nsis' }[platform];
 run(process.execPath, [path.join(root, 'scripts/learning-python/verify-learning-python.mjs')]);
@@ -125,7 +125,7 @@ if (platform === 'darwin') {
   const app = path.join(installed, name);
   run('ditto', [path.join(bundles, 'macos', name), app]);
   run('codesign', ['--verify', '--deep', '--strict', app]);
-  binary = path.join(app, 'Contents', 'MacOS', 'lattice-desktop');
+  binary = path.join(app, 'Contents', 'MacOS', 'sourcework-desktop');
 } else {
   const directory = path.join(bundles, bundle);
   const extension = platform === 'win32' ? '.exe' : '.deb';
@@ -134,11 +134,11 @@ if (platform === 'darwin') {
   const installer = path.join(directory, packages[0]);
   if (platform === 'win32') {
     run(installer, ['/S']);
-    binary = path.join(installed, 'lattice-desktop.exe');
+    binary = path.join(installed, 'sourcework-desktop.exe');
   } else {
     // Extract exactly the Debian package contents without changing the host's installed apps.
     run('dpkg-deb', ['--extract', installer, installed]);
-    binary = path.join(installed, 'usr', 'bin', 'lattice-desktop');
+    binary = path.join(installed, 'usr', 'bin', 'sourcework-desktop');
   }
 }
 const fixture = path.join(installed, 'sample notes café.md');
