@@ -224,7 +224,7 @@ async fn open_admin_database(data_dir: &Path) -> Result<DatabaseConnection, Stri
     let db_path = data_dir.join("lattice.db");
     if !db_path.is_file() {
         return Err(format!(
-            "database not found at {}; start Lattice or run `lattice-hub serve --data-dir {}` first",
+            "database not found at {}; start Corpus or run `lattice-hub serve --data-dir {}` first",
             db_path.display(),
             data_dir.display()
         ));
@@ -952,7 +952,7 @@ fn print_usage() {
   lattice-hub pull-sync --hub <url> [--data-dir <path>] [--token-file <path>] [--disconnect]
                         [--allow-insecure-http]
 
-Documents in no space are served at the level saved in Lattice's settings, unless
+Documents in no space are served at the level saved in Corpus's settings, unless
 --default-vault-sensitivity gives another."
     );
 }

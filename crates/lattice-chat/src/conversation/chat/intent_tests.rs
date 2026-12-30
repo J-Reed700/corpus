@@ -367,7 +367,7 @@ fn history_is_sized_from_the_classifiers_window() {
 #[test]
 fn the_conversations_system_prompt_is_not_shown_as_a_turn() {
     let context = [
-        "System: You are Lattice, a precise research assistant.".to_string(),
+        "System: You are Corpus, a precise research assistant.".to_string(),
         "User: When does the agreement renew?".to_string(),
         "Assistant: On 2025-10-14 [1].".to_string(),
     ];

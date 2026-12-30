@@ -147,7 +147,7 @@ impl DatabaseConnection {
     pub async fn open_existing_no_migrate(db_path: PathBuf) -> Result<Self> {
         if !db_path.is_file() {
             return Err(AppError::NotFound(format!(
-                "Database file not found at {}. Start `lattice-hub serve` or Lattice once first.",
+                "Database file not found at {}. Start `lattice-hub serve` or Corpus once first.",
                 db_path.display()
             )));
         }

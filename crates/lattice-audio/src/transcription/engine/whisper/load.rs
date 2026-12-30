@@ -115,7 +115,7 @@ pub(super) fn load_whisper(resolved: &ResolvedModel) -> Result<LoadedWhisper, Ap
     let config = read_json_config(dir, model_id)?;
     if config.num_mel_bins != SUPPORTED_MEL_BINS {
         return Err(AppError::ModelLoadFailed(format!(
-            "Transcription model '{model_id}' uses {} mel bins; Lattice supports {SUPPORTED_MEL_BINS}-bin whisper models (base, small).",
+            "Transcription model '{model_id}' uses {} mel bins; Corpus supports {SUPPORTED_MEL_BINS}-bin whisper models (base, small).",
             config.num_mel_bins
         )));
     }

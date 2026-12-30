@@ -20,7 +20,7 @@ use crate::TokenSource;
 const LIMIT: u64 = 64 * 1024;
 
 const REFUSED_ADDRESS: &str = "That image address can't be loaded.";
-const NOT_A_PICTURE: &str = "That address isn't a picture Lattice can show.";
+const NOT_A_PICTURE: &str = "That address isn't a picture Corpus can show.";
 
 // --- Pictures and the servers that serve them -----------------------------------
 

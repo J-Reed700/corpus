@@ -13,7 +13,7 @@ use std::path::PathBuf;
 ///
 /// # Errors
 ///
-/// * `AppError::InvalidInput` - Invalid lattice path (directory traversal detected)
+/// * `AppError::InvalidInput` - Invalid folder path (directory traversal detected)
 /// * `AppError::Other` - Lattice directory not found at specified path
 /// * `AppError::Other` - Failed to access lattice directory (permissions error)
 /// * `AppError::Other` - Import operation failed (parsing error, database error)
@@ -88,14 +88,14 @@ use std::path::PathBuf;
 /// 5. Link and tag extraction
 pub async fn import_obsidian_vault(vault_path: String) -> Result<usize, AppError> {
     let validated_path = ValidatedFilePath::new(PathBuf::from(&vault_path))
-        .map_err(|e| AppError::InvalidInput(format!("Invalid lattice path: {}", e)))?;
+        .map_err(|e| AppError::InvalidInput(format!("Invalid folder path: {}", e)))?;
 
     // repository-barrier-allow: import validates the user-selected vault resource.
     // Check existence asynchronously
     match tokio::fs::metadata(validated_path.as_path()).await {
         Ok(_) => Ok(0),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(AppError::Other(format!(
-            "Lattice not found: {}",
+            "Folder not found: {}",
             validated_path.as_path().display()
         ))),
         Err(e) => Err(AppError::Other(format!("Failed to access lattice: {}", e))),

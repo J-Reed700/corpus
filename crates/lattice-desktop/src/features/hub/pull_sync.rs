@@ -600,10 +600,7 @@ impl JobHandler for HubPullSyncJobHandler {
         };
         let (SpokeRole::Spoke, Some(hub_url_raw)) = (settings.role, settings.hub_url.as_deref())
         else {
-            return refused(
-                "hub_not_connected",
-                "This Lattice is not connected to a Hub",
-            );
+            return refused("hub_not_connected", "This Corpus is not connected to a Hub");
         };
         let hub_url = Url::parse(hub_url_raw)
             .map_err(|err| AppError::InvalidInput(format!("Invalid hub URL: {err}")))?;
@@ -725,7 +722,7 @@ impl PullSyncError {
             Self::Hub(hub_err @ HubError::Internal(_)) => {
                 match crate::features::hub::commands::map_hub_err(hub_err.clone()) {
                     AppError::DatabaseBusy(_) => {
-                        "Lattice was busy with other work and could not save what it copied. \
+                        "Corpus was busy with other work and could not save what it copied. \
                          Please try again."
                             .to_owned()
                     }
@@ -867,7 +864,7 @@ mod tests {
             "failed to begin write tx: database is locked".into(),
         ))
         .user_facing_message();
-        assert!(busy_msg.starts_with("Lattice was busy"), "got: {busy_msg}");
+        assert!(busy_msg.starts_with("Corpus was busy"), "got: {busy_msg}");
         assert!(!busy_msg.contains("write tx"));
 
         let io_msg = PullSyncError::Spoke(SpokeError::Io(

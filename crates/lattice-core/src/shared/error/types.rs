@@ -221,7 +221,7 @@ pub enum AppError {
 /// learner fixes by reinstalling or choosing another model, never by waiting.
 pub fn server_cannot_start(reason: &str) -> AppError {
     AppError::ModelServerCannotStart(format!(
-        "The model server could not start: {}. Reinstall Lattice, or choose another model in Settings.",
+        "The model server could not start: {}. Reinstall Corpus, or choose another model in Settings.",
         reason.trim().trim_end_matches('.')
     ))
 }

@@ -63,7 +63,7 @@ pub(crate) fn lesson_failure(job: &JobRecord, error: &AppError) -> JobFailure {
         }
         _ => "The model service could not finish the request; preparation will retry automatically",
     };
-    let recovery = "Your draft and completed checks are saved. Preparation retries automatically while Lattice is open, with increasing delays of up to five minutes. If the same failure comes back with nothing saved in between, preparation stops and shows it instead of retrying again. You can leave this screen or cancel.";
+    let recovery = "Your draft and completed checks are saved. Preparation retries automatically while Corpus is open, with increasing delays of up to five minutes. If the same failure comes back with nothing saved in between, preparation stops and shows it instead of retrying again. You can leave this screen or cancel.";
     JobFailure::Defer(Deferral {
         code: "temporarily_unavailable".into(),
         message: format!("{error} {recovery}"),

@@ -137,8 +137,7 @@ async fn read_known_folder_file_bytes(
         .map_err(ApiError::from)?;
     if !known {
         return Err(ApiError::from(AppError::PermissionDenied(
-            "Lattice only reads binary previews from folders you've opened in Explorer."
-                .to_string(),
+            "Corpus only reads binary previews from folders you've opened in Explorer.".to_string(),
         )));
     }
     blocking(move || fs::read_file_bytes(&scope, &path)).await

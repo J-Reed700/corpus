@@ -512,7 +512,7 @@ pub async fn prepare_lesson_with_references<'a>(
     references: &ReferenceCollection<'a>,
 ) -> Result<PreparedLearningLesson> {
     if references.sources.is_empty() {
-        return Err(invalid("Add reference material in Sources before preparing a lesson. Lattice checks what it teaches against saved sources."));
+        return Err(invalid("Add reference material in Sources before preparing a lesson. Corpus checks what it teaches against saved sources."));
     }
     validate_source_snapshot_ids(&program.sources)?;
     if !validate_text(&lesson.title) || !validate_text(&lesson.objective) {

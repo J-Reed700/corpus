@@ -50,7 +50,7 @@ pub(crate) fn parent_of(path: &str) -> &str {
 
 pub(crate) fn unusable(kind: ForgeKind, what: &str) -> AppError {
     AppError::InvalidData(format!(
-        "{} sent {what} Lattice can't use",
+        "{} sent {what} Corpus can't use",
         kind.display_name()
     ))
 }

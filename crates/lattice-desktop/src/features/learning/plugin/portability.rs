@@ -40,7 +40,7 @@ impl<R: Runtime> DestinationPicker for NativeDialogs<R> {
                 .file()
                 .set_title("Save course")
                 .set_file_name(suggested)
-                .add_filter("Lattice course", &[PACK_EXTENSION])
+                .add_filter("Corpus course", &[PACK_EXTENSION])
                 .blocking_save_file()
                 .and_then(|picked| picked.into_path().ok())
         })

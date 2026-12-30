@@ -104,7 +104,7 @@ pub fn try_acquire_instance_lock(data_dir: &Path) -> Result<InstanceLockAttempt>
                 None => String::new(),
             };
             Ok(InstanceLockAttempt::Busy(format!(
-                "Another Lattice desktop or lattice-hub process is already using {}{detail}. \
+                "Another Corpus desktop or lattice-hub process is already using {}{detail}. \
                  Close the other instance before starting this one (lock file: {}).",
                 data_dir.display(),
                 lock_path.display()
@@ -179,7 +179,7 @@ mod tests {
         let err = acquire_instance_lock(dir.path()).unwrap_err();
         let message = err.to_string();
         assert!(
-            message.contains("Another Lattice desktop or lattice-hub process"),
+            message.contains("Another Corpus desktop or lattice-hub process"),
             "unexpected error: {message}"
         );
         assert!(
@@ -213,7 +213,7 @@ mod tests {
         };
         match try_acquire_instance_lock(dir.path()).unwrap() {
             InstanceLockAttempt::Busy(msg) => {
-                assert!(msg.contains("Another Lattice desktop or lattice-hub process"));
+                assert!(msg.contains("Another Corpus desktop or lattice-hub process"));
             }
             InstanceLockAttempt::Acquired(_) => panic!("expected Busy while held"),
         }

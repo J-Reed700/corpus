@@ -146,13 +146,13 @@ fn refused_address() -> AppError {
 }
 
 fn not_a_picture() -> AppError {
-    AppError::InvalidInput("That address isn't a picture Lattice can show.".to_owned())
+    AppError::InvalidInput("That address isn't a picture Corpus can show.".to_owned())
 }
 
 fn too_large(limit: u64) -> AppError {
     // Rounded up, so a limit under a KiB doesn't read as none.
     AppError::InvalidInput(format!(
-        "That picture is larger than the {} KiB Lattice will load.",
+        "That picture is larger than the {} KiB Corpus will load.",
         limit.div_ceil(1024)
     ))
 }

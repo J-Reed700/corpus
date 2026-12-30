@@ -203,7 +203,7 @@ fn dyld_library_not_loaded_is_binary_unusable() {
         err.message.starts_with(
             "The bundled lattice-llama-server can't run on this machine: \
              dyld[1006]: Library not loaded: @rpath/libllama-common.0.dylib. \
-             Reinstall Lattice."
+             Reinstall Corpus."
         ),
         "{}",
         err.message
@@ -305,7 +305,7 @@ fn windows_loader_exit_codes_are_binary_unusable() {
         AttemptFailure::BinaryUnusable(UnusableReason::MissingGpuRuntime)
     );
     assert!(gpu.message.contains("Update your graphics driver"));
-    assert!(!gpu.message.contains("Reinstall Lattice"));
+    assert!(!gpu.message.contains("Reinstall Corpus"));
     assert!(windows_loader_status(SidecarBinary::Primary, 1).is_none());
     // STATUS_ACCESS_VIOLATION is a crash inside the program, not a loader failure.
     assert!(windows_loader_status(SidecarBinary::Primary, 0xC000_0005_u32 as i32).is_none());
@@ -380,7 +380,7 @@ fn unknown_architectures_report_the_engine_mismatch_without_cpu_retries() {
         let err = classify(SidecarBinary::Primary, &exited(Some(1), None), &output);
         assert_eq!(err.kind, AttemptFailure::Unsupported);
         assert!(err.message.contains(expected), "{}", err.message);
-        assert!(err.message.contains("Update Lattice's model engine"));
+        assert!(err.message.contains("Update Corpus's model engine"));
         assert!(!err.message.contains("corrupt"));
         assert_eq!(
             next_attempt(
@@ -566,7 +566,7 @@ fn spawn_failures_are_binary_unusable_and_name_the_path() {
     assert!(
         err.message.starts_with(&format!(
             "The bundled lattice-llama-server-cpu can't run on this machine: {} does not exist. \
-             Reinstall Lattice",
+             Reinstall Corpus",
             expected.display()
         )),
         "{}",

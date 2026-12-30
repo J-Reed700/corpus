@@ -418,7 +418,7 @@ fn status_between(earlier: &Earlier, now: Option<&BlobRef>) -> ChangeStatus {
 fn not_kept(from_sequence: u32, path: &RepoPath) -> AppError {
     AppError::InvalidState(format!(
         "Round {from_sequence}'s version of {path} wasn't kept, so it can't be compared with the latest round. \
-         Lattice keeps a file it read from your working folder only while the review has room for it \
+         Corpus keeps a file it read from your working folder only while the review has room for it \
          ({} MiB for the review, {} MiB for one file), and never a binary or generated one.",
         REVIEW_MAX_BYTES / (1024 * 1024),
         BLOB_MAX_BYTES / (1024 * 1024),

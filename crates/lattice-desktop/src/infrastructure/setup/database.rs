@@ -93,7 +93,7 @@ pub async fn open_existing_database_no_migrate(db_path: PathBuf) -> Result<db::D
     }
     if has_hub_clients.is_none() {
         return Err(AppError::Migration(format!(
-            "Memory Hub schema (`hub_clients`) is missing in {}. Start `lattice-hub serve` or Lattice once to apply migrations.",
+            "Memory Hub schema (`hub_clients`) is missing in {}. Start `lattice-hub serve` or Corpus once to apply migrations.",
             db_path.display()
         )));
     }

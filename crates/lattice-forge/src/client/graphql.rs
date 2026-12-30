@@ -127,7 +127,7 @@ impl ApiClient {
             }
             let data = envelope.data.ok_or_else(|| {
                 AppError::Parsing(format!(
-                    "{} answered without the data Lattice asked for",
+                    "{} answered without the data Corpus asked for",
                     self.kind.display_name()
                 ))
             })?;

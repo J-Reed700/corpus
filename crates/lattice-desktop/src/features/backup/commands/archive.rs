@@ -60,9 +60,9 @@ fn restore_result_dto(outcome: RestoreOutcome) -> RestoreArchiveResultDto {
             outcome: archive_outcome::RESTORED.to_string(),
             message: Some(
                 if vault_error.is_some() {
-                    "The database was restored, but the vault folder was not. Quit and reopen Lattice."
+                    "The database was restored, but the vault folder was not. Quit and reopen Corpus."
                 } else {
-                    "Backup restored. Quit and reopen Lattice; embeddings will rebuild in the background."
+                    "Backup restored. Quit and reopen Corpus; embeddings will rebuild in the background."
                 }
                 .to_string(),
             ),

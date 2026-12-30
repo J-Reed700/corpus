@@ -188,14 +188,14 @@ impl BuiltinRuntimes {
             LearningBuiltinRuntimeCapability {
                 id: LearningBuiltinRuntime::Python,
                 name: "Python".into(),
-                description: "Python fundamentals and standard-library exercises. Included with Lattice.".into(),
+                description: "Python fundamentals and standard-library exercises. Included with Corpus.".into(),
                 available: python_available,
                 reason: (!python_available).then(|| "The bundled Python runtime is missing or invalid. Reinstall this build, or use the optional Python container environment.".into()),
             },
             LearningBuiltinRuntimeCapability {
                 id: LearningBuiltinRuntime::Javascript,
                 name: "JavaScript".into(),
-                description: "JavaScript functions, algorithms and module exercises. Included with Lattice.".into(),
+                description: "JavaScript functions, algorithms and module exercises. Included with Corpus.".into(),
                 available: true, reason: None,
             },
         ]

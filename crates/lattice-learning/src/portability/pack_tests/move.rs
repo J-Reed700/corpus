@@ -538,7 +538,7 @@ async fn a_pack_from_a_different_schema_is_blocked_at_preview() -> Result<()> {
         assert!(preview.conflicts[0]
             .reason
             .as_deref()
-            .is_some_and(|reason| reason.contains("different build of Lattice")));
+            .is_some_and(|reason| reason.contains("different build of Corpus")));
         let error = fresh_packs
             .apply(&ApplyLearningPackImportRequestDto {
                 operation_id: super::id(),

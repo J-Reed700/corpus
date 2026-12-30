@@ -320,14 +320,14 @@ impl HuggingFaceModel {
         if unsupported {
             return EmbeddingCompatibility::Incompatible {
                 architecture,
-                reason: "Lattice's bundled llama.cpp does not support this architecture."
+                reason: "Corpus's bundled llama.cpp does not support this architecture."
                     .to_string(),
             };
         }
         if !has_gguf {
             return EmbeddingCompatibility::Incompatible {
                 architecture,
-                reason: "The repository ships no single-file GGUF. Lattice runs embedding models from GGUF files in its bundled llama.cpp; look for a GGUF conversion of this model.".to_string(),
+                reason: "The repository ships no single-file GGUF. Corpus runs embedding models from GGUF files in its bundled llama.cpp; look for a GGUF conversion of this model.".to_string(),
             };
         }
         EmbeddingCompatibility::Compatible { architecture }

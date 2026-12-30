@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main capability for Lattice Desktop",
+  "description": "Main capability for Corpus Desktop",
   "windows": ["main"],
   "permissions": [
     "core:default",

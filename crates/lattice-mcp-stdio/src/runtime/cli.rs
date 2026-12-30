@@ -43,7 +43,7 @@ pub fn usage() -> &'static str {
     "\
 Usage: lattice-mcp-stdio [OPTIONS]
 
-Bridges newline-delimited JSON-RPC over stdio to a Lattice memory hub
+Bridges newline-delimited JSON-RPC over stdio to a Corpus memory hub
 stateless Streamable HTTP endpoint.
 
 Options:

@@ -300,7 +300,7 @@ async fn no_courses_and_bad_folders() -> Result<()> {
     assert!(
         error
             .to_string()
-            .contains("outside Lattice's own data folder"),
+            .contains("outside Corpus's own data folder"),
         "{error}"
     );
     let missing = folder.path().join("missing");

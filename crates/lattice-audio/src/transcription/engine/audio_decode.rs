@@ -98,7 +98,7 @@ impl Mono16kStream {
             .format(&hint, stream, &format_opts, &MetadataOptions::default())
             .map_err(|e| AppError::ContentExtraction {
                 path: display.clone(),
-                reason: format!("Lattice could not read this audio file: {e}"),
+                reason: format!("Corpus could not read this audio file: {e}"),
             })?;
 
         let format = probed.format;
@@ -134,8 +134,8 @@ impl Mono16kStream {
                     .map(str::to_ascii_lowercase)
                     .as_deref()
                 {
-                    Some("wma") => "Lattice cannot decode .wma audio yet.".to_string(),
-                    _ => format!("Lattice cannot decode this audio codec yet: {e}"),
+                    Some("wma") => "Corpus cannot decode .wma audio yet.".to_string(),
+                    _ => format!("Corpus cannot decode this audio codec yet: {e}"),
                 },
             })?;
 
@@ -246,7 +246,7 @@ impl Mono16kStream {
                 Err(err) => {
                     return Err(AppError::ContentExtraction {
                         path: self.display.clone(),
-                        reason: format!("Lattice could not read this audio file: {err}"),
+                        reason: format!("Corpus could not read this audio file: {err}"),
                     })
                 }
             };
@@ -274,7 +274,7 @@ impl Mono16kStream {
                 Err(err) => {
                     return Err(AppError::ContentExtraction {
                         path: self.display.clone(),
-                        reason: format!("Lattice could not decode this audio file: {err}"),
+                        reason: format!("Corpus could not decode this audio file: {err}"),
                     })
                 }
             };

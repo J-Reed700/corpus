@@ -372,7 +372,7 @@ impl JobRuntime {
                 );
                 let message = format!(
                     "{error} The previous attempt failed the same way and nothing was saved \
-                     in between, so Lattice stopped retrying it on its own."
+                     in between, so Corpus stopped retrying it on its own."
                 );
                 self.settle(id, backoff, || {
                     self.store()

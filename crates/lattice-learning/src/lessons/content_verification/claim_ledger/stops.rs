@@ -213,7 +213,7 @@ impl ClaimLedger {
                     "Check your internet connection and the research settings, then resume this lesson.",
                 ),
                 Unresearched::Unplanned => (
-                    format!("Research could not plan its searches: the Learning model gave no plan Lattice could use, so {count} statement{plural} still {wait} for a source: {quoted}."),
+                    format!("Research could not plan its searches: the Learning model gave no plan Corpus could use, so {count} statement{plural} still {wait} for a source: {quoted}."),
                     "Resume this lesson to try again. If it stops here again, choose another Learning model in Settings → Models & AI → Models & Roles.",
                 ),
             };

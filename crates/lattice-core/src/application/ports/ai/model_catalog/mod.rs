@@ -338,7 +338,7 @@ impl ExternalModelMetadata {
             .any(|t| UNSUPPORTED_MODALITIES.contains(&t.as_str()))
         {
             return Err(AppError::InvalidInput(format!(
-                "Model '{}' targets a non-LLM modality that Lattice's local engine does not support",
+                "Model '{}' targets a non-LLM modality that Corpus's local engine does not support",
                 self.id
             )));
         }

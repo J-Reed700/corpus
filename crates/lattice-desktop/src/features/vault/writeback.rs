@@ -635,7 +635,7 @@ async fn set_aside(
         note_id = %note.id,
         target = %target.display(),
         kept = %kept.display(),
-        "vault worker: the note's file was replaced outside Lattice; kept it beside the note"
+        "vault worker: the note's file was replaced outside Corpus; kept it beside the note"
     );
     Ok(kept)
 }

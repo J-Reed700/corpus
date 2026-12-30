@@ -35,7 +35,7 @@ use std::collections::HashSet;
 /// here, and a host's can.
 const NO_TEXT: &str = "(no text)";
 const SUGGESTION_ONLY: &str = "Suggested change";
-const CUT_NOTE: &str = "\n\n(cut: the comment is longer than Lattice keeps)";
+const CUT_NOTE: &str = "\n\n(cut: the comment is longer than Corpus keeps)";
 
 /// A thread the host holds, and where it sits in the round.
 #[derive(Debug, Clone)]

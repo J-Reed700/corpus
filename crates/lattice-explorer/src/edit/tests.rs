@@ -217,7 +217,7 @@ fn a_folder_that_was_not_opened_in_explorer_is_refused() {
 
     assert_eq!(
         message,
-        "Lattice only saves files in folders you've opened in Explorer."
+        "Corpus only saves files in folders you've opened in Explorer."
     );
     assert_eq!(on_disk(&scope, "a.txt"), b"old\n");
 }
@@ -261,7 +261,7 @@ fn a_file_inside_a_git_folder_is_refused() {
 
     for path in [".git/config", ".git/hooks/pre-commit"] {
         let message = refusal(save(&scope, path, b"[core]\n", "x"));
-        assert_eq!(message, "Lattice doesn't edit files inside a .git folder.");
+        assert_eq!(message, "Corpus doesn't edit files inside a .git folder.");
     }
     assert_eq!(on_disk(&scope, ".git/config"), b"[core]\n");
 
@@ -291,7 +291,7 @@ fn a_folder_opened_from_inside_a_git_folder_is_refused_whatever_its_files_are_ca
     ] {
         let inside = Scope::open(scope.root().join(opened).to_str().unwrap()).unwrap();
         let message = refusal(save(&inside, path, contents, "x"));
-        assert_eq!(message, "Lattice doesn't edit files inside a .git folder.");
+        assert_eq!(message, "Corpus doesn't edit files inside a .git folder.");
     }
     assert_eq!(on_disk(&scope, ".git/config"), b"[core]\n");
     assert_eq!(on_disk(&scope, ".git/hooks/pre-commit"), b"#!/bin/sh\n");

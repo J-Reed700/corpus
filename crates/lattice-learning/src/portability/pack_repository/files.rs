@@ -152,7 +152,7 @@ async fn require_outside_app_data(
     let app_data = canonical_app_data(app_data_dir).await;
     if chosen.starts_with(app_data_dir) || canonical.starts_with(&app_data) {
         return Err(invalid(
-            "Choose a location outside Lattice's own data folder, such as Documents or a USB drive.",
+            "Choose a location outside Corpus's own data folder, such as Documents or a USB drive.",
         ));
     }
     Ok(())
@@ -171,7 +171,7 @@ pub(super) async fn chosen_file(app_data_dir: &Path, chosen: &Path) -> Result<Pa
     let appended = !has_pack_extension(chosen);
     if appended && tokio::fs::symlink_metadata(chosen).await.is_ok() {
         return Err(invalid(format!(
-            "{name} is not a .{PACK_EXTENSION} file; Lattice will not replace it."
+            "{name} is not a .{PACK_EXTENSION} file; Corpus will not replace it."
         )));
     }
     let name = if appended {

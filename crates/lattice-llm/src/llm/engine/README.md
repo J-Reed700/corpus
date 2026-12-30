@@ -1,6 +1,6 @@
 # LLM Engine
 
-`lattice_llm::llm::engine` holds the clients Lattice uses to run a chat model,
+`lattice_llm::llm::engine` holds the clients Corpus uses to run a chat model,
 and the hardware and catalog helpers that size them. The default path is the
 bundled `llama-server` (llama.cpp) sidecar; Ollama is the alternative local
 backend. The llama-server client lives next door in `llm/llama_cpp/` and serves

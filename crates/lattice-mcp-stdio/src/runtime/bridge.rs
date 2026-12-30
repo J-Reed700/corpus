@@ -236,7 +236,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                             &jsonrpc_error_line(
                                 id,
                                 JSONRPC_SERVER_ERROR,
-                                &format!("failed to reach Lattice hub: {err}"),
+                                &format!("failed to reach Corpus hub: {err}"),
                             ),
                         )
                         .await?;
@@ -269,7 +269,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                             &jsonrpc_error_line(
                                 id,
                                 JSONRPC_SERVER_ERROR,
-                                "Lattice hub returned empty HTTP 200 response",
+                                "Corpus hub returned empty HTTP 200 response",
                             ),
                         )
                         .await?;
@@ -294,7 +294,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                                 &jsonrpc_error_line(
                                     id,
                                     JSONRPC_SERVER_ERROR,
-                                    "Lattice hub returned invalid JSON",
+                                    "Corpus hub returned invalid JSON",
                                 ),
                             )
                             .await?;
@@ -311,7 +311,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                         &jsonrpc_error_line(
                             id,
                             JSONRPC_UNAUTHORIZED,
-                            "unauthorized: bearer token was rejected by the Lattice hub",
+                            "unauthorized: bearer token was rejected by the Corpus hub",
                         ),
                     )
                     .await?;
@@ -341,7 +341,7 @@ impl<T: HttpPostTransport> Bridge<T> {
                         &jsonrpc_error_line(
                             id,
                             JSONRPC_SERVER_ERROR,
-                            &format!("Lattice hub returned HTTP {status}"),
+                            &format!("Corpus hub returned HTTP {status}"),
                         ),
                     )
                     .await?;

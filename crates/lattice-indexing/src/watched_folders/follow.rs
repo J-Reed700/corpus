@@ -268,7 +268,7 @@ pub(super) fn open_folder(root: &Path, plan: &WatchPlan) -> Result<FolderFiles> 
         .collect();
     if left_out.iter().any(|folder| root.starts_with(folder)) {
         return Err(AppError::InvalidInput(format!(
-            "{} is one of Lattice's own folders",
+            "{} is one of Corpus's own folders",
             root.display()
         )));
     }

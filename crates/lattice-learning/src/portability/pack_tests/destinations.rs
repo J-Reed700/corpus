@@ -222,7 +222,7 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
         assert!(
             error
                 .to_string()
-                .contains("outside Lattice's own data folder"),
+                .contains("outside Corpus's own data folder"),
             "{error}"
         );
     }

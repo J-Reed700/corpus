@@ -336,7 +336,7 @@ impl BrowserReader {
         let part_arrived = Arc::new(tokio::sync::Notify::new());
         let arrival = Arc::clone(&part_arrived);
         let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(target))
-            .title("Lattice page reader")
+            .title("Corpus page reader")
             .visible(false)
             .focused(false)
             .skip_taskbar(true)

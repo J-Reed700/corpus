@@ -48,7 +48,7 @@ impl SidecarBinary {
         let dir = exe.parent().ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "the Lattice executable has no parent directory",
+                "the Corpus executable has no parent directory",
             )
         })?;
         let beside = dir.join(self.file_name());

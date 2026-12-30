@@ -195,7 +195,7 @@ pub fn tool_definitions(available: AvailableOperations) -> Value {
     if available.search {
         tools.push(json!({
             "name": TOOL_SEARCH,
-            "description": "Search the granted Lattice library vaults for relevant passages with citations.",
+            "description": "Search the granted Corpus library vaults for relevant passages with citations.",
             "inputSchema": input_schema::<SearchParams>(),
             "annotations": read_only_annotations(),
         }));
@@ -213,7 +213,7 @@ pub fn tool_definitions(available: AvailableOperations) -> Value {
     if available.recall {
         tools.push(json!({
             "name": TOOL_RECALL,
-            "description": "Recall remembered facts from the Lattice memory ledger within granted scopes.",
+            "description": "Recall remembered facts from the Corpus memory ledger within granted scopes.",
             "inputSchema": input_schema::<RecallParams>(),
             "annotations": read_only_annotations(),
         }));

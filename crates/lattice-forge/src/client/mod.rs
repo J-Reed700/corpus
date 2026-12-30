@@ -218,7 +218,7 @@ impl ApiClient {
                 .redirect(reqwest::redirect::Policy::none())
         };
         let unbuilt =
-            |_| AppError::InternalError(format!("Lattice couldn't set up a connection to {host}"));
+            |_| AppError::InternalError(format!("Corpus couldn't set up a connection to {host}"));
         let http = builder().build().map_err(unbuilt)?;
         // A self-hosted forge may be on the person's own network, but a
         // picture's host is a stranger's choice, even when the forge is on
@@ -573,7 +573,7 @@ impl ApiClient {
             return Err(AppError::HttpStatus {
                 status: 403,
                 message: format!(
-                    "{} is set to read-only in Settings, so Lattice won't publish to it.",
+                    "{} is set to read-only in Settings, so Corpus won't publish to it.",
                     self.host
                 ),
             });
@@ -713,7 +713,7 @@ impl ApiClient {
             AppError::HttpStatus {
             status: response.status().as_u16(),
             message: format!(
-                "{} sent Lattice to another address. Check the API address saved for {} in Settings.",
+                "{} sent Corpus to another address. Check the API address saved for {} in Settings.",
                 self.kind.display_name(),
                 self.host
             ),
@@ -782,7 +782,7 @@ impl ApiClient {
             .map_err(|error| self.transport_error(&error))?;
         if !complete {
             return Err(AppError::Parsing(format!(
-                "{} answered with more than Lattice can read at once",
+                "{} answered with more than Corpus can read at once",
                 self.kind.display_name()
             )));
         }
@@ -790,7 +790,7 @@ impl ApiClient {
         let value = serde_json::from_slice(&body).map_err(|error| {
             tracing::debug!(%error, "a forge answer could not be read");
             AppError::Parsing(format!(
-                "{} sent an answer Lattice couldn't read",
+                "{} sent an answer Corpus couldn't read",
                 self.kind.display_name()
             ))
         })?;
@@ -823,7 +823,7 @@ impl ApiClient {
             ))
         } else if error.is_connect() {
             AppError::Network(format!(
-                "Lattice couldn't reach {}. Check the connection and the host's address in Settings",
+                "Corpus couldn't reach {}. Check the connection and the host's address in Settings",
                 self.host
             ))
         } else {

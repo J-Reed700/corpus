@@ -65,7 +65,7 @@ fn a_rate_limit_is_an_outage_whose_message_says_how_long() {
     };
     assert_eq!(
         limited.message(),
-        "GitHub asked Lattice to slow down; try again in 40 seconds"
+        "GitHub asked Corpus to slow down; try again in 40 seconds"
     );
     let error = AppError::from(limited);
     assert!(matches!(error, AppError::RateLimitExceeded(_)));
@@ -78,7 +78,7 @@ fn a_rate_limit_is_an_outage_whose_message_says_how_long() {
     };
     assert_eq!(
         unsaid.message(),
-        "GitLab asked Lattice to slow down; try again in a minute"
+        "GitLab asked Corpus to slow down; try again in a minute"
     );
 }
 

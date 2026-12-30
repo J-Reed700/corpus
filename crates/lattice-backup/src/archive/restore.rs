@@ -221,7 +221,7 @@ impl ArchiveRestorer {
         {
             if snapshot_version > local_version {
                 return Err(ArchiveError::Corrupt(format!(
-                    "backup was made by a newer version of Lattice (schema {snapshot_version} > {local_version}); update Lattice and try again"
+                    "backup was made by a newer version of Corpus (schema {snapshot_version} > {local_version}); update Corpus and try again"
                 )));
             }
         }
@@ -235,8 +235,8 @@ impl ArchiveRestorer {
             if memory_version > MEMORY_SCHEMA_VERSION {
                 return Err(ArchiveError::Corrupt(format!(
                     "backup stores conversation memory in layout {memory_version}, which this \
-                     version of Lattice cannot read (it understands {MEMORY_SCHEMA_VERSION}); \
-                     update Lattice and try again"
+                     version of Corpus cannot read (it understands {MEMORY_SCHEMA_VERSION}); \
+                     update Corpus and try again"
                 )));
             }
         }

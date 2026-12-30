@@ -220,8 +220,8 @@ async fn pick_archive_file<R: Runtime>(app: AppHandle<R>) -> Option<std::path::P
     tokio::task::spawn_blocking(move || {
         app.dialog()
             .file()
-            .set_title("Choose a Lattice backup")
-            .add_filter("Lattice backup", &["lattice-backup"])
+            .set_title("Choose a Corpus backup")
+            .add_filter("Corpus backup", &["lattice-backup"])
             .blocking_pick_file()
             .and_then(|picked| picked.into_path().ok())
     })

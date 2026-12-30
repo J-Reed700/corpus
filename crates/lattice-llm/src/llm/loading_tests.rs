@@ -323,7 +323,7 @@ async fn a_file_the_engine_cannot_read_is_remembered_with_the_engine_reason() {
     let dir = tempfile::tempdir().unwrap();
     let local = fixture_model(&dir);
     let loader = loader_without_database();
-    let reason = "Lattice's bundled local model engine does not support this model \
+    let reason = "Corpus's bundled local model engine does not support this model \
                   (unknown model architecture: 'laguna').";
     let expected = format!("Test model can't be loaded: {reason}");
 
@@ -388,7 +388,7 @@ fn unusable_sidecar_is_not_reported_as_a_model_failure() {
     assert!(matches!(
         mapped,
         Some(AppError::ModelServerCannotStart(m))
-            if m == "The model server could not start: broken. Reinstall Lattice, or choose another model in Settings."
+            if m == "The model server could not start: broken. Reinstall Corpus, or choose another model in Settings."
     ));
     assert!(unusable_sidecar(&LLMError::GenerationFailed("bad gguf".into())).is_none());
     assert!(unusable_sidecar(&LLMError::Timeout).is_none());
@@ -731,7 +731,7 @@ fn a_provider_that_could_not_be_asked_is_why_a_model_that_needs_it_does_not_run(
 fn a_bundled_server_that_cannot_run_is_an_install_problem_the_learner_can_act_on() {
     let fault = "llama-server.exe was not found";
     let expected = "The model server could not start: llama-server.exe was not found. \
-        Reinstall Lattice, or choose another model in Settings.";
+        Reinstall Corpus, or choose another model in Settings.";
     let error = LLMError::SidecarBinaryUnusable(fault.into());
 
     let mapped = unusable_sidecar(&error).expect("an unusable sidecar is reported as such");
@@ -769,7 +769,7 @@ fn a_bundled_server_that_cannot_run_reaches_the_wire_as_a_model_load_error() {
             .as_deref()
             .is_some_and(|details| details.contains(
                 "The model server could not start: llama-server.exe was not found. \
-             Reinstall Lattice, or choose another model in Settings."
+             Reinstall Corpus, or choose another model in Settings."
             )),
         "{wire:?}"
     );
