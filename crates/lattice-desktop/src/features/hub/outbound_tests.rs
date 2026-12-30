@@ -8,12 +8,15 @@ use crate::features::hub::memory_forwarding::{
 use crate::features::hub::repository::pull_sync_store::SyncCompletion;
 use crate::features::hub::repository::{pull_sync_store, spoke_store};
 use crate::features::hub::spoke_client::SpokeError;
-use crate::features::hub::uplink::{HubUplinkJobHandler, HubUplinkService, SpokeTokenProvider};
+use crate::features::hub::uplink::{
+    HubUplinkJobHandler, HubUplinkService, SpokeTokenProvider, HUB_UPLINK_JOB_KIND,
+};
 use crate::infrastructure::persistence::memory_ledger;
 use async_trait::async_trait;
 use lattice_core::shared::error::{AppError, ErrorClass, Result};
+use lattice_core::shared::hash::sha256_hex;
 use lattice_core::shared::persistence::Database;
-use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus};
+use lattice_core::shared::runtime::jobs::{JobRuntime, JobStatus, NewJob};
 use lattice_core::shared::testing::sqlite::migrated_in_memory;
 use lattice_hub::domain::{InstanceId, RevisionAction};
 use sqlx::SqlitePool;
@@ -257,6 +260,47 @@ async fn a_document_that_was_not_sent_can_be_sent_again_and_to_another_hub() {
 }
 
 #[tokio::test]
+async fn a_document_queued_by_an_earlier_version_can_still_be_sent() {
+    let (db, pool, jobs) = connected_device().await;
+    insert_space(&pool, "work", "personal").await;
+    insert_document(&pool, "report", &["work"]).await;
+    let service = HubUplinkService::new(db.clone(), Arc::clone(&jobs));
+    let hub = "https://hub.example.com";
+    connect_to(&db, hub).await;
+    hub_set_uplink_space_impl(&db, &jobs, "work".into(), true)
+        .await
+        .unwrap();
+    // As saved before a job recorded whether it was automatic.
+    let requested = serde_json::json!({
+        "document_id": "report", "target_vault": "work", "hub_url": hub,
+    });
+    let earlier = jobs
+        .submit(&NewJob {
+            kind: HUB_UPLINK_JOB_KIND.into(),
+            subject_id: Some("report".into()),
+            operation_id: format!("hub.uplink:{hub}:report:work"),
+            payload_hash: sha256_hex(requested.to_string()),
+            requested,
+            progress_total: 1,
+            message: "Queued".into(),
+        })
+        .await
+        .unwrap();
+
+    let by_hand = service
+        .enqueue_document("report", Some("work"))
+        .await
+        .unwrap();
+    let spaces = ["work".to_owned()];
+    let queued = service.enqueue_document_if_configured("report", &spaces);
+    let automatic = queued.await.unwrap().unwrap();
+
+    assert_ne!(by_hand, earlier.id);
+    assert_ne!(automatic, earlier.id);
+    assert_ne!(automatic, by_hand);
+}
+
+#[tokio::test]
 async fn a_memory_remembered_again_goes_to_the_hub_connected_now() {
     let (db, _pool, jobs) = connected_device().await;
     let service = HubMemoryForwardingService::new(db.clone(), Arc::clone(&jobs));
@@ -313,12 +357,17 @@ async fn switching_automatic_sending_off_keeps_what_was_still_waiting() {
     let from_work = send("work").await.unwrap();
     let from_home = send("home").await.unwrap();
     let by_hand = service.enqueue_document("report", None).await.unwrap();
+    let by_hand_to_work = service
+        .enqueue_document("report", Some("work"))
+        .await
+        .unwrap();
 
     switch("work", false).await.unwrap();
 
     assert_eq!(status(from_work.clone()).await, JobStatus::Cancelled);
     assert_eq!(status(from_home).await, JobStatus::Pending);
     assert_eq!(status(by_hand).await, JobStatus::Pending);
+    assert_eq!(status(by_hand_to_work).await, JobStatus::Pending);
     assert_eq!(send("work").await, None);
 
     switch("work", true).await.unwrap();
