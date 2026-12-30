@@ -3,7 +3,9 @@ use super::assemble::{PlannedRequest, RenderedPrompt};
 use super::prepare::PreparedTurn;
 use super::research::Rounds;
 use super::*;
-use crate::conversation::chat::tool_loop::{run_agentic_tool_loop_with_partial, LoopRequest};
+use crate::conversation::chat::tool_loop::{
+    run_agentic_tool_loop_with_partial, LoopRequest, PartialReply,
+};
 use lattice_core::application::services::harness::turn_work_summary::TurnWorkSummary;
 
 /// The answer and what it cites, before it is saved.
@@ -80,7 +82,7 @@ pub(super) async fn generate_answer_outcome(
     let pages_read = std::mem::take(&mut prompt.pages_read);
     let generation_start = Instant::now();
     let mut tokens = TurnTokensDto::default();
-    let mut partial_text: Option<String> = None;
+    let mut partial_reply: Option<PartialReply> = None;
     let mut work_summary: Option<TurnWorkSummary> = None;
     let response = match prompt.short_circuit_response.take() {
         Some(response) => {
@@ -111,7 +113,7 @@ pub(super) async fn generate_answer_outcome(
             &mut prompt.retrieval_trace,
             pages_read,
             turn.source.as_ref(),
-            &mut partial_text,
+            &mut partial_reply,
         )
         .await
         .map(|outcome| {
@@ -129,24 +131,37 @@ pub(super) async fn generate_answer_outcome(
         }),
     };
     metrics.generation_ms = elapsed_ms(generation_start);
-    let RenderedPrompt {
-        sources,
-        retrieval_trace,
-        ..
-    } = prompt;
     match response {
-        Ok(response) => Ok(GenerateOutcome::Completed(GeneratedAnswer {
-            response,
-            sources,
-            retrieval_trace,
-            tokens,
-            memory_usage,
-            summary_refold,
-            work_summary,
-        })),
+        Ok(response) => {
+            let RenderedPrompt {
+                sources,
+                retrieval_trace,
+                ..
+            } = prompt;
+            Ok(GenerateOutcome::Completed(GeneratedAnswer {
+                response,
+                sources,
+                retrieval_trace,
+                tokens,
+                memory_usage,
+                summary_refold,
+                work_summary,
+            }))
+        }
         Err(error) if crate::conversation::chat::cancellation::is_cancellation(&error) => {
-            let partial = partial_text.map(|text| GeneratedAnswer {
-                response: text,
+            if partial_reply
+                .as_ref()
+                .is_some_and(|partial| partial.from_first_read)
+            {
+                prompt.keep_evidence_indices(first_documents.as_deref().unwrap_or_default());
+            }
+            let RenderedPrompt {
+                sources,
+                retrieval_trace,
+                ..
+            } = prompt;
+            let partial = partial_reply.map(|partial| GeneratedAnswer {
+                response: partial.text,
                 sources,
                 retrieval_trace,
                 tokens,

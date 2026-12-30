@@ -143,6 +143,13 @@ impl TurnMessage {
         self.items.len()
     }
 
+    /// Whether the message carries web search results or linked web pages.
+    pub(super) fn has_web_evidence(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| matches!(item.section, Section::LinkedPages | Section::WebPages))
+    }
+
     /// Exports all untrusted turn evidence (attachments, workspace source,
     /// prior evidence, follow-up document, retrieved KB passages, linked web
     /// pages, web results, and any highlighted tangent focus) as ranked

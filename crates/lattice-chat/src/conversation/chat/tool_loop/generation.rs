@@ -128,7 +128,7 @@ pub(super) async fn generate<'r>(
                     if !held.is_empty() {
                         let _ = emitter.content(&held);
                     }
-                    let _ = emitter.flush();
+                    let _ = emitter.flush_cancelled();
                 }
                 return Err(error);
             }

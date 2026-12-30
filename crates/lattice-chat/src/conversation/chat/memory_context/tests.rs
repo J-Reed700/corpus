@@ -876,6 +876,133 @@ async fn a_plan_the_estimate_undercounted_is_planned_again_at_the_measured_ratio
     );
 }
 
+#[tokio::test]
+async fn exact_token_scaling_that_evicts_recent_turns_runs_recall_and_sets_recall_note() {
+    use lattice_core::domain::conversation::MessageRole;
+
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let repository = ConversationRepository::new(db.clone());
+    let id = repository
+        .create_conversation("Dense scaling", None)
+        .await
+        .unwrap()
+        .id
+        .to_string();
+    let fact = "My passport is kept in the cobalt teapot.";
+    repository
+        .add_message(&id, MessageRole::User, fact, 10, None)
+        .await
+        .unwrap();
+    // Sized so the default 4 chars/token estimate fits the whole transcript in
+    // DenseTokenizer's 8,192-token window (~3,600 estimated tokens), while
+    // DenseTokenizer's exact 2 chars/token count (~7,200 tokens) overflows the
+    // input budget and forces settle_exact_count to replan and evict older turns.
+    for index in 0..14 {
+        let role = if index % 2 == 0 {
+            MessageRole::Assistant
+        } else {
+            MessageRole::User
+        };
+        let body = format!("Entry {index}. {}", "x".repeat(1_000));
+        repository
+            .add_message(&id, role, &body, 250, None)
+            .await
+            .unwrap();
+    }
+    record_constraint(&pool, &db, &id).await;
+
+    let dense_llm: Arc<dyn LLMPort> = Arc::new(DenseTokenizer);
+    let built = build_memory_plan(
+        &repository,
+        &repository,
+        &dense_llm,
+        &id,
+        "You are helpful.",
+        "Where is my passport kept?",
+        0,
+        Vec::new(),
+        true,
+    )
+    .await
+    .unwrap()
+    .expect("a plan");
+
+    let prompt = prompt_text(&built.plan);
+    assert!(
+        built.recall_note.is_some(),
+        "replanning that evicted recent turns must run recall and attach a recall note"
+    );
+    assert!(
+        prompt.contains(fact),
+        "replanning must recall the evicted passport fact: {prompt}"
+    );
+    assert!(
+        prompt.contains("Automatic recall status"),
+        "recall status must reach the prompt after replanning: {prompt}"
+    );
+    assert!(built.plan.accounting.fits(), "{:?}", built.plan.accounting);
+}
+
+#[tokio::test]
+async fn pronoun_resolution_after_compact_uses_recent_turns_when_none_are_carried() {
+    use lattice_core::domain::conversation::MessageRole;
+
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let repository = ConversationRepository::new(db.clone());
+    let id = repository
+        .create_conversation("Post compact pronouns", None)
+        .await
+        .unwrap()
+        .id
+        .to_string();
+    let fact = "The Aldersgate kiln requires 1280C for glaze firing.";
+    repository
+        .add_message(&id, MessageRole::User, fact, 10, None)
+        .await
+        .unwrap();
+    repository
+        .add_message(
+            &id,
+            MessageRole::Assistant,
+            "Noted about the Aldersgate kiln temperature.",
+            10,
+            None,
+        )
+        .await
+        .unwrap();
+    let snapshot = repository.load_memory_snapshot(&id).await.unwrap();
+    let recent: Vec<SourceMessage> = repository
+        .page_recent_source_messages(&id, 1, snapshot.latest_sequence, SourceReadLimits::DEFAULT)
+        .await
+        .unwrap()
+        .messages;
+    let inputs = RecallInputs {
+        recall: &repository,
+        conversation_id: &id,
+        query: "and then?",
+        snapshot: &snapshot,
+        recent: &recent,
+        answering_sequence: Some(3),
+    };
+    let (passages, _diag, note) = run_recall_for_carried(
+        &inputs,
+        CarriedRecent {
+            from_sequence: None,
+            whole_transcript: false,
+        },
+        4096,
+    )
+    .await
+    .unwrap();
+    assert!(note.is_some());
+    assert!(
+        passages.iter().any(|p| p.text.contains("1280C")),
+        "follow-up query after /compact should resolve against recent turns: {passages:?}"
+    );
+}
+
 /// The chat turn renders its passages into the message. Charged as part of
 /// the message they could only refuse a turn whose window was too small for
 /// all of them; handed over as evidence, they are cut to fit and placed before

@@ -34,6 +34,8 @@ use tracing::{info, warn};
 /// What the rounds of one turn change, and what they read.
 pub(super) struct LoopRun<'a> {
     pub(super) first_read: Option<Vec<CompletionInput>>,
+    pub(super) in_first_read: &'a mut bool,
+    pub(super) first_read_attempted: bool,
     pub(super) conversation: Conversation,
     pub(super) calls: ToolCalls<'a>,
     pub(super) window: Window,
@@ -90,7 +92,8 @@ impl<'a> LoopRun<'a> {
         // A forced round runs even after the last: the round it stands in for was
         // cut short, not finished.
         while self.iteration < self.max_tool_rounds || self.forced.is_some() {
-            self.timings.iterations = (self.iteration + 1) as u32;
+            self.timings.iterations =
+                (self.iteration + 1 + usize::from(self.first_read_attempted)) as u32;
             let out_of_rounds = self.iteration + 1 >= self.max_tool_rounds;
             self.make_room(out_of_rounds).await?;
             let last_round = self.last_round(out_of_rounds);

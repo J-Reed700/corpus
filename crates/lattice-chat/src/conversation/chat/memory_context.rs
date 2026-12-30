@@ -12,9 +12,9 @@ use lattice_core::application::ports::conversation_memory::{
 use lattice_core::application::ports::llm_port::chars_within_tokens;
 use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::context_assembler::{
-    BudgetAllocation, ContextAssembler, ContextPlan, ContextRequest, EvidenceWording,
-    InlineEvidence, ModelCapacity, RankedEvidence, RecallDiagnostics, TokenAccounting,
-    TokenCounter, MESSAGE_FRAMING_TOKENS,
+    BudgetAllocation, CarriedRecent, ContextAssembler, ContextPlan, ContextRequest,
+    EvidenceWording, InlineEvidence, ModelCapacity, RankedEvidence, RecallDiagnostics,
+    SelectedPassage, TokenAccounting, TokenCounter, MESSAGE_FRAMING_TOKENS,
 };
 use lattice_core::domain::conversation::memory::{MemorySnapshot, SourceMessage};
 use lattice_core::shared::error::{AppError, Result};
@@ -227,11 +227,13 @@ pub async fn build_memory_plan_for_query(
     .await?;
     // The pending current message is supplied separately, possibly enriched
     // with documents. Compare against the raw query before removing it.
-    let answering = recent.pop_if(|m| {
-        m.status == "pending"
-            && m.role == lattice_core::domain::conversation::memory::SourceRole::User
-            && m.content == query
-    });
+    let answering_sequence = recent
+        .pop_if(|m| {
+            m.status == "pending"
+                && m.role == lattice_core::domain::conversation::memory::SourceRole::User
+                && m.content == query
+        })
+        .map(|message| message.sequence);
 
     if let Some(replay) = &replay {
         replay.apply(conversation_id, &mut recent).await?;
@@ -290,80 +292,62 @@ pub async fn build_memory_plan_for_query(
     // Recall runs against the *original* transcript, for what the prompt does
     // not carry. The candidates above reach further back than the prompt has
     // room for, so the assembler says which of them it will carry.
+    let recall_inputs = RecallInputs {
+        recall,
+        conversation_id,
+        query,
+        snapshot: &snapshot,
+        recent: &recent,
+        answering_sequence,
+    };
     let carried = assembler.carried_recent(&request, prepared.as_ref())?;
-    let mut recall_note = None;
-    if !carried.whole_transcript {
-        let carried_text: Vec<String> = recent
-            .iter()
-            .filter(|message| {
-                carried
-                    .from_sequence
-                    .is_some_and(|oldest| message.sequence >= oldest)
-            })
-            .map(|message| message.content.clone())
-            .collect();
-        let active_text: Vec<String> = snapshot
-            .mandatory_items()
-            .iter()
-            .map(|item| item.label.clone())
-            .collect();
-        let scope = HistoryToolScope::new(
-            conversation_id,
-            HistoryToolBudget {
-                max_response_bytes: recall_bytes,
-                turn_response_bytes: recall_bytes,
-                deadline: None,
-            },
-        );
-        let recalled = history_tools::recall_for_turn(
-            recall,
-            &scope,
-            &RecallRequest {
-                user_input: query,
-                recent_turns: &carried_text,
-                in_prompt_from: carried
-                    .from_sequence
-                    .or(answering.map(|message| message.sequence)),
-                active_memory: &active_text,
-                max_bytes: recall_bytes,
-            },
-        )
-        .await?;
-        recall_note = Some(recalled.availability().note());
-        request.recalled = recalled.passages();
-        request.retrieval = recalled.diagnostics;
-        request.recall_status = recall_note;
-    }
+    let (recalled_passages, recalled_diagnostics, initial_recall_note) =
+        run_recall_for_carried(&recall_inputs, carried, recall_bytes).await?;
+    request.recalled = recalled_passages;
+    request.retrieval = recalled_diagnostics;
+    request.recall_status = initial_recall_note;
 
     let plan = assembler.assemble_with_memory(&request, prepared.as_ref())?;
-    let mut plan = settle_exact_count(
-        llm,
-        plan,
-        tool_schema_tokens,
-        !tool_schemas_exact,
-        |counter, scaled_tool_tokens| {
-            let scaled_request = ContextRequest {
-                conversation_id: request.conversation_id,
-                system_policy: request.system_policy,
-                current_input: request.current_input,
-                input_for_evidence: request.input_for_evidence,
-                inline_evidence: request.inline_evidence,
-                tool_schema_tokens: scaled_tool_tokens,
-                snapshot: request.snapshot,
-                recent: request.recent,
-                recent_reaches_start: request.recent_reaches_start,
-                processed_through_sequence: request.processed_through_sequence,
-                recalled: request.recalled.clone(),
-                retrieval: request.retrieval.clone(),
-                recall_status: request.recall_status,
-                document_evidence: request.document_evidence.clone(),
-                today: request.today,
-                capacity: request.capacity.clone(),
-            };
-            ContextAssembler::new(counter).assemble_with_memory(&scaled_request, prepared.as_ref())
-        },
-    )
-    .await?;
+    let (mut plan, recall_note) =
+        match check_exact_count(llm, plan, tool_schema_tokens, !tool_schemas_exact).await {
+            ExactCountCheck::Settled(settled) => (*settled, initial_recall_note),
+            ExactCountCheck::Replan {
+                scaled_counter,
+                scaled_tool_tokens,
+                scale,
+            } => {
+                let scaled_assembler = ContextAssembler::new(scaled_counter);
+                let mut scaled_request = ContextRequest {
+                    tool_schema_tokens: scaled_tool_tokens,
+                    ..request
+                };
+                let scaled_carried =
+                    scaled_assembler.carried_recent(&scaled_request, prepared.as_ref())?;
+                let mut updated_note = initial_recall_note;
+                // When exact scaling drops recent turns that the initial estimate
+                // kept (including the case where the estimate thought the whole
+                // transcript fit and skipped recall), run recall for the newly
+                // omitted range so older context and recall status stay accurate.
+                if !scaled_carried.whole_transcript
+                    && (carried.whole_transcript
+                        || scaled_carried.from_sequence != carried.from_sequence)
+                {
+                    let scaled_recall_bytes =
+                        ((recall_bytes as f64) / scale).floor().max(1.0) as usize;
+                    let (passages, diagnostics, note) =
+                        run_recall_for_carried(&recall_inputs, scaled_carried, scaled_recall_bytes)
+                            .await?;
+                    scaled_request.recalled = passages;
+                    scaled_request.retrieval = diagnostics;
+                    scaled_request.recall_status = note;
+                    updated_note = note;
+                }
+                let replanned =
+                    scaled_assembler.assemble_with_memory(&scaled_request, prepared.as_ref())?;
+                let settled = finalize_exact_count(llm, replanned, scaled_tool_tokens).await;
+                (settled, updated_note)
+            }
+        };
 
     // The assembler reports what it dropped; it cannot report what it never saw.
     // Source below the candidate window is unprocessed and has nothing standing
@@ -374,37 +358,108 @@ pub async fn build_memory_plan_for_query(
     Ok(Some(MemoryTurnContext { plan, recall_note }))
 }
 
+struct RecallInputs<'a> {
+    recall: &'a dyn ConversationMemoryReadPort,
+    conversation_id: &'a str,
+    query: &'a str,
+    snapshot: &'a MemorySnapshot,
+    recent: &'a [SourceMessage],
+    answering_sequence: Option<i64>,
+}
+
+async fn run_recall_for_carried(
+    inputs: &RecallInputs<'_>,
+    carried: CarriedRecent,
+    recall_bytes: usize,
+) -> Result<(
+    Vec<SelectedPassage>,
+    RecallDiagnostics,
+    Option<&'static str>,
+)> {
+    if carried.whole_transcript {
+        return Ok((Vec::new(), RecallDiagnostics::default(), None));
+    }
+    // Use carried turns for pronoun resolution when present; right after
+    // /compact (when `from_sequence` is None), fall back to the loaded recent
+    // turns while `in_prompt_from` still excludes only what is in the prompt.
+    let recent_turns: Vec<String> = match carried.from_sequence {
+        Some(oldest) => inputs
+            .recent
+            .iter()
+            .filter(|message| message.sequence >= oldest)
+            .map(|message| message.content.clone())
+            .collect(),
+        None => inputs
+            .recent
+            .iter()
+            .map(|message| message.content.clone())
+            .collect(),
+    };
+    let active_text: Vec<String> = inputs
+        .snapshot
+        .mandatory_items()
+        .iter()
+        .map(|item| item.label.clone())
+        .collect();
+    let scope = HistoryToolScope::new(
+        inputs.conversation_id,
+        HistoryToolBudget {
+            max_response_bytes: recall_bytes,
+            turn_response_bytes: recall_bytes,
+            deadline: None,
+        },
+    );
+    let recalled = history_tools::recall_for_turn(
+        inputs.recall,
+        &scope,
+        &RecallRequest {
+            user_input: inputs.query,
+            recent_turns: &recent_turns,
+            in_prompt_from: carried.from_sequence.or(inputs.answering_sequence),
+            active_memory: &active_text,
+            max_bytes: recall_bytes,
+        },
+    )
+    .await?;
+    let note = Some(recalled.availability().note());
+    Ok((recalled.passages(), recalled.diagnostics, note))
+}
+
+enum ExactCountCheck {
+    Settled(Box<ContextPlan>),
+    Replan {
+        scaled_counter: TokenCounter,
+        scaled_tool_tokens: usize,
+        scale: f64,
+    },
+}
+
 /// Counts the finished plan with the backend's own tokenizer, where it has
 /// one. Selection runs on the calibrated estimate; when the exact count shows
-/// the plan no longer fits, it is planned once more with the estimate scaled
-/// to match.
-async fn settle_exact_count(
+/// the plan no longer fits, returns a scaled counter so the caller can replan
+/// (including recall if scaling dropped recent turns).
+async fn check_exact_count(
     llm: &Arc<dyn LLMPort>,
     plan: ContextPlan,
     tool_schema_tokens: usize,
     scale_tool_schemas: bool,
-    replan: impl Fn(TokenCounter, usize) -> Result<ContextPlan>,
-) -> Result<ContextPlan> {
+) -> ExactCountCheck {
     if !llm.counts_tokens_exactly() {
-        return Ok(plan);
+        return ExactCountCheck::Settled(Box::new(plan));
     }
-    let measure = |plan: &ContextPlan| {
-        let text = plan.tokenizable_text();
-        let estimated = llm.count_tokens(&text);
-        async move { (llm.count_tokens_exact(&text).await, estimated) }
-    };
-    let (exact, estimated) = measure(&plan).await;
-    let exact = match exact {
+    let text = plan.tokenizable_text();
+    let estimated = llm.count_tokens(&text);
+    let exact = match llm.count_tokens_exact(&text).await {
         Ok(exact) => exact,
         Err(error) => {
             tracing::warn!(%error, "Exact token count unavailable; keeping the estimated plan");
-            return Ok(plan);
+            return ExactCountCheck::Settled(Box::new(plan));
         }
     };
     let mut settled = plan.clone();
     settled.settle_exact_count(exact, tool_schema_tokens);
     if settled.accounting.fits() || exact <= estimated {
-        return Ok(settled);
+        return ExactCountCheck::Settled(Box::new(settled));
     }
 
     let scale = exact as f64 / estimated.max(1) as f64;
@@ -420,18 +475,51 @@ async fn settle_exact_count(
         scaled_tool_tokens,
         "The estimate read low and the plan did not fit; planning again at the measured ratio"
     );
-    let scaled: TokenCounter = {
+    let scaled_counter: TokenCounter = {
         let llm = Arc::clone(llm);
         Arc::new(move |text: &str| (llm.count_tokens(text) as f64 * scale).ceil() as usize)
     };
-    let mut replanned = replan(scaled, scaled_tool_tokens)?;
-    match measure(&replanned).await {
-        (Ok(exact), _) => replanned.settle_exact_count(exact, scaled_tool_tokens),
-        (Err(error), _) => {
+    ExactCountCheck::Replan {
+        scaled_counter,
+        scaled_tool_tokens,
+        scale,
+    }
+}
+
+async fn finalize_exact_count(
+    llm: &Arc<dyn LLMPort>,
+    mut replanned: ContextPlan,
+    scaled_tool_tokens: usize,
+) -> ContextPlan {
+    let text = replanned.tokenizable_text();
+    match llm.count_tokens_exact(&text).await {
+        Ok(exact) => replanned.settle_exact_count(exact, scaled_tool_tokens),
+        Err(error) => {
             tracing::warn!(%error, "Exact token count unavailable for the re-plan");
         }
     }
-    Ok(replanned)
+    replanned
+}
+
+#[cfg(test)]
+async fn settle_exact_count(
+    llm: &Arc<dyn LLMPort>,
+    plan: ContextPlan,
+    tool_schema_tokens: usize,
+    scale_tool_schemas: bool,
+    replan: impl FnOnce(TokenCounter, usize) -> Result<ContextPlan>,
+) -> Result<ContextPlan> {
+    match check_exact_count(llm, plan, tool_schema_tokens, scale_tool_schemas).await {
+        ExactCountCheck::Settled(settled) => Ok(*settled),
+        ExactCountCheck::Replan {
+            scaled_counter,
+            scaled_tool_tokens,
+            ..
+        } => {
+            let replanned = replan(scaled_counter, scaled_tool_tokens)?;
+            Ok(finalize_exact_count(llm, replanned, scaled_tool_tokens).await)
+        }
+    }
 }
 
 /// The newest messages, oldest first, as assembler candidates.

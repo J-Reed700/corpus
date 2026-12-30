@@ -225,6 +225,15 @@ pub async fn recall_for_turn(
             if remaining == 0 {
                 break;
             }
+            // Never anchor a recall group on a message already in the prompt
+            // (including the pending question itself): doing so would drag its
+            // unrelated neighbours into the recalled passages.
+            if request
+                .in_prompt_from
+                .is_some_and(|from| candidate.sequence >= from)
+            {
+                continue;
+            }
             if !bears_on_turn(candidate) {
                 continue;
             }

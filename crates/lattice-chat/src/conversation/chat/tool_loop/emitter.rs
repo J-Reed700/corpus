@@ -30,13 +30,55 @@ pub(super) struct StreamEmitter<'a> {
     written: Mutex<String>,
     /// A word a reply may consist of that is meant for the app: the reply is
     /// held while it could still be that word.
-    held: Mutex<Option<Held>>,
+    held: Mutex<Option<HoldState>>,
 }
 
-/// The start of a reply not shown yet, and the word it may turn out to be.
-struct Held {
+/// Active scoped hold for a sentinel word such as `READ_ON`.
+struct HoldState {
     word: &'static str,
-    text: String,
+    /// Buffered opening of the current attempt while it might still be `word`,
+    /// or `None` once the attempt has moved past `word` and started streaming.
+    buffer: Option<String>,
+}
+
+/// Clears a [`StreamEmitter::hold_back`] scope on every exit path, including
+/// timeouts, cancellations, and errors.
+pub(super) struct HoldGuard<'e, 'a> {
+    emitter: &'e StreamEmitter<'a>,
+}
+
+impl Drop for HoldGuard<'_, '_> {
+    fn drop(&mut self) {
+        self.emitter.clear_hold();
+    }
+}
+
+/// Markdown or quote wrappers a model may place around a sentinel word.
+fn is_wrapper_char(ch: char) -> bool {
+    matches!(ch, '`' | '*' | '"' | '\'')
+}
+
+fn is_sentinel_trailer(after: &str) -> bool {
+    after
+        .chars()
+        .all(|ch| ch.is_whitespace() || is_wrapper_char(ch) || matches!(ch, '.' | '!'))
+}
+
+/// Whether `text` could still turn out to be only `word` (optionally wrapped
+/// in whitespace, markdown emphasis/backticks, or terminal punctuation).
+fn could_be_held_word(text: &str, word: &str) -> bool {
+    let rest = text.trim_start().trim_start_matches(is_wrapper_char);
+    if rest.is_empty() || word.starts_with(rest) {
+        return true;
+    }
+    rest.strip_prefix(word).is_some_and(is_sentinel_trailer)
+}
+
+/// Whether completed `text` is only `word` (with optional wrappers/punctuation),
+/// never matching longer identifiers like `READ_ONLY` or prose starting with `word`.
+fn is_held_word(text: &str, word: &str) -> bool {
+    let rest = text.trim_start().trim_start_matches(is_wrapper_char);
+    rest.strip_prefix(word).is_some_and(is_sentinel_trailer)
 }
 
 impl<'a> StreamEmitter<'a> {
@@ -69,28 +111,37 @@ impl<'a> StreamEmitter<'a> {
         }
     }
 
-    /// Keeps a reply that consists of `word` out of the bubble, from the next
-    /// text to the next [`Self::flush`].
-    pub(super) fn hold_back(&self, word: &'static str) {
-        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = Some(Held {
+    /// Keeps a reply that consists of `word` out of the bubble until the
+    /// returned guard is dropped. Provider-level retries inside the guard
+    /// automatically re-arm the hold.
+    #[must_use]
+    pub(super) fn hold_back(&self, word: &'static str) -> HoldGuard<'_, 'a> {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = Some(HoldState {
             word,
-            text: String::new(),
+            buffer: Some(String::new()),
         });
+        HoldGuard { emitter: self }
+    }
+
+    fn clear_hold(&self) {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     /// `chunk` as it may be shown, with whatever was held before it; `None`
     /// while the reply may still be the word held back.
     fn past_held_word<'t>(&self, chunk: &'t str) -> Option<Cow<'t, str>> {
         let mut slot = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(held) = slot.as_mut() else {
+        let Some(state) = slot.as_mut() else {
             return Some(Cow::Borrowed(chunk));
         };
-        held.text.push_str(chunk);
-        let start = held.text.trim_start();
-        if held.word.starts_with(start) || start.starts_with(held.word) {
+        let Some(buffer) = state.buffer.as_mut() else {
+            return Some(Cow::Borrowed(chunk));
+        };
+        buffer.push_str(chunk);
+        if could_be_held_word(buffer, state.word) {
             return None;
         }
-        slot.take().map(|held| Cow::Owned(held.text))
+        state.buffer.take().map(Cow::Owned)
     }
 
     fn show(&self, chunk: &str) -> Result<()> {
@@ -106,14 +157,31 @@ impl<'a> StreamEmitter<'a> {
     /// Ends the round in progress: what the splitter still holds is text from here on,
     /// and the next text starts a new round.
     pub(super) fn flush(&self) -> Result<()> {
-        let held = self
-            .held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .filter(|held| !held.text.is_empty() && !held.text.trim_start().starts_with(held.word));
+        self.flush_inner(false)
+    }
+
+    /// Ends a cancelled round in progress, discarding any buffered prefix that
+    /// could still be the held sentinel word (such as `"READ"` of `"READ_ON"`).
+    pub(super) fn flush_cancelled(&self) -> Result<()> {
+        self.flush_inner(true)
+    }
+
+    fn flush_inner(&self, cancelled: bool) -> Result<()> {
+        let held = {
+            let mut slot = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+            slot.as_mut().and_then(|state| {
+                let text = state.buffer.take()?;
+                let suppress = text.is_empty()
+                    || if cancelled {
+                        could_be_held_word(&text, state.word)
+                    } else {
+                        is_held_word(&text, state.word)
+                    };
+                (!suppress).then_some(text)
+            })
+        };
         if let Some(held) = held {
-            self.show(&held.text)?;
+            self.show(&held)?;
         }
         let ended = std::mem::replace(
             &mut *self.round.lock().unwrap_or_else(PoisonError::into_inner),
@@ -127,13 +195,13 @@ impl<'a> StreamEmitter<'a> {
     /// provider-level retry starts with a clean bubble and clean `written`
     /// buffer, honoring `LLMPort::complete_with_retry_progress`'s reset contract.
     pub(super) fn reset_retry(&self) -> Result<()> {
-        if let Some(held) = self
+        if let Some(state) = self
             .held
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_mut()
         {
-            held.text.clear();
+            state.buffer = Some(String::new());
         }
         *self.round.lock().unwrap_or_else(PoisonError::into_inner) =
             Splitter::new(self.markers.clone());
@@ -210,7 +278,7 @@ impl<'a> StreamEmitter<'a> {
     /// reply already written to the bubble.
     pub(super) fn finish_cancelled(&mut self) -> Option<String> {
         if !self.done_sent {
-            if let Err(e) = self.flush() {
+            if let Err(e) = self.flush_cancelled() {
                 warn!(error = %e, "Failed to flush cancelled reply");
             }
             self.done_sent = true;

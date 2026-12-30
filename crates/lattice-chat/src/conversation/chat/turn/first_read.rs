@@ -40,13 +40,18 @@ pub(super) fn plan_first_read(
     prompt: &RenderedPrompt,
     plan: &ContextPlan,
 ) -> Option<FirstRead> {
-    if flags.deep_research_mode || turn.source.is_some() {
+    if flags.deep_research_mode || flags.force_web_search || turn.source.is_some() {
         return None;
     }
     shorter_request(prompt.message.as_ref()?, plan)
 }
 
 fn shorter_request(message: &TurnMessage, plan: &ContextPlan) -> Option<FirstRead> {
+    // Web results and linked pages rank below library passages, so keeping
+    // only the top library slice would hide every web page fetched for the turn.
+    if message.has_web_evidence() {
+        return None;
+    }
     let closing = plan.closing.as_ref()?;
     let found = closing.documents();
     if found <= FIRST_READ_DOCUMENTS {
