@@ -45,10 +45,14 @@ The source-built binary does not change the repository release lock.
 
 - The Rust CI matrix includes `macos-15-intel` for compilation, unit tests,
   credential integration tests and linting.
-- Both Intel jobs (Rust and `desktop-compatibility`) run on pushes to `main`
-  only. GitHub runs five macOS jobs at a time for the account, and running
-  Intel on every pull request queued main's runs for hours. A pull request
-  still runs both checks on Apple Silicon.
+- The Intel Rust job runs once a day on `main`. To run it on any branch, for
+  example before a release: `gh workflow run ci.yml --ref <branch>`. It takes
+  two to three and a half hours, and a run on `main` holds up the next one until
+  its last job ends.
+- The Intel `desktop-compatibility` job runs on pushes to `main` only. GitHub
+  runs five macOS jobs at a time for the account, and running Intel on every
+  pull request queued main's runs for hours. The Apple Silicon jobs run on
+  pushes to `main` too.
 - The `Sidecar binaries` workflow checks the pinned release on the oldest
   runner images (Ubuntu 22.04, macOS 15 Apple Silicon & Intel, Windows Server 2022). It runs only
   when the lock or a `*llama*` script changes; every desktop compatibility job
