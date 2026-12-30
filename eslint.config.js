@@ -175,8 +175,8 @@ const IMPORT_ZONES = [
     // src/components holds shared UI plus the app shell (Layout,
     // RootLayout), which composes features and so is not listed.
     target: [
-      './src/components/CodeExcerpt', './src/components/ConfirmDialog', './src/components/EmptyState',
-      './src/components/ErrorBoundary', './src/components/ErrorToast', './src/components/LoadingState',
+      './src/components/CodeExcerpt', './src/components/ConfirmDialog', './src/components/Discoverability',
+      './src/components/EmptyState', './src/components/ErrorBoundary', './src/components/LoadingState',
       './src/components/MediaLightbox', './src/components/OpenModelSettingsButton', './src/components/PlainError',
       './src/components/Skeleton', './src/components/SurfaceSwitch', './src/components/TiptapEditor',
       './src/components/Toast', './src/components/WaitingNotice', './src/components/ui',

@@ -12,9 +12,9 @@ v3 is the fixture that can. It is one person's messy vault rather than a tidy
 company wiki: **405 documents, 219 queries, 2.31 M characters**, 2.6 MB of JSON
 (379 documents, 194 queries and 1.61 M characters before the per-document cap cases
 were added on 2026-10-23; see [below](#the-per-document-cap-cases-2026-10-23)).
-The schema is v2's, so `crates/lattice-desktop/examples/retrieval_eval/`, `scripts/rag_eval.py`,
-`scripts/compare_rag_eval.py`, `scripts/validate_rag_evals.py` and
-`scripts/eval_integrity.py` all read it unchanged.
+The schema is v2's, so `crates/lattice-desktop/examples/retrieval_eval/`, `scripts/evals/runners/rag_eval.py`,
+`scripts/evals/runners/compare_rag_eval.py`, `scripts/evals/runners/validate_rag_evals.py` and
+`scripts/evals/runners/eval_integrity.py` all read it unchanged.
 
 ## The setting
 
@@ -125,22 +125,22 @@ The fixture is generated, not hand-written, and the generator is the source of
 truth. Same seed, same bytes.
 
 ```sh
-python3 scripts/build_synthetic_library_v3.py
+python3 scripts/evals/runners/build_synthetic_library_v3.py
 ```
 
-That rewrites `evals/retrieval/synthetic-library-v3.json` in place, then runs
-`scripts/validate_rag_evals.py` over every fixture and prints a summary. Content
-pools live in `scripts/synthetic_library_v3_data.py`; documents are composed from
+That rewrites `evals/retrieval/datasets/synthetic-library-v3.json` in place, then runs
+`scripts/evals/runners/validate_rag_evals.py` over every fixture and prints a summary. Content
+pools live in `scripts/evals/runners/synthetic_library_v3_data.py`; documents are composed from
 sentence templates, per-domain vocabularies and a mint that issues every
 distinctive string in the corpus.
 
 `--check` asserts the committed file matches a fresh build without writing:
 
 ```sh
-python3 scripts/build_synthetic_library_v3.py --check
+python3 scripts/evals/runners/build_synthetic_library_v3.py --check
 ```
 
-`scripts/test_synthetic_v3_rag_eval.py` asserts the same thing in CI, plus
+`scripts/evals/tests/test_synthetic_v3_rag_eval.py` asserts the same thing in CI, plus
 determinism across two builds, the per-dimension minimums, the size budget, and
 that each integrity check fails on the mistake it exists to catch.
 
@@ -171,9 +171,9 @@ that each integrity check fails on the mistake it exists to catch.
 cd crates/lattice-desktop
 SQLX_OFFLINE=true cargo run --release --example retrieval_eval -- --mode production \
   --top-k 50 /path/to/qwen3-embedding-0.6B \
-  ../../evals/retrieval/synthetic-library-v3.json > /tmp/v3-prod.jsonl
-cd ..
-python3 scripts/rag_eval.py evals/retrieval/synthetic-library-v3.json /tmp/v3-prod.jsonl \
+  ../../evals/retrieval/datasets/synthetic-library-v3.json > /tmp/v3-prod.jsonl
+cd ../..
+python3 scripts/evals/runners/rag_eval.py evals/retrieval/datasets/synthetic-library-v3.json /tmp/v3-prod.jsonl \
   --k 5 --abstain-field sufficient
 ```
 
@@ -185,7 +185,7 @@ this fixture exists to catch.
 Paired comparison of two configurations works unchanged:
 
 ```sh
-python3 scripts/compare_rag_eval.py evals/retrieval/synthetic-library-v3.json \
+python3 scripts/evals/runners/compare_rag_eval.py evals/retrieval/datasets/synthetic-library-v3.json \
   --baseline /tmp/v3-baseline.jsonl --candidate /tmp/v3-candidate.jsonl \
   --k 5 --max-regression 0.02 --min-queries 5
 ```
@@ -210,7 +210,7 @@ with earlier runs still hold. Pair runs by query id (`compare_rag_eval.py`); an
 overall mean moves simply because 25 queries joined it. The new queries carry only
 the two new dimensions, so the older dimensions' per-dimension numbers mean the same
 as before. The terse slice leaves them out (`EXCLUDED_DIMENSIONS` in
-`scripts/terse_slice.py`), so its population and length targets are unchanged.
+`scripts/evals/runners/terse_slice.py`), so its population and length targets are unchanged.
 
 The same twelve long records back the `long-document` items in
 [`desktop-path-v1.json`](../datasets/desktop-path-v1.json), one per record, each asking for all six facts.

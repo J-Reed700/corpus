@@ -23,7 +23,7 @@ its evidence messages) is at least the shared floor. A chat's own items are not 
 ## What is measured
 
 For every probe turn and every candidate it could bring back, the signals those gates read. No floor is applied while
-measuring; `scripts/analyse_memory_floors.py` sweeps them afterwards.
+measuring; `scripts/evals/runners/analyse_memory_floors.py` sweeps them afterwards.
 
 - **Recall rows** (`gate: "recall"`): the candidate's `lexical_share` (absent when it holds none of the turn's words),
   its `similarity` and `exact_identifier` flag from the shipped hybrid search, and whether that search returned it
@@ -113,7 +113,7 @@ LATTICE_EVAL_FLOORS_OUT=/path/to/new-rows.jsonl \
 | `LATTICE_EMBED_GGUF` | The embedding model's GGUF, with `tokenizer.json` beside it. Use the model the app has active | required |
 | `LATTICE_EVAL_FLOORS_OUT` | The JSONL file to write; it must not exist | required |
 | `LATTICE_LLAMA_SERVER` | The llama-server binary | the bundled build in `crates/lattice-desktop/binaries/` |
-| `LATTICE_EVAL_FLOORS_SET` | The labelled set | `recall-floors-v1.json` |
+| `LATTICE_EVAL_FLOORS_SET` | The labelled set | `evals/conversation-memory/datasets/recall-floors-v1.json` |
 | `LATTICE_EVAL_TIME_LIMIT_SECS` | The time limit | 3600 |
 
 Keep the PC awake for the run. Record a run under `results/<embedding model>/`, gzipped, with the analysis output in a
@@ -122,8 +122,8 @@ file beside it, one folder per model. Check the `embedding_model` on the rows be
 ## The analysis
 
 ```sh
-python3 scripts/analyse_memory_floors.py /path/to/new-rows.jsonl [--step 0.05]
-python3 -m unittest scripts/test_analyse_memory_floors.py
+python3 scripts/evals/runners/analyse_memory_floors.py /path/to/new-rows.jsonl [--step 0.05]
+python3 -m unittest scripts/evals/tests/test_analyse_memory_floors.py
 ```
 
 It refuses rows that name no embedding model or more than one. It applies each gate as the code combines its signals,

@@ -399,12 +399,12 @@ if ($Mode -eq 'check' -and -not (Test-Command npm)) {
 }
 
 if ($Mode -eq 'check') {
-    if ($script:NeedsWork) { Write-Host ''; Write-Host 'Run setup.ps1 to install what is missing.'; exit 1 }
-    Write-Host ''; Write-Host 'Everything is in place. setup.ps1 builds and installs the app.'
+    if ($script:NeedsWork) { Write-Host ''; Write-Host 'Run .\scripts\setup\setup.ps1 to install what is missing.'; exit 1 }
+    Write-Host ''; Write-Host 'Everything is in place. .\scripts\setup\setup.ps1 builds and installs the app.'
     exit 0
 }
 if ($Mode -eq 'deps') {
-    Write-Host ''; Write-Host 'Everything the build needs is installed. Next: setup.ps1 (install the app) or setup.ps1 -Dev.'
+    Write-Host ''; Write-Host 'Everything the build needs is installed. Next: .\scripts\setup\setup.ps1 (install the app) or .\scripts\setup\setup.ps1 -Dev.'
     exit 0
 }
 if ($Mode -eq 'dev') {
