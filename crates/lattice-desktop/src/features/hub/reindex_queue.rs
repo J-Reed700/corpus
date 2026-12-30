@@ -6,6 +6,7 @@
 use async_trait::async_trait;
 use lattice_core::shared::error::Result;
 use lattice_core::shared::runtime::background::BackgroundTasks;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};
@@ -30,6 +31,31 @@ pub(super) trait ReindexRunner: Send + Sync {
     async fn reindex(&self, document_id: &str) -> Result<()>;
 }
 
+type ListedIds = Arc<parking_lot::Mutex<HashSet<String>>>;
+
+/// A document on the list, from the moment it is queued until its indexing
+/// ends or is given up. Dropping it takes the document off the list.
+struct Listed {
+    document_id: String,
+    ids: ListedIds,
+}
+
+impl Listed {
+    /// `None` if the document is on the list already.
+    fn new(ids: &ListedIds, document_id: &str) -> Option<Self> {
+        ids.lock().insert(document_id.to_owned()).then(|| Self {
+            document_id: document_id.to_owned(),
+            ids: Arc::clone(ids),
+        })
+    }
+}
+
+impl Drop for Listed {
+    fn drop(&mut self) {
+        self.ids.lock().remove(&self.document_id);
+    }
+}
+
 /// Supervised worker queue driving adopted-document reindexing.
 ///
 /// Replaces detached per-document `tokio::spawn` calls with a single
@@ -40,9 +66,14 @@ pub(super) trait ReindexRunner: Send + Sync {
 /// about 36 bytes and names a document that is already committed, so queueing
 /// must neither wait nor drop it: waiting for room would run an import past the
 /// Hub's request timeout and report a failure for a document that was saved.
+///
+/// A document is on the list once. A sync that resumes after a restart lists
+/// again what the launch has just listed, and two runs of one document at the
+/// same time would each leave their own passages in the live search index.
 #[derive(Clone)]
 pub(super) struct ReindexQueue {
-    sender: mpsc::UnboundedSender<String>,
+    sender: mpsc::UnboundedSender<Listed>,
+    ids: ListedIds,
     shutdown: CancellationToken,
     worker: Arc<Mutex<Option<JoinHandle<()>>>>,
 }
@@ -68,15 +99,23 @@ impl ReindexQueue {
         ));
         Self {
             sender,
+            ids: ListedIds::default(),
             shutdown,
             worker: Arc::new(Mutex::new(handle)),
         }
     }
 
-    /// Lists a document for indexing without waiting. `false` once the queue is
-    /// shutting down or its dispatcher has stopped.
+    /// Lists a document for indexing without waiting, unless it is listed
+    /// already. `false` once the queue is shutting down or its dispatcher has
+    /// stopped.
     pub(super) fn enqueue(&self, document_id: &str) -> bool {
-        !self.shutdown.is_cancelled() && self.sender.send(document_id.to_owned()).is_ok()
+        if self.shutdown.is_cancelled() {
+            return false;
+        }
+        match Listed::new(&self.ids, document_id) {
+            Some(listed) => self.sender.send(listed).is_ok(),
+            None => true,
+        }
     }
 
     pub(super) async fn shutdown(&self) {
@@ -99,7 +138,7 @@ fn log_reindex_join_error(result: std::result::Result<(), tokio::task::JoinError
 }
 
 async fn run_reindex_dispatcher(
-    mut receiver: mpsc::UnboundedReceiver<String>,
+    mut receiver: mpsc::UnboundedReceiver<Listed>,
     shutdown: CancellationToken,
     bg_cancel: CancellationToken,
     runner: Arc<dyn ReindexRunner>,
@@ -130,12 +169,12 @@ async fn run_reindex_dispatcher(
             }
             maybe_doc = receiver.recv() => {
                 match maybe_doc {
-                    Some(doc_id) => {
+                    Some(listed) => {
                         let runner = Arc::clone(&runner);
                         in_flight.spawn(async move {
-                            if let Err(err) = runner.reindex(&doc_id).await {
+                            if let Err(err) = runner.reindex(&listed.document_id).await {
                                 tracing::warn!(
-                                    document_id = %doc_id,
+                                    document_id = %listed.document_id,
                                     error = %err,
                                     "Failed to index adopted hub document"
                                 );
@@ -261,6 +300,58 @@ mod tests {
             2,
             "expected bounded concurrency to saturate cap of 2"
         );
+
+        queue.shutdown().await;
+        background.close();
+        background.wait().await;
+    }
+
+    #[tokio::test]
+    async fn a_document_is_listed_once_until_its_indexing_ends() {
+        let background = BackgroundTasks::default();
+        let (started_tx, mut started_rx) = mpsc::unbounded_channel();
+        let (release_tx, release_rx) = watch::channel(false);
+        let runner = Arc::new(GatedRunner {
+            active: AtomicUsize::new(0),
+            peak: AtomicUsize::new(0),
+            started: AtomicUsize::new(0),
+            completed: AtomicUsize::new(0),
+            started_tx,
+            release_rx,
+        });
+        let queue = ReindexQueue::start(
+            &background,
+            CancellationToken::new(),
+            Arc::clone(&runner) as Arc<dyn ReindexRunner>,
+            2,
+            Duration::from_secs(2),
+        );
+        let mut next = async || {
+            tokio::time::timeout(Duration::from_secs(5), started_rx.recv())
+                .await
+                .expect("a listed document should start")
+                .expect("started channel should stay open")
+        };
+
+        // The second listing is accepted, but adds no second run beside the
+        // first: the free worker goes to the other document.
+        assert!(queue.enqueue("twice"));
+        assert!(queue.enqueue("twice"));
+        assert!(queue.enqueue("other"));
+        assert_eq!([next().await, next().await], ["twice", "other"]);
+
+        release_tx.send(true).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !queue.ids.lock().is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("a finished document should leave the list");
+        assert_eq!(runner.completed.load(Ordering::SeqCst), 2);
+
+        assert!(queue.enqueue("twice"), "sent again later");
+        assert_eq!(next().await, "twice");
 
         queue.shutdown().await;
         background.close();

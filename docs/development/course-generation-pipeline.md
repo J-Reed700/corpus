@@ -363,7 +363,7 @@ Design: [`2026-11-01-lesson-claim-classes.md`](../design/2026-11-01-lesson-claim
 
 ## 5. Labelling: statement classes
 
-**Status: built on `lesson/design` (claim classes design); not yet accepted live (§3.11's run is scored by `scripts/score_lesson_acceptance.py`).**
+**Status: built on `lesson/design` (claim classes design); not yet accepted live (§3.11's run is scored by `scripts/evals/runners/score_lesson_acceptance.py`).**
 
 - **No regex gate.** The old "keep an unsupported claim as general knowledge unless it has an absolute or a number" gate and the user's acceptance of a proposal are gone (design §3.7). A statement is Common because the knowledge judge, closed-book, three samples, unanimously calls it standard knowledge; a Sourced statement is never lightened by the model.
 - **Lesson-internal statements** (a remark about the lesson's own code, scenario or exercise answers) are sorted Internal: counted, never checked, never in the ledger. Any real-world fact such a statement relies on is still extracted. Examples still run; quiz keys still go through the answer-key check.
@@ -511,7 +511,7 @@ Change the string whenever the prompt, schema or meaning of the stored answer ch
 
 ## 10. Known gaps
 
-1. **The acceptance bar is not met yet.** No lesson has finished under the claim classes design on the real app: §3.11's run (lesson `f36400bc`, the 27B, nobody touching it) is scored by `scripts/score_lesson_acceptance.py`, and the admission gate's floors are provisional until its refused and short pages are read by eye.
+1. **The acceptance bar is not met yet.** No lesson has finished under the claim classes design on the real app: §3.11's run (lesson `f36400bc`, the 27B, nobody touching it) is scored by `scripts/evals/runners/score_lesson_acceptance.py`, and the admission gate's floors are provisional until its refused and short pages are read by eye.
 2. **The live test does not wait out outages.** Only the app's outline path uses `PatientModel`; a 503 during the live test's outline stage still fails the run.
 3. **Repair can drop evidence for one claim** when that claim's recorded passages alone exceed the window. It logs a warning and keeps the passages that fit.
 4. **A non-transient outline error is not resumed automatically.** The draft waits for the learner to press Repair.

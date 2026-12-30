@@ -173,12 +173,11 @@ impl Document {
         self.status == DocumentStatus::Processing
     }
 
-    /// Mark document as indexed.
-    ///
-    /// Updates status and indexed_at timestamp.
+    /// Mark document as indexed, now. An earlier attempt's error goes.
     pub fn mark_indexed(&mut self) {
         self.status = DocumentStatus::Indexed;
         self.indexed_at = Utc::now();
+        self.error_message = None;
     }
 
     /// Mark document indexing as failed.

@@ -93,6 +93,9 @@ models/
 /e2e-results/
 /playwright-report/
 /blob-report/
+.playwright/
+e2e/screenshots/
+e2e/videos/
 
 # Compiled test binaries
 test_context_manager

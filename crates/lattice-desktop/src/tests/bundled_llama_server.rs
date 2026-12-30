@@ -4,7 +4,7 @@
 //! The live learning tests run against a remote eval server that sorts
 //! JSON-schema properties alphabetically and refuses multi-token logprobs with
 //! several slots. Users run the bundled build, which does neither; these tests
-//! pin that on the pinned build (`scripts/llama-server.lock`):
+//! pin that on the pinned build (`scripts/sidecar/llama-server.lock`):
 //!
 //! - a closed object whose required properties are declared out of alphabetical
 //!   order (`reasoning`, `verdict`, `alpha`) comes back in the schema's order,

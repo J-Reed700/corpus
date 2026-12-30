@@ -72,17 +72,33 @@ impl MachineProfileProbe for SidecarMachineProfileProbe {
 }
 
 fn host_memory_and_disk(models_dir: &Path) -> (u64, u64) {
-    let mut system = sysinfo::System::new();
-    system.refresh_memory();
-    let volumes: Vec<VolumeSpace> = sysinfo::Disks::new_with_refreshed_list()
-        .iter()
-        .map(|disk| VolumeSpace {
-            mount_point: disk.mount_point().to_path_buf(),
-            free_bytes: disk.available_space(),
+    let total_memory = sysinfo::System::new()
+        .map(|mut system| {
+            system.refresh_memory();
+            system.total_memory()
         })
-        .collect();
-    (
-        system.total_memory(),
-        models_volume_free_bytes(models_dir, &volumes),
-    )
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "the computer's memory could not be read");
+            0
+        });
+    (total_memory, free_bytes_for_models(models_dir))
+}
+
+/// Free space on the volume the models are downloaded to. Zero when it cannot
+/// be told.
+pub(super) fn free_bytes_for_models(models_dir: &Path) -> u64 {
+    let volumes: Vec<VolumeSpace> = match sysinfo::Disks::new_with_refreshed_list() {
+        Ok(disks) => disks
+            .iter()
+            .map(|disk| VolumeSpace {
+                mount_point: disk.mount_point().to_path_buf(),
+                free_bytes: disk.available_space(),
+            })
+            .collect(),
+        Err(error) => {
+            tracing::warn!(%error, "the disks could not be listed");
+            return 0;
+        }
+    };
+    models_volume_free_bytes(models_dir, &volumes)
 }

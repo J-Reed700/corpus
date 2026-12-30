@@ -3,9 +3,11 @@
 //! Reveals a file in the system's file explorer.
 
 use crate::features::file::dto::{FileOperationSuccessDto, ShowInFolderRequestDto};
+use crate::features::file::repository::SavedExportsRepositoryPort;
 use crate::infrastructure::security::FileAccessConfig;
 use lattice_core::application::ports::{FileStoragePort, FileSystemPort};
 use lattice_core::shared::error::{AppError, Result};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Use case for revealing a file in the system's file explorer.
@@ -27,11 +29,13 @@ use std::sync::Arc;
 /// - Uses secure system commands via FileSystemPort (prevents CWE-78)
 /// - `reveal_only` holds folders whose files can be shown but never read, such
 ///   as database backups
+/// - A file Lattice saved for the user can be shown wherever they put it
 pub struct ShowInFolderUseCase {
     file_system: Arc<dyn FileSystemPort>,
     file_storage: Arc<dyn FileStoragePort>,
     file_access_config: Arc<FileAccessConfig>,
     reveal_only: FileAccessConfig,
+    exports: Arc<dyn SavedExportsRepositoryPort>,
 }
 
 impl ShowInFolderUseCase {
@@ -41,13 +45,27 @@ impl ShowInFolderUseCase {
         file_storage: Arc<dyn FileStoragePort>,
         file_access_config: Arc<FileAccessConfig>,
         reveal_only: FileAccessConfig,
+        exports: Arc<dyn SavedExportsRepositoryPort>,
     ) -> Self {
         Self {
             file_system,
             file_storage,
             file_access_config,
             reveal_only,
+            exports,
         }
+    }
+
+    /// `path`, if it may be shown. Decided before anything looks for the file
+    /// (CWE-22).
+    async fn showable(&self, path: &str) -> Result<PathBuf> {
+        if self.exports.is_export(path).await? {
+            return Ok(PathBuf::from(path));
+        }
+        self.file_access_config
+            .validate_path(path)
+            .or_else(|_| self.reveal_only.validate_path(path))
+            .map_err(|e| AppError::InvalidInput(format!("Invalid file path: {}", e)))
     }
 
     /// Execute the use case.
@@ -61,12 +79,7 @@ impl ShowInFolderUseCase {
         &self,
         request: ShowInFolderRequestDto,
     ) -> Result<FileOperationSuccessDto> {
-        // CRITICAL: Validate path FIRST to prevent directory traversal (CWE-22)
-        let validated_path = self
-            .file_access_config
-            .validate_path(&request.path)
-            .or_else(|_| self.reveal_only.validate_path(&request.path))
-            .map_err(|e| AppError::InvalidInput(format!("Invalid file path: {}", e)))?;
+        let validated_path = self.showable(&request.path).await?;
 
         if !self.file_storage.exists(&validated_path).await {
             return Err(AppError::NotFound(format!(
@@ -206,6 +219,48 @@ mod tests {
         FileAccessConfig::new(Vec::new())
     }
 
+    struct Exports(Vec<String>);
+
+    #[async_trait]
+    impl SavedExportsRepositoryPort for Exports {
+        async fn is_export(&self, path: &str) -> Result<bool> {
+            Ok(self.0.iter().any(|export| export == path))
+        }
+    }
+
+    fn no_exports() -> Arc<Exports> {
+        Arc::new(Exports(Vec::new()))
+    }
+
+    #[tokio::test]
+    async fn a_saved_export_can_be_shown_in_any_folder_and_nothing_beside_it() {
+        let desktop = tempfile::tempdir().unwrap();
+        let path = |name: &str| desktop.path().join(name).to_string_lossy().into_owned();
+        let (course, deleted) = (path("Rust.lattice-learning"), path("Go.lattice-learning"));
+        let beside = path("diary.txt");
+        let file_system = Arc::new(MockFileSystem::new());
+        let use_case = ShowInFolderUseCase::new(
+            file_system.clone(),
+            Arc::new(MockFileStorage::new().with_file(&course).with_file(&beside)),
+            Arc::new(nothing_else()),
+            nothing_else(),
+            Arc::new(Exports(vec![course.clone(), deleted.clone()])),
+        );
+        let show = |path: &str| {
+            use_case.execute(ShowInFolderRequestDto {
+                path: path.to_string(),
+            })
+        };
+
+        show(&course).await.unwrap();
+        assert!(matches!(show(&deleted).await, Err(AppError::NotFound(_))));
+        assert!(matches!(
+            show(&beside).await,
+            Err(AppError::InvalidInput(_))
+        ));
+        assert_eq!(file_system.get_shown_files(), vec![course]);
+    }
+
     #[tokio::test]
     async fn a_backup_can_be_shown_while_the_rest_of_the_data_folder_cannot() {
         let data_dir = tempfile::tempdir().unwrap();
@@ -229,6 +284,7 @@ mod tests {
             file_storage,
             readable.clone(),
             FileAccessConfig::new(vec![backups]),
+            no_exports(),
         );
         let show = |path: &Path| {
             use_case.execute(ShowInFolderRequestDto {
@@ -264,6 +320,7 @@ mod tests {
             file_storage,
             file_access_config,
             nothing_else(),
+            no_exports(),
         );
 
         let request = ShowInFolderRequestDto {
@@ -293,6 +350,7 @@ mod tests {
             file_storage,
             file_access_config,
             nothing_else(),
+            no_exports(),
         );
 
         let nonexistent = temp_dir.join("nonexistent_show_test.txt");

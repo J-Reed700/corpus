@@ -1,6 +1,6 @@
 # Course generation: live run history
 
-Every live course-generation run is kept under `artifacts/course-e2e-<date>/` (gitignored): the 2026-10-14 runs in `course-e2e-2026-10-14/`, the acceptance runs of 2026-10-15 in `course-e2e-2026-10-15/` (their binaries are in `course-e2e-2026-10-14/bin/`). Each run used a fresh throwaway SQLite database, but the real Qwen llama-server and real web search. Runs were started with `run-all.sh <binary> <label>` or `run-requests.sh <binary> <label> <requests-dir>` in that folder, which call the ignored test `live_topic_course_passes_review_and_prepares_its_first_lesson` with `LATTICE_LLAMACPP_SETTINGS`, `LATTICE_COURSE_REQUEST` and `LATTICE_COURSE_ARTIFACTS`. Those scripts are now `scripts/live-course-e2e.sh` in the repo, with the requests in `evals/courses/requests/`. For how to run them, see [course-generation-testing.md](course-generation-testing.md).
+Every live course-generation run is kept under `artifacts/course-e2e-<date>/` (gitignored): the 2026-10-14 runs in `course-e2e-2026-10-14/`, the acceptance runs of 2026-10-15 in `course-e2e-2026-10-15/` (their binaries are in `course-e2e-2026-10-14/bin/`). Each run used a fresh throwaway SQLite database, but the real Qwen llama-server and real web search. Runs were started with `run-all.sh <binary> <label>` or `run-requests.sh <binary> <label> <requests-dir>` in that folder, which call the ignored test `live_topic_course_passes_review_and_prepares_its_first_lesson` with `LATTICE_LLAMACPP_SETTINGS`, `LATTICE_COURSE_REQUEST` and `LATTICE_COURSE_ARTIFACTS`. Those scripts are now `scripts/dev/live-course-e2e.sh` in the repo, with the requests in `evals/courses/requests/`. For how to run them, see [course-generation-testing.md](course-generation-testing.md).
 
 All times are local (UTC-5); dates are 2026-10-14 unless stated. "Request" is the .NET interview request (`requests/1-dotnet-interview.json`) unless stated. Postgres, music theory and system design requests are now in `requests-later/`.
 
@@ -104,7 +104,7 @@ Every run of the scored course eval ([evals/courses/README.md](../../evals/cours
 - Never ran. Each log is a 521-byte `Error: Io ... NotFound` from the test, 0 minutes, at 22:24. `run-all.sh` expands `requests/*.json` once at the start; the three request files were moved to `requests-later/` at 21:10, so they were gone when the loop reached them. This explanation is inferred from the file times and the script; it was not logged.
 
 ### accept1
-- Run with `scripts/live-course-e2e.sh`, binary `accept-f90f440c`, the acceptance request only.
+- Run with `scripts/dev/live-course-e2e.sh`, binary `accept-f90f440c`, the acceptance request only.
 - Outline: planned the reference searches (one model call), then failed at 81 s in `GatheringReferences`: "llama.cpp returned HTTP 503 Service Unavailable from /v1/chat/completions". The server was reloading. The test exited 101 after one recorded call.
 - Cause: outline generation failed fast on any model error; only lesson jobs deferred transient errors.
 - Next: 04021807 (`patient_model.rs`): in the app, outline generation and Repair wait out transient errors, retrying after 30 s growing to 5 min. The live test calls the service directly and does not use that wrapper, so a 503 still fails a test run.

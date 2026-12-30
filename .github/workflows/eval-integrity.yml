@@ -19,7 +19,7 @@ jobs:
       # catalog helpers get their own line.
       - name: Test graders, artifact integrity, statistical comparisons and catalog helpers
         run: |
-          python -m unittest discover -s scripts -p 'test_*.py'
+          python -m unittest discover -s scripts/evals/tests -p 'test_*.py'
           python -m unittest discover -s scripts/catalog -p 'test_*.py'
       - name: Validate all retrieval datasets and answer labels
-        run: python scripts/validate_rag_evals.py
+        run: python scripts/evals/runners/validate_rag_evals.py

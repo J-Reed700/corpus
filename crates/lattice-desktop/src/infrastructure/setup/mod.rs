@@ -9,6 +9,7 @@ pub mod microphone;
 pub mod observability;
 pub mod renderer_shutdown;
 pub mod renderer_watchdog;
+pub mod window_material;
 
 #[cfg(test)]
 mod tests;

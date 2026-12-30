@@ -21,7 +21,7 @@ fn dataset() -> &'static HashMap<String, Pair> {
     static PAIRS: OnceLock<HashMap<String, Pair>> = OnceLock::new();
     PAIRS.get_or_init(|| {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../evals/grounding/claim-pairs-v1.jsonl");
+            .join("../../evals/grounding/datasets/claim-pairs-v1.jsonl");
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
         text.lines()

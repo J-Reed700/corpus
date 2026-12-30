@@ -408,6 +408,77 @@ async fn test_index_file_execution() {
     assert_eq!(count(&pool, "text_embeddings").await, 1);
 }
 
+/// A document received from a Hub is filed before it is read, and its indexing
+/// can fail. The user importing the same file asks for it to be searchable.
+#[tokio::test]
+async fn importing_the_file_of_a_document_that_was_never_indexed_indexes_it() {
+    use crate::infrastructure::persistence::repositories::DocumentRepositoryImpl;
+    use lattice_core::application::ports::RepositoryPort;
+    use lattice_core::domain::value_objects::Checksum;
+    use lattice_core::shared::types::ValidatedFilePath;
+
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let file_path = temp_dir.path().join("minutes.txt");
+    std::fs::write(&file_path, "The committee chose the third design.").unwrap();
+    let pool = test_pool().await;
+    let database = Database::new(pool.clone());
+    let documents = Arc::new(DocumentRepositoryImpl::new(database.clone()));
+    let filed = Document::new(
+        ValidatedFilePath::new(file_path.clone()).unwrap(),
+        "minutes.txt".to_string(),
+        "text/plain".to_string(),
+        37,
+        // What `MockFileStorage` hashes every file to.
+        Checksum::new("a".repeat(64)).unwrap(),
+    );
+    documents.save(&filed).await.unwrap();
+    sqlx::query("UPDATE documents SET status = 'failed', error_message = 'No memory' WHERE id = ?")
+        .bind(filed.id().as_str())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let use_case = IndexFileUseCase::new(
+        Arc::new(MockContentStorage),
+        Arc::new(MockFileStorage),
+        Arc::new(MockContentExtractor),
+        Arc::new(MockEmbedder),
+        documents.clone(),
+        Arc::new(MockEmbeddingRepo),
+        database,
+    );
+    let request = IndexFileRequestDto {
+        path: file_path.to_str().unwrap().to_string(),
+        chunking_strategy: crate::features::indexing::dto::ChunkingStrategyDto::FixedSize {
+            size: 512,
+        },
+        tags: None,
+        metadata: None,
+        space_id: None,
+    };
+
+    let first = use_case.execute(request.clone()).await.unwrap();
+
+    assert_eq!(first.document_id, filed.id().as_str());
+    assert_eq!(first.status, "imported");
+    let indexed = documents
+        .find_by_id(filed.id().as_str())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(indexed.is_indexed());
+    assert_eq!(indexed.error_message(), None);
+    assert_eq!(
+        indexed.reading_text(),
+        "The committee chose the third design."
+    );
+    assert_eq!(count(&pool, "documents").await, 1);
+
+    let again = use_case.execute(request).await.unwrap();
+
+    assert_eq!(again.document_id, filed.id().as_str());
+    assert_eq!(again.status, "already_indexed");
+}
+
 #[tokio::test]
 async fn test_index_file_with_chunking() {
     use std::fs;

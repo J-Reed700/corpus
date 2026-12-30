@@ -4,10 +4,11 @@
 
 use crate::features::hub::blob_staging::FsBlobStaging;
 use crate::features::hub::repository::ingest_repo::{self, AdoptDocumentParams};
-use crate::features::hub::repository::staging_store;
+use crate::features::hub::repository::{staging_store, waiting_documents};
 use crate::infrastructure::storage::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
 use lattice_core::application::ports::ContentAddressedStoragePort;
+use lattice_core::shared::error::Result;
 use lattice_core::shared::persistence::Database;
 use lattice_hub::domain::{
     ClientId, Denied, DocumentRef, HubError, HubResult, ImportReceipt, ImportRequest, InstanceId,
@@ -29,6 +30,22 @@ pub trait AdoptedDocumentIndexer: Send + Sync {
         library_path: &Path,
         target_vault: Option<&str>,
     ) -> bool;
+}
+
+/// Hands `indexer` every Hub document an earlier run saved but did not get to,
+/// and returns how many. Its list lasts only as long as the app, so whatever
+/// was waiting when the app quit is known only from the library.
+pub async fn resume_indexing(
+    database: &Database,
+    indexer: &dyn AdoptedDocumentIndexer,
+) -> Result<usize> {
+    let waiting = waiting_documents::waiting_documents(database).await?;
+    for document in &waiting {
+        indexer
+            .queue_indexing(&document.id, Path::new(&document.file_path), None)
+            .await;
+    }
+    Ok(waiting.len())
 }
 
 /// Adopts staged spoke uploads into Lattice's content-addressed library.

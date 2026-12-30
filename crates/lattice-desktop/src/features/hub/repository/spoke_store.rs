@@ -7,11 +7,12 @@ use crate::features::hub::memory_forwarding::{
 };
 use crate::features::hub::scope::sensitivity_rank;
 use crate::features::hub::spoke_client::{is_same_hub, SpokeHttpClient};
+use crate::features::hub::uplink::HUB_UPLINK_JOB_KIND;
 use chrono::Utc;
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::ipc::ErrorCode;
 use lattice_core::shared::persistence::{Database, Reading, WriteTx};
-use lattice_core::shared::runtime::jobs::JobStatus;
+use lattice_core::shared::runtime::jobs::{JobStatus, JobStore};
 use lattice_hub::domain::{HubError, HubResult, Sensitivity};
 use sqlx::{Row, SqliteConnection};
 use std::collections::{HashSet, VecDeque};
@@ -113,8 +114,6 @@ pub struct MemoryForwardRow {
 /// transaction, returning the cancelled job IDs so callers can notify
 /// `JobRuntime::cancelled` once the transaction commits.
 pub async fn cancel_live_spoke_jobs_in(tx: &mut WriteTx, kinds: &[&str]) -> Result<Vec<String>> {
-    use lattice_core::shared::runtime::jobs::JobStore;
-
     let mut cancelled = Vec::new();
     for kind in kinds {
         let rows = sqlx::query(
@@ -286,8 +285,13 @@ pub async fn save_spoke_settings_in(tx: &mut WriteTx, settings: &SpokeSettings) 
     Ok(())
 }
 
-/// Enables or disables automatic hub uplink for a space.
-pub async fn set_uplink_space_enabled(db: &Database, space_id: &str, enabled: bool) -> Result<()> {
+/// Enables or disables automatic hub uplink for a space, as
+/// [`set_uplink_space_mapping`] does.
+pub async fn set_uplink_space_enabled(
+    db: &Database,
+    space_id: &str,
+    enabled: bool,
+) -> Result<Vec<String>> {
     set_uplink_space_mapping(db, space_id, enabled, None).await
 }
 
@@ -298,12 +302,15 @@ pub async fn set_uplink_space_enabled(db: &Database, space_id: &str, enabled: bo
 /// sensitivity; disabling an existing row (`enabled == false` and
 /// `remote_vault_id.is_none()`) remains permitted so previously-enabled spaces
 /// upgraded to `restricted` can always be turned off.
+///
+/// Disabling also cancels what the space still had waiting to be sent. Returns
+/// those jobs' IDs, for `JobRuntime::cancelled`.
 pub async fn set_uplink_space_mapping(
     db: &Database,
     space_id: &str,
     enabled: bool,
     remote_vault_id: Option<&str>,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let now = Utc::now().to_rfc3339();
     let trimmed_remote = remote_vault_id.map(str::trim).filter(|s| !s.is_empty());
     let mut tx = db.begin_write().await?;
@@ -343,8 +350,31 @@ pub async fn set_uplink_space_mapping(
     .execute(&mut *tx)
     .await
     .map_err(|err| AppError::Database(format!("Failed to update hub uplink space: {err}")))?;
+    let cancelled = if enabled {
+        Vec::new()
+    } else {
+        cancel_live_uplinks_of_space_in(&mut tx, space_id).await?
+    };
     tx.commit().await?;
-    Ok(())
+    Ok(cancelled)
+}
+
+async fn cancel_live_uplinks_of_space_in(tx: &mut WriteTx, space_id: &str) -> Result<Vec<String>> {
+    let live: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM jobs WHERE kind = ? AND status IN (?, ?) \
+         AND json_extract(requested_json, '$.target_vault') = ? ORDER BY created_at, rowid",
+    )
+    .bind(HUB_UPLINK_JOB_KIND)
+    .bind(JobStatus::Pending.as_str())
+    .bind(JobStatus::Running.as_str())
+    .bind(space_id)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(|err| AppError::Database(format!("Failed to list a space's uplinks: {err}")))?;
+    for id in &live {
+        JobStore::cancel_in(tx, id).await?;
+    }
+    Ok(live)
 }
 
 /// Resolves the remote Memory Hub vault ID for `local_space_id`, falling back

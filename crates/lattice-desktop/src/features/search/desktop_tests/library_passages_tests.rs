@@ -1,8 +1,8 @@
 //! The library a course reads, over the real document and chunk repositories.
 
 use crate::features::search::use_cases::library_passages::LibraryPassages;
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
 use crate::infrastructure::persistence::repositories::{ChunkRepository, DocumentRepositoryImpl};
+use crate::tests::common::migrated_database;
 use lattice_core::application::ports::LibraryPassagesPort;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -13,8 +13,7 @@ const STAMP: &str = "2026-10-02T00:00:00Z";
 async fn document_text_returns_every_chunk_in_order_and_refuses_an_unfinished_import(
 ) -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    let db = DatabaseConnection::new(dir.path().join("library.db")).await?;
-    initialize_database(db.database()).await?;
+    let db = migrated_database(dir.path().join("library.db")).await?;
     let database = db.database().clone();
     let mut tx = database.begin_write().await?;
     let document_id = uuid::Uuid::new_v4().to_string();
@@ -68,8 +67,7 @@ async fn document_text_returns_every_chunk_in_order_and_refuses_an_unfinished_im
 #[tokio::test]
 async fn an_empty_scope_searches_nothing() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    let db = DatabaseConnection::new(dir.path().join("library.db")).await?;
-    initialize_database(db.database()).await?;
+    let db = migrated_database(dir.path().join("library.db")).await?;
     let library = LibraryPassages::new(
         crate::features::search::mocks::empty_hybrid_search(),
         Arc::new(DocumentRepositoryImpl::new(db.database().clone())),

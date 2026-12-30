@@ -16,6 +16,7 @@
 //! - `get_model_catalog_stats` - Get cache statistics
 
 use crate::features::model_management::cache_adapter::ModelCatalogStats;
+use crate::features::model_management::machine_probe::free_bytes_for_models;
 use crate::interfaces::di::Container;
 use crate::interfaces::dto::{
     FitVerdictDto, ModelFileRefDto, ModelRecommendationDto, ModelSearchResultDto, RecommendationDto,
@@ -75,6 +76,12 @@ pub async fn detect_system_capabilities(
     let system_info_port = container.system_info();
 
     let system_info = system_info_port.get_system_info().await?;
+    let models_dir = container.models_path();
+    let free_bytes = tokio::task::spawn_blocking(move || free_bytes_for_models(&models_dir))
+        .await
+        .map_err(|error| {
+            AppError::InternalError(format!("Free disk space task failed: {error}"))
+        })?;
 
     let capabilities = SystemCapabilities {
         total_ram_gb: system_info.total_ram_gb,
@@ -84,7 +91,7 @@ pub async fn detect_system_capabilities(
         gpu_type: map_gpu_type(&system_info.gpu_info),
         gpu_acceleration: map_gpu_acceleration(&system_info.gpu_info),
         vram_gb: system_info.gpu_info.as_ref().and_then(|g| g.vram_gb),
-        available_disk_gb: get_available_disk_space(),
+        available_disk_gb: free_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
     };
 
     Ok(SystemCapabilitiesResponse::from_domain(capabilities))
@@ -527,17 +534,6 @@ fn map_gpu_acceleration(
         },
         None => lattice_core::domain::GpuAcceleration::None,
     }
-}
-
-/// Get available disk space (simplified - use first disk).
-fn get_available_disk_space() -> f64 {
-    use sysinfo::Disks;
-
-    let disks = Disks::new_with_refreshed_list();
-    disks
-        .iter()
-        .map(|disk| disk.available_space() as f64 / (1024.0 * 1024.0 * 1024.0))
-        .sum()
 }
 
 #[cfg(test)]

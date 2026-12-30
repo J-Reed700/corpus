@@ -7,8 +7,8 @@ Offline source dataset and deterministic grader for evaluating generated Q&A, Cl
 | File | Purpose |
 |---|---|
 | `flashcard-sources-v1.json` | 13 technical and prose source passages across 6 domains (systems programming, networking, biology, law, history, math/algorithms) with verbatim `key_concepts` anchors and `ungrounded_distractor_traps`. |
-| `../../scripts/flashcard_eval.py` | Standard-library dataset validator, deterministic deck grader, and CLI (`validate`, `grade`, `summary`). |
-| `../../scripts/test_flashcard_eval.py` | Unit tests covering dataset validation, Q&A/Cloze/Quiz schema checks, grounding, standalone prompts, duplicate detection, distractor quality, and CLI workflows. |
+| `../../scripts/evals/runners/flashcard_eval.py` | Standard-library dataset validator, deterministic deck grader, and CLI (`validate`, `grade`, `summary`). |
+| `../../scripts/evals/tests/test_flashcard_eval.py` | Unit tests covering dataset validation, Q&A/Cloze/Quiz schema checks, grounding, standalone prompts, duplicate detection, distractor quality, and CLI workflows. |
 
 ## Card Format Contracts
 
@@ -20,7 +20,7 @@ The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Latt
 
 ## Validation Guarantees
 
-`scripts/flashcard_eval.py validate` checks:
+`scripts/evals/runners/flashcard_eval.py validate` checks:
 
 - Valid JSON schema (`schema_version == 1`), unique source IDs, valid formats, positive integer `target_count`, and non-empty passages.
 - Every `key_concepts[*].anchor` appears verbatim in its source `passage`.
@@ -39,9 +39,9 @@ The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Latt
 ## Usage
 
 ```bash
-python3 scripts/flashcard_eval.py validate
-python3 scripts/flashcard_eval.py grade path/to/decks.jsonl --out graded.json
-python3 scripts/flashcard_eval.py summary path/to/decks.jsonl
+python3 scripts/evals/runners/flashcard_eval.py validate
+python3 scripts/evals/runners/flashcard_eval.py grade path/to/decks.jsonl --out graded.json
+python3 scripts/evals/runners/flashcard_eval.py summary path/to/decks.jsonl
 python3 -m unittest discover -s scripts -p 'test_flashcard_eval.py'
 ```
 

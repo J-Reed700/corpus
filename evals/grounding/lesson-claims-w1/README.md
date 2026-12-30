@@ -3,7 +3,7 @@
 `gold-w1.jsonl` holds 85 labelled claim/passage pairs for measuring a claim
 checker on the claims Lattice's lesson pipeline really makes. It is the
 lesson-side companion to
-[`../claim-pairs-v1.jsonl`](../claim-pairs-v1.jsonl), which is synthetic. Here
+[`../claim-pairs-v1.jsonl`](../datasets/claim-pairs-v1.jsonl), which is synthetic. Here
 the passages are real web pages, so a checker can lean on what it already
 knows, and the labelling rule says it must not.
 
@@ -13,7 +13,7 @@ knows, and the labelling rule says it must not.
   lesson-fix-1 .NET lesson ("What's New in .NET 10 & ASP.NET Core 10", the
   first lesson of run wp1-1, retried to Ready), a live run under
   `artifacts/course-e2e-2026-10-14/lesson-fix-1` (gitignored, so the run is
-  not in the repo). `scripts/lesson_claim_pairs.py extract` reads the stored
+  not in the repo). `scripts/evals/runners/lesson_claim_pairs.py extract` reads the stored
   report. Each checked claim kept the passages it was judged against and the
   passage the lesson judge cited.
 - `origin` says how a pair was built:
@@ -54,7 +54,7 @@ and labellers alike. In short:
   definitions for `partial`, `world_knowledge`, `lexical_trap` and
   `distractor_numbers`).
 
-Two model labellers worked blind, from `scripts/lesson_claim_pairs.py blind`
+Two model labellers worked blind, from `scripts/evals/runners/lesson_claim_pairs.py blind`
 output (id, claim and passage only, shuffled). The brief names them Opus and
 Sonnet. The label files do not record which model wrote which, so the
 A = Opus, B = Sonnet assignment rests on the file names and the brief.
@@ -107,7 +107,7 @@ false-approval rates use 51 as the denominator (4 of 51 = 0.078).
 
 ## Regenerate or extend
 
-`scripts/lesson_claim_pairs.py` builds every file here, in the order
+`scripts/evals/runners/lesson_claim_pairs.py` builds every file here, in the order
 `extract`, `add-perturbed`, `blind`, `assemble`, then `spot-check` and
 `compare`. A new subject needs a Lattice database holding prepared lessons
 with stored verification reports, and ideally a directory of recorded

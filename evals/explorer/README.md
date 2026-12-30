@@ -50,7 +50,7 @@ Each answerable entry in `tasks-v1.json` defines `id`, `category`, `question`,
 `category: "abstain"`, `must_abstain: true`, `forbidden_claims`, and requires
 no `evidence`.
 
-A run JSONL file passed to `scripts/explorer_eval.py grade` contains one JSON
+A run JSONL file passed to `scripts/evals/runners/explorer_eval.py grade` contains one JSON
 object per task:
 
 ```json
@@ -70,7 +70,7 @@ without inline backticks).
 
 ## Metrics and Quality Bars
 
-`scripts/explorer_eval.py` reports overall and `by_category` metrics:
+`scripts/evals/runners/explorer_eval.py` reports overall and `by_category` metrics:
 
 | Metric | Definition | Target Bar |
 | --- | --- | --- |
@@ -93,20 +93,20 @@ Validate the committed dataset against `corpus/` (checks schema, file
 existence, 1-based line bounds, and verbatim snippet matches):
 
 ```sh
-python3 scripts/explorer_eval.py validate
+python3 scripts/evals/runners/explorer_eval.py validate
 ```
 
 Grade a JSONL run and emit a full per-task + aggregate report:
 
 ```sh
-python3 scripts/explorer_eval.py grade /path/to/results.jsonl --output /tmp/explorer-graded.json
+python3 scripts/evals/runners/explorer_eval.py grade /path/to/results.jsonl --output /tmp/explorer-graded.json
 ```
 
 Print aggregate summary metrics from either a raw JSONL run or a graded JSON
 report:
 
 ```sh
-python3 scripts/explorer_eval.py summary /tmp/explorer-graded.json
+python3 scripts/evals/runners/explorer_eval.py summary /tmp/explorer-graded.json
 ```
 
 Run the Python dataset integrity and grader unit tests:

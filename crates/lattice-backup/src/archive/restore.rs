@@ -21,6 +21,7 @@ use tracing::{debug, info, warn};
 use crate::adapter::{remove_db_wal_sidecars, roll_back_database};
 use crate::database_repository;
 use lattice_core::application::ports::SettingsRepositoryPort;
+use lattice_core::shared::fs::held_files::rename_closed_file;
 use lattice_core::shared::persistence::Database;
 
 use super::config::ArchiveConfig;
@@ -388,7 +389,7 @@ impl ArchiveRestorer {
         }
 
         let swapped = match remove_db_wal_sidecars(&self.db_path).await {
-            Ok(()) => crate::adapter::rename_db_after_close(&temp_path, &self.db_path).await,
+            Ok(()) => rename_closed_file(temp_path.clone(), self.db_path.clone()).await,
             Err(e) => Err(e),
         };
 

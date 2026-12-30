@@ -9,7 +9,7 @@ fn query_failed(error: sqlx::Error) -> AppError {
 }
 
 /// One statement per index. Written out rather than built by string
-/// concatenation so `scripts/check-sql-contracts.py` can prepare both against
+/// concatenation so `scripts/checks/check-sql-contracts.py` can prepare both against
 /// the migration. The first bind is the header column's `bm25()` weight
 /// ([`HEADER_BM25_WEIGHT`]), so this path and chat's keyword branch
 /// rank alike.

@@ -74,16 +74,22 @@ impl IndexFileUseCase {
         if let Some(context) = &requested_context {
             context.group.validate()?;
         }
+        // Whether this import leaves the document that has the content as it is.
+        // An edited file never changes a document it did not become. Any other
+        // import indexes one without passages, which is still waiting for that,
+        // or could not be indexed before.
+        let is_settled = |existing: &Document| {
+            earlier.is_some()
+                || (!existing.chunks().is_empty()
+                    && requested_context
+                        .as_ref()
+                        .is_none_or(|context| Some(context) == existing.source_context()))
+        };
         let mut existing = self
             .find_existing_for_import(&content_checksum, destination)
             .await?;
         if let Some(existing) = &existing {
-            // An edited file never changes a document it did not become.
-            if earlier.is_some()
-                || requested_context
-                    .as_ref()
-                    .is_none_or(|context| Some(context) == existing.source_context())
-            {
+            if is_settled(existing) {
                 // The previous attempt may have committed SQLite and then failed
                 // while publishing to runtime search. Finish that step on retry.
                 self.publish_stored_document(existing.id().as_str()).await?;
@@ -165,11 +171,7 @@ impl IndexFileUseCase {
                 }
             };
             if let Some(found) = &found {
-                if earlier.is_some()
-                    || requested_context
-                        .as_ref()
-                        .is_none_or(|context| Some(context) == found.source_context())
-                {
+                if is_settled(found) {
                     drop(lease);
                     if imported_new {
                         self.release_failed_import(&library_hash, import_intent)

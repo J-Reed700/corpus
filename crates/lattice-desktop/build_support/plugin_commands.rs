@@ -2,7 +2,7 @@
 ///
 /// Every command registered in a plugin's `tauri::generate_handler![...]` must
 /// also appear here (and in `capabilities/main.json`). Enforced by
-/// `scripts/check-tauri-command-inventory.py`.
+/// `scripts/checks/check-tauri-command-inventory.py`.
 pub const PLUGINS: &[(&str, &[&str])] = &[
     (
         "model",

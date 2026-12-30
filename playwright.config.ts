@@ -4,7 +4,7 @@ const WEB_PREVIEW_PORT = 4173;
 const SMOKE_BUILD_DIR = 'e2e-results/renderer';
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './e2e/specs',
   testMatch: '**/*.spec.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

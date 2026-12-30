@@ -5,12 +5,12 @@ claim checker: the component that decides whether one sentence of an answer is
 backed by the passage it cites. It exists so that Lattice's checker (the
 lexical pre-check plus the logprob judge) can be compared with dedicated
 models on the same items. The comparison is in
-[`2026-10-12-CLAIM-CHECKER-BAKEOFF.md`](2026-10-12-CLAIM-CHECKER-BAKEOFF.md).
+[`2026-10-12-CLAIM-CHECKER-BAKEOFF.md`](reports/2026-10-12-CLAIM-CHECKER-BAKEOFF.md).
 
 ## The pairs are synthetic
 
 Every passage is a verbatim span of a document in
-[`../retrieval/synthetic-library-v3.json`](../retrieval/synthetic-library-v3.json),
+[`../retrieval/synthetic-library-v3.json`](../retrieval/datasets/synthetic-library-v3.json),
 the invented vault of Rowan Selke at Quillon Grid. Nothing in it is true of the
 world, so no checker can lean on what it already knows. The scorer refuses a
 pair whose passage is not an exact substring of the document it names.
@@ -35,7 +35,7 @@ against.
 | `unsupported` | Neither: the passage is silent on at least one part of the claim. A claim that is true in the world but absent from the passage is unsupported. So is one clause backed and another missing. |
 
 The verdict vocabulary is the retrieval protocol's
-([`EVALUATION_PROTOCOL.md`](../retrieval/EVALUATION_PROTOCOL.md)) without
+([`EVALUATION_PROTOCOL.md`](../retrieval/reports/EVALUATION_PROTOCOL.md)) without
 `nonfactual`: every claim here is a factual assertion.
 
 Some calls are deliberately close, and the note says why:
@@ -92,17 +92,17 @@ Labels: 40 supported, 36 unsupported, 25 contradicted, over 37 passages
 ```text
 # Lattice's checker, lexical pass only (no server)
 cargo run --example claim_checker_eval -- --lexical-only \
-    ../../evals/grounding/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-lattice-lexical.jsonl
+    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-lattice-lexical.jsonl
 
 # Lattice's checker with the judge, against a llama-server on :8092
 cargo run --example claim_checker_eval -- --judge-url http://127.0.0.1:8092 \
-    ../../evals/grounding/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-lattice-checker.jsonl
+    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-lattice-checker.jsonl
 
 # One external checker per process (torch + transformers + the checker's package)
-"$EVAL_PYTHON" scripts/claim_checker_bakeoff.py --checker minicheck-roberta-large
+"$EVAL_PYTHON" scripts/evals/runners/claim_checker_bakeoff.py --checker minicheck-roberta-large
 
 # Score everything, checking every passage against the library
-python3 scripts/claim_checker_bakeoff_score.py --library evals/retrieval/synthetic-library-v3.json \
+python3 scripts/evals/runners/claim_checker_bakeoff_score.py --library evals/retrieval/datasets/synthetic-library-v3.json \
     evals/grounding/results/2026-10-12-*.jsonl
 ```
 
@@ -160,7 +160,7 @@ committed unless the user chooses to.
 measures the two-pass claim pages of
 [`2026-10-19-course-evidence-index.md`](../../docs/design/2026-10-19-course-evidence-index.md)
 (§5, §7.1–7.2) on a stored run, with no model. It reads what
-`scripts/lesson_claim_pairs.py extract` reads: every
+`scripts/evals/runners/lesson_claim_pairs.py extract` reads: every
 `learning_lesson_verifications.report_json` in the database, and each
 program's saved source versions. The database is opened read-only. From
 those versions it builds a temporary course index in a scratch directory,
@@ -298,7 +298,7 @@ mean are in
 
 ## Claims by class: the replay and the acceptance run
 
-[`2026-11-01-CLAIM-CLASSES.md`](2026-11-01-CLAIM-CLASSES.md) records the replay of one real lesson's saved claims
+[`2026-11-01-CLAIM-CLASSES.md`](reports/2026-11-01-CLAIM-CLASSES.md) records the replay of one real lesson's saved claims
 through the class-based pipeline of
 [`../../docs/design/2026-11-01-lesson-claim-classes.md`](../../docs/design/2026-11-01-lesson-claim-classes.md) on the
 local 27B. The script is `claim-classes/replay_classes.py`; its prompts are the prompts of record, which the code pins
@@ -307,11 +307,11 @@ by digest, and its 17 planted statements (every planted false is rejected, every
 the server and written on every row.
 
 The real lesson is scored after the app's own job has prepared it, on a copy of the database, with
-`python scripts/score_lesson_acceptance.py PATH/TO/lattice.db [--lesson f36400bc]`. The database is opened read-only. The
+`python scripts/evals/runners/score_lesson_acceptance.py PATH/TO/lattice.db [--lesson f36400bc]`. The database is opened read-only. The
 report gives the lesson's end state by class (every statement in a state its class allows, none rule-Internal, at most 73),
 the calls made beside the most the job ended at, whether that most ever went up, each term of the call count of the
 design's section 3.11 and the bound they give, the pages the admission gate refused and the admitted pages under 400
 words (the floors are provisional until these are read by eye), any sentence citing a refused page, the planted
 statement "Microsoft's grounding feature returns bounding box coordinates in millimetres." if it is in the lesson, the
 Common statements sent to a source check, and the model each record names. It prints no statement or page text, and
-exits 1 when a hard check fails. `scripts/test_score_lesson_acceptance.py` runs it on a small synthetic database.
+exits 1 when a hard check fails. `scripts/evals/tests/test_score_lesson_acceptance.py` runs it on a small synthetic database.

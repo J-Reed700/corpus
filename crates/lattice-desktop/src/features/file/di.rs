@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::features::file::repository::{
     CitingConversationsRepositoryPort, SqliteCitingConversationsRepository,
+    SqliteSavedExportsRepository,
 };
 use crate::features::file::use_cases::{
     GetFileMetadataUseCase, GetFilePathByIdUseCase, ListCitingConversationsUseCase,
@@ -72,6 +73,7 @@ pub fn build(
             file_storage.clone(),
             file_access_config.clone(),
             reveal_only,
+            Arc::new(SqliteSavedExportsRepository::new(database.clone())),
         )),
         get_file_metadata_use_case: Arc::new(GetFileMetadataUseCase::new(
             file_storage.clone(),

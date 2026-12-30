@@ -553,7 +553,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh --strict
+        run: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh --strict
       - run: npm ci
       - name: Cache Tauri's bundling tools
         if: runner.os == 'Windows'
@@ -615,7 +615,7 @@ jobs:
             https://huggingface.co/ggml-org/models-moved/resolve/main/tinyllamas/stories260K.gguf \
             -o "$RUNNER_TEMP/stories260K.gguf"
           binary="$(node --input-type=module -e "import fs from 'node:fs'; const m=JSON.parse(fs.readFileSync('e2e-results/desktop/manifest.json')); console.log(m.sidecar)")"
-          python3 crates/lattice-desktop/scripts/smoke_llama_cpu.py "$binary" "$RUNNER_TEMP/stories260K.gguf" | tee e2e-results/desktop/reports/cpu-generation.json
+          python3 crates/lattice-desktop/scripts/sidecar/smoke_llama_cpu.py "$binary" "$RUNNER_TEMP/stories260K.gguf" | tee e2e-results/desktop/reports/cpu-generation.json
       # Startup, import, search, chat and memory on a made-up library. Pull
       # requests only: the numbers are for comparing one with another, and those
       # all build with the faster profile above.
@@ -656,16 +656,16 @@ jobs:
         with:
           toolchain: 1.100.0
       - run: cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
-      - run: bash scripts/check-repository-barrier.sh
-      - run: bash scripts/check-rust-layer-boundaries.sh
+      - run: bash scripts/checks/check-repository-barrier.sh
+      - run: bash scripts/checks/check-rust-layer-boundaries.sh
       - run: cargo test --locked --manifest-path scripts/data-contract-check/Cargo.toml
-      - run: python3 scripts/check-sql-contracts.py
+      - run: python3 scripts/checks/check-sql-contracts.py
       - run: python3 -m unittest discover -s scripts/sql_tests -p 'test_*.py'
-      - run: python3 -m unittest scripts/test_tauri_command_inventory.py
-      - run: python3 -m unittest scripts/test_replay_claude.py
+      - run: python3 -m unittest scripts/checks/test_tauri_command_inventory.py
+      - run: python3 -m unittest scripts/evals/tests/test_replay_claude.py
       - run: python3 -m unittest scripts/ci/test_rust_packages.py
-      - run: python3 -m unittest scripts/test_lesson_trace.py
-      - run: python3 scripts/check-tauri-command-inventory.py
+      - run: python3 -m unittest scripts/evals/tests/test_lesson_trace.py
+      - run: python3 scripts/checks/check-tauri-command-inventory.py
 
   dependency-audit:
     name: Dependency vulnerability audit
@@ -763,7 +763,7 @@ jobs:
 
       - name: Initial renderer JavaScript budget
         if: env.REDS != 'true'
-        run: node scripts/check-initial-js-budget.mjs dist
+        run: node scripts/checks/check-initial-js-budget.mjs dist
 
   # The unit tests were 11 of the frontend job's 15 min. Each shard writes a
   # blob; frontend-coverage merges them and enforces the floors on the whole suite.
