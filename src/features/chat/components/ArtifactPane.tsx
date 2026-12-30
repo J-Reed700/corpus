@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
-import DOMPurify from 'dompurify';
 import { Check, Code2, Copy, Eye, WrapText, X } from 'lucide-react';
 
 import { useSplitDrag } from '@/components/ui/useSplitDrag';
 import { useReaderStore } from '@/features/reading';
+import { svgImageUrl } from '@/lib/svgImage';
 import { cn } from '@/lib/utils';
 import {
   ARTIFACT_DEFAULT_WIDTH,
@@ -13,6 +13,8 @@ import {
   ARTIFACT_MIN_WIDTH,
   useArtifactStore,
 } from '@/shared/artifacts/artifactStore';
+import { toast } from '@/stores/toastStore';
+import { copyText } from '@/utils/clipboard';
 
 const KEY_STEP = 16;
 
@@ -47,15 +49,16 @@ export function ArtifactPane({ rowWidth, availableWidth, resetKey }: ArtifactPan
   }, [resetKey, close]);
   useEffect(() => close, [close]);
 
-  // Mutual exclusion with the source reader: opening a citation closes the artifact,
-  // and opening an artifact closes any active source reader session.
+  // One right-hand pane at a time, and whichever was opened last stays: opening
+  // a citation closes the artifact, and opening an artifact closes the reader.
+  const readerWasOpen = useRef(readerOpen);
   useEffect(() => {
-    if (artifact) closeReader();
-  }, [artifact, closeReader]);
-
-  useEffect(() => {
-    if (readerOpen && artifact) close();
-  }, [readerOpen, artifact, close]);
+    const readerJustOpened = readerOpen && !readerWasOpen.current;
+    readerWasOpen.current = readerOpen;
+    if (!readerOpen || !artifact) return;
+    if (readerJustOpened) close();
+    else closeReader();
+  }, [readerOpen, artifact, close, closeReader]);
 
   useEffect(() => {
     if (!artifact) return;
@@ -118,25 +121,17 @@ export function ArtifactPane({ rowWidth, availableWidth, resetKey }: ArtifactPan
 
   const handleCopy = () => {
     if (!artifact) return;
-    const finish = () => {
+    void copyText(artifact.code).then((done) => {
+      if (!done) {
+        toast.error("Couldn't copy the code");
+        return;
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
-    };
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(artifact.code).then(finish, () => {});
-    } else {
-      finish();
-    }
+    });
   };
 
-  const sanitizedSvg = useMemo(() => {
-    if (artifact?.kind !== 'svg') return null;
-    return DOMPurify.sanitize(artifact.code, {
-      USE_PROFILES: { svg: true, svgFilters: true },
-      FORBID_TAGS: ['script', 'foreignObject'],
-      FORBID_ATTR: ['onload', 'onerror', 'onclick'],
-    });
-  }, [artifact]);
+  const drawing = useMemo(() => (artifact?.kind === 'svg' ? svgImageUrl(artifact.code) : null), [artifact]);
 
   const lines = useMemo(() => (artifact ? artifact.code.split('\n') : []), [artifact]);
 
@@ -256,11 +251,14 @@ export function ArtifactPane({ rowWidth, availableWidth, resetKey }: ArtifactPan
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto bg-surface-sunken">
-        {tab === 'preview' && sanitizedSvg !== null ? (
-          <div
-            className="flex min-h-full items-center justify-center p-6"
-            dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
-          />
+        {tab === 'preview' && supportsPreview ? (
+          <div className="flex min-h-full items-center justify-center p-6">
+            {drawing ? (
+              <img src={drawing} alt={artifact.title} className="max-w-full object-contain" />
+            ) : (
+              <p className="text-sm text-text-secondary">This drawing can&apos;t be shown.</p>
+            )}
+          </div>
         ) : (
           <div className="p-4 font-mono text-xs leading-relaxed">
             <table className="w-full border-collapse">

@@ -67,6 +67,16 @@ describe('code blocks in the read-only viewer', () => {
     }
   });
 
+  it('offers the side pane as soon as there is one, and no longer than that', async () => {
+    const view = render(<TiptapViewer content={fence('js', 'const late = 1;')} />);
+    await waitFor(() => expect(view.container.querySelector('.code-block-frame')).not.toBeNull());
+    expect(screen.queryByRole('button', { name: 'Open code in side pane' })).toBeNull();
+    const unregister = useArtifactStore.getState().registerPane();
+    expect(screen.getByRole('button', { name: 'Open code in side pane' })).toBeInTheDocument();
+    unregister();
+    expect(screen.queryByRole('button', { name: 'Open code in side pane' })).toBeNull();
+  });
+
   it('draws a closed mermaid fence once, however often it mounts, and sanitises the SVG', async () => {
     const source = 'flowchart LR\n  A1 --> B1';
     const first = render(<TiptapViewer content={`Intro.\n\n${fence('mermaid', source)}\n\nAfter.`} />);

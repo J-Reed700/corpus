@@ -5,6 +5,8 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 
 import { useArtifactStore } from '@/shared/artifacts/artifactStore';
+import { toast } from '@/stores/toastStore';
+import { copyText } from '@/utils/clipboard';
 
 import { MermaidFigure } from '../mermaid/MermaidFigure';
 
@@ -109,22 +111,26 @@ function framedCodeBlock(node: ProseMirrorNode, prefix: string) {
   });
   actions.appendChild(wrapBtn);
 
-  if (useArtifactStore.getState().paneCount > 0) {
-    const inspectBtn = document.createElement('button');
-    inspectBtn.type = 'button';
-    inspectBtn.className = 'code-block-btn';
-    inspectBtn.setAttribute('aria-label', 'Open code in side pane');
-    inspectBtn.textContent = 'Pane';
-    inspectBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      useArtifactStore.getState().open({
-        code: currentNode.textContent,
-        language,
-      });
+  const inspectBtn = document.createElement('button');
+  inspectBtn.type = 'button';
+  inspectBtn.className = 'code-block-btn';
+  inspectBtn.setAttribute('aria-label', 'Open code in side pane');
+  inspectBtn.textContent = 'Pane';
+  inspectBtn.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    useArtifactStore.getState().open({
+      code: currentNode.textContent,
+      language,
     });
-    actions.appendChild(inspectBtn);
-  }
+  });
+  // Follows the store: a saved answer is drawn before the pane beside it is ready.
+  const offerPane = ({ paneCount }: { paneCount: number }) => {
+    inspectBtn.hidden = paneCount === 0;
+  };
+  offerPane(useArtifactStore.getState());
+  const stopFollowing = useArtifactStore.subscribe(offerPane);
+  actions.appendChild(inspectBtn);
 
   let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
   const copyBtn = document.createElement('button');
@@ -135,8 +141,11 @@ function framedCodeBlock(node: ProseMirrorNode, prefix: string) {
   copyBtn.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    const text = currentNode.textContent;
-    const finish = () => {
+    void copyText(currentNode.textContent).then((copied) => {
+      if (!copied) {
+        toast.error("Couldn't copy the code");
+        return;
+      }
       copyBtn.textContent = 'Copied';
       copyBtn.dataset.copied = 'true';
       if (copyResetTimer !== null) clearTimeout(copyResetTimer);
@@ -145,12 +154,7 @@ function framedCodeBlock(node: ProseMirrorNode, prefix: string) {
         delete copyBtn.dataset.copied;
         copyResetTimer = null;
       }, 1600);
-    };
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text).then(finish, () => {});
-    } else {
-      finish();
-    }
+    });
   });
   actions.appendChild(copyBtn);
 
@@ -180,6 +184,7 @@ function framedCodeBlock(node: ProseMirrorNode, prefix: string) {
     ignoreMutation: (mutation: { type: string; target: Node }) =>
       header.contains(mutation.target) || mutation.target === dom,
     destroy: () => {
+      stopFollowing();
       if (copyResetTimer !== null) clearTimeout(copyResetTimer);
     },
   };
