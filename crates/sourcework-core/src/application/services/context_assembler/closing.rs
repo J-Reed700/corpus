@@ -34,21 +34,29 @@ impl ClosingMessage {
             .count()
     }
 
-    /// The message with its `keep` best documents and every saved memory,
-    /// asking what `input` says for those documents. It is the whole message
-    /// byte for byte up to the first document left out, so a server that has
-    /// read one of the two reads only the rest of the other.
+    /// The message with its `keep` best documents, the ones at `always`
+    /// whatever their rank, and every saved memory, asking what `input` says
+    /// for those documents. It is the whole message byte for byte up to the
+    /// first document left out, so a server that has read one of the two reads
+    /// only the rest of the other.
     pub fn with_best_documents(
         &self,
         keep: usize,
+        always: &[usize],
         input: impl FnOnce(&[usize]) -> String,
     ) -> ShorterMessage {
-        let mut documents = Vec::with_capacity(keep.min(self.blocks.len()));
+        let mut documents = Vec::with_capacity(keep.min(self.blocks.len()) + always.len());
+        let mut best = 0;
         let blocks: Vec<KeptEvidenceBlock> = self
             .blocks
             .iter()
             .filter(|block| match block.doc_index {
-                Some(index) if documents.len() < keep => {
+                Some(index) if always.contains(&index) => {
+                    documents.push(index);
+                    true
+                }
+                Some(index) if best < keep => {
+                    best += 1;
                     documents.push(index);
                     true
                 }

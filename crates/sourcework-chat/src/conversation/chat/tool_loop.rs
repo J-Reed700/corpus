@@ -79,6 +79,15 @@ pub struct ToolLoopOutcome {
     pub from_first_read: bool,
 }
 
+/// Partial streamed text captured when the user cancels a turn mid-stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PartialReply {
+    pub(super) text: String,
+    /// True when cancellation happened during the first read, before the full
+    /// request was ever sent.
+    pub(super) from_first_read: bool,
+}
+
 /// The request the turn assembled, as the loop sends its first round.
 pub(super) struct LoopRequest<'a> {
     /// `input` with only its best evidence, asked first; `input` is sent when
@@ -151,7 +160,7 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
     // The folder of an Explorer conversation; `None` for every other turn. The
     // folder tools are only in `request.tools` when this is set.
     source: Option<&super::TurnSource>,
-    partial_out: &mut Option<String>,
+    partial_out: &mut Option<PartialReply>,
 ) -> Result<ToolLoopOutcome> {
     use sourcework_core::application::ports::llm_port::InferencePriority;
 
@@ -285,8 +294,11 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
         fetched,
         sources,
     );
+    let mut in_first_read = false;
     let loop_result = run::LoopRun {
         first_read,
+        in_first_read: &mut in_first_read,
+        first_read_attempted: false,
         conversation,
         calls,
         window,
@@ -326,7 +338,10 @@ pub(super) async fn run_agentic_tool_loop_with_partial(
         }
         Err(error) => {
             if super::cancellation::is_cancellation(&error) {
-                *partial_out = emitter.finish_cancelled();
+                *partial_out = emitter.finish_cancelled().map(|text| PartialReply {
+                    text,
+                    from_first_read: in_first_read,
+                });
             } else {
                 emitter.done();
             }
@@ -395,7 +410,7 @@ fn answer_was_cut_short(finish_reason: &str, text: &str, has_tool_calls: bool) -
     if finish_reason.eq_ignore_ascii_case("failed")
         || (cut_short && (text.trim().is_empty() || has_tool_calls))
     {
-        return Err(AppError::InvalidState(format!(
+        return Err(AppError::AnswerCutOff(format!(
             "Model stopped before completion: {finish_reason}"
         )));
     }

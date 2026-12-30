@@ -10,7 +10,7 @@ use super::run::LoopRun;
 use super::written_calls::WrittenCalls;
 use super::{elapsed_ms, round_result_line};
 use sourcework_core::application::ports::llm_port::{CompletionInput, CompletionResponse};
-use sourcework_core::shared::error::Result;
+use sourcework_core::shared::error::{AppError, Result};
 use std::time::Instant;
 use tracing::{info, warn};
 
@@ -37,7 +37,9 @@ impl<'a> LoopRun<'a> {
             .map_or(WrittenCalls::Shown, WrittenCalls::Run);
         let started = Instant::now();
         let whole = std::mem::replace(self.conversation.transcript_mut(), input);
-        self.emitter.hold_back(READ_ON);
+        *self.in_first_read = true;
+        self.first_read_attempted = true;
+        let hold = self.emitter.hold_back(READ_ON);
         let generated = generation::generate(
             self.llm.as_ref(),
             &mut self.conversation,
@@ -49,6 +51,7 @@ impl<'a> LoopRun<'a> {
             written_calls,
         )
         .await;
+        drop(hold);
         *self.conversation.transcript_mut() = whole;
         self.timings.llm_stream_ms = self
             .timings
@@ -60,6 +63,13 @@ impl<'a> LoopRun<'a> {
                 warn!(%error, "The turn ran out of time on its first read; answering from everything it found");
                 self.emitter.reset_retry()?;
                 self.forced = Some(LastRound::OutOfTime);
+                *self.in_first_read = false;
+                return Ok(None);
+            }
+            Err(error @ AppError::AnswerCutOff(_)) => {
+                warn!(%error, "The first read stopped before completion; reading everything found");
+                self.emitter.reset_retry()?;
+                *self.in_first_read = false;
                 return Ok(None);
             }
             Err(error) => return Err(error),
@@ -74,6 +84,7 @@ impl<'a> LoopRun<'a> {
             );
             step.done(Some("needs the rest of what was found".into()));
             self.emitter.reset_retry()?;
+            *self.in_first_read = false;
             return Ok(None);
         }
         // Settled against a transcript of its own: no round follows an answer.
@@ -90,11 +101,31 @@ impl<'a> LoopRun<'a> {
     }
 }
 
+fn is_ident_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+/// Whether `text` contains `word` as a standalone identifier rather than as
+/// part of another word like `READ_ONLY`, `READ_ONCE`, or `THREAD_ON`.
+fn contains_sentinel_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(pos, matched)| {
+        let before_ok = text
+            .get(..pos)
+            .and_then(|before| before.chars().next_back())
+            .is_none_or(|ch| !is_ident_char(ch));
+        let after_ok = text
+            .get(pos + matched.len()..)
+            .and_then(|after| after.chars().next())
+            .is_none_or(|ch| !is_ident_char(ch));
+        before_ok && after_ok
+    })
+}
+
 /// Whether the reply is the answer. A call for a tool is not: it is what the
 /// model does when the passages fall short, and the ones not shown may hold
 /// what it would look for.
 fn answers(response: &CompletionResponse) -> bool {
     response.tool_calls.is_empty()
         && !response.text.trim().is_empty()
-        && !response.text.contains(READ_ON)
+        && !contains_sentinel_word(&response.text, READ_ON)
 }

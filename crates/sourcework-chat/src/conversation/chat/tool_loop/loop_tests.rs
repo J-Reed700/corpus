@@ -25,7 +25,8 @@ use std::sync::{Arc, Mutex};
 
 const CONVERSATION: &str = "tool-loop-conversation";
 
-/// One step of a model's script: a reply, a delayed reply, or a refused prompt.
+/// One step of a model's script: a reply, a delayed reply, a refused prompt, or
+/// a reply the server cut off.
 enum Scripted {
     Reply(CompletionResponse),
     /// A reply that takes this long to write.
@@ -33,6 +34,9 @@ enum Scripted {
     /// The prompt refused before it was sent: this many tokens, counted
     /// exactly, against the reported window.
     Refuse(usize),
+    /// The output limit reached before any answer, as the bundled server
+    /// reports it.
+    CutOff,
 }
 
 impl From<CompletionResponse> for Scripted {
@@ -119,6 +123,9 @@ impl sourcework_core::application::ports::CompletionPort for Model {
                 counted_exactly: true,
                 message: "The prompt does not fit.".into(),
             }),
+            Some(Scripted::CutOff) => Err(AppError::AnswerCutOff(
+                "the model used its whole answer budget".into(),
+            )),
             // Out of script: wait to be stopped.
             None => std::future::pending().await,
         }
