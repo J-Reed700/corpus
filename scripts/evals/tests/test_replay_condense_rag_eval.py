@@ -19,7 +19,7 @@ NOTES_RS = ROOT / "crates/lattice-chat/src/conversation/chat/tool_loop/research_
 NOTES_TESTS_RS = ROOT / "crates/lattice-chat/src/conversation/chat/tool_loop/research_notes/tests.rs"
 ASK_DIAGNOSTICS_RS = ROOT / "crates/lattice-core/src/application/services/model_contract/ask/diagnostics.rs"
 SCRIPTED_RS = ROOT / "crates/lattice-core/src/application/services/model_contract/test_support/scripted.rs"
-LLM_PORT_RS = ROOT / "crates/lattice-core/src/application/ports/llm_port.rs"
+LLM_PORT_RS = ROOT / "crates/lattice-core/src/application/ports/ai/llm_port/mod.rs"
 SNAPSHOT = ROOT / "crates/lattice-chat/tests/prompt-snapshots/research-notes.txt"
 STRING = r'"((?:[^"\\]|\\.)*)"'
 

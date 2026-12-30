@@ -19,7 +19,7 @@ NOTES_RS = CHAT / "tool_loop/research_notes.rs"
 ROOM_RS = CHAT / "tool_loop/room.rs"
 TOOL_LOOP_RS = CHAT / "tool_loop.rs"
 PROMPT_SETTINGS_RS = CHAT / "prompt_settings.rs"
-LLM_PORT_RS = ROOT / "crates/lattice-core/src/application/ports/llm_port.rs"
+LLM_PORT_RS = ROOT / "crates/lattice-core/src/application/ports/ai/llm_port/mod.rs"
 BUDGET_RS = ROOT / "crates/lattice-core/src/application/services/context_assembler/budget.rs"
 STRING = r'"((?:[^"\\]|\\.)*)"'
 
