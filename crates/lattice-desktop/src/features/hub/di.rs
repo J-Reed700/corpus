@@ -346,8 +346,16 @@ impl ReindexRunner for ContainerReindexRunner {
             .await;
         if let Err(error) = &indexed {
             if is_about_the_file(error) {
-                waiting_documents::mark_failed(self.container.database(), document_id, error)
-                    .await?;
+                if let Err(mark_error) =
+                    waiting_documents::mark_failed(self.container.database(), document_id, error)
+                        .await
+                {
+                    tracing::warn!(
+                        document_id,
+                        error = %mark_error,
+                        "Could not record failed status for adopted hub document"
+                    );
+                }
             }
         }
         indexed.map(|_| ())

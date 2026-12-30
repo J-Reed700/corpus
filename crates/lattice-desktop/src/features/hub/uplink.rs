@@ -37,6 +37,10 @@ pub struct UplinkJobPayload {
     /// another Hub never sends queued documents to the wrong server.
     #[serde(default)]
     pub hub_url: Option<String>,
+    /// Whether this upload was queued by a space's Auto-push setting rather
+    /// than sent by hand, so disabling Auto-push cancels only automatic jobs.
+    #[serde(default)]
+    pub automatic: bool,
 }
 
 /// Resolves a spoke bearer token without logging or leaking it.
@@ -366,7 +370,7 @@ impl HubUplinkService {
             return Ok(None);
         }
         let job_id = self
-            .enqueue_document(document_id, Some(&target_vault))
+            .enqueue_document_with_origin(document_id, Some(&target_vault), true)
             .await?;
         Ok(Some(job_id))
     }
@@ -390,6 +394,16 @@ impl HubUplinkService {
         document_id: &str,
         target_vault: Option<&str>,
     ) -> Result<String> {
+        self.enqueue_document_with_origin(document_id, target_vault, false)
+            .await
+    }
+
+    async fn enqueue_document_with_origin(
+        &self,
+        document_id: &str,
+        target_vault: Option<&str>,
+        automatic: bool,
+    ) -> Result<String> {
         if self.is_restricted(document_id).await? {
             return Err(AppError::InvalidInput(RESTRICTED_DOCUMENT.to_owned()));
         }
@@ -397,15 +411,25 @@ impl HubUplinkService {
             .await?
             .hub_url
             .ok_or_else(|| AppError::InvalidInput("Connect to a Hub before sending".into()))?;
-        // The Hub is part of the id: sent to another one, it is another upload.
+        // The Hub and origin are part of the id: sent to another Hub is another
+        // upload, and an automatic send for a space never collides with one
+        // sent by hand to the same space. Neither prefix is the bare `hub.uplink`
+        // of jobs saved before `automatic` existed: their payloads differ, and
+        // the job queue refuses an id it knows with another payload.
+        let prefix = if automatic {
+            "hub.uplink:auto"
+        } else {
+            "hub.uplink:manual"
+        };
         let operation_id = format!(
-            "hub.uplink:{hub_url}:{document_id}:{}",
+            "{prefix}:{hub_url}:{document_id}:{}",
             target_vault.unwrap_or("default")
         );
         let payload = UplinkJobPayload {
             document_id: document_id.to_owned(),
             target_vault: target_vault.map(str::to_owned),
             hub_url: Some(hub_url),
+            automatic,
         };
         let requested = serde_json::to_value(&payload).map_err(|err| {
             AppError::InternalError(format!("Failed to encode uplink job: {err}"))

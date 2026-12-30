@@ -203,7 +203,7 @@ async fn sweep_cas_tmp_once(cas: &ContentAddressedStorage) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+    use crate::tests::common::migrated_database;
     use lattice_core::application::ports::EmbeddingPort;
     use lattice_core::shared::error::Result as AppResult;
     use std::time::Duration;
@@ -278,10 +278,7 @@ mod tests {
     #[tokio::test]
     async fn documents_left_waiting_when_the_app_quit_are_indexed_at_the_next_launch() {
         let data = tempfile::tempdir().unwrap();
-        let connection = DatabaseConnection::new(data.path().join("app.db"))
-            .await
-            .unwrap();
-        initialize_database(connection.database()).await.unwrap();
+        let connection = migrated_database(data.path().join("app.db")).await.unwrap();
         let database = connection.database();
         for (id, text, came_through_a_hub) in [
             ("readable", "Otters hold hands while they sleep.", true),
