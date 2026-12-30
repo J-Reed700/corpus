@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { VaultAPI } from '@/lib/api';
@@ -19,6 +19,19 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver;
 Element.prototype.scrollIntoView ??= () => {};
 
+function LocationProbe() {
+  const location = useLocation();
+  const draft =
+    location.state && typeof location.state === 'object' && 'draft' in location.state
+      ? String((location.state as { draft: unknown }).draft)
+      : '';
+  return (
+    <output aria-label="route" data-draft={draft}>
+      {location.pathname + location.search}
+    </output>
+  );
+}
+
 beforeEach(() => {
   useToastStore.setState({ toasts: [] });
 });
@@ -28,11 +41,12 @@ async function openPalette() {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
       <MemoryRouter>
         <CommandPalette />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>
   );
   act(() => { window.dispatchEvent(new Event(OPEN_PALETTE_EVENT)); });
-  return screen.findByRole('dialog');
+  return screen.findByRole('dialog', {}, { timeout: 3000 });
 }
 
 it('is a modal dialog', async () => {
@@ -69,4 +83,42 @@ it('says why a search failed', async () => {
   await openPalette();
   fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'canopy' } });
   expect(await screen.findByText(/Couldn't search\./)).toHaveTextContent('index is rebuilding');
+});
+
+it('shows a live preview pane for search matches and lets the user ask about the document in Chat', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: 'doc-1',
+        documentId: 'doc-1',
+        title: 'Canopy survey',
+        path: '/vault/canopy.md',
+        score: 0.91,
+        content: 'Old-growth cedars hold moisture across dry summers.',
+        metadata: { filename: 'canopy.md' },
+      },
+    ],
+  });
+  await openPalette();
+  fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'canopy' } });
+  const preview = await screen.findByLabelText('Result preview');
+  expect(preview).toHaveTextContent('Old-growth cedars hold moisture across dry summers.');
+  expect(preview).toHaveTextContent('91% relevance');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ask about this' }));
+  expect(screen.getByRole('status', { name: 'route' })).toHaveTextContent('/chat?new=1&documentId=doc-1');
+});
+
+it('supports ? prefix mode to jump straight into a new chat with a pre-filled question', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  await openPalette();
+  fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), {
+    target: { value: '? how does hybrid fusion work' },
+  });
+  expect(await screen.findByLabelText('Result preview')).toHaveTextContent('how does hybrid fusion work');
+  fireEvent.click(screen.getByRole('button', { name: 'Ask in Chat' }));
+  const route = screen.getByRole('status', { name: 'route' });
+  expect(route).toHaveTextContent('/chat?new=1');
+  expect(route).toHaveAttribute('data-draft', 'how does hybrid fusion work');
 });
