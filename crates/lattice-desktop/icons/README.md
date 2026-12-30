@@ -1,7 +1,7 @@
 # App Icons
 
-The Lattice icon is a 4x4 node lattice whose left column and bottom row are
-lit, tracing an L. It is drawn procedurally by
+The Sourcework icon is five lines of text whose short second and fourth lines
+turn them into an S. It is drawn procedurally by
 `scripts/dev/generate-app-icon.mjs`. Do not edit the PNG/ICNS/ICO files by hand.
 
 To change the icon, edit the script, then regenerate:

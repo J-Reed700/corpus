@@ -11,7 +11,7 @@ import {
 } from '@/features/model/shell';
 
 import { ToastContainer } from './components/Toast';
-import { LatticeMark } from './components/ui/display/LatticeMark';
+import { AppMark } from './components/ui/display/AppMark';
 import { TooltipProvider } from './components/ui/primitives/tooltip';
 import { useVaultConflictListener } from './features/vault/hooks/useVaultConflictListener';
 import { useVaultFocusRescan } from './features/vault/hooks/useVaultFocusRescan';
@@ -53,7 +53,7 @@ function App() {
       <div className="matte-grain flex h-screen items-center justify-center bg-bg">
         <div className="flex items-center gap-2.5 text-text-tertiary">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-muted ring-1 ring-inset ring-accent/20">
-            <LatticeMark className="h-4 w-4 text-accent" />
+            <AppMark className="h-4 w-4 text-accent" />
           </span>
           <span className="editorial-display font-serif text-lg font-medium tracking-[-0.015em]">Sourcework</span>
         </div>

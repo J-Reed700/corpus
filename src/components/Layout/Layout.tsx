@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
-import { LatticeMark } from '@/components/ui/display/LatticeMark';
+import { AppMark } from '@/components/ui/display/AppMark';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
@@ -191,7 +191,7 @@ export function Layout() {
       >
         <div data-tauri-drag-region className={cn('mb-3 flex h-8 items-center justify-center gap-2.5', wide('xl:justify-start xl:px-2'))} aria-label="Sourcework">
           <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted shadow-control ring-1 ring-inset ring-accent/20">
-            <LatticeMark className="h-[15px] w-[15px] text-accent" />
+            <AppMark className="h-4 w-4 text-accent" />
           </span>
           <span className={cn('pointer-events-none hidden font-sans text-md font-semibold tracking-[-0.025em] text-text-primary', wide('xl:block'))}>Sourcework</span>
         </div>
