@@ -1,15 +1,19 @@
 /**
  * useApplyTheme Hook
  *
- * Applies theme from canonical backend settings (ui.theme) to document.
+ * Applies theme from canonical backend settings (ui.theme) plus local
+ * appearance preferences (color palette preset and translucent sidebar)
+ * to `document.documentElement`.
  *
  * Usage:
  *   Call once at the app root (App.tsx) to apply theme globally.
  */
 
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
+import { hasWindowMaterial } from '@/lib/windowMaterial';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
+import { useAppearanceStore } from '@/stores/appearanceStore';
 
 type ResolvedTheme = 'light' | 'dark';
 // Also read by public/theme-bootstrap.js before the application bundle loads.
@@ -41,19 +45,27 @@ function subscribeSystemTheme(onChange: () => void): () => void {
 export function useApplyTheme() {
   const { data } = useSettingsQuery();
   const theme = useEffectiveTheme();
+  const preset = useAppearanceStore((state) => state.preset);
+  const vibrancy = useAppearanceStore((state) => state.vibrancy);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     const isDark = theme === 'dark';
-    const themeChanged =
+    const nextVibrancy = vibrancy ? 'on' : 'off';
+    const visualChanged =
       root.getAttribute('data-theme') !== theme ||
-      root.classList.contains('dark') !== isDark;
-    if (themeChanged) {
+      root.classList.contains('dark') !== isDark ||
+      root.getAttribute('data-preset') !== preset;
+    if (visualChanged) {
       root.setAttribute('data-theme-switching', '');
     }
     root.setAttribute('data-theme', theme);
+    root.setAttribute('data-preset', preset);
+    root.setAttribute('data-vibrancy', nextVibrancy);
+    root.toggleAttribute('data-window-material', hasWindowMaterial());
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = theme;
-    if (themeChanged) {
+    if (visualChanged) {
       // Flush style recalculation while transitions are suppressed so theme
       // colors snap synchronously without a mid-transition contrast inversion.
       void root.offsetHeight;
@@ -68,7 +80,24 @@ export function useApplyTheme() {
         // A storage failure must not prevent applying the saved preference.
       }
     }
-  }, [data, theme]);
+  }, [data, theme, preset, vibrancy]);
+
+  // Native desktop polish: subtly quiet sidebar chrome when the window moves to the background.
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncFocus = () => {
+      root.setAttribute('data-window-focused', document.hasFocus() ? 'true' : 'false');
+    };
+    const onFocus = () => root.setAttribute('data-window-focused', 'true');
+    const onBlur = () => root.setAttribute('data-window-focused', 'false');
+    syncFocus();
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 }
 
 /** Keep JS-rendered previews in sync with the same theme as the app shell. */

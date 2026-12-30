@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
 import {
+  ArrowUpRight,
   Bookmark,
   BookOpen,
   Brain,
@@ -25,6 +26,7 @@ import {
   NotebookPen,
   Search,
   Settings as SettingsIcon,
+  Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react'
@@ -35,7 +37,7 @@ import { useClearCacheMutation } from '@/features/cache/hooks/useClearCacheMutat
 import { chooseFiles, chooseFolder, fetchDocument, openFilePath, useAddToLibrary } from '@/features/files'
 import type { RecentItem } from '@/features/palette/hooks/useCommandPalette'
 import { fromDocumentMetadata, fromSearchResult, type ResolvedReaderTarget } from '@/features/reading'
-import { quickSearchDocuments } from '@/features/search/shell'
+import { quickSearchDocuments, scaleFusedScores } from '@/features/search/shell'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { useDebounce } from '@/hooks/useDebounce'
 import { describeFailure } from '@/lib/errorHandling'
@@ -54,6 +56,14 @@ const NO_RESULTS: SearchResult[] = []
 
 /** Two characters, not all spaces, before the library is searched. */
 const isSearchable = (query: string) => query.length >= 2 && query.trim().length > 0
+
+/**
+ * The palette opens the highlighted row on any Enter pressed inside it. A
+ * focused button keeps its own Enter; ⌘↵ still means "Ask in Chat" there.
+ */
+const keepEnterOnButton = (event: ReactKeyboardEvent<HTMLElement>) => {
+  if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) event.stopPropagation()
+}
 
 export interface CommandPaletteDialogProps {
   isOpen: boolean
@@ -90,8 +100,14 @@ export function CommandPaletteDialog({
     [registeredCommands],
   )
   const [searchQuery, setSearchQuery] = useState('')
-  const debouncedSearchQuery = useDebounce(searchQuery, 300)
-  const searchActive = isSearchable(searchQuery)
+  const [selectedValue, setSelectedValue] = useState('')
+
+  const isAskMode = searchQuery.trimStart().startsWith('?')
+  const askQuestion = isAskMode ? searchQuery.trimStart().slice(1).trim() : ''
+  const effectiveQuery = isAskMode ? askQuestion : searchQuery
+
+  const debouncedSearchQuery = useDebounce(effectiveQuery, 300)
+  const searchActive = isSearchable(effectiveQuery)
   const quickSearch = useQuery({
     queryKey: ['search', 'quick', debouncedSearchQuery] as const,
     queryFn: async () => {
@@ -104,16 +120,33 @@ export function CommandPaletteDialog({
     retry: false,
     staleTime: 0,
   })
-  const searchResults = searchActive ? quickSearch.data ?? NO_RESULTS : NO_RESULTS
-  const isSearching = searchActive && (searchQuery !== debouncedSearchQuery || quickSearch.isFetching)
+  const found = searchActive ? quickSearch.data ?? NO_RESULTS : NO_RESULTS
+  const searchResults = useMemo(() => scaleFusedScores(found), [found])
+  const isSearching = searchActive && (effectiveQuery !== debouncedSearchQuery || quickSearch.isFetching)
   const searchError =
     searchActive && !isSearching && quickSearch.isError
       ? quickSearch.error instanceof Error ? quickSearch.error.message : 'Search failed'
       : null
 
   useEffect(() => {
-    if (!isOpen) setSearchQuery('')
+    if (!isOpen) {
+      setSearchQuery('')
+      setSelectedValue('')
+    }
   }, [isOpen])
+
+  // Keep preview focused on the highlighted search result (falling back to the first match).
+  const activeSearchResult = useMemo<SearchResult | null>(() => {
+    if (searchResults.length === 0) return null
+    if (selectedValue.startsWith('search-result-')) {
+      const id = selectedValue.slice('search-result-'.length)
+      const matched = searchResults.find((item) => item.id === id)
+      if (matched) return matched
+    }
+    return searchResults[0] ?? null
+  }, [searchResults, selectedValue])
+
+  const showTwoPane = (searchActive && searchResults.length > 0) || isAskMode
 
   const run = useCallback(
     (action: () => void | Promise<void>): void => {
@@ -137,6 +170,18 @@ export function CommandPaletteDialog({
         }
         navigate(`/ingest?tab=${tab}`)
       }),
+    [navigate, run],
+  )
+
+  const handleAskInChat = useCallback(
+    (prompt: string, documentId?: string) => {
+      run(() => {
+        const params = new URLSearchParams({ new: '1' })
+        if (documentId) params.set('documentId', documentId)
+        const trimmed = prompt.trim()
+        navigate(`/chat?${params.toString()}`, trimmed ? { state: { draft: trimmed } } : undefined)
+      })
+    },
     [navigate, run],
   )
 
@@ -245,7 +290,7 @@ export function CommandPaletteDialog({
 
   const handleSearchResultSelect = useCallback(
     async (result: SearchResult) => {
-      addRecentSearch(searchQuery)
+      addRecentSearch(effectiveQuery)
       addRecentDocument(result.id, result.metadata.filename ?? result.title)
       close()
       try {
@@ -266,12 +311,30 @@ export function CommandPaletteDialog({
         toast.error("Couldn't open document", { message: getErrorMessage(error) })
       }
     },
-    [addRecentDocument, addRecentSearch, api, close, onPreviewTarget, searchQuery],
+    [addRecentDocument, addRecentSearch, api, close, effectiveQuery, onPreviewTarget],
+  )
+
+  const handlePaletteKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        if (isAskMode && askQuestion) {
+          event.preventDefault()
+          handleAskInChat(askQuestion)
+          return
+        }
+        if (activeSearchResult) {
+          event.preventDefault()
+          const docId = activeSearchResult.documentId || activeSearchResult.id
+          handleAskInChat('', docId)
+        }
+      }
+    },
+    [activeSearchResult, askQuestion, handleAskInChat, isAskMode],
   )
 
   const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC')
   const cmd = isMac ? '⌘' : 'Ctrl+'
-  const showCommands = searchQuery.length < 2
+  const showCommands = !isAskMode && searchQuery.length < 2
 
   const renderRegisteredGroup = (group: (typeof registeredGroups)[number]) => (
     <Command.Group key={group.heading} heading={group.heading} className="command-group">
@@ -294,6 +357,13 @@ export function CommandPaletteDialog({
     </Command.Group>
   )
 
+  const toggleAskPrefix = () => {
+    setSearchQuery((prev) => {
+      const trimmed = prev.trimStart()
+      return trimmed.startsWith('?') ? trimmed.slice(1).trimStart() : `? ${prev}`
+    })
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent
@@ -301,11 +371,20 @@ export function CommandPaletteDialog({
         hideClose
         overlayClassName="command-palette-backdrop overlay-fade"
         className="command-palette-container surface-pop"
+        data-two-pane={showTwoPane ? 'true' : 'false'}
         aria-describedby={undefined}
         aria-modal="true"
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <Command className="command-palette" label="Command palette" shouldFilter={searchQuery.length < 2}>
+        <Command
+          className="command-palette"
+          label="Command palette"
+          value={selectedValue}
+          onValueChange={setSelectedValue}
+          shouldFilter={showCommands}
+          // On the palette itself: it reads this first, and leaves a prevented Enter alone.
+          onKeyDown={handlePaletteKeyDown}
+        >
           <div className="command-input-wrapper group">
             <Search className="command-input-icon transition-colors group-focus-within:text-accent" strokeWidth={1.75} />
             <Command.Input
@@ -316,122 +395,242 @@ export function CommandPaletteDialog({
               onValueChange={setSearchQuery}
             />
             {isSearching && <span className="command-input-loading">Searching…</span>}
+            <button
+              type="button"
+              onClick={toggleAskPrefix}
+              onKeyDown={keepEnterOnButton}
+              aria-pressed={isAskMode}
+              className="command-mode-chip"
+              title="Prefix with ? to ask in a new chat"
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <span>? Ask</span>
+            </button>
           </div>
 
-          <Command.List className="command-list">
-            <Command.Empty className="command-empty">
-              {searchError ? `Couldn't search. ${searchError}` : 'No matches.'}
-            </Command.Empty>
+          <div className="command-palette-body">
+            <Command.List className="command-list">
+              <Command.Empty className="command-empty">
+                {searchError ? `Couldn't search. ${searchError}` : 'No matches.'}
+              </Command.Empty>
 
-            {searchQuery.length >= 2 && searchResults.length > 0 && (
-              <Command.Group heading="Documents" className="command-group">
-                {searchResults.map((result) => {
-                  const name = result.metadata.filename ?? result.title
-                  const path = result.path ?? (typeof result.metadata.path === 'string' ? result.metadata.path : '')
-                  return (
-                    <Command.Item
-                      key={result.id}
-                      value={`search-result-${result.id}`}
-                      onSelect={handleAsyncEvent(() => handleSearchResultSelect(result))}
-                      className="command-item group rounded-lg outline-hidden transition-colors duration-75"
-                    >
-                      <div className="flex items-start gap-3 px-3 py-2">
-                        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-colors duration-75 group-aria-selected:text-accent" strokeWidth={1.75} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span className="truncate text-sm text-text-primary group-aria-selected:font-medium">{name}</span>
-                            <span className="shrink-0 font-mono text-xxs tabular-nums text-text-muted group-aria-selected:text-accent">
-                              {result.score.toFixed(2)}
-                            </span>
-                          </div>
-                          {path ? <p className="truncate text-xs text-text-muted">{path}</p> : null}
-                          {result.content ? (
-                            <p className="mt-0.5 line-clamp-2 text-xs text-text-tertiary">{result.content}</p>
-                          ) : null}
+              {isAskMode && (
+                <Command.Group heading="Ask in Chat" className="command-group">
+                  <Command.Item
+                    value="ask-in-chat"
+                    onSelect={() => handleAskInChat(askQuestion)}
+                    className="command-item group rounded-lg outline-hidden transition-colors duration-75"
+                  >
+                    <div className="flex items-start gap-3 px-3 py-2.5">
+                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-text-primary">
+                          {askQuestion ? `Ask “${askQuestion}”` : 'Start a new grounded chat'}
                         </div>
+                        <p className="mt-0.5 text-xs text-text-muted">
+                          Opens a new conversation with your question pre-filled
+                        </p>
                       </div>
-                    </Command.Item>
-                  )
-                })}
-              </Command.Group>
-            )}
+                    </div>
+                  </Command.Item>
+                </Command.Group>
+              )}
 
-            {showCommands && recentSearches.length > 0 && (
-              <Command.Group heading="Recent searches" className="command-group">
-                {recentSearches.map((search) => (
+              {searchActive && searchResults.length > 0 && (
+                <Command.Group heading="Documents" className="command-group">
+                  {searchResults.map((result) => {
+                    const name = result.metadata.filename ?? result.title
+                    const path = result.path ?? (typeof result.metadata.path === 'string' ? result.metadata.path : '')
+                    return (
+                      <Command.Item
+                        key={result.id}
+                        value={`search-result-${result.id}`}
+                        onSelect={handleAsyncEvent(() => handleSearchResultSelect(result))}
+                        className="command-item group rounded-lg outline-hidden transition-colors duration-75"
+                      >
+                        <div className="flex items-start gap-3 px-3 py-2">
+                          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-colors duration-75 group-aria-selected:text-accent" strokeWidth={1.75} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="truncate text-sm text-text-primary group-aria-selected:font-medium">{name}</span>
+                              <span className="shrink-0 font-mono text-xxs tabular-nums text-text-muted group-aria-selected:text-accent">
+                                {result.score.toFixed(2)}
+                              </span>
+                            </div>
+                            {path ? <p className="truncate text-xs text-text-muted">{path}</p> : null}
+                          </div>
+                        </div>
+                      </Command.Item>
+                    )
+                  })}
+                </Command.Group>
+              )}
+
+              {showCommands && recentSearches.length > 0 && (
+                <Command.Group heading="Recent searches" className="command-group">
+                  {recentSearches.map((search) => (
+                    <CommandItem
+                      key={search.id}
+                      icon={Clock}
+                      label={search.label}
+                      onSelect={() => handleRecentSearch(search.label)}
+                      value={`recent-search-${search.label}`}
+                    />
+                  ))}
                   <CommandItem
-                    key={search.id}
-                    icon={Clock}
-                    label={search.label}
-                    onSelect={() => handleRecentSearch(search.label)}
-                    value={`recent-search-${search.label}`}
+                    icon={Trash2}
+                    label="Clear recent searches"
+                    onSelect={clearRecentSearches}
+                    value="clear-recent-searches"
                   />
-                ))}
-                <CommandItem
-                  icon={Trash2}
-                  label="Clear recent searches"
-                  onSelect={clearRecentSearches}
-                  value="clear-recent-searches"
-                />
-              </Command.Group>
+                </Command.Group>
+              )}
+
+              {showCommands && recentDocuments.length > 0 && (
+                <Command.Group heading="Recent documents" className="command-group">
+                  {recentDocuments.map((doc) => (
+                    <CommandItem
+                      key={doc.id}
+                      icon={FileText}
+                      label={doc.label}
+                      onSelect={() => handleRecentDocument(doc.id, doc.label)}
+                      value={`recent-doc-${doc.id}`}
+                    />
+                  ))}
+                </Command.Group>
+              )}
+
+              {showCommands && registeredGroups.filter((group) => !APP_WIDE_PALETTE_GROUPS.has(group.heading)).map(renderRegisteredGroup)}
+
+              {showCommands && (
+                <Command.Group heading="New" className="command-group">
+                  <CommandItem icon={BookOpen} label="New learning program" onSelect={goTo('/studio?new=1')} />
+                  <CommandItem icon={MessageSquarePlus} label="New conversation" shortcut={`${cmd}N`} onSelect={goTo('/chat?new=1')} />
+                  <CommandItem icon={NotebookPen} label="New journal entry" onSelect={goTo('/journals?new=1')} />
+                  <CommandItem icon={FilePlus} label="Add files" onSelect={handleAddFiles} />
+                  <CommandItem icon={FolderPlus} label="Add folder" onSelect={handleAddFolder} />
+                  <CommandItem icon={Globe} label="Add web page" onSelect={goToImport('single-url')} />
+                </Command.Group>
+              )}
+
+              {showCommands && (
+                <Command.Group heading="Go to" className="command-group">
+                  <CommandItem icon={Home} label="Home" shortcut={`${cmd}0`} onSelect={goTo('/home')} />
+                  <CommandItem icon={Search} label="Search" shortcut={`${cmd}1`} onSelect={goTo('/search')} />
+                  <CommandItem icon={FolderOpen} label="Library" shortcut={`${cmd}2`} onSelect={goTo('/files')} />
+                  <CommandItem icon={NotebookPen} label="Journal" shortcut={`${cmd}3`} onSelect={goTo('/journals')} />
+                  <CommandItem icon={MessageCircle} label="Chat" shortcut={`${cmd}4`} onSelect={goTo('/chat')} />
+                  <CommandItem icon={Bookmark} label="References" shortcut={`${cmd}5`} onSelect={goTo('/references')} />
+                  <CommandItem icon={FolderTree} label="Explorer" shortcut={`${cmd}6`} onSelect={goTo('/explorer')} />
+                  <CommandItem icon={BookOpen} label="Studio" shortcut={`${cmd}7`} onSelect={goTo('/studio')} />
+                  <CommandItem icon={GitCompareArrows} label="Review" shortcut={`${cmd}8`} onSelect={goTo('/review')} />
+                  <CommandItem icon={Brain} label="Memory" shortcut={`${cmd}9`} onSelect={goTo('/memory')} />
+                  <CommandItem icon={Columns3} label="Compare" onSelect={goTo('/compare')} />
+                  <CommandItem icon={Layers} label="Flashcards" onSelect={goTo('/studio?section=flashcards')} />
+                  <CommandItem icon={FileSearch} label="Review drills" onSelect={goTo('/studio?drills=open')} />
+                  <CommandItem icon={FilePlus2} label="Import" shortcut={`${cmd}I`} onSelect={goToImport('files')} />
+                  <CommandItem icon={SettingsIcon} label="Settings" shortcut={`${cmd},`} onSelect={goTo('/settings')} />
+                </Command.Group>
+              )}
+
+              {showCommands && registeredGroups.filter((group) => APP_WIDE_PALETTE_GROUPS.has(group.heading)).map(renderRegisteredGroup)}
+
+              {showCommands && (
+                <Command.Group heading="More" className="command-group">
+                  <CommandItem icon={Keyboard} label="Keyboard shortcuts" onSelect={handleShowKeyboardShortcuts} />
+                  <CommandItem icon={Trash2} label="Clear search cache" onSelect={handleClearCache} />
+                </Command.Group>
+              )}
+            </Command.List>
+
+            {showTwoPane && (
+              <aside className="command-preview-pane" aria-label="Result preview" onKeyDown={keepEnterOnButton}>
+                {isAskMode && (!selectedValue.startsWith('search-result-') || !activeSearchResult) ? (
+                  <>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 rounded bg-accent-muted px-1.5 py-0.5 text-xxs font-medium text-accent">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          Ask your library
+                        </span>
+                        {searchResults.length > 0 && (
+                          <span className="font-mono text-xxs tabular-nums text-text-muted">
+                            {searchResults.length} matching {searchResults.length === 1 ? 'source' : 'sources'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-text-primary">
+                        {askQuestion || 'Type any question after ?'}
+                      </p>
+                      <p className="text-xs leading-relaxed text-text-tertiary">
+                        Press Enter to launch a grounded conversation with your question ready in the composer.
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-3">
+                      <button
+                        type="button"
+                        onClick={() => handleAskInChat(askQuestion)}
+                        className="pressable inline-flex h-7 items-center gap-1.5 rounded-md bg-action px-3 text-xs font-medium text-action-fg shadow-action transition-colors duration-fast hover:bg-action-hover"
+                      >
+                        <span>Ask in Chat</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                ) : activeSearchResult ? (
+                  <>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xxs font-medium uppercase tracking-[0.06em] text-accent">
+                          Document preview
+                        </span>
+                        <span className="font-mono text-xxs tabular-nums text-text-muted">
+                          {Math.round(Math.min(1, Math.max(0, activeSearchResult.score)) * 100)}% relevance
+                        </span>
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold text-text-primary">
+                          {activeSearchResult.title && activeSearchResult.metadata.filename && activeSearchResult.title !== activeSearchResult.metadata.filename
+                            ? activeSearchResult.title
+                            : `Preview · ${activeSearchResult.title || activeSearchResult.metadata.filename || 'Untitled document'}`}
+                        </div>
+                        {(activeSearchResult.path ?? (typeof activeSearchResult.metadata.path === 'string' ? activeSearchResult.metadata.path : '')) && (
+                          <p className="mt-0.5 break-all font-mono text-xxs text-text-muted">
+                            {activeSearchResult.path ?? String(activeSearchResult.metadata.path)}
+                          </p>
+                        )}
+                      </div>
+                      {activeSearchResult.content ? (
+                        <div className="command-preview-excerpt">{activeSearchResult.content}</div>
+                      ) : (
+                        <p className="text-xs text-text-muted">No text excerpt available for this match.</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
+                      <button
+                        type="button"
+                        onClick={handleAsyncEvent(() => handleSearchResultSelect(activeSearchResult))}
+                        className="pressable inline-flex h-7 items-center gap-1.5 rounded-md border border-border-default bg-surface px-2.5 text-xs font-medium text-text-primary shadow-control transition-colors duration-fast hover:border-border-strong hover:bg-surface-raised"
+                      >
+                        Open
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleAskInChat('', activeSearchResult.documentId || activeSearchResult.id)
+                        }
+                        className="pressable inline-flex h-7 items-center gap-1.5 rounded-md bg-action px-2.5 text-xs font-medium text-action-fg shadow-action transition-colors duration-fast hover:bg-action-hover"
+                      >
+                        <span>Ask about this</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+              </aside>
             )}
-
-            {showCommands && recentDocuments.length > 0 && (
-              <Command.Group heading="Recent documents" className="command-group">
-                {recentDocuments.map((doc) => (
-                  <CommandItem
-                    key={doc.id}
-                    icon={FileText}
-                    label={doc.label}
-                    onSelect={() => handleRecentDocument(doc.id, doc.label)}
-                    value={`recent-doc-${doc.id}`}
-                  />
-                ))}
-              </Command.Group>
-            )}
-
-            {showCommands && registeredGroups.filter((group) => !APP_WIDE_PALETTE_GROUPS.has(group.heading)).map(renderRegisteredGroup)}
-
-            {showCommands && (
-              <Command.Group heading="New" className="command-group">
-                <CommandItem icon={BookOpen} label="New learning program" onSelect={goTo('/studio?new=1')} />
-                <CommandItem icon={MessageSquarePlus} label="New conversation" shortcut={`${cmd}N`} onSelect={goTo('/chat?new=1')} />
-                <CommandItem icon={NotebookPen} label="New journal entry" onSelect={goTo('/journals?new=1')} />
-                <CommandItem icon={FilePlus} label="Add files" onSelect={handleAddFiles} />
-                <CommandItem icon={FolderPlus} label="Add folder" onSelect={handleAddFolder} />
-                <CommandItem icon={Globe} label="Add web page" onSelect={goToImport('single-url')} />
-              </Command.Group>
-            )}
-
-            {showCommands && (
-              <Command.Group heading="Go to" className="command-group">
-                <CommandItem icon={Home} label="Home" shortcut={`${cmd}0`} onSelect={goTo('/home')} />
-                <CommandItem icon={Search} label="Search" shortcut={`${cmd}1`} onSelect={goTo('/search')} />
-                <CommandItem icon={FolderOpen} label="Library" shortcut={`${cmd}2`} onSelect={goTo('/files')} />
-                <CommandItem icon={NotebookPen} label="Journal" shortcut={`${cmd}3`} onSelect={goTo('/journals')} />
-                <CommandItem icon={MessageCircle} label="Chat" shortcut={`${cmd}4`} onSelect={goTo('/chat')} />
-                <CommandItem icon={Bookmark} label="References" shortcut={`${cmd}5`} onSelect={goTo('/references')} />
-                <CommandItem icon={FolderTree} label="Explorer" shortcut={`${cmd}6`} onSelect={goTo('/explorer')} />
-                <CommandItem icon={BookOpen} label="Studio" shortcut={`${cmd}7`} onSelect={goTo('/studio')} />
-                <CommandItem icon={GitCompareArrows} label="Review" shortcut={`${cmd}8`} onSelect={goTo('/review')} />
-                <CommandItem icon={Brain} label="Memory" shortcut={`${cmd}9`} onSelect={goTo('/memory')} />
-                <CommandItem icon={Columns3} label="Compare" onSelect={goTo('/compare')} />
-                <CommandItem icon={Layers} label="Flashcards" onSelect={goTo('/studio?section=flashcards')} />
-                <CommandItem icon={FileSearch} label="Review drills" onSelect={goTo('/studio?drills=open')} />
-                <CommandItem icon={FilePlus2} label="Import" shortcut={`${cmd}I`} onSelect={goToImport('files')} />
-                <CommandItem icon={SettingsIcon} label="Settings" shortcut={`${cmd},`} onSelect={goTo('/settings')} />
-              </Command.Group>
-            )}
-
-            {showCommands && registeredGroups.filter((group) => APP_WIDE_PALETTE_GROUPS.has(group.heading)).map(renderRegisteredGroup)}
-
-            {showCommands && (
-              <Command.Group heading="More" className="command-group">
-                <CommandItem icon={Keyboard} label="Keyboard shortcuts" onSelect={handleShowKeyboardShortcuts} />
-                <CommandItem icon={Trash2} label="Clear search cache" onSelect={handleClearCache} />
-              </Command.Group>
-            )}
-          </Command.List>
+          </div>
 
           <div className="command-footer">
             <span className="command-footer-hint">
@@ -439,6 +638,14 @@ export function CommandPaletteDialog({
             </span>
             <span className="command-footer-hint">
               <kbd className="kbd">↵</kbd> Open
+            </span>
+            {activeSearchResult && (
+              <span className="command-footer-hint">
+                <kbd className="kbd">{cmd}↵</kbd> Ask in Chat
+              </span>
+            )}
+            <span className="command-footer-hint">
+              <kbd className="kbd">?</kbd> Ask AI
             </span>
             <span className="command-footer-hint">
               <kbd className="kbd">Esc</kbd> Close
