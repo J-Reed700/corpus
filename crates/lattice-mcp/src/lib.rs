@@ -4,15 +4,13 @@
 //! `2025-06-18`, `2025-03-26`, and `2024-11-05`, backed by [`lattice_hub::Hub`].
 //! Contains no business or authorization policy logic.
 
-pub mod auth;
-pub mod blobs;
-pub mod jsonrpc;
-pub mod protocol;
-pub mod render;
-pub mod schema;
 pub mod security;
-pub mod sync;
-pub mod version;
+pub mod transport;
+pub mod wire;
+
+pub use security::auth;
+pub use transport::{jsonrpc, protocol, version};
+pub use wire::{blobs, render, schema, sync};
 
 pub use auth::{
     generate_bearer_token, hash_token, require_auth, AuthError, Authenticator, BearerTokens,

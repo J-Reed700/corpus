@@ -11,6 +11,8 @@
 //! them, never a `sqlx` row. The JSON columns are written through private
 //! serde records (`records`), because the domain has no serde.
 
+pub(crate) mod binding;
+
 pub mod discussions;
 mod forge_hosts;
 mod forge_links;

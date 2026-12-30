@@ -6,8 +6,9 @@
 #![cfg_attr(test, allow(clippy::string_slice))]
 #![cfg_attr(test, allow(clippy::panic))]
 
-pub mod config;
-pub mod error;
+pub mod support;
+
+pub use support::{config, error};
 pub mod http;
 pub mod persistence;
 pub mod sync;
