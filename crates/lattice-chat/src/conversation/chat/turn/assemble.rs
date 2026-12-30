@@ -1,6 +1,7 @@
 //! Stage 5: fit what the turn found to its budget, number it, render the
 //! prompt, and plan the typed request the model is sent.
 use super::carry::CarriedMaterial;
+use super::first_read::{plan_first_read, FirstRead};
 use super::message::{MessageFrame, TurnMessage};
 use super::prepare::PreparedTurn;
 use super::retrieve::Retrieved;
@@ -67,7 +68,7 @@ impl RenderedPrompt {
     /// Drop the sources of the evidence the request could not carry: a
     /// passage the model was not shown is not a source of its answer, and the
     /// trace should not count it as read.
-    fn keep_evidence_indices(&mut self, kept_indices: &[usize]) {
+    pub(super) fn keep_evidence_indices(&mut self, kept_indices: &[usize]) {
         let Some(message) = &self.message else {
             return;
         };
@@ -426,6 +427,8 @@ pub(super) struct PlannedRequest {
     /// The plan asking for the working summary to be refolded, because its
     /// window had to drop turns the summary does not cover.
     pub(super) summary_refold: Option<lattice_core::domain::conversation::memory::SummaryRefold>,
+    /// The same request with only its best documents, asked before `input`.
+    pub(super) first_read: Option<FirstRead>,
 }
 
 /// Chooses the turn's tools and plans its input. With bounded memory on, the
@@ -577,6 +580,10 @@ pub(super) async fn plan_request(
         }
     }
 
+    let first_read = memory_turn
+        .as_ref()
+        .and_then(|memory_turn| plan_first_read(turn, flags, prompt, &memory_turn.plan));
+
     let mut planned = match memory_turn {
         Some(memory_turn) => PlannedRequest {
             memory_usage: Some(serde_json::json!({
@@ -589,6 +596,7 @@ pub(super) async fn plan_request(
             max_output_tokens: memory_turn.plan.max_output_tokens,
             input_budget: memory_turn.plan.accounting.input_budget,
             summary_refold: memory_turn.plan.summary_refold,
+            first_read,
         },
         None => PlannedRequest {
             input: without_memory(
@@ -603,11 +611,15 @@ pub(super) async fn plan_request(
             input_budget: turn.budget.input_budget,
             memory_usage: None,
             summary_refold: None,
+            first_read: None,
         },
     };
     // Both paths end in the question as the final user message, and the
     // pictures go with it: images ahead of the text, captions after it.
     prompt.pictures.apply(&mut planned.input);
+    if let Some(first_read) = planned.first_read.as_mut() {
+        prompt.pictures.apply(&mut first_read.input);
+    }
     Ok(planned)
 }
 

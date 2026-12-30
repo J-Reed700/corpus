@@ -33,6 +33,7 @@ use tracing::{info, warn};
 
 /// What the rounds of one turn change, and what they read.
 pub(super) struct LoopRun<'a> {
+    pub(super) first_read: Option<Vec<CompletionInput>>,
     pub(super) conversation: Conversation,
     pub(super) calls: ToolCalls<'a>,
     pub(super) window: Window,
@@ -78,6 +79,14 @@ struct Attempt<'a> {
 
 impl<'a> LoopRun<'a> {
     pub(super) async fn run(mut self) -> Result<ToolLoopOutcome> {
+        if let Some(input) = self.first_read.take() {
+            if let Some(reply) = self.read_first(input).await? {
+                return Ok(ToolLoopOutcome {
+                    from_first_read: true,
+                    ..self.finish(reply, None)?
+                });
+            }
+        }
         // A forced round runs even after the last: the round it stands in for was
         // cut short, not finished.
         while self.iteration < self.max_tool_rounds || self.forced.is_some() {
@@ -265,7 +274,7 @@ impl<'a> LoopRun<'a> {
             .or(window_full.then_some(LastRound::WindowFull))
     }
 
-    fn prepare_request(&mut self, last_round: Option<LastRound>) -> Ending {
+    pub(super) fn prepare_request(&mut self, last_round: Option<LastRound>) -> Ending {
         // The last round is for answering: a model still calling tools would end the
         // turn with an error and lose what it gathered, so it may call none.
         let interleaved_thinking = self.llm.supports_interleaved_tool_thinking();
@@ -479,6 +488,7 @@ impl<'a> LoopRun<'a> {
             input_tokens: reply.input_tokens,
             output_tokens: reply.output_tokens,
             work_summary: self.calls.take_work_summary(),
+            from_first_read: false,
         })
     }
 

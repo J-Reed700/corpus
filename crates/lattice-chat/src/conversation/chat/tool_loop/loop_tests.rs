@@ -342,6 +342,7 @@ async fn run_on(
     let turn = Turn {
         message,
         sources: Vec::new(),
+        first_read: None,
         time_budget: TURN_TIME,
         source: None,
     };
@@ -360,6 +361,8 @@ async fn run_on(
 /// The turn's message, the numbered sources it shows, and its deadline.
 struct Turn<'a> {
     message: &'a str,
+    /// The message of a first read, when the turn has one.
+    first_read: Option<&'a str>,
     sources: Vec<SourceDto>,
     time_budget: Duration,
     /// What the conversation reads beside the chat.
@@ -446,6 +449,12 @@ async fn run_turn(
         },
         &sink,
         LoopRequest {
+            first_read: turn.first_read.map(|message| {
+                vec![CompletionInput::Message {
+                    role: "user".into(),
+                    content: message.into(),
+                }]
+            }),
             input: vec![
                 CompletionInput::Message {
                     role: "system".into(),
@@ -600,6 +609,7 @@ async fn a_source_s_passages_take_the_turn_s_numbers() {
     let turn = Turn {
         message: "How does fusion work?",
         sources: vec![library],
+        first_read: None,
         time_budget: TURN_TIME,
         source: Some(Arc::new(Course)),
     };
@@ -659,6 +669,7 @@ async fn a_source_result_that_is_neither_text_nor_passages_fails_the_turn() {
     let turn = Turn {
         message: "What does the course hold?",
         sources: Vec::new(),
+        first_read: None,
         time_budget: TURN_TIME,
         source: Some(Arc::new(Course)),
     };
@@ -1511,6 +1522,7 @@ async fn a_grounded_turn_answers_in_one_pass_without_a_reading_round() {
             2,
             "The bridge opened on 1932-05-01 to traffic.",
         )],
+        first_read: None,
         time_budget: TURN_TIME,
         source: None,
     };
@@ -1620,6 +1632,9 @@ async fn a_safety_filter_that_stops_two_empty_replies_says_so() {
     assert!(error.contains("safety filter"), "{error}");
     assert_eq!(model.requests().len(), 2);
 }
+
+#[path = "first_read_tests.rs"]
+mod first_read_tests;
 
 #[path = "limit_loop_tests.rs"]
 mod limit_loop_tests;

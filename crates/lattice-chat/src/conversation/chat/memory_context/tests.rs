@@ -792,6 +792,7 @@ fn plan_with(content: &str, input_budget: usize) -> ContextPlan {
                 content: content.into(),
             },
         ],
+        closing: None,
         memory_revision: 0,
         transcript_revision: 0,
         accounting: ContextAccounting {
