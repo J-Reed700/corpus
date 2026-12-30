@@ -1,367 +1,144 @@
 //! Turning download-manager events into the single-file and batch snapshots the UI shows.
 
+use lattice_core::application::ports::download_manager::DownloadEvent as ManagerEvent;
+use lattice_core::domain::download::snapshot::{BatchSnapshot, DownloadStatus, SingleFileSnapshot};
+use lattice_core::domain::download::DownloadSession;
 use lattice_core::shared::error::{AppError, Result};
 
 use super::{DownloadEvent, DownloadEventBridge};
 
 impl DownloadEventBridge {
-    /// Check if a download session is part of a multi-file batch
-    /// Returns Some(model_id) if session belongs to a batch with >1 files
-    async fn is_batch_download(&self, session_id: &str) -> Result<Option<String>> {
+    /// The state to show after `event`: the whole model when its files are
+    /// downloaded together, otherwise the one file.
+    pub(super) async fn convert_event(&self, event: ManagerEvent) -> Result<DownloadEvent> {
+        let id = session_id(&event);
         let session = self
             .repository
-            .get(session_id)
+            .get(id)
             .await
             .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-            .ok_or_else(|| AppError::NotFound(format!("Session {} not found", session_id)))?;
-
-        if let Some(model_id) = session.model_id() {
-            // Query repository for all sessions with this model_id
-            let all_sessions = self
-                .repository
-                .list()
-                .await
-                .map_err(|e| AppError::Database(format!("Failed to list sessions: {}", e)))?;
-
-            let model_sessions: Vec<_> = all_sessions
-                .iter()
-                .filter(|s| s.model_id() == Some(model_id))
-                .collect();
-
-            // If multiple sessions share this model_id, it's a batch
-            if model_sessions.len() > 1 {
-                return Ok(Some(model_id.to_string()));
-            }
-        }
-
-        Ok(None)
+            .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
+        Ok(match self.batch_with(&session).await? {
+            Some(batch) => DownloadEvent::from_batch(batch),
+            None => DownloadEvent::from_single(single_file_snapshot(event, &session)),
+        })
     }
 
-    /// Create batch snapshot by aggregating all files in a model download
-    async fn create_batch_snapshot(
-        &self,
-        model_id: &str,
-    ) -> Result<lattice_core::domain::download::snapshot::BatchSnapshot> {
-        let all_sessions = self
+    /// Every file of the model `session` belongs to, unless it's the only one.
+    async fn batch_with(&self, session: &DownloadSession) -> Result<Option<BatchSnapshot>> {
+        let Some(model_id) = session.model_id() else {
+            return Ok(None);
+        };
+        let mut files = self
             .repository
             .list()
             .await
             .map_err(|e| AppError::Database(format!("Failed to list sessions: {}", e)))?;
-
-        let model_sessions: Vec<_> = all_sessions
-            .into_iter()
-            .filter(|s| s.model_id() == Some(model_id))
-            .collect();
-
-        build_batch_snapshot_from_sessions(model_id, &model_sessions)
+        files.retain(|file| file.model_id() == Some(model_id));
+        if files.len() < 2 {
+            return Ok(None);
+        }
+        build_batch_snapshot_from_sessions(model_id, &files).map(Some)
     }
+}
 
-    pub(super) async fn convert_event(
-        &self,
-        event: lattice_core::application::ports::download_manager::DownloadEvent,
-    ) -> Result<DownloadEvent> {
-        use lattice_core::application::ports::download_manager::DownloadEvent as ME;
-        use lattice_core::domain::download::snapshot::{DownloadStatus, SingleFileSnapshot};
+fn session_id(event: &ManagerEvent) -> &str {
+    match event {
+        ManagerEvent::Started { id }
+        | ManagerEvent::Progress { id, .. }
+        | ManagerEvent::Paused { id }
+        | ManagerEvent::Resumed { id }
+        | ManagerEvent::Completed { id }
+        | ManagerEvent::Failed { id, .. }
+        | ManagerEvent::Cancelled { id } => id,
+    }
+}
 
-        match event {
-            ME::Started { id } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded: 0,
-                    total_bytes: session.progress().total_bytes(),
-                    bytes_per_second: 0,
-                    percentage: Some(0.0),
-                    eta_seconds: None,
-                    status: DownloadStatus::Pending,
-                    error_message: None,
-                }))
-            }
-            ME::Progress {
-                id,
-                bytes_downloaded,
-                bytes_per_second,
-            } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                let total_bytes = session.progress().total_bytes();
-                let (percentage, eta_seconds) = if let Some(total) = total_bytes {
-                    let pct = if total > 0 {
-                        Some((bytes_downloaded as f64 / total as f64) * 100.0)
-                    } else {
-                        None
-                    };
-                    let eta = if bytes_per_second > 0.0 && total > bytes_downloaded {
-                        Some(((total - bytes_downloaded) as f64 / bytes_per_second) as u64)
-                    } else {
-                        None
-                    };
-                    (pct, eta)
-                } else {
-                    (None, None)
-                };
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded,
-                    total_bytes,
-                    bytes_per_second: bytes_per_second as u64,
-                    percentage,
-                    eta_seconds,
-                    status: DownloadStatus::Downloading,
-                    error_message: None,
-                }))
-            }
-            ME::Paused { id } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                let bytes_downloaded = session.progress().bytes_downloaded();
-                let total_bytes = session.progress().total_bytes();
-                let percentage = if let Some(total) = total_bytes {
-                    if total > 0 {
-                        Some((bytes_downloaded as f64 / total as f64) * 100.0)
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                };
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded,
-                    total_bytes,
-                    bytes_per_second: 0,
-                    percentage,
-                    eta_seconds: None,
-                    status: DownloadStatus::Paused,
-                    error_message: None,
-                }))
-            }
-            ME::Resumed { id } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                let bytes_downloaded = session.progress().bytes_downloaded();
-                let total_bytes = session.progress().total_bytes();
-                let percentage = if let Some(total) = total_bytes {
-                    if total > 0 {
-                        Some((bytes_downloaded as f64 / total as f64) * 100.0)
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                };
-                let status = status_for(session.state());
-                let error_message = if matches!(status, DownloadStatus::Error) {
-                    session.error_message().map(str::to_string)
-                } else {
-                    None
-                };
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded,
-                    total_bytes,
-                    bytes_per_second: 0,
-                    percentage,
-                    eta_seconds: None,
-                    status,
-                    error_message,
-                }))
-            }
-            ME::Completed { id } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                let total_bytes = session.progress().total_bytes();
-                let percentage = if total_bytes.is_some() {
-                    Some(100.0)
-                } else {
-                    None
-                };
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded: total_bytes.unwrap_or(0),
-                    total_bytes,
-                    bytes_per_second: 0,
-                    percentage,
-                    eta_seconds: None,
-                    status: DownloadStatus::Completed,
-                    error_message: None,
-                }))
-            }
-            ME::Failed { id, error } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                Ok(DownloadEvent::from_single(build_single_failed_snapshot(
-                    id, &session, error,
-                )))
-            }
-            ME::Cancelled { id } => {
-                let session = self
-                    .repository
-                    .get(&id)
-                    .await
-                    .map_err(|e| AppError::Database(format!("Failed to fetch session: {}", e)))?
-                    .ok_or_else(|| AppError::NotFound(format!("Session {} not found", id)))?;
-
-                if let Some(model_id) = self.is_batch_download(&id).await? {
-                    let batch = self.create_batch_snapshot(&model_id).await?;
-                    return Ok(DownloadEvent::from_batch(batch));
-                }
-
-                let bytes_downloaded = session.progress().bytes_downloaded();
-                let total_bytes = session.progress().total_bytes();
-                let percentage = if let Some(total) = total_bytes {
-                    if total > 0 {
-                        Some((bytes_downloaded as f64 / total as f64) * 100.0)
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                };
-
-                Ok(DownloadEvent::from_single(SingleFileSnapshot {
-                    id,
-                    filename: session
-                        .destination()
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("unknown")
-                        .to_string(),
-                    destination: session.destination().to_string_lossy().to_string(),
-                    model_id: session.model_id().map(str::to_string),
-                    model_name: session.model_name().map(str::to_string),
-                    bytes_downloaded,
-                    total_bytes,
-                    bytes_per_second: 0,
-                    percentage,
-                    eta_seconds: None,
-                    status: DownloadStatus::Cancelled,
-                    error_message: None,
-                }))
+/// One file's state after `event`.
+pub(super) fn single_file_snapshot(
+    event: ManagerEvent,
+    session: &DownloadSession,
+) -> SingleFileSnapshot {
+    let total_bytes = session.progress().total_bytes();
+    let error_message = session.error_message().map(str::to_string);
+    match event {
+        ManagerEvent::Started { .. } => SingleFileSnapshot {
+            bytes_downloaded: 0,
+            percentage: Some(0.0),
+            ..at_rest(session, DownloadStatus::Pending)
+        },
+        ManagerEvent::Progress {
+            bytes_downloaded,
+            bytes_per_second,
+            ..
+        } => SingleFileSnapshot {
+            bytes_downloaded,
+            bytes_per_second: bytes_per_second as u64,
+            percentage: percentage(bytes_downloaded, total_bytes),
+            eta_seconds: total_bytes
+                .filter(|total| bytes_per_second > 0.0 && *total > bytes_downloaded)
+                .map(|total| ((total - bytes_downloaded) as f64 / bytes_per_second) as u64),
+            ..at_rest(session, DownloadStatus::Downloading)
+        },
+        ManagerEvent::Paused { .. } => at_rest(session, DownloadStatus::Paused),
+        ManagerEvent::Resumed { .. } => {
+            let status = status_for(session.state());
+            SingleFileSnapshot {
+                error_message: error_message.filter(|_| matches!(status, DownloadStatus::Error)),
+                ..at_rest(session, status)
             }
         }
+        ManagerEvent::Completed { .. } => SingleFileSnapshot {
+            bytes_downloaded: total_bytes.unwrap_or(0),
+            percentage: total_bytes.map(|_| 100.0),
+            ..at_rest(session, DownloadStatus::Completed)
+        },
+        ManagerEvent::Failed { error, .. } => SingleFileSnapshot {
+            error_message: error_message.or(Some(error)),
+            ..at_rest(session, DownloadStatus::Error)
+        },
+        ManagerEvent::Cancelled { .. } => at_rest(session, DownloadStatus::Cancelled),
     }
+}
+
+/// `session` as it was last saved, with nothing arriving.
+fn at_rest(session: &DownloadSession, status: DownloadStatus) -> SingleFileSnapshot {
+    let bytes_downloaded = session.progress().bytes_downloaded();
+    let total_bytes = session.progress().total_bytes();
+    SingleFileSnapshot {
+        id: session.id().to_string(),
+        filename: session
+            .destination()
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("unknown")
+            .to_string(),
+        destination: session.destination().to_string_lossy().to_string(),
+        model_id: session.model_id().map(str::to_string),
+        model_name: session.model_name().map(str::to_string),
+        bytes_downloaded,
+        total_bytes,
+        bytes_per_second: 0,
+        percentage: percentage(bytes_downloaded, total_bytes),
+        eta_seconds: None,
+        status,
+        error_message: None,
+    }
+}
+
+fn percentage(bytes_downloaded: u64, total_bytes: Option<u64>) -> Option<f64> {
+    total_bytes
+        .filter(|total| *total > 0)
+        .map(|total| (bytes_downloaded as f64 / total as f64) * 100.0)
 }
 
 /// Aggregate sessions sharing a `model_id` into a [`BatchSnapshot`], giving
 /// active and failed states precedence (`Downloading > Error > Paused > Pending > Cancelled > Completed`).
 pub(super) fn build_batch_snapshot_from_sessions(
     model_id: &str,
-    model_sessions: &[lattice_core::domain::download::DownloadSession],
-) -> Result<lattice_core::domain::download::snapshot::BatchSnapshot> {
-    use lattice_core::domain::download::snapshot::{
-        BatchSnapshot, DownloadStatus, FileSnapshot, FileStatus,
-    };
+    model_sessions: &[DownloadSession],
+) -> Result<BatchSnapshot> {
+    use lattice_core::domain::download::snapshot::{FileSnapshot, FileStatus};
     use lattice_core::domain::download::DownloadState;
 
     if model_sessions.is_empty() {
@@ -479,56 +256,9 @@ pub(super) fn build_batch_snapshot_from_sessions(
     })
 }
 
-/// Build a single-file failed snapshot preserving `model_id` and `error_message`.
-pub(super) fn build_single_failed_snapshot(
-    id: String,
-    session: &lattice_core::domain::download::DownloadSession,
-    fallback_error: String,
-) -> lattice_core::domain::download::snapshot::SingleFileSnapshot {
-    use lattice_core::domain::download::snapshot::{DownloadStatus, SingleFileSnapshot};
-
-    let bytes_downloaded = session.progress().bytes_downloaded();
-    let total_bytes = session.progress().total_bytes();
-    let percentage = if let Some(total) = total_bytes {
-        if total > 0 {
-            Some((bytes_downloaded as f64 / total as f64) * 100.0)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
-    SingleFileSnapshot {
-        id,
-        filename: session
-            .destination()
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("unknown")
-            .to_string(),
-        destination: session.destination().to_string_lossy().to_string(),
-        model_id: session.model_id().map(str::to_string),
-        model_name: session.model_name().map(str::to_string),
-        bytes_downloaded,
-        total_bytes,
-        bytes_per_second: 0,
-        percentage,
-        eta_seconds: None,
-        status: DownloadStatus::Error,
-        error_message: session
-            .error_message()
-            .map(str::to_string)
-            .or(Some(fallback_error)),
-    }
-}
-
 /// The wire status for a session's state, so an event reports what the row
 /// says (a resumed download waiting for a slot is `pending`, not `downloading`).
-fn status_for(
-    state: &lattice_core::domain::download::DownloadState,
-) -> lattice_core::domain::download::snapshot::DownloadStatus {
-    use lattice_core::domain::download::snapshot::DownloadStatus;
+fn status_for(state: &lattice_core::domain::download::DownloadState) -> DownloadStatus {
     use lattice_core::domain::download::DownloadState;
     match state {
         DownloadState::Pending => DownloadStatus::Pending,
@@ -543,7 +273,6 @@ fn status_for(
 #[cfg(test)]
 mod status_tests {
     use super::*;
-    use lattice_core::domain::download::snapshot::DownloadStatus;
     use lattice_core::domain::download::DownloadState;
 
     #[test]

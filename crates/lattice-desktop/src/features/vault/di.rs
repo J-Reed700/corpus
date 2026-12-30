@@ -32,11 +32,7 @@ impl Container {
             .await
             .map_err(|e| AppError::InvalidConfig(format!("Failed to load settings: {}", e)))?;
         if !settings.vault.enabled || !settings.vault.watch_external_changes {
-            return Ok(RescanSummary {
-                scanned: 0,
-                imported: 0,
-                deleted: 0,
-            });
+            return Ok(RescanSummary::default());
         }
         let vault_root =
             lattice_core::shared::fs::roots::resolve_vault_root(&settings.vault.vault_path)

@@ -16,6 +16,7 @@ use super::source_citations::library_chunk_id;
 use super::source_names::marker;
 use crate::conversation::chat::history_tools::view as history_view;
 use lattice_core::application::services::tool_handles::{CallView, SourceBody, SourceResult};
+use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 mod library_views;
@@ -54,267 +55,315 @@ pub(in crate::conversation::chat) fn format_tool_result(
         )
         .into());
     }
-
-    let data = match result.data.clone() {
-        Some(value) => value,
-        None => return Ok("No data returned.".to_string().into()),
+    let Some(data) = &result.data else {
+        return Ok("No data returned.".to_string().into());
     };
-
     let templates = &settings.templates;
-
-    match tool_name {
-        "get_document" => {
-            if let Ok(doc) = serde_json::from_value::<GetDocumentOutput>(data.clone()) {
-                let title = doc
-                    .metadata
-                    .as_ref()
-                    .map(|m| m.filename.as_str())
-                    .unwrap_or("Unknown");
-                let chunk_count = doc.metadata.as_ref().map(|m| m.chunk_count).unwrap_or(0);
-                // The part as the tool returned it. The tool loop sizes a part
-                // to this call's allowance before it runs, so the part is whole
-                // here and the next one carries on from `next_offset`.
-                let truncated_note = if doc.content_truncated {
-                    "\n(Note: the document continues past this part)"
-                } else {
-                    ""
-                };
-                let shown_end = doc.offset + doc.content.chars().count();
-                let name = call.handles().document(&doc.document_id)?;
-                let read_on_from = |at: usize| {
-                    call.read_on(&[("offset", json!(at)), ("max_content_length", json!(null))])
-                };
-                let mut pagination_line = String::new();
-                if doc.offset > 0 || doc.next_offset.is_some() {
-                    pagination_line = format!(
-                        "\nCharacters {} to {shown_end} of {}",
-                        doc.offset, doc.total_chars
-                    );
-                    if let Some(next_offset) = doc.next_offset {
-                        pagination_line.push_str(&format!(
-                            "\n{}",
-                            call.read_on_line(&read_on_from(next_offset)?)
-                        ));
-                    }
-                }
-                let render = |excerpt: &str| {
-                    let mut rendered = templates
-                        .get_document_template
-                        .replace("{document_id}", &name)
-                        .replace("{title}", title)
-                        .replace("{chunk_count}", &chunk_count.to_string())
-                        .replace("{excerpt}", excerpt)
-                        .replace("{truncated}", truncated_note);
-                    rendered.push_str(&pagination_line);
-                    rendered
-                };
-                let rendered = render(&doc.content);
-                if rendered.chars().count() <= allowance {
-                    return Ok(rendered.into());
-                }
-                // A part larger than this call's room: the model asked for more
-                // than the window holds. Show what fits and say where the rest
-                // starts, so it is the next read rather than lost.
-                let framing = render("").chars().count() + OMISSION_NOTE_CHARS;
-                let room = allowance.saturating_sub(framing);
-                let shown = safe_truncate(&doc.content, room);
-                let next = doc.offset + shown.chars().count();
-                let mut rendered = render(&shown);
-                rendered.push_str(&format!(
-                    "\n[Only characters {} to {next} of this part fit this result. {}]",
-                    doc.offset,
-                    call.read_on_line(&read_on_from(next)?)
-                ));
-                return Ok(keep_note(&rendered, allowance).into());
-            }
-        }
-        "semantic_search" => {
-            if let Ok(output) = serde_json::from_value::<SemanticSearchOutput>(data.clone()) {
-                let blocks: Vec<Block> = output
-                    .results
-                    .iter()
-                    .map(|hit| {
-                        let number = citations.get(&library_chunk_id(hit));
-                        let label = number.map_or_else(|| "-".to_owned(), |number| marker(*number));
-                        let name = call.handles().document(&hit.document_id)?;
-                        Ok(Block::new(
-                            format!("{label} {} {name} (score: {:.3})", hit.filename, hit.score),
-                            format!("Excerpt: {}", hit.snippet.trim()),
-                            number.is_some(),
-                        ))
-                    })
-                    .collect::<Result<_>>()?;
-                if blocks.is_empty() {
-                    return Ok("Search returned no results.".to_string().into());
-                }
-                let template = |results: Rendered, shown: usize| -> Rendered {
-                    let filled = templates
-                        .semantic_search_template
-                        .replace("{total_found}", &output.total_found.to_string())
-                        .replace("{shown}", &shown.to_string());
-                    match filled.split_once("{results}") {
-                        Some((before, after)) => {
-                            let after = after.replace("{results}", &results.text);
-                            results.wrapped(before, &after)
-                        }
-                        None => filled.into(),
-                    }
-                };
-                let framing = template(Rendered::default(), blocks.len())
-                    .text
-                    .chars()
-                    .count();
-                // Results past this page are a call away, and the result says
-                // which: without an offset, the 51st hit could never be read.
-                let more = match output.next_offset {
-                    Some(next) => format!(
-                        "\n[More results may follow. {}]",
-                        call.read_on_line(&call.read_on(&[("offset", json!(next))])?)
-                    ),
-                    None => String::new(),
-                };
-                let (results, shown) = fit_labelled(
-                    &blocks,
-                    allowance.saturating_sub(framing + more.chars().count()),
-                    "Call get_document with a name above to read a document, or search again more narrowly.",
-                );
-                let mut rendered = template(results, shown);
-                rendered.append(more.into());
-                return Ok(keep_labelled_note(rendered, allowance));
-            }
-        }
-        "wiki_search" => {
-            if let Ok(output) = serde_json::from_value::<WikiSearchOutput>(data.clone()) {
-                if output.results.is_empty() {
-                    return Ok("Wikipedia search returned no results.".to_string().into());
-                }
-                let blocks: Vec<String> = output
-                    .results
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, item)| {
-                        format!(
-                            "[{}] {} ({})\nSnippet: {}",
-                            idx + 1,
-                            item.title,
-                            item.url,
-                            item.snippet.trim()
-                        )
-                    })
-                    .collect();
-                let (text, _) = fit_blocks(
-                    &blocks,
-                    allowance,
-                    "Search again more narrowly to see them.",
-                );
-                return Ok(keep_note(&text, allowance).into());
-            }
-        }
+    let rendered = match tool_name {
+        "get_document" => shaped(data).map(|document| {
+            render_document(&document, &templates.get_document_template, allowance, call)
+                .map(Rendered::from)
+        }),
+        "semantic_search" => shaped(data).map(|found| {
+            let template = &templates.semantic_search_template;
+            render_library_search(&found, template, allowance, citations, call)
+        }),
+        "wiki_search" => shaped(data).map(|found| Ok(render_wiki_search(&found, allowance).into())),
         "wiki_summary" => {
-            if let Ok(output) = serde_json::from_value::<WikiSummaryOutput>(data.clone()) {
-                let rendered = format!(
-                    "{} ({})\nLanguage: {}\nSummary: {}",
-                    output.title, output.url, output.language, output.extract
-                );
-                return Ok(fit_text(&rendered, allowance).into());
-            }
+            shaped(data).map(|summary| Ok(render_wiki_summary(&summary, allowance).into()))
         }
-        "fetch_url_content" => {
-            if let Ok(page) = serde_json::from_value::<FetchUrlContentOutput>(data.clone()) {
-                return Ok(render_fetched_page(&page, allowance, page_offset, call)?.into());
-            }
-        }
+        "fetch_url_content" => shaped(data).map(|page| {
+            render_fetched_page(&page, allowance, page_offset, call).map(Rendered::from)
+        }),
         "web_search" => {
-            if let Ok(output) = serde_json::from_value::<WebSearchOutput>(data.clone()) {
-                let heading = format!(
-                    "Web results for \"{}\" ({}):",
-                    output.query,
-                    output.results.len()
-                );
-                let blocks: Vec<String> = output
-                    .results
-                    .iter()
-                    .enumerate()
-                    .map(|(index, result)| {
-                        format!(
-                            "[{}] {}\nURL: {}\n{}",
-                            index + 1,
-                            result.title,
-                            result.url,
-                            result.snippet.trim()
-                        )
-                    })
-                    .collect();
-                let more = more_results_note(&output, call)?;
-                let (text, _) = fit_blocks(
-                    &blocks,
-                    allowance.saturating_sub(heading.chars().count() + 2 + more.chars().count()),
-                    "Search again more narrowly to see them.",
-                );
-                return Ok(keep_note(&format!("{heading}\n\n{text}{more}"), allowance).into());
-            }
+            shaped(data).map(|found| render_web_search(&found, allowance, call).map(Rendered::from))
         }
-        "find_image" => {
-            if let Ok(output) = serde_json::from_value::<FindImageOutput>(data.clone()) {
-                let mut lines: Vec<String> = output
-                    .images
-                    .iter()
-                    .map(|image| {
-                        let name = call.handles().picture(&image.markdown)?;
-                        let dimensions = format!("{}×{}", image.width, image.height);
-                        let details = [
-                            image.caption.as_str(),
-                            image.source_title.as_deref().unwrap_or_default(),
-                            image.license.as_deref().unwrap_or_default(),
-                            dimensions.as_str(),
-                        ]
-                        .iter()
-                        .filter(|part| !part.is_empty())
-                        .copied()
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                        Ok(match name {
-                            Some(name) => format!("{name} {details}"),
-                            None => details,
-                        })
-                    })
-                    .collect::<Result<_>>()?;
-                if let Some(note) = output.note.as_deref().filter(|note| !note.is_empty()) {
-                    lines.push(note.to_owned());
-                }
-                let text = if lines.is_empty() {
-                    NO_PICTURE_NOTE.to_owned()
-                } else {
-                    lines.join("\n")
-                };
-                return Ok(text.into());
-            }
+        "find_image" => shaped(data).map(|found| render_pictures(&found, call).map(Rendered::from)),
+        _ => None,
+    };
+    match rendered {
+        Some(rendered) => rendered,
+        None => render_other(
+            tool_name,
+            data,
+            &templates.default_template,
+            allowance,
+            call,
+        )
+        .map(Rendered::from),
+    }
+}
+
+/// `data` as the result a tool's name promises. A custom tool can carry the name
+/// of a built-in one, and then its result is shown as any other tool's is.
+fn shaped<T: DeserializeOwned>(data: &Value) -> Option<T> {
+    T::deserialize(data).ok()
+}
+
+/// The part of a document that was read, and where the next one starts.
+fn render_document(
+    document: &GetDocumentOutput,
+    template: &str,
+    allowance: usize,
+    call: &CallView<'_>,
+) -> Result<String> {
+    let title = document
+        .metadata
+        .as_ref()
+        .map(|m| m.filename.as_str())
+        .unwrap_or("Unknown");
+    let chunk_count = document
+        .metadata
+        .as_ref()
+        .map(|m| m.chunk_count)
+        .unwrap_or(0);
+    // The part as the tool returned it. The tool loop sizes a part
+    // to this call's allowance before it runs, so the part is whole
+    // here and the next one carries on from `next_offset`.
+    let truncated_note = if document.content_truncated {
+        "\n(Note: the document continues past this part)"
+    } else {
+        ""
+    };
+    let shown_end = document.offset + document.content.chars().count();
+    let name = call.handles().document(&document.document_id)?;
+    let read_on_from =
+        |at: usize| call.read_on(&[("offset", json!(at)), ("max_content_length", json!(null))]);
+    let mut pagination_line = String::new();
+    if document.offset > 0 || document.next_offset.is_some() {
+        pagination_line = format!(
+            "\nCharacters {} to {shown_end} of {}",
+            document.offset, document.total_chars
+        );
+        if let Some(next_offset) = document.next_offset {
+            pagination_line.push_str(&format!(
+                "\n{}",
+                call.read_on_line(&read_on_from(next_offset)?)
+            ));
         }
-        _ => {}
     }
-
-    if let Some(text) = viewed(tool_name, &data, call)? {
-        return Ok(fit_text(&text, allowance).into());
+    let render = |excerpt: &str| {
+        let mut rendered = template
+            .replace("{document_id}", &name)
+            .replace("{title}", title)
+            .replace("{chunk_count}", &chunk_count.to_string())
+            .replace("{excerpt}", excerpt)
+            .replace("{truncated}", truncated_note);
+        rendered.push_str(&pagination_line);
+        rendered
+    };
+    let rendered = render(&document.content);
+    if rendered.chars().count() <= allowance {
+        return Ok(rendered);
     }
+    // A part larger than this call's room: the model asked for more
+    // than the window holds. Show what fits and say where the rest
+    // starts, so it is the next read rather than lost.
+    let framing = render("").chars().count() + OMISSION_NOTE_CHARS;
+    let room = allowance.saturating_sub(framing);
+    let shown = safe_truncate(&document.content, room);
+    let next = document.offset + shown.chars().count();
+    let mut rendered = render(&shown);
+    rendered.push_str(&format!(
+        "\n[Only characters {} to {next} of this part fit this result. {}]",
+        document.offset,
+        call.read_on_line(&read_on_from(next)?)
+    ));
+    Ok(keep_note(&rendered, allowance))
+}
 
-    if let Ok(output) = serde_json::from_value::<CustomQueryToolOutput>(data.clone()) {
+/// The passages a search of the library found, each under the turn's number for it.
+fn render_library_search(
+    found: &SemanticSearchOutput,
+    template: &str,
+    allowance: usize,
+    citations: &HashMap<String, u32>,
+    call: &CallView<'_>,
+) -> Result<Rendered> {
+    let blocks: Vec<Block> = found
+        .results
+        .iter()
+        .map(|hit| {
+            let number = citations.get(&library_chunk_id(hit));
+            let label = number.map_or_else(|| "-".to_owned(), |number| marker(*number));
+            let name = call.handles().document(&hit.document_id)?;
+            Ok(Block::new(
+                format!("{label} {} {name} (score: {:.3})", hit.filename, hit.score),
+                format!("Excerpt: {}", hit.snippet.trim()),
+                number.is_some(),
+            ))
+        })
+        .collect::<Result<_>>()?;
+    if blocks.is_empty() {
+        return Ok("Search returned no results.".to_string().into());
+    }
+    let fill = |results: Rendered, shown: usize| -> Rendered {
+        let filled = template
+            .replace("{total_found}", &found.total_found.to_string())
+            .replace("{shown}", &shown.to_string());
+        match filled.split_once("{results}") {
+            Some((before, after)) => {
+                let after = after.replace("{results}", &results.text);
+                results.wrapped(before, &after)
+            }
+            None => filled.into(),
+        }
+    };
+    let framing = fill(Rendered::default(), blocks.len()).text.chars().count();
+    // Results past this page are a call away, and the result says
+    // which: without an offset, the 51st hit could never be read.
+    let more = match found.next_offset {
+        Some(next) => format!(
+            "\n[More results may follow. {}]",
+            call.read_on_line(&call.read_on(&[("offset", json!(next))])?)
+        ),
+        None => String::new(),
+    };
+    let (results, shown) = fit_labelled(
+        &blocks,
+        allowance.saturating_sub(framing + more.chars().count()),
+        "Call get_document with a name above to read a document, or search again more narrowly.",
+    );
+    let mut rendered = fill(results, shown);
+    rendered.append(more.into());
+    Ok(keep_labelled_note(rendered, allowance))
+}
+
+fn render_wiki_search(found: &WikiSearchOutput, allowance: usize) -> String {
+    if found.results.is_empty() {
+        return "Wikipedia search returned no results.".to_string();
+    }
+    let blocks: Vec<String> = found
+        .results
+        .iter()
+        .enumerate()
+        .map(|(idx, item)| {
+            format!(
+                "[{}] {} ({})\nSnippet: {}",
+                idx + 1,
+                item.title,
+                item.url,
+                item.snippet.trim()
+            )
+        })
+        .collect();
+    let (text, _) = fit_blocks(
+        &blocks,
+        allowance,
+        "Search again more narrowly to see them.",
+    );
+    keep_note(&text, allowance)
+}
+
+fn render_wiki_summary(summary: &WikiSummaryOutput, allowance: usize) -> String {
+    let rendered = format!(
+        "{} ({})\nLanguage: {}\nSummary: {}",
+        summary.title, summary.url, summary.language, summary.extract
+    );
+    fit_text(&rendered, allowance)
+}
+
+fn render_web_search(
+    found: &WebSearchOutput,
+    allowance: usize,
+    call: &CallView<'_>,
+) -> Result<String> {
+    let heading = format!(
+        "Web results for \"{}\" ({}):",
+        found.query,
+        found.results.len()
+    );
+    let blocks: Vec<String> = found
+        .results
+        .iter()
+        .enumerate()
+        .map(|(index, result)| {
+            format!(
+                "[{}] {}\nURL: {}\n{}",
+                index + 1,
+                result.title,
+                result.url,
+                result.snippet.trim()
+            )
+        })
+        .collect();
+    let more = more_results_note(found, call)?;
+    let (text, _) = fit_blocks(
+        &blocks,
+        allowance.saturating_sub(heading.chars().count() + 2 + more.chars().count()),
+        "Search again more narrowly to see them.",
+    );
+    Ok(keep_note(&format!("{heading}\n\n{text}{more}"), allowance))
+}
+
+/// The pictures found, each by the name the model shows it with.
+fn render_pictures(found: &FindImageOutput, call: &CallView<'_>) -> Result<String> {
+    let mut lines: Vec<String> = found
+        .images
+        .iter()
+        .map(|image| {
+            let name = call.handles().picture(&image.markdown)?;
+            let dimensions = format!("{}×{}", image.width, image.height);
+            let details = [
+                image.caption.as_str(),
+                image.source_title.as_deref().unwrap_or_default(),
+                image.license.as_deref().unwrap_or_default(),
+                dimensions.as_str(),
+            ]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" · ");
+            Ok(match name {
+                Some(name) => format!("{name} {details}"),
+                None => details,
+            })
+        })
+        .collect::<Result<_>>()?;
+    if let Some(note) = found.note.as_deref().filter(|note| !note.is_empty()) {
+        lines.push(note.to_owned());
+    }
+    Ok(if lines.is_empty() {
+        NO_PICTURE_NOTE.to_owned()
+    } else {
+        lines.join("\n")
+    })
+}
+
+/// A result with no layout of its own: a library view, a custom tool's answer,
+/// or its JSON.
+fn render_other(
+    tool_name: &str,
+    data: &Value,
+    template: &str,
+    allowance: usize,
+    call: &CallView<'_>,
+) -> Result<String> {
+    if let Some(text) = viewed(tool_name, data, call)? {
+        return Ok(fit_text(&text, allowance));
+    }
+    if let Some(output) = shaped::<CustomQueryToolOutput>(data) {
         let rendered = format!(
             "Custom tool '{}' response from {}:\n{}",
             output.tool_name,
             output.request_url,
             serde_json::to_string(&output.data).unwrap_or_else(|_| "{}".to_string())
         );
-        return Ok(fit_text(&rendered, allowance).into());
+        return Ok(fit_text(&rendered, allowance));
     }
-
-    let fallback = serde_json::to_string(&data).unwrap_or_else(|_| "null".to_string());
-    let rendered = templates.default_template.replace("{json}", &fallback);
-    let more = match (tool_name, serde_json::from_value::<WebSearchOutput>(data)) {
-        ("find_sources", Ok(output)) => more_results_note(&output, call)?,
-        _ => String::new(),
+    let fallback = serde_json::to_string(data).unwrap_or_else(|_| "null".to_string());
+    let rendered = template.replace("{json}", &fallback);
+    let more = if tool_name == "find_sources" {
+        match shaped(data) {
+            Some(found) => more_results_note(&found, call)?,
+            None => String::new(),
+        }
+    } else {
+        String::new()
     };
     let body = fit_text(&rendered, allowance.saturating_sub(more.chars().count()));
-    Ok(format!("{body}{more}").into())
+    Ok(format!("{body}{more}"))
 }
 
 /// A turn source's result as the model reads it, in at most `allowance`

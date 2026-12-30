@@ -11,6 +11,7 @@
 pub mod app;
 pub mod async_runtime;
 mod background_workers;
+mod downloads;
 pub mod headless_hub;
 mod idle_maintenance;
 pub mod instance_lock;
