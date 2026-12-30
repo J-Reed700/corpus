@@ -313,12 +313,17 @@ async fn switching_automatic_sending_off_keeps_what_was_still_waiting() {
     let from_work = send("work").await.unwrap();
     let from_home = send("home").await.unwrap();
     let by_hand = service.enqueue_document("report", None).await.unwrap();
+    let by_hand_to_work = service
+        .enqueue_document("report", Some("work"))
+        .await
+        .unwrap();
 
     switch("work", false).await.unwrap();
 
     assert_eq!(status(from_work.clone()).await, JobStatus::Cancelled);
     assert_eq!(status(from_home).await, JobStatus::Pending);
     assert_eq!(status(by_hand).await, JobStatus::Pending);
+    assert_eq!(status(by_hand_to_work).await, JobStatus::Pending);
     assert_eq!(send("work").await, None);
 
     switch("work", true).await.unwrap();

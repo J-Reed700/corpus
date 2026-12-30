@@ -360,9 +360,15 @@ pub async fn set_uplink_space_mapping(
 }
 
 async fn cancel_live_uplinks_of_space_in(tx: &mut WriteTx, space_id: &str) -> Result<Vec<String>> {
+    // Only automatic uplinks for `space_id` are cancelled; manual sends to the
+    // same space carry `automatic: false`. Legacy rows without the field fail
+    // closed (treated as automatic) so turning off Auto-push stays safe across
+    // upgrades.
     let live: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM jobs WHERE kind = ? AND status IN (?, ?) \
-         AND json_extract(requested_json, '$.target_vault') = ? ORDER BY created_at, rowid",
+         AND json_extract(requested_json, '$.target_vault') = ? \
+         AND COALESCE(json_extract(requested_json, '$.automatic'), 1) = 1 \
+         ORDER BY created_at, rowid",
     )
     .bind(HUB_UPLINK_JOB_KIND)
     .bind(JobStatus::Pending.as_str())
