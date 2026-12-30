@@ -351,6 +351,27 @@ impl ConversationServiceTrait for MockConversationService {
         Ok(())
     }
 
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[lattice_core::domain::conversation::DocumentReference],
+    ) -> Result<u64> {
+        if references.is_empty() {
+            return Ok(0);
+        }
+        let mut conversations = self.conversations.write().unwrap();
+        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
+            lattice_core::shared::error::AppError::NotFound(format!(
+                "Conversation not found: {}",
+                conversation_id
+            ))
+        })?;
+        for reference in references {
+            aggregate.add_document_reference_record(reference.clone());
+        }
+        Ok(references.len() as u64)
+    }
+
     async fn add_message_with_status(
         &self,
         conversation_id: &str,

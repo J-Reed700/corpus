@@ -26,7 +26,7 @@
 use super::ChatModelChoice;
 use crate::shared::error::{AppError, Result};
 use crate::shared::types::ConversationId;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Conversation aggregate root.
@@ -190,13 +190,16 @@ impl ConversationAggregate {
         chunk_id: Option<String>,
         relevance_score: Option<f32>,
     ) {
-        let reference = DocumentReference {
+        self.add_document_reference_record(DocumentReference {
             document_id,
             chunk_id,
             relevance_score,
             added_at: Utc::now(),
-        };
+        });
+    }
 
+    /// Add a pre-stamped document reference, preserving its `added_at` order.
+    pub fn add_document_reference_record(&mut self, reference: DocumentReference) {
         // Avoid duplicates
         if !self
             .document_context
@@ -508,6 +511,33 @@ pub struct DocumentReference {
     pub chunk_id: Option<String>,
     pub relevance_score: Option<f32>,
     pub added_at: DateTime<Utc>,
+}
+
+impl DocumentReference {
+    /// References found together now, best first: each a document, the passage
+    /// of it and how well it matched.
+    ///
+    /// A conversation's references read back by when they were added, so each is
+    /// stamped a microsecond after the one before it and the order survives.
+    pub fn in_order(
+        found: impl IntoIterator<Item = (String, Option<String>, Option<f32>)>,
+    ) -> Vec<Self> {
+        let found: Vec<_> = found.into_iter().collect();
+        let last = found.len().saturating_sub(1);
+        let now = Utc::now();
+        found
+            .into_iter()
+            .enumerate()
+            .map(|(i, (document_id, chunk_id, relevance_score))| Self {
+                document_id,
+                chunk_id,
+                relevance_score,
+                // End at `now` rather than stamping into the future so a
+                // following batch cannot land before this batch's tail.
+                added_at: now - Duration::microseconds((last - i) as i64),
+            })
+            .collect()
+    }
 }
 
 /// A compaction of the oldest messages in a conversation.

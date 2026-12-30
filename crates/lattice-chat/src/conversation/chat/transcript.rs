@@ -3,14 +3,15 @@
 use super::ports::ChatRuntime;
 use super::reply_support;
 use super::reply_text::ReplyText;
+use super::saved_sources;
 use crate::conversation::dto::MessageDto;
 use crate::conversation::ConversationServiceTrait;
 use lattice_core::application::contracts::replies::ReplyPieceDto;
-use lattice_core::application::contracts::sources::SourceDto;
 use lattice_core::application::contracts::turn_focus::TurnFocus;
 use lattice_core::domain::conversation::MessageRole;
 use lattice_core::domain::ConversationMessage;
 use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::json_fields::fields_of;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -56,12 +57,12 @@ async fn read(
 /// `[n]` markers; they are taken out of those sentences here, for the frontend.
 fn claims_without_old_markers(metadata: Option<String>) -> Option<String> {
     let raw = metadata.as_deref()?;
+    if fields_of(raw, &["references"]).get("references").is_some() {
+        return metadata;
+    }
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(raw) else {
         return metadata;
     };
-    if value.get("references").is_some() {
-        return metadata;
-    }
     let Some(verdicts) = value
         .get_mut("verification")
         .and_then(|verification| verification.get_mut("claimVerdicts"))
@@ -83,21 +84,19 @@ fn claims_without_old_markers(metadata: Option<String>) -> Option<String> {
     changed.then(|| value.to_string()).or(metadata)
 }
 
-fn parse_metadata_and_sources(raw: Option<&str>) -> (serde_json::Value, Vec<SourceDto>) {
-    let metadata: serde_json::Value = raw
-        .and_then(|raw| serde_json::from_str(raw).ok())
-        .unwrap_or(serde_json::Value::Null);
-    let sources: Vec<SourceDto> = metadata
-        .get("sources")
-        .and_then(|sources| serde_json::from_value(sources.clone()).ok())
-        .unwrap_or_default();
-    (metadata, sources)
-}
-
 /// Converts a message's raw `metadata` JSON and `reply` into frontend pieces.
 pub(super) fn pieces_of(message_metadata: Option<&str>, reply: &ReplyText) -> Vec<ReplyPieceDto> {
-    let (metadata, sources) = parse_metadata_and_sources(message_metadata);
-    reply_support::pieces(reply, &sources, metadata.get("verification"))
+    // Without references the pieces are the text alone, whatever it was given.
+    if reply.references.is_empty() {
+        return reply.pieces();
+    }
+    let metadata = message_metadata.unwrap_or_default();
+    let fields = fields_of(metadata, &["sources", "verification"]);
+    reply_support::pieces(
+        reply,
+        &saved_sources::from_fields(&fields),
+        fields.get("verification"),
+    )
 }
 
 /// What each assistant message is as the frontend draws it, by message id: its
@@ -119,15 +118,22 @@ async fn replies_of(
         .iter()
         .filter(|message| matches!(message.role, MessageRole::Assistant))
     {
-        let (metadata, sources) = parse_metadata_and_sources(message.metadata.as_deref());
-        let reply = match ReplyText::stored(&message.content, &metadata) {
-            Some(reply) => reply,
-            None => ReplyText::legacy(&names, source.as_ref(), &message.content, &sources)?,
+        let metadata = message.metadata.as_deref().unwrap_or_default();
+        let references = fields_of(metadata, &["references"]);
+        let pieces = match ReplyText::stored(&message.content, &references) {
+            Some(reply) => pieces_of(message.metadata.as_deref(), &reply),
+            None => {
+                let fields = fields_of(metadata, &["sources", "verification"]);
+                let sources = saved_sources::from_fields(&fields);
+                let reply = ReplyText::legacy(&names, source.as_ref(), &message.content, &sources)?;
+                if reply.references.is_empty() {
+                    reply.pieces()
+                } else {
+                    reply_support::pieces(&reply, &sources, fields.get("verification"))
+                }
+            }
         };
-        replies.insert(
-            message.id.clone(),
-            reply_support::pieces(&reply, &sources, metadata.get("verification")),
-        );
+        replies.insert(message.id.clone(), pieces);
     }
     names.save().await?;
     Ok(replies)

@@ -441,19 +441,6 @@ fn turn_anchor_terms_drop_generic_shared_words() {
     assert!(!anchors.is_empty());
 }
 
-fn skip_catalog() -> Vec<lattice_core::application::contracts::search::CorpusDocument> {
-    vec![
-        lattice_core::application::contracts::search::CorpusDocument {
-            sections: Vec::new(),
-            source_context: None,
-            id: "handbook".into(),
-            name: "Employment handbook".into(),
-            opening: "Introduction".into(),
-            chapter_number: None,
-        },
-    ]
-}
-
 fn anchors(terms: &[&str]) -> HashSet<String> {
     terms.iter().map(|t| (*t).to_string()).collect()
 }
@@ -498,12 +485,9 @@ fn a_long_message_reaches_the_planner_even_on_the_same_topic() {
 fn a_skipped_planner_carries_the_previous_topic_and_the_new_message() {
     let previous = anchors(&["noncompete", "clauses"]);
 
-    let (plan, shared) = corpus_plan::followup_plan(
-        "and the exceptions to those noncompete clauses?",
-        &previous,
-        &skip_catalog(),
-    )
-    .expect("short on-topic follow-up plans without the planner");
+    let (plan, shared) =
+        corpus_plan::followup_plan("and the exceptions to those noncompete clauses?", &previous)
+            .expect("short on-topic follow-up plans without the planner");
 
     assert_eq!(shared, ["clauses", "noncompete"]);
     assert_eq!(

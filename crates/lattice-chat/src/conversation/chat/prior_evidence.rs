@@ -13,10 +13,12 @@ use lattice_core::application::ports::LLMPort;
 use lattice_core::application::services::model_contract::kept::TurnNames;
 use lattice_core::domain::conversation::{ConversationMessage, MessageRole};
 use lattice_core::shared::error::Result;
+use lattice_core::shared::json_fields::fields_of;
 use lattice_core::shared::text::select_informative_terms;
 use lattice_core::shared::text::{build_excerpt, safe_truncate};
 
 use super::retrieval::WEB_SOURCE_PREFIX;
+use super::saved_sources;
 
 /// Below this many characters a recalled passage is too short to carry a
 /// claim (the grounding check reads sources in windows of this size). It
@@ -217,24 +219,21 @@ fn rank_sources(
         .rev()
         .filter(|message| message.is_completed() && message.role == MessageRole::Assistant)
     {
-        let Some(metadata) = message
-            .metadata
-            .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
-        else {
+        let Some(metadata) = message.metadata.as_deref() else {
             continue;
         };
-        let Some(values) = metadata
-            .get("sources")
-            .and_then(serde_json::Value::as_array)
-        else {
+        let stored = ReplyText::stored(&message.content, &fields_of(metadata, &["references"]));
+        if stored
+            .as_ref()
+            .is_some_and(|reply| reply.cited().is_empty())
+        {
             continue;
-        };
-        let mut sources: Vec<SourceDto> = values
-            .iter()
-            .filter_map(|value| serde_json::from_value(value.clone()).ok())
-            .collect();
-        let reply = match ReplyText::stored(&message.content, &metadata) {
+        }
+        let mut sources = saved_sources::read(metadata);
+        if sources.is_empty() {
+            continue;
+        }
+        let reply = match stored {
             Some(reply) => reply,
             None => ReplyText::legacy(names, None, &message.content, &sources)?,
         };

@@ -4,7 +4,9 @@ use super::super::workspace_dto::SynthesisCitationDto;
 use super::notes::{map_overhead, notes_chars, part_size, synthesis_overhead, EntryPart, Note};
 use super::{source_key, JournalSynthesisEntry, SourceDto, SynthesisMessage};
 use lattice_core::shared::error::Result;
+use lattice_core::shared::json_fields::fields_of;
 use lattice_core::shared::text::split_into_parts;
+use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
 pub(super) fn build_synthesis_transcript(
@@ -198,26 +200,22 @@ pub(super) fn source_keys_by_message(
     let mut prepared = Vec::new();
     for message in messages {
         let mut citation_keys = HashMap::new();
-        if let Some(items) = message
-            .metadata
-            .as_deref()
-            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
-            .and_then(|value| value.get("sources").cloned())
-        {
-            if let Some(items) = items.as_array() {
-                for (source_index, item) in items.iter().enumerate() {
-                    let Ok(source) = serde_json::from_value::<SourceDto>(item.clone()) else {
-                        continue;
-                    };
-                    // Old messages may lack `citationId`; the chat client has
-                    // historically resolved those by their source-list order.
-                    let old_id = source.citation_id.unwrap_or((source_index + 1) as u32);
-                    let key = source_key(&source);
-                    citation_keys.insert(old_id, key.clone());
-                    if seen.insert(key) {
-                        unique.push(source);
-                    }
-                }
+        let saved = fields_of(
+            message.metadata.as_deref().unwrap_or_default(),
+            &["sources"],
+        );
+        let items = saved.get("sources").and_then(serde_json::Value::as_array);
+        for (source_index, item) in items.into_iter().flatten().enumerate() {
+            let Ok(source) = SourceDto::deserialize(item) else {
+                continue;
+            };
+            // Old messages may lack `citationId`; the chat client has
+            // historically resolved those by their source-list order.
+            let old_id = source.citation_id.unwrap_or((source_index + 1) as u32);
+            let key = source_key(&source);
+            citation_keys.insert(old_id, key.clone());
+            if seen.insert(key) {
+                unique.push(source);
             }
         }
         let text = message.text_without_references();

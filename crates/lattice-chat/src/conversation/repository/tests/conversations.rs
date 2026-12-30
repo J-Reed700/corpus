@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::conversation::repository::ConversationRepository;
-use lattice_core::domain::conversation::MessageRole;
+use lattice_core::domain::conversation::{DocumentReference, MessageRole};
 use lattice_core::shared::persistence::Database;
 
 #[tokio::test]
@@ -276,9 +276,12 @@ async fn test_delete_conversation_preserves_space_memberships() {
 
     let conversation = repo.create_conversation("Test", None).await.unwrap();
 
-    repo.add_document_reference(&conversation.id.to_string(), "doc-1", None, Some(0.9))
-        .await
-        .unwrap();
+    repo.add_document_references(
+        &conversation.id.to_string(),
+        &DocumentReference::in_order([("doc-1".into(), None, Some(0.9))]),
+    )
+    .await
+    .unwrap();
 
     let before_count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM document_space_memberships WHERE document_id = 'doc-1' AND space_id = 'space_general'",
@@ -316,19 +319,15 @@ async fn test_delete_conversation_keeps_membership_when_other_space_conversation
         .await
         .unwrap();
 
-    repo.add_document_reference(
+    repo.add_document_references(
         &conversation_a.id.to_string(),
-        "doc-shared",
-        None,
-        Some(0.7),
+        &DocumentReference::in_order([("doc-shared".into(), None, Some(0.7))]),
     )
     .await
     .unwrap();
-    repo.add_document_reference(
+    repo.add_document_references(
         &conversation_b.id.to_string(),
-        "doc-shared",
-        None,
-        Some(0.8),
+        &DocumentReference::in_order([("doc-shared".into(), None, Some(0.8))]),
     )
     .await
     .unwrap();

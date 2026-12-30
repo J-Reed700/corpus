@@ -35,7 +35,8 @@
 //!   budget in tokens, so `carry_context` below re-implements them over characters: the budget is
 //!   `top_k` passages of the store's mean length (the app's own derivation of the hit count,
 //!   inverted), the hits are charged first, and each hit's neighbours, in rank order, are
-//!   carried when they fit what is left. The neighbour SQL is copied from the repository.
+//!   carried when they fit what is left. The neighbour SQL asks
+//!   what the repository's does, of one hit at a time.
 //! - Documents are synthesised from fixture rows rather than extracted from files, so there are
 //!   no page ranges and `page_number` is always NULL.
 
@@ -577,7 +578,7 @@ async fn carry_context(
     Ok(carried)
 }
 
-/// The query from `ConversationRepository::retrieval_neighbors`, without workspace scoping:
+/// What `ConversationRepository::retrieval_neighbors` asks, of one hit and without workspace scoping:
 /// same document, the anchor's section or a subsection of it, `chunk_index` within ±1. Each row
 /// comes with its content's length in characters.
 async fn neighbors(

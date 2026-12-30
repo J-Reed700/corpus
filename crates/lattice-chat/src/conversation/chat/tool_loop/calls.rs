@@ -834,21 +834,8 @@ impl<'a> ToolCalls<'a> {
         }
         self.labels.keep(&id, rendered.passages, rendered.legend);
         input.push(tool_result(&id, &rendered.text));
-        if let Err(error) = record_tool_document_references(
-            self.scope.conv_service,
-            self.scope.conv_id,
-            tool,
-            &result,
-        )
-        .await
-        {
-            warn!(
-                error = %error,
-                requested_function = name.as_str(),
-                resolved_function = tool,
-                "Failed to persist tool document references"
-            );
-        }
+        record_tool_document_references(self.scope.conv_service, self.scope.conv_id, tool, &result)
+            .await;
         let url = page_read_target(tool, &arguments);
         if let Some(url) = url.filter(|_| result.success) {
             let page = result

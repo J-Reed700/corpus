@@ -1,5 +1,6 @@
 use super::*;
 use crate::conversation::space_repository::ConversationSpaceRepository;
+use lattice_core::domain::conversation::DocumentReference;
 use lattice_core::shared::persistence::Database;
 use lattice_core::shared::testing::sqlite::{file_options, write_migrated};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -186,9 +187,12 @@ async fn moving_a_conversation_does_not_file_its_documents_into_the_destination(
     .execute(&pool)
     .await
     .unwrap();
-    repo.add_document_reference(&conversation.id.to_string(), "doc-cited", None, Some(0.9))
-        .await
-        .unwrap();
+    repo.add_document_references(
+        &conversation.id.to_string(),
+        &DocumentReference::in_order([("doc-cited".into(), None, Some(0.9))]),
+    )
+    .await
+    .unwrap();
     let target = ConversationSpaceRepository::new(repo.db.clone())
         .create(CreateConversationSpaceRequestDto {
             name: "Destination".into(),

@@ -1,5 +1,6 @@
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::tangent_dto::CreateTangentRequestDto;
+use lattice_core::domain::conversation::DocumentReference;
 use lattice_core::shared::persistence::Database;
 use sqlx::SqlitePool;
 
@@ -143,9 +144,12 @@ async fn explorer_tangent_preserves_folder_prompt_and_sources() {
     let db = Database::new(pool.clone());
     let repo = ConversationRepository::new(db.clone());
     let branches = branching(&pool);
-    repo.add_document_reference(&parent, "source", None, Some(0.9))
-        .await
-        .unwrap();
+    repo.add_document_references(
+        &parent,
+        &DocumentReference::in_order([("source".into(), None, Some(0.9))]),
+    )
+    .await
+    .unwrap();
     let tangent = branches
         .create_tangent(request(&parent, "m2"))
         .await

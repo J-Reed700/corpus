@@ -44,7 +44,6 @@ pub async fn retrieve(
     limit: usize,
 ) -> Result<SearchResponseDto> {
     let start = Instant::now();
-    let catalog = repository.retrieval_catalog(&scope.document_ids).await?;
     let mut branches = Vec::new();
     let mut successful_branches = 0;
     let reading_ids: HashSet<_> = plan
@@ -53,6 +52,27 @@ pub async fn retrieve(
         .filter(|id| scope.document_ids.contains(*id))
         .cloned()
         .collect();
+    // The named documents and the whole space split the pool evenly: neither
+    // has a prior claim on what answers the question. The named half holds the
+    // exact section references, then the openings, then the scoped search; the
+    // whole-space fusion follows it.
+    let share = limit.div_ceil(2);
+    let openings = if reading_ids.is_empty() {
+        Vec::new()
+    } else {
+        // Reading in order is one source, never the whole pool: a plan that
+        // starts at the beginning reads each named document to an even part of
+        // the half, any other plan reads each opening only. Round-robin order
+        // lets the later evidence budget cut the tail fairly between documents.
+        let depth = if plan.start_at_beginning {
+            share.div_ceil(reading_ids.len())
+        } else {
+            1
+        };
+        repository
+            .retrieval_openings(&plan.opening_document_ids, &scope.document_ids, depth)
+            .await?
+    };
     // Independent lexical and vector branches: a query/model failure cannot
     // silently discard successful retrieval from the other branch. Every query
     // searches the whole space, whatever the plan reads in order: these are the
@@ -79,10 +99,9 @@ pub async fn retrieve(
     // rank the passages that repeat the name.
     let mut scoped = Vec::new();
     if !reading_ids.is_empty() {
-        let chosen_titles: Vec<&str> = catalog
+        let chosen_titles: Vec<&str> = openings
             .iter()
-            .filter(|document| reading_ids.contains(&document.id))
-            .map(|document| document.name.as_str())
+            .map(|passage| passage.name.as_str())
             .collect();
         if let Some(query) = scoped_query(question, &plan.queries, &chosen_titles) {
             let query_branches = hybrid
@@ -101,15 +120,9 @@ pub async fn retrieve(
     }
 
     let mut results = Vec::new();
-    let opening_ids = &plan.opening_document_ids;
     // Keep exact references from the user's request even if a planner rewrite
     // omits them. Rewrites can add follow-up references but cannot replace these.
     let identifiers = section_identifiers(&format!("{} {}", question, plan.queries.join(" ")));
-    // The named documents and the whole space split the pool evenly: neither
-    // has a prior claim on what answers the question. The named half holds the
-    // exact section references, then the openings, then the scoped search; the
-    // whole-space fusion follows it.
-    let share = limit.div_ceil(2);
     if !identifiers.is_empty() {
         let mut section_passages = repository
             .retrieval_section_passages(&identifiers, &scope.document_ids)
@@ -123,22 +136,13 @@ pub async fn retrieve(
                 .map(|p| passage_result(p, "section_lookup")),
         );
     }
-    if !reading_ids.is_empty() && results.len() < share {
-        // Reading in order is one source, never the whole pool: a plan that
-        // starts at the beginning reads each named document to an even part of
-        // the half, any other plan reads each opening only. Round-robin order
-        // lets the later evidence budget cut the tail fairly between documents.
-        let depth = if plan.start_at_beginning {
-            share.div_ceil(reading_ids.len())
-        } else {
-            1
-        };
-        let openings = repository
-            .retrieval_openings(opening_ids, &scope.document_ids, depth)
-            .await?;
-        let remaining = share.saturating_sub(results.len());
-        append_openings(&mut results, openings, opening_ids, remaining);
-    }
+    let remaining = share.saturating_sub(results.len());
+    append_openings(
+        &mut results,
+        openings,
+        &plan.opening_document_ids,
+        remaining,
+    );
     let mut seen_ids = HashSet::new();
     results.retain(|result| seen_ids.insert(result.id.clone()));
     let remaining = share.saturating_sub(results.len());
@@ -171,24 +175,21 @@ pub async fn retrieve(
         .retrieval_locations(&results.iter().map(|r| r.id.clone()).collect::<Vec<_>>())
         .await?;
     for result in &mut results {
-        if let Some((section, page, from_ocr)) = locations.get(&result.id) {
+        if let Some(location) = locations.get(&result.id) {
+            // A search names a document after its path, and the app's copy of an
+            // imported file can have another name there.
+            result.title.clone_from(&location.document_name);
             result
                 .metadata
-                .insert("section".into(), serde_json::json!(section));
+                .insert("section".into(), serde_json::json!(location.section));
             result
                 .metadata
-                .insert("pageNumber".into(), serde_json::json!(page));
-            if *from_ocr {
+                .insert("pageNumber".into(), serde_json::json!(location.page_number));
+            if location.from_ocr {
                 result
                     .metadata
                     .insert("ocr".into(), serde_json::json!(true));
             }
-        }
-        if let Some(document) = catalog
-            .iter()
-            .find(|d| Some(&d.id) == result.document_id.as_ref())
-        {
-            result.title = document.name.clone();
         }
     }
     Ok(SearchResponseDto {
@@ -311,11 +312,9 @@ pub(in super::super) async fn append_context(
     // A neighbour that is itself a hit keeps its rank; one shared by two hits
     // follows the first.
     let mut present: HashSet<_> = hits.iter().cloned().collect();
-    for hit in &hits {
-        for passage in repository.retrieval_neighbors(hit, allowed).await? {
-            if present.insert(passage.id.clone()) {
-                results.push(passage_result(passage, "section_neighbor"));
-            }
+    for passage in repository.retrieval_neighbors(&hits, allowed).await? {
+        if present.insert(passage.id.clone()) {
+            results.push(passage_result(passage, "section_neighbor"));
         }
     }
     Ok(())

@@ -6,9 +6,7 @@ use std::time::Instant;
 use tracing::{info, warn};
 
 use crate::conversation::chat::turn_record::TurnStepKind;
-use lattice_core::application::contracts::search::{
-    CorpusDocument, SearchResponseDto, SearchResultDto,
-};
+use lattice_core::application::contracts::search::{SearchResponseDto, SearchResultDto};
 
 use super::super::corpus_plan::{self, CorrectionRequest, PlannerTurn};
 use super::super::{assess_sufficiency, elapsed_ms, RetrievalSubTimingMetrics};
@@ -22,7 +20,6 @@ use super::{
 /// was unless the retry found passages to add.
 pub(super) async fn retry_if_short(
     search: KbSearch<'_>,
-    catalog: &[CorpusDocument],
     pass: PassSettings<'_>,
     first: Judged,
     planner_turn: &mut PlannerTurn<'_>,
@@ -30,9 +27,7 @@ pub(super) async fn retry_if_short(
 ) -> Judged {
     // A first pass that errored outright failed in the search engine, not in the
     // query. Replanning the words would not reach a vector index that is down.
-    let can_retry = pass.tuning.sufficiency_retry_enabled
-        && first.search_error.is_none()
-        && !catalog.is_empty();
+    let can_retry = pass.tuning.sufficiency_retry_enabled && first.search_error.is_none();
     if first.verdict.sufficient || !can_retry {
         return first;
     }
@@ -48,14 +43,7 @@ pub(super) async fn retry_if_short(
         why_insufficient: first.verdict.reasons.clone(),
         more_titles_not_shown: 0,
     };
-    let retry = corrective_pass(
-        search,
-        catalog,
-        &correction,
-        pass.candidate_limit,
-        planner_turn,
-    )
-    .await;
+    let retry = corrective_pass(search, &correction, pass.candidate_limit, planner_turn).await;
     let found = if let Some((second_pass, retry_queries)) = retry {
         let found = fuse_and_judge(search, pass, first, second_pass, &retry_queries, timings).await;
         corrective_step.done(Some(format!(
@@ -140,11 +128,11 @@ async fn fuse_and_judge(
 }
 
 /// The one replanned retry. Returns `None` whenever it cannot improve on the
-/// first pass — no planner, a plan that only repeats failed queries, or a
-/// failed search — so the caller keeps the evidence it already has.
+/// first pass — no planner, no catalog to plan from, a plan that only repeats
+/// failed queries, or a failed search — so the caller keeps the evidence it
+/// already has.
 async fn corrective_pass(
     search: KbSearch<'_>,
-    catalog: &[CorpusDocument],
     correction: &CorrectionRequest,
     limit: usize,
     planner_turn: &mut PlannerTurn<'_>,
@@ -154,6 +142,10 @@ async fn corrective_pass(
         info!("Corrective retrieval skipped: no utility planner is available");
         return None;
     };
+    let catalog = search.catalog.documents().await;
+    if catalog.is_empty() {
+        return None;
+    }
     // The shortlist benefits from summaries when escalating, while the correction prompt itself
     // carries no summaries.
     let history =

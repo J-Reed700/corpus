@@ -5,7 +5,9 @@
 pub use super::TurnSource;
 use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
 use async_trait::async_trait;
-use lattice_core::application::contracts::search::{CorpusDocument, CorpusPassage};
+use lattice_core::application::contracts::search::{
+    CorpusDocument, CorpusPassage, PassageLocation,
+};
 use lattice_core::application::contracts::settings::SettingsDto;
 use lattice_core::application::contracts::tools::{FunctionCall, FunctionResult, ToolDefinition};
 use lattice_core::application::contracts::turn_focus::TurnFocus;
@@ -69,6 +71,8 @@ pub trait ChatRecords: ConversationMemoryPort + ConversationMemoryReadPort {
         &self,
         conversation_id: &str,
     ) -> Result<Option<(String, HashSet<String>)>>;
+    /// Every document within `allowed_ids`, with its opening and headings.
+    /// The read grows with the whole library, not with what a turn finds.
     async fn retrieval_catalog(&self, allowed_ids: &HashSet<String>)
         -> Result<Vec<CorpusDocument>>;
     /// The mean length, in characters, of the indexed passages within
@@ -91,15 +95,17 @@ pub trait ChatRecords: ConversationMemoryPort + ConversationMemoryReadPort {
         identifiers: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>>;
-    /// Section, page and OCR flag of each chunk, keyed by chunk id.
+    /// Where each chunk stands in the library, keyed by chunk id.
     async fn retrieval_locations(
         &self,
         chunk_ids: &[String],
-    ) -> Result<std::collections::HashMap<String, (Option<String>, Option<u32>, bool)>>;
-    /// Passages beside `chunk_id` in its section, within `allowed`.
+    ) -> Result<std::collections::HashMap<String, PassageLocation>>;
+    /// The passages beside each chunk in its section, and the chunk itself,
+    /// within `allowed`: in the order of `chunk_ids`, then in reading order. A
+    /// passage beside two of the chunks comes twice.
     async fn retrieval_neighbors(
         &self,
-        chunk_id: &str,
+        chunk_ids: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>>;
     async fn web_source_snapshot(

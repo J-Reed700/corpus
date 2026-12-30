@@ -12,6 +12,7 @@ use lattice_core::domain::entities::document::Document;
 use lattice_core::shared::text::build_excerpt;
 
 use super::super::document_text::truncate_to_token_budget;
+use super::super::saved_sources;
 use super::source_names::marker;
 use super::{infer_category, select_informative_terms, tokenize_keyword_terms};
 
@@ -93,19 +94,8 @@ fn cited_passages(messages: &[ConversationMessage], document_id: &str) -> Vec<St
     else {
         return Vec::new();
     };
-    let Some(metadata) = answer
-        .metadata
-        .as_deref()
-        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
-    else {
-        return Vec::new();
-    };
-    metadata
-        .get("sources")
-        .and_then(serde_json::Value::as_array)
+    saved_sources::read(answer.metadata.as_deref().unwrap_or_default())
         .into_iter()
-        .flatten()
-        .filter_map(|value| serde_json::from_value::<SourceDto>(value.clone()).ok())
         .filter(|source| source.document_id == document_id)
         .map(|source| source.content)
         .filter(|content| !content.trim().is_empty())

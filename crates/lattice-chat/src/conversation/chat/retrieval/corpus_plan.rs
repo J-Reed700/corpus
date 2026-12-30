@@ -259,21 +259,29 @@ fn numbered_series_prefix(name: &str) -> Option<String> {
     (prefix.len() >= 4 && prefix.len() < name.len()).then_some(prefix)
 }
 
+/// Whether the words of `question` ask to read a collection from its beginning,
+/// rather than about something in it. Without that, [`ordered_learning_plan`]
+/// has no plan, whatever the catalog holds.
+pub(super) fn asks_to_read_in_order(question: &str) -> bool {
+    let lower = question.to_lowercase();
+    ORDERED_LEARNING_PHRASES.iter().any(|p| lower.contains(p))
+        && !lower.contains(" about ")
+        && !lower.contains(" on ")
+        && !has_section_identifiers(question)
+}
+
 pub(super) fn ordered_learning_plan(
     question: &str,
     catalog: &[CorpusDocument],
 ) -> Option<CorpusSearchPlan> {
-    let lower = question.to_lowercase();
-    let beginning = ORDERED_LEARNING_PHRASES.iter().any(|p| lower.contains(p));
+    if !asks_to_read_in_order(question) {
+        return None;
+    }
     let group_ids: HashSet<_> = catalog
         .iter()
         .filter_map(|d| d.source_context.as_ref().map(|s| s.group.id.as_str()))
         .collect();
-    if beginning
-        && !lower.contains(" about ")
-        && !lower.contains(" on ")
-        && !has_section_identifiers(question)
-        && group_ids.len() == 1
+    if group_ids.len() == 1
         && catalog
             .iter()
             .all(|d| d.source_context.as_ref().is_some_and(|s| s.group.ordered))
@@ -351,13 +359,6 @@ pub(super) fn apply_summary_openings(
     true
 }
 
-pub(super) fn fallback_with_catalog(
-    question: &str,
-    catalog: &[CorpusDocument],
-) -> CorpusSearchPlan {
-    ordered_learning_plan(question, catalog).unwrap_or_else(|| CorpusSearchPlan::fallback(question))
-}
-
 /// Cheap half of the planner-skip predicate. Checked before the conversation
 /// read that anchor terms need, so a long message never pays for one.
 pub(super) fn is_short_followup_message(question: &str) -> bool {
@@ -397,7 +398,6 @@ pub(super) fn planner_skip_anchors(
 pub(super) fn followup_plan(
     question: &str,
     previous_anchor_terms: &HashSet<String>,
-    catalog: &[CorpusDocument],
 ) -> Option<(CorpusSearchPlan, Vec<String>)> {
     let shared = planner_skip_anchors(question, previous_anchor_terms)?;
     let message_terms =
@@ -408,7 +408,8 @@ pub(super) fn followup_plan(
         opening_document_ids: Vec::new(),
         start_at_beginning: false,
     }
-    .validate(catalog)
+    // It names no document, so there is none to look up.
+    .validate(&[])
     .ok()?;
     Some((plan, shared))
 }

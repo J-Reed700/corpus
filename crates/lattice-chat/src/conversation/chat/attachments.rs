@@ -20,8 +20,8 @@ use lattice_core::domain::entities::document::Document;
 use lattice_core::shared::text::{build_excerpt, safe_truncate};
 
 use super::document_text::truncate_to_token_budget;
-use super::retrieval::infer_category;
 use super::retrieval::source_names::marker;
+use super::retrieval::{infer_category, link_documents};
 
 /// Marks, in an attachment's own text, where the window could not hold more.
 const TRUNCATED_MARKER: &str = "\n\n[Attachment truncated here]";
@@ -280,24 +280,14 @@ pub(super) async fn build_turn_attachments(
 
     // Recorded on the conversation so the next turn can pick the file up as
     // the document under discussion without it being attached again.
-    for attached in &attachments.documents {
-        if let Err(error) = conv_service
-            .add_document_reference(
-                conversation_id,
-                attached.source.document_id.clone(),
-                Some(attached.source.chunk_id.clone()),
-                Some(attached.source.score),
-            )
-            .await
-        {
-            warn!(
-                %error,
-                conversation_id,
-                document_id = attached.source.document_id.as_str(),
-                "Failed to record an attachment as a conversation document reference"
-            );
-        }
-    }
+    let links = attachments.documents.iter().map(|attached| {
+        (
+            attached.source.document_id.clone(),
+            Some(attached.source.chunk_id.clone()),
+            Some(attached.source.score),
+        )
+    });
+    link_documents(conv_service, conversation_id, links).await;
 
     if !attachments.is_empty() {
         info!(

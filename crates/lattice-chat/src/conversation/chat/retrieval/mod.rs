@@ -47,11 +47,10 @@ pub(super) use self::tests::empty_pipeline_outcome;
 mod sufficiency;
 mod summary_tier;
 pub mod tool_format;
-use self::conversation_helpers::{
-    build_hyde_context_window_for_conversation, persist_document_references,
-};
+use self::conversation_helpers::{build_hyde_context_window_for_conversation, links_of};
 pub(in crate::conversation::chat) use self::conversation_helpers::{
-    load_recent_document_metadata, load_space_document_scope, record_tool_document_references,
+    link_documents, load_recent_document_metadata, load_space_document_scope,
+    record_tool_document_references,
 };
 #[cfg(test)]
 use self::external_query::select_web_search_query;

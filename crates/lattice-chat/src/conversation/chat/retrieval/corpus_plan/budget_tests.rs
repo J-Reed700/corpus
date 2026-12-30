@@ -671,7 +671,7 @@ async fn an_unusable_answer_still_falls_back_to_the_local_plan() {
         &CancellationToken::new(),
     )
     .await
-    .unwrap_or_else(|_| fallback_with_catalog(question, &catalog));
+    .unwrap_or_else(|_| CorpusSearchPlan::fallback(question));
     assert_eq!(planned.queries, [question]);
     // A bad answer is not a refusal: it never shrinks the prompt.
     assert_eq!(health.prompt_tokens(&stub), window_room(&stub));

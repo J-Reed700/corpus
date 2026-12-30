@@ -256,3 +256,64 @@ async fn an_ordered_reading_plan_is_gathered_wide_and_reranked() {
         );
     }
 }
+
+/// Reading every document's opening and headings takes longer the larger the
+/// library is, so a question the search can answer as it stands does not wait
+/// for it. A request to read from the beginning is planned from it.
+#[tokio::test]
+async fn only_a_plan_made_from_the_library_reads_its_catalog() {
+    let chapters: Vec<String> = (1..=3).map(|n| format!("Chapter {n}")).collect();
+    let records = two_documents(("contract", &chapters), ("minutes", &chapters)).await;
+    let runtime = FakeRuntime::default();
+    let conversations: Arc<dyn crate::conversation::ConversationServiceTrait> =
+        runtime.conversations.clone();
+    let llm: Arc<dyn lattice_core::application::ports::LLMPort> =
+        crate::conversation::chat::test_runtime::Scripted::new([]);
+    let recorder =
+        crate::conversation::chat::turn_record::TurnRecorder::silent("conversation", "request");
+    let names =
+        Arc::new(lattice_core::application::services::model_contract::kept::TurnNames::unstored());
+    let scope = super::super::SpaceDocumentScope {
+        space_id: super::super::DEFAULT_SPACE_ID.to_string(),
+        document_ids: HashSet::from(["contract".to_string(), "minutes".to_string()]),
+    };
+    for (message, reads_it) in [
+        ("Welche Frist gilt für die Kündigung?", false),
+        ("How long is the notice period in the contract?", false),
+        ("Help me train for the exam", true),
+    ] {
+        let catalog = Catalog::new(records.as_ref(), &scope.document_ids);
+        let search = KbSearch {
+            container: &runtime,
+            turn: ChatTurn {
+                conv_service: &conversations,
+                conversation_id: "conversation",
+                request_id: "request",
+                message,
+                standalone_question: None,
+                llm: &llm,
+                highlight_terms: &[],
+                focus: &crate::conversation::chat::focus::FocusScope::default(),
+                tangent_focus: None,
+                recorder: &recorder,
+                names: &names,
+            },
+            repository: records.as_ref(),
+            scope: &scope,
+            catalog: &catalog,
+            summaries: &SummaryTier::default(),
+            cancel: &CancellationToken::new(),
+        };
+
+        let plan = planning::first_plan(
+            search,
+            super::super::SearchFlags::default(),
+            &mut PlannerTurn::with_health(&runtime.planner_health),
+            &mut super::super::RetrievalSubTimingMetrics::default(),
+        )
+        .await;
+
+        assert_eq!(plan.queries, [message]);
+        assert_eq!(catalog.was_read(), reads_it, "{message}");
+    }
+}

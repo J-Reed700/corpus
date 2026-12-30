@@ -10,6 +10,8 @@ use std::ops::Range;
 
 use serde_json::Value;
 
+use super::json_fields::fields_of;
+
 /// One saved reference: where it sits in the message text, and the entry it was saved as.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoredPlace<'a> {
@@ -41,11 +43,8 @@ pub fn stored_places<'a>(content: &str, metadata: &'a Value) -> Option<Vec<Store
 /// The byte ranges of a message's saved references, from its `metadata` column;
 /// empty for a message saved before references.
 pub fn reference_ranges(content: &str, metadata: Option<&str>) -> Vec<Range<usize>> {
-    let Some(metadata) = metadata.and_then(|metadata| serde_json::from_str::<Value>(metadata).ok())
-    else {
-        return Vec::new();
-    };
-    stored_places(content, &metadata)
+    let saved = fields_of(metadata.unwrap_or_default(), &["references"]);
+    stored_places(content, &saved)
         .unwrap_or_default()
         .into_iter()
         .map(|place| place.range)

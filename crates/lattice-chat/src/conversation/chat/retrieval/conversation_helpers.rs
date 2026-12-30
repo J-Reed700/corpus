@@ -8,7 +8,7 @@ use crate::conversation::ConversationServiceTrait;
 use lattice_core::application::contracts::search::SearchResultDto;
 use lattice_core::application::contracts::tools::FunctionResult;
 use lattice_core::application::contracts::tools::{GetDocumentOutput, SemanticSearchOutput};
-use lattice_core::shared::error::Result;
+use lattice_core::domain::conversation::DocumentReference;
 
 pub(in crate::conversation::chat) async fn load_space_document_scope(
     container: &dyn ChatRuntime,
@@ -192,43 +192,50 @@ fn query_planning_context(
     Some(entries.join("\n"))
 }
 
-pub(super) async fn persist_document_references(
+/// Links what a turn used to its conversation, best first: each a document, the
+/// passage of it and how well it matched. The answer does not need the links, so
+/// a failure is logged and the turn goes on.
+pub(in crate::conversation::chat) async fn link_documents(
     conv_service: &Arc<dyn ConversationServiceTrait>,
     conversation_id: &str,
+    found: impl IntoIterator<Item = (String, Option<String>, Option<f32>)>,
+) {
+    let references = DocumentReference::in_order(found);
+    match conv_service
+        .add_document_references(conversation_id, &references)
+        .await
+    {
+        Ok(linked) if linked < references.len() as u64 => debug!(
+            conversation_id,
+            found = references.len(),
+            linked,
+            "Some documents left the library before they could be linked to the conversation"
+        ),
+        Ok(_) => {}
+        Err(error) => warn!(
+            %error,
+            conversation_id,
+            found = references.len(),
+            "Failed to link documents to the conversation"
+        ),
+    }
+}
+
+/// The links of a search's results, each passage once.
+pub(super) fn links_of(
     results: &[SearchResultDto],
-) -> Result<()> {
-    let mut seen: HashSet<(String, String)> = HashSet::new();
-
-    for result in results {
-        let doc_id = match result.document_id.as_deref() {
-            Some(id) if !id.is_empty() => id,
-            _ => continue,
-        };
-
-        let key = (doc_id.to_string(), result.id.clone());
-        if !seen.insert(key) {
-            continue;
-        }
-
-        if let Err(e) = conv_service
-            .add_document_reference(
-                conversation_id,
-                doc_id.to_string(),
+) -> impl Iterator<Item = (String, Option<String>, Option<f32>)> + '_ {
+    let mut seen = HashSet::new();
+    results.iter().filter_map(move |result| {
+        let document_id = result.document_id.as_deref().filter(|id| !id.is_empty())?;
+        seen.insert((document_id, result.id.as_str())).then(|| {
+            (
+                document_id.to_string(),
                 Some(result.id.clone()),
                 Some(result.score),
             )
-            .await
-        {
-            warn!(
-                error = %e,
-                conversation_id = conversation_id,
-                document_id = doc_id,
-                "Failed to add conversation document reference"
-            );
-        }
-    }
-
-    Ok(())
+        })
+    })
 }
 
 pub(in crate::conversation::chat) async fn record_tool_document_references(
@@ -236,63 +243,31 @@ pub(in crate::conversation::chat) async fn record_tool_document_references(
     conversation_id: &str,
     tool_name: &str,
     result: &FunctionResult,
-) -> Result<()> {
-    if !result.success {
-        return Ok(());
-    }
-
-    let data = match result.data.clone() {
-        Some(value) => value,
-        None => return Ok(()),
+) {
+    let Some(data) = result.data.clone().filter(|_| result.success) else {
+        return;
     };
-
-    match tool_name {
-        "get_document" => {
-            if let Ok(doc) = serde_json::from_value::<GetDocumentOutput>(data) {
-                if let Err(e) = conv_service
-                    .add_document_reference(conversation_id, doc.document_id.clone(), None, None)
-                    .await
-                {
-                    warn!(
-                        error = %e,
-                        conversation_id = conversation_id,
-                        document_id = doc.document_id.as_str(),
-                        "Failed to add document reference from get_document tool"
-                    );
-                }
-            }
-        }
-        "semantic_search" => {
-            if let Ok(output) = serde_json::from_value::<SemanticSearchOutput>(data) {
-                for result in output.results.iter() {
-                    if let Err(e) = conv_service
-                        .add_document_reference(
-                            conversation_id,
-                            result.document_id.clone(),
-                            None,
-                            Some(result.score),
-                        )
-                        .await
-                    {
-                        warn!(
-                            error = %e,
-                            conversation_id = conversation_id,
-                            document_id = result.document_id.as_str(),
-                            "Failed to add document reference from semantic_search tool"
-                        );
-                    }
-                }
-            }
-        }
-        _ => {}
-    }
-
-    Ok(())
+    let found: Vec<_> = match tool_name {
+        "get_document" => serde_json::from_value::<GetDocumentOutput>(data)
+            .map(|document| vec![(document.document_id, None, None)])
+            .unwrap_or_default(),
+        "semantic_search" => serde_json::from_value::<SemanticSearchOutput>(data)
+            .map(|output| {
+                output
+                    .results
+                    .into_iter()
+                    .map(|result| (result.document_id, None, Some(result.score)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        _ => return,
+    };
+    link_documents(conv_service, conversation_id, found).await;
 }
 
 /// How far apart two references can be and still belong to one turn's search.
-/// A turn persists its passages in one quick loop; the next turn is a human
-/// reply away.
+/// A turn links its passages at once and those of its tools as it goes; the next
+/// turn is a human reply away.
 const SAME_TURN_WINDOW: chrono::Duration = chrono::Duration::seconds(60);
 
 /// The document a bare "tell me more" is about: the best-ranked passage of the
@@ -302,24 +277,22 @@ const SAME_TURN_WINDOW: chrono::Duration = chrono::Duration::seconds(60);
 /// with neighbour-expansion passages (score 0) at the end, so the newest row is
 /// the weakest evidence that turn found.
 pub(super) fn followup_reference(
-    document_context: &[lattice_core::domain::conversation::DocumentReference],
-) -> Option<&lattice_core::domain::conversation::DocumentReference> {
+    document_context: &[DocumentReference],
+) -> Option<&DocumentReference> {
     let newest = document_context.iter().map(|r| r.added_at).max()?;
     document_context
         .iter()
         .filter(|r| newest - r.added_at <= SAME_TURN_WINDOW)
         // `max_by` keeps the later of equals, and the list is oldest first.
         .max_by(|a, b| {
-            let score = |r: &lattice_core::domain::conversation::DocumentReference| {
-                r.relevance_score.unwrap_or(f32::MIN)
-            };
+            let score = |r: &DocumentReference| r.relevance_score.unwrap_or(f32::MIN);
             score(a).total_cmp(&score(b))
         })
 }
 
 pub(in crate::conversation::chat) async fn load_recent_document_metadata(
     container: &dyn ChatRuntime,
-    document_context: &[lattice_core::domain::conversation::DocumentReference],
+    document_context: &[DocumentReference],
 ) -> Option<super::RecentDocumentMetadata> {
     let last_ref = followup_reference(document_context)?;
     let document_id = last_ref.document_id.clone();

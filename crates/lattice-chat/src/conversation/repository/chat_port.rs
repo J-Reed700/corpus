@@ -3,7 +3,9 @@ use super::ConversationRepository;
 use crate::conversation::chat::ports::{ChatRecords, MemoryVector, TangentFocus};
 use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
 use async_trait::async_trait;
-use lattice_core::application::contracts::search::{CorpusDocument, CorpusPassage};
+use lattice_core::application::contracts::search::{
+    CorpusDocument, CorpusPassage, PassageLocation,
+};
 use lattice_core::application::ports::EmbeddingPort;
 use lattice_core::domain::conversation::ChatModelChoice;
 use lattice_core::shared::error::Result;
@@ -71,16 +73,16 @@ impl ChatRecords for ConversationRepository {
     async fn retrieval_locations(
         &self,
         chunk_ids: &[String],
-    ) -> Result<std::collections::HashMap<String, (Option<String>, Option<u32>, bool)>> {
+    ) -> Result<std::collections::HashMap<String, PassageLocation>> {
         ConversationRepository::retrieval_locations(self, chunk_ids).await
     }
 
     async fn retrieval_neighbors(
         &self,
-        chunk_id: &str,
+        chunk_ids: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>> {
-        ConversationRepository::retrieval_neighbors(self, chunk_id, allowed).await
+        ConversationRepository::retrieval_neighbors(self, chunk_ids, allowed).await
     }
 
     async fn web_source_snapshot(

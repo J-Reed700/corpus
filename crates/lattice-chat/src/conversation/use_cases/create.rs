@@ -175,6 +175,14 @@ mod tests {
             unimplemented!()
         }
 
+        async fn add_document_references(
+            &self,
+            _conversation_id: &str,
+            _references: &[lattice_core::domain::conversation::DocumentReference],
+        ) -> Result<u64> {
+            unimplemented!()
+        }
+
         async fn add_assistant_message_with_metadata(
             &self,
             _conversation_id: &str,

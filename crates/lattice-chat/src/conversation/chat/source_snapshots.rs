@@ -8,6 +8,7 @@
 
 use crate::conversation::chat::ports::{ChatRecords, ChatRuntime, ChatStorage};
 use crate::conversation::chat::reply_text::ReplyText;
+use crate::conversation::chat::saved_sources;
 use lattice_core::application::contracts::sources::{SourceDto, WebSnapshotDto};
 use lattice_core::application::contracts::web::FetchUrlContentOutput;
 use std::collections::HashMap;
@@ -127,7 +128,7 @@ pub(super) async fn with_archived_page_text(
     let mut evidence = sources.to_vec();
     for source in &mut evidence {
         let url = source.path.as_deref().unwrap_or(source.file_path.as_str());
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
+        if !saved_sources::is_web_page(url) {
             continue;
         }
         let url = url.to_string();
@@ -158,10 +159,10 @@ pub(super) async fn attach_archived_snapshots(
         if source.web_snapshot.is_some() {
             continue;
         }
-        let url = source.file_path.trim();
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
+        if !saved_sources::is_web_page(&source.file_path) {
             continue;
         }
+        let url = source.file_path.trim();
         if let Some(snapshot) = web_snapshot(container, conversation_id, url).await {
             source.web_snapshot = Some(snapshot);
         } else if source.citation_id.is_some_and(|id| cited_ids.contains(&id)) {
@@ -182,6 +183,9 @@ pub(crate) async fn hydrate_message_metadata(
     metadata: Option<String>,
 ) -> Option<String> {
     let raw = metadata.as_deref()?;
+    if !saved_sources::may_lack_a_page(raw) {
+        return metadata;
+    }
     let Some(mut value) = metadata_value_with_sources(raw) else {
         return metadata;
     };
@@ -199,10 +203,10 @@ pub(crate) async fn hydrate_message_metadata(
         if source.web_snapshot.is_some() {
             continue;
         }
-        let url = source.file_path.trim();
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
+        if !saved_sources::is_web_page(&source.file_path) {
             continue;
         }
+        let url = source.file_path.trim();
         if let Some(snapshot) = web_snapshot(container, conversation_id, url).await {
             source.web_snapshot = Some(snapshot);
             if let Ok(enriched) = serde_json::to_value(source) {
