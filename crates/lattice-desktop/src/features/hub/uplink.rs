@@ -413,11 +413,13 @@ impl HubUplinkService {
             .ok_or_else(|| AppError::InvalidInput("Connect to a Hub before sending".into()))?;
         // The Hub and origin are part of the id: sent to another Hub is another
         // upload, and an automatic send for a space never collides with one
-        // sent by hand to the same space.
+        // sent by hand to the same space. Neither prefix is the bare `hub.uplink`
+        // of jobs saved before `automatic` existed: their payloads differ, and
+        // the job queue refuses an id it knows with another payload.
         let prefix = if automatic {
             "hub.uplink:auto"
         } else {
-            "hub.uplink"
+            "hub.uplink:manual"
         };
         let operation_id = format!(
             "{prefix}:{hub_url}:{document_id}:{}",
