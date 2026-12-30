@@ -74,7 +74,7 @@ fn gguf_custom(
 
 #[test]
 fn manifest_matches_the_engine_pin() {
-    let lock = include_str!("../../../../../lattice-desktop/scripts/llama-server.lock");
+    let lock = include_str!("../../../../../lattice-desktop/scripts/sidecar/llama-server.lock");
     let tag = lock
         .lines()
         .find_map(|line| line.strip_prefix("llama_cpp_tag "))

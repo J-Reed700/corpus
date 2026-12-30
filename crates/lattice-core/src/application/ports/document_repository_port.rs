@@ -143,9 +143,9 @@ pub trait DocumentRepositoryPort: RepositoryPort<Document> {
     /// The content checksum of one document.
     ///
     /// Deliberately narrow, like [`Self::find_file_path_by_id`]: deletion needs
-    /// the checksum of a document that may never have been chunked, and
-    /// loading the aggregate for one column would refuse such a document
-    /// ("must have at least one chunk") and make it undeletable.
+    /// the checksum of a document whose chunks may be gone, and loading the
+    /// aggregate for one column would refuse such a document if it is marked
+    /// indexed, and make it undeletable.
     ///
     /// # Errors
     ///
@@ -193,7 +193,7 @@ pub trait DocumentMetadataMutationPort: Send + Sync {
     /// rewrites the document's children: the aggregate reconstructed for a
     /// rename carries no chunks, and the save deletes every existing chunk
     /// before inserting that empty set, cascading the embeddings away. The
-    /// document then can't be loaded ("must have at least one chunk") and has
+    /// document then can't be loaded (an indexed one must have a chunk) and has
     /// silently vanished from search. A metadata-only edit must not go
     /// anywhere near child rows.
     ///

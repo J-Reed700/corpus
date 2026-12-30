@@ -19,7 +19,7 @@ fn eval_dir() -> PathBuf {
 }
 
 fn lines(name: &str) -> Vec<Value> {
-    let text = std::fs::read_to_string(eval_dir().join(name)).unwrap();
+    let text = std::fs::read_to_string(eval_dir().join("datasets").join(name)).unwrap();
     text.lines()
         .filter(|line| !line.trim().is_empty())
         .map(|line| serde_json::from_str(line).unwrap())

@@ -22,3 +22,4 @@ pub mod sensitivity;
 pub mod source_repo;
 pub mod spoke_store;
 pub mod staging_store;
+pub mod waiting_documents;

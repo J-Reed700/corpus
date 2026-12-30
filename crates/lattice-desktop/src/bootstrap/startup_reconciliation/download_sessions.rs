@@ -277,13 +277,10 @@ mod tests {
     #[tokio::test]
     async fn sqlite_session_interrupted_before_relaunch_is_reconciled() {
         use crate::features::download::download_repository::SqliteDownloadRepository;
-        use crate::infrastructure::persistence::database::connection::DatabaseConnection;
+        use crate::tests::common::migrated_database;
 
         let dir = tempfile::tempdir().unwrap();
-        let conn = DatabaseConnection::new(dir.path().join("reconcile.db"))
-            .await
-            .unwrap();
-        crate::infrastructure::persistence::database::run_migrations(conn.database())
+        let conn = migrated_database(dir.path().join("reconcile.db"))
             .await
             .unwrap();
         let repository: Arc<dyn DownloadRepository> =

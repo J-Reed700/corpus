@@ -214,7 +214,7 @@ fn main() {
 const TAURI_CLI_ENV: &str = "TAURI_CLI_VERBOSITY";
 
 /// Refuses any build whose bundled `llama-server` sidecars are unpinned or
-/// different from `scripts/llama-server.lock`, or whose Tauri config drifted
+/// different from `scripts/sidecar/llama-server.lock`, or whose Tauri config drifted
 /// from the lock. A *missing* sidecar is fatal whenever an app is actually
 /// produced — a release build, or anything the tauri CLI drives — and only a
 /// warning for a bare `cargo check`, which compiles source and ships nothing.
@@ -245,7 +245,7 @@ fn guard_llama_sidecar() -> bool {
         println!(
             "cargo::error={ALLOW_UNPINNED_ENV}=1 is set, but it is a debug-only escape hatch: a \
              release build never ships a sidecar the lock has not vouched for. Unset it, then \
-             run: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh"
+             run: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh"
         );
         return false;
     }

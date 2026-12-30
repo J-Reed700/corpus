@@ -65,7 +65,7 @@ conversation.
 
 Before a catalog GGUF download begins, `compatibility.rs` reads at most the
 first 4 MiB of the selected file, extracts `general.architecture`, and compares
-it with `crates/lattice-desktop/scripts/llama-architectures.txt`. That manifest is generated
+it with `crates/lattice-desktop/scripts/sidecar/llama-architectures.txt`. That manifest is generated
 from the exact llama.cpp tag in `llama-server.lock`. This prevents a known
 unsupported architecture from consuming the full download; it does not promise
 that every quantization fits in memory or runs well on every machine.
@@ -74,9 +74,9 @@ that every quantization fits in memory or runs well on every machine.
 
 `crates/lattice-desktop/tauri.conf.json` bundles `binaries/lattice-llama-server`
 as an `externalBin`. The release is pinned by
-`crates/lattice-desktop/scripts/llama-server.lock`, fetched by
-`crates/lattice-desktop/scripts/fetch-llama-binaries.sh` and checked by
-`crates/lattice-desktop/scripts/verify_llama_binaries.py`; CI builds come from
+`crates/lattice-desktop/scripts/sidecar/llama-server.lock`, fetched by
+`crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh` and checked by
+`crates/lattice-desktop/scripts/sidecar/verify_llama_binaries.py`; CI builds come from
 `.github/workflows/llama-build.yml`.
 
 ## Testing

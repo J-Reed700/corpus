@@ -5,7 +5,7 @@
 //! plugin per builder and these bindings come from one builder, so it emits
 //! bare names. The owner of each command is read from its
 //! `<plugin>:allow-<command>` grant in `capabilities/main.json`, which
-//! `scripts/check-tauri-command-inventory.py` holds equal to the plugin's
+//! `scripts/checks/check-tauri-command-inventory.py` holds equal to the plugin's
 //! `generate_handler!`. A generated command without exactly one owner stops
 //! generation: it could not be invoked anyway.
 

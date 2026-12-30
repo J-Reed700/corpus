@@ -1,24 +1,14 @@
 //! Imported files must remain readable through the same command as the viewer.
 use super::Container;
 use crate::features::file::commands::read_file_bytes_impl;
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
 use crate::infrastructure::storage::ContentAddressedStorage;
+use crate::tests::common::setup_test_container;
 use lattice_core::shared::testing::links;
 use std::path::Path;
-use std::sync::Arc;
 
 #[tokio::test]
 async fn library_preview_survives_policy_refresh_without_allowing_siblings() -> anyhow::Result<()> {
-    let data = tempfile::tempdir()?;
-    let database = DatabaseConnection::new(data.path().join("app.db")).await?;
-    initialize_database(database.database()).await?;
-    let container = Container::new(
-        database.database().clone(),
-        None,
-        data.path().to_path_buf(),
-        Arc::default(),
-    )
-    .await?;
+    let container = setup_test_container().await?;
     let root = ContentAddressedStorage::default_library_root()?;
     let imported = tempfile::tempdir_in(&root)?;
     let pdf = imported.path().join("imported.pdf");
@@ -72,16 +62,7 @@ async fn readable(container: &Container, path: &Path) -> bool {
 
 #[tokio::test]
 async fn a_saved_web_article_is_readable_through_the_viewers_command() -> anyhow::Result<()> {
-    let data = tempfile::tempdir()?;
-    let database = DatabaseConnection::new(data.path().join("app.db")).await?;
-    initialize_database(database.database()).await?;
-    let container = Container::new(
-        database.database().clone(),
-        None,
-        data.path().to_path_buf(),
-        Arc::default(),
-    )
-    .await?;
+    let container = setup_test_container().await?;
     let archive = lattice_core::shared::fs::roots::web_archive_root()?;
     tokio::fs::create_dir_all(&archive).await?;
     let article = tempfile::tempdir_in(&archive)?;

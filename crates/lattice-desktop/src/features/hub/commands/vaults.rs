@@ -11,6 +11,7 @@ use crate::features::hub::repository::sensitivity::{
 use crate::features::hub::repository::{control_store, spoke_store};
 use lattice_core::shared::error::{AppError, Result};
 use lattice_core::shared::persistence::Database;
+use lattice_core::shared::runtime::jobs::JobRuntime;
 use lattice_hub::domain::{ClientRef, Sensitivity, VaultId};
 use std::str::FromStr;
 
@@ -144,8 +145,11 @@ fn impact_dto(space_id: &str, change: SensitivityChange) -> HubSensitivityImpact
     }
 }
 
+/// Switches automatic sending for a space on or off. Switched off, what the
+/// space still had waiting to be sent stays here too.
 pub async fn hub_set_uplink_space_impl(
     db: &Database,
+    jobs: &JobRuntime,
     space_id: String,
     enabled: bool,
 ) -> Result<()> {
@@ -153,5 +157,9 @@ pub async fn hub_set_uplink_space_impl(
     if trimmed.is_empty() {
         return Err(AppError::InvalidInput("Space ID is required".into()));
     }
-    spoke_store::set_uplink_space_enabled(db, trimmed, enabled).await
+    let cancelled = spoke_store::set_uplink_space_enabled(db, trimmed, enabled).await?;
+    for job_id in &cancelled {
+        jobs.cancelled(job_id).await;
+    }
+    Ok(())
 }

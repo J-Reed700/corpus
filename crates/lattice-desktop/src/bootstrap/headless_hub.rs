@@ -4,7 +4,7 @@
 //! so `bin/lattice-hub` satisfies the `container-import` architecture rule.
 
 use crate::features::hub::di::ContainerReindexAdapter;
-use crate::features::hub::ingestor::AdoptedDocumentIndexer;
+use crate::features::hub::ingestor::{resume_indexing, AdoptedDocumentIndexer};
 use crate::features::hub::memory_forwarding::{
     HubMemoryForwardJobHandler, HubMemoryForwardingService,
 };
@@ -50,7 +50,8 @@ pub fn is_default_data_dir(data_dir: &Path) -> bool {
 /// job handlers on `container.jobs()` and installs [`JobRuntimeSpokeTrigger`].
 ///
 /// Pulled documents are indexed by `indexer`, so a server in the same process
-/// shares its limit; without one they get an indexer of their own.
+/// shares its limit; without one they get an indexer of their own. It is first
+/// given the documents an earlier run saved but did not index.
 pub async fn register_hub_uplink_job(
     container: &Container,
     instance_id: InstanceId,
@@ -77,6 +78,15 @@ pub async fn register_hub_uplink_job(
         Arc::new(ContainerReindexAdapter::new(container, shutdown_token))
             as Arc<dyn AdoptedDocumentIndexer>
     });
+    match resume_indexing(container.database(), reindex_adapter.as_ref()).await {
+        Ok(0) => {}
+        Ok(count) => {
+            tracing::info!(count, "Indexing Hub documents an earlier run left waiting");
+        }
+        Err(error) => {
+            tracing::warn!(%error, "Could not look for Hub documents left waiting to be indexed");
+        }
+    }
     let pull_sync_handler = Arc::new(
         HubPullSyncJobHandler::new(
             container.database().clone(),
@@ -187,5 +197,143 @@ async fn sweep_cas_tmp_once(cas: &ContentAddressedStorage) {
         Ok(0) => {}
         Ok(count) => tracing::info!(count, "Swept stale CAS staging temp files"),
         Err(error) => tracing::warn!(%error, "Failed to sweep stale CAS staging temp files"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+    use lattice_core::application::ports::EmbeddingPort;
+    use lattice_core::shared::error::Result as AppResult;
+    use std::time::Duration;
+
+    /// Finds every text about the same thing.
+    struct OneMeaning;
+
+    #[async_trait::async_trait]
+    impl EmbeddingPort for OneMeaning {
+        async fn embed_single(&self, _: &str) -> AppResult<Vec<f32>> {
+            Ok(vec![1.0, 0.0])
+        }
+        async fn embed_batch(&self, texts: &[String]) -> AppResult<Vec<Vec<f32>>> {
+            Ok(texts.iter().map(|_| vec![1.0, 0.0]).collect())
+        }
+        fn dimension(&self) -> usize {
+            2
+        }
+        fn model_identity(&self) -> String {
+            "one-meaning".into()
+        }
+        async fn is_ready(&self) -> AppResult<bool> {
+            Ok(true)
+        }
+    }
+
+    /// A document saved to the library and not indexed.
+    async fn save_waiting(
+        database: &Database,
+        folder: &Path,
+        id: &str,
+        text: &str,
+        came_through_a_hub: bool,
+    ) {
+        let path = folder.join(format!("{id}.txt"));
+        std::fs::write(&path, text).unwrap();
+        let mut tx = database.begin_write().await.unwrap();
+        sqlx::query(
+            "INSERT INTO documents (id, file_path, file_name, size_bytes, modified_at, checksum) \
+             VALUES (?, ?, ?, ?, '2026-12-01T00:00:00Z', ?)",
+        )
+        .bind(id)
+        .bind(path.to_str())
+        .bind(format!("{id}.txt"))
+        .bind(i64::try_from(text.len()).unwrap())
+        .bind(lattice_core::shared::hash::sha256_hex(text))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        if came_through_a_hub {
+            sqlx::query(
+                "INSERT INTO document_provenance (document_id, instance_id, trust, observed_at) \
+                 VALUES (?, 'hub', 'client', '2026-12-01T00:00:00Z')",
+            )
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        }
+        tx.commit().await.unwrap();
+    }
+
+    async fn state(database: &Database, id: &str) -> (String, Option<String>) {
+        let mut tx = database.begin_read().await.unwrap();
+        sqlx::query_as("SELECT status, error_message FROM documents WHERE id = ?")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn documents_left_waiting_when_the_app_quit_are_indexed_at_the_next_launch() {
+        let data = tempfile::tempdir().unwrap();
+        let connection = DatabaseConnection::new(data.path().join("app.db"))
+            .await
+            .unwrap();
+        initialize_database(connection.database()).await.unwrap();
+        let database = connection.database();
+        for (id, text, came_through_a_hub) in [
+            ("readable", "Otters hold hands while they sleep.", true),
+            ("blank", " \n", true),
+            ("not-from-a-hub", "Something else's to index.", false),
+        ] {
+            save_waiting(database, data.path(), id, text, came_through_a_hub).await;
+        }
+        let container = Container::new(
+            database.clone(),
+            None,
+            data.path().to_path_buf(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        container
+            .embedding_runtime()
+            .get_or_load(|| async { Ok(Arc::new(OneMeaning) as Arc<dyn EmbeddingPort>) })
+            .await
+            .unwrap();
+
+        let shutdown = CancellationToken::new();
+        let instance = InstanceId::new("this-app").unwrap();
+        register_hub_uplink_job(&container, instance, shutdown.clone(), None).await;
+
+        // Under the 60 seconds CI gives a test, so a failure says which
+        // document is still waiting.
+        let settled = tokio::time::timeout(Duration::from_secs(30), async {
+            while state(database, "readable").await.0 == "pending"
+                || state(database, "blank").await.0 == "pending"
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        shutdown.cancel();
+
+        assert_eq!(
+            state(database, "readable").await,
+            ("indexed".to_owned(), None)
+        );
+        // Tried once: no later launch reads a file that has no text.
+        let (blank, reason) = state(database, "blank").await;
+        assert_eq!(blank, "failed");
+        assert!(
+            reason
+                .as_deref()
+                .is_some_and(|reason| reason.contains("no extractable text")),
+            "{reason:?}"
+        );
+        assert_eq!(state(database, "not-from-a-hub").await.0, "pending");
+        assert!(settled.is_ok());
     }
 }

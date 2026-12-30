@@ -10,15 +10,15 @@ Install the normal Tauri prerequisites and CMake. Then:
 
 ```bash
 npm ci
-bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh
+bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh
 npm run test:desktop:build
 npm run test:desktop
 ```
 
 On an Intel Mac, the fetch command installs the published binary pinned in
-`crates/lattice-desktop/scripts/llama-server.lock`; no local sidecar build is required. To
+`crates/lattice-desktop/scripts/sidecar/llama-server.lock`; no local sidecar build is required. To
 test the source-build path locally, run
-`bash crates/lattice-desktop/scripts/build-intel-macos-sidecar.sh` before a debug build
+`bash crates/lattice-desktop/scripts/sidecar/build-intel-macos-sidecar.sh` before a debug build
 with `LATTICE_ALLOW_UNPINNED_SIDECAR=1`. CI fetches and verifies the published
 Intel sidecar from `llama-server.lock` just like every other platform.
 

@@ -30,16 +30,11 @@ use uuid::Uuid;
 
 /// Helper to create test database pool and the database over it
 async fn create_test_db() -> (SqlitePool, Database) {
-    let pool = SqlitePool::connect(":memory:")
+    let pool = lattice_core::shared::testing::sqlite::migrated_in_memory()
         .await
         .expect("Failed to create in-memory database");
 
-    let db = Database::new(pool.clone());
-    lattice::infrastructure::persistence::database::init::initialize_database(&db)
-        .await
-        .expect("Failed to initialize database");
-
-    (pool, db)
+    (pool.clone(), Database::new(pool))
 }
 
 /// Helper to insert test document

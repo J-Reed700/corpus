@@ -289,7 +289,7 @@ migrations/
 ├── 20260916000000_init_schema.sql      # squashed baseline, never edited
 └── <YYYYMMDDHHMMSS>_<change>.sql       # one new dated file per schema change
 ```
-`python3 scripts/check-sql-contracts.py` (run in CI) checks SQL in the code
+`python3 scripts/checks/check-sql-contracts.py` (run in CI) checks SQL in the code
 against this schema.
 
 ### Backup Strategy

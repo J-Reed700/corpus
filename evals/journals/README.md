@@ -7,8 +7,8 @@ Offline dataset and deterministic grader for evaluating multi-week journal synth
 | File | Purpose |
 |---|---|
 | `entries-v1.json` | Three multi-week synthetic journal arcs (46 dated entries total) and 18 graded cases covering weekly briefs, decision timelines, open vs. resolved blockers, superseded-plan checks, resolved audits, and abstention. |
-| `../../scripts/journal_eval.py` | Standard-library dataset validator, deterministic brief grader, and CLI (`validate`, `grade`, `summary`). |
-| `../../scripts/test_journal_eval.py` | Unit tests covering dataset validation, all grading dimensions, malformed-fixture rejection, and CLI workflows. |
+| `../../scripts/evals/runners/journal_eval.py` | Standard-library dataset validator, deterministic brief grader, and CLI (`validate`, `grade`, `summary`). |
+| `../../scripts/evals/tests/test_journal_eval.py` | Unit tests covering dataset validation, all grading dimensions, malformed-fixture rejection, and CLI workflows. |
 
 ## Dataset Design (`entries-v1.json`)
 
@@ -20,7 +20,7 @@ All arcs use invented projects, vendors, ticket IDs, and measurements so answers
 
 ## Validation Guarantees
 
-`scripts/journal_eval.py validate` checks:
+`scripts/evals/runners/journal_eval.py validate` checks:
 
 - Valid JSON schema (`schema_version == 1`), unique arc/entry/case IDs, and valid categories.
 - Valid ISO-8601 dates (`YYYY-MM-DD`) strictly ascending and unique per arc.
@@ -40,9 +40,9 @@ All arcs use invented projects, vendors, ticket IDs, and measurements so answers
 ## Usage
 
 ```bash
-python3 scripts/journal_eval.py validate
-python3 scripts/journal_eval.py grade path/to/results.jsonl --out graded.json
-python3 scripts/journal_eval.py summary path/to/results.jsonl
+python3 scripts/evals/runners/journal_eval.py validate
+python3 scripts/evals/runners/journal_eval.py grade path/to/results.jsonl --out graded.json
+python3 scripts/evals/runners/journal_eval.py summary path/to/results.jsonl
 python3 -m unittest discover -s scripts -p 'test_journal_eval.py'
 ```
 

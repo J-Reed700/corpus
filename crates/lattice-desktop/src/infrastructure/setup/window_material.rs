@@ -48,7 +48,7 @@ pub fn apply_to_main_window<R: Runtime>(manager: &impl Manager<R>) {
 fn is_drawn_here() -> bool {
     // On Windows sysinfo reports the build number as the kernel version.
     cfg!(target_os = "macos")
-        || (cfg!(windows) && draws_mica(sysinfo::System::kernel_version().as_deref()))
+        || (cfg!(windows) && draws_mica(sysinfo::System::kernel_version().ok().as_deref()))
 }
 
 /// An unknown build counts as one without Mica: an opaque sidebar is always

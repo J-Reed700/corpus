@@ -79,7 +79,7 @@ async fn the_open_connections_are_the_pools() {
 }
 
 #[tokio::test]
-async fn begin_write_succeeds_immediately_even_when_all_reader_connections_are_held() {
+async fn begin_write_needs_no_reader_connection() {
     use std::time::Duration;
 
     let dir = tempfile::tempdir().unwrap();
@@ -90,13 +90,11 @@ async fn begin_write_succeeds_immediately_even_when_all_reader_connections_are_h
         .pragma("journal_mode", "WAL");
     let reader_pool = SqlitePoolOptions::new()
         .max_connections(2)
-        .acquire_timeout(Duration::from_millis(200))
         .connect_with(options.clone())
         .await
         .unwrap();
     let writer_pool = SqlitePoolOptions::new()
         .max_connections(1)
-        .acquire_timeout(Duration::from_millis(200))
         .connect_with(options)
         .await
         .unwrap();
@@ -106,14 +104,15 @@ async fn begin_write_succeeds_immediately_even_when_all_reader_connections_are_h
     let r1 = db.begin_read().await.unwrap();
     let r2 = db.begin_read().await.unwrap();
     assert!(
-        db.begin_read().await.is_err(),
-        "reader_pool must be saturated while both ReadTxs are held"
+        tokio::time::timeout(Duration::from_millis(100), db.begin_read())
+            .await
+            .is_err(),
+        "a third read must have to wait while both connections are held"
     );
 
-    let mut tx = tokio::time::timeout(Duration::from_millis(200), db.begin_write())
-        .await
-        .expect("begin_write must not wait on saturated reader_pool")
-        .unwrap();
+    // Both are held until after the write, so one that waited for a reader
+    // would end in the pool's own timeout.
+    let mut tx = db.begin_write().await.unwrap();
     sqlx::query("INSERT INTO notes(body) VALUES('written-while-readers-busy')")
         .execute(&mut *tx)
         .await
