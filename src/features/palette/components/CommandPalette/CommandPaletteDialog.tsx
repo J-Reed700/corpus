@@ -37,7 +37,7 @@ import { useClearCacheMutation } from '@/features/cache/hooks/useClearCacheMutat
 import { chooseFiles, chooseFolder, fetchDocument, openFilePath, useAddToLibrary } from '@/features/files'
 import type { RecentItem } from '@/features/palette/hooks/useCommandPalette'
 import { fromDocumentMetadata, fromSearchResult, type ResolvedReaderTarget } from '@/features/reading'
-import { quickSearchDocuments } from '@/features/search/shell'
+import { quickSearchDocuments, scaleFusedScores } from '@/features/search/shell'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { useDebounce } from '@/hooks/useDebounce'
 import { describeFailure } from '@/lib/errorHandling'
@@ -56,6 +56,14 @@ const NO_RESULTS: SearchResult[] = []
 
 /** Two characters, not all spaces, before the library is searched. */
 const isSearchable = (query: string) => query.length >= 2 && query.trim().length > 0
+
+/**
+ * The palette opens the highlighted row on any Enter pressed inside it. A
+ * focused button keeps its own Enter; ⌘↵ still means "Ask in Chat" there.
+ */
+const keepEnterOnButton = (event: ReactKeyboardEvent<HTMLElement>) => {
+  if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) event.stopPropagation()
+}
 
 export interface CommandPaletteDialogProps {
   isOpen: boolean
@@ -112,7 +120,8 @@ export function CommandPaletteDialog({
     retry: false,
     staleTime: 0,
   })
-  const searchResults = searchActive ? quickSearch.data ?? NO_RESULTS : NO_RESULTS
+  const found = searchActive ? quickSearch.data ?? NO_RESULTS : NO_RESULTS
+  const searchResults = useMemo(() => scaleFusedScores(found), [found])
   const isSearching = searchActive && (effectiveQuery !== debouncedSearchQuery || quickSearch.isFetching)
   const searchError =
     searchActive && !isSearching && quickSearch.isError
@@ -365,7 +374,6 @@ export function CommandPaletteDialog({
         data-two-pane={showTwoPane ? 'true' : 'false'}
         aria-describedby={undefined}
         aria-modal="true"
-        onKeyDown={handlePaletteKeyDown}
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <Command
@@ -374,6 +382,8 @@ export function CommandPaletteDialog({
           value={selectedValue}
           onValueChange={setSelectedValue}
           shouldFilter={showCommands}
+          // On the palette itself: it reads this first, and leaves a prevented Enter alone.
+          onKeyDown={handlePaletteKeyDown}
         >
           <div className="command-input-wrapper group">
             <Search className="command-input-icon transition-colors group-focus-within:text-accent" strokeWidth={1.75} />
@@ -388,6 +398,7 @@ export function CommandPaletteDialog({
             <button
               type="button"
               onClick={toggleAskPrefix}
+              onKeyDown={keepEnterOnButton}
               aria-pressed={isAskMode}
               className="command-mode-chip"
               title="Prefix with ? to ask in a new chat"
@@ -533,7 +544,7 @@ export function CommandPaletteDialog({
             </Command.List>
 
             {showTwoPane && (
-              <aside className="command-preview-pane" aria-label="Result preview">
+              <aside className="command-preview-pane" aria-label="Result preview" onKeyDown={keepEnterOnButton}>
                 {isAskMode && (!selectedValue.startsWith('search-result-') || !activeSearchResult) ? (
                   <>
                     <div className="space-y-3">

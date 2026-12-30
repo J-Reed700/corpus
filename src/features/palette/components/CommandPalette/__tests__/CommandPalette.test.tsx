@@ -122,3 +122,54 @@ it('supports ? prefix mode to jump straight into a new chat with a pre-filled qu
   expect(route).toHaveTextContent('/chat?new=1');
   expect(route).toHaveAttribute('data-draft', 'how does hybrid fusion work');
 });
+
+const CANOPY = {
+  id: 'doc-1',
+  documentId: 'doc-1',
+  title: 'Canopy survey',
+  path: '/vault/canopy.md',
+  score: 0.03,
+  content: 'Old-growth cedars hold moisture across dry summers.',
+  metadata: { filename: 'canopy.md' },
+};
+
+async function searchForCanopy() {
+  api.searchDocuments = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [CANOPY, { ...CANOPY, id: 'doc-2', documentId: 'doc-2', title: 'Fern notes', path: '/vault/fern.md', score: 0.015, metadata: { filename: 'fern.md' } }],
+  });
+  api.openFile = vi.fn().mockResolvedValue({ ok: true, data: null });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+  fireEvent.change(input, { target: { value: 'canopy' } });
+  // Enter acts on the highlighted row, so wait until there is one.
+  await screen.findByRole('option', { selected: true, name: /canopy.md/ });
+  return input;
+}
+
+const route = () => screen.getByRole('status', { name: 'route' }).textContent;
+
+it('asks about the highlighted document on ⌘↵ without opening its file too', async () => {
+  const input = await searchForCanopy();
+  fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+  expect(route()).toBe('/chat?new=1&documentId=doc-1');
+  expect(api.openFile).not.toHaveBeenCalled();
+});
+
+it('leaves Enter on a focused button to that button', async () => {
+  const input = await searchForCanopy();
+  for (const name of ['Ask about this', 'Open', '? Ask']) {
+    // Nothing prevented the key, so the browser goes on to press the button.
+    expect(fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' })).toBe(true);
+  }
+  expect(api.openFile).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.md'));
+});
+
+it('shows hybrid matches relative to the best one, as the Search page does', async () => {
+  await searchForCanopy();
+  expect(screen.getByLabelText('Result preview')).toHaveTextContent('100% relevance');
+  expect(screen.getByText('0.50')).toBeInTheDocument();
+});
