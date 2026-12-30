@@ -603,7 +603,7 @@ ${body}
 function renderHomePage(basePath, release, hasDemoVideo) {
   const brewCmd = 'brew tap j-reed700/tap && brew install --cask j-reed700/tap/corpus';
   const debCmd = `sudo apt install ./Corpus_${release.version}_amd64.deb`;
-  const sourceCmd = `git clone ${REPO_URL}.git && cd corpus && ./setup.sh`;
+  const sourceCmd = `git clone ${REPO_URL}.git && cd corpus && ./scripts/setup/setup.sh`;
 
   const mediaItems = [];
   if (hasDemoVideo) {
@@ -728,7 +728,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
               <button class="copy-btn" type="button" data-copy-text="${escapeHtml(sourceCmd)}">Copy</button>
             </div>
             <p class="download-note">
-              Installs prerequisites, fetches the matching <code>llama-server</code> sidecar, builds Corpus, and launches it (~10&ndash;15 min on first build; Windows: double-click <code>setup.cmd</code>).
+              Installs prerequisites, fetches the matching <code>llama-server</code> sidecar, builds Corpus, and launches it (~10&ndash;15 min on first build; Windows: double-click <code>scripts\\setup\\setup.cmd</code>).
             </p>
           </div>
         </div>

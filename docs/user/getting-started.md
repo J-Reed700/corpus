@@ -65,7 +65,7 @@ brew install --cask j-reed700/tap/corpus
 Install the `.deb` package, then open Corpus from your applications menu:
 
 ```bash
-sudo apt install ./Lattice_*_amd64.deb
+sudo apt install ./Corpus_*_amd64.deb
 ```
 
 ### Option B: Build from this repository

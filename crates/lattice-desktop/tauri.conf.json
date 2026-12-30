@@ -60,7 +60,7 @@
     "externalBin": [
       "binaries/lattice-llama-server"
     ],
-    "copyright": "\u00a9 2026 Lattice",
+    "copyright": "\u00a9 2026 Corpus",
     "category": "Productivity",
     "shortDescription": "Local-first AI knowledge base",
     "longDescription": "Privacy-focused knowledge management with AI-powered search, auto-tagging, and intelligent connections.",
@@ -85,7 +85,13 @@
       "deb": {
         "recommends": [
           "libvulkan1"
-        ]
+        ],
+        "provides": ["lattice"],
+        "conflicts": ["lattice"],
+        "replaces": ["lattice"]
+      },
+      "rpm": {
+        "obsoletes": ["lattice"]
       },
       "appimage": {
         "bundleMediaFramework": true

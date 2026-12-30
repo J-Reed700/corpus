@@ -90,7 +90,7 @@ def base_request(q):
 requests = {}
 for line in open(CALLS, encoding="utf-8"):
     r = json.loads(line); c = r['call']; q = c.get('request') or {}; m = q.get('messages') or []
-    if q.get('tools') and m and str(m[0].get('content', '')).startswith('You are Lattice'):
+    if q.get('tools') and m and str(m[0].get('content', '')).startswith(('You are Lattice', 'You are Corpus')):
         requests.setdefault(r['query_id'], (c['path'], q))
 
 out = open(OUT, 'a', encoding="utf-8")

@@ -366,7 +366,7 @@ export function ArchiveSetupWizard({ open, mode, status, onClose }: ArchiveSetup
         {step === 'destination' ? (
           <div className="space-y-3">
             <p className="text-sm text-text-secondary">
-              Pick the folder the archives are written to. Corpus creates a “Corpus Backups”
+              Pick the folder the archives are written to. Corpus creates a “Lattice Backups”
               folder inside it.
             </p>
             {shownStatus?.destination ? (

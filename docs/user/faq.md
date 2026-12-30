@@ -202,7 +202,7 @@ Turn on off-device backup in **Settings → Storage & Backups → Vault**:
 3. Optionally set a passphrase.
 4. Choose a folder: one your cloud storage app syncs, a NAS, or a USB drive.
 
-Corpus then writes one encrypted `.lattice-backup` file about once a day while it's running, into a `Corpus Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
+Corpus then writes one encrypted `.lattice-backup` file about once a day while it's running, into a `Lattice Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
 
 Each archive contains:
 

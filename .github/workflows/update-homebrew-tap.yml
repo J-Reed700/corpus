@@ -125,6 +125,10 @@ jobs:
           text, n1 = re.subn(r'version "[^"]+"', f'version "{version_val}"', text, count=1)
           text, n2 = re.subn(r'sha256 "[0-9a-f]{64}"', f'sha256 "{sha_val}"', text, count=1)
           assert n1 == 1 and n2 == 1, f"Unexpected cask format: n1={n1}, n2={n2}"
+          # The cask still describes release 19, which was built as Lattice; every later release is built as Corpus.
+          text = re.sub(r'(?m)^  # Release 19 was built before the rename.*\n', "", text)
+          text = text.replace("/Lattice_#{version", "/Corpus_#{version").replace('app "Lattice.app"', 'app "Corpus.app"')
+          assert "/Corpus_#{version" in text and 'app "Corpus.app"' in text, "The cask does not install Corpus.app"
           open(path, "w", encoding="utf-8").write(text)
           PY
           if git diff --quiet Casks/corpus.rb; then
