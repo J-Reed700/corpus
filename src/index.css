@@ -143,6 +143,7 @@
     /* Surfaces — light mode (§2.1). A ladder, dimmest first: the chrome
        recedes, the page is the brightest thing in the window. */
     --chrome: 38 18% 92.5%;
+    --chrome-glass: 38 18% 93% / 0.68;
     --bg: 40 26% 96.5%;
     --surface: 42 45% 98.6%;
     --surface-raised: 38 16% 92.5%;
@@ -172,13 +173,14 @@
     --action-hover: 30 8% 22%;
     --action-fg: 40 40% 97%;
 
-    /* Semantic state — light mode (§2.5) */
+    /* Semantic state — light mode (§2.5). Warning uses golden-amber (43°) so
+       it stays cleanly separated from the copper accent (12°). */
     --success-muted: 152 45% 93%;
     --success-fg: 152 62% 28%;
     --success: 152 66% 37%;
-    --warning-muted: 34 85% 90%;
-    --warning-fg: 28 88% 29%;
-    --warning: 28 92% 40%;
+    --warning-muted: 44 88% 90%;
+    --warning-fg: 41 90% 28%;
+    --warning: 42 92% 40%;
     --danger-muted: 0 72% 95%;
     --danger-fg: 0 61% 41%;
     --danger: 0 63% 47%;
@@ -193,7 +195,7 @@
     --shadow-sm: 0 1px 2px rgb(40 28 16 / 0.045), 0 8px 20px -10px rgb(40 28 16 / 0.085), inset 0 1px 0 rgb(255 255 255 / 0.85);
     --shadow-md: 0 2px 5px rgb(40 28 16 / 0.055), 0 12px 28px -10px rgb(40 28 16 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.9);
     --shadow-lg: 0 0 0 1px rgb(40 28 16 / 0.075), 0 4px 10px rgb(40 28 16 / 0.06), 0 20px 44px -12px rgb(40 28 16 / 0.18);
-    --shadow-sheet: 0 0 0 1px rgb(40 28 16 / 0.07), 0 10px 30px -12px rgb(40 28 16 / 0.11);
+    --shadow-sheet: 0 0 0 1px rgb(40 28 16 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 12px 32px -12px rgb(40 28 16 / 0.14);
     --shadow-control: 0 1px 2px rgb(40 28 16 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.75);
     --shadow-action: 0 1px 2px rgb(20 14 8 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.14);
 
@@ -252,6 +254,7 @@
     /* Surfaces — dark mode (§1.1). Elevation is lightness: each rung up is
        a little lighter, and a little warm so copper belongs to it. */
     --chrome: 30 6% 7.5%;
+    --chrome-glass: 30 6% 8.5% / 0.68;
     --bg: 30 5% 10.5%;
     --surface: 30 5% 13%;
     --surface-raised: 30 5% 16.5%;
@@ -280,13 +283,14 @@
     --action-hover: 0 0% 100%;
     --action-fg: 30 8% 9%;
 
-    /* Semantic state — dark mode (§1.5) */
+    /* Semantic state — dark mode (§1.5). Warning sits at warm gold (45°) for
+       clear perceptual distance from copper (22°). */
     --success-muted: 152 36% 15%;
     --success-fg: 152 55% 68%;
     --success: 152 55% 48%;
-    --warning-muted: 32 45% 16%;
-    --warning-fg: 32 85% 68%;
-    --warning: 32 85% 55%;
+    --warning-muted: 44 46% 16%;
+    --warning-fg: 45 86% 68%;
+    --warning: 44 86% 55%;
     --danger-muted: 0 42% 18%;
     --danger-fg: 0 78% 74%;
     --danger: 0 68% 65%;
@@ -301,16 +305,257 @@
     --shadow-sm: inset 0 1px 0 rgb(255 245 230 / 0.05), 0 8px 24px -10px rgb(0 0 0 / 0.55);
     --shadow-md: inset 0 1px 0 rgb(255 245 230 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -8px rgb(0 0 0 / 0.58);
     --shadow-lg: 0 0 0 1px rgb(255 245 230 / 0.08), inset 0 1px 0 rgb(255 245 230 / 0.06), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-    --shadow-sheet: 0 0 0 1px rgb(255 245 230 / 0.06), inset 0 1px 0 rgb(255 245 230 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 0 0 1px rgb(255 245 230 / 0.085), inset 0 1px 0 rgb(255 248 238 / 0.075), 0 14px 36px -10px rgb(0 0 0 / 0.62);
     --shadow-control: inset 0 1px 0 rgb(255 245 230 / 0.055), 0 1px 2px rgb(0 0 0 / 0.32);
     --shadow-action: 0 1px 2px rgb(0 0 0 / 0.5), inset 0 -1px 0 rgb(0 0 0 / 0.12);
 
     /* Chart palette — dark mode */
     --chart-1: 22 58% 72%;
     --chart-2: 152 55% 48%;
-    --chart-3: 32 85% 55%;
+    --chart-3: 44 86% 55%;
     --chart-4: 0 68% 56%;
     --chart-5: 35 9% 74%;
+  }
+
+  /* OKLCH-calibrated theme presets (Copper is the default on :root / .dark). */
+  [data-preset="obsidian"] {
+    --chrome: 230 18% 93.5%;
+    --chrome-glass: 230 18% 94% / 0.68;
+    --bg: 230 22% 97.5%;
+    --surface: 230 25% 99.6%;
+    --surface-raised: 230 16% 93.5%;
+    --surface-overlay: 0 0% 100%;
+    --surface-sunken: 230 16% 94.8%;
+    --border-subtle: 232 20% 16% / 0.085;
+    --border-default: 232 20% 16% / 0.145;
+    --border-strong: 232 18% 18% / 0.28;
+    --text-primary: 232 18% 10%;
+    --text-secondary: 232 12% 26%;
+    --text-tertiary: 232 9% 40%;
+    --text-muted: 232 8% 43%;
+    --text-disabled: 232 8% 68%;
+    --accent: 243 62% 55%;
+    --accent-hover: 243 64% 47%;
+    --accent-muted: 243 72% 94%;
+    --accent-fg: 230 30% 99%;
+    --action: 232 16% 12%;
+    --action-hover: 232 14% 22%;
+    --action-fg: 230 30% 98%;
+    --ring: 243 62% 55%;
+    --chart-1: 243 62% 55%;
+  }
+
+  .dark[data-preset="obsidian"],
+  [data-theme="dark"][data-preset="obsidian"] {
+    --chrome: 234 14% 6.5%;
+    --chrome-glass: 234 14% 7.5% / 0.68;
+    --bg: 234 13% 9%;
+    --surface: 234 12% 11.8%;
+    --surface-raised: 234 12% 15.2%;
+    --surface-overlay: 234 12% 14.2%;
+    --surface-sunken: 234 14% 7.5%;
+    --border-subtle: 230 25% 94% / 0.075;
+    --border-default: 230 25% 94% / 0.13;
+    --border-strong: 230 22% 92% / 0.25;
+    --text-primary: 230 16% 93%;
+    --text-secondary: 230 11% 75%;
+    --text-tertiary: 230 9% 59%;
+    --text-muted: 230 8% 55%;
+    --text-disabled: 230 8% 34%;
+    --accent: 242 84% 76%;
+    --accent-hover: 242 88% 82%;
+    --accent-muted: 242 36% 20%;
+    --accent-fg: 234 16% 9%;
+    --action: 230 18% 93%;
+    --action-hover: 0 0% 100%;
+    --action-fg: 234 16% 9%;
+    --ring: 242 84% 76%;
+    --chart-1: 242 84% 76%;
+  }
+
+  [data-preset="nordic"] {
+    --chrome: 204 20% 93%;
+    --chrome-glass: 204 20% 93.5% / 0.68;
+    --bg: 204 26% 97.2%;
+    --surface: 204 35% 99.4%;
+    --surface-raised: 204 18% 93.2%;
+    --surface-overlay: 204 35% 99.8%;
+    --surface-sunken: 204 18% 94.5%;
+    --border-subtle: 206 24% 16% / 0.085;
+    --border-default: 206 24% 16% / 0.145;
+    --border-strong: 206 20% 18% / 0.28;
+    --text-primary: 206 22% 11%;
+    --text-secondary: 206 14% 26%;
+    --text-tertiary: 206 10% 40%;
+    --text-muted: 206 9% 43%;
+    --text-disabled: 206 9% 68%;
+    --accent: 189 63% 32%;
+    --accent-hover: 189 65% 26%;
+    --accent-muted: 189 52% 92%;
+    --accent-fg: 204 35% 99%;
+    --action: 206 20% 13%;
+    --action-hover: 206 16% 23%;
+    --action-fg: 204 35% 98%;
+    --ring: 189 63% 32%;
+    --chart-1: 189 63% 32%;
+  }
+
+  .dark[data-preset="nordic"],
+  [data-theme="dark"][data-preset="nordic"] {
+    --chrome: 206 18% 7.2%;
+    --chrome-glass: 206 18% 8.2% / 0.68;
+    --bg: 206 16% 10%;
+    --surface: 206 15% 12.8%;
+    --surface-raised: 206 15% 16.2%;
+    --surface-overlay: 206 15% 15.2%;
+    --surface-sunken: 206 18% 8.2%;
+    --border-subtle: 200 28% 94% / 0.075;
+    --border-default: 200 28% 94% / 0.13;
+    --border-strong: 200 24% 92% / 0.25;
+    --text-primary: 200 18% 92%;
+    --text-secondary: 202 12% 74%;
+    --text-tertiary: 204 9% 59%;
+    --text-muted: 204 8% 55%;
+    --text-disabled: 206 8% 34%;
+    --accent: 186 50% 62%;
+    --accent-hover: 186 54% 70%;
+    --accent-muted: 188 32% 18%;
+    --accent-fg: 206 18% 9%;
+    --action: 200 20% 92%;
+    --action-hover: 0 0% 100%;
+    --action-fg: 206 18% 9%;
+    --ring: 186 50% 62%;
+    --chart-1: 186 50% 62%;
+  }
+
+  [data-preset="rosewood"] {
+    --chrome: 355 14% 93%;
+    --chrome-glass: 355 14% 93.5% / 0.68;
+    --bg: 355 20% 97.2%;
+    --surface: 355 30% 99.4%;
+    --surface-raised: 355 14% 93.2%;
+    --surface-overlay: 355 30% 99.8%;
+    --surface-sunken: 355 14% 94.5%;
+    --border-subtle: 352 18% 16% / 0.085;
+    --border-default: 352 18% 16% / 0.145;
+    --border-strong: 352 16% 18% / 0.28;
+    --text-primary: 352 16% 11%;
+    --text-secondary: 352 11% 26%;
+    --text-tertiary: 352 8% 40%;
+    --text-muted: 352 7% 43%;
+    --text-disabled: 352 7% 68%;
+    --accent: 350 45% 42%;
+    --accent-hover: 350 48% 35%;
+    --accent-muted: 352 50% 93%;
+    --accent-fg: 355 30% 99%;
+    --action: 352 14% 13%;
+    --action-hover: 352 12% 23%;
+    --action-fg: 355 30% 98%;
+    --ring: 350 45% 42%;
+    --chart-1: 350 45% 42%;
+  }
+
+  .dark[data-preset="rosewood"],
+  [data-theme="dark"][data-preset="rosewood"] {
+    --chrome: 350 10% 7.2%;
+    --chrome-glass: 350 10% 8.2% / 0.68;
+    --bg: 350 9% 10%;
+    --surface: 350 9% 12.8%;
+    --surface-raised: 350 9% 16.2%;
+    --surface-overlay: 350 9% 15.2%;
+    --surface-sunken: 350 10% 8.2%;
+    --border-subtle: 352 24% 94% / 0.075;
+    --border-default: 352 24% 94% / 0.13;
+    --border-strong: 352 20% 92% / 0.25;
+    --text-primary: 355 16% 92%;
+    --text-secondary: 352 10% 74%;
+    --text-tertiary: 352 8% 59%;
+    --text-muted: 352 7% 55%;
+    --text-disabled: 350 7% 34%;
+    --accent: 352 48% 74%;
+    --accent-hover: 352 52% 81%;
+    --accent-muted: 352 28% 19%;
+    --accent-fg: 350 12% 9%;
+    --action: 355 18% 92%;
+    --action-hover: 0 0% 100%;
+    --action-fg: 350 12% 9%;
+    --ring: 352 48% 74%;
+    --chart-1: 352 48% 74%;
+  }
+
+  /* Translucent sidebar: keep the page transparent so the macOS sidebar material
+     or Windows Mica shows through the rail, while the sheet stays opaque. Only
+     where the system draws a material; elsewhere the desktop would show. */
+  html[data-window-material][data-vibrancy="on"],
+  html[data-window-material][data-vibrancy="on"] body {
+    background-color: transparent;
+  }
+
+  .rail-shell {
+    background-color: hsl(var(--chrome));
+  }
+
+  html[data-window-material][data-vibrancy="on"] .rail-shell {
+    background-color: hsl(var(--chrome-glass));
+  }
+
+  /* Native desktop background-window settling: gently quiet chrome when unfocused. */
+  .rail-chrome {
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  html[data-window-focused="false"] .rail-chrome {
+    opacity: 0.78;
+  }
+
+  /* Soft scroll-edge dissolve on the sidebar nav so scrolled items fade cleanly. */
+  .rail-scroll-mask {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  }
+
+  /* Subtle gallery-lit zenith wash on the main workspace sheet: shifts with
+     the active OKLCH preset so the canvas breathes without glare. */
+  .workspace-sheet {
+    background-color: hsl(var(--bg));
+    background-image: radial-gradient(
+      62% 180px at 50% 0%,
+      hsl(var(--accent) / 0.028) 0%,
+      transparent 100%
+    );
+  }
+
+  :is(.dark, [data-theme="dark"]) .workspace-sheet {
+    background-image: radial-gradient(
+      62% 180px at 50% 0%,
+      hsl(var(--accent) / 0.045) 0%,
+      transparent 100%
+    );
+  }
+
+  /* Optical-size display cut on Source Serif 4 Variable for editorial mastheads. */
+  .editorial-display {
+    font-optical-sizing: auto;
+    font-variation-settings: 'opsz' 48;
+  }
+
+  /* Whisper-quiet tactile matte texture (inline SVG, CSP-safe, zero network). */
+  .matte-grain {
+    position: relative;
+  }
+
+  .matte-grain::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.015;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+
+  :is(.dark, [data-theme="dark"]) .matte-grain::before {
+    opacity: 0.022;
   }
 
   /* macOS draws its traffic lights over the top-left of the window. */
@@ -444,7 +689,13 @@
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
-  mark { background: hsl(var(--highlight)); color: inherit; border-radius: 2px; padding: 0 1px; }
+  mark {
+    background: hsl(var(--highlight));
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 2px;
+    box-shadow: inset 0 -1.5px 0 hsl(var(--accent) / 0.42);
+  }
 }
 
 /* Floating surfaces. They grow out of whatever opened them (Radix supplies
@@ -471,8 +722,11 @@
 
   /* Route surface entrance: short fade with 6px vertical travel, disabled under reduced motion. */
   .route-enter { animation: sheet-in 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes page-reveal-in { from { opacity: 0; translate: 0 3px; } }
+  .page-reveal { animation: page-reveal-in 150ms var(--ease-out); }
   @media (prefers-reduced-motion: reduce) {
-    .route-enter { animation: none; }
+    .route-enter,
+    .page-reveal { animation: none; }
   }
 
   /* Citation chip. The text node still reads `[3]` (copy and export keep it);

@@ -31,6 +31,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(setup::window_material::plugin())
         // Frozen web snapshots: served only to the main webview, hash-checked
         // on every request, under a CSP that allows no script or network.
         .register_asynchronous_uri_scheme_protocol(
@@ -82,6 +83,8 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
 
             #[cfg(windows)]
             setup::microphone::allow_in_main_window(app);
+
+            setup::window_material::apply_to_main_window(app);
 
             // Plugins require the managed container. A failed initialization
             // shows its dialog and exits the process from inside this call;

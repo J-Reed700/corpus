@@ -64,7 +64,7 @@ lattice-chat = { path = "../lattice-chat" }
 lattice-store = { path = "../lattice-store" }
 lattice-web = { path = "../lattice-web" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-tauri = { version = "=2.11.1", features = ["protocol-asset"] }
+tauri = { version = "=2.11.1", features = ["protocol-asset", "macos-private-api"] }
 tauri-plugin-wdio-webdriver = { version = "=1.4.0", optional = true }
 tauri-plugin-shell = "2.0"
 tauri-plugin-dialog = "2.6.0"
