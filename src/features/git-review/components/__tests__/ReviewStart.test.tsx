@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('the repositories on the start screen', () => {
   it('lists the folders Explorer knows that are repositories, and leaves the others out without a word', async () => {
     mocks.folders = [
-      { root: ROOT, name: 'lattice', exists: true },
+      { root: ROOT, name: 'sourcework', exists: true },
       { root: '/notes', name: 'notes', exists: true },
       { root: '/gone', name: 'gone', exists: false },
     ];
@@ -62,7 +62,7 @@ describe('the repositories on the start screen', () => {
 
     const rows = await screen.findAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect(within(rows[0]).getByText('lattice')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('sourcework')).toBeInTheDocument();
     expect(within(rows[0]).getByText(/On feat\/review/)).toBeInTheDocument();
     await waitFor(() => expect(gitReviewOpenRepository).toHaveBeenCalledWith('/notes'));
     expect(gitReviewOpenRepository).not.toHaveBeenCalledWith('/gone');
@@ -73,7 +73,7 @@ describe('the repositories on the start screen', () => {
 
   it('lists folders inside one repository once', async () => {
     mocks.folders = [
-      { root: ROOT, name: 'lattice', exists: true },
+      { root: ROOT, name: 'sourcework', exists: true },
       { root: `${ROOT}/crates`, name: 'crates', exists: true },
     ];
     const gitReviewOpenRepository = openRepository({ [ROOT]: repositoryFixture(), [`${ROOT}/crates`]: repositoryFixture() });
@@ -133,7 +133,7 @@ describe('the repositories on the start screen', () => {
 
 describe('starting a review in one click', () => {
   beforeEach(() => {
-    mocks.folders = [{ root: ROOT, name: 'lattice', exists: true }];
+    mocks.folders = [{ root: ROOT, name: 'sourcework', exists: true }];
   });
 
   it('reviews uncommitted changes, then opens the review', async () => {
@@ -170,7 +170,7 @@ describe('starting a review in one click', () => {
     const user = userEvent.setup();
     const gitReviewCreate = vi.fn().mockResolvedValue(ok(reviewFixture({ id: 'r9' })));
     renderStart({ gitReviewOpenRepository: openRepository({ [ROOT]: repositoryFixture() }), gitReviewCreate });
-    await user.click(await screen.findByRole('button', { name: 'Compare something else in lattice' }));
+    await user.click(await screen.findByRole('button', { name: 'Compare something else in sourcework' }));
     await user.click(screen.getByRole('tab', { name: 'Staged' }));
     await user.click(screen.getByRole('button', { name: 'Start review' }));
     expect(gitReviewCreate).toHaveBeenCalledWith(ROOT, { mode: 'staged' }, undefined);
@@ -191,7 +191,7 @@ describe('a repository asked for by path', () => {
       ROOT,
     );
     const rows = await screen.findAllByRole('listitem');
-    expect(within(rows[0]).getByText('lattice')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('sourcework')).toBeInTheDocument();
     expect(within(rows[0]).getByRole('tab', { name: 'Uncommitted' })).toBeInTheDocument();
     expect(within(rows[1]).queryByRole('tab', { name: 'Uncommitted' })).not.toBeInTheDocument();
   });
@@ -329,10 +329,10 @@ describe('Choose a repository…', () => {
 describe('the comparison picker on the start screen', () => {
   it('offers the commits of the checked-out branch', async () => {
     const user = userEvent.setup();
-    mocks.folders = [{ root: ROOT, name: 'lattice', exists: true }];
+    mocks.folders = [{ root: ROOT, name: 'sourcework', exists: true }];
     const gitReviewListCommits = vi.fn().mockResolvedValue(ok([commitFixture('3f2a9c1', 'Fix the parser')]));
     renderStart({ gitReviewOpenRepository: openRepository({ [ROOT]: repositoryFixture() }), gitReviewListCommits });
-    await user.click(await screen.findByRole('button', { name: 'Compare something else in lattice' }));
+    await user.click(await screen.findByRole('button', { name: 'Compare something else in sourcework' }));
     await user.click(screen.getByRole('tab', { name: 'Commit' }));
     await waitFor(() => expect(gitReviewListCommits).toHaveBeenCalledWith(ROOT, 'feat/review', { limit: 200 }));
   });

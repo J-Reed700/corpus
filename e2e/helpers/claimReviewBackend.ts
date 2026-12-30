@@ -370,9 +370,9 @@ export type ClaimReviewBackend = ReturnType<typeof claimReviewBackend>;
 
 /**
  * Puts `claimReviewBackend()` on the page as
- * `window.__LATTICE_CLAIM_REVIEW_BACKEND__`, where the Learning Studio mock's
+ * `window.__SOURCEWORK_CLAIM_REVIEW_BACKEND__`, where the Learning Studio mock's
  * handlers read it. Install it before the handlers' factory runs.
  */
 export async function installClaimReviewBackend(page: Page) {
-  await page.addInitScript({ content: `window.__LATTICE_CLAIM_REVIEW_BACKEND__ = (${claimReviewBackend.toString()})();` });
+  await page.addInitScript({ content: `window.__SOURCEWORK_CLAIM_REVIEW_BACKEND__ = (${claimReviewBackend.toString()})();` });
 }

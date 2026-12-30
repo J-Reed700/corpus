@@ -4,7 +4,7 @@ import { CHECKLIST_ITEMS, HABIT_CHECKLIST_STORAGE_KEY } from './types';
 
 import type { HabitChecklistState } from './types';
 
-const CHECKLIST_EVENT = 'lattice:habit-checklist-update';
+const CHECKLIST_EVENT = 'sourcework:habit-checklist-update';
 
 function getStoredChecklist(): HabitChecklistState {
   try {

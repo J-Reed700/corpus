@@ -427,13 +427,13 @@ describe('useHabitChecklist hook functionality', () => {
     });
     expect(result.current.checklist['aerobic-movement']).toBe(true);
 
-    // Simulate lattice custom event
+    // Simulate sourcework custom event
     window.localStorage.setItem(
       HABIT_CHECKLIST_STORAGE_KEY,
       JSON.stringify({ 'focused-block': true })
     );
     act(() => {
-      window.dispatchEvent(new CustomEvent('lattice:habit-checklist-update'));
+      window.dispatchEvent(new CustomEvent('sourcework:habit-checklist-update'));
     });
     expect(result.current.checklist['focused-block']).toBe(true);
   });

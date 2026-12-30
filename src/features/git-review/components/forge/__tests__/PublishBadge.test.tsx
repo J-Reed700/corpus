@@ -31,9 +31,9 @@ const own = (publishState: Wire.CommentDto['publishState'], over: Partial<Wire.C
   ownCommentFixture({ id: 'c1', publishState, ...over });
 
 describe('where a comment of yours stands', () => {
-  it('says a comment that has gone nowhere is only in Lattice, and offers to add it to the review or post it now', () => {
+  it('says a comment that has gone nowhere is only in Sourcework, and offers to add it to the review or post it now', () => {
     badge(own('local'));
-    expect(screen.getByText('Only in Lattice')).toBeInTheDocument();
+    expect(screen.getByText('Only in Sourcework')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to review' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Comment now' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Keep local' })).not.toBeInTheDocument();
@@ -44,7 +44,7 @@ describe('where a comment of yours stands', () => {
     expect(screen.getByText('Posts with your review')).toBeInTheDocument();
   });
 
-  it('says a gathered comment posts with the review, and offers to post it now or keep it to Lattice', () => {
+  it('says a gathered comment posts with the review, and offers to post it now or keep it to Sourcework', () => {
     badge(own('pending'));
     expect(screen.getByText('Posts with your review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Comment now' })).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('where a comment of yours stands', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('says why a comment failed, in the host’s words, and offers to try again or to keep it to Lattice', () => {
+  it('says why a comment failed, in the host’s words, and offers to try again or to keep it to Sourcework', () => {
     badge(own('failed', { publishError: 'The lines are not in the diff' }));
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('The lines are not in the diff')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('where a comment of yours stands', () => {
 });
 
 describe('what it does', () => {
-  it('adds a comment to the review, or keeps it to Lattice, without asking the host', async () => {
+  it('adds a comment to the review, or keeps it to Sourcework, without asking the host', async () => {
     const gitReviewSetPublishMode = vi.fn().mockResolvedValue(ok(null));
     const gitReviewCommentNow = vi.fn();
     const added = badge(own('local'), { api: { gitReviewSetPublishMode, gitReviewCommentNow } });
@@ -138,15 +138,15 @@ describe('what it does', () => {
 describe('where there is nothing to show', () => {
   it('shows nothing outside a linked review', () => {
     badge(own('local'), { linked: null });
-    expect(screen.queryByText('Only in Lattice')).not.toBeInTheDocument();
+    expect(screen.queryByText('Only in Sourcework')).not.toBeInTheDocument();
   });
 
   it('shows nothing when the host can only be read, or before the change request has loaded', () => {
     const { unmount } = badge(own('local'), { linked: linkedFixture({ capabilities: READ_ONLY_CAPABILITIES }) });
-    expect(screen.queryByText('Only in Lattice')).not.toBeInTheDocument();
+    expect(screen.queryByText('Only in Sourcework')).not.toBeInTheDocument();
     unmount();
     badge(own('local'), { linked: linkedFixture({ capabilities: null }) });
-    expect(screen.queryByText('Only in Lattice')).not.toBeInTheDocument();
+    expect(screen.queryByText('Only in Sourcework')).not.toBeInTheDocument();
   });
 
   it('shows nothing on what is not the reader’s to publish: the host’s own comments, or the model’s drafts', () => {
@@ -154,6 +154,6 @@ describe('where there is nothing to show', () => {
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
     unmount();
     badge(draftFixture({ publishState: 'local' }));
-    expect(screen.queryByText('Only in Lattice')).not.toBeInTheDocument();
+    expect(screen.queryByText('Only in Sourcework')).not.toBeInTheDocument();
   });
 });

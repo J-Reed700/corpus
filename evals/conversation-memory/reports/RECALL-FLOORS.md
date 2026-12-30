@@ -113,7 +113,7 @@ LATTICE_EVAL_FLOORS_OUT=/path/to/new-rows.jsonl \
 | `LATTICE_EMBED_GGUF` | The embedding model's GGUF, with `tokenizer.json` beside it. Use the model the app has active | required |
 | `LATTICE_EVAL_FLOORS_OUT` | The JSONL file to write; it must not exist | required |
 | `LATTICE_LLAMA_SERVER` | The llama-server binary | the bundled build in `crates/lattice-desktop/binaries/` |
-| `LATTICE_EVAL_FLOORS_SET` | The labelled set | `evals/conversation-memory/datasets/recall-floors-v1.json` |
+| `SOURCEWORK_EVAL_FLOORS_SET` | The labelled set | `evals/conversation-memory/datasets/recall-floors-v1.json` |
 | `LATTICE_EVAL_TIME_LIMIT_SECS` | The time limit | 3600 |
 
 Keep the PC awake for the run. Record a run under `results/<embedding model>/`, gzipped, with the analysis output in a

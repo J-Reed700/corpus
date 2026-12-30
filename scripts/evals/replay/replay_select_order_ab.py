@@ -8,7 +8,7 @@ useForGap=true". This replays saved selection calls with the two fields in each 
   python -I -u scripts/evals/replay/replay_select_order_ab.py --calls DIR --llama URL --out OUT.jsonl [--seeds 3]
   python -I scripts/evals/replay/replay_select_order_ab.py --summary OUT.jsonl
 
-DIR holds `call-N.json` files from a run with LATTICE_LESSON_CALLS set. An auth header comes from LLAMA_AUTH_HEADER_NAME
+DIR holds `call-N.json` files from a run with SOURCEWORK_LESSON_CALLS set. An auth header comes from LLAMA_AUTH_HEADER_NAME
 and LLAMA_AUTH_HEADER_VALUE, never from a command line.
 """
 import argparse

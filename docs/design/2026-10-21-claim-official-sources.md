@@ -1,6 +1,6 @@
 # Claims the course's own best sources already state
 
-Date: 2026-10-21. Status: design, decisions taken (§15); nothing built. Code read on `fix/claim-official-sources` at `b4e447ae` (main). `path:line` is under `crates/lattice-desktop/src/features/learning/lessons/content_verification/` unless it starts with `crates/`, `lessons/` (= `crates/lattice-desktop/src/features/learning/lessons/`), `references/` (= `crates/lattice-desktop/src/features/learning/references/`) or `core/` (= `crates/lattice-core/src/`). Owner data was read from a `.backup` copy of the app database taken 2026-10-21 (never the live file); numbers from it are marked "copy".
+Date: 2026-10-21. Status: design, decisions taken (§15); nothing built. Code read on `fix/claim-official-sources` at `b4e447ae` (main). `path:line` is under `crates/sourcework-desktop/src/features/learning/lessons/content_verification/` unless it starts with `crates/`, `lessons/` (= `crates/sourcework-desktop/src/features/learning/lessons/`), `references/` (= `crates/sourcework-desktop/src/features/learning/references/`) or `core/` (= `crates/sourcework-core/src/`). Owner data was read from a `.backup` copy of the app database taken 2026-10-21 (never the live file); numbers from it are marked "copy".
 
 This is one design for one builder. It covers seven fixes the owner approved, in two groups:
 
@@ -38,7 +38,7 @@ The level procedure then makes an unknown publisher `TrustLevel::Unknown` (`core
 | `claim-walk-v1:` | `walk.rs:528-547` | the first page's receipt key | one per walked claim |
 | `claim-research-scope-v1:`, `claim-batch-split-v1:`, `claim-ledger-v1:pending`, `inventory-section-v1:`, `lesson-numbered-sources-v1`, `teaching-sources-v1:`, `prepared-v1` | various | — | unchanged by this design |
 
-Trust store rows: `source_standing_assessments` PK `(signals_sha256, policy, model)`; `source_subject_authority` PK `(program_id, origin_key, subject_key, policy, model)`; `claim_profiles` PK `(input_sha256, policy, model)` (`crates/lattice-desktop/migrations/20261018120000_source_provenance_and_trust.sql`). In the copy: 410 provenance rows, 84 standing rows (70 joinable to this program's versions), 194 authority rows. The authority rows already carry what the standing reach needs: `owner_origin_hints` per (origin, subject), e.g. `web:openai.com × "function calling" → owner, hints [platform.openai.com, cookbook.openai.com]`; `web:claude.com × "llm tool calling capabilities" → owner`; `web:json-schema.org × "json schema required array" → owner`; `web:owasp.org × "least privilege principle" → owner`; blogs judged `independent` with hints naming the owners.
+Trust store rows: `source_standing_assessments` PK `(signals_sha256, policy, model)`; `source_subject_authority` PK `(program_id, origin_key, subject_key, policy, model)`; `claim_profiles` PK `(input_sha256, policy, model)` (`crates/sourcework-desktop/migrations/20261018120000_source_provenance_and_trust.sql`). In the copy: 410 provenance rows, 84 standing rows (70 joinable to this program's versions), 194 authority rows. The authority rows already carry what the standing reach needs: `owner_origin_hints` per (origin, subject), e.g. `web:openai.com × "function calling" → owner, hints [platform.openai.com, cookbook.openai.com]`; `web:claude.com × "llm tool calling capabilities" → owner`; `web:json-schema.org × "json schema required array" → owner`; `web:owasp.org × "least privilege principle" → owner`; blogs judged `independent` with hints naming the owners.
 
 Today's Retry rebuilt pass-B pages for many claims and re-ran 19 checks with the same verdicts: the embedding model changed from Candle to the llama.cpp GGUF, and `embedding` is in the `claim-evidence-v2` key. That key is deliberate (a new embedding is a new ranking; §5.6 of the course evidence index protects pages only against ranking drift among unchanged sources). It is a one-time cost already paid; this design does not change the key (changing it would re-key the 407 pages once more).
 
@@ -62,7 +62,7 @@ Pass A and pass B, their keys and receipts (`claim-v1`, `claim-evidence-v2`, `cl
 
 ## 4. Fix A — standing judged from content: `source-standing-v2`
 
-### 4.1 Content evidence (lattice-core, pure)
+### 4.1 Content evidence (sourcework-core, pure)
 
 New file `core/domain/provenance/content_evidence.rs`:
 
@@ -129,7 +129,7 @@ Everything is derived from the saved text, the links already recorded (`Provenan
 
 ### 4.4 The selection note
 
-Migration `crates/lattice-desktop/migrations/20261022120000_source_selection_note.sql`: `ALTER TABLE learning_source_library ADD COLUMN selection_note TEXT NULL;` — the planner's reason for the selected result ("which gap each selection can resolve, including its scope and authority", `research.rs:31`). `select_references` (`research.rs:116-228`) already parses it as `Selected.reason` (`research.rs:179-183`) and today drops it after selection; it is carried to `Saving::save` (`research.rs:689-733`), which passes it into `NewLearningSource`, and the library repository writes it (repository owns the SQL; `scripts/check-sql-contracts.py` prepares it against the migrations). Existing rows have `NULL`: the judgement sees `chosen.by` without a note. Nothing converts.
+Migration `crates/sourcework-desktop/migrations/20261022120000_source_selection_note.sql`: `ALTER TABLE learning_source_library ADD COLUMN selection_note TEXT NULL;` — the planner's reason for the selected result ("which gap each selection can resolve, including its scope and authority", `research.rs:31`). `select_references` (`research.rs:116-228`) already parses it as `Selected.reason` (`research.rs:179-183`) and today drops it after selection; it is carried to `Saving::save` (`research.rs:689-733`), which passes it into `NewLearningSource`, and the library repository writes it (repository owns the SQL; `scripts/check-sql-contracts.py` prepares it against the migrations). Existing rows have `NULL`: the judgement sees `chosen.by` without a note. Nothing converts.
 
 ### 4.5 Cost and re-assessment
 
@@ -330,7 +330,7 @@ The "ambiguous edit → one validated section" fallback (`repair.rs:317-340`) st
 
 - `ClaimEvent::Superseded { successor, #[serde(default)] by: Actor }` with `Actor: Default = Machine` (`core/domain/learning/claim_review.rs`); `observe.rs:433-444` records `by: User` for the `edited_now` path and `Machine` elsewhere. `ClaimState::Edited { at, successor, by: Actor }` set by replay (`ledger.rs:474-487`).
 - `ClaimCounts` (`rules.rs:303-337`): `removed` splits into `removed_by_you` (`Removed { by: User }` and `Edited { successor: None, by: User }`) and `rewritten` (`Removed { by: Machine }`, `Edited { successor: None, by: Machine }`). `general_knowledge` and `confirmed` are user states already.
-- `LearningClaimTally` (`crates/lattice-desktop/src/features/learning/planning/curriculum.rs:232-250`): `resolved_by_you = confirmed + general_knowledge + removed_by_you`; new `rewritten: u32` ("rewritten or removed by the machine"). `claim_tally` (`claim_ledger.rs:534-561`) fills both. `src/features/learning/lessons/review/HeldLessonsReview.tsx:36-48` adds `[tally.rewritten, 'rewritten or removed by the machine']` to the machine list; bindings are regenerated with `npm run bindings:generate` (`package.json:55`), never edited by hand; `src/features/learning/lessons/LessonPreparationProgress.test.tsx` is updated for the new field.
+- `LearningClaimTally` (`crates/sourcework-desktop/src/features/learning/planning/curriculum.rs:232-250`): `resolved_by_you = confirmed + general_knowledge + removed_by_you`; new `rewritten: u32` ("rewritten or removed by the machine"). `claim_tally` (`claim_ledger.rs:534-561`) fills both. `src/features/learning/lessons/review/HeldLessonsReview.tsx:36-48` adds `[tally.rewritten, 'rewritten or removed by the machine']` to the machine list; bindings are regenerated with `npm run bindings:generate` (`package.json:55`), never edited by hand; `src/features/learning/lessons/LessonPreparationProgress.test.tsx` is updated for the new field.
 - The `resume` guard in `lessons/claim_reviews/service.rs:84-121` uses `ClaimCounts::tally(..).queued` and is unaffected.
 
 ## 12. Fix I — the loop's bound
@@ -415,9 +415,9 @@ Fixture sets (committed, synthetic, labelled by the builder with the labelling r
 
 The harnesses `live_claim_pairs_eval.rs` and `live_page_recall_eval.rs` (additive `#[ignore]` lib tests) and the eval directory `evals/grounding/claim-corroboration-db8397ff/` (`README.md`, `spec.json`, `build.py`, and the README's result numbers) are committed to the repo. `pairs.jsonl`, `recall.jsonl` and the result JSONL rows stay local (they are real excerpts of saved pages); `evals/grounding/claim-corroboration-db8397ff/.gitignore` lists `pairs.jsonl`, `recall.jsonl` and `../results/2026-10-21-claim-corroboration-*.jsonl` so they cannot be committed by accident, and the README explains how they are rebuilt with `build.py` from a database copy.
 
-**Recall eval, new mode.** `orders_from_env` (`live_page_recall_eval.rs:252-262`) accepts `standing`; `ORDERS` (`walk.rs:63-67`) gains `("standing", &[Reach::Standing])`. For that order, `recall_set` opens `Judgements::cached(pool, program_id, model)` (visibility widened to `pub(in crate::features::learning)`), reads the claim's stored profile (new `Judgements::profile_if_stored(statement)`; no model), builds `standing_scope` with no model, walks `Reach::Standing` with `walk_pages`, and writes per row `scope: { versions, owner_hosts, proxies_by_level }` or `scope: null` when no profile or ownership judgement is stored. `LATTICE_PAGE_RECALL_TRUST_MODEL` names the judgement model (default: the most frequent `model` in `source_subject_authority` for the program, read through the eval's own read-only query).
+**Recall eval, new mode.** `orders_from_env` (`live_page_recall_eval.rs:252-262`) accepts `standing`; `ORDERS` (`walk.rs:63-67`) gains `("standing", &[Reach::Standing])`. For that order, `recall_set` opens `Judgements::cached(pool, program_id, model)` (visibility widened to `pub(in crate::features::learning)`), reads the claim's stored profile (new `Judgements::profile_if_stored(statement)`; no model), builds `standing_scope` with no model, walks `Reach::Standing` with `walk_pages`, and writes per row `scope: { versions, owner_hosts, proxies_by_level }` or `scope: null` when no profile or ownership judgement is stored. `SOURCEWORK_PAGE_RECALL_TRUST_MODEL` names the judgement model (default: the most frequent `model` in `source_subject_authority` for the program, read through the eval's own read-only query).
 
-Bar, on the owner's DB copy and course index copy (the README's run lines, `LATTICE_PAGE_RECALL_ORDER=standing`): of the 6 recall claims with a stored scope (`cc-recall-11d420ee, -b5c6269d, -56a1e15e, -7cf7155f, -0ef43f21, -69c1da48`, all `insufficient_standing` in the copy), a target passage is on standing page 1 for at least 5, and within the break-even depth (`LATTICE_PAGE_RECALL_RESEARCH_SECONDS` from a run's log) for all 6; the 2 without a stored scope (`-e2e66bc4`, `-f8223602`) report `scope: null`. The `relevance` order's numbers are unchanged.
+Bar, on the owner's DB copy and course index copy (the README's run lines, `SOURCEWORK_PAGE_RECALL_ORDER=standing`): of the 6 recall claims with a stored scope (`cc-recall-11d420ee, -b5c6269d, -56a1e15e, -7cf7155f, -0ef43f21, -69c1da48`, all `insufficient_standing` in the copy), a target passage is on standing page 1 for at least 5, and within the break-even depth (`SOURCEWORK_PAGE_RECALL_RESEARCH_SECONDS` from a run's log) for all 6; the 2 without a stored scope (`-e2e66bc4`, `-f8223602`) report `scope: null`. The `relevance` order's numbers are unchanged.
 
 **Pairs eval.** Re-run unchanged (the judge is untouched): `primary` supported ≥ 6/9, controls 7/7 not accepted, `seen` within one pair of 14/16 and 11/15. Record the run in the README's results table.
 
@@ -437,8 +437,8 @@ No open questions remain.
 
 This is track **A** of the three-track plan in the UI design (`docs/design/2026-10-21-claim-review-ui.md` §9): A covers this document (checker), B the review screen, and C the DTOs, attach command, and mocks. Keep every file at or under 800 lines (split `walk.rs`, already 747, if the standing walker pushes it over: `walk/standing.rs`).
 
-1. **lattice-core, provenance.** `content_evidence.rs` + tests; v2 judgement (policy, input, key, prompt, reason codes, `StandingAssessment.work`); the user-added floor, the §5.3 ladder (`work_level`) and the owner's-own-account rule + the per-row tests; `Available`, `best_available`, `Label::BestAvailable`, `Missing::StrongerSourceSilent` + tests; `FindingTrust`/`TrustAssessment.available`; fixtures v2.
-2. **lattice-core, claim review.** `is_repairable`/`may_research`; `Superseded.by`, `Edited.by`, `ClaimCounts` split; `BornOfRepair` + replay budget; tests.
+1. **sourcework-core, provenance.** `content_evidence.rs` + tests; v2 judgement (policy, input, key, prompt, reason codes, `StandingAssessment.work`); the user-added floor, the §5.3 ladder (`work_level`) and the owner's-own-account rule + the per-row tests; `Available`, `best_available`, `Label::BestAvailable`, `Missing::StrongerSourceSilent` + tests; `FindingTrust`/`TrustAssessment.available`; fixtures v2.
+2. **sourcework-core, claim review.** `is_repairable`/`may_research`; `Superseded.by`, `Edited.by`, `ClaimCounts` split; `BornOfRepair` + replay budget; tests.
 3. **Store and migration.** Port and repository methods (`authority_for_subject`, `standings`, `selection_note` read/write); migration `20261022120000_source_selection_note.sql`; `Saving::save` writes the note.
 4. **Gate.** `context.rs`: v2 standing with content evidence, `standing_scope`, `profile_if_stored`, `ceiling`; `provenance_gate.rs`: `supporting_passages` with `also_supported`, `assessment` names the strongest, `weigh` rewrites the named support, `Available` into `assess`; `reassess_source` and `source_view::latest_standing` on the v2 key.
 5. **Outcome and standing reach.** `TwoPass.also_supported`, `combine`, `with_standing`; `Reach::Standing`, `Walk::standing`, `scope_of`; `evidence_checks/standing.rs` and its call in `check_with_paging`; tests in `evidence_paging_tests.rs` and `two_pass_tests.rs`.
@@ -462,16 +462,16 @@ The review screen (UI design §3–§5) shows the facts this document produces. 
 | what kind of work a source is | `StandingAssessment.{nature, publisher_kind, work}` under `source-standing-v2` (§4.2) | `source_standing_assessments` by the v2 key (C computes the key from the version's text with `ContentEvidence::of`, the same call `context.rs` makes) | `support.kind` words (UI §4.3); a source with only a v1 row shows as `page` |
 | the honest tally | `ClaimCounts { verified, confirmed, general_knowledge, queued, open, removed_by_you, edited_by_you, rewritten }` (§11) | `ClaimCounts::tally` | `ClaimCountsDto`, `LearningClaimTally.rewritten`, the header line (UI §4.4) |
 | what research did | `ClaimEvent::Researched { queries, sources_added, passages_found }` (unchanged) and the checks' `evidence` source ids | the ledger | `tried` (UI §5.1): searches, pages read, pages mentioning, relevant pages |
-| the claim's sentence and paragraph | unchanged: `ClaimLocation { quote, span }` and the lesson field text | the lesson draft | `presentation` through `lattice_core::shared::text::plain_sentence_context` and `sentences` (C moves `repair/citation.rs::sentences` into `shared/text`; A's confinement (§10.2) then imports it from there) |
+| the claim's sentence and paragraph | unchanged: `ClaimLocation { quote, span }` and the lesson field text | the lesson draft | `presentation` through `sourcework_core::shared::text::plain_sentence_context` and `sentences` (C moves `repair/citation.rs::sentences` into `shared/text`; A's confinement (§10.2) then imports it from there) |
 | a source the user added | the gate's user rule and §5 rule 2 | `SourceRefDto.added_by` | "a source you added · enough, it states this" |
 
-Two shared helpers cross the builders: `shared/text::sentences` (C creates it; A's `confine` and §9's successor rule use it) and `ContentEvidence::of` (A creates it in lattice-core; C calls it to compute v2 keys for the review's sources). C's stub commit of the DTO shapes comes first (UI design §9.1); A and C both start from it.
+Two shared helpers cross the builders: `shared/text::sentences` (C creates it; A's `confine` and §9's successor rule use it) and `ContentEvidence::of` (A creates it in sourcework-core; C calls it to compute v2 keys for the review's sources). C's stub commit of the DTO shapes comes first (UI design §9.1); A and C both start from it.
 
 The screenshot claim `7cf7155f` is traced through this document's rules in the UI design §8 and is expected to verify by the book alone (`Established` under v2 or the §5.3 ladder, meeting a general claim's `Established` bar), with the standing reach as the backstop. If a live run shows it still waiting, the fault is in §4 or §7, not in the screen.
 
 ## 18. Addendum, 2026-10-21 (after the build): a claim's own sentence
 
-Status: design addendum to §9, §10, §12, §13, §14, §16 and §17, written after reading the built code on `ui/claim-review` (`c21d5d48` plus the uncommitted confinement patch). Nothing in this section is built. Where it and an earlier section disagree, this section stands. Paths follow the header's conventions; `core/` is `crates/lattice-core/src/`.
+Status: design addendum to §9, §10, §12, §13, §14, §16 and §17, written after reading the built code on `ui/claim-review` (`c21d5d48` plus the uncommitted confinement patch). Nothing in this section is built. Where it and an earlier section disagree, this section stands. Paths follow the header's conventions; `core/` is `crates/sourcework-core/src/`.
 
 ### 18.1 What the built code does, and what follows from it
 
@@ -489,7 +489,7 @@ The builder's patch at `confine.rs:266, :311` (a word-for-word repeat of a faile
 
 ### 18.2 Decision: a claim is located by one sentence, found without a model
 
-**The locator.** `lattice_core::shared::text::claim_sentence` (new file `core/shared/text/claim_sentence.rs`, `pub mod` beside `sentences.rs`):
+**The locator.** `sourcework_core::shared::text::claim_sentence` (new file `core/shared/text/claim_sentence.rs`, `pub mod` beside `sentences.rs`):
 
 ```rust
 /// The one sentence of `text`, among those overlapping `within`, that
@@ -615,8 +615,8 @@ Course eval: `3-music-theory-production` `m1.l1` (§14.2) reports the log line's
 
 ### 18.9 Build steps (amends §16 steps 2, 6 and 7) and what stays outside
 
-1. **lattice-core.** `shared/text/claim_sentence.rs` with its tests; `RepairOutcome::NotAttempted` and `apply_repair`; `new_information`'s rule (ii); `identities`' span fallback. `cargo check -p lattice-core`.
-2. **Ledger.** `observe::locate` with the statement; `claim_ledger/located.rs`; `carry_on` rule (i); `withhold_shared` and its call at `repair_loop.rs:291`; `heirs`' overlap; the log line. `cargo check -p lattice-desktop`.
+1. **sourcework-core.** `shared/text/claim_sentence.rs` with its tests; `RepairOutcome::NotAttempted` and `apply_repair`; `new_information`'s rule (ii); `identities`' span fallback. `cargo check -p sourcework-core`.
+2. **Ledger.** `observe::locate` with the statement; `claim_ledger/located.rs`; `carry_on` rule (i); `withhold_shared` and its call at `repair_loop.rs:291`; `heirs`' overlap; the log line. `cargo check -p sourcework-desktop`.
 3. **Repairs.** `failedClaims[].sentence`; `CONFINEMENT`; delete `Protected::from_context` and the `"protected"` key; `Protected::of_ledger` at `repair.rs:357` and `:487-492`.
 4. **Review.** The `located_quote` sites of 18.3; the copy row in the UI layer.
 5. **Tests** of 18.8, the rewritten flow test among them, followed by the full test suites and the first-start check on a copy (18.7) to record N, M, and K.

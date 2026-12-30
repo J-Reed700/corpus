@@ -46,10 +46,10 @@ RUBRIC = "lattice-course-judge/2"
 SET_SCHEMA = "course-eval-requests/1"
 ITEMS_SCHEMA = "course-eval-items/1"
 RESULTS_SCHEMA = "course-eval-results/1"
-CHARS_PER_TOKEN = 4.0  # the app's own default, `DEFAULT_CHARS_PER_TOKEN` in lattice-core's llm_port
+CHARS_PER_TOKEN = 4.0  # the app's own default, `DEFAULT_CHARS_PER_TOKEN` in sourcework-core's llm_port
 TOO_LONG = "too long for the judge window"
 NO_ARTIFACT = "no artifact to grade"
-LESSONS_DIR = "crates/lattice-desktop/src/features/learning/lessons/"
+LESSONS_DIR = "crates/sourcework-desktop/src/features/learning/lessons/"
 HARNESS_FILES = (*(LESSONS_DIR + name for name in ("live_course_eval.rs", "live_web_trace.rs", "live_small_lesson.rs")),
                  "scripts/evals/runners/course-eval.sh")
 COPIED = ("request.json", "outline.json", "web-trace-report.json", "phases.jsonl")

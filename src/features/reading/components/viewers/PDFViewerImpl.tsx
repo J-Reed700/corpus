@@ -220,7 +220,7 @@ export function PDFViewer({
 
   const scrollToMark = useCallback(() => {
     containerRef.current
-      ?.querySelector('.lattice-pdf-mark')
+      ?.querySelector('.sourcework-pdf-mark')
       ?.scrollIntoView?.({ block: 'center' });
   }, []);
 

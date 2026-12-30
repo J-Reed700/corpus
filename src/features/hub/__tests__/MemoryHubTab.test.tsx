@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { MemoryHubTab } from '@/features/hub/components/MemoryHubTab';
 import { useToastStore } from '@/stores/toastStore';
-import { createVaultAPIMock } from '@/tests/mocks/latticeApiMock';
+import { createVaultAPIMock } from '@/tests/mocks/sourceworkApiMock';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -948,7 +948,7 @@ describe('MemoryHubTab', () => {
       hubStartHost: vi.fn(() => new Promise((resolve) => { resolveStart = resolve; })) as never,
     });
     const runSwitch = await screen.findByRole('switch', { name: /Run Memory Hub in this app/i });
-    const autoStartSwitch = screen.getByRole('switch', { name: /Start automatically with Lattice/i });
+    const autoStartSwitch = screen.getByRole('switch', { name: /Start automatically with Sourcework/i });
     const saveButton = screen.getByRole('button', { name: 'Save host settings' });
 
     fireEvent.click(runSwitch);

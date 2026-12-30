@@ -1,7 +1,7 @@
 /**
  * Pure domain adapter for unified self-hosted model server connections.
  *
- * Lattice supports two wire protocols for user-hosted model servers:
+ * Sourcework supports two wire protocols for user-hosted model servers:
  * - `openai_compat`: OpenAI-compatible `/v1` (`llama.cpp` / `llama-server`,
  *   `vLLM`, `LM Studio`, `mlx_lm`, `LiteLLM`, etc.), stored under `llm.llamaCpp`.
  * - `ollama`: Ollama native `/api/*` (`/api/tags`, `/api/show`, `/api/chat`

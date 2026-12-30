@@ -900,7 +900,7 @@ def _cmd_summary(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Validate and grade Lattice flashcard generation evaluations."
+        description="Validate and grade Sourcework flashcard generation evaluations."
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

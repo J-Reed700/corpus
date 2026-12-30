@@ -8,7 +8,7 @@ import { useApi } from '@/contexts/ApiContext';
  * useChatEmptyStateStats
  *
  * Small corpus readout for the Chat empty state — "what does the
- * lattice know?". Reuses existing stats endpoints so a failure leaves
+ * sourcework know?". Reuses existing stats endpoints so a failure leaves
  * the empty state degrading gracefully to its base copy.
  */
 export interface ChatEmptyStateStats {

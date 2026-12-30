@@ -1,6 +1,6 @@
 # Flashcard Generation & Study Recall Evals
 
-Offline source dataset and deterministic grader for evaluating generated Q&A, Cloze, and Quiz flashcards against Lattice's study deck and recall card contracts (`crates/lattice-learning/src/recall/study_dto.rs`, `recall_content.rs`, and `study_generation.rs`).
+Offline source dataset and deterministic grader for evaluating generated Q&A, Cloze, and Quiz flashcards against Sourcework's study deck and recall card contracts (`crates/sourcework-learning/src/recall/study_dto.rs`, `recall_content.rs`, and `study_generation.rs`).
 
 ## Files
 
@@ -12,7 +12,7 @@ Offline source dataset and deterministic grader for evaluating generated Q&A, Cl
 
 ## Card Format Contracts
 
-The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Lattice's recall wire names (`question_answer`, `cloze`, `multiple_choice`):
+The grader accepts both short eval format names (`qa`, `cloze`, `quiz`) and Sourcework's recall wire names (`question_answer`, `cloze`, `multiple_choice`):
 
 - **`qa` / `question_answer`**: Non-empty `question` (or `prompt`) and `answer` that do not trivially echo each other.
 - **`cloze`**: Non-empty `text` containing one or more well-formed `{{cN::answer}}` (or `{{cN::answer::hint}}`, `N >= 1`) deletions with non-empty deletion text, no unclosed/malformed `{{...}}` tags, and at least two surrounding context words outside deletions.

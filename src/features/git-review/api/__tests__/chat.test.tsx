@@ -156,7 +156,7 @@ describe('marking comments sent (design §12.7)', () => {
 });
 
 describe("a read-only column's text", () => {
-  const scope = { reviewId: 'r1', root: '/code/lattice', options: OPTIONS };
+  const scope = { reviewId: 'r1', root: '/code/sourcework', options: OPTIONS };
 
   it('is a side of an earlier round, from that round\'s diff', async () => {
     const gitReviewFileDiff = vi.fn().mockResolvedValue(
@@ -200,17 +200,17 @@ describe("a read-only column's text", () => {
     const explorerReadFile = vi
       .fn()
       .mockResolvedValueOnce(
-        ok({ root: '/code/lattice', path: 'a.rs', text: 'on disk\n', lineCount: 1, sizeBytes: 8, language: 'rust', binary: false, tooLarge: false }),
+        ok({ root: '/code/sourcework', path: 'a.rs', text: 'on disk\n', lineCount: 1, sizeBytes: 8, language: 'rust', binary: false, tooLarge: false }),
       )
       .mockResolvedValueOnce(
-        ok({ root: '/code/lattice', path: 'a.rs', text: 'updated\n', lineCount: 1, sizeBytes: 8, language: 'rust', binary: false, tooLarge: false }),
+        ok({ root: '/code/sourcework', path: 'a.rs', text: 'updated\n', lineCount: 1, sizeBytes: 8, language: 'rust', binary: false, tooLarge: false }),
       );
     api = createTestApi({ explorerReadFile });
     const { result } = renderHook(() => useReferenceText({ kind: 'disk', path: 'a.rs' }, scope), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', text: 'on disk\n', message: null }));
-    expect(explorerReadFile).toHaveBeenCalledWith('/code/lattice', 'a.rs');
+    expect(explorerReadFile).toHaveBeenCalledWith('/code/sourcework', 'a.rs');
 
-    await client.invalidateQueries({ queryKey: ['explorer', 'file', '/code/lattice', 'a.rs'] });
+    await client.invalidateQueries({ queryKey: ['explorer', 'file', '/code/sourcework', 'a.rs'] });
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', text: 'updated\n', message: null }));
   });
 

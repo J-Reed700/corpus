@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Prints each lesson's trace records from the app log, in order.
 
-Reads the lines with target lattice_learning::lesson_trace, written by
-crates/lattice-learning/src/lessons/trace.rs.
+Reads the lines with target sourcework_learning::lesson_trace, written by
+crates/sourcework-learning/src/lessons/trace.rs.
 
 usage: lesson_trace.py LOG_FILE [LESSON_SUBSTRING]
 """
 import re
 import sys
 
-TARGET = "lattice_learning::lesson_trace"
+TARGET = "sourcework_learning::lesson_trace"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 HEAD = re.compile(r"^(?P<ts>\S+)\s+(?P<level>[A-Z]+)\s+(?P<rest>.*)$")
 SPAN = re.compile(r"([A-Za-z_][\w.]*)\{(.*?)\}:")

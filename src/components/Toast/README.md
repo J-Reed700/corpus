@@ -1,6 +1,6 @@
 # Toast Notification System
 
-Toast notification system for the Lattice desktop application.
+Toast notification system for the Sourcework desktop application.
 
 This is the general-purpose toast. Errors raised through `ErrorContext` render
 in the separate `ErrorToastContainer` (`src/components/ErrorToast/`).

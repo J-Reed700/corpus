@@ -142,7 +142,7 @@ describe('Learning Studio Plan editor', () => {
     const lines = within(disclosure).getAllByRole('listitem').map((item) => item.textContent);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/^Ended by a course reset · /);
-    expect(lines[1]).toMatch(/^Ended by a Lattice update · /);
+    expect(lines[1]).toMatch(/^Ended by a Sourcework update · /);
     expect(screen.queryByRole('button', { name: /Resume lesson preparation|Retry lesson preparation|Retry/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Paused/)).not.toBeInTheDocument();
   });

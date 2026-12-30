@@ -35,9 +35,9 @@ vi.mock('@/features/corpus', async (importOriginal) => ({
 const makeSource = (overrides: Partial<CorpusSourceDto> = {}): CorpusSourceDto => ({
   id: 'explorer:1234',
   provider: 'explorer',
-  name: 'lattice',
-  displayPath: '~/Projects/lattice',
-  rootPath: '/Users/ada/Projects/lattice',
+  name: 'sourcework',
+  displayPath: '~/Projects/sourcework',
+  rootPath: '/Users/ada/Projects/sourcework',
   exists: true,
   pinned: false,
   entryCount: 1520,
@@ -130,7 +130,7 @@ describe('LibraryRail Workspaces section', () => {
   });
 
   it('renders browseable external corpus sources, selects corpus scope, and opens in Explorer when capable', () => {
-    const repo = makeSource({ id: 'explorer:repo', name: 'lattice', entryCount: 1520 });
+    const repo = makeSource({ id: 'explorer:repo', name: 'sourcework', entryCount: 1520 });
     const readonlySource = makeSource({
       id: 'course:1',
       provider: 'course',
@@ -149,15 +149,15 @@ describe('LibraryRail Workspaces section', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeInTheDocument();
-    const repoButton = screen.getByRole('button', { name: /^lattice/ });
+    const repoButton = screen.getByRole('button', { name: /^sourcework/ });
     expect(repoButton).toHaveAttribute('aria-current', 'page');
-    expect(repoButton).toHaveTextContent(`lattice${(1520).toLocaleString()}`);
+    expect(repoButton).toHaveTextContent(`sourcework${(1520).toLocaleString()}`);
 
     fireEvent.click(screen.getByRole('button', { name: /^Algorithms Pack/ }));
     expect(onScopeChange).toHaveBeenCalledWith({ kind: 'corpus', sourceId: 'course:1' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open lattice in Explorer' }));
-    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/lattice');
+    fireEvent.click(screen.getByRole('button', { name: 'Open sourcework in Explorer' }));
+    expect(onOpenInExplorer).toHaveBeenCalledWith('/Users/ada/Projects/sourcework');
     expect(screen.queryByRole('button', { name: 'Open Algorithms Pack in Explorer' })).not.toBeInTheDocument();
   });
 

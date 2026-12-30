@@ -5,7 +5,7 @@ course's passage index, plus the hand labels in spec.json, and writes:
 
     pairs.jsonl   claim/page pairs for live_claim_pairs_eval
     recall.jsonl  claim -> primary-doc target passages for live_page_recall_eval
-                  (LATTICE_PAGE_RECALL_TARGETS)
+                  (SOURCEWORK_PAGE_RECALL_TARGETS)
 
 Usage:
     python3 -I build.py --db <copy of lattice.db> --index <copy of passages.db> [--out <dir>]
@@ -56,7 +56,7 @@ def registrable(url):
 
 
 def effective_date(dates):
-    """lattice_core::domain::provenance::effective_date, seconds since the epoch."""
+    """sourcework_core::domain::provenance::effective_date, seconds since the epoch."""
     acquired = dates.get("acquired_at")
     stated = [d for d in (dates.get("published"), dates.get("modified")) if d is not None and d <= acquired]
     if stated:

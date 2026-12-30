@@ -14,14 +14,14 @@ function Where() {
 
 describe('surfaceHref', () => {
   it('carries the repository, the file and the line in the query', () => {
-    expect(surfaceHref('reviewer', { root: '/work/lattice', path: 'src/app.rs', line: 42 }))
-      .toBe('/review?root=%2Fwork%2Flattice&path=src%2Fapp.rs&line=42');
-    expect(surfaceHref('explorer', { root: '/work/lattice', path: 'src/app.rs', line: 42 }))
-      .toBe('/explorer?root=%2Fwork%2Flattice&path=src%2Fapp.rs&line=42');
+    expect(surfaceHref('reviewer', { root: '/work/sourcework', path: 'src/app.rs', line: 42 }))
+      .toBe('/review?root=%2Fwork%2Fsourcework&path=src%2Fapp.rs&line=42');
+    expect(surfaceHref('explorer', { root: '/work/sourcework', path: 'src/app.rs', line: 42 }))
+      .toBe('/explorer?root=%2Fwork%2Fsourcework&path=src%2Fapp.rs&line=42');
   });
 
   it('carries a line only with a file, and a file only with a repository', () => {
-    expect(surfaceHref('reviewer', { root: '/work/lattice', line: 42 })).toBe('/review?root=%2Fwork%2Flattice');
+    expect(surfaceHref('reviewer', { root: '/work/sourcework', line: 42 })).toBe('/review?root=%2Fwork%2Fsourcework');
     expect(surfaceHref('explorer', { root: null, path: 'src/app.rs', line: 42 })).toBe('/explorer');
   });
 
@@ -37,7 +37,7 @@ describe('SurfaceSwitch', () => {
   function show(current: 'explorer' | 'reviewer') {
     render(
       <MemoryRouter initialEntries={['/start']}>
-        <SurfaceSwitch current={current} target={{ root: '/work/lattice', path: 'src/app.rs', line: 12 }} />
+        <SurfaceSwitch current={current} target={{ root: '/work/sourcework', path: 'src/app.rs', line: 12 }} />
         <Where />
       </MemoryRouter>,
     );
@@ -56,7 +56,7 @@ describe('SurfaceSwitch', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Reviewer' }));
 
-    expect(screen.getByTestId('where')).toHaveTextContent('/review?root=%2Fwork%2Flattice&path=src%2Fapp.rs&line=12');
+    expect(screen.getByTestId('where')).toHaveTextContent('/review?root=%2Fwork%2Fsourcework&path=src%2Fapp.rs&line=12');
   });
 
   it('flips back from Reviewer', async () => {
@@ -64,7 +64,7 @@ describe('SurfaceSwitch', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Explorer' }));
 
-    expect(screen.getByTestId('where')).toHaveTextContent('/explorer?root=%2Fwork%2Flattice&path=src%2Fapp.rs&line=12');
+    expect(screen.getByTestId('where')).toHaveTextContent('/explorer?root=%2Fwork%2Fsourcework&path=src%2Fapp.rs&line=12');
   });
 
   it('stays where it is when the current screen is pressed', async () => {

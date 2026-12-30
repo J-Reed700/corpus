@@ -110,7 +110,7 @@ describe('where a comment lands', () => {
 
 describe('words', () => {
   it('names each state of a comment', () => {
-    expect(describePublishState('local')).toBe('Only in Lattice');
+    expect(describePublishState('local')).toBe('Only in Sourcework');
     expect(describePublishState('pending')).toBe('Posts with your review');
     expect(describePublishState('published')).toBe('Published');
     expect(describePublishState('failed')).toBe('Failed');

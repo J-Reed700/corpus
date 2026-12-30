@@ -41,7 +41,7 @@ export function ConflictDialog({ request, open, onChoose }: ConflictDialogProps)
         <DialogHeader>
           <DialogTitle>This file changed on disk</DialogTitle>
           <DialogDescription>
-            <span className="font-medium text-text-secondary">{name}</span> changed outside Lattice — nothing was saved.
+            <span className="font-medium text-text-secondary">{name}</span> changed outside Sourcework — nothing was saved.
           </DialogDescription>
         </DialogHeader>
 

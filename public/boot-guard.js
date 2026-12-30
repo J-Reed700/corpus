@@ -17,12 +17,12 @@
   const RETRY_DELAY_MS = 350;
   const RETRY_KEY = 'lattice:boot-retry';
   const FAILURE_LOG_KEY = 'lattice:boot-last-failure';
-  const STYLE_ELEMENT_ID = 'lattice-boot-styles';
+  const STYLE_ELEMENT_ID = 'sourcework-boot-styles';
   const MODULE_ERROR_PATTERN =
     /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Outdated Optimize Dep/i;
 
-  if (window.__LATTICE_BOOT__ && typeof window.__LATTICE_BOOT__.disarm === 'function') {
-    window.__LATTICE_BOOT__.disarm();
+  if (window.__SOURCEWORK_BOOT__ && typeof window.__SOURCEWORK_BOOT__.disarm === 'function') {
+    window.__SOURCEWORK_BOOT__.disarm();
   }
 
   let loaded = false;
@@ -143,28 +143,28 @@
 
     // Preserve window dragging under macOS's `Overlay` titlebar style.
     const dragRegion = document.createElement('div');
-    dragRegion.className = 'lattice-boot-drag';
+    dragRegion.className = 'sourcework-boot-drag';
     dragRegion.setAttribute('data-tauri-drag-region', '');
     shell.appendChild(dragRegion);
 
     const card = document.createElement('div');
-    card.className = 'lattice-boot-card';
+    card.className = 'sourcework-boot-card';
 
     const heading = document.createElement('h1');
-    heading.className = 'lattice-boot-heading';
-    heading.textContent = "Lattice couldn't load.";
+    heading.className = 'sourcework-boot-heading';
+    heading.textContent = "Sourcework couldn't load.";
 
     const message = document.createElement('p');
-    message.className = 'lattice-boot-body';
+    message.className = 'sourcework-boot-body';
     message.textContent =
       'Something stopped the window from starting up. Reloading usually fixes it.';
 
     const actions = document.createElement('div');
-    actions.className = 'lattice-boot-actions';
+    actions.className = 'sourcework-boot-actions';
 
     const reloadButton = document.createElement('button');
     reloadButton.type = 'button';
-    reloadButton.className = 'lattice-boot-btn';
+    reloadButton.className = 'sourcework-boot-btn';
     reloadButton.textContent = 'Reload';
     reloadButton.addEventListener('click', () => {
       clearRetryTimestamp();
@@ -174,7 +174,7 @@
 
     const copyButton = document.createElement('button');
     copyButton.type = 'button';
-    copyButton.className = 'lattice-boot-btn-ghost';
+    copyButton.className = 'sourcework-boot-btn-ghost';
     copyButton.textContent = 'Copy details';
     copyButton.addEventListener('click', () => {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
@@ -195,14 +195,14 @@
 
     if (failure.detail) {
       const details = document.createElement('details');
-      details.className = 'lattice-boot-details';
+      details.className = 'sourcework-boot-details';
 
       const summary = document.createElement('summary');
-      summary.className = 'lattice-boot-summary';
+      summary.className = 'sourcework-boot-summary';
       summary.textContent = 'Show details';
 
       const trace = document.createElement('pre');
-      trace.className = 'lattice-boot-trace';
+      trace.className = 'sourcework-boot-trace';
       trace.textContent = failure.detail;
 
       details.appendChild(summary);
@@ -212,7 +212,7 @@
 
     shell.appendChild(card);
     container.replaceChildren(shell);
-    emitHostEvent('lattice:boot-recovery', failure);
+    emitHostEvent('sourcework:boot-recovery', failure);
   }
 
   function handleBootFailure(kind, detail, isTransient) {
@@ -229,7 +229,7 @@
       const lastRetry = readRetryTimestamp();
       const canAutoRetry = lastRetry === null || now - lastRetry > RETRY_WINDOW_MS;
       if (canAutoRetry && writeRetryTimestamp(now)) {
-        emitHostEvent('lattice:boot-auto-retry', failure);
+        emitHostEvent('sourcework:boot-auto-retry', failure);
         retryTimerId = setTimeout(() => {
           retryTimerId = null;
           if (!mounted) {
@@ -333,7 +333,7 @@
 
   armDeadline();
 
-  window.__LATTICE_BOOT__ = {
+  window.__SOURCEWORK_BOOT__ = {
     markLoaded() {
       if (loaded || mounted) return;
       loaded = true;

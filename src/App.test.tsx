@@ -44,7 +44,7 @@ describe('application startup', () => {
 
   it('waits for both dependencies, then renders the app', () => {
     const view = render(<App />);
-    expect(screen.getByText('Lattice')).toBeInTheDocument();
+    expect(screen.getByText('Sourcework')).toBeInTheDocument();
     startup.initialization = { status: 'ready' };
     view.rerender(<App />);
     expect(screen.queryByText('App content')).not.toBeInTheDocument();

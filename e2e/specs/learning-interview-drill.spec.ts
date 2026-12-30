@@ -15,7 +15,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await installLearningStudioBackend(page);
     await mockCommands(page, () => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: LearningPracticalWorkspaceDto } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: LearningPracticalWorkspaceDto } }).__SOURCEWORK_LEARNING_STATE__;
       const lessonId = state.practicalWorkspace.activities[0]?.lessonId ?? "lesson";
       const activity: LearningPracticalActivityDto = {
         id: "interview-activity", programId: state.practicalWorkspace.programId, lessonId,
@@ -85,7 +85,7 @@ for (const width of [1280, 390]) {
     await expect(drill).toBeVisible();
     await drill.getByLabel("Interview date and time").fill("2099-01-02T09:30");
     await drill.getByRole("button", { name: "Make drill deck" }).click();
-    const created = await page.evaluate(() => window.__LATTICE_IPC__.calls.find((call) => call.command === "create_interview_study_deck")?.args.request);
+    const created = await page.evaluate(() => window.__SOURCEWORK_IPC__.calls.find((call) => call.command === "create_interview_study_deck")?.args.request);
     expect(created).toMatchObject({ activityId: "interview-activity", targetAt: new Date("2099-01-02T09:30").getTime() });
 
     const drawer = page.getByRole("dialog", { name: "Acme · Backend Engineer interview drill" });
@@ -127,7 +127,7 @@ for (const width of [1280, 390]) {
     await expect(drawer).toBeHidden();
     await expect(drill).toBeVisible();
 
-    const reviews = await page.evaluate(() => window.__LATTICE_IPC__.calls.filter((call) => call.command === "review_study_card").map((call) => call.args.request));
+    const reviews = await page.evaluate(() => window.__SOURCEWORK_IPC__.calls.filter((call) => call.command === "review_study_card").map((call) => call.args.request));
     expect(reviews).toMatchObject([
       { cardId: "card-conflict", rating: "again", expectedReviews: 0, selectedOption: null },
       { cardId: "card-backpressure", rating: "good", expectedReviews: 0 },
@@ -135,6 +135,6 @@ for (const width of [1280, 390]) {
     ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
-    expect(await page.evaluate(() => window.__LATTICE_IPC__.unsupported)).toEqual([]);
+    expect(await page.evaluate(() => window.__SOURCEWORK_IPC__.unsupported)).toEqual([]);
   });
 }

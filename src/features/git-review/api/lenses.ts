@@ -59,7 +59,7 @@ export function useDeleteReviewLens() {
   });
 }
 
-/** Lists documents in the user's Lattice Library for the Document Review picker. */
+/** Lists documents in the user's Sourcework Library for the Document Review picker. */
 export function useLibraryDocuments(enabled = true) {
   const api = useApi();
   return useQuery<DocumentMetadata[], ApiError>({

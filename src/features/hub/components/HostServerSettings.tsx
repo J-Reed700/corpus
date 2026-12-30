@@ -87,7 +87,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
   return (
     <SettingsSection
       title="In-app Memory Hub server"
-      description="Lets AI apps you authorize search your library and memories while Lattice is open. Off by default."
+      description="Lets AI apps you authorize search your library and memories while Sourcework is open. Off by default."
     >
       <SettingsRow
         label="Run Memory Hub in this app"
@@ -112,14 +112,14 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       )}
 
       <SettingsRow
-        label="Start automatically with Lattice"
-        hint="Starts the Memory Hub each time you open Lattice."
+        label="Start automatically with Sourcework"
+        hint="Starts the Memory Hub each time you open Sourcework."
       >
         <Switch
           checked={autoStart}
           disabled={isMutating}
           onCheckedChange={(checked) => void handleAutoStart(checked)}
-          aria-label="Start automatically with Lattice"
+          aria-label="Start automatically with Sourcework"
         />
       </SettingsRow>
 
@@ -209,7 +209,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
         <p className="text-xs leading-relaxed text-text-muted">
           Want a Hub that is always on? Run{' '}
           <code className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-xxs">
-            lattice-hub serve --bind 127.0.0.1:7420
+            sourcework-hub serve --bind 127.0.0.1:7420
           </code>{' '}
           on another machine. The app and that command cannot open the same library at once.
         </p>

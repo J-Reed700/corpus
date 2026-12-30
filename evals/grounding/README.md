@@ -2,7 +2,7 @@
 
 `claim-pairs-v1.jsonl` holds 101 labelled claim/passage pairs for measuring a
 claim checker: the component that decides whether one sentence of an answer is
-backed by the passage it cites. It exists so that Lattice's checker (the
+backed by the passage it cites. It exists so that Sourcework's checker (the
 lexical pre-check plus the logprob judge) can be compared with dedicated
 models on the same items. The comparison is in
 [`2026-10-12-CLAIM-CHECKER-BAKEOFF.md`](reports/2026-10-12-CLAIM-CHECKER-BAKEOFF.md).
@@ -90,13 +90,13 @@ Labels: 40 supported, 36 unsupported, 25 contradicted, over 37 passages
 ## Running the bake-off
 
 ```text
-# Lattice's checker, lexical pass only (no server)
+# Sourcework's checker, lexical pass only (no server)
 cargo run --example claim_checker_eval -- --lexical-only \
-    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-lattice-lexical.jsonl
+    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-sourcework-lexical.jsonl
 
-# Lattice's checker with the judge, against a llama-server on :8092
+# Sourcework's checker with the judge, against a llama-server on :8092
 cargo run --example claim_checker_eval -- --judge-url http://127.0.0.1:8092 \
-    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-lattice-checker.jsonl
+    ../../evals/grounding/datasets/claim-pairs-v1.jsonl ../../evals/grounding/results/2026-10-12-bakeoff/2026-10-12-sourcework-checker.jsonl
 
 # One external checker per process (torch + transformers + the checker's package)
 "$EVAL_PYTHON" scripts/evals/runners/claim_checker_bakeoff.py --checker minicheck-roberta-large
@@ -137,10 +137,10 @@ label source) and `checker_model`. Save the file here as
 
 ```bash
 cd src-tauri
-LATTICE_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
-LATTICE_CLAIM_PAIRS=$PWD/../evals/grounding/lesson-claims-<date>.jsonl \
-LATTICE_CLAIM_RESULTS=$PWD/../evals/grounding/results/<date>-lesson-claims-<checker>.jsonl \
-LATTICE_CLAIM_CHECKER=<checker> \
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_CLAIM_PAIRS=$PWD/../evals/grounding/lesson-claims-<date>.jsonl \
+SOURCEWORK_CLAIM_RESULTS=$PWD/../evals/grounding/results/<date>-lesson-claims-<checker>.jsonl \
+SOURCEWORK_CLAIM_CHECKER=<checker> \
   <binary> live_claim_pairs_eval --ignored --nocapture
 ```
 
@@ -156,7 +156,7 @@ committed unless the user chooses to.
 > walk measured.
 
 `live_page_recall_eval` (in
-`crates/lattice-desktop/src/features/learning/lessons/live_page_recall_eval.rs`)
+`crates/sourcework-desktop/src/features/learning/lessons/live_page_recall_eval.rs`)
 measures the two-pass claim pages of
 [`2026-10-19-course-evidence-index.md`](../../docs/design/2026-10-19-course-evidence-index.md)
 (§5, §7.1–7.2) on a stored run, with no model. It reads what
@@ -193,7 +193,7 @@ Each finding is one JSON line per order in the results file:
 | `tokens_read_to_it` | estimated tokens of every pass B page up to and including `page` |
 | `modelled_seconds` | with a pace given, pass A's page and the pass B pages up to `page` read at the prompt rate, plus one answer each at the output rate |
 | `list` | the run-out cost: passages, tokens and pages of every list read to its end (§5.4) |
-| `research_seconds` | what researching one claim on the web costs, from `LATTICE_PAGE_RECALL_RESEARCH_SECONDS`; `null` without it |
+| `research_seconds` | what researching one claim on the web costs, from `SOURCEWORK_PAGE_RECALL_RESEARCH_SECONDS`; `null` without it |
 | `depths` | with a research cost given, for a finding pass A did not settle: under each depth rule (`first page`, `break-even`, `list end`), whether the course `found` its support and the `pass_b_seconds` spent on it |
 | `pages` | per page: its reach, passages, tokens, whether it reached its list's end and whether a counter query was fused |
 | `cited_mentions_subject` | whether the cited passage mentions the claim's subject; `false` is a passage past every list's end |
@@ -209,7 +209,7 @@ model's identity, or text only) and the page budget.
 ### Modelled time and the page budget
 
 Every page a claim needs costs one more answer, so tokens read alone do not
-say which order is faster. Set `LATTICE_PAGE_RECALL_PACE` to
+say which order is faster. Set `SOURCEWORK_PAGE_RECALL_PACE` to
 `"<prompt tokens/s>,<output tokens/s>,<answer tokens per claim>"`, read off
 a run's log: the prompt rate from llama.cpp's `prompt_ms` and evaluated
 prompt tokens, the output rate from its `tokens_per_second`, and the answer
@@ -225,7 +225,7 @@ window alone, as the app does before a backend has reported its pace.
 
 ### How deep pass B reads (D5)
 
-Set `LATTICE_PAGE_RECALL_RESEARCH_SECONDS` to what researching one claim
+Set `SOURCEWORK_PAGE_RECALL_RESEARCH_SECONDS` to what researching one claim
 on the web costs, in seconds: a run's `Researched` claim events carry it as
 `round_ms_per_claim`, each claim research round's time from its start to
 its result divided by the claims it researched. Each finding pass A did
@@ -246,7 +246,7 @@ only, as the app does. Without the variable no rule is compared.
 
 ### Hybrid against text only
 
-`LATTICE_PAGE_RECALL_EMBEDDING=<model directory>` loads the configured
+`SOURCEWORK_PAGE_RECALL_EMBEDDING=<model directory>` loads the configured
 embedding model through the app's own loader (the directory's artifact
 identity is computed, as for any unregistered model) and the index is
 searched by meaning and by words, fused. Without it the index is searched
@@ -258,7 +258,7 @@ in the hybrid column.
 Embedding a whole course takes as long as the app's own build (about six
 passages a second on an Apple-silicon GPU). When the app has already built
 the course's index with the same model, copy its `course-index` folder and
-point `LATTICE_PAGE_RECALL_INDEXES` at the copy: the eval brings it current
+point `SOURCEWORK_PAGE_RECALL_INDEXES` at the copy: the eval brings it current
 instead of embedding it again. Never point it at the app's own folder; the
 eval writes to the index it is given.
 
@@ -266,16 +266,16 @@ Run it on a copy of your database or the live one (it never writes to the
 database):
 
 ```bash
-cd crates/lattice-desktop
-LATTICE_PAGE_RECALL_DB="<the app data folder>/lattice.db" \
-LATTICE_PAGE_RECALL_WINDOW=<the run's configured context window> \
-LATTICE_PAGE_RECALL_RESULTS=$PWD/../../evals/grounding/results/<date>-page-recall-<order>-<retrieval>.jsonl \
-LATTICE_PAGE_RECALL_PROGRAM=<optional program id> \
-LATTICE_PAGE_RECALL_ORDER=<relevance|lesson-sources|tie-break|all, default all> \
-LATTICE_PAGE_RECALL_PACE="<optional prompt tok/s>,<output tok/s>,<answer tokens per claim>" \
-LATTICE_PAGE_RECALL_RESEARCH_SECONDS=<optional seconds to research one claim on the web> \
-LATTICE_PAGE_RECALL_EMBEDDING=<optional embedding model directory> \
-LATTICE_PAGE_RECALL_INDEXES=<optional copy of the app's course-index folder> \
+cd crates/sourcework-desktop
+SOURCEWORK_PAGE_RECALL_DB="<the app data folder>/lattice.db" \
+SOURCEWORK_PAGE_RECALL_WINDOW=<the run's configured context window> \
+SOURCEWORK_PAGE_RECALL_RESULTS=$PWD/../../evals/grounding/results/<date>-page-recall-<order>-<retrieval>.jsonl \
+SOURCEWORK_PAGE_RECALL_PROGRAM=<optional program id> \
+SOURCEWORK_PAGE_RECALL_ORDER=<relevance|lesson-sources|tie-break|all, default all> \
+SOURCEWORK_PAGE_RECALL_PACE="<optional prompt tok/s>,<output tok/s>,<answer tokens per claim>" \
+SOURCEWORK_PAGE_RECALL_RESEARCH_SECONDS=<optional seconds to research one claim on the web> \
+SOURCEWORK_PAGE_RECALL_EMBEDDING=<optional embedding model directory> \
+SOURCEWORK_PAGE_RECALL_INDEXES=<optional copy of the app's course-index folder> \
   cargo test --lib live_page_recall_eval -- --ignored --nocapture
 ```
 
@@ -290,7 +290,7 @@ Schemas" lesson's claims waiting while the course held the official docs
 that state them. Two evals read them. `live_claim_pairs_eval` now also
 takes a pair whose evidence is a page of `passages`, each `{label, text}`,
 labelled as the lesson check labels it. `live_page_recall_eval` (removed,
-see above) took a recall set through `LATTICE_PAGE_RECALL_TARGETS` in
+see above) took a recall set through `SOURCEWORK_PAGE_RECALL_TARGETS` in
 place of the stored reports: claims with the passages that should be
 found. How the inputs were built, the commands and what each result would
 mean are in

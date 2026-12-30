@@ -42,7 +42,7 @@ export { forgeKeys };
 
 // Hosts ---------------------------------------------------------------------
 
-/** The code hosts Lattice has been given, with who each token is for and when it last worked. */
+/** The code hosts Sourcework has been given, with who each token is for and when it last worked. */
 export function useForgeHosts(enabled = true) {
   const api = useApi();
   return useQuery<Wire.ForgeHostDto[], Failure>({
@@ -95,7 +95,7 @@ export function useTestForgeHost() {
 
 // Change requests ---------------------------------------------------------------
 
-/** The projects of a repository's remotes on hosts Lattice is connected to; empty when none is. */
+/** The projects of a repository's remotes on hosts Sourcework is connected to; empty when none is. */
 export function useForgeProjects(root: string | null, enabled = true) {
   const api = useApi();
   return useQuery<Wire.ForgeProjectDto[], Failure>({
@@ -154,7 +154,7 @@ export function useChangeRequest(reviewId: string, enabled: boolean) {
   });
 }
 
-/** The conversation, oldest first, and whether the host held more than Lattice reads. */
+/** The conversation, oldest first, and whether the host held more than Sourcework reads. */
 export function useTimeline(reviewId: string, enabled: boolean) {
   const api = useApi();
   return useQuery<Wire.TimelineDto, Failure>({

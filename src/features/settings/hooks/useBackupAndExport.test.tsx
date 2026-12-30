@@ -25,12 +25,12 @@ describe('useBackupAndExport', () => {
   });
 
   it('backs up and offers to show the file', async () => {
-    h.api.createBackup.mockResolvedValueOnce(ok({ backupPath: '/backups/lattice-1.db' }));
+    h.api.createBackup.mockResolvedValueOnce(ok({ backupPath: '/backups/sourcework-1.db' }));
     const { result } = renderHook(() => useBackupAndExport(), { wrapper });
     act(() => result.current.runBackup());
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Backup created', expect.objectContaining({ message: 'Saved to your backups folder.' })));
     h.toast.success.mock.calls[0][1].action.onClick();
-    expect(h.api.showInFolder).toHaveBeenCalledWith('/backups/lattice-1.db');
+    expect(h.api.showInFolder).toHaveBeenCalledWith('/backups/sourcework-1.db');
   });
 
   it('reports a backup that failed', async () => {

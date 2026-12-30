@@ -129,7 +129,7 @@ export function ToolsTab() {
         customTools: customToolsDraft.map(normalizeCustomTool),
       };
       const saved = await saveJsonFile(
-        'lattice-custom-tools.json',
+        'sourcework-custom-tools.json',
         JSON.stringify(payload, null, 2),
       );
       if (!saved.ok) {
@@ -283,7 +283,7 @@ export function ToolsTab() {
     <>
       <PageHeader
         title="Tools"
-        description="Add JSON HTTP endpoints that conversations can call alongside Lattice's own search."
+        description="Add JSON HTTP endpoints that conversations can call alongside Sourcework's own search."
         actions={
           <Button
             type="button"

@@ -61,7 +61,7 @@ export const SENSITIVITY_META: Record<
   restricted: {
     label: 'Restricted',
     shortLabel: 'Restricted',
-    description: 'Never leaves Lattice. Cannot be granted to any external client.',
+    description: 'Never leaves Sourcework. Cannot be granted to any external client.',
     toneClass: 'bg-[hsl(var(--danger)/0.14)] text-[hsl(var(--danger-fg))]',
   },
 };

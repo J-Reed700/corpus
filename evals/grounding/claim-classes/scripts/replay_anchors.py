@@ -78,7 +78,7 @@ CUT_OFF = "Your answer was cut off before it ended. Answer again, more briefly."
 
 DEFAULT_SEGMENT_BIN = os.environ.get(
     "SEGMENT_BIN",
-    "C:/Code/lattice-runs/citation-anchors/segment-target/release/segment.exe",
+    "C:/Code/sourcework-runs/citation-anchors/segment-target/release/segment.exe",
 )
 SEGMENT_BIN = DEFAULT_SEGMENT_BIN
 

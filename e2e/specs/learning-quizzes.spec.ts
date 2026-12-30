@@ -18,7 +18,7 @@ async function openCourse(page: Page) {
 }
 
 async function unsupported(page: Page) {
-  return page.evaluate(() => (window as unknown as { __LATTICE_LEARNING_STATE__: { unsupportedCommands: string[] } }).__LATTICE_LEARNING_STATE__.unsupportedCommands);
+  return page.evaluate(() => (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { unsupportedCommands: string[] } }).__SOURCEWORK_LEARNING_STATE__.unsupportedCommands);
 }
 
 const next = (page: Page) => page.getByRole("button", { name: "Next", exact: true }).click();

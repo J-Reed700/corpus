@@ -87,7 +87,7 @@ export function LogsTab() {
     setNotice('');
     try {
       const saved = await saveJsonFile(
-        `lattice-logs-${new Date().toISOString().slice(0, 10)}.json`,
+        `sourcework-logs-${new Date().toISOString().slice(0, 10)}.json`,
         exportLogEntries(entries),
       );
       if (!saved.ok) throw new Error(describeFailure(saved));

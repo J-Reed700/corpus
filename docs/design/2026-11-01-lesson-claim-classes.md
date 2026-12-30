@@ -313,7 +313,7 @@ For this lesson as replayed: classification 7, strict judge 36 (2.8 s each on a 
 
 ## 5. Build plan on the branch
 
-1. `lattice-core/domain/learning/claim_review`: `Class` enum, `Classified` event, `MACHINE_ATTEMPTS` per claim, `Removed { by: Machine }` reachable from a failed check (domain tests first: a failed claim's attempts never rise; a lesson with a removed claim is `Ready`).
+1. `sourcework-core/domain/learning/claim_review`: `Class` enum, `Classified` event, `MACHINE_ATTEMPTS` per claim, `Removed { by: Machine }` reachable from a failed check (domain tests first: a failed claim's attempts never rise; a lesson with a removed claim is `Ready`).
 2. `content_verification/classify.rs`: the rule layer (pure, tested on the planted set) and the model layer as a `structured_call`.
 3. `CheckPolicy::Consistency` and `CheckPolicy::Knowledge` in `claim_verification` with the prompts of §4; receipts as today; the pass states they end in (`ClaimState::Consistent { at }`, and `GeneralKnowledge` with the machine as its actor, §3.11). The part-wise judge of §3.3 (`CheckPolicy::Bridge`) belongs here and was built after step 11, before step 13, when the list was found to have left it out.
 4. `evidence_checks`: pass A + `page_one` only; `deepen`, `standing` and `scrutiny` deleted with their tests.

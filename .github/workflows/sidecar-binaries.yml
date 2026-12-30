@@ -8,12 +8,12 @@ name: Sidecar binaries
 on:
   pull_request:
     paths:
-      - 'crates/lattice-desktop/scripts/sidecar/*llama*'
+      - 'crates/sourcework-desktop/scripts/sidecar/*llama*'
       - .github/workflows/sidecar-binaries.yml
   push:
     branches: [main]
     paths:
-      - 'crates/lattice-desktop/scripts/sidecar/*llama*'
+      - 'crates/sourcework-desktop/scripts/sidecar/*llama*'
       - .github/workflows/sidecar-binaries.yml
 
 permissions:
@@ -43,7 +43,7 @@ jobs:
           python-version: '3.12'
 
       - name: Verifier unit tests
-        run: python -m unittest crates/lattice-desktop/scripts/sidecar/test_verify_llama_binaries.py
+        run: python -m unittest crates/sourcework-desktop/scripts/sidecar/test_verify_llama_binaries.py
 
       # Users' GPU drivers provide the Vulkan loader system-wide; install it so
       # the Vulkan builds are run rather than skipped.
@@ -68,4 +68,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh --strict
+        run: bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh --strict

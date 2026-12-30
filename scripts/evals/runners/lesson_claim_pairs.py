@@ -1,7 +1,7 @@
 """Build claim/passage pairs from the claims real lessons were checked on.
 
 `extract` reads the stored verification report of every prepared lesson in a
-Lattice database. Each checked claim kept the passages it was judged against
+Sourcework database. Each checked claim kept the passages it was judged against
 and the passage the judge cited. Two kinds of pair come out of it:
 
     approved  the claim with the passage the lesson judge cited as support
@@ -309,7 +309,7 @@ button.on{background:#0071e3;color:#fff;border-color:#0071e3}#bar{position:stick
 <b>unsupported</b>: the passage is silent on at least one part. Highlighted words also appear in the claim; they are a reading aid, not evidence.</p>
 <div id="items"></div><script>
 const ITEMS = __ITEMS__;
-const KEY = "lattice-spot-check-" + ITEMS.map(i => i.id).join("").length;
+const KEY = "sourcework-spot-check-" + ITEMS.map(i => i.id).join("").length;
 const answers = JSON.parse(localStorage.getItem(KEY) || "{}");
 const esc = t => t.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 function highlight(passage, claim) {

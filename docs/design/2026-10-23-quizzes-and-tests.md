@@ -638,7 +638,7 @@ blueprint requirements).
 
 ## 6. Architecture
 
-### 6.1 Backend modules (`crates/lattice-desktop/src/features/learning/`)
+### 6.1 Backend modules (`crates/sourcework-desktop/src/features/learning/`)
 
 | File | Change |
 |---|---|
@@ -1023,7 +1023,7 @@ and vitest (`--maxWorkers=2`) run once the tracks integrate.
 
 ### Track A: engine, storage, generation, jobs (backend)
 
-Owns `crates/lattice-desktop/migrations/20261024120000_*`, everything under
+Owns `crates/sourcework-desktop/migrations/20261024120000_*`, everything under
 `features/learning/assessment/`, `dto/assessment.rs`, `dto.rs`,
 `plugin/assessment.rs`, `plugin/program.rs`, `service.rs`, `repository/*`,
 `lessons/generation/lesson.rs` (assemble only), `lessons/generation_jobs.rs`

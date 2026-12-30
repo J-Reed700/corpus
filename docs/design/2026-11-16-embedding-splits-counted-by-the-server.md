@@ -4,7 +4,7 @@
 
 ## Problem
 
-The embedding splitter counts tokens with a Hugging Face `tokenizer.json` that has to sit beside the GGUF. Few GGUF repos ship one: of the 720 Hub repos with a GGUF embedding model in an architecture the bundled llama-server runs, 44 ship one. So the conversions people actually search for can't index in Lattice:
+The embedding splitter counts tokens with a Hugging Face `tokenizer.json` that has to sit beside the GGUF. Few GGUF repos ship one: of the 720 Hub repos with a GGUF embedding model in an architecture the bundled llama-server runs, 44 ship one. So the conversions people actually search for can't index in Sourcework:
 
 - CompendiumLabs bge
 - nomic-ai's GGUFs

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `crates/lattice-core/src/domain/models/curated/pins.rs`: for every curated GGUF, the
+"""Generate `crates/sourcework-core/src/domain/models/curated/pins.rs`: for every curated GGUF, the
 memory facts the runtime's reader (`gguf_metadata.rs`, `read_model_info`) reads from its header,
 and the bytes of the file it keeps in system RAM (`cpu_weight_bytes`).
 

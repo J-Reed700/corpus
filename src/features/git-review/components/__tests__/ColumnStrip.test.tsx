@@ -1238,7 +1238,7 @@ describe('actions on picked lines', () => {
       const { handle } = show(THREE());
       act(() => useReviewViewStore.getState().setSelection(picked));
       expect(handle('exploreLines')).toBe(true);
-      expect(mocks.navigate).toHaveBeenCalledWith(`/explorer?root=${encodeURIComponent('/code/lattice')}&path=src%2Fb.rs&line=4`);
+      expect(mocks.navigate).toHaveBeenCalledWith(`/explorer?root=${encodeURIComponent('/code/sourcework')}&path=src%2Fb.rs&line=4`);
     });
 
     it('has nowhere to open lines of the old version, and says so', () => {

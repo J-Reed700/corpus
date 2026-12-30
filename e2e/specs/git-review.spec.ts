@@ -28,7 +28,7 @@ test('Review start screen opens a repository, navigates columns with l/h, toggle
   backend.state.reviewExists = false;
   await page.goto('/review');
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
-  await expect(page.getByText('lattice-demo', { exact: true })).toBeVisible();
+  await expect(page.getByText('sourcework-demo', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Review uncommitted changes' }).click();
   await expect(page).toHaveURL(new RegExp(`/review\\?review=${REVIEW_ID}$`));

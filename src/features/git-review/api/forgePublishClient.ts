@@ -11,7 +11,7 @@ import type { ApiResult } from '@/types';
  * spread into `client.ts` like the others.
  */
 export const gitReviewForgePublishApi = {
-  /** Keeps comments to Lattice (`local`) or gathers them into the review being built (`pending`). */
+  /** Keeps comments to Sourcework (`local`) or gathers them into the review being built (`pending`). */
   gitReviewSetPublishMode: (commentIds: string[], mode: Wire.PublishModeDto): Promise<ApiResult<null>> =>
     apiCall('git_review_set_publish_mode', { commentIds, mode }),
 

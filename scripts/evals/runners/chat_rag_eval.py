@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the answer-producing half of Lattice RAG against an OpenAI-compatible llama.cpp server.
+"""Run the answer-producing half of Sourcework RAG against an OpenAI-compatible llama.cpp server.
 
 The evaluator consumes a labeled corpus and a retrieval JSONL produced by the
 Rust `retrieval_eval` example. It renders the same default system/RAG prompts

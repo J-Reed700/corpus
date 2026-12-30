@@ -84,17 +84,17 @@ describe('search term highlighting', () => {
   it('scores empty and repetitive terms as zero', () => {
     expect(termImportance('')).toBe(0);
     expect(termImportance('aaaa')).toBe(0);
-    expect(termImportance('lattice')).toBeGreaterThan(0);
+    expect(termImportance('sourcework')).toBeGreaterThan(0);
   });
 
   it('normalizes, deduplicates, filters, ranks, and caps terms', () => {
     const selected = selectInformativeTerms(
-      ['  Lattice ', 'lattice', 'of', '1234', 'retrieval', 'aaaa'],
+      ['  Sourcework ', 'sourcework', 'of', '1234', 'retrieval', 'aaaa'],
       2,
     );
 
     expect(selected).toHaveLength(2);
-    expect(new Set(selected)).toEqual(new Set(['lattice', 'retrieval']));
+    expect(new Set(selected)).toEqual(new Set(['sourcework', 'retrieval']));
   });
 
   it('keeps zero-entropy alphabetic terms when those are the only choices', () => {
@@ -112,12 +112,12 @@ describe('search term highlighting', () => {
 
   it('highlights whole words case-insensitively and escapes regex punctuation', () => {
     render(<>{renderHighlightedText(
-      'Node.js and NODE.JS differ from nodeXjs; lattice appears twice: LATTICE.',
-      ['node.js', 'lattice'],
+      'Node.js and NODE.JS differ from nodeXjs; sourcework appears twice: SOURCEWORK.',
+      ['node.js', 'sourcework'],
     )}</>);
 
     expect(screen.getAllByText(/node\.js/i)).toHaveLength(2);
-    expect(screen.getAllByText(/lattice/i)).toHaveLength(2);
+    expect(screen.getAllByText(/sourcework/i)).toHaveLength(2);
     expect(screen.getByText(/nodeXjs/)).toBeInTheDocument();
     expect(document.querySelectorAll('mark')).toHaveLength(4);
   });

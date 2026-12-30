@@ -21,7 +21,7 @@ vi.mock('@/shared/conversations/conversationsStore', () => ({
   useOptionalConversationsStore: (select: (state: typeof mocks.store) => unknown) => select(mocks.store),
 }));
 
-const ROOT = '/code/lattice';
+const ROOT = '/code/sourcework';
 const backend = {
   listConversationsExplorer: vi.fn(),
   listConversations: vi.fn(),

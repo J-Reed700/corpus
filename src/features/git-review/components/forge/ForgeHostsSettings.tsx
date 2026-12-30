@@ -15,7 +15,7 @@ import { useConnectForgeHost } from '../../hooks/useConnectForgeHost';
 import { EVERY_NOUN_PLURAL, forgeLabels, WELL_KNOWN_HOSTS } from '../../model/forgeLabels';
 import { whenAgo } from '../../model/format';
 
-/** A host as the list shows it: one Lattice has, or one it offers to connect. */
+/** A host as the list shows it: one Sourcework has, or one it offers to connect. */
 interface Entry {
   host: string;
   kind: Wire.ForgeKindDto;
@@ -63,7 +63,7 @@ function HostRow({ entry }: { entry: Entry }) {
       { onError: (error) => toast.error(`${entry.host} didn't accept the token`, { message: error.message }) },
     );
 
-  /** Whether Lattice may publish to the host is the person's to say, whatever the token could do. */
+  /** Whether Sourcework may publish to the host is the person's to say, whatever the token could do. */
   const setReadOnly = (readOnly: boolean) => {
     if (!saved) return;
     save.mutate(
@@ -94,7 +94,7 @@ function HostRow({ entry }: { entry: Entry }) {
           </p>
           <p className="truncate text-xs text-text-muted">{status}</p>
           {connected && saved.readOnly && (
-            <p className="text-xs text-warning-fg">Reading only: Lattice won&apos;t publish to this host, so it offers no comments or reviews here.</p>
+            <p className="text-xs text-warning-fg">Reading only: Sourcework won&apos;t publish to this host, so it offers no comments or reviews here.</p>
           )}
         </div>
         {!editing && (
@@ -126,7 +126,7 @@ function HostRow({ entry }: { entry: Entry }) {
         <div className="pl-7">
           <Checkbox
             label="Read only"
-            description="Lattice reads this host and never offers to publish to it."
+            description="Sourcework reads this host and never offers to publish to it."
             checked={saved.readOnly}
             disabled={save.isPending}
             onCheckedChange={setReadOnly}
@@ -169,7 +169,7 @@ function HostRow({ entry }: { entry: Entry }) {
 }
 
 /**
- * Settings → Studio & Review → Code hosts (design §11.8): the hosts Lattice has been
+ * Settings → Studio & Review → Code hosts (design §11.8): the hosts Sourcework has been
  * given, each with who its token is for, and the two most common ready to
  * connect. A token is pasted once, tested at once and kept in the keychain.
  */
@@ -200,7 +200,7 @@ export function ForgeHostsSettings({ inDialog = false }: { inDialog?: boolean })
       <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-border-subtle bg-surface-sunken/70 px-3 py-2.5 text-xs leading-relaxed text-text-secondary">
         <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
         <p>
-          A token lets Lattice read {EVERY_NOUN_PLURAL} and their threads and, only when you publish, write your comments. It stays
+          A token lets Sourcework read {EVERY_NOUN_PLURAL} and their threads and, only when you publish, write your comments. It stays
           in your keychain: never in the database, a prompt or a log. Nothing is sent to a host until you add it, and then only for
           reviews you link to a change request on it.
         </p>

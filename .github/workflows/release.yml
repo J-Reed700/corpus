@@ -5,12 +5,12 @@ on:
   pull_request:
     paths:
       - '.github/workflows/release.yml'
-      - 'crates/lattice-desktop/tauri*.conf.json'
-      - 'crates/lattice-desktop/entitlements.plist'
-      - 'crates/lattice-desktop/Info.plist'
-      - 'crates/lattice-desktop/windows-app.manifest'
-      - 'crates/lattice-desktop/build.rs'
-      - 'crates/lattice-desktop/build_support/sidecar_guard.rs'
+      - 'crates/sourcework-desktop/tauri*.conf.json'
+      - 'crates/sourcework-desktop/entitlements.plist'
+      - 'crates/sourcework-desktop/Info.plist'
+      - 'crates/sourcework-desktop/windows-app.manifest'
+      - 'crates/sourcework-desktop/build.rs'
+      - 'crates/sourcework-desktop/build_support/sidecar_guard.rs'
 
 concurrency:
   group: release-${{ github.ref }}
@@ -48,15 +48,15 @@ jobs:
         run: |
           python - <<'PY'
           import json, re, sys, tomllib
-          tauri = json.load(open("crates/lattice-desktop/tauri.conf.json", encoding="utf-8"))["version"]
-          cargo = tomllib.load(open("crates/lattice-desktop/Cargo.toml", "rb"))["package"]["version"]
+          tauri = json.load(open("crates/sourcework-desktop/tauri.conf.json", encoding="utf-8"))["version"]
+          cargo = tomllib.load(open("crates/sourcework-desktop/Cargo.toml", "rb"))["package"]["version"]
           pkg = json.load(open("package.json", encoding="utf-8"))["version"]
           if not re.fullmatch(r"\d+\.\d+\.\d+", tauri):
               sys.exit(f"Invalid version format in tauri.conf.json: {tauri!r}")
           if not (tauri == cargo == pkg):
               sys.exit(
                   f"Version mismatch across manifests: tauri.conf.json={tauri}, "
-                  f"crates/lattice-desktop/Cargo.toml={cargo}, package.json={pkg}"
+                  f"crates/sourcework-desktop/Cargo.toml={cargo}, package.json={pkg}"
               )
           print(f"Version parity verified: {tauri}")
           PY
@@ -69,7 +69,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh --strict
+        run: bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh --strict
       - run: npm ci --ignore-scripts
       - name: Cache Tauri's bundling tools
         if: runner.os == 'Windows'
@@ -120,8 +120,8 @@ jobs:
         shell: bash
         env:
           STATIC_VCRUNTIME: 'true'
-          LATTICE_BUILD_REVISION: ${{ github.run_number }}
-          LATTICE_GIT_SHA: ${{ github.sha }}
+          SOURCEWORK_BUILD_REVISION: ${{ github.run_number }}
+          SOURCEWORK_GIT_SHA: ${{ github.sha }}
           RELEASE_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           RELEASE_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           RELEASE_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -148,8 +148,8 @@ jobs:
         if: runner.os == 'Windows'
         env:
           STATIC_VCRUNTIME: 'true'
-          LATTICE_BUILD_REVISION: ${{ github.run_number }}
-          LATTICE_GIT_SHA: ${{ github.sha }}
+          SOURCEWORK_BUILD_REVISION: ${{ github.run_number }}
+          SOURCEWORK_GIT_SHA: ${{ github.sha }}
         run: npm run tauri -- build --ci --no-bundle
       - name: Stage the Visual C++ runtime the binaries import
         if: runner.os == 'Windows'
@@ -165,16 +165,16 @@ jobs:
           if (-not $crt) { throw "No Microsoft.VC14*.CRT folder under $crtParent" }
           $dumpbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
           if (-not $dumpbin) { throw 'dumpbin.exe was not found.' }
-          $desktop = 'crates/lattice-desktop'
+          $desktop = 'crates/sourcework-desktop'
           $meta = cargo metadata --format-version 1 --no-deps --manifest-path "$desktop/Cargo.toml" | ConvertFrom-Json
           $target = $meta.target_directory
-          $desktopPkg = $meta.packages | Where-Object { $_.name -eq 'lattice-desktop' } | Select-Object -First 1
+          $desktopPkg = $meta.packages | Where-Object { $_.name -eq 'sourcework-desktop' } | Select-Object -First 1
           $shippedBinNames = @($desktopPkg.targets | Where-Object {
             ($_.kind -contains 'bin') -and (-not $_.'required-features' -or $_.'required-features'.Count -eq 0)
           } | ForEach-Object { "$($_.name).exe" })
-          foreach ($requiredBin in @('lattice-desktop.exe', 'lattice-hub.exe')) {
+          foreach ($requiredBin in @('sourcework-desktop.exe', 'sourcework-hub.exe')) {
             if ($shippedBinNames -notcontains $requiredBin) {
-              throw "Expected shipped binary $requiredBin was not found in lattice-desktop Cargo metadata"
+              throw "Expected shipped binary $requiredBin was not found in sourcework-desktop Cargo metadata"
             }
           }
           $shippedBins = @($shippedBinNames | ForEach-Object { Get-Item (Join-Path $target "release\$_") })
@@ -210,12 +210,12 @@ jobs:
         env:
           STATIC_VCRUNTIME: 'true'
         shell: pwsh
-        run: npm run tauri -- bundle --ci --bundles nsis --config (Resolve-Path crates/lattice-desktop/tauri.release.conf.json).Path
+        run: npm run tauri -- bundle --ci --bundles nsis --config (Resolve-Path crates/sourcework-desktop/tauri.release.conf.json).Path
       - name: Locate the installer
         id: bundle
         shell: bash
         run: |
-          target="$(cd crates/lattice-desktop && cargo metadata --format-version 1 --no-deps \
+          target="$(cd crates/sourcework-desktop && cargo metadata --format-version 1 --no-deps \
             | python -c 'import json, pathlib, sys; print(pathlib.Path(json.load(sys.stdin)["target_directory"]).as_posix())')"
           dir="$target/release/bundle/${{ matrix.bundles }}"
           file="$(ls -t "$dir"/${{ matrix.pattern }} 2>/dev/null | head -n1)"
@@ -232,17 +232,17 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "The installer exited with code $($process.ExitCode)." }
           $installed = $null
           $exe = $null
-          foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Lattice'), (Join-Path $env:LOCALAPPDATA 'Programs\Lattice'), (Join-Path $env:ProgramFiles 'Lattice'))) {
+          foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Sourcework'), (Join-Path $env:LOCALAPPDATA 'Programs\Sourcework'), (Join-Path $env:ProgramFiles 'Sourcework'))) {
             if (-not (Test-Path $dir)) { continue }
-            $candidate = Join-Path $dir 'lattice-desktop.exe'
+            $candidate = Join-Path $dir 'sourcework-desktop.exe'
             if (Test-Path $candidate) { $exe = Get-Item $candidate; $installed = $dir; break }
           }
-          if (-not $installed) { throw 'The installer finished but lattice-desktop.exe was not found.' }
+          if (-not $installed) { throw 'The installer finished but sourcework-desktop.exe was not found.' }
           Write-Host "Installed $($exe.FullName)"
           foreach ($requiredFile in @(
-            'lattice-hub.exe',
-            'lattice-llama-server.exe',
-            'lattice-llama-server-cpu.exe',
+            'sourcework-hub.exe',
+            'sourcework-llama-server.exe',
+            'sourcework-llama-server-cpu.exe',
             'resources\learning-python\runtime-manifest.json'
           )) {
             if (-not (Test-Path (Join-Path $installed $requiredFile))) {
@@ -284,15 +284,15 @@ jobs:
         env:
           INSTALLER: ${{ steps.bundle.outputs.file }}
         run: |
-          mount="$RUNNER_TEMP/lattice-dmg"
+          mount="$RUNNER_TEMP/sourcework-dmg"
           mkdir -p "$mount"
           hdiutil attach "$INSTALLER" -mountpoint "$mount" -nobrowse -readonly
           trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
-          app="$mount/Lattice.app"
+          app="$mount/Sourcework.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          test -x "$app/Contents/MacOS/lattice-desktop"
-          test -x "$app/Contents/MacOS/lattice-hub"
-          test -x "$app/Contents/MacOS/lattice-llama-server"
+          test -x "$app/Contents/MacOS/sourcework-desktop"
+          test -x "$app/Contents/MacOS/sourcework-hub"
+          test -x "$app/Contents/MacOS/sourcework-llama-server"
           test -f "$app/Contents/Resources/resources/learning-python/runtime-manifest.json"
           node scripts/learning-python/verify-learning-python.mjs "$app/Contents/Resources/resources/learning-python"
       - name: Smoke check the installer (Linux)
@@ -303,10 +303,10 @@ jobs:
           dpkg-deb --info "$INSTALLER" | tee info.txt
           grep -E 'Recommends:.*libvulkan1' info.txt
           dpkg-deb --contents "$INSTALLER" | tee contents.txt
-          grep -E ' (\./)?usr/bin/lattice-desktop$' contents.txt
-          grep -E ' (\./)?usr/bin/lattice-hub$' contents.txt
-          grep -E ' (\./)?usr/bin/lattice-llama-server$' contents.txt
-          grep -E ' (\./)?usr/bin/lattice-llama-server-cpu$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-desktop$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-hub$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-llama-server$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-llama-server-cpu$' contents.txt
           grep -E 'resources/learning-python/runtime-manifest\.json$' contents.txt
           # Debian's llama.cpp-tools owns /usr/bin/llama-server; dpkg refuses
           # two packages that install the same file.
@@ -342,15 +342,15 @@ jobs:
         run: |
           version="$(python3 - <<'PY'
           import json, re, sys, tomllib
-          tauri = json.load(open("crates/lattice-desktop/tauri.conf.json", encoding="utf-8"))["version"]
-          cargo = tomllib.load(open("crates/lattice-desktop/Cargo.toml", "rb"))["package"]["version"]
+          tauri = json.load(open("crates/sourcework-desktop/tauri.conf.json", encoding="utf-8"))["version"]
+          cargo = tomllib.load(open("crates/sourcework-desktop/Cargo.toml", "rb"))["package"]["version"]
           pkg = json.load(open("package.json", encoding="utf-8"))["version"]
           if not re.fullmatch(r"\d+\.\d+\.\d+", tauri):
               sys.exit(f"Invalid version format in tauri.conf.json: {tauri!r}")
           if not (tauri == cargo == pkg):
               sys.exit(
                   f"Version mismatch across manifests: tauri.conf.json={tauri}, "
-                  f"crates/lattice-desktop/Cargo.toml={cargo}, package.json={pkg}"
+                  f"crates/sourcework-desktop/Cargo.toml={cargo}, package.json={pkg}"
               )
           print(tauri)
           PY
@@ -371,7 +371,7 @@ jobs:
         run: |
           tag="app/v${VERSION}-r${RUN_NUMBER}"
           {
-            echo "Lattice $VERSION, built from commit \`$GITHUB_SHA\`."
+            echo "Sourcework $VERSION, built from commit \`$GITHUB_SHA\`."
             echo
             echo "| File | For |"
             echo "|---|---|"
@@ -391,5 +391,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$GITHUB_SHA" \
-            --title "Lattice $VERSION (r$RUN_NUMBER)" \
+            --title "Sourcework $VERSION (r$RUN_NUMBER)" \
             --notes-file notes.md

@@ -23,7 +23,7 @@ export function MemoryHubTab({ innerTab = 'connection' }: { innerTab?: string })
     <div className="space-y-5">
       <PageHeader
         title="Memory Hub"
-        description="Manage how external MCP agents and Lattice spokes connect to your vaults, memories, and documents."
+        description="Manage how external MCP agents and Sourcework spokes connect to your vaults, memories, and documents."
       />
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-5">

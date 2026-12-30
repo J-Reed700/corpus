@@ -17,10 +17,10 @@ const ok = <T,>(data: T) => ({ ok: true as const, data });
 const fail = (error: string) => ({ ok: false as const, error });
 const result = (overrides: Record<string, unknown> = {}) => ({
   outcome: 'exported',
-  destinationDir: '/Volumes/USB/Lattice courses',
+  destinationDir: '/Volumes/USB/Sourcework courses',
   exported: [
-    { programId: 'course-1', title: 'Field biology', path: '/Volumes/USB/Lattice courses/Field biology.lattice-learning' },
-    { programId: 'course-2', title: 'Draft: Rust ownership', path: '/Volumes/USB/Lattice courses/Draft Rust ownership.lattice-learning' },
+    { programId: 'course-1', title: 'Field biology', path: '/Volumes/USB/Sourcework courses/Field biology.lattice-learning' },
+    { programId: 'course-2', title: 'Draft: Rust ownership', path: '/Volumes/USB/Sourcework courses/Draft Rust ownership.lattice-learning' },
   ],
   failed: [{ programId: 'course-3', title: 'Statistics', error: 'Statistics is still being prepared.' }],
   ...overrides,
@@ -49,15 +49,15 @@ describe('Exporting every course', () => {
     await user.click(screen.getByRole('button', { name: 'Choose folder and export' }));
     await waitFor(() => expect(mocks.exportAll).toHaveBeenCalledTimes(1));
     expect(mocks.exportAll.mock.calls[0][0]).toEqual({ operationId: expect.any(String), options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
-    expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Lattice courses.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Sourcework courses.');
     const saved = screen.getByRole('list', { name: 'Exported courses' });
     expect(within(saved).getAllByRole('listitem')).toHaveLength(2);
-    expect(saved).toHaveTextContent('/Volumes/USB/Lattice courses/Field biology.lattice-learning');
+    expect(saved).toHaveTextContent('/Volumes/USB/Sourcework courses/Field biology.lattice-learning');
     const failed = screen.getByRole('list', { name: 'Courses that could not be exported' });
     expect(failed).toHaveTextContent('Statistics');
     expect(failed).toHaveTextContent('Statistics is still being prepared.');
     await user.click(screen.getByRole('button', { name: 'Reveal Field biology in folder' }));
-    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/Lattice courses/Field biology.lattice-learning');
+    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/Sourcework courses/Field biology.lattice-learning');
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: LEARNING_PORTABILITY_ROOT }));
   });
 
@@ -91,7 +91,7 @@ describe('Exporting every course', () => {
     await user.click(screen.getByRole('button', { name: 'Retry same export' }));
     await waitFor(() => expect(mocks.exportAll).toHaveBeenCalledTimes(2));
     expect(mocks.exportAll.mock.calls[1][0]).toEqual(mocks.exportAll.mock.calls[0][0]);
-    expect(await screen.findByRole('status')).toHaveTextContent('Exported 1 of 1 course to /Volumes/USB/Lattice courses.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Exported 1 of 1 course to /Volumes/USB/Sourcework courses.');
     await user.click(screen.getByRole('button', { name: 'Reveal Field biology in folder' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The file was moved');
   });
@@ -126,7 +126,7 @@ describe('Exporting every course', () => {
     });
 
     const view3 = renderExport();
-    expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Lattice courses.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Sourcework courses.');
     expect(mocks.exportAll).toHaveBeenCalledTimes(1);
     view3.unmount();
 

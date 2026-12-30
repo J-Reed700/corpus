@@ -5,10 +5,10 @@
 
 use std::io::{Read, Write};
 
-#[path = "../../../../../crates/lattice-core/src/shared/markdown_math.rs"]
+#[path = "../../../../../crates/sourcework-core/src/shared/markdown_math.rs"]
 mod markdown_math;
 
-#[path = "../../../../../crates/lattice-core/src/shared/text/segmentation/mod.rs"]
+#[path = "../../../../../crates/sourcework-core/src/shared/text/segmentation/mod.rs"]
 mod segmentation;
 
 mod shared {

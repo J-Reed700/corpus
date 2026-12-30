@@ -29,21 +29,21 @@ beforeEach(() => {
 });
 
 const learned = memory({
-  id: 'm1', label: 'Prefers small PRs', conversationId: 'thread-1', conversationTitle: 'lattice · Dec 20',
-  scope: 'folder', folderRoot: '/work/lattice', folderName: 'lattice',
+  id: 'm1', label: 'Prefers small PRs', conversationId: 'thread-1', conversationTitle: 'sourcework · Dec 20',
+  scope: 'folder', folderRoot: '/work/sourcework', folderName: 'sourcework',
 });
 const counted = {
   active: 1, personal: 0, needsVerification: 1, expiringSoon: 0, archived: 0,
   bySpace: [{ spaceId: 'sp', spaceName: 'Health', sensitivity: 'personal', activeCount: 0 }],
   byFolder: [
-    { root: '/work/lattice', name: 'lattice', activeCount: 1 },
-    { root: '/old/lattice', name: 'lattice', activeCount: 2 },
+    { root: '/work/sourcework', name: 'sourcework', activeCount: 1 },
+    { root: '/old/sourcework', name: 'sourcework', activeCount: 2 },
     { root: '/work/other', name: 'other', activeCount: 0 },
   ],
   byCourse: [{ programId: 'rust', title: 'Rust', activeCount: 0 }],
 };
 const source = {
-  conversationId: 'thread-1', title: 'lattice · Dec 20', folderRoot: '/work/lattice', folderName: 'lattice',
+  conversationId: 'thread-1', title: 'sourcework · Dec 20', folderRoot: '/work/sourcework', folderName: 'sourcework',
   reviewId: null, programId: null, programTitle: null,
 };
 
@@ -65,23 +65,23 @@ describe('memories of a project', () => {
   it('names the project and the chat a memory came from', async () => {
     page();
     fireEvent.click(await screen.findByText('Prefers small PRs'));
-    expect(screen.getByTestId('memory-catalog-row')).toHaveTextContent('Project: lattice');
+    expect(screen.getByTestId('memory-catalog-row')).toHaveTextContent('Project: sourcework');
     const details = await screen.findByRole('complementary', { name: 'Memory details' });
-    expect(await within(details).findByText('Explorer · lattice · /work/lattice')).toBeInTheDocument();
-    expect(within(details).getByText('lattice · Dec 20')).toBeInTheDocument();
-    expect(within(details).getByRole('combobox', { name: 'Change memory scope' })).toHaveTextContent('Project: lattice');
-    expect(within(details).getByText(/chats about \/work\/lattice and the folders inside it/)).toBeInTheDocument();
+    expect(await within(details).findByText('Explorer · sourcework · /work/sourcework')).toBeInTheDocument();
+    expect(within(details).getByText('sourcework · Dec 20')).toBeInTheDocument();
+    expect(within(details).getByRole('combobox', { name: 'Change memory scope' })).toHaveTextContent('Project: sourcework');
+    expect(within(details).getByText(/chats about \/work\/sourcework and the folders inside it/)).toBeInTheDocument();
   });
 
   it('opens the chat in its Explorer folder, not in Chat', async () => {
     const { router } = page({
-      getConversation: ok({ conversation: { id: 'thread-1', explorerRoot: '/work/lattice' } }),
+      getConversation: ok({ conversation: { id: 'thread-1', explorerRoot: '/work/sourcework' } }),
     } as never);
     fireEvent.click(await screen.findByText('Prefers small PRs'));
     fireEvent.click(await screen.findByRole('button', { name: 'Open chat' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/explorer'));
-    expect(router.state.location.search).toBe('?root=%2Fwork%2Flattice');
-    expect(conversationUiStore.getState().requestedThread).toEqual({ id: 'thread-1', scope: '/work/lattice' });
+    expect(router.state.location.search).toBe('?root=%2Fwork%2Fsourcework');
+    expect(conversationUiStore.getState().requestedThread).toEqual({ id: 'thread-1', scope: '/work/sourcework' });
   });
 
   it('still opens the chat a correction was learned in, and offers none for a typed memory', async () => {
@@ -124,19 +124,19 @@ describe('memories of a project', () => {
   it('lists the projects that have memories, tells same-named ones apart, and remembers into the one shown', async () => {
     const { api } = page({ memoryCreate: ok({ itemId: 'm2', restoredUnused: false }) });
     const views = await screen.findByRole('complementary', { name: 'Memory views' });
-    const project = await within(views).findByRole('button', { name: /lattice \(work\)/ });
-    expect(within(views).getByRole('button', { name: /lattice \(old\)/ })).toBeInTheDocument();
+    const project = await within(views).findByRole('button', { name: /sourcework \(work\)/ });
+    expect(within(views).getByRole('button', { name: /sourcework \(old\)/ })).toBeInTheDocument();
     expect(within(views).queryByRole('button', { name: /other/ })).not.toBeInTheDocument();
 
     fireEvent.click(project);
     await waitFor(() => expect(api.memoryListCatalog).toHaveBeenLastCalledWith(
-      expect.objectContaining({ folderRoot: '/work/lattice', spaceId: null, scope: 'all' }),
+      expect.objectContaining({ folderRoot: '/work/sourcework', spaceId: null, scope: 'all' }),
     ));
     fireEvent.click(screen.getByRole('button', { name: 'Remember' }));
     fireEvent.change(await screen.findByLabelText('Statement'), { target: { value: 'Uses pnpm' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remember' }));
     await waitFor(() => expect(api.memoryCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'Uses pnpm', scope: 'folder', folderRoot: '/work/lattice' }),
+      expect.objectContaining({ text: 'Uses pnpm', scope: 'folder', folderRoot: '/work/sourcework' }),
     ));
   });
 });
@@ -150,12 +150,12 @@ describe('with hundreds of projects and courses', () => {
       ...Array.from({ length: 400 }, (_, index) => ({
         root: `/work/client-${number(index)}`, name: `client-${number(index)}`, activeCount: index < 3 ? 1 : 0,
       })),
-      { root: '/work/lattice', name: 'lattice', activeCount: 1 },
+      { root: '/work/sourcework', name: 'sourcework', activeCount: 1 },
     ],
     byCourse: Array.from({ length: 30 }, (_, index) => ({ programId: `c${index}`, title: `Course ${number(index)}`, activeCount: 0 })),
   };
   // The chat was on a folder inside the project.
-  const inside = { ...source, folderRoot: '/work/lattice/docs', folderName: 'docs' };
+  const inside = { ...source, folderRoot: '/work/sourcework/docs', folderName: 'docs' };
   const open = async () => {
     const rendered = page({
       memoryGetSummaryCounts: ok(many),
@@ -172,7 +172,7 @@ describe('with hundreds of projects and courses', () => {
 
   it('puts the project the memory was learned in first and draws the rest as they are scrolled to', async () => {
     await open();
-    expect(names()[2]).toMatch(/^latticeProject · \/work\/lattice/);
+    expect(names()[2]).toMatch(/^sourceworkProject · \/work\/sourcework/);
     expect(screen.getByText('Learned in', { selector: '[cmdk-group-heading]' })).toBeInTheDocument();
     expect(names()).toHaveLength(50);
     fireEvent.scroll(screen.getByRole('listbox'));
@@ -207,7 +207,7 @@ describe('with hundreds of projects and courses', () => {
 
   it('does nothing when what is chosen already is chosen again', async () => {
     const { user, api } = await open();
-    await user.click(screen.getByRole('option', { name: /^lattice/ }));
+    await user.click(screen.getByRole('option', { name: /^sourcework/ }));
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(api.memoryApplyCommand).not.toHaveBeenCalled();
   });
@@ -262,7 +262,7 @@ describe('a folder taken off the Explorer’s list that still holds memories', (
   const withUnlisted = () => page({
     memoryGetSummaryCounts: ok(off),
     memoryListTargets: ok(targetsOf(counted)),
-    memoryGetDetail: ok({ item: learned, source: { ...source, folderRoot: '/work/lattice/docs' }, revisions: [] }),
+    memoryGetDetail: ok({ item: learned, source: { ...source, folderRoot: '/work/sourcework/docs' }, revisions: [] }),
     memoryCreate: ok({ itemId: 'm2', restoredUnused: false }),
   } as never);
 
@@ -274,7 +274,7 @@ describe('a folder taken off the Explorer’s list that still holds memories', (
     await user.click(await screen.findByText('Prefers small PRs'));
     await user.click(await screen.findByRole('combobox', { name: 'Change memory scope' }));
     const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
-    expect(options[2]).toBe('latticeProject · /work/lattice');
+    expect(options[2]).toBe('sourceworkProject · /work/sourcework');
     expect(options).not.toContain('workProject · /work');
   });
 

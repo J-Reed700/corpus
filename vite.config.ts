@@ -18,7 +18,7 @@ const excalidrawAssets = path.resolve(
  */
 function packagedExcalidrawFonts(): Plugin {
   return {
-    name: 'lattice-packaged-excalidraw-fonts',
+    name: 'sourcework-packaged-excalidraw-fonts',
     configureServer(server) {
       server.middlewares.use('/excalidraw-assets', (request, response, next) => {
         let relativePath: string

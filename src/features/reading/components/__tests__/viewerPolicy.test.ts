@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const config = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, '../../../../../crates/lattice-desktop/tauri.conf.json'), 'utf8'),
+  readFileSync(path.resolve(import.meta.dirname, '../../../../../crates/sourcework-desktop/tauri.conf.json'), 'utf8'),
 ) as { app: { security: { csp: string; devCsp: string } } };
 
 function sources(policy: string, directive: string): string[] {

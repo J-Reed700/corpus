@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the tutor eval's synthetic course and score a run of it.
 
-`crates/lattice-desktop/examples/tutor_eval` talks to a real tutor chat and writes one row per
+`crates/sourcework-desktop/examples/tutor_eval` talks to a real tutor chat and writes one row per
 session (`evals/tutor/README.md`). This grades what design 2026-10-28-tutor.md section 4 asks of
 those rows, from what the database and the requests show rather than from the wording of a reply:
 

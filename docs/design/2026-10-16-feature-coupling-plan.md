@@ -30,9 +30,9 @@ The order matters. PR1's `--list` saves work in every later PR. PRs 2–3 put th
 
 ## 3. Classification of the 297
 
-| Kind | Refs | Representative sites (relative to `crates/lattice-desktop/src/features/`) |
+| Kind | Refs | Representative sites (relative to `crates/sourcework-desktop/src/features/`) |
 |---|---|---|
-| **(a0) Vocabulary already in core**, reached through a feature re-export. `settings/dto/mod.rs:3` and `model_management/domain.rs:5` are both `pub use lattice_core::…::*` | **42** | `conversation/chat/retrieval/kb_retrieval.rs:13`, `llm/use_cases/download_model/single_file.rs:22`, `backup/use_cases/start_auto.rs:1` |
+| **(a0) Vocabulary already in core**, reached through a feature re-export. `settings/dto/mod.rs:3` and `model_management/domain.rs:5` are both `pub use sourcework_core::…::*` | **42** | `conversation/chat/retrieval/kb_retrieval.rs:13`, `llm/use_cases/download_model/single_file.rs:22`, `backup/use_cases/start_auto.rs:1` |
 | **(a) Vocabulary still defined in a feature** | **117** | `conversation/chat/attachments.rs:31` (qa `SourceDto`, 23 refs overall), `conversation/chat/history_tools.rs:42` (`FunctionCall`/`FunctionResult`), `conversation/chat/prior_evidence.rs:10` (`select_informative_terms`, a pure function) |
 | **(b) Business code calling another feature's service, repository or trait** | **74** | `model_management/use_cases/get_active_chat_model.rs:5` (concrete `DownloadedModelRepository`), `learning/planning/outline_draft.rs:7` (`WebServiceTrait`, defined in web but depends only on core), `vault/watcher.rs:16` (`GetSettingsUseCase` although core has `settings_port.rs`), `conversation/chat/retrieval/pipeline/external_lookup.rs:35` (`HyDEService::new`) |
 | **(c) Wiring in a feature's di/plugin/commands files** | **57** | `conversation/di/chat_runtime.rs:131` (`impl PageReader for web::WebService`), `search/di.rs:10-12`, `llm/di.rs:10-13`, `file/plugin/commands.rs:6` (re-exposes indexing commands), `health/di.rs:8` (production code uses llm's `MockLLMPort`) |
@@ -90,7 +90,7 @@ Conversation already defines its own ports (`chat/ports.rs`). The leak is that t
 | function_calling | 34 | a 32, c 2 | Tool vocabulary moves to `contracts::tools`, with one `ToolDefinition`. The executor/registry traits are used only in `chat_runtime.rs`, which moves to the composition root | 3, 6b |
 | search | 30 | a 26, b 3, c 1 | DTOs and rerank/branch types to `contracts::search`; `select_informative_terms` to `shared::text`; `LibrarySearchTrait` becomes a core port (`ports.rs:327`, `corpus_plan.rs:11`); HyDE is supplied by `ChatRetrieval` | 2, 6b |
 | qa | 17 | a 17 | `SourceDto`/`WebSnapshotDto` to `contracts::sources`. qa keeps only commands | 2 |
-| settings | 16 | a0 16 | Import `lattice_core::application::contracts::settings` directly | 1 |
+| settings | 16 | a0 16 | Import `sourcework_core::application::contracts::settings` directly | 1 |
 | explorer | 9 | a 2, b 7 | A `FolderExplorer` port in `chat/ports.rs` replaces `ExplorerTurn` and the tool functions (`is_explorer_tool`, `activity_label`, `add_to_turn`). Explorer implements it and it's wired at the root. `ExplorerTurn` has behaviour (`explorer/prompt.rs:58-165`), so it can't move as a plain type | 3, 6b |
 | summaries | 4 | b 2, c 2 | `SummarySearchPort` moves to core; `select_opening_documents` goes behind it or into core (it's a pure ranking function) | 2, 6b |
 | web | 2 | c 2 | The `PageReader` adapter (`chat_runtime.rs:131`) moves to `interfaces/di` | 6b |
@@ -104,10 +104,10 @@ Conversation already defines its own ports (`chat/ports.rs`). The leak is that t
    - Allowed references are left out of `feature-edge` but still feed `cycle_counts`.
    - The checker fails if the allowlist itself contains a cycle, and reports STALE when an allowed edge has no references left.
 2. **`--list <rule> [subject]`** prints every finding with its location. Today locations print only for violations (`ratchet.rs:1203-1205`), and the baseline path is fixed at build time, so the only way to see sites is to edit the baseline.
-3. **`feature-reexport` ratchet** counts `pub use lattice_core::…` and `pub use crate::features::<other>::…` inside features. Today there are two (`settings/dto/mod.rs:3`, `model_management/domain.rs:5`). They are how 42 core-type references became feature edges, and PRs 2–3 add temporary ones for test callers. The ratchet makes sure they get removed.
+3. **`feature-reexport` ratchet** counts `pub use sourcework_core::…` and `pub use crate::features::<other>::…` inside features. Today there are two (`settings/dto/mod.rs:3`, `model_management/domain.rs:5`). They are how 42 core-type references became feature edges, and PRs 2–3 add temporary ones for test callers. The ratchet makes sure they get removed.
    - Don't teach `feature-edge` to see through re-exports instead; that hides the indirection.
 4. **One rule plus the allowlist, not separate rules per kind.** Kinds are guessed from module paths and would be gamed by renaming modules. A cheap alternative is a hint on each violation, also from the path:
-   - target `dto`/`domain`/`entity`: "move to `lattice_core::application::contracts`"
+   - target `dto`/`domain`/`entity`: "move to `sourcework_core::application::contracts`"
    - source `di`/`plugin`/`commands`: "wire in `interfaces/di`"
 5. **At zero:** delete the `feature-edge` baseline lines and make any new edge outside the allowlist a hard failure, as `feature-cycle` is now.
 6. **Test code:** keep it excluded. Optionally print an informational `feature-edge-test` count so coupling in test doubles (`test_runtime.rs`, `mocks`) is visible.
@@ -123,10 +123,10 @@ Conversation already defines its own ports (`chat/ports.rs`). The leak is that t
 
 ### Critical files for implementation
 - scripts/rust-architecture-check/src/ratchet.rs
-- crates/lattice-desktop/src/features/conversation/chat/ports.rs
-- crates/lattice-desktop/src/features/conversation/di/chat_runtime.rs
-- crates/lattice-core/src/application/contracts/mod.rs
-- crates/lattice-desktop/src/features/download/downloaded_model_repository.rs
+- crates/sourcework-desktop/src/features/conversation/chat/ports.rs
+- crates/sourcework-desktop/src/features/conversation/di/chat_runtime.rs
+- crates/sourcework-core/src/application/contracts/mod.rs
+- crates/sourcework-desktop/src/features/download/downloaded_model_repository.rs
 ## 7. PR 5 as built
 
 Feature edges 82 → 61 (−21), in two commits. `infrastructure-imports-feature` stays 0 and `feature-reexport` stays 15. No feature gained a `crate::interfaces` import, and `interfaces/di/container.rs` and `container/*` are untouched.

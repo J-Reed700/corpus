@@ -2,7 +2,7 @@ import {
   formatLibraryDisplayPath,
   INTERNAL_FILES_DIR_PATTERN,
   INTERNAL_WEB_ARCHIVE_DIR_PATTERN,
-  isInternalLatticePath,
+  isInternalSourceworkPath,
   normalizeSlashPath,
 } from '@/shared/sources/libraryPaths';
 import { type DocumentMetadata } from '@/types/domain/fileBrowser';
@@ -10,7 +10,7 @@ import { formatRelativeTime } from '@/utils/formatting/dateUtils';
 
 const normalizeToken = (value: string): string => value.trim().toLowerCase();
 
-export { isInternalLatticePath };
+export { isInternalSourceworkPath };
 
 /** Short, plain type word for the meta line — never a badge. */
 export const typeLabel = (doc: DocumentMetadata): string => {

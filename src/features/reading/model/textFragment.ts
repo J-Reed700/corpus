@@ -2,7 +2,7 @@
  * The same highlight, in whatever browser the reader opens the page in.
  *
  * A URL text fragment (`#:~:text=start,end`) asks the browser to find that text
- * on the page, scroll to it and mark it — so leaving Lattice for the real
+ * on the page, scroll to it and mark it — so leaving Sourcework for the real
  * article does not lose the place the answer was drawn from.
  */
 

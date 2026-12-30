@@ -165,7 +165,7 @@ fn scan(path: &Path, rows: &mut Vec<serde_json::Value>) -> Result<(), Box<dyn st
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::env::args()
         .nth(1)
-        .ok_or("usage: lattice-data-contract-check <Rust source root>")?;
+        .ok_or("usage: sourcework-data-contract-check <Rust source root>")?;
     let mut rows = Vec::new();
     scan(Path::new(&root), &mut rows)?;
     println!("{}", serde_json::to_string(&rows)?);

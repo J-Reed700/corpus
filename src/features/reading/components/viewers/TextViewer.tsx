@@ -62,7 +62,7 @@ export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) 
         wrapLines
         // Gives PassageHighlighter a block to attach to: without a stable class
         // a highlighted code passage would have nothing to mark.
-        lineProps={{ className: 'lattice-line' }}
+        lineProps={{ className: 'sourcework-line' }}
         customStyle={{
           margin: 0,
           borderRadius: 0,

@@ -1,7 +1,7 @@
 # Move a generated course to another computer and resume
 
 Date: 2026-10-13. Status: build brief v2 (reviewed against the code) for branch
-`learning/pack-move`. Two builders: backend (`crates/lattice-desktop/`) and frontend (`src/`),
+`learning/pack-move`. Two builders: backend (`crates/sourcework-desktop/`) and frontend (`src/`),
 working from the Contract section alone. Integrate backend first: the frontend's
 type-check only passes once the regenerated bindings land.
 
@@ -17,12 +17,12 @@ export every course at once into a folder as a backup.
 ## What exists (do not rebuild)
 
 `.lattice-learning` packs: zstd tar with `manifest.json`, per-entry SHA-256, root
-checksum, format version 3 (`crates/lattice-desktop/src/features/learning/portability/pack.rs`).
+checksum, format version 3 (`crates/sourcework-desktop/src/features/learning/portability/pack.rs`).
 Decode never extracts to disk (entries live in a `BTreeMap`), `validate_pack_path`
 rejects absolute/`..`/`\`/`:` paths (pack.rs:112-137), non-regular tar entries are
 refused (pack.rs:484-486), and every size is bounded: compressed, decompressed,
 per entry, manifest (2 MiB), entry count. Commands in
-`crates/lattice-desktop/src/features/learning/plugin/portability.rs`:
+`crates/sourcework-desktop/src/features/learning/plugin/portability.rs`:
 `get_learning_portability_workspace`, `export_learning_pack`,
 `preview_learning_pack_import`, `apply_learning_pack_import`,
 `cancel_learning_pack_import_preview`. Repository in
@@ -215,7 +215,7 @@ channel: the activity panel shows the task; results arrive at the end.
   cannot be previewed; their `learning_pack_exports` rows still list them.
 - Manifest gains `schemaVersion: number` = `SELECT MAX(version) FROM _sqlx_migrations`
   at export. Preview refuses a pack whose value differs ("made by a different build
-  of Lattice"). This is the "same build" guarantee: a migration bump ships with
+  of Sourcework"). This is the "same build" guarantee: a migration bump ships with
   every DTO change.
 - Evidence becomes one entry per table: `evidence/tables/<table>.json`, kind
   `evidence`, in `EVIDENCE_TABLES` order; on import all 32 must be present when
@@ -282,7 +282,7 @@ Evidence on, practical artifacts on, source bodies off (licensing self-attestati
 stays an explicit tick), with a one-line hint that without full text the other
 computer gets excerpts only and web references can be refreshed there.
 
-## Backend work (`crates/lattice-desktop/`)
+## Backend work (`crates/sourcework-desktop/`)
 
 New modules (pack_repository.rs only gets wiring; nothing else grows past 800 lines):
 
@@ -377,7 +377,7 @@ long parameter lists. No `crate::interfaces::di` imports outside the plugin file
   failures, cancelled), extend `LearningStudioPage.test.tsx` (import entry on
   list and empty state, landing on the imported course, draft More menu,
   `onOpenProgram` on a different id), keep `learningImportRefresh.test.tsx`
-  green. The shared `src/tests/mocks/latticeApiMock.ts` has no learning methods
+  green. The shared `src/tests/mocks/sourceworkApiMock.ts` has no learning methods
   today and these suites mock `@/lib/api` locally; add the two methods there only
   if a test uses the shared mock. e2e: `e2e/learning-studio.spec.ts:2295-2302`
   asserts the old heading and button; update it and

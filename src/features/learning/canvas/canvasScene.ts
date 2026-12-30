@@ -27,7 +27,7 @@ export function serializeCanvasScene(elements: readonly ExcalidrawElement[], app
   const scene: CanvasScene = {
     type: 'excalidraw',
     version: official.version,
-    source: 'Lattice Learning Studio',
+    source: 'Sourcework Learning Studio',
     elements: official.elements.filter((element) => !element.isDeleted),
     appState: stableState,
     files: {},
@@ -57,7 +57,7 @@ export function parseCanvasScene(sceneJson: string): CanvasScene {
   return {
     type: 'excalidraw',
     version: candidate.version as number,
-    source: typeof candidate.source === 'string' ? candidate.source : 'Lattice Learning Studio',
+    source: typeof candidate.source === 'string' ? candidate.source : 'Sourcework Learning Studio',
     elements,
     appState: candidate.appState,
     files: {},

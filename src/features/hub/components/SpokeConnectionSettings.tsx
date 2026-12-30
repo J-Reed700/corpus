@@ -297,7 +297,7 @@ function PullSyncSettings({ sync }: { sync: HubPullSyncStatusDto }) {
         onConfirm={() => void handleSync(true)}
         variant="warning"
         title="Copy everything and disconnect?"
-        message="Lattice copies every remaining document and memory from your Hub, then stops using it. If the copy fails, you stay connected."
+        message="Sourcework copies every remaining document and memory from your Hub, then stops using it. If the copy fails, you stay connected."
         confirmLabel="Copy and disconnect"
       />
     </SettingsSection>

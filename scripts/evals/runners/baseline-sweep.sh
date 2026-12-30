@@ -20,19 +20,19 @@
 #
 # Environment. No committed file names a server; the auth values are never
 # printed or logged.
-#   LATTICE_JUDGE_URL     the remote judge's OpenAI-compatible base URL
-#   LATTICE_JUDGE_MODEL   the model name judge requests carry
-#   LATTICE_JUDGE_WINDOW  the judge's context window in tokens
-#   LATTICE_JUDGE_AUTH    optional: one `Header-Name: value` line
-#   LATTICE_JUDGE_TAG     optional: short judge name for result file names
+#   SOURCEWORK_JUDGE_URL     the remote judge's OpenAI-compatible base URL
+#   SOURCEWORK_JUDGE_MODEL   the model name judge requests carry
+#   SOURCEWORK_JUDGE_WINDOW  the judge's context window in tokens
+#   SOURCEWORK_JUDGE_AUTH    optional: one `Header-Name: value` line
+#   SOURCEWORK_JUDGE_TAG     optional: short judge name for result file names
 #                         (default: the model's file name, lower case)
-#   LATTICE_MEMORY_URL, LATTICE_MEMORY_MODEL, LATTICE_MEMORY_AUTH
+#   SOURCEWORK_MEMORY_URL, SOURCEWORK_MEMORY_MODEL, SOURCEWORK_MEMORY_AUTH
 #                         the remote chat model the memory release baseline
 #                         runs on (default: the judge's URL, model and auth)
-#   LATTICE_MEMORY_CONCURRENCY     default 2, as on 2026-09-26; at most the
+#   SOURCEWORK_MEMORY_CONCURRENCY     default 2, as on 2026-09-26; at most the
 #                                  server's free slots
-#   LATTICE_MEMORY_CONTEXT_TOKENS  default 16384, as on 2026-09-26
-#   LATTICE_APP_SETTINGS  the settings file the claim step copies and points at
+#   SOURCEWORK_MEMORY_CONTEXT_TOKENS  default 16384, as on 2026-09-26
+#   SOURCEWORK_APP_SETTINGS  the settings file the claim step copies and points at
 #                         the judge (default: the app's own settings.json)
 #
 # The local Qwen3.5-9B server is started from each recipe's server.launch line
@@ -43,7 +43,7 @@ set -u
 
 SCRIPT=${0:A}
 REPO=${SCRIPT:h:h:h:h}
-CRATE=$REPO/crates/lattice-desktop
+CRATE=$REPO/crates/sourcework-desktop
 BASE=$REPO/artifacts/baseline
 CARGO_SLOT=$HOME/.local/bin/cargo-slot
 usage() {
@@ -59,7 +59,7 @@ ABOUT=(
   chat-answers    "shipped-path answers from the local 9B (desktop-path-v1)"
   chat-score      "shipped-path answers graded by the remote judge"
   memory          "conversation-memory release baseline"
-  claims          "Lattice's lesson claim checker on lesson-claims-w1, remote judge"
+  claims          "Sourcework's lesson claim checker on lesson-claims-w1, remote judge"
   course-run      "course eval v1, outline and lesson m1.l1 per request, local 9B"
   course-collect  "collect the course run into its results directory"
   course-score    "score the course results with the remote judge, then summarize"
@@ -212,7 +212,7 @@ mkdir -p $DIR/done $DIR/failed $DIR/logs $DIR/bin
 [[ -f $DIR/commit ]] || print -r -- $HEAD_SHA > $DIR/commit
 touch $DIR/outputs.txt
 
-LIB_BIN=$DIR/bin/lattice-$SHORT
+LIB_BIN=$DIR/bin/sourcework-$SHORT
 MEM_BIN=$DIR/bin/conversation_memory_evals-$SHORT
 SHIP_BIN=$DIR/bin/shipped_path_eval-$SHORT
 RET_BIN=$DIR/bin/retrieval_eval-$SHORT
@@ -230,9 +230,9 @@ COURSE_RECIPE=evals/courses/recipes/course-eval-9b-local.json
 CLAIM_GOLD=evals/grounding/lesson-claims-w1/gold-w1.jsonl
 RETRIEVAL_FLAGS=(--mode production --top-k 10 --compression none)
 
-JUDGE_TAG=${LATTICE_JUDGE_TAG:-}
-if [[ -z $JUDGE_TAG && -n ${LATTICE_JUDGE_MODEL:-} ]]; then
-  JUDGE_TAG=${(L)${LATTICE_JUDGE_MODEL:t}%.gguf}
+JUDGE_TAG=${SOURCEWORK_JUDGE_TAG:-}
+if [[ -z $JUDGE_TAG && -n ${SOURCEWORK_JUDGE_MODEL:-} ]]; then
+  JUDGE_TAG=${(L)${SOURCEWORK_JUDGE_MODEL:t}%.gguf}
 fi
 JUDGE_TAG=${JUDGE_TAG//[^A-Za-z0-9._-]/-}
 
@@ -271,16 +271,16 @@ print(value)
 
 need_judge() {  # [window]
   local missing=()
-  [[ -n ${LATTICE_JUDGE_URL:-} ]] || missing+=LATTICE_JUDGE_URL
-  [[ -n ${LATTICE_JUDGE_MODEL:-} ]] || missing+=LATTICE_JUDGE_MODEL
-  if [[ ${1:-} == window && ${LATTICE_JUDGE_WINDOW:-} != <-> ]]; then
-    missing+="LATTICE_JUDGE_WINDOW (a whole number of tokens)"
+  [[ -n ${SOURCEWORK_JUDGE_URL:-} ]] || missing+=SOURCEWORK_JUDGE_URL
+  [[ -n ${SOURCEWORK_JUDGE_MODEL:-} ]] || missing+=SOURCEWORK_JUDGE_MODEL
+  if [[ ${1:-} == window && ${SOURCEWORK_JUDGE_WINDOW:-} != <-> ]]; then
+    missing+="SOURCEWORK_JUDGE_WINDOW (a whole number of tokens)"
   fi
   if (( ${#missing} )); then
     say "MISSING: this step needs ${(j:, :)missing}. The judge is named only through the environment."
     return 2
   fi
-  say "JUDGE model $LATTICE_JUDGE_MODEL, tag $JUDGE_TAG, auth ${${LATTICE_JUDGE_AUTH:+set}:-not set}"
+  say "JUDGE model $SOURCEWORK_JUDGE_MODEL, tag $JUDGE_TAG, auth ${${SOURCEWORK_JUDGE_AUTH:+set}:-not set}"
 }
 
 need_path() {  # path what
@@ -297,7 +297,7 @@ start_server() {  # recipe log
   gguf=$(recipe_field $1 server.gguf) || return 2
   gguf=${gguf/#\~/$HOME}
   program=${${(z)launch}[1]}
-  need_path $REPO/$program "the bundled llama-server (copy crates/lattice-desktop/binaries/ from the main checkout)" || return 2
+  need_path $REPO/$program "the bundled llama-server (copy crates/sourcework-desktop/binaries/ from the main checkout)" || return 2
   need_path $gguf "the recipe's weights" || return 2
   port=${${url##*:}%%/*}
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then
@@ -331,7 +331,7 @@ trap 'stop_server; exit 130' INT TERM
 BUILD_OUT=
 cargo_logged() {
   local code out=$DIR/logs/build.last-cargo.out
-  say "+ (crates/lattice-desktop) ${*}"
+  say "+ (crates/sourcework-desktop) ${*}"
   "$@" 2>&1 | tee $out
   code=${pipestatus[1]}
   BUILD_OUT=$(<$out)
@@ -383,8 +383,8 @@ step_retrieval_v3() {
   mkdir -p $work $DIR/embed-cache
   claim_output $out-run.jsonl $out-metrics.json
   cd $CRATE || return 1
-  say "+ (crates/lattice-desktop) LATTICE_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=${DIR#$REPO/}/embed-cache retrieval_eval ${RETRIEVAL_FLAGS[*]} ../../$V3"
-  LATTICE_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=$DIR/embed-cache $RET_BIN $RETRIEVAL_FLAGS ../../$V3 > $work/v3-run.jsonl.tmp || return 1
+  say "+ (crates/sourcework-desktop) SOURCEWORK_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=${DIR#$REPO/}/embed-cache retrieval_eval ${RETRIEVAL_FLAGS[*]} ../../$V3"
+  SOURCEWORK_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=$DIR/embed-cache $RET_BIN $RETRIEVAL_FLAGS ../../$V3 > $work/v3-run.jsonl.tmp || return 1
   mv $work/v3-run.jsonl.tmp $work/v3-run.jsonl
   cd $REPO
   say "+ python3 scripts/evals/runners/rag_eval.py $V3 <run> --k 5"
@@ -409,8 +409,8 @@ step_retrieval_terse() {
   say "+ python3 scripts/evals/runners/terse_slice.py build $TERSE <work>/terse.json"
   python3 scripts/evals/runners/terse_slice.py build $TERSE $work/terse.json || return 1
   cd $CRATE || return 1
-  say "+ (crates/lattice-desktop) LATTICE_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=${DIR#$REPO/}/embed-cache retrieval_eval ${RETRIEVAL_FLAGS[*]} <work>/terse.json"
-  LATTICE_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=$DIR/embed-cache $RET_BIN $RETRIEVAL_FLAGS $work/terse.json > $work/terse-run.jsonl.tmp || return 1
+  say "+ (crates/sourcework-desktop) SOURCEWORK_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=${DIR#$REPO/}/embed-cache retrieval_eval ${RETRIEVAL_FLAGS[*]} <work>/terse.json"
+  SOURCEWORK_EMBED_GGUF=$EMB RETRIEVAL_EVAL_EMBED_CACHE=$DIR/embed-cache $RET_BIN $RETRIEVAL_FLAGS $work/terse.json > $work/terse-run.jsonl.tmp || return 1
   mv $work/terse-run.jsonl.tmp $work/terse-run.jsonl
   cd $REPO
   say "+ python3 scripts/evals/runners/terse_slice.py compare $TERSE <v3 run> <terse run>"
@@ -428,7 +428,7 @@ step_chat_answers() {
   set_aside $REPO/$CHAT_OUT.jsonl(N) $REPO/$CHAT_OUT.jsonl.*(N)
   start_server $CHAT_RECIPE $DIR/logs/chat-answers.server.log || return $?
   cd $CRATE || return 1
-  say "+ (crates/lattice-desktop) shipped_path_eval ../../$CHAT_RECIPE ../../$CHAT_OUT.jsonl"
+  say "+ (crates/sourcework-desktop) shipped_path_eval ../../$CHAT_RECIPE ../../$CHAT_OUT.jsonl"
   $SHIP_BIN ../../$CHAT_RECIPE ../../$CHAT_OUT.jsonl || return 1
   stop_server
   # The model-call record is committed gzipped, as the earlier runs are.
@@ -443,9 +443,9 @@ step_chat_score() {
   local scored=$CHAT_OUT.judge-$JUDGE_TAG.scored.jsonl
   set_aside $REPO/$scored(N) $REPO/$scored.*(N)
   cd $REPO
-  say "+ python3 scripts/evals/runners/shipped_path_eval.py score evals/retrieval/datasets/desktop-path-v1.json $CHAT_OUT.jsonl $scored --endpoint \$LATTICE_JUDGE_URL --model $LATTICE_JUDGE_MODEL"
+  say "+ python3 scripts/evals/runners/shipped_path_eval.py score evals/retrieval/datasets/desktop-path-v1.json $CHAT_OUT.jsonl $scored --endpoint \$SOURCEWORK_JUDGE_URL --model $SOURCEWORK_JUDGE_MODEL"
   python3 scripts/evals/runners/shipped_path_eval.py score evals/retrieval/datasets/desktop-path-v1.json $CHAT_OUT.jsonl $scored \
-    --endpoint $LATTICE_JUDGE_URL --model $LATTICE_JUDGE_MODEL || return 1
+    --endpoint $SOURCEWORK_JUDGE_URL --model $SOURCEWORK_JUDGE_MODEL || return 1
   python3 -I -c '
 import json, sys
 o = json.load(open(sys.argv[1]))["overall"]
@@ -457,15 +457,15 @@ for key in ("mechanical", "judge", "both"):
 step_memory() {
   setopt localoptions extendedglob
   local url model auth name= value= endpoint resume
-  if [[ -n ${LATTICE_MEMORY_URL:-} ]]; then
-    url=$LATTICE_MEMORY_URL auth=${LATTICE_MEMORY_AUTH:-}
+  if [[ -n ${SOURCEWORK_MEMORY_URL:-} ]]; then
+    url=$SOURCEWORK_MEMORY_URL auth=${SOURCEWORK_MEMORY_AUTH:-}
   else
-    url=${LATTICE_JUDGE_URL:-} auth=${LATTICE_JUDGE_AUTH:-}
+    url=${SOURCEWORK_JUDGE_URL:-} auth=${SOURCEWORK_JUDGE_AUTH:-}
   fi
-  model=${LATTICE_MEMORY_MODEL:-${LATTICE_JUDGE_MODEL:-}}
-  local concurrency=${LATTICE_MEMORY_CONCURRENCY:-2} context=${LATTICE_MEMORY_CONTEXT_TOKENS:-16384}
+  model=${SOURCEWORK_MEMORY_MODEL:-${SOURCEWORK_JUDGE_MODEL:-}}
+  local concurrency=${SOURCEWORK_MEMORY_CONCURRENCY:-2} context=${SOURCEWORK_MEMORY_CONTEXT_TOKENS:-16384}
   if [[ -z $url || -z $model ]]; then
-    say "MISSING: the remote chat model. Set LATTICE_MEMORY_URL and LATTICE_MEMORY_MODEL (and LATTICE_MEMORY_AUTH), or the judge's variables."
+    say "MISSING: the remote chat model. Set SOURCEWORK_MEMORY_URL and SOURCEWORK_MEMORY_MODEL (and SOURCEWORK_MEMORY_AUTH), or the judge's variables."
     return 2
   fi
   if [[ -n $auth ]]; then
@@ -487,7 +487,7 @@ import json, sys
 from pathlib import Path
 traces, out = Path(sys.argv[1]), Path(sys.argv[2])
 kept = []
-for path in sorted(traces.glob("lattice-conversation-memory-evals-*.jsonl")):
+for path in sorted(traces.glob("sourcework-conversation-memory-evals-*.jsonl")):
     for line in path.read_text().splitlines():
         try:
             record = json.loads(line)
@@ -502,19 +502,19 @@ EOF
   say "MEMORY model $model, auth ${${auth:+set}:-not set}, runs 3, concurrency $concurrency, context $context,"
   say "       request timeout and compaction deadline 900 s (the 2026-09-26 baseline's; the harness requires both)"
   cd $CRATE || return 1
-  say "+ (crates/lattice-desktop) conversation_memory_evals release_baseline_covers_every_family_baseline_and_ablation --ignored --nocapture --test-threads=1"
+  say "+ (crates/sourcework-desktop) conversation_memory_evals release_baseline_covers_every_family_baseline_and_ablation --ignored --nocapture --test-threads=1"
   local started=$(date +%s)
   (
-    export LATTICE_EVAL_PROVIDER=llamacpp
-    export LATTICE_EVAL_UTILITY_MODEL=$model LATTICE_EVAL_CONTINUATION_MODEL=$model
-    export LATTICE_EVAL_ENDPOINT=$endpoint
-    export LATTICE_EVAL_AUTH_HEADER_NAME=$name LATTICE_EVAL_AUTH_HEADER_VALUE=$value
-    export LATTICE_EVAL_PROVIDER_ATTEMPTS=3 LATTICE_EVAL_RETRY_BASE_DELAY_MS=1000
-    export LATTICE_EVAL_RUNS=3 LATTICE_EVAL_CONCURRENCY=$concurrency
-    export LATTICE_EVAL_CONTEXT_TOKENS=$context
-    export LATTICE_EVAL_REQUEST_TIMEOUT_SECS=900 LATTICE_EVAL_COMPACTION_DEADLINE_SECS=900
-    export LATTICE_EVAL_LOG_DIR=$DIR/memory-traces
-    [[ -n $resume ]] && export LATTICE_EVAL_RESUME_TRACE=$resume
+    export SOURCEWORK_EVAL_PROVIDER=llamacpp
+    export SOURCEWORK_EVAL_UTILITY_MODEL=$model SOURCEWORK_EVAL_CONTINUATION_MODEL=$model
+    export SOURCEWORK_EVAL_ENDPOINT=$endpoint
+    export SOURCEWORK_EVAL_AUTH_HEADER_NAME=$name SOURCEWORK_EVAL_AUTH_HEADER_VALUE=$value
+    export SOURCEWORK_EVAL_PROVIDER_ATTEMPTS=3 SOURCEWORK_EVAL_RETRY_BASE_DELAY_MS=1000
+    export SOURCEWORK_EVAL_RUNS=3 SOURCEWORK_EVAL_CONCURRENCY=$concurrency
+    export SOURCEWORK_EVAL_CONTEXT_TOKENS=$context
+    export SOURCEWORK_EVAL_REQUEST_TIMEOUT_SECS=900 SOURCEWORK_EVAL_COMPACTION_DEADLINE_SECS=900
+    export SOURCEWORK_EVAL_LOG_DIR=$DIR/memory-traces
+    [[ -n $resume ]] && export SOURCEWORK_EVAL_RESUME_TRACE=$resume
     exec $MEM_BIN release_baseline_covers_every_family_baseline_and_ablation --ignored --nocapture --test-threads=1
   )
   local code=$?
@@ -524,7 +524,7 @@ EOF
 import json, sys
 from pathlib import Path
 traces, started = Path(sys.argv[1]), float(sys.argv[2])
-for path in sorted(traces.glob("lattice-conversation-memory-evals-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True):
+for path in sorted(traces.glob("sourcework-conversation-memory-evals-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True):
     if path.stat().st_mtime < started:
         break
     for line in path.read_text().splitlines():
@@ -547,8 +547,8 @@ EOF
 
 step_claims() {
   need_judge window || return 2
-  local source=${LATTICE_APP_SETTINGS:-$HOME/Library/Application Support/tech.lattice.app/settings.json}
-  need_path $source "the settings file to copy (set LATTICE_APP_SETTINGS)" || return 2
+  local source=${SOURCEWORK_APP_SETTINGS:-$HOME/Library/Application Support/tech.lattice.app/settings.json}
+  need_path $source "the settings file to copy (set SOURCEWORK_APP_SETTINGS)" || return 2
   local checker=$JUDGE_TAG-lesson-judge
   local results=evals/grounding/results/$DATE-lesson-w1-$checker.jsonl
   local scores=evals/grounding/results/$DATE-lesson-w1-scores.json
@@ -562,29 +562,29 @@ import json, os, sys
 source, out = sys.argv[1], sys.argv[2]
 data = json.load(open(source))
 llm = data["settings"]["llm"]
-auth = os.environ.get("LATTICE_JUDGE_AUTH", "")
+auth = os.environ.get("SOURCEWORK_JUDGE_AUTH", "")
 name, separator, value = auth.partition(":")
 if auth and (not separator or not name.strip() or not value.strip()):
-    sys.exit("LATTICE_JUDGE_AUTH must read `Header-Name: value`")
+    sys.exit("SOURCEWORK_JUDGE_AUTH must read `Header-Name: value`")
 llm["llamaCpp"] = {
-    "url": os.environ["LATTICE_JUDGE_URL"],
-    "model": os.environ["LATTICE_JUDGE_MODEL"],
+    "url": os.environ["SOURCEWORK_JUDGE_URL"],
+    "model": os.environ["SOURCEWORK_JUDGE_MODEL"],
     "authHeaderName": name.strip(),
 }
-llm["contextWindow"] = int(os.environ["LATTICE_JUDGE_WINDOW"])
+llm["contextWindow"] = int(os.environ["SOURCEWORK_JUDGE_WINDOW"])
 fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as handle:
     json.dump(data, handle)
 EOF
   {
     cd $CRATE || return 1
-    say "+ (crates/lattice-desktop) LATTICE_LLAMACPP_SETTINGS=<judge settings copy> LATTICE_CLAIM_PAIRS=$CLAIM_GOLD LATTICE_CLAIM_RESULTS=$results LATTICE_CLAIM_CHECKER=$checker lattice live_claim_pairs_eval --ignored --nocapture"
+    say "+ (crates/sourcework-desktop) SOURCEWORK_LLAMACPP_SETTINGS=<judge settings copy> SOURCEWORK_CLAIM_PAIRS=$CLAIM_GOLD SOURCEWORK_CLAIM_RESULTS=$results SOURCEWORK_CLAIM_CHECKER=$checker sourcework live_claim_pairs_eval --ignored --nocapture"
     (
-      export LATTICE_LLAMACPP_SETTINGS=$settings
-      export LATTICE_CLAIM_PAIRS=$REPO/$CLAIM_GOLD LATTICE_CLAIM_RESULTS=$REPO/$results
-      export LATTICE_CLAIM_CHECKER=$checker
-      if [[ -n ${LATTICE_JUDGE_AUTH:-} ]]; then
-        export LATTICE_LLAMACPP_AUTH_HEADER_VALUE=${LATTICE_JUDGE_AUTH#*:}
+      export SOURCEWORK_LLAMACPP_SETTINGS=$settings
+      export SOURCEWORK_CLAIM_PAIRS=$REPO/$CLAIM_GOLD SOURCEWORK_CLAIM_RESULTS=$REPO/$results
+      export SOURCEWORK_CLAIM_CHECKER=$checker
+      if [[ -n ${SOURCEWORK_JUDGE_AUTH:-} ]]; then
+        export SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE=${SOURCEWORK_JUDGE_AUTH#*:}
       fi
       exec $LIB_BIN live_claim_pairs_eval --ignored --nocapture
     )
@@ -617,8 +617,8 @@ step_course_run() {
   cd $REPO
   # A baseline is recorded by replaying against an empty trace
   # (evals/courses/README.md, Web replay); this sweep's own trace directory is.
-  say "+ LATTICE_COURSE_WEB_TRACE=${traces#$REPO/} scripts/evals/runners/course-eval.sh run $COURSE_RECIPE base --binary ${LIB_BIN#$REPO/} --lessons m1.l1 --run-dir ${run#$REPO/}"
-  LATTICE_COURSE_WEB_TRACE=$traces scripts/evals/runners/course-eval.sh run $COURSE_RECIPE base \
+  say "+ SOURCEWORK_COURSE_WEB_TRACE=${traces#$REPO/} scripts/evals/runners/course-eval.sh run $COURSE_RECIPE base --binary ${LIB_BIN#$REPO/} --lessons m1.l1 --run-dir ${run#$REPO/}"
+  SOURCEWORK_COURSE_WEB_TRACE=$traces scripts/evals/runners/course-eval.sh run $COURSE_RECIPE base \
     --binary $LIB_BIN --lessons m1.l1 --run-dir $run || return 1
   stop_server
   python3 -I - $REPO/$COURSE_RECIPE $run $REPO <<'EOF'
@@ -657,9 +657,9 @@ step_course_score() {
   local out
   out=$(course_results_dir) || return 1
   cd $REPO
-  say "+ python3 scripts/evals/runners/course_eval.py score $out --endpoint \$LATTICE_JUDGE_URL --model $LATTICE_JUDGE_MODEL --window $LATTICE_JUDGE_WINDOW"
-  python3 scripts/evals/runners/course_eval.py score $out --endpoint $LATTICE_JUDGE_URL \
-    --model $LATTICE_JUDGE_MODEL --window $LATTICE_JUDGE_WINDOW || return 1
+  say "+ python3 scripts/evals/runners/course_eval.py score $out --endpoint \$SOURCEWORK_JUDGE_URL --model $SOURCEWORK_JUDGE_MODEL --window $SOURCEWORK_JUDGE_WINDOW"
+  python3 scripts/evals/runners/course_eval.py score $out --endpoint $SOURCEWORK_JUDGE_URL \
+    --model $SOURCEWORK_JUDGE_MODEL --window $SOURCEWORK_JUDGE_WINDOW || return 1
   say "+ python3 scripts/evals/runners/course_eval.py summarize $out"
   python3 scripts/evals/runners/course_eval.py summarize $out
 }
@@ -760,7 +760,7 @@ print "  claims      evals/grounding/lesson-claims-w1/README.md \"Results\" tabl
 print "              docs/development/course-generation-testing.md \"5. Results on lesson-claims-w1\""
 print "  course      docs/development/course-generation-history.md \"Scored eval runs\" table"
 print "  The course baseline's web trace is ${DIR#$REPO/}/course-web-traces; a candidate replays it with"
-print "  LATTICE_COURSE_WEB_TRACE=${DIR#$REPO/}/course-web-traces."
+print "  SOURCEWORK_COURSE_WEB_TRACE=${DIR#$REPO/}/course-web-traces."
 
 if (( ${#FAILED} || ${#BLOCKED} )); then
   print

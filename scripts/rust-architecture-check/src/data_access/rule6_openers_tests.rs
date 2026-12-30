@@ -1,13 +1,13 @@
 use super::*;
 
-const SERVICE: &str = "crates/lattice-learning/src/lessons/service.rs";
-const REPOSITORY: &str = "crates/lattice-learning/src/lessons/repository.rs";
-const CORE: &str = "crates/lattice-core/src/shared/persistence/database.rs";
-const CORE_OTHER: &str = "crates/lattice-core/src/shared/jobs.rs";
-const LIVE: &str = "crates/lattice-desktop/src/infrastructure/persistence/database/open.rs";
-const INDEX: &str = "crates/lattice-index/src/passage_index/store.rs";
-const INDEX_OTHER: &str = "crates/lattice-index/src/passage_index/search.rs";
-const SYNC: &str = "crates/lattice-sync/src/persistence/db.rs";
+const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
+const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
+const CORE: &str = "crates/sourcework-core/src/shared/persistence/database.rs";
+const CORE_OTHER: &str = "crates/sourcework-core/src/shared/jobs.rs";
+const LIVE: &str = "crates/sourcework-desktop/src/infrastructure/persistence/database/open.rs";
+const INDEX: &str = "crates/sourcework-index/src/passage_index/store.rs";
+const INDEX_OTHER: &str = "crates/sourcework-index/src/passage_index/search.rs";
+const SYNC: &str = "crates/sourcework-sync/src/persistence/db.rs";
 const OPENS: &str = "opens a database outside the openers; take the Database you are given instead";
 
 fn found(path: &str, source: &str) -> Vec<String> {
@@ -111,7 +111,7 @@ fn a_call_on_a_pool_named_type_is_flagged_once_not_per_name() {
 
 #[test]
 fn a_database_and_a_connection_by_themselves_are_not_openers() {
-    let source = "use lattice_core::shared::persistence::Database;
+    let source = "use sourcework_core::shared::persistence::Database;
 use sqlx::SqliteConnection as Raw;
 fn f(db: &Database, other: Database) {
     let again = db.clone();
@@ -155,7 +155,7 @@ fn the_openers_may_name_and_call_everything() {
     }
     assert_eq!(
         found(
-            "crates/lattice-core/src/shared/persistence/nested/more.rs",
+            "crates/sourcework-core/src/shared/persistence/nested/more.rs",
             EVERYTHING
         ),
         none()

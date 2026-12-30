@@ -12,7 +12,7 @@ v3 is the fixture that can. It is one person's messy vault rather than a tidy
 company wiki: **405 documents, 219 queries, 2.31 M characters**, 2.6 MB of JSON
 (379 documents, 194 queries and 1.61 M characters before the per-document cap cases
 were added on 2026-10-23; see [below](#the-per-document-cap-cases-2026-10-23)).
-The schema is v2's, so `crates/lattice-desktop/examples/retrieval_eval/`, `scripts/evals/runners/rag_eval.py`,
+The schema is v2's, so `crates/sourcework-desktop/examples/retrieval_eval/`, `scripts/evals/runners/rag_eval.py`,
 `scripts/evals/runners/compare_rag_eval.py`, `scripts/evals/runners/validate_rag_evals.py` and
 `scripts/evals/runners/eval_integrity.py` all read it unchanged.
 

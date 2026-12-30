@@ -202,7 +202,7 @@ Event `explorer-index://status`, payload `FolderIndexStatusDto`.
 The start screen's Recent list (localStorage, capped at 8) and the
 manager's eviction past 8 indexes were replaced by one managed list.
 
-- **Table.** `crates/lattice-desktop/migrations/20261002110000_explorer_folders.sql`:
+- **Table.** `crates/sourcework-desktop/migrations/20261002110000_explorer_folders.sql`:
   `explorer_folders(root TEXT PK, name, pinned 0/1, added_at, last_opened_at)`,
   times RFC 3339 UTC to the millisecond so they sort as text.
   `20261003100000_explorer_folder_settings.sql` adds `instructions` (the
@@ -270,7 +270,7 @@ manager's eviction past 8 indexes were replaced by one managed list.
   `Index error` — then threads, index size or `in ~/Code’s index`, and when it
   was opened). Click opens; a pin toggle; an overflow menu with Rename
   (inline), Delete index and Remove… (a dialog: `Remove MusicVST from
-  Lattice?`, what is deleted and that the folder on disk is not touched,
+  Sourcework?`, what is deleted and that the folder on disk is not touched,
   and an unchecked "Also delete its N chat threads" when N > 0). Missing
   folders are muted and cannot be opened. Arrow keys move between rows. The
   list follows `explorer-index://status`, so an indexing row moves live.

@@ -30,8 +30,8 @@ export interface RetentionFramework {
   /** What research found, including its limits. */
   evidence: string;
   citations: readonly Citation[];
-  /** Where Lattice's lessons already do it for you. */
-  inLattice: string;
+  /** Where Sourcework's lessons already do it for you. */
+  inSourcework: string;
   actionLabel: string;
 }
 

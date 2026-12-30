@@ -71,7 +71,7 @@ shipping behavior and experiments:
 | Capability | Decision | Production behavior |
 | --- | --- | --- |
 | First-run embedding model | Qwen3 where there is a GPU | `Qwen3-Embedding-0.6B` on a machine with a working Metal (or CUDA) backend, `all-MiniLM-L6-v2` on CPU-only machines, where 0.6B parameters would make bulk indexing an overnight job |
-| Vector + keyword fusion | Keep and default on | Score-adaptive RRF (`FusionStrategy::AdaptiveReciprocalRank`, `k = 10`, adjusting the `0.7` vector / `0.3` keyword base weights using each branch's top-hit score spread; weighted score blending is also available in `lattice-core`). The 2026-09-16 and 2026-10-12 baseline files in `results/` predate the adaptive switch and were measured on static `0.7/0.3` RRF. |
+| Vector + keyword fusion | Keep and default on | Score-adaptive RRF (`FusionStrategy::AdaptiveReciprocalRank`, `k = 10`, adjusting the `0.7` vector / `0.3` keyword base weights using each branch's top-hit score spread; weighted score blending is also available in `sourcework-core`). The 2026-09-16 and 2026-10-12 baseline files in `results/` predate the adaptive switch and were measured on static `0.7/0.3` RRF. |
 | Qwen3 vector compression | Keep as an option, default off since 2026-10-12 | Full precision by default; 256-d i8 cost about 1.7 points of recall@5 on v3 ([2026-10-12](reports/2026-10-12-RERANKER-FTS-HEADER-FUSION.md)) |
 | Corrective retrieval retry | Keep | Sufficiency may trigger one retry; it must not suppress an answer by itself |
 | Cross-encoder reranking | Keep as an experiment | Available, off by default; since 2026-10-12 the download is Qwen3-Reranker-0.6B, which lifts nDCG@5 on v3 but costs seconds per query ([2026-10-12](reports/2026-10-12-RERANKER-FTS-HEADER-FUSION.md)) |
@@ -179,7 +179,7 @@ fusion-weight decisions rest on it. `synthetic-library-v3-terse.json` restates
 v3's questions the way people type them, so a retrieval change can be checked on
 both.
 
-**Measured lengths.** Josh's own Lattice database (`tech.lattice.app/lattice.db`
+**Measured lengths.** Josh's own Sourcework database (`tech.lattice.app/lattice.db`
 under the app data dir) and its 2026-09-19 backup, opened read-only, distinct user
 messages by content digest, whitespace word counts only; no message text was read
 out. They are not short:
@@ -212,8 +212,8 @@ keyword overlap with the relevant documents falls from 0.525 to 0.312.
 ```sh
 python3 scripts/evals/runners/terse_slice.py check evals/retrieval/datasets/synthetic-library-v3-terse.json
 python3 scripts/evals/runners/terse_slice.py build evals/retrieval/datasets/synthetic-library-v3-terse.json /tmp/terse.json
-cd crates/lattice-desktop   # build the evalopt example as in 2026-10-12-RERANKER-FTS-HEADER-FUSION.md
-export LATTICE_EMBED_GGUF=~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
+cd crates/sourcework-desktop   # build the evalopt example as in 2026-10-12-RERANKER-FTS-HEADER-FUSION.md
+export SOURCEWORK_EMBED_GGUF=~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
 F="--mode production --top-k 10 --compression none"
 $BIN $F ../../evals/retrieval/datasets/synthetic-library-v3.json > /tmp/v3.jsonl
 $BIN $F /tmp/terse.json > /tmp/terse-run.jsonl
@@ -324,9 +324,9 @@ tables, the causes and the follow-up are in
 `--mode production`, then `DATASET_JSON [RERANKER_GGUF]`.
 
 The embedding model runs as the app runs it, on a llama-server the example
-starts itself with the app's flags: `LATTICE_EMBED_GGUF` names the model's GGUF
-(its `tokenizer.json` must sit beside it), and `LATTICE_LLAMA_SERVER` names the
-binary, else the bundled build in `crates/lattice-desktop/binaries/` is used.
+starts itself with the app's flags: `SOURCEWORK_EMBED_GGUF` names the model's GGUF
+(its `tokenizer.json` must sit beside it), and `SOURCEWORK_LLAMA_SERVER` names the
+binary, else the bundled build in `crates/sourcework-desktop/binaries/` is used.
 The server stops when the run ends.
 
 `--compression` selects the stored vector layout under measurement. Its default
@@ -344,8 +344,8 @@ the same input preparation and query instruction the app uses. This isolates
 embedding quality; it exercises no fusion, no lexical branch, and no index.
 
 ```sh
-cd crates/lattice-desktop
-export LATTICE_EMBED_GGUF=/path/to/model.gguf
+cd crates/sourcework-desktop
+export SOURCEWORK_EMBED_GGUF=/path/to/model.gguf
 SQLX_OFFLINE=true cargo run --example retrieval_eval -- ../../evals/retrieval/datasets/starter.json > /tmp/model-run.jsonl
 cd ../../..
 python3 scripts/evals/runners/rag_eval.py evals/retrieval/datasets/starter.json /tmp/model-run.jsonl --k 3
@@ -361,8 +361,8 @@ candidate coverage and ordering separately.
 Runs chat's library search over the fixture instead of raw cosine:
 
 ```sh
-cd crates/lattice-desktop
-LATTICE_EMBED_GGUF=/path/to/model.gguf \
+cd crates/sourcework-desktop
+SOURCEWORK_EMBED_GGUF=/path/to/model.gguf \
 SQLX_OFFLINE=true cargo run --example retrieval_eval -- --mode production \
   ../../evals/retrieval/datasets/synthetic-library-v2.json > /tmp/prod-run.jsonl
 cd ../../..
@@ -411,7 +411,7 @@ lookups, the corrective retry, workspace scoping, and answer generation. It has 
 page ranges, so `page_number` is always NULL.
 
 To measure what a turn adds, use the shipped-path runner
-(`crates/lattice-desktop/examples/shipped_path_eval` plus `scripts/evals/runners/shipped_path_eval.py`). It
+(`crates/sourcework-desktop/examples/shipped_path_eval` plus `scripts/evals/runners/shipped_path_eval.py`). It
 drives the desktop's own turn, from intent through the grounding check, against
 a live llama-server and the 50-item `desktop-path-v1.json` rubric set. See
 [`2026-10-12-SHIPPED-PATH-BASELINE.md`](reports/2026-10-12-SHIPPED-PATH-BASELINE.md).
@@ -481,8 +481,8 @@ candidate cap (48) and query budget, then cut to `--top-k`. At `--top-k 10` that
 match:
 
 ```sh
-cd crates/lattice-desktop
-LATTICE_EMBED_GGUF=/path/to/embedding/model.gguf \
+cd crates/sourcework-desktop
+SOURCEWORK_EMBED_GGUF=/path/to/embedding/model.gguf \
 SQLX_OFFLINE=true cargo run --example retrieval_eval -- \
   ../../evals/retrieval/datasets/starter.json /path/to/reranker.gguf > /tmp/reranked-run.jsonl
 ```
@@ -606,17 +606,17 @@ a read-only database connection. Use a consistent SQLite backup of the library;
 do not copy a live WAL database with a plain file copy. It does not run the full
 Tauri chat/tool loop or grade factual correctness.
 
-Supply `LATTICE_RETRIEVAL_DB` (backup path), `LATTICE_LLAMACPP_SETTINGS` (the app's
-settings file), and `LATTICE_RETRIEVAL_REPORT` (output JSON path). Set
-`LATTICE_RETRIEVAL_CONVERSATION_ID` to select an existing conversation's document
-scope. `LATTICE_RETRIEVAL_QUESTION_FILE` supplies a UTF-8 acceptance question when
+Supply `SOURCEWORK_RETRIEVAL_DB` (backup path), `SOURCEWORK_LLAMACPP_SETTINGS` (the app's
+settings file), and `SOURCEWORK_RETRIEVAL_REPORT` (output JSON path). Set
+`SOURCEWORK_RETRIEVAL_CONVERSATION_ID` to select an existing conversation's document
+scope. `SOURCEWORK_RETRIEVAL_QUESTION_FILE` supplies a UTF-8 acceptance question when
 the original conversation message has been removed; otherwise the test uses the
 first user message in the selected conversation. Defaults use the most recently
 updated conversation. The acceptance assertions currently target the MPEP
 beginner case, including the first chapter and two specific chapter searches.
 
 ```sh
-cd crates/lattice-desktop
+cd crates/sourcework-desktop
 cargo test --lib live_corpus_retrieval_and_answer -- --ignored --nocapture
 ```
 

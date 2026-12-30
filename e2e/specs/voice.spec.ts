@@ -29,7 +29,7 @@ function fakeSpeech(): string {
   header.writeUInt16LE(16, 34);
   header.write('data', 36);
   header.writeUInt32LE(samples.byteLength, 40);
-  const file = join(mkdtempSync(join(tmpdir(), 'lattice-voice-')), 'speech.wav');
+  const file = join(mkdtempSync(join(tmpdir(), 'sourcework-voice-')), 'speech.wav');
   writeFileSync(file, Buffer.concat([header, Buffer.from(samples.buffer)]));
   return file;
 }

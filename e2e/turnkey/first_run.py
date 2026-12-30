@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""First launch of an installed Lattice, driven the way a person would do it.
+"""First launch of an installed Sourcework, driven the way a person would do it.
 
 Runs inside the `desktop` image from e2e/turnkey/Dockerfile, after apt has
 installed the .deb. It starts Xvfb, opens the app, finds the "Set up AI"
@@ -182,7 +182,7 @@ def query(sql: str) -> list[tuple]:
 def app_executable() -> str:
     if args.app:
         return args.app
-    package = run("dpkg-deb", "-f", "/tmp/lattice.deb", "Package").stdout.strip()
+    package = run("dpkg-deb", "-f", "/tmp/sourcework.deb", "Package").stdout.strip()
     for path in run("dpkg", "-L", package).stdout.splitlines():
         if path.startswith("/usr/bin/") and "llama-server" not in path and path.count("/") == 3:
             return path
@@ -213,10 +213,10 @@ window = ""
 while time.monotonic() < deadline and not window:
     if app.poll() is not None:
         fail("window", f"the app exited with code {app.returncode} before showing a window")
-    window = run("xdotool", "search", "--onlyvisible", "--name", "Lattice", check=False).stdout.strip()
+    window = run("xdotool", "search", "--onlyvisible", "--name", "Sourcework", check=False).stdout.strip()
     time.sleep(2)
 if not window:
-    fail("window", "no Lattice window within 180 s")
+    fail("window", "no Sourcework window within 180 s")
 window = window.splitlines()[0]
 run("xdotool", "windowmove", window, "0", "0", check=False)
 run("xdotool", "windowsize", window, str(SCREEN[0]), str(SCREEN[1]), check=False)
@@ -332,8 +332,8 @@ def app_log_has(needle: str) -> bool:
 
 deadline = time.monotonic() + args.answer_timeout
 if args.first_text_only:
-    # Log lines from crates/lattice-llm/src/llm/engine/sidecar_manager/readiness.rs and
-    # crates/lattice-chat/src/conversation/chat/tool_loop/generation.rs.
+    # Log lines from crates/sourcework-llm/src/llm/engine/sidecar_manager/readiness.rs and
+    # crates/sourcework-chat/src/conversation/chat/tool_loop/generation.rs.
     while not (app_log_has("llama-server sidecar ready") and app_log_has("LLM first answer text received")):
         if app.poll() is not None:
             fail("first-text", f"the app exited with code {app.returncode} while answering")
@@ -341,7 +341,7 @@ if args.first_text_only:
             fail("first-text", "the model produced no text in time")
         time.sleep(10)
     screenshot("first-text")
-    sidecars = run("pgrep", "-af", "(^|/)lattice-llama-server", check=False).stdout.strip().splitlines()
+    sidecars = run("pgrep", "-af", "(^|/)sourcework-llama-server", check=False).stdout.strip().splitlines()
     record("first-text", True, sidecars=sidecars)
     log("the chat model is answering (first text received)")
     SUMMARY["passed"] = True
@@ -368,7 +368,7 @@ while True:
         fail("answer", "no completed answer in time", messages=rows[-2:])
     time.sleep(10)
 screenshot("answer")
-sidecars = run("pgrep", "-af", "(^|/)lattice-llama-server", check=False).stdout.strip().splitlines()
+sidecars = run("pgrep", "-af", "(^|/)sourcework-llama-server", check=False).stdout.strip().splitlines()
 record("answer", True, answer=answer[1][:500], sidecars=sidecars)
 log(f"answer: {answer[1][:200]!r}")
 

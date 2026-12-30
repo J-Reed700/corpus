@@ -1,6 +1,6 @@
 # Voice Pipeline Eval: Technical STT WER & TTS Chunking
 
-Offline evaluation suite for Lattice's on-device speech-to-text (Whisper) and read-aloud text-to-speech (Kokoro-82M + `speechText.ts`) pipelines.
+Offline evaluation suite for Sourcework's on-device speech-to-text (Whisper) and read-aloud text-to-speech (Kokoro-82M + `speechText.ts`) pipelines.
 
 - Dataset: [`cases-v1.json`](cases-v1.json) (18 technical dictation STT cases + 18 markdown-to-TTS chunking cases)
 - Grader & validator: [`scripts/evals/runners/voice_eval.py`](../../scripts/evals/runners/voice_eval.py)
@@ -8,8 +8,8 @@ Offline evaluation suite for Lattice's on-device speech-to-text (Whisper) and re
 
 ## Alignment with Shipped Voice Components
 
-- **Whisper STT** (`crates/lattice-audio/src/transcription/engine/whisper/`): decodes 16 kHz mono PCM in 30 s mel windows with an 8-byte window compression-ratio check (`2.4`) to detect repetition loops. `voice_eval.py` evaluates transcripts with exact Levenshtein Word Error Rate (WER), Character Error Rate (CER), technical-term recall (with spoken-form equivalents), and the same compression-ratio loop diagnostic.
-- **Kokoro TTS & Markdown Cleaning** (`src/features/speech/model/speechText.ts` + `crates/lattice-audio/src/speech/engine/kokoro/mod.rs`): Kokoro's ALBERT encoder has a hard 512-position window (`MAX_PHONEMES = 510`), and `speechChunks` bounds each utterance to `max = 300` characters (`target = 220`) while stripping code blocks, citations, raw URLs, math, and markdown formatting without splitting inside decimals, version numbers, or abbreviations.
+- **Whisper STT** (`crates/sourcework-audio/src/transcription/engine/whisper/`): decodes 16 kHz mono PCM in 30 s mel windows with an 8-byte window compression-ratio check (`2.4`) to detect repetition loops. `voice_eval.py` evaluates transcripts with exact Levenshtein Word Error Rate (WER), Character Error Rate (CER), technical-term recall (with spoken-form equivalents), and the same compression-ratio loop diagnostic.
+- **Kokoro TTS & Markdown Cleaning** (`src/features/speech/model/speechText.ts` + `crates/sourcework-audio/src/speech/engine/kokoro/mod.rs`): Kokoro's ALBERT encoder has a hard 512-position window (`MAX_PHONEMES = 510`), and `speechChunks` bounds each utterance to `max = 300` characters (`target = 220`) while stripping code blocks, citations, raw URLs, math, and markdown formatting without splitting inside decimals, version numbers, or abbreviations.
 
 ## Dataset Structure (`cases-v1.json`)
 
@@ -18,8 +18,8 @@ Offline evaluation suite for Lattice's on-device speech-to-text (Whisper) and re
 Technical dictation references spanning 6 categories (`rust_code`, `typescript_web`, `ai_systems`, `versions_flags`, `cli_paths`, `medical_financial`):
 
 - Rust/TypeScript identifiers (`HashMap`, `async fn`, `tokio::spawn`, `Result<T, AppError>`, `useSyncExternalStore`, `DOMPurify`)
-- Lattice/AI stack vocabulary (`llama-server`, `SQLite FTS5`, `Kokoro-82M`, `Whisper base.en`, `GGUF Q4_K_M`, `HNSW`)
-- Versions, flags, and file paths (`v1.0.0`, `v2.11.0`, `--no-bundle`, `--test-threads=2`, `crates/lattice-core/src/domain/sourcing/canonical.rs`)
+- Sourcework/AI stack vocabulary (`llama-server`, `SQLite FTS5`, `Kokoro-82M`, `Whisper base.en`, `GGUF Q4_K_M`, `HNSW`)
+- Versions, flags, and file paths (`v1.0.0`, `v2.11.0`, `--no-bundle`, `--test-threads=2`, `crates/sourcework-core/src/domain/sourcing/canonical.rs`)
 - Clinical, scientific, and financial numbers (`HbA1c 6.4%`, `120/80 mmHg`, `$4,680.83`, `3.75% APR`, `0.025 mol/L`, `14.2 ms`)
 
 Each case defines `reference`, `technical_terms`, optional spoken `equivalents`, `max_wer`, and `min_term_recall`.

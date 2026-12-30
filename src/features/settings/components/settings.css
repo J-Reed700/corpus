@@ -80,8 +80,8 @@
 }
 
 /* A miniature of the app (sidebar + warm canvas + elevated card).
-   Light depicts Lattice warm stone (#efeae2 / #ffffff) + copper (#9b4431);
-   Dark depicts Lattice warm obsidian (#141210 / #24211e) + copper (#d98c6c).
+   Light depicts Sourcework warm stone (#efeae2 / #ffffff) + copper (#9b4431);
+   Dark depicts Sourcework warm obsidian (#141210 / #24211e) + copper (#d98c6c).
    The System card stacks both and clips the dark one to the right half. */
 .theme-preview {
   position: relative;

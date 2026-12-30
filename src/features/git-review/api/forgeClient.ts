@@ -10,7 +10,7 @@ export type OpenTarget = { url: string; ref?: never } | { ref: Wire.ChangeReques
 
 /**
  * The `git_review` commands that read from a code host (design §11.10): which
- * hosts Lattice is connected to, the change requests of a project, and one
+ * hosts Sourcework is connected to, the change requests of a project, and one
  * change request with its conversation. The backend holds every token and
  * makes every request to a host; nothing here, and nothing in the page, talks
  * to one. Kept apart from `client.ts` so the two stay small, and spread into
@@ -18,7 +18,7 @@ export type OpenTarget = { url: string; ref?: never } | { ref: Wire.ChangeReques
  * host is `forgePublishClient.ts`.
  */
 export const gitReviewForgeApi = {
-  /** The hosts Lattice has been given, with who each token is for. Never a token. */
+  /** The hosts Sourcework has been given, with who each token is for. Never a token. */
   gitReviewForgeHosts: (): Promise<ApiResult<Wire.ForgeHostDto[]>> => apiCall('git_review_forge_hosts'),
 
   /**
@@ -31,7 +31,7 @@ export const gitReviewForgeApi = {
     apiBase?: string | null;
     aliases?: string[];
     token?: string | null;
-    /** `true` keeps Lattice from publishing to this host, whatever its token could do. */
+    /** `true` keeps Sourcework from publishing to this host, whatever its token could do. */
     readOnly?: boolean | null;
   }): Promise<ApiResult<Wire.ForgeHostDto>> =>
     apiCall('git_review_save_forge_host', {
@@ -50,7 +50,7 @@ export const gitReviewForgeApi = {
   gitReviewTestForgeHost: (host: string): Promise<ApiResult<Wire.ForgeUserDto>> =>
     apiCall('git_review_test_forge_host', { host }),
 
-  /** The code-host projects of a repository's remotes: one per remote that names a host Lattice is connected to. */
+  /** The code-host projects of a repository's remotes: one per remote that names a host Sourcework is connected to. */
   gitReviewForgeProjects: (root: string): Promise<ApiResult<Wire.ForgeProjectDto[]>> =>
     apiCall('git_review_forge_projects', { root }),
 

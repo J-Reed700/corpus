@@ -23,9 +23,9 @@ use syn::{
 
 type Error = Box<dyn std::error::Error>;
 
-const TRANSACTIONS: &str = "crates/lattice-core/src/shared/persistence/transactions.rs";
-const POSTGRES: &str = "crates/lattice-sync/";
-const STORE_CRATE: &str = "crates/lattice-store/";
+const TRANSACTIONS: &str = "crates/sourcework-core/src/shared/persistence/transactions.rs";
+const POSTGRES: &str = "crates/sourcework-sync/";
+const STORE_CRATE: &str = "crates/sourcework-store/";
 const DATA_NAMES: [&str; 7] = [
     "repository",
     "repositories",
@@ -107,7 +107,7 @@ pub const HANDOUT_EXEMPTIONS: &[Exemption<'static>] = &[
         "the unit-of-work guard: read functions take &mut SqliteConnection and a unit passed as &mut tx coerces to it; write functions take &mut WriteTx",
     ),
     (
-        "crates/lattice-sync/src/persistence/db.rs",
+        "crates/sourcework-sync/src/persistence/db.rs",
         "impl Database",
         "sqlx_pool",
         "the sync server's own accessor, through which its data modules reach the Postgres pool",
