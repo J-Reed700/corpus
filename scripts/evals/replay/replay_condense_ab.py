@@ -26,9 +26,9 @@ does not check that a request fits the window, so it never splits a batch for si
 correction as the task with the correction appended. Each reply's prompt_tokens is recorded so a request that
 would not have fitted shows.
 
-  python -I -u scripts/replay_condense_ab.py --out OUT --llama URL --rubric R ... --calls A.calls.jsonl ... --window 16384
-  python -I -u scripts/replay_condense_ab.py --out OUT --llama URL ... --pack 4 --result-size 8 --results-chars 130000 --window 65536
-  python -I scripts/replay_condense_ab.py --out OUT --summary
+  python -I -u scripts/evals/replay/replay_condense_ab.py --out OUT --llama URL --rubric R ... --calls A.calls.jsonl ... --window 16384
+  python -I -u scripts/evals/replay/replay_condense_ab.py --out OUT --llama URL ... --pack 4 --result-size 8 --results-chars 130000 --window 65536
+  python -I scripts/evals/replay/replay_condense_ab.py --out OUT --summary
 """
 import argparse, json, os, re, statistics, sys
 from collections import deque

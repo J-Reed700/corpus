@@ -6,7 +6,7 @@ script needs torch and transformers plus the checker's own package; it does
 not assume where they are installed. Run it with whichever interpreter has
 them, for example:
 
-    "$EVAL_PYTHON" scripts/claim_checker_bakeoff.py --checker hhem-2.1-open
+    "$EVAL_PYTHON" scripts/evals/runners/claim_checker_bakeoff.py --checker hhem-2.1-open
 
 Checkers (each at its publisher's recommended decision rule):
 

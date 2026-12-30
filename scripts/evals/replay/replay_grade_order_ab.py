@@ -7,8 +7,8 @@ written a word about the answer. This replays the grader on the grading set's wr
 (correct, near_miss, partial, wrong, off_topic, contesting), with the fields in each order and everything else the same.
 `diagnostic_generation::evaluate` asks for `signal` before `feedback` and `evidenceQuote`, and `--diagnostic` replays it.
 
-  python -I -u scripts/replay_grade_order_ab.py --llama URL --out OUT.jsonl [--seeds 3] [--diagnostic]
-  python -I scripts/replay_grade_order_ab.py --summary OUT.jsonl
+  python -I -u scripts/evals/replay/replay_grade_order_ab.py --llama URL --out OUT.jsonl [--seeds 3] [--diagnostic]
+  python -I scripts/evals/replay/replay_grade_order_ab.py --summary OUT.jsonl
 
 An auth header comes from LLAMA_AUTH_HEADER_NAME and LLAMA_AUTH_HEADER_VALUE, never from a command line.
 """

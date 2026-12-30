@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the pinned llama-server sidecar binaries into crates/lattice-desktop/binaries/.
 #
-# Everything comes from scripts/llama-server.lock: the release to download,
+# Everything comes from scripts/sidecar/llama-server.lock: the release to download,
 # the repository that owns it, and the SHA-256 of every file. A file is only
 # installed if its hash matches the lock AND verify_llama_binaries.py proves it
 # is self-contained (and, for this machine's platform, that it actually runs).
@@ -9,9 +9,9 @@
 # that don't match are replaced, never kept.
 #
 # Usage:
-#   bash scripts/fetch-llama-binaries.sh               install / repair
-#   bash scripts/fetch-llama-binaries.sh --check       verify what is installed, download nothing
-#   bash scripts/fetch-llama-binaries.sh --update-lock after publishing a release: pin its hashes
+#   bash scripts/sidecar/fetch-llama-binaries.sh               install / repair
+#   bash scripts/sidecar/fetch-llama-binaries.sh --check       verify what is installed, download nothing
+#   bash scripts/sidecar/fetch-llama-binaries.sh --update-lock after publishing a release: pin its hashes
 #   add --no-run to skip executing the host binary, or --strict to fail when a
 #   Vulkan build can't be run because this machine has no Vulkan loader (CI)
 #   add --repin to let --update-lock replace a hash the lock already pins

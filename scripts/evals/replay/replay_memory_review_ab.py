@@ -6,15 +6,15 @@ On `conflicting_facts` the 9B answered "supported" for a transition whose later 
 two-thirds of the way through one long paragraph. This puts the reviewer's own request to the model for the conflict and
 for changes that must still pass or fail, under the shipped prompt, an added question, the rules as ordered lists, and both.
 
-  python -I -u scripts/replay_memory_review_ab.py --shipped A/prompts.rs --candidate B/prompts.rs \
+  python -I -u scripts/evals/replay/replay_memory_review_ab.py --shipped A/prompts.rs --candidate B/prompts.rs \
       --llama URL --out OUT.jsonl [--seeds 5]
-  python -I -u scripts/replay_memory_review_ab.py --shipped A/prompts.rs --candidate B/prompts.rs \
+  python -I -u scripts/evals/replay/replay_memory_review_ab.py --shipped A/prompts.rs --candidate B/prompts.rs \
       --claude claude-haiku-5-5 --budget 1 --out OUT.jsonl [--seeds 5]
-  python -I scripts/replay_memory_review_ab.py --summary OUT.jsonl
+  python -I scripts/evals/replay/replay_memory_review_ab.py --summary OUT.jsonl
 
 `--shipped` and `--candidate` are `conversation/memory/prompts.rs` from two checkouts; the candidate holds the lists. An
 auth header comes from LLAMA_AUTH_HEADER_NAME and LLAMA_AUTH_HEADER_VALUE, never from a command line. On Claude
-(scripts/replay_claude.py) the request is sent as the app's Claude adapter sends the reviewer's: adaptive thinking, the
+(scripts/evals/replay/replay_claude.py) the request is sent as the app's Claude adapter sends the reviewer's: adaptive thinking, the
 schema as its output format, no sampling settings; every call's price goes to OUT.jsonl.spend.jsonl.
 """
 import argparse

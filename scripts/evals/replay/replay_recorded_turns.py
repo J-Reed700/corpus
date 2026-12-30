@@ -9,9 +9,9 @@ The requests must come from a run made before the change, so `wording` needs a r
 from before 2026-11-01. `RUN.jsonl` is the eval's output, and its calls sit beside it
 in `RUN.jsonl.calls.jsonl`. Those hold whole prompts, so they are never committed.
 
-    ANTHROPIC_API_KEY=... python -X utf8 scripts/replay_recorded_turns.py wording haiku \
+    ANTHROPIC_API_KEY=... python -X utf8 scripts/evals/replay/replay_recorded_turns.py wording haiku \
         --repeats 5 --out out.jsonl RUN.jsonl
-    LLAMA_REPLAY_URL=... python -X utf8 scripts/replay_recorded_turns.py markers 27b \
+    LLAMA_REPLAY_URL=... python -X utf8 scripts/evals/replay/replay_recorded_turns.py markers 27b \
         --out out.jsonl RUN.jsonl
 
 The 27B reads LLAMA_AUTH_HEADER_NAME and LLAMA_AUTH_HEADER_VALUE when they are set.

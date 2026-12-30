@@ -2,10 +2,10 @@
 
 Those replays read their logs at the platform's default encoding, cp1252 on Windows, so a reply that wrote
 the real "£" was scored a miss against "Â£" (see the correction in
-evals/retrieval/2026-10-28-READING-EVERY-MODEL.md). Here a missed fact counts as noted when its line is an
+evals/retrieval/reports/2026-10-28-READING-EVERY-MODEL.md). Here a missed fact counts as noted when its line is an
 exact copy of the real passage. Prints the table that correction quotes.
 
-Usage: python scripts/rescore_reading_utf8.py
+Usage: python scripts/evals/runners/rescore_reading_utf8.py
 """
 import gzip
 import json

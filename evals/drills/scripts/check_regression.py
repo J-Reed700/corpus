@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compare a drill grading eval's report with a baseline of earlier runs on the same model.
 
-    python -X utf8 -I evals/drills/check_regression.py baseline REPORT.json [REPORT.json ...] > baseline.json
-    python -X utf8 -I evals/drills/check_regression.py check baseline.json REPORT.json
+    python -X utf8 -I evals/drills/scripts/check_regression.py baseline REPORT.json [REPORT.json ...] > baseline.json
+    python -X utf8 -I evals/drills/scripts/check_regression.py check baseline.json REPORT.json
 
 A model's answers vary between runs, so a drop counts only past the noise: 2 items, or the spread of wrong items
 between the baseline's runs when that is wider, taken from its worst run. Rates are compared, so a changed case set still compares.

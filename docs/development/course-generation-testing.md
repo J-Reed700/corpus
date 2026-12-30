@@ -41,7 +41,7 @@ Where the tests live (paths under `crates/lattice-learning/src/`):
 | Statement classes: sorting, the checks of each class, the bridge, the plan's calls | `lessons/content_verification/classify_tests.rs`, `class_checks_tests.rs`, `bridge_tests.rs`, `claim_ledger_tests.rs`, `lessons/call_plan_tests.rs` |
 | Cuts, sections that go, flow repairs | `lessons/content_verification/repair_tests.rs`, `sections_tests.rs` |
 | The admission gate and the sweep | `references/admission.rs` (inline), `references/source_library/admission_tests.rs` |
-| The acceptance run's scoring (claim classes design §3.11) | `scripts/test_score_lesson_acceptance.py` for `scripts/score_lesson_acceptance.py` |
+| The acceptance run's scoring (claim classes design §3.11) | `scripts/evals/tests/test_score_lesson_acceptance.py` for `scripts/evals/runners/score_lesson_acceptance.py` |
 | Repair progress stop | `lessons/content_verification/repair_progress_tests.rs` |
 | Claim extraction, coverage, checks, research, repair, resume | `lessons/content_verification/*_tests.rs`, `tests.rs`, and the `*_cases.json` fixtures beside them |
 | Quote re-anchoring | `lessons/teaching/citation_tests.rs` |
@@ -51,7 +51,7 @@ Where the tests live (paths under `crates/lattice-learning/src/`):
 The Python measurement scripts have their own tests, not run in CI:
 
 ```bash
-python3 -m unittest scripts/test_lesson_claim_pairs.py scripts/test_claim_checker_bakeoff.py
+python3 -m unittest scripts/evals/tests/test_lesson_claim_pairs.py scripts/evals/tests/test_claim_checker_bakeoff.py
 ```
 
 ### Checks CI runs
@@ -239,12 +239,12 @@ Also record per run: wall time per stage, the outline's linked-item count, refer
 
 The question: is the lesson judge a weak point, and would a second judge help? Measured on real lesson claims with labels the checkers never see.
 
-### Building a labelled set: `scripts/lesson_claim_pairs.py`
+### Building a labelled set: `scripts/evals/runners/lesson_claim_pairs.py`
 
 Run from the repo root. In pipeline order:
 
 1. **extract** pairs from a database with prepared lessons:
-   `python3 scripts/lesson_claim_pairs.py extract --db <run>/lesson.sqlite --subject dotnet --out cands.jsonl --calls <run> --pool-out pool.jsonl [--approved 35 --related 10 --rejected 15 --pool 20 --seed N]`
+   `python3 scripts/evals/runners/lesson_claim_pairs.py extract --db <run>/lesson.sqlite --subject dotnet --out cands.jsonl --calls <run> --pool-out pool.jsonl [--approved 35 --related 10 --rejected 15 --pool 20 --seed N]`
    It reads the stored reports in `learning_lesson_verifications`. `approved` pairs use the passage the judge cited; `related` pairs use the retrieved passage it did not cite that shares the most words with the claim; `rejected` pairs (needs `--calls`, the run's `call-N.json` files) are claims the judge answered unsupported. Every passage must be a verbatim span of the stored source; others are dropped and counted. The judge's verdict is kept in `pipeline_verdict` and never shown to labellers.
 2. **add-perturbed** minimal edits written by hand against pool passages:
    `add-perturbed --pool pool.jsonl --edits edits-<subject>.jsonl --out cands.jsonl` (each edit is `{pool_id, claim, intended_label, difficulty, note}`).
@@ -281,38 +281,38 @@ LATTICE_CLAIM_CHECKER=<checker> \
 
 Rows: `id, checker, label, difficulty, verdict, reason, latency_ms, batch, calls`.
 
-### Granite Guardian: `scripts/claim_checker_granite.py`
+### Granite Guardian: `scripts/evals/runners/claim_checker_granite.py`
 
 Granite Guardian 3.3 8B (Q8 GGUF at `~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf`) served by the bundled `crates/lattice-desktop/binaries/lattice-llama-server-aarch64-apple-darwin`. A typical start (the exact flags used on 2026-10-14 were not recorded):
 
 ```bash
 crates/lattice-desktop/binaries/lattice-llama-server-aarch64-apple-darwin \
   -m ~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf --port 8094 -c 8192
-python3 scripts/claim_checker_granite.py --url http://127.0.0.1:8094 \
+python3 scripts/evals/runners/claim_checker_granite.py --url http://127.0.0.1:8094 \
   --dataset evals/grounding/lesson-claims-w1/gold-w1.jsonl \
-  --out evals/grounding/results/2026-10-14-lesson-w1-granite-guardian-3.3-8b.jsonl [--think]
+  --out evals/grounding/results/2026-10-14-lesson-w1/2026-10-14-lesson-w1-granite-guardian-3.3-8b.jsonl [--think]
 ```
 
 The script builds IBM's prompt by hand and posts it to the raw `/completion` endpoint with `n_probs` and temperature 0. It must not use the chat endpoint: llama-server's chat endpoint treats the final assistant message (here, the claim under judgement) as a prefill of the judge's answer. Granite answers "yes" when the text is ungrounded, so supported means "no"; `score_supported` is P(no) / (P(yes) + P(no)). It resumes by skipping IDs already in `--out`. `--think` uses the reasoning mode and names the checker `...-think`.
 
-### MiniCheck and other local checkers: `scripts/claim_checker_bakeoff.py`
+### MiniCheck and other local checkers: `scripts/evals/runners/claim_checker_bakeoff.py`
 
 Runs one checker per process with local torch and transformers, no server. Use the eval venv at `~/.cache/lattice-eval-venv`:
 
 ```bash
-~/.cache/lattice-eval-venv/bin/python scripts/claim_checker_bakeoff.py --checker minicheck-flan-t5-large \
+~/.cache/lattice-eval-venv/bin/python scripts/evals/runners/claim_checker_bakeoff.py --checker minicheck-flan-t5-large \
   --dataset evals/grounding/lesson-claims-w1/gold-w1.jsonl --run-date 2026-10-14 [--device cpu --threads 4 --limit N]
 ```
 
 Checkers: `minicheck-roberta-large`, `minicheck-flan-t5-large`, `hhem-2.1-open`, `lettucedetect-base`, `lettucedetect-large` (binary verdicts only). It writes `<date>-<checker>.jsonl` and `.meta.json` into `--out-dir`; rename to the `<date>-lesson-w1-<checker>` form for this set.
 
-### Scoring: `scripts/claim_checker_bakeoff_score.py`
+### Scoring: `scripts/evals/runners/claim_checker_bakeoff_score.py`
 
 ```bash
-python3 scripts/claim_checker_bakeoff_score.py \
+python3 scripts/evals/runners/claim_checker_bakeoff_score.py \
   --dataset evals/grounding/lesson-claims-w1/gold-w1.jsonl \
   --both qwen3.8-27b-lesson-judge,granite-guardian-3.3-8b \
-  --json-out evals/grounding/results/2026-10-14-lesson-w1-scores.json \
+  --json-out evals/grounding/results/2026-10-14-lesson-w1/2026-10-14-lesson-w1-scores.json \
   evals/grounding/results/2026-10-14-lesson-w1-*.jsonl     # not the .meta.json files
 ```
 
@@ -360,7 +360,7 @@ Every live run of 2026-10-14 (baseline-1, wp1-1, wp3-outline-2, final-1 to final
 
 ## 7. Scored course eval
 
-The live test of §2 says pass or fail for one request. The scored eval measures the pipeline across a fixed set and says whether a change made it better: it runs every request of `evals/courses/course-eval-v1.json` (the three committed requests, their terse twins and, where it exists, the .NET request), scores each outline and lesson with mechanical checks and a judge, and compares two runs with `scripts/evals/runners/shipped_path_stats.py`, as the chat eval does. The protocol, with the exact commands, the recipe fields and the file layout, is [evals/courses/README.md](../../evals/courses/README.md). The design is [docs/design/2026-10-20-course-eval.md](../design/2026-10-20-course-eval.md).
+The live test of §2 says pass or fail for one request. The scored eval measures the pipeline across a fixed set and says whether a change made it better: it runs every request of `evals/courses/datasets/course-eval-v1.json` (the three committed requests, their terse twins and, where it exists, the .NET request), scores each outline and lesson with mechanical checks and a judge, and compares two runs with `scripts/evals/runners/shipped_path_stats.py`, as the chat eval does. The protocol, with the exact commands, the recipe fields and the file layout, is [evals/courses/README.md](../../evals/courses/README.md). The design is [docs/design/2026-10-20-course-eval.md](../design/2026-10-20-course-eval.md).
 
 The run procedure:
 
@@ -377,4 +377,4 @@ The web is replayed from a trace per request (`artifacts/course-eval/traces/`), 
 
 Since rubric `lattice-course-judge/2` the scored eval has a third slot per lesson, `<request>/<lesson>/quiz`: the lesson's quiz bank gets mechanical item checks (format validity for the eight formats, the key in the stem, length bias, duplicates, key/explanation conflicts, and an exact test that the keys are not bunched at one option position, which proves the authoring shuffle) and judged criteria Q1 to Q5, and the slot passes when the checks pass and at least 90 % of the items pass every criterion. L5 is retired into Q2 to Q4. The quiz judge must be another model than the course model. The live harness writes each Ready lesson's bank with the app's own `prepare_bank_now` and records it with its keys and numbers as `quiz-<sel>.json`; recorded runs from before it fall back to each lesson's own six questions. The details are in [evals/courses/README.md](../../evals/courses/README.md) and Appendix C of the [course eval design](../design/2026-10-20-course-eval.md).
 
-Whether the app grades answers correctly is measured separately, on the frozen grading set in `evals/courses/grading/`: learner answers of every persona to a fixed three-subject bank, scored with `scripts/course_eval_grading.py` against blind human labels (agreement, false-pass and false-fail rates, PPI-corrected pass rate, point error), with the rationale checks of the quizzes design §4.3a, a human label on each marked-down answer's reason judged against a predeclared bar recorded in the run's manifest (no fabricated reason, at least 80 % accepted, until the owner confirms it), and contest stability across three regrades. The grades come from the live hook `live_quiz_grading_eval`, which runs the app's own graders and keeps the model's raw output. The procedure and the rule for making a v2 instead of editing a frozen set are in the README's "Grading set" section. Every grader function has an offline test (`scripts/test_course_eval_*rag_eval.py`), run by the eval-integrity workflow.
+Whether the app grades answers correctly is measured separately, on the frozen grading set in `evals/courses/grading/`: learner answers of every persona to a fixed three-subject bank, scored with `scripts/evals/runners/course_eval_grading.py` against blind human labels (agreement, false-pass and false-fail rates, PPI-corrected pass rate, point error), with the rationale checks of the quizzes design §4.3a, a human label on each marked-down answer's reason judged against a predeclared bar recorded in the run's manifest (no fabricated reason, at least 80 % accepted, until the owner confirms it), and contest stability across three regrades. The grades come from the live hook `live_quiz_grading_eval`, which runs the app's own graders and keeps the model's raw output. The procedure and the rule for making a v2 instead of editing a frozen set are in the README's "Grading set" section. Every grader function has an offline test (`scripts/test_course_eval_*rag_eval.py`), run by the eval-integrity workflow.

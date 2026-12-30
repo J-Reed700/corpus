@@ -5,9 +5,9 @@ A synthesis maps parts of its entries to chunk notes, may merge groups of notes,
 prompt is a closed-book chat turn: no evidence, so chat/prompting.rs renders it in the no-context template, and the
 model reads the whole prompt as "The user asked", then that no passages were available, then "Answer from general
 knowledge". Inside it, every prompt lists its sections and rules first and ends on the material, the shape the handoff
-note had: see evals/conversation-memory/2026-10-30-HANDOFF-RULES-LAST.md.
+note had: see evals/conversation-memory/reports/2026-10-30-HANDOFF-RULES-LAST.md.
 
-Entries are the conversations scripts/replay_handoff_ab.py builds from desktop-path-v1. A map reads two; a merge or a
+Entries are the conversations scripts/evals/replay/replay_handoff_ab.py builds from desktop-path-v1. A map reads two; a merge or a
 reduce reads three chunk notes, the same notes in every arm, written by the SENT arm's map. An output is scored on its
 sections, in order, with nothing before the first, on the rubric facts it keeps of those its material stated, on
 whether it says it is not backed by the user's documents, and on its length.
@@ -20,9 +20,9 @@ Arms:
 
 --system is the app's default chat system prompt, taken from a recorded call.
 
-  python -X utf8 -I -u scripts/replay_synthesis_ab.py --out OUT --answers A.jsonl --system S.txt
+  python -X utf8 -I -u scripts/evals/replay/replay_synthesis_ab.py --out OUT --answers A.jsonl --system S.txt
       [--llama URL | --claude MODEL ...]
-  python -X utf8 -I scripts/replay_synthesis_ab.py --out OUT --answers A.jsonl --summary
+  python -X utf8 -I scripts/evals/replay/replay_synthesis_ab.py --out OUT --answers A.jsonl --summary
 """
 import argparse, json, os, random, statistics, sys
 

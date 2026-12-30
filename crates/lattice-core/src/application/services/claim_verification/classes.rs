@@ -3,7 +3,7 @@
 //! passages, and the knowledge judge asks the model alone whether a statement
 //! is standard knowledge. Both answer one small JSON object the application
 //! reads, under the prompts the replay measured
-//! (evals/grounding/claim-classes/replay_classes.py).
+//! (evals/grounding/claim-classes/scripts/replay_classes.py).
 use super::*;
 use crate::application::ports::llm_port::ThinkingMode;
 use crate::application::services::model_contract::ask::{

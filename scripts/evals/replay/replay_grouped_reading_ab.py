@@ -16,14 +16,14 @@ Arms, all live on one server, each on the same saved reading prompts:
 
 Each arm is timed on a warm prefix: before it, one token is asked on the message without its instruction, so
 the first arm does not pay the cold prompt alone. The parsing, the copy check (`locate`), attribution and the
-fact scoring are scripts/replay_close_read_ab.py's own, imported, so every arm is judged the same way.
+fact scoring are scripts/evals/replay/replay_close_read_ab.py's own, imported, so every arm is judged the same way.
 
-  python -I -u scripts/replay_grouped_reading_ab.py --out OUT --llama http://127.0.0.1:8089 \\
+  python -I -u scripts/evals/replay/replay_grouped_reading_ab.py --out OUT --llama http://127.0.0.1:8089 \\
     --rubric R1 --rubric R2 ... --calls A.calls.jsonl --calls B.calls.jsonl ... [--arms SHIPPED,G1,G2,G4]
-  python -I -u scripts/replay_grouped_reading_ab.py --out OUT --claude claude-haiku-5-5 --budget 10 ...
-  python -I scripts/replay_grouped_reading_ab.py --out OUT --summary
+  python -I -u scripts/evals/replay/replay_grouped_reading_ab.py --out OUT --claude claude-haiku-5-5 --budget 10 ...
+  python -I scripts/evals/replay/replay_grouped_reading_ab.py --out OUT --summary
 
-On Claude (scripts/replay_claude.py) the message every group shares is cached, so a group pays for its own
+On Claude (scripts/evals/replay/replay_claude.py) the message every group shares is cached, so a group pays for its own
 passages and instruction only; nothing else about the request differs.
 """
 import argparse, collections, json, os, re, statistics, sys

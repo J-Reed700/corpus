@@ -52,7 +52,7 @@ memory hub (`crates/lattice-hub/`), hosted by the `lattice-hub` binary
 MCP clients through `crates/lattice-mcp-stdio/`.
 
 Its current routes (source of truth:
-[`crates/lattice-mcp/src/protocol.rs`](../crates/lattice-mcp/src/protocol.rs)) are:
+[`crates/lattice-mcp/src/protocol.rs`](../../crates/lattice-mcp/src/protocol.rs)) are:
 
 - `POST /mcp` — authenticated JSON-RPC 2.0 endpoint supporting MCP protocol
   revisions `2025-06-18`, `2025-03-26`, and `2024-11-05` with no
@@ -75,7 +75,7 @@ pre-release and update in lockstep with `lattice-hub` and `lattice-mcp-stdio`.
 
 ## Sync HTTP scaffold
 
-[`crates/lattice-sync/`](../crates/lattice-sync/README.md) contains an implemented Axum service
+[`crates/lattice-sync/`](../../crates/lattice-sync/README.md) contains an implemented Axum service
 scaffold. The desktop application does not call it yet. Its current routes are:
 
 - `GET /healthz`
@@ -87,8 +87,8 @@ scaffold. The desktop application does not call it yet. Its current routes are:
 - `GET /v1/sync/status/{device_id}`
 
 The route registration is the source of truth:
-[`crates/lattice-sync/src/http/mod.rs`](../crates/lattice-sync/src/http/mod.rs) and
-[`crates/lattice-sync/src/http/routes/sync.rs`](../crates/lattice-sync/src/http/routes/sync.rs).
+[`crates/lattice-sync/src/http/mod.rs`](../../crates/lattice-sync/src/http/mod.rs) and
+[`crates/lattice-sync/src/http/routes/sync.rs`](../../crates/lattice-sync/src/http/routes/sync.rs).
 
 `v1` is the current route namespace, not a production stability or support
 promise. While the service remains a disconnected scaffold, request and response

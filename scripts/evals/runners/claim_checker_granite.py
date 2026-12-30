@@ -11,7 +11,7 @@ publisher's: the claim is supported when the generated score is "no".
 `score_supported` is P(no) / (P(yes) + P(no)) at the score token, read from
 the top log-probabilities, for threshold analysis.
 
-    python3 scripts/claim_checker_granite.py --url http://127.0.0.1:8094 \
+    python3 scripts/evals/runners/claim_checker_granite.py --url http://127.0.0.1:8094 \
         --dataset evals/grounding/lesson-claim-pairs-v1.jsonl \
         --out evals/grounding/results/<date>-granite-guardian-3.3-8b.jsonl
 """

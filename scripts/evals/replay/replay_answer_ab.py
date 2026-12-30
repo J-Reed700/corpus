@@ -1,6 +1,6 @@
 """Offline A/B of how a grounded answer is written, scored on the answers themselves.
 
-On the saved reading prompts of scripts/replay_grouped_reading_ab.py (the same questions, passages and rubric
+On the saved reading prompts of scripts/evals/replay/replay_grouped_reading_ab.py (the same questions, passages and rubric
 facts), four ways to write the answer, every arm live on one server:
 
   DIRECT    the answer from the passages alone: the reading instruction taken back, as before reading existed.
@@ -15,8 +15,8 @@ A reading with no verified copy is withdrawn, as the app does: NOTES and NOTESV 
 forbid tool calls in every arm (a replay cannot run them), so the arms differ only in how the answer is written.
 A fact counts when the answer states it in one of the rubric's accepted forms (replay_close_read_ab.missing).
 
-  python -X utf8 -I -u scripts/replay_answer_ab.py --out OUT --llama URL --rubric R ... --calls C ... [--arms ...]
-  python -X utf8 -I scripts/replay_answer_ab.py --out OUT --summary
+  python -X utf8 -I -u scripts/evals/replay/replay_answer_ab.py --out OUT --llama URL --rubric R ... --calls C ... [--arms ...]
+  python -X utf8 -I scripts/evals/replay/replay_answer_ab.py --out OUT --summary
 """
 import argparse, json, os, statistics, sys
 

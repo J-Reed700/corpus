@@ -12,8 +12,8 @@ was measured. Results live under `results/<model>/`, and every result names its 
 | Build, the lesson links | Does each lesson link really break the sentences it cites? | at least 95% of the links shown | by hand, from the sentences under each key issue and the lesson checks |
 | Build, the fit checks | Does the passage check pass only places that teach the lesson, and the code fit check only lessons code can show? | reported | by hand, from the verdicts and reasons the copy stores in `learning_drill_passage_checks` and `learning_drill_code_checks` |
 
-Write-ups are dated files beside this one. The first is [2026-11-05-FIRST-MEASUREMENT.md](2026-11-05-FIRST-MEASUREMENT.md).
-[2026-11-08-DRILLS-IN-THE-COURSE.md](2026-11-08-DRILLS-IN-THE-COURSE.md) measures the drills built from a course's lessons,
+Write-ups are dated files beside this one. The first is [2026-11-05-FIRST-MEASUREMENT.md](reports/2026-11-05-FIRST-MEASUREMENT.md).
+[2026-11-08-DRILLS-IN-THE-COURSE.md](reports/2026-11-08-DRILLS-IN-THE-COURSE.md) measures the drills built from a course's lessons,
 and the checks that decide which lessons and passages they are built from.
 
 ## Run them
@@ -68,7 +68,7 @@ Run the grading eval on the changed code and compare its report with the baselin
 regression, 1 a regression, and 2 means the reports cannot be compared, for instance when the models differ:
 
 ```sh
-python -X utf8 -I evals/drills/check_regression.py check evals/drills/results/claude-haiku-5-5/grading/baseline.json run-1.json
+python -X utf8 -I evals/drills/scripts/check_regression.py check evals/drills/results/claude-haiku-5-5/grading/baseline.json run-1.json
 ```
 
 A run of the lesson set is compared with its own baseline, `results/claude-haiku-5-5/grading-lesson/baseline.json`.
@@ -78,7 +78,7 @@ runs when that is wider. An item every baseline run got right and this run got w
 that is meant to move the numbers ends with a new baseline, made from at least three runs:
 
 ```sh
-python -X utf8 -I evals/drills/check_regression.py baseline run-1.json run-2.json run-3.json > baseline.json
+python -X utf8 -I evals/drills/scripts/check_regression.py baseline run-1.json run-2.json run-3.json > baseline.json
 ```
 
-The checker's own tests: `python -X utf8 -I evals/drills/test_check_regression.py`.
+The checker's own tests: `python -X utf8 -I evals/drills/scripts/test_check_regression.py`.

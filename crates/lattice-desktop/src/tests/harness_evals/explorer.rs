@@ -1,7 +1,7 @@
 //! Shipped Explorer harness evaluation: drives the real `ExplorerTurn`,
 //! `FOLDER_TEMPLATE`, `FOLDER_POLICY`, `read_file`/`search_files`/`list_directory`/
 //! `find_files` tools, 7-stage `run_turn`, and `[fN:start-end]` file-reference
-//! resolution against `evals/explorer/tasks-v1.json` and its corpus.
+//! resolution against `evals/explorer/datasets/tasks-v1.json` and its corpus.
 
 use crate::features::conversation::chat::test_runtime::{EmptyRecords, FakeRuntime};
 use crate::features::conversation::chat::{run_eval_turn, ToolPreferences};

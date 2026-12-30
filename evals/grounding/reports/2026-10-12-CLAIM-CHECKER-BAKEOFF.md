@@ -4,8 +4,8 @@ Item 13 of the LLM-stack audit asks whether Lattice's claim checker, a
 lexical pre-check followed by a first-token logprob judge on the local model,
 is the right one, or whether a dedicated grounding model would do better. This
 report measures it against MiniCheck, HHEM-2.1-open and LettuceDetect on the
-101 labelled pairs in [`claim-pairs-v1.jsonl`](claim-pairs-v1.jsonl)
-([README](README.md)). It reports; nothing in the checker was changed.
+101 labelled pairs in [`claim-pairs-v1.jsonl`](../datasets/claim-pairs-v1.jsonl)
+([README](../README.md)). It reports; nothing in the checker was changed.
 
 ## Summary
 
@@ -37,11 +37,11 @@ report measures it against MiniCheck, HHEM-2.1-open and LettuceDetect on the
 | | |
 | --- | --- |
 | pairs | 101: 40 supported, 36 unsupported, 25 contradicted. Synthetic, written to stress named failure modes, one annotator. |
-| Lattice | The shipped `GroundingVerifier::verify` via [`crates/lattice-desktop/examples/claim_checker_eval.rs`](../../crates/lattice-desktop/examples/claim_checker_eval.rs). Each pair is a one-paragraph answer ending in `[1]`, with the passage as source 1. Two runs: no judge (`lattice-lexical`) and with the judge (`lattice`). |
+| Lattice | The shipped `GroundingVerifier::verify` via [`crates/lattice-desktop/examples/claim_checker_eval.rs`](../../../crates/lattice-desktop/examples/claim_checker_eval.rs). Each pair is a one-paragraph answer ending in `[1]`, with the passage as source 1. Two runs: no judge (`lattice-lexical`) and with the judge (`lattice`). |
 | judge model | unsloth Qwen3.5-9B Q4_K_M on the bundled llama-server (llama.cpp v0.6.0), Metal, `-ngl 99 --ctx-size 4096 -np 1 --jinja`. Greedy, as the default verification settings ask. |
 | thinking | Off, set server-wide with `--chat-template-kwargs '{"enable_thinking":false}'`. Lattice's client sends no switch. A probe showed the rendered prompt ending in an empty `<think></think>`, and all 81 judge calls returned no reasoning text. |
-| external | One process per checker on CPU with 4 threads (torch 2.14.1, transformers 5.19.0), via [`scripts/claim_checker_bakeoff.py`](../../scripts/claim_checker_bakeoff.py). Each used its publisher's decision rule: MiniCheck P(supported) > 0.5, HHEM score ≥ 0.5, LettuceDetect "any token hallucinated". Revisions are recorded in `results/*.meta.json`. |
-| scoring | [`scripts/claim_checker_bakeoff_score.py`](../../scripts/claim_checker_bakeoff_score.py). Binary view, "supported" positive. Lattice's "unverified" counts as not supported. 95% bootstrap CI over pairs. |
+| external | One process per checker on CPU with 4 threads (torch 2.14.1, transformers 5.19.0), via [`scripts/claim_checker_bakeoff.py`](../../../scripts/evals/runners/claim_checker_bakeoff.py). Each used its publisher's decision rule: MiniCheck P(supported) > 0.5, HHEM score ≥ 0.5, LettuceDetect "any token hallucinated". Revisions are recorded in `results/*.meta.json`. |
+| scoring | [`scripts/claim_checker_bakeoff_score.py`](../../../scripts/evals/runners/claim_checker_bakeoff_score.py). Binary view, "supported" positive. Lattice's "unverified" counts as not supported. 95% bootstrap CI over pairs. |
 | machine | Apple M3 Max, 36 GB |
 
 ## Results

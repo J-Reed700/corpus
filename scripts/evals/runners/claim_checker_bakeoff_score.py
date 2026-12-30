@@ -20,7 +20,7 @@ verdict, so in the binary view it falls on the negative side. Its count is
 reported separately so that a cautious checker is not mistaken for an
 accurate one.
 
-    python3 scripts/claim_checker_bakeoff_score.py \
+    python3 scripts/evals/runners/claim_checker_bakeoff_score.py \
         --library evals/retrieval/datasets/synthetic-library-v3.json \
         evals/grounding/results/2026-10-12-bakeoff/2026-10-12-*.jsonl
 """

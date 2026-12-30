@@ -12,7 +12,7 @@ would have been cut to fill it.
 Approximations: the model is taken to make the same calls when its results are cut, and to answer where it
 answered; the first round's window uses the measured rate, where the app starts from the backend's calibrated one.
 
-  python -I scripts/condense_reach.py RUN.jsonl.calls.jsonl 16384 32768 65536 131072 196608
+  python -I scripts/evals/runners/condense_reach.py RUN.jsonl.calls.jsonl 16384 32768 65536 131072 196608
 """
 import json
 import math

@@ -5,7 +5,7 @@ Input: a copy of the app's `lattice.db` after the app's own job prepared the les
 database is opened read-only. The report names ids, classes, states, counts, titles and addresses of saved pages
 and the model each record names, and never the text of a page or of a statement.
 
-  python scripts/score_lesson_acceptance.py PATH/TO/lattice.db [--lesson f36400bc]
+  python scripts/evals/runners/score_lesson_acceptance.py PATH/TO/lattice.db [--lesson f36400bc]
 
 Exit status 0 when every hard check passes, 1 otherwise; the report says which failed.
 

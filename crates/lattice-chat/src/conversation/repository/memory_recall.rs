@@ -30,7 +30,7 @@ const EXCERPT_CHARS: usize = 600;
 /// keeps each statement at 96 bind parameters (well under `SQLITE_MAX_VARIABLE_NUMBER`).
 const TERMS_PER_UNION: usize = 32;
 /// Single-term FTS5 lookup repeated via `UNION ALL` in `memory_messages_holding`.
-/// Kept as a complete static SQL statement so `scripts/check-sql-contracts.py`
+/// Kept as a complete static SQL statement so `scripts/checks/check-sql-contracts.py`
 /// validates its table and column names against migrations with `EXPLAIN`.
 const TERM_HOLDER_BRANCH_SQL: &str =
     "SELECT ? AS term_idx, message_id FROM conversation_search_fts \

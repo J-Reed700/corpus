@@ -10,7 +10,7 @@ that matters is a false claim dropped as talk.
 Labels and false claims: `evals/tutor/datasets/session-talk-v1.json`. Each saved row names the model the server says it serves.
 
 Usage, with LLAMA_AUTH_HEADER_NAME and LLAMA_AUTH_HEADER_VALUE set for a server that wants them:
-  python -X utf8 scripts/replay_session_talk.py URL OUT.jsonl RUN.jsonl[.gz] ...
+  python -X utf8 scripts/evals/replay/replay_session_talk.py URL OUT.jsonl RUN.jsonl[.gz] ...
 """
 import argparse
 import gzip

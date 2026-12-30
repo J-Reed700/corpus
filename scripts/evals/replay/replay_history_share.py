@@ -24,7 +24,7 @@ It is a replay, not the shipped path. The app also keeps a ledger of what the us
 stated, which this leaves out, and its recall is richer than the overlap used here,
 so a small share should look worse here than it would there.
 
-    LLAMA_REPLAY_URL=... python -X utf8 scripts/replay_history_share.py \
+    LLAMA_REPLAY_URL=... python -X utf8 scripts/evals/replay/replay_history_share.py \
         --system chat-system.txt --out results.jsonl
 """
 import argparse

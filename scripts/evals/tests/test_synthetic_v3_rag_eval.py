@@ -21,7 +21,7 @@ class SyntheticLibraryV3Tests(unittest.TestCase):
         cls.text = generator.render(cls.dataset)
 
     def test_the_committed_fixture_is_what_the_generator_produces(self):
-        self.assertTrue(FIXTURE.exists(), 'run scripts/build_synthetic_library_v3.py')
+        self.assertTrue(FIXTURE.exists(), 'run scripts/evals/runners/build_synthetic_library_v3.py')
         self.assertEqual(FIXTURE.read_text(encoding='utf-8'), self.text,
                          'the fixture is stale or was hand-edited; regenerate it')
 

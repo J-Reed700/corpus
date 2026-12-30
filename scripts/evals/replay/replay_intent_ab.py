@@ -7,9 +7,9 @@ and needsWeb false. isFollowup is true on the later turns of its multi-turn item
 subject ("Unrelated question: …", "Different subject: …"). The intent request samples (temperature 0.7 in
 the app), so each arm is asked with several seeds.
 
-  python -X utf8 -I -u scripts/replay_intent_ab.py --out OUT --llama URL --calls C.calls.jsonl.gz ... [--seeds 5]
-  python -X utf8 -I -u scripts/replay_intent_ab.py --out OUT --claude claude-haiku-5-5 --budget 1 --calls ...
-  python -X utf8 -I scripts/replay_intent_ab.py --out OUT --summary
+  python -X utf8 -I -u scripts/evals/replay/replay_intent_ab.py --out OUT --llama URL --calls C.calls.jsonl.gz ... [--seeds 5]
+  python -X utf8 -I -u scripts/evals/replay/replay_intent_ab.py --out OUT --claude claude-haiku-5-5 --budget 1 --calls ...
+  python -X utf8 -I scripts/evals/replay/replay_intent_ab.py --out OUT --summary
 """
 import argparse, collections, gzip, json, os, sys
 

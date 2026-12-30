@@ -7,9 +7,9 @@ four, after the cut message, each group shown in full (with its document heading
 are judged as replay_grouped_reading_ab.py judges a group's: a verified copy from a passage that states a fact.
 The comparison is G4 on the uncut prompt (that script's records), where the same passages sat in the window.
 
-  python -I -u scripts/replay_cut_evidence_ab.py --out OUT --llama http://127.0.0.1:8089 --rubric R ... \\
+  python -I -u scripts/evals/replay/replay_cut_evidence_ab.py --out OUT --llama http://127.0.0.1:8089 --rubric R ... \\
     --calls A.calls.jsonl ... [--cut 0.5]
-  python -I scripts/replay_cut_evidence_ab.py --out OUT --summary --uncut G4_RECORDS.jsonl
+  python -I scripts/evals/replay/replay_cut_evidence_ab.py --out OUT --summary --uncut G4_RECORDS.jsonl
 """
 import argparse, json, math, os, re, statistics, sys
 

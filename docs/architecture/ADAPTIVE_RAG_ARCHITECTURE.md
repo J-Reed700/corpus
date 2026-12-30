@@ -82,4 +82,4 @@ Provide a modern, low-latency, citation-grounded architecture for Lattice that:
 
 4. Continuous eval
 - Track groundedness, citation precision, abstention quality, latency, and cost per answer.
-- Offline harnesses exist (`scripts/rag_eval.py`, `scripts/chat_rag_eval.py`, datasets in `evals/`); nothing runs them continuously.
+- Offline harnesses exist (`scripts/evals/runners/rag_eval.py`, `scripts/evals/runners/chat_rag_eval.py`, datasets in `evals/`); nothing runs them continuously.

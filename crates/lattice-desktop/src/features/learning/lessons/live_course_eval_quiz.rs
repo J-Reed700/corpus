@@ -11,8 +11,8 @@
 //!   beside the checked rationale, with three regrades of each contested
 //!   answer.
 //!
-//! Both record outcomes and never assert on one; `scripts/course_eval.py` and
-//! `scripts/course_eval_grading.py` score what they write.
+//! Both record outcomes and never assert on one; `scripts/evals/runners/course_eval.py` and
+//! `scripts/evals/runners/course_eval_grading.py` score what they write.
 use super::*;
 use crate::features::learning::assessment_engine::{
     LearningAssessmentCandidate, LearningAssessmentKey, LearningAssessmentResponse,
@@ -309,7 +309,7 @@ fn numeric_json(numeric: &Option<LearningNumericKey>) -> Value {
 }
 
 /// A bank item in the eval's item shape (the header of
-/// `scripts/course_eval_quiz.py`), with its key.
+/// `scripts/evals/runners/course_eval_quiz.py`), with its key.
 pub(super) fn eval_item(
     stored: &StoredCandidate,
     origin: &str,

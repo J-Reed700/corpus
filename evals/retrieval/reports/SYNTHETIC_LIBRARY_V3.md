@@ -194,7 +194,7 @@ python3 scripts/compare_rag_eval.py evals/retrieval/synthetic-library-v3.json \
 
 Until these were added no query needed more than two passages of one document and no
 document was near-repetitive, so a cap on chunks per document could not move any
-score in either direction ([`docs/design/2026-10-23-per-document-cap.md`](../../docs/design/2026-10-23-per-document-cap.md),
+score in either direction ([`docs/design/2026-10-23-per-document-cap.md`](../../../docs/design/2026-10-23-per-document-cap.md),
 section 2). The two dimensions above make it measurable:
 
 - `many passages from one document` shows the cap's harm: passage recall@10 can
@@ -213,7 +213,7 @@ as before. The terse slice leaves them out (`EXCLUDED_DIMENSIONS` in
 `scripts/terse_slice.py`), so its population and length targets are unchanged.
 
 The same twelve long records back the `long-document` items in
-[`desktop-path-v1.json`](desktop-path-v1.json), one per record, each asking for all six facts.
+[`desktop-path-v1.json`](../datasets/desktop-path-v1.json), one per record, each asking for all six facts.
 
 ## Known limits
 

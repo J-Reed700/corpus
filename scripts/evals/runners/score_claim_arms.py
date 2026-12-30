@@ -1,7 +1,7 @@
-"""Scores the claim judge's prompt arms and batch sizes (evals/grounding/2026-10-29-CLAIM-PROMPT-ARMS.md).
+"""Scores the claim judge's prompt arms and batch sizes (evals/grounding/reports/2026-10-29-CLAIM-PROMPT-ARMS.md).
 
-  python -I scripts/score_claim_arms.py [DIR]
-  python -I scripts/score_claim_arms.py --paired [DIR]
+  python -I scripts/evals/runners/score_claim_arms.py [DIR]
+  python -I scripts/evals/runners/score_claim_arms.py --paired [DIR]
 
 DIR holds `<model>-<set>-<arm>-<repeat>.jsonl[.gz]` (default evals/grounding/results/2026-10-29-claim-arms) or
 `<model>-<set>-b<N>.jsonl[.gz]`. Each cell is claims, gate right / false supported / false rejected, and the

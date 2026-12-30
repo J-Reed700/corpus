@@ -7,14 +7,14 @@ turn's last request finishes and before its next one is sent).
   WARM   one token asked on the message without its instruction first, so a hybrid model's server keeps a
          checkpoint where every group's prompt diverges.
 
-The turn is main's grouped reading of a saved reading prompt (scripts/replay_grouped_reading_ab.py's G4); the
+The turn is main's grouped reading of a saved reading prompt (scripts/evals/replay/replay_grouped_reading_ab.py's G4); the
 background request is another question's first group request, cut at BACKGROUND_TOKENS. Every message opens with
 a fresh nonce, so no arm or background request finds its prompt in the server's RAM cache, and each arm starts
 after a background request. Arm order alternates.
 
-  python -I -u scripts/replay_slot_hold.py --out OUT --llama http://127.0.0.1:8089 --rubric R ... \\
+  python -I -u scripts/evals/replay/replay_slot_hold.py --out OUT --llama http://127.0.0.1:8089 --rubric R ... \\
     --calls A.calls.jsonl ... [--turns 12] [--arms COLD,WARM,COLD-FREE,WARM-FREE]
-  python -I scripts/replay_slot_hold.py --out OUT --summary
+  python -I scripts/evals/replay/replay_slot_hold.py --out OUT --summary
 """
 import argparse, json, os, statistics, sys, time, uuid
 

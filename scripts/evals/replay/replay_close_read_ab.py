@@ -1,6 +1,6 @@
 """Offline A/B for the close-read fix (docs/design/2026-10-24-close-read-precision.md §3; results and the
-command lines in evals/retrieval/2026-10-24-CLOSE-READ.md). The helpers and close_read of
-scripts/replay_reading_ab.py are copied below verbatim so C0R0 behaves exactly as there (that script runs its
+command lines in evals/retrieval/reports/2026-10-24-CLOSE-READ.md). The helpers and close_read of
+scripts/evals/replay/replay_reading_ab.py are copied below verbatim so C0R0 behaves exactly as there (that script runs its
 whole flow at import, so it cannot be imported).
 
 Stage 1, the close read, per close-read reading (a verified copy after attribution + ordinal parse):
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from replay_model import model_of  # noqa: E402
 
-# ---------- copied verbatim from scripts/replay_reading_ab.py ----------
+# ---------- copied verbatim from scripts/evals/replay/replay_reading_ab.py ----------
 READ_OLD = ("Before answering, go through every numbered passage above in order and write one line for each: its label, "
             "then the sentences of that passage that bear on my question, copied exactly as written and in the passage's "
             "own language. For a passage that says nothing bearing on my question, write its label and a single hyphen. "
@@ -204,7 +204,7 @@ def reading_metrics(lines, noted, fl):
 
 # ---------- server (no timeouts; dry mode stubs /props and /tokenize and never calls the model) ----------
 URL, DRY, N_CTX, DRY_SENT = None, False, None, []
-CLAUDE = None  # scripts/replay_claude.py when the replay runs on Claude
+CLAUDE = None  # scripts/evals/replay/replay_claude.py when the replay runs on Claude
 MODEL = None
 
 

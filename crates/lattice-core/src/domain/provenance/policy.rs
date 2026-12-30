@@ -37,7 +37,7 @@ pub struct Policy {
 /// The policy in force. Each value's derivation:
 ///
 /// - `copy_overlap_threshold`, `contained_copy_threshold`: derived from the
-///   labelled pairs in `evals/provenance/independence-pairs-v1.jsonl` by the
+///   labelled pairs in `evals/provenance/datasets/independence-pairs-v1.jsonl` by the
 ///   threshold sweep (`fixture_tests::the_copy_thresholds_are_the_sweeps_f1_optimum`):
 ///   the centre of the widest run of 0.01-grid thresholds with the highest F1
 ///   for "copy" (overlap ratio) and for "copy or contains" (contained ratio,

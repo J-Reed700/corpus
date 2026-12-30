@@ -1,4 +1,4 @@
-"""Tests for check_regression.py. Run: python -X utf8 -I evals/drills/test_check_regression.py"""
+"""Tests for check_regression.py. Run: python -X utf8 -I evals/drills/scripts/test_check_regression.py"""
 import importlib.util
 import pathlib
 import unittest

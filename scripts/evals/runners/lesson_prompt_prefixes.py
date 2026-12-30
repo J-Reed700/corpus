@@ -4,7 +4,7 @@ already sent in one of the ten calls before it, anywhere in the prompt (what a l
 first could reuse). Repeated text is counted by 64-character windows. Grouped by the call's step (its system
 prompt).
 
-usage: python -I scripts/lesson_prompt_prefixes.py CALLS_DIR
+usage: python -I scripts/evals/runners/lesson_prompt_prefixes.py CALLS_DIR
 """
 import collections, glob, json, os, re, sys
 

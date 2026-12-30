@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score course and lesson generation runs of the course eval.
 
-The Rust harness (`live_course_eval`, run by `scripts/course-eval.sh run`) writes one raw directory per request.
+The Rust harness (`live_course_eval`, run by `scripts/evals/runners/course-eval.sh run`) writes one raw directory per request.
 This script turns it into a committed result in the shapes `shipped_path_stats.py compare`, `calibration-sample`
 and `calibration-score` read. Design: docs/design/2026-10-20-course-eval.md.
 

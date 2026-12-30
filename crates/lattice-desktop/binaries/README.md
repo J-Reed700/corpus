@@ -1,6 +1,6 @@
 # Sidecar Binaries
 
-This directory holds the `llama-server` sidecar binaries that ship inside the Lattice installer and run local GGUF models. They are **not committed**. `scripts/fetch-llama-binaries.sh` installs them from a GitHub Release pinned in `scripts/llama-server.lock`.
+This directory holds the `llama-server` sidecar binaries that ship inside the Lattice installer and run local GGUF models. They are **not committed**. `scripts/sidecar/fetch-llama-binaries.sh` installs them from a GitHub Release pinned in `scripts/sidecar/llama-server.lock`.
 
 ## Guarantees
 
@@ -8,7 +8,7 @@ Each guarantee has a check that fails loudly when it breaks:
 
 | Guarantee | Enforced by |
 |---|---|
-| Every binary is one self-contained file: only OS-provided libraries (plus the system Vulkan loader for the Vulkan builds), no rpaths, macOS minimum ≤ `macos_min`, glibc ≤ `glibc_max`, static C++ runtime, no OpenMP | `scripts/verify_llama_binaries.py`, run by the build workflow, the fetch script and CI |
+| Every binary is one self-contained file: only OS-provided libraries (plus the system Vulkan loader for the Vulkan builds), no rpaths, macOS minimum ≤ `macos_min`, glibc ≤ `glibc_max`, static C++ runtime, no OpenMP | `scripts/sidecar/verify_llama_binaries.py`, run by the build workflow, the fetch script and CI |
 | The binary for each runner starts after its build tree is deleted | `llama-build.yml` (`--run`) |
 | A published release never changes | `llama-build.yml` refuses to publish over an existing release; the lock pins every file's SHA-256 |
 | The installed files are exactly the pinned ones | `fetch-llama-binaries.sh` replaces anything that doesn't match the lock; CI's `sidecar-binaries` job fetches, verifies and runs them on macOS, Windows and Linux |
@@ -46,8 +46,8 @@ sidecar whose checksum does not match the lock.
 
 ## Bumping llama.cpp or rebuilding
 
-1. In `scripts/llama-server.lock`, set `llama_cpp_tag` and its dereferenced 40-char commit SHA `llama_cpp_commit` (for a rebuild, keep both), set `release` to `llama/<llama_cpp_tag>-r<N>` with a new `N`, and delete the `sha256` lines.
-   From a checkout of that upstream tag, run `python3 crates/lattice-desktop/scripts/sidecar/update-llama-architectures.py /path/to/llama.cpp`. Commit the generated `scripts/llama-architectures.txt` with the pin. Download compatibility checks inspect the selected GGUF header against this list; a test rejects a manifest from a different engine tag. Recognizing an architecture does not guarantee enough memory or support for every quantization.
+1. In `scripts/sidecar/llama-server.lock`, set `llama_cpp_tag` and its dereferenced 40-char commit SHA `llama_cpp_commit` (for a rebuild, keep both), set `release` to `llama/<llama_cpp_tag>-r<N>` with a new `N`, and delete the `sha256` lines.
+   From a checkout of that upstream tag, run `python3 crates/lattice-desktop/scripts/sidecar/update-llama-architectures.py /path/to/llama.cpp`. Commit the generated `scripts/sidecar/llama-architectures.txt` with the pin. Download compatibility checks inspect the selected GGUF header against this list; a test rejects a manifest from a different engine tag. Recognizing an architecture does not guarantee enough memory or support for every quantization.
 2. Optional dry run: run **Build llama-server sidecar binaries** from the Actions tab on your branch. It builds and verifies all six binaries without publishing. Pull requests that touch the pipeline do the same automatically.
 3. Commit the lock, then push the matching tag: `git tag llama/<llama_cpp_tag>-r<N> && git push origin llama/<llama_cpp_tag>-r<N>`. The workflow checks that the tag equals the lock's `release` and publishes the release.
 4. Pin it: `bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh --update-lock`. This downloads the release, checks it against its `SHA256SUMS.txt`, verifies every binary, prints the pins it is about to change and writes the `sha256` lines. It pins only binaries it actually ran, and it refuses to overwrite a hash that is already in the lock: a published release is immutable, so a changed hash means something is wrong. Re-pinning anyway takes `--repin`.

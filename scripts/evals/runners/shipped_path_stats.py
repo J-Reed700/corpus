@@ -22,7 +22,7 @@ questions (see `exact_stats.py`):
       carry no verdicts; the judge's are looked up from the sampled run, or
       from any other scored run of the same answers given with --judge.
 
-The recipe is in evals/retrieval/EVALUATION_PROTOCOL.md.
+The recipe is in evals/retrieval/reports/EVALUATION_PROTOCOL.md.
 """
 import argparse
 import hashlib

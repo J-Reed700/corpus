@@ -10,9 +10,9 @@ Arms:
   FUSED<K>  the top K by reciprocal-rank fusion (k = 60) of the first stage's order and Qwen3-Reranker-0.6B's,
             over the first POOL passages; scores from rerank_blend.py, keyed "query_id|turn".
 
-  python -X utf8 -I -u scripts/replay_shortlist_ab.py --out OUT --calls RUN.calls.jsonl --rubric Q.json \\
+  python -X utf8 -I -u scripts/evals/replay/replay_shortlist_ab.py --out OUT --calls RUN.calls.jsonl --rubric Q.json \\
     --answers RUN.jsonl --scores SCORES.json [--arms FIRST40,FUSED40] [--llama URL]
-  python -X utf8 -I scripts/replay_shortlist_ab.py --out OUT --answers RUN.jsonl --rubric Q.json --summary
+  python -X utf8 -I scripts/evals/replay/replay_shortlist_ab.py --out OUT --answers RUN.jsonl --rubric Q.json --summary
 """
 import argparse, json, os, re, sys
 

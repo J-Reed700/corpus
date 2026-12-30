@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sweeps the two memory relevance floors over the rows `memory_floors_eval` wrote.
 
-    python3 scripts/analyse_memory_floors.py ROWS.jsonl [--step 0.05]
+    python3 scripts/evals/runners/analyse_memory_floors.py ROWS.jsonl [--step 0.05]
 
 Each row is one probe against one candidate (see crates/lattice-desktop/tests/memory_floors_eval.rs). The gates are
 applied here, as the code combines their signals:

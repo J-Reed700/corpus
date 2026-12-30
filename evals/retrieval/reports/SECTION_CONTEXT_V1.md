@@ -3,7 +3,7 @@
 Chat keeps the ranked hits as evidence and appends each hit's unseen section
 neighbours after all of them; the prompt carries that list by tokens, so a
 neighbour reaches the model only through the room the hits leave
-([`docs/design/2026-10-23-neighbour-context.md`](../../docs/design/2026-10-23-neighbour-context.md)).
+([`docs/design/2026-10-23-neighbour-context.md`](../../../docs/design/2026-10-23-neighbour-context.md)).
 v3 cannot say whether that context is worth anything: its needles sit whole inside
 one passage, so a carried neighbour can only repeat what a hit already holds.
 

@@ -13,9 +13,9 @@
   separately with all four cases. 49 Python eval tests passed, and all three
   retrieval corpora plus answer labels validated.
 
-[Fresh answers and mechanical diagnostics](results/2026-09-16-fresh-answer-diagnostics.json)
+[Fresh answers and mechanical diagnostics](../results/retrieval/2026-09-16-fresh-answer-diagnostics.json)
 
-[Live production-verifier results](results/2026-09-16-live-grounding-regressions.json)
+[Live production-verifier results](../results/retrieval/2026-09-16-live-grounding-regressions.json)
 
 The answer collection began with the legacy runner before the schema-2 harness
 files became available in the working checkout. The archived diagnostic artifact

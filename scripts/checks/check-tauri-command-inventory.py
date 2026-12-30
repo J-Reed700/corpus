@@ -14,12 +14,12 @@ That failure mode is why this script exists: `compact_conversation` shipped in
 the handler and in the bindings while missing from both (2) and (3), and nothing
 caught it until someone tried to run it.
 
-`export_bindings --check` and `scripts/check-ipc-contracts.mjs` cover the
+`export_bindings --check` and `scripts/checks/check-ipc-contracts.mjs` cover the
 bindings side only. This covers the ACL side.
 
 It also ratchets orphans: production functions carrying `#[tauri::command]`
 that no generate_handler! registers. Today's orphans are recorded in
-``scripts/tauri-command-orphans.baseline``; a new orphan fails, and so does a
+``scripts/checks/tauri-command-orphans.baseline``; a new orphan fails, and so does a
 baseline entry whose orphan is gone, until ``--write-baseline`` (or
 ``bash scripts/checks/check-rust-layer-boundaries.sh --write-baseline``, which
 regenerates every architecture baseline) shrinks the file.

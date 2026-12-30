@@ -1,7 +1,7 @@
 """Offline A/B of the instruction that turns the reading's notes into the answer (reading.rs WRITE_INSTRUCTION and
 CONTINUE_INSTRUCTION), with the answer free to call the turn's tools, as the first round after a reading is.
 
-On the saved reading prompts of scripts/replay_grouped_reading_ab.py, each question in two conditions:
+On the saved reading prompts of scripts/evals/replay/replay_grouped_reading_ab.py, each question in two conditions:
   complete  the question as saved: its passages hold every rubric fact, so a search is a wasted round.
   gap       the question with another document's question added ("… Also, <other question>"). No passage shown
             bears on the added part, so the turn should search for it: the answer template says to search before
@@ -23,9 +23,9 @@ An arm's first answer round may call tools (tool_choice auto). A call is recorde
 cannot run it; `on_target` says whether its arguments name the part no passage covers. An answer gets its arm's
 continuation, calls forbidden, and is scored on the rubric's facts.
 
-  python -X utf8 -I -u scripts/replay_write_ab.py --out OUT --llama URL --rubric R ... --calls C ... [--arms ...]
-  python -X utf8 -I -u scripts/replay_write_ab.py --out OUT --claude claude-haiku-5-5 --budget 3 ...
-  python -X utf8 -I scripts/replay_write_ab.py --out OUT --summary
+  python -X utf8 -I -u scripts/evals/replay/replay_write_ab.py --out OUT --llama URL --rubric R ... --calls C ... [--arms ...]
+  python -X utf8 -I -u scripts/evals/replay/replay_write_ab.py --out OUT --claude claude-haiku-5-5 --budget 3 ...
+  python -X utf8 -I scripts/evals/replay/replay_write_ab.py --out OUT --summary
 """
 import argparse, json, os, re, statistics, sys
 

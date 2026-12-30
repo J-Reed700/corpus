@@ -1,4 +1,4 @@
-"""Unit and dataset-integrity tests for scripts/explorer_eval.py."""
+"""Unit and dataset-integrity tests for scripts/evals/runners/explorer_eval.py."""
 
 from __future__ import annotations
 
