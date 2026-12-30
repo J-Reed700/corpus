@@ -1,5 +1,5 @@
-import { unwrap } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
+import { unwrap } from '@/lib/contracts/apiResult';
 import { apiCall, type CommandArgList, type CommandName } from '@/shared/ipc/transport';
 
 async function call<C extends CommandName>(command: C, ...args: CommandArgList<C>): Promise<Wire.CommandResults[C]> {

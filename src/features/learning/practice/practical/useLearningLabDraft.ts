@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { isConflict, newId, unwrap } from '@/lib/contracts/apiResult';
 import type { LearningLabFile, LearningPracticalDraftDto, SaveLearningPracticalDraftRequestDto } from '@/lib/bindings';
+import { isConflict, newId, unwrap } from '@/lib/contracts/apiResult';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 const AUTOSAVE_DELAY_MS = 550;

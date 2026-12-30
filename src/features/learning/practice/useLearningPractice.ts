@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type VaultAPI from '@/lib/api/api';
-import { unwrap } from '@/lib/contracts/apiResult';
 import type {
   ChangeLearningPracticeModeRequestDto,
   DecideLearningPracticeProposalRequestDto,
@@ -15,6 +14,7 @@ import type {
   StartLearningPracticeSessionRequestDto,
   SubmitLearningPracticeAttemptRequestDto,
 } from '@/lib/bindings';
+import { unwrap } from '@/lib/contracts/apiResult';
 import {
   LEARNING_PRACTICE_SESSION_ROOT,
   learningPracticeDueKey,

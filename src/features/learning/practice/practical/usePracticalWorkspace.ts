@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useApi } from '@/contexts/ApiContext';
-import { unwrap } from "@/lib/contracts/apiResult";
 import type { LearningPracticalWorkspaceDto } from "@/lib/bindings";
+import { unwrap } from "@/lib/contracts/apiResult";
 import { learningPracticalWorkspaceKey as workspaceKey } from "@/shared/queryKeys/learningQueryKeys";
 
 export function usePracticalWorkspace(programId: string) {

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
-import { newId } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
+import { newId } from '@/lib/contracts/apiResult';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { listJobs, onJobStatus } from '@/shared/jobs/jobs';
 

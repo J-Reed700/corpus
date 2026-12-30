@@ -2,8 +2,8 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { draftOf, fingerprintOf, responseOf, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
 import { newOperationId, useSaveQuizResponse } from '@/features/learning/quizzes/useQuizzes';
-import { isConflict } from '@/lib/contracts/apiResult';
 import type { LearningAssessmentFormDto, SaveLearningAssessmentResponseRequestDto } from '@/lib/bindings';
+import { isConflict } from '@/lib/contracts/apiResult';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 export type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';

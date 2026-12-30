@@ -1,5 +1,5 @@
-import { newId } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
+import { newId } from '@/lib/contracts/apiResult';
 import { studyActivityCall } from '@/lib/lifecycle/studyActivity';
 import type { CommandArgList, CommandName } from '@/shared/ipc/transport';
 import { unwrapApiResult } from '@/types/api/result';

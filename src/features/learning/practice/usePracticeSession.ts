@@ -15,7 +15,6 @@ import {
   useStartLearningPracticeSession,
   useSubmitLearningPracticeAttempt,
 } from '@/features/learning/practice/useLearningPractice';
-import { newId } from '@/lib/contracts/apiResult';
 import type {
   LearningLessonDto,
   LearningPracticeHintLevel,
@@ -26,6 +25,7 @@ import type {
   SaveLearningPracticeArtifactRequestDto,
   SupportDto,
 } from '@/lib/bindings';
+import { newId } from '@/lib/contracts/apiResult';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 export type PracticeBusyState =
