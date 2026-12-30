@@ -547,8 +547,8 @@ export async function installLearningStudioBackend(page: Page) {
       practicalWorkspace: {
         programId: program.summary.id,
         builtinRuntimes: [
-          { id: "python", name: "Python", description: "Python standard-library exercises. Included with Lattice.", available: true, reason: null },
-          { id: "javascript", name: "JavaScript", description: "JavaScript module exercises. Included with Lattice.", available: true, reason: null },
+          { id: "python", name: "Python", description: "Python standard-library exercises. Included with Corpus.", available: true, reason: null },
+          { id: "javascript", name: "JavaScript", description: "JavaScript module exercises. Included with Corpus.", available: true, reason: null },
         ],
         runtimeCapabilities: [],
         runtimeProfiles: [],

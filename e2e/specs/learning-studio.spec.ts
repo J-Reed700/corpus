@@ -2670,7 +2670,7 @@ test("built-in practice remains available without Docker and C# setup becomes re
   await expect(environments).toHaveAttribute("aria-expanded", "false");
   await environments.click();
   const setup = page.locator("#learning-runtime-setup");
-  await expect(setup.getByText("Included with Lattice", { exact: true }).first()).toBeVisible();
+  await expect(setup.getByText("Included with Corpus", { exact: true }).first()).toBeVisible();
   await expect(setup.getByRole("button", { name: "Set up C#", exact: true })).toBeDisabled();
   await page.evaluate(() => {
     const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: { runtimeCapabilities: Array<{ engine: string; available: boolean; reason: string | null; version: string | null }> } } }).__LATTICE_LEARNING_STATE__;
