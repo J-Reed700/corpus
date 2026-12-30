@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
 const KIND: &str = "test.work";
-const WAIT: Duration = Duration::from_secs(5);
+/// Only ends a test that would otherwise hang. Some handlers here panic, and
+/// printing a backtrace has taken over five seconds on CI's Intel Mac.
+const WAIT: Duration = Duration::from_secs(30);
 
 async fn pool() -> sqlx::SqlitePool {
     crate::shared::testing::sqlite::migrated_in_memory()
