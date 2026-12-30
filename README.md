@@ -49,11 +49,11 @@ brew install --cask j-reed700/tap/lattice
 
 If you cloned this repo (or clicked **Code → Download ZIP** and unzipped it), run the setup script inside the folder. It installs any missing prerequisites, builds Lattice, installs it, and opens it for you. To update later, pull the latest changes (or download a fresh ZIP) and run it again. *(First run takes ~10–15 minutes and needs ~8 GB of RAM/swap.)*
 
-- **Windows 10/11:** Double-click **`setup.cmd`** in the repo folder (or run `powershell -ExecutionPolicy Bypass -File .\setup.ps1` in PowerShell from the repo folder).
+- **Windows 10/11:** Double-click **`scripts/setup/setup.cmd`** in the repo folder (or run `powershell -ExecutionPolicy Bypass -File .\scripts\setup\setup.ps1` in PowerShell from the repo folder).
 - **macOS or Linux:** Open **Terminal** in the repo folder and run:
 
   ```bash
-  ./setup.sh
+  ./scripts/setup/setup.sh
   ```
 
 ---
@@ -162,7 +162,7 @@ Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-
 
 ### What the setup scripts install
 
-| | Windows (`setup.ps1`, winget) | macOS (`setup.sh`) | Linux (`setup.sh`, apt/dnf) |
+| | Windows (`scripts/setup/setup.ps1`, winget) | macOS (`scripts/setup/setup.sh`) | Linux (`scripts/setup/setup.sh`, apt/dnf) |
 | --- | --- | --- | --- |
 | Build tools | Visual Studio 2022 Build Tools (C++), Git, Python 3 | Xcode Command Line Tools | WebKitGTK 4.1, GTK, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), C/C++ toolchain, git, curl, python3, Vulkan loader |
 | Rust | rustup + toolchain pinned in `rust-toolchain.toml` | same | same |
@@ -172,18 +172,18 @@ Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-
 
 Script flags:
 - **Windows:** `-Check` (report missing tools), `-Deps` (prerequisites only), `-Dev` (run `npm run tauri:dev`), `-Yes` (no prompts).
-- **macOS / Linux:** `--check`, `--deps`, `--dev`, `--yes`. On Arch Linux, use `./setup.sh --dev`.
+- **macOS / Linux:** `--check`, `--deps`, `--dev`, `--yes`. On Arch Linux, use `./scripts/setup/setup.sh --dev`.
 
 ### Set up by hand
 
-You'll need Node.js 20.19+ or 22.12+ (CI uses 24), `rustup` (`rust-toolchain.toml` pins the Rust version), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `npm run dev` (or `npm run tauri:dev`) runs `scripts/ensure-sidecar.mjs` first, installing or updating the pinned `llama-server` sidecar automatically when missing or out of date (see [crates/lattice-desktop/binaries](crates/lattice-desktop/binaries/README.md)).
+You'll need Node.js 20.19+ or 22.12+ (CI uses 24), `rustup` (`rust-toolchain.toml` pins the Rust version), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `npm run dev` (or `npm run tauri:dev`) runs `scripts/dev/ensure-sidecar.mjs` first, installing or updating the pinned `llama-server` sidecar automatically when missing or out of date (see [crates/lattice-desktop/binaries](crates/lattice-desktop/binaries/README.md)).
 
 ```bash
 npm ci
 npm run dev
 ```
 
-To pre-fetch or verify the sidecar binaries manually, run `bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh`. The frontend can run on its own with `npx vite` (port 5173), but anything that talks to the Rust backend needs the Tauri dev process.
+To pre-fetch or verify the sidecar binaries manually, run `bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh`. The frontend can run on its own with `npx vite` (port 5173), but anything that talks to the Rust backend needs the Tauri dev process.
 
 ### Repository layout
 
@@ -215,7 +215,7 @@ To pre-fetch or verify the sidecar binaries manually, run `bash crates/lattice-d
 └── Cargo.toml              # Rust workspace: the 11 crates above (excludes lattice-sync and vendor)
 ```
 
-See [Rust architecture](docs/RUST_ARCHITECTURE.md), [platform support](docs/development/platform-support.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for architecture rules and checks.
+See [Rust architecture](docs/architecture/RUST_ARCHITECTURE.md), [platform support](docs/development/platform-support.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for architecture rules and checks.
 
 ### Development checks
 
@@ -227,7 +227,7 @@ npm run type-check:e2e
 npm run lint
 npm run contracts:check
 npm test -- --run
-npx vite build && node scripts/check-initial-js-budget.mjs dist
+npx vite build && node scripts/checks/check-initial-js-budget.mjs dist
 ```
 
 Production renderer smoke tests (Chromium and WebKit, simulated desktop IPC):
@@ -237,10 +237,10 @@ npx playwright install --with-deps chromium webkit
 npm run test:e2e
 ```
 
-Desktop backend (run from the repository root — `.cargo/config.toml` enables offline SQLx and test stack sizing automatically; on a fresh clone, run `bash scripts/prepare-dev-placeholders.sh` once to create the `dist/` and sidecar placeholder files Tauri's build script expects, or check all library crates without Tauri placeholders via `cargo check --workspace --exclude lattice-desktop`):
+Desktop backend (run from the repository root — `.cargo/config.toml` enables offline SQLx and test stack sizing automatically; on a fresh clone, run `bash scripts/dev/prepare-dev-placeholders.sh` once to create the `dist/` and sidecar placeholder files Tauri's build script expects, or check all library crates without Tauri placeholders via `cargo check --workspace --exclude lattice-desktop`):
 
 ```bash
-bash scripts/prepare-dev-placeholders.sh
+bash scripts/dev/prepare-dev-placeholders.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --lib
@@ -251,10 +251,10 @@ Architecture and contract checks:
 ```bash
 cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
 cargo test --locked --manifest-path scripts/data-contract-check/Cargo.toml
-bash scripts/check-repository-barrier.sh
-bash scripts/check-rust-layer-boundaries.sh
-python3 scripts/check-sql-contracts.py
-python3 scripts/check-tauri-command-inventory.py
+bash scripts/checks/check-repository-barrier.sh
+bash scripts/checks/check-rust-layer-boundaries.sh
+python3 scripts/checks/check-sql-contracts.py
+python3 scripts/checks/check-tauri-command-inventory.py
 ```
 
 ### Publishing a release

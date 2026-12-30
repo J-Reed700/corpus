@@ -9,8 +9,9 @@ use serde_json::{json, Value};
 
 /// The part-wise judge's instructions as the replay's script holds them.
 fn recorded_prompt() -> String {
-    let script = include_str!("../../../../../../evals/grounding/claim-classes/replay_anchors.py")
-        .replace("\r\n", "\n");
+    let script =
+        include_str!("../../../../../../evals/grounding/claim-classes/scripts/replay_anchors.py")
+            .replace("\r\n", "\n");
     let opening = "BRIDGE_SYSTEM = \"\"\"";
     let start = script.find(opening).unwrap() + opening.len();
     let end = start + script[start..].find("\"\"\"").unwrap();

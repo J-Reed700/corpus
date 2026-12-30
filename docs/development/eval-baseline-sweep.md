@@ -1,15 +1,15 @@
 # Eval baseline sweep
 
-`scripts/baseline-sweep.sh` sets a new baseline for every eval suite with one command. It runs each suite's established procedure, as that suite's own README describes it, on the current commit. It adds no eval logic of its own: every number comes from the suite's existing runner and scorer.
+`scripts/evals/runners/baseline-sweep.sh` sets a new baseline for every eval suite with one command. It runs each suite's established procedure, as that suite's own README describes it, on the current commit. It adds no eval logic of its own: every number comes from the suite's existing runner and scorer.
 
 ```sh
 export LATTICE_JUDGE_URL=…          # the remote judge's OpenAI-compatible base URL
 export LATTICE_JUDGE_MODEL=…        # the model name judge requests carry
 export LATTICE_JUDGE_WINDOW=…       # the judge's context window in tokens
 export LATTICE_JUDGE_AUTH='Header-Name: value'   # only if the server needs it
-scripts/baseline-sweep.sh           # everything, resumable
-scripts/baseline-sweep.sh --list    # steps, what each needs, state, minutes
-scripts/baseline-sweep.sh --only chat-answers,chat-score
+scripts/evals/runners/baseline-sweep.sh           # everything, resumable
+scripts/evals/runners/baseline-sweep.sh --list    # steps, what each needs, state, minutes
+scripts/evals/runners/baseline-sweep.sh --only chat-answers,chat-score
 ```
 
 ## What a baseline is
@@ -59,7 +59,7 @@ No committed file names a server address or key. The script never prints the aut
 | 4 | `chat-score` | `shipped_path_eval.py score` with the remote judge | remote judge | not recorded |
 | 5 | `memory` | `release_baseline_covers_every_family_baseline_and_ablation`, three repeats | remote chat model | 3 h 20 min on the remote Qwen3.8-27B, 2 of 4 slots, concurrency 2 ([memory design §24.6](../design/2026-09-19-conversation-memory.md)) |
 | 6 | `claims` | `live_claim_pairs_eval` (Lattice's own checker) on `lesson-claims-w1/gold-w1.jsonl` with the remote judge, then `claim_checker_bakeoff_score.py` | remote judge | 2026-10-14: 85 pairs in 11 batches. The batches' `latency_ms` in `2026-10-14-lesson-w1-qwen3.8-27b-lesson-judge.jsonl` sum to about 50 s. Wall time not recorded |
-| 7 | `course-run` | Starts the 9B from `course-eval-9b-local.json`'s `server.launch` (32K). Runs `scripts/course-eval.sh run … base --lessons m1.l1` on the snapshotted lib binary, then stops the server | local 9B | No 9B figure yet: "the first run sets it" ([course README](../../evals/courses/README.md#before-a-run)). On the remote 27B an outline took 10 to 32 min and a lesson 2 to 3.5 h, so the set with one lesson each took 16 to 28 h |
+| 7 | `course-run` | Starts the 9B from `course-eval-9b-local.json`'s `server.launch` (32K). Runs `scripts/evals/runners/course-eval.sh run … base --lessons m1.l1` on the snapshotted lib binary, then stops the server | local 9B | No 9B figure yet: "the first run sets it" ([course README](../../evals/courses/README.md#before-a-run)). On the remote 27B an outline took 10 to 32 min and a lesson 2 to 3.5 h, so the set with one lesson each took 16 to 28 h |
 | 8 | `course-collect` | `course_eval.py collect` | none | not recorded |
 | 9 | `course-score` | `course_eval.py score` with the remote judge and its window, then `summarize` | remote judge | not recorded |
 

@@ -24,9 +24,9 @@ use sha2::{Digest, Sha256};
 /// build, so no bundle can be produced this way.
 pub const ALLOW_UNPINNED_ENV: &str = "LATTICE_ALLOW_UNPINNED_SIDECAR";
 /// The pin file, relative to the crate root (`crates/lattice-desktop/`).
-pub const LOCK_PATH: &str = "scripts/llama-server.lock";
+pub const LOCK_PATH: &str = "scripts/sidecar/llama-server.lock";
 
-const FETCH_FIX: &str = "fix: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh";
+const FETCH_FIX: &str = "fix: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh";
 /// Keys every lock carries exactly once, besides the `sha256` lines.
 const LOCK_KEYS: [&str; 6] = [
     "llama_cpp_tag",
@@ -523,14 +523,14 @@ mod tests {
 
     #[test]
     fn repo_lock_parses() {
-        let lock = parse_lock(include_str!("../scripts/llama-server.lock")).unwrap();
+        let lock = parse_lock(include_str!("../scripts/sidecar/llama-server.lock")).unwrap();
         assert!(!lock.macos_min.is_empty());
     }
 
     #[test]
     fn repo_config_matches_policy_and_lock_for_every_shipped_target() {
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let lock = parse_lock(include_str!("../scripts/llama-server.lock")).unwrap();
+        let lock = parse_lock(include_str!("../scripts/sidecar/llama-server.lock")).unwrap();
         for triple in [MAC, WINDOWS, LINUX] {
             let (config, _) =
                 load_tauri_config(crate_dir, Platform::from_triple(triple), None).unwrap();
@@ -629,7 +629,7 @@ mod tests {
         assert_eq!(Platform::from_triple(LINUX), Platform::Linux);
         // The lock's file names, not a second copy of the policy, decide what
         // a target bundles.
-        let lock = parse_lock(include_str!("../scripts/llama-server.lock")).unwrap();
+        let lock = parse_lock(include_str!("../scripts/sidecar/llama-server.lock")).unwrap();
         assert_eq!(
             required_external_bins(&lock, MAC, Platform::MacOS),
             [PRIMARY_BIN]

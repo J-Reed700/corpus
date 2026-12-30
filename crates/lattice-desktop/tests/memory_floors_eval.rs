@@ -387,7 +387,7 @@ impl Config {
         let set = std::env::var_os("LATTICE_EVAL_FLOORS_SET").map_or_else(
             || {
                 Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../evals/conversation-memory/recall-floors-v1.json")
+                    .join("../../evals/conversation-memory/datasets/recall-floors-v1.json")
             },
             PathBuf::from,
         );

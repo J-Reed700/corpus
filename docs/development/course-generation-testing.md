@@ -63,8 +63,8 @@ cd crates/lattice-desktop
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets
 cd ..
-bash scripts/check-repository-barrier.sh
-bash scripts/check-rust-layer-boundaries.sh
+bash scripts/checks/check-repository-barrier.sh
+bash scripts/checks/check-rust-layer-boundaries.sh
 cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
 ```
 
@@ -135,12 +135,12 @@ Artifacts in the run directory:
 
 The log prints `LIVE COURSE generated: ...` after generation, `Live call N completed: <in> input / <out> output tokens, <finish reason>` per call, and `LIVE COURSE CONFIRMED: ...` on success.
 
-### Running it: `scripts/live-course-e2e.sh`
+### Running it: `scripts/dev/live-course-e2e.sh`
 
 ```bash
-scripts/live-course-e2e.sh <binary> <label> <requests-dir> [artifacts-root]
+scripts/dev/live-course-e2e.sh <binary> <label> <requests-dir> [artifacts-root]
 # example
-scripts/live-course-e2e.sh artifacts/course-e2e-2026-10-15/bin/run1-abc1234 run1 evals/courses/requests
+scripts/dev/live-course-e2e.sh artifacts/course-e2e-2026-10-15/bin/run1-abc1234 run1 evals/courses/requests
 ```
 
 It runs every JSON in `<requests-dir>` one after another with one binary. Each request gets `<artifacts-root>/<label>-<request name>/` and a log beside it. `<artifacts-root>` defaults to `artifacts/course-e2e-<today>`. The script refuses to reuse an existing run directory. `<label>-summary.txt` records the binary's sha256, the commit, start and end times, exit code, minutes and the last result lines. Set `LATTICE_LLAMACPP_SETTINGS` to use another settings file and `LATTICE_COURSE_MANUAL_REPAIRS` to allow Repair presses.
@@ -228,7 +228,7 @@ Josh's .NET request (`evals/courses/requests/1-dotnet-interview.json`, local onl
 
 ```bash
 mkdir -p /tmp/accept && cp evals/courses/requests/1-dotnet-interview.json /tmp/accept/
-scripts/live-course-e2e.sh <binary> accept-1 /tmp/accept
+scripts/dev/live-course-e2e.sh <binary> accept-1 /tmp/accept
 ```
 
 The run passes when its log ends with `LIVE COURSE CONFIRMED` and `course-summary.json` exists. Not met as of 2026-10-15: accept2 (`f90f440c`) passed the outline and was stopped during lesson 1's evidence deepening after 3h20m; accept3 (`09d5a552`) is running. No run has yet reached the §16 general-knowledge gate.
@@ -360,15 +360,15 @@ Every live run of 2026-10-14 (baseline-1, wp1-1, wp3-outline-2, final-1 to final
 
 ## 7. Scored course eval
 
-The live test of §2 says pass or fail for one request. The scored eval measures the pipeline across a fixed set and says whether a change made it better: it runs every request of `evals/courses/course-eval-v1.json` (the three committed requests, their terse twins and, where it exists, the .NET request), scores each outline and lesson with mechanical checks and a judge, and compares two runs with `scripts/shipped_path_stats.py`, as the chat eval does. The protocol, with the exact commands, the recipe fields and the file layout, is [evals/courses/README.md](../../evals/courses/README.md). The design is [docs/design/2026-10-20-course-eval.md](../design/2026-10-20-course-eval.md).
+The live test of §2 says pass or fail for one request. The scored eval measures the pipeline across a fixed set and says whether a change made it better: it runs every request of `evals/courses/course-eval-v1.json` (the three committed requests, their terse twins and, where it exists, the .NET request), scores each outline and lesson with mechanical checks and a judge, and compares two runs with `scripts/evals/runners/shipped_path_stats.py`, as the chat eval does. The protocol, with the exact commands, the recipe fields and the file layout, is [evals/courses/README.md](../../evals/courses/README.md). The design is [docs/design/2026-10-20-course-eval.md](../design/2026-10-20-course-eval.md).
 
 The run procedure:
 
 1. Snapshot the test binary as in §2, into `artifacts/course-eval/bin/`.
 2. Pick a recipe in `evals/courses/recipes/` and start its server: the 9B recipe's `server.launch` line, or set `LATTICE_COURSE_SERVER_URL` (and `LATTICE_COURSE_SERVER_AUTH`) for the remote one. The recipe replaces `LATTICE_LLAMACPP_SETTINGS`.
-3. Run `scripts/course-eval.sh run <recipe> <label> --binary <binary>`. It runs one request at a time under one lock, so nothing else may use the model server, including the chat eval. It has no time limit; stop it with Ctrl-C and run the same command again to resume.
-4. Run `scripts/course_eval.py collect`, `score` and `summarize` on the run directory. Results go to `evals/courses/results/<results_model>/<date>-course-eval-v1-<label>/`.
-5. Compare against the previous run in the same model folder with `scripts/shipped_path_stats.py compare` at the slot level. Only the slot-level verdict is quoted.
+3. Run `scripts/evals/runners/course-eval.sh run <recipe> <label> --binary <binary>`. It runs one request at a time under one lock, so nothing else may use the model server, including the chat eval. It has no time limit; stop it with Ctrl-C and run the same command again to resume.
+4. Run `scripts/evals/runners/course_eval.py collect`, `score` and `summarize` on the run directory. Results go to `evals/courses/results/<results_model>/<date>-course-eval-v1-<label>/`.
+5. Compare against the previous run in the same model folder with `scripts/evals/runners/shipped_path_stats.py compare` at the slot level. Only the slot-level verdict is quoted.
 6. Commit the results directory and add a row to the scored eval table in [course-generation-history.md](course-generation-history.md).
 
 The web is replayed from a trace per request (`artifacts/course-eval/traces/`), so a baseline and a candidate read the same pages; new searches are filled live and counted as misses in the summary. On the remote 27B, the full set with one lesson per request takes 16 to 28 hours, and the outline-only tier (`"lessons": []`) 1.5 to 3.5 hours.

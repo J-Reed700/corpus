@@ -9,8 +9,8 @@
 #                                              distribution, e.g. fedora:42
 #
 # Stage 1 copies this working tree (tracked files plus untracked ones that are
-# not ignored) into a bare container and runs `./setup.sh --yes --no-launch`.
-# It passes when the app is installed and `./setup.sh --check` finds nothing
+# not ignored) into a bare container and runs `./scripts/setup/setup.sh --yes --no-launch`.
+# It passes when the app is installed and `./scripts/setup/setup.sh --check` finds nothing
 # missing. The .deb it built is copied out for stage 2.
 #
 # Stage 2 installs that .deb with apt into a second clean container, starts
@@ -34,7 +34,7 @@
 #   TURNKEY_FULL_ANSWER=1  wait for the saved chat answer even under emulation
 #
 # The deps stage checks the package lists for other package managers without
-# a build: `./setup.sh --yes --deps` must succeed and `./setup.sh --check`
+# a build: `./scripts/setup/setup.sh --yes --deps` must succeed and `./scripts/setup/setup.sh --check`
 # must then find nothing missing.
 #
 # Results: e2e-results/turnkey/<timestamp>/ (logs, the .deb, screenshots,
@@ -127,9 +127,9 @@ run_setup() {
   docker cp "$OUT/source.tar.gz" "$SETUP_BOX:/tmp/source.tar.gz"
   docker exec "$SETUP_BOX" bash -c 'mkdir -p ~/lattice && tar -xzf /tmp/source.tar.gz -C ~/lattice 2>/dev/null'
 
-  log "Stage 1: ./setup.sh --yes --no-launch (log: setup.log)"
+  log "Stage 1: ./scripts/setup/setup.sh --yes --no-launch (log: setup.log)"
   local started=$SECONDS
-  if ! docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./setup.sh --yes --no-launch' >"$OUT/setup.log" 2>&1; then
+  if ! docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./scripts/setup/setup.sh --yes --no-launch' >"$OUT/setup.log" 2>&1; then
     tail -n 40 "$OUT/setup.log"
     fail "setup.sh exited non-zero"
   fi
@@ -150,8 +150,8 @@ run_setup() {
   grep -q 'learning-python/python.wasm$' "$OUT/installed-files.txt" || fail "the package installs no bundled Python"
   log "Installed: $package ($(grep -c . "$OUT/installed-files.txt") paths)"
 
-  log "Stage 1: ./setup.sh --check must now find nothing missing"
-  docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./setup.sh --check' >"$OUT/check.log" 2>&1 \
+  log "Stage 1: ./scripts/setup/setup.sh --check must now find nothing missing"
+  docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
     || { cat "$OUT/check.log"; fail "setup.sh --check still reports something missing"; }
   log "Stage 1 passed"
 }
@@ -189,7 +189,7 @@ run_first_run() {
 run_deps() {
   local image="$1"
   pack_source
-  log "Deps: $image, ./setup.sh --yes --deps as root (log: deps.log)"
+  log "Deps: $image, ./scripts/setup/setup.sh --yes --deps as root (log: deps.log)"
   docker run -d --platform "$PLATFORM" --name "$DEPS_BOX" --cpus "$CPUS" --memory "$MEMORY" \
     "$image" sleep infinity >/dev/null
   # docker cp unpacks the archive itself: minimal images may have no tar.
@@ -198,11 +198,11 @@ run_deps() {
   tar -xzf "$OUT/source.tar.gz" -C "$unpacked"
   docker cp "$unpacked/." "$DEPS_BOX:/root/lattice"
   rm -rf "$unpacked"
-  if ! docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./setup.sh --yes --deps' >"$OUT/deps.log" 2>&1; then
+  if ! docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./scripts/setup/setup.sh --yes --deps' >"$OUT/deps.log" 2>&1; then
     tail -n 30 "$OUT/deps.log"
     fail "setup.sh --deps failed on $image"
   fi
-  docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./setup.sh --check' >"$OUT/check.log" 2>&1 \
+  docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
     || { cat "$OUT/check.log"; fail "setup.sh --check still reports something missing on $image"; }
   log "Deps passed on $image"
 }

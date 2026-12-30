@@ -41,7 +41,7 @@ body:
       label: Install method
       options:
         - Prebuilt installer (Releases)
-        - Built from source (setup.sh / setup.ps1 / tauri:dev)
+        - Built from source (scripts/setup/setup.sh / scripts/setup/setup.ps1 / tauri:dev)
     validations:
       required: true
   - type: dropdown

@@ -245,7 +245,7 @@ fn guard_llama_sidecar() -> bool {
         println!(
             "cargo::error={ALLOW_UNPINNED_ENV}=1 is set, but it is a debug-only escape hatch: a \
              release build never ships a sidecar the lock has not vouched for. Unset it, then \
-             run: bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh"
+             run: bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh"
         );
         return false;
     }

@@ -139,10 +139,15 @@ fn render_file_refs(reply_text: &str, names: &TurnNames) -> String {
 
 fn dataset_paths() -> (PathBuf, PathBuf) {
     let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../evals/explorer");
-    let dataset = base.join("tasks-v1.json");
+    let dataset = base.join("datasets/tasks-v1.json");
     let parsed: ExplorerDataset =
         serde_json::from_str(&std::fs::read_to_string(&dataset).unwrap()).unwrap();
-    let corpus = base.join(parsed.corpus);
+    let corpus = dataset
+        .parent()
+        .unwrap()
+        .join(parsed.corpus)
+        .canonicalize()
+        .unwrap();
     (dataset, corpus)
 }
 
