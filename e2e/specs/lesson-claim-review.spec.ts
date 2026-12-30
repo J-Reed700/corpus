@@ -100,7 +100,7 @@ test('Turning on the Verifier audit names the provider and what is sent, and nee
   await consent.getByRole('button', { name: 'Turn on and send lesson text to Anthropic' }).click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(audit.getByText(/The Verifier may search the web for this course/)).toBeVisible();
-  const saved = await page.evaluate(() => (window as unknown as { __LATTICE_LEARNING_STATE__: { verifierAudit: { on: boolean; webSearch: boolean; consentProvider: string | null } } }).__LATTICE_LEARNING_STATE__.verifierAudit);
+  const saved = await page.evaluate(() => (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { verifierAudit: { on: boolean; webSearch: boolean; consentProvider: string | null } } }).__SOURCEWORK_LEARNING_STATE__.verifierAudit);
   expect(saved).toMatchObject({ on: true, webSearch: true, consentProvider: 'anthropic' });
 
   await toggle.click();

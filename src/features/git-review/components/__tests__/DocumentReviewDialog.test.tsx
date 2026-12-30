@@ -69,7 +69,7 @@ describe('DocumentReviewDialog', () => {
     });
   });
 
-  it('compares two versions from the Lattice Library and blocks identical picks', async () => {
+  it('compares two versions from the Sourcework Library and blocks identical picks', async () => {
     const user = userEvent.setup();
     const docs = [
       libraryDoc({ id: 'doc-1', fileName: 'Draft v1.md' }),

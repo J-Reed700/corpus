@@ -65,7 +65,7 @@ export function useVaultFocusRescan(): void {
           // Native focus can restore a minimized webview without producing a
           // DOM resize/visibility event. Consumers with measured layout state
           // use this signal to refresh after the window is visible again.
-          globalThis.window.dispatchEvent(new Event('lattice:window-focused'));
+          globalThis.window.dispatchEvent(new Event('sourcework:window-focused'));
           void triggerRescan();
         });
         if (!mounted) {

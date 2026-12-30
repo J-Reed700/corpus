@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Lattice. Keep changes focused, include tests for
+Thanks for helping improve Sourcework. Keep changes focused, include tests for
 behavioral changes, and avoid committing local reports or work-session notes.
 
 ## Setup
@@ -23,7 +23,7 @@ npm run dev
 `npm run dev` and `npm run tauri:dev` run `scripts/dev/ensure-sidecar.mjs` first,
 which installs or updates the pinned `llama-server` sidecar automatically. To
 pre-fetch or verify it manually, run
-`bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh`.
+`bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh`.
 
 ## Code organization
 
@@ -36,35 +36,35 @@ entry points. Put implementation and operational helpers in their owning folders
 | `src/shared/` | Shared IPC transport and cross-feature primitives |
 | `src/pages/` | Pages that combine features which cannot import each other |
 | `src/components/` | Shared UI primitives and the app shell (`Layout`, `RootLayout`) |
-| `crates/lattice-core/src/application/` | Cross-feature contracts, ports, and orchestration |
-| `crates/lattice-core/src/domain/` | Business rules grouped into conversation, download, models, and shared entities/value objects |
-| `crates/lattice-core/src/shared/` | Cross-cutting types, errors, IPC, filesystem, HTTP, persistence formatting, runtime, and resilience helpers |
-| `crates/lattice-desktop/src/features/<feature>/` | Desktop capabilities, including their commands, loaders, services, and repositories |
-| `crates/lattice-desktop/src/infrastructure/` | Shared technical implementations, grouped by responsibility |
-| `crates/lattice-desktop/src/interfaces/` | Dependency injection and shared IPC adapters |
-| `crates/lattice-desktop/src/bin/<tool>/` | Developer executables and their private helpers |
-| `crates/lattice-desktop/src/desktop_e2e/` | Helpers compiled only into the instrumented desktop executable |
-| `crates/lattice-desktop/migrations/` | SQLite migrations, one dated file per schema change |
-| `crates/lattice-desktop/scripts/` | Sidecar, migration and SQLx-cache maintenance scripts |
-| `crates/lattice-audio/src/` | On-device speech synthesis (Kokoro) and recognition (Whisper) engines on Candle |
-| `crates/lattice-forge/src/` | GitHub and GitLab HTTPS adapters for Review |
-| `crates/lattice-git/src/` | Pure-Rust read-only git and diff adapters (`gix`, `imara-diff`) |
-| `crates/lattice-hub/src/` | Headless memory hub domain, authorization policy, ports, and use cases |
-| `crates/lattice-index/src/` | SQLite FTS5 passage index and USearch HNSW vector index |
-| `crates/lattice-indexing/src/` | Document indexing pipeline, content extractors, chunking, watched folders, library GC and vision OCR; no Tauri |
-| `crates/lattice-learning/src/` | Learning Studio engine (curriculum, labs, practice, FSRS recall) |
-| `crates/lattice-llm/src/` | LLM clients, scheduler and instance pool, `llama-server` sidecar management, embedding generation and model downloads; the commands and dependency wiring stay in the desktop crate |
-| `crates/lattice-mcp/src/` | Stateless Streamable HTTP MCP transport, bearer auth, and origin/host guard for the memory hub |
-| `crates/lattice-mcp-stdio/src/` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub |
-| `crates/lattice-store/src/` | Shared SQLite repositories and row mappers (documents, chunks, embeddings, file intents, mentions, watched files, workspace notes) |
-| `crates/lattice-sync/src/` | Optional sync service, organized into HTTP, sync, and persistence modules |
+| `crates/sourcework-core/src/application/` | Cross-feature contracts, ports, and orchestration |
+| `crates/sourcework-core/src/domain/` | Business rules grouped into conversation, download, models, and shared entities/value objects |
+| `crates/sourcework-core/src/shared/` | Cross-cutting types, errors, IPC, filesystem, HTTP, persistence formatting, runtime, and resilience helpers |
+| `crates/sourcework-desktop/src/features/<feature>/` | Desktop capabilities, including their commands, loaders, services, and repositories |
+| `crates/sourcework-desktop/src/infrastructure/` | Shared technical implementations, grouped by responsibility |
+| `crates/sourcework-desktop/src/interfaces/` | Dependency injection and shared IPC adapters |
+| `crates/sourcework-desktop/src/bin/<tool>/` | Developer executables and their private helpers |
+| `crates/sourcework-desktop/src/desktop_e2e/` | Helpers compiled only into the instrumented desktop executable |
+| `crates/sourcework-desktop/migrations/` | SQLite migrations, one dated file per schema change |
+| `crates/sourcework-desktop/scripts/` | Sidecar, migration and SQLx-cache maintenance scripts |
+| `crates/sourcework-audio/src/` | On-device speech synthesis (Kokoro) and recognition (Whisper) engines on Candle |
+| `crates/sourcework-forge/src/` | GitHub and GitLab HTTPS adapters for Review |
+| `crates/sourcework-git/src/` | Pure-Rust read-only git and diff adapters (`gix`, `imara-diff`) |
+| `crates/sourcework-hub/src/` | Headless memory hub domain, authorization policy, ports, and use cases |
+| `crates/sourcework-index/src/` | SQLite FTS5 passage index and USearch HNSW vector index |
+| `crates/sourcework-indexing/src/` | Document indexing pipeline, content extractors, chunking, watched folders, library GC and vision OCR; no Tauri |
+| `crates/sourcework-learning/src/` | Learning Studio engine (curriculum, labs, practice, FSRS recall) |
+| `crates/sourcework-llm/src/` | LLM clients, scheduler and instance pool, `llama-server` sidecar management, embedding generation and model downloads; the commands and dependency wiring stay in the desktop crate |
+| `crates/sourcework-mcp/src/` | Stateless Streamable HTTP MCP transport, bearer auth, and origin/host guard for the memory hub |
+| `crates/sourcework-mcp-stdio/src/` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub |
+| `crates/sourcework-store/src/` | Shared SQLite repositories and row mappers (documents, chunks, embeddings, file intents, mentions, watched files, workspace notes) |
+| `crates/sourcework-sync/src/` | Optional sync service, organized into HTTP, sync, and persistence modules |
 | `scripts/` | Repository checks and evaluation runners |
 
 Keep code with its owner: embedding loading belongs in
-`crates/lattice-llm/src/embedding/`, LLM loading in `crates/lattice-llm/src/llm/`
+`crates/sourcework-llm/src/embedding/`, LLM loading in `crates/sourcework-llm/src/llm/`
 and messaging in the desktop crate's `infrastructure/events/`. Indexing,
-extraction and OCR belong in `lattice-indexing`, and SQL adapters that the
-library crates use in `lattice-store`. The desktop's other cross-feature SQL
+extraction and OCR belong in `sourcework-indexing`, and SQL adapters that the
+library crates use in `sourcework-store`. The desktop's other cross-feature SQL
 adapters stay in
 `infrastructure/persistence/repositories/`.
 Avoid adding loose implementation files to the crate or infrastructure roots.
@@ -84,10 +84,10 @@ Do not recreate a generic `shared/utils/` folder or a second `Result` alias.
 `npm run build` builds the desktop app and its installers (`tauri build`); pass
 Tauri options after `--`, as in `npm run build -- --debug --no-bundle`. To build
 only the web frontend, run `npx vite build`.
-Run the base-schema smoke check with `bash crates/lattice-desktop/scripts/db/test-migrations.sh`.
+Run the base-schema smoke check with `bash crates/sourcework-desktop/scripts/db/test-migrations.sh`.
 OpenTelemetry OTLP trace export is excluded from default and release builds; opt
 in locally with `--features otel` (see
-`crates/lattice-desktop/src/infrastructure/observability/README.md`).
+`crates/sourcework-desktop/src/infrastructure/observability/README.md`).
 
 ## Architecture conventions
 
@@ -131,7 +131,7 @@ outer ring against `scripts/rust-architecture-check/baseline.txt`:
 infrastructure importing a feature, one feature referencing another (except
 the edges allowed, each with a reason, in
 `scripts/rust-architecture-check/feature-graph.txt`), feature cycles, a
-feature re-exporting `lattice_core` or another feature, the DI
+feature re-exporting `sourcework_core` or another feature, the DI
 `Container` imported outside plugin, command, DI, desktop, bootstrap and
 interfaces files, the composition root (`bootstrap`, startup and shutdown)
 referenced from anywhere but `main.rs`, `lib.rs` and `bin/*`, raw
@@ -145,7 +145,7 @@ site of a rule, run
 The same check holds six data-access rules at zero, with no baseline. A
 transaction begins only with `begin_write()` or `begin_read()` (SQLite crates;
 the Postgres sync server keeps `.begin()`). Only a data module builds or runs
-SQL: a `lattice-store` file, or a path segment or file stem that is
+SQL: a `sourcework-store` file, or a path segment or file stem that is
 `repository`, `repositories`, `persistence`, `store`, `storage`, `database` or
 `migrations`, or ends in `_repository` or `_store`. A function that runs two or
 more statements, or is a unit of work, runs them in one transaction, and
@@ -163,16 +163,16 @@ cannot see never lands off the queue. Only the openers (the `Database` in
 store) create a pool or a `Database`; everything else takes the one it is given.
 
 The check also holds `raw-process` at zero: production code starts a child
-process only through `lattice_core::shared::process::BoundCommand`, which ends
-the child with Lattice however Lattice ends, so naming `std::process::Command`
+process only through `sourcework_core::shared::process::BoundCommand`, which ends
+the child with Sourcework however Sourcework ends, so naming `std::process::Command`
 or `tokio::process::Command` anywhere else fails. A launch that must outlive
-Lattice (revealing a file in the OS file manager) carries a
+Sourcework (revealing a file in the OS file manager) carries a
 `// detached-process: <reason>` comment directly above the statement or its fn.
 
-It holds `adapter-crate-import` at zero as well: only `crates/lattice-git` names
-`gix` or `imara_diff`, only `crates/lattice-forge` may make forge HTTP calls
+It holds `adapter-crate-import` at zero as well: only `crates/sourcework-git` names
+`gix` or `imara_diff`, only `crates/sourcework-forge` may make forge HTTP calls
 (naming `reqwest` in `features/git_review` or in core's `git_review` modules and
-ports fails), and only `interfaces/di` names `lattice_git` or `lattice_forge`.
+ports fails), and only `interfaces/di` names `sourcework_git` or `sourcework_forge`.
 Everything else reaches git and the forges through the core ports.
 
 Use the shared mechanisms instead of a feature-local copy:
@@ -188,9 +188,9 @@ When adding a Tauri command, update all five integration points:
 
 1. The `#[tauri::command]` implementation.
 2. The feature's `tauri::generate_handler!` registration.
-3. The command list in `crates/lattice-desktop/build.rs`.
-4. The permission entry in `crates/lattice-desktop/capabilities/main.json`.
-5. The command list in `crates/lattice-desktop/src/bin/export_bindings/main.rs`, then
+3. The command list in `crates/sourcework-desktop/build.rs`.
+4. The permission entry in `crates/sourcework-desktop/capabilities/main.json`.
+5. The command list in `crates/sourcework-desktop/src/bin/export_bindings/main.rs`, then
    `npm run bindings:generate`, which also regenerates
    `src/shared/ipc/routes.generated.ts`.
 
@@ -200,10 +200,10 @@ Missing step 3 or 4 still compiles and is rejected at runtime;
 (`scripts/checks/tauri-command-orphans.baseline`).
 
 Schema changes go in a new dated migration,
-`crates/lattice-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit a migration that
+`crates/sourcework-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit a migration that
 has been applied, including the squashed `20260916000000_init_schema.sql`;
 sqlx checksums applied migrations and startup refuses a changed history.
-Lattice is pre-release, so don't add compatibility code for old local data.
+Sourcework is pre-release, so don't add compatibility code for old local data.
 Full workspace-note edits must include the revision read by the editor. Captures
 append inside a repository transaction; do not implement read/modify/write of a
 whole note in the renderer. A conflict must retain the draft and surface an error.
@@ -221,7 +221,7 @@ failure artifacts. Use `npm run test:unit` for a non-interactive Vitest run.
 
 On a fresh clone, run `bash scripts/dev/prepare-dev-placeholders.sh` once before
 `cargo check` / `cargo clippy` / `cargo test` so Tauri's `dist/` and sidecar
-placeholders exist (or run `cargo check --workspace --exclude lattice-desktop`
+placeholders exist (or run `cargo check --workspace --exclude sourcework-desktop`
 to check all library crates without Tauri placeholders).
 
 ```bash
@@ -270,13 +270,13 @@ npm run contracts:check
   `bash scripts/checks/check-rust-layer-boundaries.sh` whenever touching feature or
   repository code.
 - Note that `bindings-export` enables `dep:specta-typescript` and
-  `dep:tauri-specta` on `lattice-desktop` itself, even though only
+  `dep:tauri-specta` on `sourcework-desktop` itself, even though only
   `src/bin/export_bindings/main.rs` imports them. Mixing default
-  `cargo test -p lattice-desktop` and `--features bindings-export` therefore
-  recompiles the `lattice` lib with a different feature hash. Match `package.json`
-  and CI by passing `--features bindings-export` when testing `lattice-desktop`
-  alongside `export_bindings` so both share one compiled `lattice` rlib:
-  `cargo test --locked -p lattice-desktop --features bindings-export --lib <filter>`.
+  `cargo test -p sourcework-desktop` and `--features bindings-export` therefore
+  recompiles the `sourcework` lib with a different feature hash. Match `package.json`
+  and CI by passing `--features bindings-export` when testing `sourcework-desktop`
+  alongside `export_bindings` so both share one compiled `sourcework` rlib:
+  `cargo test --locked -p sourcework-desktop --features bindings-export --lib <filter>`.
 
 ## Repository hygiene
 

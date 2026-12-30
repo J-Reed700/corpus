@@ -13,7 +13,7 @@ import type MarkdownIt from 'markdown-it';
  * unclosed opener (an answer still arriving) stays text until it closes.
  *
  * The Rust checks read answers by the same rules:
- * crates/lattice-core/src/shared/markdown_math.rs.
+ * crates/sourcework-core/src/shared/markdown_math.rs.
  * Design: docs/design/2026-10-19-math-rendering.md.
  */
 

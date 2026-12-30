@@ -1,0 +1,38 @@
+[package]
+name = "sourcework-index"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Local passage (SQLite FTS5) and vector (USearch HNSW + lock-free full-precision rescore) indexes for Sourcework."
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+async-trait = { workspace = true }
+bytemuck = { workspace = true }
+parking_lot = { workspace = true }
+rayon = "1.10"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "fs", "macros"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+usearch = "2.23"
+
+[dev-dependencies]
+sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+proptest = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+
+[features]
+test-support = []

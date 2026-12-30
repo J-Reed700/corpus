@@ -6,7 +6,7 @@ the transaction that applies it, so a migration can read when an earlier one ran
 import hashlib
 from pathlib import Path
 
-MIGRATIONS = Path(__file__).resolve().parents[2] / "crates/lattice-desktop/migrations"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "crates/sourcework-desktop/migrations"
 
 BOOKKEEPING = (
     "CREATE TABLE IF NOT EXISTS _sqlx_migrations ("

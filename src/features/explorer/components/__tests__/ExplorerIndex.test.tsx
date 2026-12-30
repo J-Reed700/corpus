@@ -117,7 +117,7 @@ describe('folder index progress in words', () => {
   it('says the rate and the home folder plainly', () => {
     expect(formatRate(12.44)).toBe('12 passages/s');
     expect(formatRate(3.14)).toBe('3.1 passages/s');
-    expect(tildePath('/Users/me/Code/lattice', '/Users/me')).toBe('~/Code/lattice');
+    expect(tildePath('/Users/me/Code/sourcework', '/Users/me')).toBe('~/Code/sourcework');
     expect(tildePath('/Users/me', '/Users/me')).toBe('~');
     expect(tildePath('/Users/meg/Code', '/Users/me')).toBe('/Users/meg/Code');
     expect(tildePath('/opt/x', null)).toBe('/opt/x');

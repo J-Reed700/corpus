@@ -86,11 +86,11 @@ describe('pasting a link anywhere on the page', () => {
   });
 
   it('says why it could not be opened, and offers the hosts', async () => {
-    const { onNeedsHost } = mount({ gitReviewOpenChangeRequest: vi.fn().mockResolvedValue(failed('Lattice has no token for git.example.com.')) });
+    const { onNeedsHost } = mount({ gitReviewOpenChangeRequest: vi.fn().mockResolvedValue(failed('Sourcework has no token for git.example.com.')) });
     paste(document.body, LINK);
     await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
     const toast = useToastStore.getState().toasts[0];
-    expect(toast).toMatchObject({ type: 'error', title: "Couldn't open that link", message: 'Lattice has no token for git.example.com.' });
+    expect(toast).toMatchObject({ type: 'error', title: "Couldn't open that link", message: 'Sourcework has no token for git.example.com.' });
     expect(screen.getByTestId('where')).toHaveTextContent('/review');
     toast?.action?.onClick();
     expect(onNeedsHost).toHaveBeenCalledTimes(1);

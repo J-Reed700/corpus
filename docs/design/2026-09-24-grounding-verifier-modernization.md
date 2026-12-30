@@ -12,7 +12,7 @@ Date: 2026-09-24. Status: proposal, not built. Branch context: `conversation-mem
 
 ## 1. What we have, and why it fails
 
-`crates/lattice-desktop/src/features/conversation/chat/verification/` runs two passes after every answer:
+`crates/sourcework-desktop/src/features/conversation/chat/verification/` runs two passes after every answer:
 
 1. **Lexical pass** (`lexical.rs`): split the answer into sentences, stem tokens, cut each cited page into 1,200-character windows, take the window with the highest token overlap. Above 0.32 overlap and 2 shared tokens is "supported". Anything with a digit, month or negation is escalated regardless.
 2. **Judge** (`judge.rs`): a general chat model (the utility slot, Qwen3.5-9B) gets 12 claims and up to 12 passages as JSON, answers with JSON verdicts and a verbatim quote, under a wall-clock budget. Escalated claims are stamped "unsupported" until the judge overturns them.
@@ -37,7 +37,7 @@ Four families, in increasing cost.
 
 Small models trained specifically to answer "does this document support this sentence". The reference benchmark is **LLM-AggreFact** (11 grounded-factuality datasets, balanced accuracy). Current board:
 
-| model | size | BAcc | licence | runs in Lattice today? |
+| model | size | BAcc | licence | runs in Sourcework today? |
 |---|---|---|---|---|
 | Bespoke-MiniCheck-7B | 7B | **77.4** | CC BY-NC 4.0 (commercial licence by email) | llama-server: yes (GGUF on Ollama, 4.7 GB) |
 | Claude 3.5 Sonnet | – | 77.2 | cloud | no |
@@ -61,9 +61,9 @@ MiniCheck's reference inference (`minicheck/inference.py`) splits a long documen
 
 **LettuceDetect** (KRLabs, 2025; MIT): a ModernBERT-large token classifier (0.4B, 8k-token context) trained on RAGTruth's 18k span-annotated examples. One forward pass over `[context, question, answer]` returns the character spans of the answer that the context does not support, each with a confidence. Example-level F1 on RAGTruth 79.2 vs 63.4 for GPT-4 prompted as a judge; 30–60 examples/s on one GPU. A June 2026 v2 adds a 2B generative variant with typed spans and a smaller `mmbert-base` encoder.
 
-This is a different product surface: instead of a warning icon per sentence, the unsupported *words* are underlined. Lattice's claim-mark UI already draws per-sentence marks; span offsets fit it directly.
+This is a different product surface: instead of a warning icon per sentence, the unsupported *words* are underlined. Sourcework's claim-mark UI already draws per-sentence marks; span offsets fit it directly.
 
-**Fit:** Lattice already loads `candle_transformers::models::modernbert` for embeddings, so the encoder runs in-process on Metal with no sidecar, no JSON, no time budget. Weights are safetensors; the classification head is a linear layer over token states.
+**Fit:** Sourcework already loads `candle_transformers::models::modernbert` for embeddings, so the encoder runs in-process on Metal with no sidecar, no JSON, no time budget. Weights are safetensors; the classification head is a linear layer over token states.
 
 ### 2.4 Decompose → retrieve → verify pipelines
 

@@ -6,7 +6,7 @@ import { cn } from '@/lib/dom/utils';
 /**
  * Textarea
  *
- * First-class multi-line text input matching Lattice 2.0 `Input` tokens,
+ * First-class multi-line text input matching Sourcework 2.0 `Input` tokens,
  * hairline borders, focus ring, and crisp architectural typography.
  */
 

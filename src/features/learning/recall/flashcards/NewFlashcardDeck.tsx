@@ -112,7 +112,7 @@ export function NewFlashcardDeck({ onCreated, onCancel }: { onCreated: (id: stri
         <p className="text-xs leading-relaxed text-text-muted">Creates an empty deck right away so you can write your own question-and-answer or multiple-choice cards.</p>
       )}
       {activeError && <p role="alert" className="text-sm text-danger-fg">{activeError.message}</p>}
-      {generate.isPending && <p role="status" className="text-sm text-text-secondary">Reading passages and writing questions… You can keep using Lattice while this finishes.</p>}
+      {generate.isPending && <p role="status" className="text-sm text-text-secondary">Reading passages and writing questions… You can keep using Sourcework while this finishes.</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>Back</Button>
         <Button

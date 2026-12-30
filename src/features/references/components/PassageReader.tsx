@@ -94,7 +94,7 @@ export function PassageReader({
         />
 
         <p className="mt-6 text-xs text-text-muted">
-          Lattice uses your saved references in future answers.
+          Sourcework uses your saved references in future answers.
         </p>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">

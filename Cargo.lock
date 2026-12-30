@@ -5185,563 +5185,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lattice-audio"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "candle-core",
- "candle-nn",
- "candle-transformers",
- "chrono",
- "hound",
- "lattice-core",
- "parking_lot 0.12.5",
- "rand 0.8.6",
- "rayon",
- "rubato",
- "serde",
- "serde_json",
- "specta",
- "symphonia",
- "tempfile",
- "tokenizers 0.15.2",
- "tokio",
- "tokio-util",
- "tracing",
- "unicode-normalization",
-]
-
-[[package]]
-name = "lattice-backup"
-version = "1.0.0"
-dependencies = [
- "aead-stream",
- "argon2",
- "async-trait",
- "base64 0.23.1",
- "bip39",
- "chacha20poly1305",
- "chrono",
- "dirs",
- "hkdf 0.13.0",
- "keyring",
- "lattice-core",
- "lattice-indexing",
- "lattice-store",
- "rand 0.8.6",
- "serde",
- "serde_json",
- "sha2 0.11.0",
- "specta",
- "sqlx",
- "tar",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tracing",
- "uuid",
- "walkdir",
- "zeroize",
- "zstd",
-]
-
-[[package]]
-name = "lattice-chat"
-version = "1.0.0"
-dependencies = [
- "aho-corasick",
- "async-trait",
- "chrono",
- "futures",
- "hex",
- "jsonschema",
- "lattice-core",
- "lattice-index",
- "lattice-store",
- "lazy-regex",
- "lru",
- "parking_lot 0.12.5",
- "regex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "tracing",
- "unicode-segmentation",
- "url",
- "urlencoding",
- "uuid",
-]
-
-[[package]]
-name = "lattice-core"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "bytemuck",
- "bytes",
- "chrono",
- "derive_more 1.0.0",
- "dirs",
- "futures",
- "h2",
- "hex",
- "http",
- "jsonschema",
- "libc",
- "mockall",
- "notify-debouncer-full",
- "objc2",
- "parking_lot 0.12.5",
- "proptest",
- "psl",
- "rand 0.8.6",
- "regex",
- "reqwest 0.12.28",
- "rust-stemmers",
- "rustls",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "unicode-normalization",
- "unicode-segmentation",
- "url",
- "urlencoding",
- "uuid",
- "windows 0.52.0",
-]
-
-[[package]]
-name = "lattice-desktop"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "base64 0.23.1",
- "chrono",
- "dirs",
- "futures",
- "hex",
- "keyring",
- "lattice-audio",
- "lattice-backup",
- "lattice-chat",
- "lattice-core",
- "lattice-explorer",
- "lattice-forge",
- "lattice-git",
- "lattice-hub",
- "lattice-index",
- "lattice-indexing",
- "lattice-learning",
- "lattice-llm",
- "lattice-mcp",
- "lattice-review",
- "lattice-store",
- "lattice-web",
- "lazy-regex",
- "lopdf",
- "lru",
- "ndarray 0.16.1",
- "notify",
- "objc2",
- "opener",
- "opentelemetry",
- "opentelemetry-otlp",
- "opentelemetry_sdk",
- "parking_lot 0.12.5",
- "petal-clustering",
- "petal-neighbors",
- "proptest",
- "regex",
- "reqwest 0.12.28",
- "rquickjs",
- "rustix",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "specta-typescript",
- "sqlx",
- "sysinfo",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-shell",
- "tauri-plugin-single-instance",
- "tauri-plugin-wdio-webdriver",
- "tauri-specta",
- "tempfile",
- "thiserror 2.0.18",
- "tokenizers 0.15.2",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-appender",
- "tracing-opentelemetry",
- "tracing-subscriber",
- "url",
- "urlencoding",
- "uuid",
- "webview2-com",
- "windows 0.52.0",
- "wiremock",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "lattice-explorer"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "chrono",
- "dirs",
- "hex",
- "ignore",
- "lattice-chat",
- "lattice-core",
- "lattice-index",
- "lattice-store",
- "parking_lot 0.12.5",
- "regex",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "lattice-forge"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "futures",
- "hex",
- "lattice-core",
- "lattice-forge",
- "parking_lot 0.12.5",
- "proptest",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha1_smol",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tracing",
- "url",
- "urlencoding",
- "wiremock",
-]
-
-[[package]]
-name = "lattice-git"
-version = "1.0.0"
-dependencies = [
- "gix",
- "hex",
- "imara-diff",
- "lattice-core",
- "proptest",
- "sha2 0.10.9",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "lattice-hub"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "chrono",
- "hex",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "lattice-index"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "bytemuck",
- "lattice-core",
- "parking_lot 0.12.5",
- "proptest",
- "rayon",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "usearch",
-]
-
-[[package]]
-name = "lattice-indexing"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "chrono",
- "lattice-core",
- "lattice-store",
- "lazy-regex",
- "lopdf",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "parking_lot 0.12.5",
- "png 0.18.1",
- "proptest",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "tempfile",
- "tokenizers 0.15.2",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
- "walkdir",
- "wiremock",
- "zip",
-]
-
-[[package]]
-name = "lattice-learning"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "dirs",
- "fsrs",
- "futures",
- "jsonschema",
- "lattice-core",
- "lattice-index",
- "lattice-store",
- "lazy-regex",
- "num-bigint",
- "num-rational",
- "num-traits",
- "parking_lot 0.12.5",
- "rand 0.8.6",
- "regex",
- "rquickjs",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "tar",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "unicode-normalization",
- "url",
- "uuid",
- "walkdir",
- "wasmtime",
- "wasmtime-wasi",
- "zstd",
-]
-
-[[package]]
-name = "lattice-llm"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "dirs",
- "futures",
- "http",
- "hyper-util",
- "lattice-core",
- "lattice-index",
- "lru",
- "parking_lot 0.12.5",
- "regex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "specta",
- "sqlx",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.18",
- "tokenizers 0.15.2",
- "tokio",
- "tokio-stream",
- "tokio-util",
- "tracing",
- "url",
- "uuid",
- "windows 0.52.0",
- "wiremock",
-]
-
-[[package]]
-name = "lattice-mcp"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "futures",
- "hex",
- "http",
- "http-body-util",
- "lattice-hub",
- "rand 0.8.6",
- "schemars 0.8.22",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.18",
- "tokio",
- "tower",
- "tracing",
- "url",
-]
-
-[[package]]
-name = "lattice-mcp-stdio"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "keyring",
- "reqwest 0.12.28",
- "serde_json",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "url",
- "zeroize",
-]
-
-[[package]]
-name = "lattice-review"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "chrono",
- "futures",
- "hex",
- "ignore",
- "lattice-core",
- "lru",
- "parking_lot 0.12.5",
- "proptest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "lattice-store"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "lattice-core",
- "lazy-regex",
- "regex",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "lattice-web"
-version = "1.0.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "chrono",
- "encoding_rs",
- "futures",
- "image",
- "imagesize",
- "infer",
- "lattice-core",
- "lattice-store",
- "lazy-regex",
- "lol_html",
- "parking_lot 0.12.5",
- "rand 0.8.6",
- "readability-js",
- "regex",
- "reqwest 0.12.28",
- "scraper",
- "serde",
- "serde_json",
- "specta",
- "sqlx",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "urlencoding",
- "uuid",
- "wiremock",
-]
-
-[[package]]
 name = "lazy-regex"
 version = "3.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9249,6 +8692,563 @@ dependencies = [
  "gobject-sys 0.18.0",
  "libc",
  "system-deps 6.2.2",
+]
+
+[[package]]
+name = "sourcework-audio"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "candle-core",
+ "candle-nn",
+ "candle-transformers",
+ "chrono",
+ "hound",
+ "parking_lot 0.12.5",
+ "rand 0.8.6",
+ "rayon",
+ "rubato",
+ "serde",
+ "serde_json",
+ "sourcework-core",
+ "specta",
+ "symphonia",
+ "tempfile",
+ "tokenizers 0.15.2",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "sourcework-backup"
+version = "1.0.0"
+dependencies = [
+ "aead-stream",
+ "argon2",
+ "async-trait",
+ "base64 0.23.1",
+ "bip39",
+ "chacha20poly1305",
+ "chrono",
+ "dirs",
+ "hkdf 0.13.0",
+ "keyring",
+ "rand 0.8.6",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "sourcework-core",
+ "sourcework-indexing",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "uuid",
+ "walkdir",
+ "zeroize",
+ "zstd",
+]
+
+[[package]]
+name = "sourcework-chat"
+version = "1.0.0"
+dependencies = [
+ "aho-corasick",
+ "async-trait",
+ "chrono",
+ "futures",
+ "hex",
+ "jsonschema",
+ "lazy-regex",
+ "lru",
+ "parking_lot 0.12.5",
+ "regex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-index",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "unicode-segmentation",
+ "url",
+ "urlencoding",
+ "uuid",
+]
+
+[[package]]
+name = "sourcework-core"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytemuck",
+ "bytes",
+ "chrono",
+ "derive_more 1.0.0",
+ "dirs",
+ "futures",
+ "h2",
+ "hex",
+ "http",
+ "jsonschema",
+ "libc",
+ "mockall",
+ "notify-debouncer-full",
+ "objc2",
+ "parking_lot 0.12.5",
+ "proptest",
+ "psl",
+ "rand 0.8.6",
+ "regex",
+ "reqwest 0.12.28",
+ "rust-stemmers",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
+ "sqlx",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "url",
+ "urlencoding",
+ "uuid",
+ "windows 0.52.0",
+]
+
+[[package]]
+name = "sourcework-desktop"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "dirs",
+ "futures",
+ "hex",
+ "keyring",
+ "lazy-regex",
+ "lopdf",
+ "lru",
+ "ndarray 0.16.1",
+ "notify",
+ "objc2",
+ "opener",
+ "opentelemetry",
+ "opentelemetry-otlp",
+ "opentelemetry_sdk",
+ "parking_lot 0.12.5",
+ "petal-clustering",
+ "petal-neighbors",
+ "proptest",
+ "regex",
+ "reqwest 0.12.28",
+ "rquickjs",
+ "rustix",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-audio",
+ "sourcework-backup",
+ "sourcework-chat",
+ "sourcework-core",
+ "sourcework-explorer",
+ "sourcework-forge",
+ "sourcework-git",
+ "sourcework-hub",
+ "sourcework-index",
+ "sourcework-indexing",
+ "sourcework-learning",
+ "sourcework-llm",
+ "sourcework-mcp",
+ "sourcework-review",
+ "sourcework-store",
+ "sourcework-web",
+ "specta",
+ "specta-typescript",
+ "sqlx",
+ "sysinfo",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-shell",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-wdio-webdriver",
+ "tauri-specta",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokenizers 0.15.2",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-appender",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+ "url",
+ "urlencoding",
+ "uuid",
+ "webview2-com",
+ "windows 0.52.0",
+ "wiremock",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "sourcework-explorer"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "dirs",
+ "hex",
+ "ignore",
+ "parking_lot 0.12.5",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-chat",
+ "sourcework-core",
+ "sourcework-index",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "sourcework-forge"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "hex",
+ "parking_lot 0.12.5",
+ "proptest",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-forge",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
+ "urlencoding",
+ "wiremock",
+]
+
+[[package]]
+name = "sourcework-git"
+version = "1.0.0"
+dependencies = [
+ "gix",
+ "hex",
+ "imara-diff",
+ "proptest",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "sourcework-hub"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "sourcework-index"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "bytemuck",
+ "parking_lot 0.12.5",
+ "proptest",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sourcework-core",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "usearch",
+]
+
+[[package]]
+name = "sourcework-indexing"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "lazy-regex",
+ "lopdf",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "parking_lot 0.12.5",
+ "png 0.18.1",
+ "proptest",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "tokenizers 0.15.2",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "walkdir",
+ "wiremock",
+ "zip",
+]
+
+[[package]]
+name = "sourcework-learning"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "dirs",
+ "fsrs",
+ "futures",
+ "jsonschema",
+ "lazy-regex",
+ "num-bigint",
+ "num-rational",
+ "num-traits",
+ "parking_lot 0.12.5",
+ "rand 0.8.6",
+ "regex",
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-index",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "unicode-normalization",
+ "url",
+ "uuid",
+ "walkdir",
+ "wasmtime",
+ "wasmtime-wasi",
+ "zstd",
+]
+
+[[package]]
+name = "sourcework-llm"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "dirs",
+ "futures",
+ "http",
+ "hyper-util",
+ "lru",
+ "parking_lot 0.12.5",
+ "regex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-index",
+ "specta",
+ "sqlx",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokenizers 0.15.2",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tracing",
+ "url",
+ "uuid",
+ "windows 0.52.0",
+ "wiremock",
+]
+
+[[package]]
+name = "sourcework-mcp"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "futures",
+ "hex",
+ "http",
+ "http-body-util",
+ "rand 0.8.6",
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-hub",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "sourcework-mcp-stdio"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "keyring",
+ "reqwest 0.12.28",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "sourcework-review"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "futures",
+ "hex",
+ "ignore",
+ "lru",
+ "parking_lot 0.12.5",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "sourcework-store"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "futures",
+ "lazy-regex",
+ "regex",
+ "serde",
+ "serde_json",
+ "sourcework-core",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "sourcework-web"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "encoding_rs",
+ "futures",
+ "image",
+ "imagesize",
+ "infer",
+ "lazy-regex",
+ "lol_html",
+ "parking_lot 0.12.5",
+ "rand 0.8.6",
+ "readability-js",
+ "regex",
+ "reqwest 0.12.28",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sourcework-core",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "urlencoding",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]

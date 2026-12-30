@@ -340,14 +340,14 @@ function RemoveFolderDialog({ folder, home, onCancel, onRemove }: RemoveFolderDi
     index.indexRoot !== null
       ? `It uses the index of ${tildePath(index.indexRoot, home)}, which stays.`
       : index.bytes > 0
-        ? `Its index (${formatFileSize(index.bytes)}) is deleted from Lattice’s data.`
+        ? `Its index (${formatFileSize(index.bytes)}) is deleted from Sourcework’s data.`
         : 'It has no index to delete.';
 
   return (
     <Dialog open onOpenChange={(open) => !open && !removing && onCancel()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Remove {folder.name} from Lattice?</DialogTitle>
+          <DialogTitle>Remove {folder.name} from Sourcework?</DialogTitle>
           <DialogDescription>
             {indexLine} The folder on disk isn&apos;t touched.
           </DialogDescription>

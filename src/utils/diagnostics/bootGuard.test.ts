@@ -56,13 +56,13 @@ describe('public/boot-guard.js', () => {
     reloadSpy = vi.fn();
     sessionStorage.clear();
     document.documentElement.dataset.theme = 'dark';
-    document.head.innerHTML = '<style id="lattice-boot-styles"></style>';
+    document.head.innerHTML = '<style id="sourcework-boot-styles"></style>';
     document.body.innerHTML = '<div id="root"></div>';
   });
 
   afterEach(() => {
-    window.__LATTICE_BOOT__?.disarm();
-    delete window.__LATTICE_BOOT__;
+    window.__SOURCEWORK_BOOT__?.disarm();
+    delete window.__SOURCEWORK_BOOT__;
     sessionStorage.clear();
     document.head.innerHTML = '';
     document.body.innerHTML = '';
@@ -80,11 +80,11 @@ describe('public/boot-guard.js', () => {
       });
     installBootGuard(reloadSpy);
 
-    expect(window.__LATTICE_BOOT__?.isMounted()).toBe(false);
-    window.__LATTICE_BOOT__?.markMounted();
-    expect(window.__LATTICE_BOOT__?.isMounted()).toBe(true);
+    expect(window.__SOURCEWORK_BOOT__?.isMounted()).toBe(false);
+    window.__SOURCEWORK_BOOT__?.markMounted();
+    expect(window.__SOURCEWORK_BOOT__?.isMounted()).toBe(true);
     expect(rafSpy).toHaveBeenCalledTimes(1);
-    expect(document.getElementById('lattice-boot-styles')).toBeNull();
+    expect(document.getElementById('sourcework-boot-styles')).toBeNull();
 
     vi.advanceTimersByTime(15_000);
 
@@ -114,12 +114,12 @@ describe('public/boot-guard.js', () => {
     const recovery = document.querySelector('[data-boot-recovery="true"]');
     expect(recovery).not.toBeNull();
     expect(recovery?.querySelector('[data-tauri-drag-region]')).not.toBeNull();
-    expect(recovery?.textContent).toContain("Lattice couldn't load.");
+    expect(recovery?.textContent).toContain("Sourcework couldn't load.");
     expect(recovery?.textContent).toContain('Store initialization exploded');
     expect(reloadSpy).not.toHaveBeenCalled();
 
     expect(tauriBridge.invoke).toHaveBeenCalledWith('plugin:event|emit', {
-      event: 'lattice:boot-recovery',
+      event: 'sourcework:boot-recovery',
       payload: expect.objectContaining({
         kind: 'runtime-error',
         detail: expect.stringContaining('Store initialization exploded'),
@@ -162,7 +162,7 @@ describe('public/boot-guard.js', () => {
     expect(storedTelemetry.kind).toBe('resource-error');
     expect(storedTelemetry.detail).toContain('/src/main.tsx');
     expect(tauriBridge.invoke).toHaveBeenCalledWith('plugin:event|emit', {
-      event: 'lattice:boot-auto-retry',
+      event: 'sourcework:boot-auto-retry',
       payload: expect.objectContaining({
         kind: 'resource-error',
       }),
@@ -252,7 +252,7 @@ describe('public/boot-guard.js', () => {
 
   it('markLoaded detaches error listeners but keeps the deadline armed', () => {
     installBootGuard(reloadSpy);
-    window.__LATTICE_BOOT__?.markLoaded();
+    window.__SOURCEWORK_BOOT__?.markLoaded();
 
     const downstream = dispatchWindowError(new Error('Late error'));
     const rejection = new Event('unhandledrejection');
@@ -281,7 +281,7 @@ describe('public/boot-guard.js', () => {
     document.body.appendChild(script);
     script.dispatchEvent(new Event('error'));
 
-    window.__LATTICE_BOOT__?.markLoaded();
+    window.__SOURCEWORK_BOOT__?.markLoaded();
     vi.advanceTimersByTime(350);
     expect(reloadSpy).not.toHaveBeenCalled();
 
@@ -337,7 +337,7 @@ describe('public/boot-guard.js', () => {
       dispatchWindowError(new Error('Early pre-DOM failure'));
       expect(document.querySelector('[data-boot-recovery="true"]')).toBeNull();
 
-      window.__LATTICE_BOOT__?.markLoaded();
+      window.__SOURCEWORK_BOOT__?.markLoaded();
       document.dispatchEvent(new Event('DOMContentLoaded'));
       expect(document.querySelector('[data-boot-recovery="true"]')).toBeNull();
 

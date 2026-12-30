@@ -20,7 +20,7 @@ export interface PublishBadgeProps {
 
 /**
  * Where a comment of yours stands with the code host (design §11.7, §12.11):
- * only in Lattice, gathered into the review you are building, published, or
+ * only in Sourcework, gathered into the review you are building, published, or
  * failed with the host's reason and a way to try again. It sits on every
  * comment you wrote in a linked review, and on none anywhere else, and on
  * none at all when the host can't be written to.

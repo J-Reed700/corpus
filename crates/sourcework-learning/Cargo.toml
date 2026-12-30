@@ -1,0 +1,68 @@
+[package]
+name = "sourcework-learning"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Learning Studio engine: curriculum planning, verified lesson generation, sandboxed coding labs, practice, and FSRS spaced repetition."
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[build-dependencies]
+serde_json = { workspace = true }
+
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-index = { path = "../sourcework-index" }
+sourcework-store = { path = "../sourcework-store" }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+dirs = { workspace = true }
+fsrs = "=6.6.2"
+futures = { workspace = true }
+jsonschema = { workspace = true }
+lazy-regex = "3"
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+parking_lot = { workspace = true }
+rand = { workspace = true }
+regex = { workspace = true }
+rquickjs = { version = "=0.15.0", default-features = false, features = ["std", "loader"], optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+specta = { workspace = true }
+sqlx = { workspace = true }
+tar = "0.4"
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util", "io-std"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+unicode-normalization = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+wasmtime = { version = "=48.0.12", default-features = false, features = ["cranelift", "runtime", "std"], optional = true }
+wasmtime-wasi = { version = "=48.0.12", default-features = false, features = ["p1"], optional = true }
+zstd = "0.14"
+
+[dev-dependencies]
+sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-index = { path = "../sourcework-index", features = ["test-support"] }
+anyhow = { workspace = true }
+futures = { workspace = true }
+rand = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+walkdir = "2.5"
+
+[features]
+default = ["learning-labs"]
+learning-labs = ["dep:rquickjs", "dep:wasmtime", "dep:wasmtime-wasi"]
+# Helpers the live evals in sourcework-desktop reach; only its dev-dependency enables it.
+test-support = ["sourcework-core/test-support"]

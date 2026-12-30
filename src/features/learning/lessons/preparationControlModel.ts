@@ -187,7 +187,7 @@ function deriveStageText(
   reconnecting: boolean,
 ): string | null {
   if (!job) return null;
-  if (reconnecting) return 'Retries automatically while Lattice is open';
+  if (reconnecting) return 'Retries automatically while Sourcework is open';
   if (job.activity) {
     return formatStageText(job.activity, job.progressMessage) || null;
   }

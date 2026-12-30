@@ -9,13 +9,13 @@ JSON line per pair, each with `id`, `checker`, `verdict` and optionally
   class (an unsupported or contradicted claim counts as caught when the
   checker does not call it supported), and macro-F1;
 * three-way accuracy for checkers that separate "unsupported" from
-  "contradicted" (Lattice's does; the external models are binary);
+  "contradicted" (Sourcework's does; the external models are binary);
 * a confusion matrix of gold label against verdict, "unverified" included;
 * latency per pair;
 * the best macro-F1 threshold on `score_supported`, which is chosen on the
   same pairs it is scored on and is therefore optimistic.
 
-A verdict of "unverified" (Lattice's "not checked") is not a "supported"
+A verdict of "unverified" (Sourcework's "not checked") is not a "supported"
 verdict, so in the binary view it falls on the negative side. Its count is
 reported separately so that a cautious checker is not mistaken for an
 accurate one.

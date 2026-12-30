@@ -13,7 +13,7 @@ const mockSaveTextFile = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api/api', () => ({ __esModule: true, default: { getBackendLogs: mockGetBackendLogs, saveTextFile: mockSaveTextFile } }));
 
 const backendLines: BackendLogEntry[] = [
-  { timestamp: '2026-10-14T09:15:02.123456Z', level: 'error', target: 'lattice::search', message: 'Index missing at /Users/alice/vault/index.db' },
+  { timestamp: '2026-10-14T09:15:02.123456Z', level: 'error', target: 'sourcework::search', message: 'Index missing at /Users/alice/vault/index.db' },
   { timestamp: null, level: 'unknown', target: null, message: 'retry with token=abc123' },
 ];
 
@@ -54,7 +54,7 @@ it('shows redacted backend lines beside app entries and filters by source', asyn
   expect(await screen.findByText('Index missing at /[USER]/vault/index.db')).toBeInTheDocument();
   expect(screen.getByText('retry with token=[REDACTED]')).toBeInTheDocument();
   expect(screen.getByText('Started')).toBeInTheDocument();
-  expect(screen.getByText(/^Backend · lattice::search/)).toBeInTheDocument();
+  expect(screen.getByText(/^Backend · sourcework::search/)).toBeInTheDocument();
   expect(screen.getByText(/^App · Application/)).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent(/alice|abc123/);
 
@@ -88,7 +88,7 @@ it('exports app and backend entries in one file, each with its source', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Export logs' }));
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Logs exported.'));
   const [suggestedName, filters, written] = mockSaveTextFile.mock.calls[0] as [string, unknown, string];
-  expect(suggestedName).toMatch(/^lattice-logs-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(suggestedName).toMatch(/^sourcework-logs-\d{4}-\d{2}-\d{2}\.json$/);
   expect(filters).toEqual([{ name: 'JSON', extensions: ['json'] }]);
   const exported = JSON.parse(written) as { version: number; entries: { origin: string; level: string; message: string }[] };
   expect(exported.version).toBe(1);
@@ -107,7 +107,7 @@ it('exports diagnostics through the backend save dialog and reports failures', a
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Could not export'));
   expect(screen.getByText('Permission denied')).toBeInTheDocument();
   expect(mockSaveTextFile).toHaveBeenCalledWith(
-    expect.stringMatching(/^lattice-logs-/),
+    expect.stringMatching(/^sourcework-logs-/),
     [{ name: 'JSON', extensions: ['json'] }],
     expect.stringContaining('Cannot save'),
   );

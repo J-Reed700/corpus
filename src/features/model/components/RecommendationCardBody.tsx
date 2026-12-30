@@ -26,7 +26,7 @@ interface RecommendationCardBodyProps {
   seesImages?: boolean;
 }
 
-/** One recommended model: what it is, what it costs here, and what Lattice knows about it. */
+/** One recommended model: what it is, what it costs here, and what Sourcework knows about it. */
 export function RecommendationCardBody({ recommendation, seesImages = false }: RecommendationCardBodyProps) {
   const { verdict, labels, evidence } = recommendation;
   return (
@@ -43,7 +43,7 @@ export function RecommendationCardBody({ recommendation, seesImages = false }: R
       {labels.length > 0 || evidence.kind === 'measured' ? (
         <span className="flex flex-wrap gap-1.5">
           {labels.map((label) => <span key={label} className={BADGE_CLASS}>{LABEL_TEXT[label]}</span>)}
-          {evidence.kind === 'measured' ? <span className={BADGE_CLASS}>Tested by Lattice</span> : null}
+          {evidence.kind === 'measured' ? <span className={BADGE_CLASS}>Tested by Sourcework</span> : null}
         </span>
       ) : null}
       <span className="block text-xs text-text-primary">{recommendation.useFor}</span>

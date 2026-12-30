@@ -1,6 +1,6 @@
 # Error Boundary System
 
-Render-error handling for the Lattice desktop application.
+Render-error handling for the Sourcework desktop application.
 
 ## Overview
 
@@ -136,7 +136,7 @@ index. Nothing mounts them; use the section boundaries above.
 
 ### FullPageError
 
-Full-screen display used by `RootErrorBoundary`: "Lattice ran into a
+Full-screen display used by `RootErrorBoundary`: "Sourcework ran into a
 problem.", a message from `getUserFriendlyMessage`, and **Try again**,
 **Reload** and **Copy details** buttons. **Show details** reveals the error name and message (sanitized in
 production); the stack and component stack appear only in development.

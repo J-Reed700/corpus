@@ -13,7 +13,7 @@ import { conversationToMarkdown } from '@/utils/chat/conversationExport';
 
 
 /**
- * The two ways a conversation leaves Lattice: onto the clipboard, or into the
+ * The two ways a conversation leaves Sourcework: onto the clipboard, or into the
  * journal.
  *
  * Both are offered from the palette and from the sidebar row's menu, because a

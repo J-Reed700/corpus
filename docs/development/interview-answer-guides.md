@@ -135,6 +135,6 @@ closing prompts, and reading the exact cited source.
 `practice/interview_answer_live_tests.rs` adds opt-in local-model controls for
 valid audio claims, Python control flow, and an unfair idempotency scoring rule.
 It exercises the production independent solution and review calls, and records
-synthetic prompts and model answers under `LATTICE_LEARNING_EVAL_LOG_DIR`.
+synthetic prompts and model answers under `SOURCEWORK_LEARNING_EVAL_LOG_DIR`.
 These focused controls supplement, rather than replace, the full live authoring
 matrix and retained Rust compiler counterexample.

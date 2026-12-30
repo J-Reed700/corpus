@@ -12,7 +12,7 @@ copy. Today:
 
 1. `DeleteDocumentUseCase` deletes `documents.file_path` through an unconfined
    `FileStoragePort`. Whatever the path is, it is removed. Nothing checks that
-   Lattice owns the file, and nothing checks whether another document still
+   Sourcework owns the file, and nothing checks whether another document still
    references the blob.
 2. There is no orphan sweep. A blob copied by an import that crashed before
    commit, or left behind by a deleted database, stays forever and gets packed
@@ -34,7 +34,7 @@ copy. Today:
 
 ### Ownership rule
 
-Lattice deletes a file from disk only when it owns the file:
+Sourcework deletes a file from disk only when it owns the file:
 
 - Library blobs under the content-addressed root. Removed by hash, never by
   arbitrary path, and only when no document references the hash and no import

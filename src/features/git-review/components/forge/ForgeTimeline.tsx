@@ -15,7 +15,7 @@ type Review = Extract<TimelineItem, { kind: 'review' }>;
 
 export interface ForgeTimelineProps {
   items: readonly TimelineItem[];
-  /** The host held more than Lattice reads, so the newest entries are missing. */
+  /** The host held more than Sourcework reads, so the newest entries are missing. */
   truncated?: boolean;
   labels: ForgeLabels;
   /** The change request's address, which relative links in a comment resolve against. */
@@ -75,7 +75,7 @@ export function ForgeTimeline({ items, truncated = false, labels, webUrl }: Forg
       </ol>
       {truncated && (
         <p className="px-3 pb-2 text-xs text-text-muted">
-          The conversation is longer than Lattice reads. The newest entries are on {labels.host}.
+          The conversation is longer than Sourcework reads. The newest entries are on {labels.host}.
         </p>
       )}
     </>

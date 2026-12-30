@@ -143,10 +143,10 @@ describe('KnowledgePanel actions', () => {
   });
 
   it('says which project the chat belongs to', async () => {
-    manageKnowledge.mockResolvedValue(respond([item({ scope: 'folder' })], false, 'folder', 'lattice'));
+    manageKnowledge.mockResolvedValue(respond([item({ scope: 'folder' })], false, 'folder', 'sourcework'));
     renderPanel();
     await screen.findByText('Basil needs full sun');
-    expect(screen.getByRole('combobox', { name: 'Sharing for Basil needs full sun' })).toHaveTextContent('This folder: lattice');
+    expect(screen.getByRole('combobox', { name: 'Sharing for Basil needs full sun' })).toHaveTextContent('This folder: sourcework');
   });
 
   it('offers no source conversation for a memory typed on the Memory page', async () => {

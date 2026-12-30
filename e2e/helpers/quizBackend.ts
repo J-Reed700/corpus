@@ -18,7 +18,7 @@ import { gate } from "../fixtures/shell";
 
 declare global {
   interface Window {
-    __latticeWaitForQuizGrade?: (formId: string) => Promise<void>;
+    __sourceworkWaitForQuizGrade?: (formId: string) => Promise<void>;
   }
 }
 
@@ -265,7 +265,7 @@ export function quizBackend() {
       get_learning_assessment_form: async (args: unknown) => {
         const form = formOf(args);
         if (state.pendingGrade.has(form.id)) {
-          await window.__latticeWaitForQuizGrade?.(form.id);
+          await window.__sourceworkWaitForQuizGrade?.(form.id);
           finishGrading(form);
         }
         return form;
@@ -372,7 +372,7 @@ const quizGradingByPage = new WeakMap<
   }
 >();
 
-/** Puts `quizBackend()` on the page as `window.__LATTICE_QUIZ_BACKEND__` for the Learning Studio mock. */
+/** Puts `quizBackend()` on the page as `window.__SOURCEWORK_QUIZ_BACKEND__` for the Learning Studio mock. */
 export async function installQuizBackend(page: Page): Promise<QuizGradingControl> {
   let controlState = quizGradingByPage.get(page);
   if (!controlState) {
@@ -382,7 +382,7 @@ export async function installQuizBackend(page: Page): Promise<QuizGradingControl
     };
     quizGradingByPage.set(page, state);
     controlState = state;
-    await page.exposeFunction("__latticeWaitForQuizGrade", async (formId: string) => {
+    await page.exposeFunction("__sourceworkWaitForQuizGrade", async (formId: string) => {
       let held = state.activeByForm.get(formId);
       if (!held && state.holds.length > 0) {
         held = state.holds.shift()!;
@@ -397,7 +397,7 @@ export async function installQuizBackend(page: Page): Promise<QuizGradingControl
     controlState.holds.length = 0;
     controlState.activeByForm.clear();
   }
-  await page.addInitScript({ content: `window.__LATTICE_QUIZ_BACKEND__ = (${quizBackend.toString()})();` });
+  await page.addInitScript({ content: `window.__SOURCEWORK_QUIZ_BACKEND__ = (${quizBackend.toString()})();` });
   return {
     holdNext() {
       const nextGate = gate();

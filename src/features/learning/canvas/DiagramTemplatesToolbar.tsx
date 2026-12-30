@@ -69,7 +69,7 @@ export function DiagramTemplatesToolbar({
     const scene: CanvasScene = {
       type: 'excalidraw',
       version: 2,
-      source: 'Lattice Learning Studio',
+      source: 'Sourcework Learning Studio',
       elements: [...elements],
       appState: {
         // Excalidraw inverts the canvas in dark mode, so a dark colour here would come out light.

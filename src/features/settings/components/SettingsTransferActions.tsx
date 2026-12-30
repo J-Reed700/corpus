@@ -52,7 +52,7 @@ export function SettingsTransferActions() {
         throw new Error(result.error);
       }
 
-      const saved = await saveJsonFile('lattice-settings.json', result.data);
+      const saved = await saveJsonFile('sourcework-settings.json', result.data);
       if (!saved.ok) {
         toast.error("Couldn't export settings", {
           message: describeFailure(saved),

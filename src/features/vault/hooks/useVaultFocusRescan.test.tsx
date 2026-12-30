@@ -55,7 +55,7 @@ describe('useVaultFocusRescan', () => {
   it('rescans on focus, announces the window, and ignores blur', async () => {
     const focused = vi.fn();
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
-    window.addEventListener('lattice:window-focused', focused);
+    window.addEventListener('sourcework:window-focused', focused);
     await mount();
     await focus(false);
     expect(mocks.rescanVault).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('useVaultFocusRescan', () => {
     expect(toast.info).not.toHaveBeenCalled();
     expect(invalidateSpy).not.toHaveBeenCalled();
     expect(useVaultImportStore.getState().importTick).toBe(0);
-    window.removeEventListener('lattice:window-focused', focused);
+    window.removeEventListener('sourcework:window-focused', focused);
   });
 
   it('rescans at most once every two seconds', async () => {

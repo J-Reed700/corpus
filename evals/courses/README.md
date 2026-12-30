@@ -58,7 +58,7 @@ A recipe names the model server, the settings and the web mode. Two are committe
 | `results_model` | The folder under `results/` this model's runs go in |
 | `requests` | The set file, relative to the repository root |
 | `lessons` | Lesson selectors to prepare after the outline, in order. `m1.l1` is module 1, lesson 1. `[]` runs the outline only |
-| `embedding_gguf`, `embedding_model_id` | Required. The embedding model's GGUF file, with its `tokenizer.json` beside it (`~/` is the home directory, anything else is relative to the repository root), and its catalog id. A llama-server is started for it the way the app does (`LATTICE_LLAMA_SERVER`, else the bundled build), the same fields as the chat recipe. Lessons search each course's evidence index with it, as the app does; a recipe without one is refused, since a run without it would not measure the shipped path. `run.json` records the model's id, its artifact identity and its dimension |
+| `embedding_gguf`, `embedding_model_id` | Required. The embedding model's GGUF file, with its `tokenizer.json` beside it (`~/` is the home directory, anything else is relative to the repository root), and its catalog id. A llama-server is started for it the way the app does (`SOURCEWORK_LLAMA_SERVER`, else the bundled build), the same fields as the chat recipe. Lessons search each course's evidence index with it, as the app does; a recipe without one is refused, since a run without it would not measure the shipped path. `run.json` records the model's id, its artifact identity and its dimension |
 | `server.url` or `server.url_env` | The server's address, or the name of a variable that holds it. Exactly one of the two |
 | `server.auth_env` | Optional. The name of a variable holding one `Header-Name: value` line. It is sent only to the model server and never written to a result |
 | `server.model` | The model name sent in requests |
@@ -76,18 +76,18 @@ No committed file names a remote server's address or key. Results record the ser
 ## Before a run
 
 - **One run at a time.** The driver takes `artifacts/course-eval/.lock` and refuses to start while another run holds it. The model server is single-slot: do not run the chat eval, the course e2e test or the app's chat against it at the same time.
-- **Start the server.** For the 9B recipe, run its `server.launch` line from the repository root. For the remote recipe, set `LATTICE_COURSE_SERVER_URL` and, if the server needs it, `LATTICE_COURSE_SERVER_AUTH`, and fill in `model_revision`.
+- **Start the server.** For the 9B recipe, run its `server.launch` line from the repository root. For the remote recipe, set `SOURCEWORK_COURSE_SERVER_URL` and, if the server needs it, `SOURCEWORK_COURSE_SERVER_AUTH`, and fill in `model_revision`.
 - **Plan the time.** On the remote 27B an outline took 10 to 32 minutes and a lesson about 2 to 3.5 hours, so the full set with one lesson each is 16 to 28 hours, unattended. The outline-only tier is 1.5 to 3.5 hours. No figure exists yet for the 9B as the course model; the first run sets it.
 - **Disk.** Every model call is kept in the raw run directory, about 4M input tokens per lesson.
 
 ## Running
 
-Step 1 runs in `crates/lattice-desktop`; steps 2 and 3 run from the repository root. `<target>` is the target directory the first command prints.
+Step 1 runs in `crates/sourcework-desktop`; steps 2 and 3 run from the repository root. `<target>` is the target directory the first command prints.
 
 ```sh
 # 1. snapshot the test binary (as the testing doc already says)
-cd crates/lattice-desktop && CARGO_INCREMENTAL=0 ~/.local/bin/cargo-slot cargo test --lib --no-run -j 6 2>&1 | grep 'Executable unittests'
-mkdir -p ../../artifacts/course-eval/bin && cp <target>/debug/deps/lattice-<hash> ../../artifacts/course-eval/bin/base-$(git rev-parse --short HEAD)
+cd crates/sourcework-desktop && CARGO_INCREMENTAL=0 ~/.local/bin/cargo-slot cargo test --lib --no-run -j 6 2>&1 | grep 'Executable unittests'
+mkdir -p ../../artifacts/course-eval/bin && cp <target>/debug/deps/sourcework-<hash> ../../artifacts/course-eval/bin/base-$(git rev-parse --short HEAD)
 
 # 2. run every request of the set, resumable, one at a time
 scripts/evals/runners/course-eval.sh run evals/courses/recipes/course-eval-9b-local.json base \
@@ -108,15 +108,15 @@ The driver runs the snapshotted binary's ignored test `course_eval::live_course_
 
 | Variable | Meaning |
 |---|---|
-| `LATTICE_COURSE_RECIPE` | The recipe JSON |
-| `LATTICE_COURSE_REQUEST` | One request JSON |
-| `LATTICE_COURSE_REQUEST_ID` | The set's id for this request |
-| `LATTICE_COURSE_RUN` | The request's run directory; may exist (resume) |
-| `LATTICE_COURSE_LESSONS` | Comma-separated selectors; empty is outline only; overrides the recipe |
-| `LATTICE_COURSE_WEB_MODE`, `LATTICE_COURSE_WEB_TRACE` | Override the recipe's `web` block |
-| `LATTICE_COURSE_SERVER_URL`, `LATTICE_COURSE_SERVER_AUTH` | As named by the recipe's `url_env` and `auth_env` |
+| `SOURCEWORK_COURSE_RECIPE` | The recipe JSON |
+| `SOURCEWORK_COURSE_REQUEST` | One request JSON |
+| `SOURCEWORK_COURSE_REQUEST_ID` | The set's id for this request |
+| `SOURCEWORK_COURSE_RUN` | The request's run directory; may exist (resume) |
+| `SOURCEWORK_COURSE_LESSONS` | Comma-separated selectors; empty is outline only; overrides the recipe |
+| `SOURCEWORK_COURSE_WEB_MODE`, `SOURCEWORK_COURSE_WEB_TRACE` | Override the recipe's `web` block |
+| `SOURCEWORK_COURSE_SERVER_URL`, `SOURCEWORK_COURSE_SERVER_AUTH` | As named by the recipe's `url_env` and `auth_env` |
 
-`LATTICE_LLAMACPP_SETTINGS` is not read: the recipe is the settings.
+`SOURCEWORK_LLAMACPP_SETTINGS` is not read: the recipe is the settings.
 
 ### Stopping and resuming
 
@@ -233,8 +233,8 @@ Every row has one `first` grade: from `grade_keyed` with its `detail` for a dete
 **Running.** The quiz stage needs no command of its own: `scripts/evals/runners/course-eval.sh run` runs each Ready lesson's quiz job (the `quiz_bank` job its publication queued, through the app's `QuizBankWorker` on the job runtime), then `quiz_bank_jobs::prepare_bank_now` for whatever that job left missing, and records the bank, keys and numbers included, as `quiz-<sel>.json`: `target` (three forms' worth per blueprint requirement), `bank_size`, `blueprint_mix`, `written` and `dropped` (with why) by both steps together, `validated` (written of authored), `key_review` (candidate counts by review status), the stage's calls, tokens and seconds, and `lesson_stage` and `top_up` (each one's written, dropped, calls and seconds; `lesson_stage` also its job's id and status). The eval runs the quiz job right after its lesson, not beside the next lesson as the app's runtime may, so each stage's cost is its own. A failure is recorded as `quiz_error` in `metrics.json` with no file, so the next run of the request retries it. The grading hook runs once per grader, from the snapshotted test binary, on the recipe's server:
 
 ```sh
-LATTICE_COURSE_RECIPE=evals/courses/recipes/course-eval-9b-local.json \
-LATTICE_QUIZ_GRADING_RUN=artifacts/course-eval/grading/<date>-<label> [LATTICE_QUIZ_GRADING_SET=quiz-grading-v1] \
+SOURCEWORK_COURSE_RECIPE=evals/courses/recipes/course-eval-9b-local.json \
+SOURCEWORK_QUIZ_GRADING_RUN=artifacts/course-eval/grading/<date>-<label> [SOURCEWORK_QUIZ_GRADING_SET=quiz-grading-v1] \
   artifacts/course-eval/bin/base-<sha> --ignored --nocapture live_quiz_grading_eval
 #   writes call-N.json, run.json, grades.partial.jsonl (resumable: run it again) and, at the end, grades.json
 python3 scripts/evals/runners/course_eval_grading.py validate

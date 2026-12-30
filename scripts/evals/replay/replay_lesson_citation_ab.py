@@ -11,7 +11,7 @@ the schema says so.
   python -I -u scripts/evals/replay/replay_lesson_citation_ab.py --calls DIR --llama URL --out OUT.jsonl [--seeds 3]
   python -I scripts/evals/replay/replay_lesson_citation_ab.py --calls DIR --summary OUT.jsonl
 
-DIR holds `call-N.json` files from a run with LATTICE_LESSON_CALLS set; `--draft N` names the first step of the lesson
+DIR holds `call-N.json` files from a run with SOURCEWORK_LESSON_CALLS set; `--draft N` names the first step of the lesson
 (default 2). An auth header comes from LLAMA_AUTH_HEADER_NAME and LLAMA_AUTH_HEADER_VALUE, never from a command line.
 """
 import argparse

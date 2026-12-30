@@ -2,7 +2,7 @@ No per-table filtering exists in Turso's sync engine — confirming whole-databa
 
 ---
 
-# Multi-Device Sync Engines for Lattice — Research Report
+# Multi-Device Sync Engines for Sourcework — Research Report
 
 **Date:** 2026-09-16 · **Scope:** sync engines only (backup-only and auth/hosting covered by sibling agents)
 
@@ -12,14 +12,14 @@ No per-table filtering exists in Turso's sync engine — confirming whole-databa
 
 ## 0. What I found in your repo (this changes the ranking)
 
-Before the market survey, three facts about Lattice that materially affect the answer:
+Before the market survey, three facts about Sourcework that materially affect the answer:
 
 | Fact | Evidence | Why it matters |
 |---|---|---|
-| Client schema is ~45 tables, and PKs are **`id TEXT PRIMARY KEY`** almost everywhere — only **one** table uses `INTEGER PRIMARY KEY AUTOINCREMENT` | `crates/lattice-desktop/migrations/20260916000000_init_schema.sql` | You already have the single hardest prerequisite for *any* multi-writer sync: globally-unique, client-generatable row IDs. Most teams have to do a painful ID migration first. You don't. |
-| **77 `REFERENCES` clauses** and `PRAGMA foreign_keys = ON` is enforced at connection init, with a test asserting it | `crates/lattice-desktop/src/infrastructure/persistence/database/init.rs:16`, `.../database/schema_validation.rs:53` | This is a hard blocker for cr-sqlite (see §4) and a real complication for any out-of-order op application. |
-| Existing server scaffold is a **document-only** op-log, not a general row-sync | `crates/lattice-sync/migrations/0001_sync_init.sql` — tables `devices`, `document_heads`, `document_ops` (`seq BIGSERIAL`, `client_op_id`, `base_version`, `path/title/content/content_hash`), `device_checkpoints` | The shape is right (monotonic server seq + per-device checkpoint + client op id for idempotency) but it only models documents. Generalizing it to ~15 tables is the actual work, not a rewrite. |
-| sqlx `0.8` (sqlite, no `load-extension` feature), Tauri `=2.9.5` | `crates/lattice-desktop/Cargo.toml:44,65` | sqlx 0.8 *does* support runtime-loadable extensions behind the `load-extension` feature (`unsafe fn extension()`), so cr-sqlite/Graft-style extensions are technically loadable. |
+| Client schema is ~45 tables, and PKs are **`id TEXT PRIMARY KEY`** almost everywhere — only **one** table uses `INTEGER PRIMARY KEY AUTOINCREMENT` | `crates/sourcework-desktop/migrations/20260916000000_init_schema.sql` | You already have the single hardest prerequisite for *any* multi-writer sync: globally-unique, client-generatable row IDs. Most teams have to do a painful ID migration first. You don't. |
+| **77 `REFERENCES` clauses** and `PRAGMA foreign_keys = ON` is enforced at connection init, with a test asserting it | `crates/sourcework-desktop/src/infrastructure/persistence/database/init.rs:16`, `.../database/schema_validation.rs:53` | This is a hard blocker for cr-sqlite (see §4) and a real complication for any out-of-order op application. |
+| Existing server scaffold is a **document-only** op-log, not a general row-sync | `crates/sourcework-sync/migrations/0001_sync_init.sql` — tables `devices`, `document_heads`, `document_ops` (`seq BIGSERIAL`, `client_op_id`, `base_version`, `path/title/content/content_hash`), `device_checkpoints` | The shape is right (monotonic server seq + per-device checkpoint + client op id for idempotency) but it only models documents. Generalizing it to ~15 tables is the actual work, not a rewrite. |
+| sqlx `0.8` (sqlite, no `load-extension` feature), Tauri `=2.9.5` | `crates/sourcework-desktop/Cargo.toml:44,65` | sqlx 0.8 *does* support runtime-loadable extensions behind the `load-extension` feature (`unsafe fn extension()`), so cr-sqlite/Graft-style extensions are technically loadable. |
 
 One architectural recommendation that applies **regardless of which engine you pick**: split the SQLite file in two — a small `lattice.db` with the ~15 syncable tables, and a separate `derived.db` (or several) for the embedding tables, attached via `ATTACH` where joins are needed. Several of the candidate engines (Turso especially) replicate whole database files and have no per-table filter. Doing this split first de-risks every option and is useful on its own (backup size, vacuum, corruption blast radius).
 
@@ -29,7 +29,7 @@ One architectural recommendation that applies **regardless of which engine you p
 
 ### #1 — Roll your own: generalize the existing axum op-log into a per-row LWW sync with HLCs
 
-**Why it wins for Lattice specifically:** it is the only option that satisfies all four of your hard constraints simultaneously — (a) keeps sqlx + stock SQLite untouched, (b) lets you sync exactly 15 of 50 tables, (c) makes E2EE trivial (the server stores opaque op payloads; it never needs to read them), (d) self-hosted by construction with no vendor, no license, no per-user metering. You also already have ~2k lines and the right table shapes; this is a generalization, not a greenfield build.
+**Why it wins for Sourcework specifically:** it is the only option that satisfies all four of your hard constraints simultaneously — (a) keeps sqlx + stock SQLite untouched, (b) lets you sync exactly 15 of 50 tables, (c) makes E2EE trivial (the server stores opaque op payloads; it never needs to read them), (d) self-hosted by construction with no vendor, no license, no per-user metering. You also already have ~2k lines and the right table shapes; this is a generalization, not a greenfield build.
 
 The prior art is unusually strong and unusually close to your situation. **Anki** is a Rust desktop app on SQLite with its own sync server that ships in the same binary and has run at AnkiWeb scale for years (§5). **Actual Budget** runs a per-column op-log with hybrid logical clocks and a merkle trie over SQLite (§8). **Linear** is server-authoritative with a monotonic `lastSyncId` — essentially the model your `document_ops.seq BIGSERIAL` already implies.
 
@@ -123,11 +123,11 @@ This is the standard "CRDT is source of truth, SQLite is the derived read model"
 
 **E2EE.** Documented. Full local-DB-at-rest encryption is per-SDK (SQLCipher / SQLite3MultipleCiphers etc. — I did **not** see Rust in that list). True E2EE is done by syncing already-encrypted payloads and decrypting into Raw Tables. Obvious tradeoff: Sync Rules can't filter on encrypted columns, so your partitioning keys must stay plaintext.
 
-**Self-host & license.** `powersync-ja/powersync-service` (382★, pushed 2026-09-16) is **FSL-1.1-ALv2** — "any purpose other than a Competing Use," converting to Apache-2.0. Shipping Lattice is a Permitted Purpose. Docker image; no dashboard when self-hosted. Enterprise Self-Hosted adds custom write checkpoints, early CVE patches, hardened images.
+**Self-host & license.** `powersync-ja/powersync-service` (382★, pushed 2026-09-16) is **FSL-1.1-ALv2** — "any purpose other than a Competing Use," converting to Apache-2.0. Shipping Sourcework is a Permitted Purpose. Docker image; no dashboard when self-hosted. Enterprise Self-Hosted adds custom write checkpoints, early CVE patches, hardened images.
 
 **Pricing.** Free $0 (2GB synced/mo, 500MB hosted, 50 peak concurrent clients, deactivates after 1 week idle). Pro from $49/mo (30GB/mo then $1/GB; 1,000 concurrent clients then $30/1,000). Team from $599/mo. Enterprise custom. Open Edition self-host is free.
 
-**Burden for Lattice:** you must stand up and operate Postgres (you have one) + PowerSync Service, define Sync Streams for your 15 tables, write a `BackendConnector` against your axum API, and write Raw Table definitions + triggers. Non-trivial but the sync correctness problem is bought, not built.
+**Burden for Sourcework:** you must stand up and operate Postgres (you have one) + PowerSync Service, define Sync Streams for your 15 tables, write a `BackendConnector` against your axum API, and write Raw Table definitions + triggers. Non-trivial but the sync correctness problem is bought, not built.
 
 **Sources:** [powersync.com/pricing](https://www.powersync.com/pricing) · [docs.powersync.com/architecture/client-architecture](https://docs.powersync.com/architecture/client-architecture) · [docs.powersync.com/client-sdks/advanced/raw-tables](https://docs.powersync.com/client-sdks/advanced/raw-tables) · [docs.powersync.com/usage/use-case-examples/data-encryption](https://docs.powersync.com/usage/use-case-examples/data-encryption) · [github.com/powersync-ja/powersync-native](https://github.com/powersync-ja/powersync-native) · [github.com/powersync-ja/powersync-service](https://github.com/powersync-ja/powersync-service) · [crates.io/crates/powersync](https://crates.io/crates/powersync)
 
@@ -159,7 +159,7 @@ Also note two signals: the repo description is now **"The agent platform built o
 
 **Loading from sqlx: works.** sqlx 0.8's `SqliteConnectOptions` has `unsafe fn extension(name)` and `extension_with_entrypoint(name, entry)` behind the `load-extension` feature. You'd enable that feature and ship the `crsqlite` dylib per platform.
 
-**Why it's blocked for Lattice — from the extension's own source** (`core/rs/core/src/tableinfo.rs:914-995`), `crsql_as_crr` rejects a table if it has:
+**Why it's blocked for Sourcework — from the extension's own source** (`core/rs/core/src/tableinfo.rs:914-995`), `crsql_as_crr` rejects a table if it has:
 - any **unique index other than the primary key** — *"This is not allowed for CRRs"*
 - **no primary key, or a nullable one** (including any nullable part of a composite PK)
 - **auto-increment primary keys** — *"two concurrent nodes will assign unrelated rows the same primary key"*
@@ -192,7 +192,7 @@ It gives you change *capture* and *conflict detection* for free, but no ordering
 
 ### Anki — the reference design you should actually read
 
-This is the closest existing thing to "Lattice with sync," and it's AGPL-3 Rust you can read.
+This is the closest existing thing to "Sourcework with sync," and it's AGPL-3 Rust you can read.
 
 **The model** (`rslib/src/sync/collection/normal.rs`): every syncable object carries a **USN** (update sequence number). Locally-modified objects get `usn = -1` (`pending_usn`); the server assigns real USNs. `ClientSyncState` tracks `usn_at_last_sync`, `server_usn`, `pending_usn`, `local_is_newer`, and `server_media_usn`. A meta exchange at the start decides between three outcomes:
 
@@ -236,7 +236,7 @@ Two caveats. **No official sync server or hosted product** — the README descri
 **y-sweet is the concern.** Repo moved to `jamsocket/y-sweet` (1.0k★); last commit **2025-12-04**, and `y-sweet-core` on crates.io last published **2025-09-16 (v0.9.1)** — a year ago. It's Rust, S3-backed, horizontally scalable, MIT-ish (GitHub reports NOASSERTION). It works, but it isn't moving. Yjs's ecosystem is also web-first (y-websocket, Hocuspocus are TS), so from Rust you'd be running a server whose community lives in JavaScript.
 
 ### The pattern, and its costs
-All three point at the same architecture: **the CRDT binary is the source of truth; SQLite is a derived read model you rebuild on change.** Concretely for Lattice: keep `note_crdt(note_id TEXT PRIMARY KEY, doc BLOB, version BLOB)` alongside your existing `documents` table, and on every merge write the flattened text back into `documents.content` so FTS, embeddings and every existing query keep working untouched.
+All three point at the same architecture: **the CRDT binary is the source of truth; SQLite is a derived read model you rebuild on change.** Concretely for Sourcework: keep `note_crdt(note_id TEXT PRIMARY KEY, doc BLOB, version BLOB)` alongside your existing `documents` table, and on every merge write the flattened text back into `documents.content` so FTS, embeddings and every existing query keep working untouched.
 
 Be clear-eyed about what it costs: you cannot SQL-query inside a CRDT blob; you cannot do row-level authorization server-side (the server sees opaque bytes — which is the E2EE benefit and the authz problem, simultaneously); metadata and tombstones grow with edit history (Loro's shallow snapshots and Automerge's compaction are the mitigations); loading many large binary docs at startup needs care; and migrating a CRDT's internal schema across app versions is genuinely hard. Finally: **a document CRDT is a bad fit for your relational tables.** Tags, favorites, deck review history — these are rows, not documents. Don't force them into a CRDT; use the op-log for those.
 
@@ -253,7 +253,7 @@ Product: CRDT-based peer-to-peer mesh over Bluetooth LE, P2P WiFi and LAN, with 
 
 **Pricing is contact-sales.** Free tier: 10 cloud device connections, 2GB storage, no SLA. Pro: 1,000+ connections, 50GB, 99% SLA — price on request. Enterprise: custom, and **self-managed / BYOC deployment is Enterprise-only**. No E2EE claim on the pricing page.
 
-**Assessment:** the mesh/BLE capability is genuinely differentiated and irrelevant to you — Lattice is a desktop app syncing over the internet. You'd take a proprietary dependency, an enterprise sales cycle, a data model that replaces your SQLite schema entirely, and self-hosting gated behind the top tier. Not a fit.
+**Assessment:** the mesh/BLE capability is genuinely differentiated and irrelevant to you — Sourcework is a desktop app syncing over the internet. You'd take a proprietary dependency, an enterprise sales cycle, a data model that replaces your SQLite schema entirely, and self-hosting gated behind the top tier. Not a fit.
 
 ### No-Rust-path options (dismissed, with reasons)
 
@@ -290,7 +290,7 @@ Since this is my #1 recommendation, here's the concrete checklist, grounded in t
 8. **Compaction / epoching.** Ops must not grow forever. Plan a checkpoint scheme (server-side snapshot + op-log truncation below the minimum acked seq) from day one; retrofitting it is painful.
 9. **Schema migration across versions.** The hardest part. Anki's answer — version the protocol, and force a full one-way sync when versions differ — is unglamorous and correct for a small team. Adopt it.
 10. **The vault folder is a separate protocol.** Sync markdown files by content hash + LWW on mtime, entirely separately from row sync (exactly as Anki splits media from collection sync). Do not try to make one protocol do both.
-11. **E2EE (the payoff).** Encrypt op payloads client-side with a key derived from the user's passphrase; the server stores `(user_id, device_id, seq, ciphertext)` and orders by `seq` without reading anything. This is simple *only* because you control the protocol — it's the single strongest argument for building rather than buying, given Lattice's privacy positioning.
+11. **E2EE (the payoff).** Encrypt op payloads client-side with a key derived from the user's passphrase; the server stores `(user_id, device_id, seq, ciphertext)` and orders by `seq` without reading anything. This is simple *only* because you control the protocol — it's the single strongest argument for building rather than buying, given Sourcework's privacy positioning.
 
 **Sources:** [archive.jlongster.com/using-crdts-in-the-wild](https://archive.jlongster.com/using-crdts-in-the-wild) · [linear.app/blog/scaling-the-linear-sync-engine](https://linear.app/blog/scaling-the-linear-sync-engine) · [github.com/wzhudev/reverse-linear-sync-engine](https://github.com/wzhudev/reverse-linear-sync-engine) · [crates.io/crates/uhlc](https://crates.io/crates/uhlc)
 
@@ -341,7 +341,7 @@ I wrote that sqlx 0.8 supports runtime extension loading behind a `load-extensio
 - **sqlx 0.8.6** (2025-05-19) — SQLite features are `sqlite`, `sqlite-unbundled`, `sqlite-preupdate-hook`. **No extension-loading feature exists.**
 - **sqlx 0.9.0** (2026-05-06) — adds `sqlite-load-extension`, enabling `SqliteConnectOptions::extension()` / `::extension_with_entrypoint()`. Pulled in by the `sqlite` umbrella feature, but *not* by `sqlite-unbundled`.
 
-Lattice is on `sqlx = "0.8"` (`crates/lattice-desktop/Cargo.toml:65`). So **any loadable-extension option (cr-sqlite, Graft's SQLite extension, sqlite-sync) requires a sqlx 0.9 upgrade first**, with its own breaking-change surface. Add that to the integration burden column for those rows.
+Sourcework is on `sqlx = "0.8"` (`crates/sourcework-desktop/Cargo.toml:65`). So **any loadable-extension option (cr-sqlite, Graft's SQLite extension, sqlite-sync) requires a sqlx 0.9 upgrade first**, with its own breaking-change surface. Add that to the integration burden column for those rows.
 
 The one thing I got right and is worth keeping: `libsqlite3-sys`'s bundled build passes `-DSQLITE_ENABLE_LOAD_EXTENSION=1` unconditionally and never sets `SQLITE_OMIT_LOAD_EXTENSION`, so the old "bundled SQLite blocks extensions" folklore genuinely doesn't apply. The blocker is sqlx's version, not SQLite's build.
 
@@ -373,13 +373,13 @@ Two reasons it still isn't for you. Its README states the fork *"expects the **a
 
 `github.com/sqliteai/sqlite-sync`, 560★, only **2 open issues**, by Marco Bambini (SQLite Cloud). Releases 1.0.20 → 1.1.3 across May–September 2026 — genuinely the healthiest project in this category.
 
-It is startlingly well-matched to Lattice on features: causal-length sets, delete-wins/add-wins/grow-only sets, and — the standout — **Block-Level LWW**, line-level merge for text/markdown columns, pitched explicitly at *"keeping markdown files and agent memory in sync"* so that concurrent edits to different sections of a document both survive. That is exactly the gap that per-row LWW leaves in a notes app. Backends include **self-hosted PostgreSQL**, which maps onto your existing axum+Postgres investment. Schema rules are much milder than cr-sqlite's: TEXT/UUIDv7 PKs, DEFAULTs on NOT NULL columns, FKs discouraged-but-not-banned.
+It is startlingly well-matched to Sourcework on features: causal-length sets, delete-wins/add-wins/grow-only sets, and — the standout — **Block-Level LWW**, line-level merge for text/markdown columns, pitched explicitly at *"keeping markdown files and agent memory in sync"* so that concurrent edits to different sections of a document both survive. That is exactly the gap that per-row LWW leaves in a notes app. Backends include **self-hosted PostgreSQL**, which maps onto your existing axum+Postgres investment. Schema rules are much milder than cr-sqlite's: TEXT/UUIDv7 PKs, DEFAULTs on NOT NULL columns, FKs discouraged-but-not-banned.
 
 **Then the license kills it.** Elastic License 2.0 (modified), and the free grant applies only when the software is *"incorporated into or used by an **open-source project** licensed under an OSI-approved open-source license."* Worse, there's an explicit **Network Layer Restriction** requiring a commercial license if you *"implement or use an alternative network transport, communication protocol, synchronization mechanism, replication mechanism, server protocol, network backend"* — "Network Layer" being defined expansively as anything used to sync or replicate to remote systems.
 
 Pointing this extension at your own axum server is precisely what that clause forbids. The self-hosted-Postgres path is allowed, but only because it runs *their* network layer against *your* database — you'd be adopting SQLite Cloud's protocol and gateway wholesale.
 
-**Verdict: a vendor conversation, not a library.** Worth one email if Block-Level LWW appeals, entered knowing it's a commercial relationship with a proprietary sync protocol — which sits awkwardly against Lattice's privacy positioning. (Also: no Rust binding advertised, and nobody appears to have loaded it from Rust.)
+**Verdict: a vendor conversation, not a library.** Worth one email if Block-Level LWW appeals, entered knowing it's a commercial relationship with a proprietary sync protocol — which sits awkwardly against Sourcework's privacy positioning. (Also: no Rust binding advertised, and nobody appears to have loaded it from Rust.)
 
 ### B2. `orbitinghail/sqlite-delta` — read this first, before writing any more sync code
 
@@ -393,7 +393,7 @@ Permissively licensed, tested, co-designed with a shipping desktop app, and it d
 
 ---
 
-## C. Anki: much stronger detail, and one way Lattice *cannot* copy it
+## C. Anki: much stronger detail, and one way Sourcework *cannot* copy it
 
 The agent read the source, and the design is better than I conveyed.
 
@@ -409,7 +409,7 @@ The agent read the source, and the design is better than I conveyed.
 
 **Conflict resolution is whole-row LWW**, not per-column: accept the remote row unless the local row is pending *and* its `mtime` ≥ remote's. `merge_revlog` doesn't merge at all — review entries are immutable events, so it just appends. Fifteen years, millions of users, no CRDT anywhere.
 
-**The one place Lattice cannot follow Anki:** its full sync ships the entire `.anki2` file (gzipped, 100MB default limit, written to a temp file, integrity-checked by actually opening it, then atomic-renamed). **Your embedding tables would dominate that payload.** Lattice's "full sync" must be a *logical* dump of the ~15 syncable tables, not a file copy. Design for that from the start — it's the main divergence from the reference design.
+**The one place Sourcework cannot follow Anki:** its full sync ships the entire `.anki2` file (gzipped, 100MB default limit, written to a temp file, integrity-checked by actually opening it, then atomic-renamed). **Your embedding tables would dominate that payload.** Sourcework's "full sync" must be a *logical* dump of the ~15 syncable tables, not a file copy. Design for that from the start — it's the main divergence from the reference design.
 
 Two more details worth having: the protocol is **stateful across requests** (`ServerSyncState` retains session key, USNs, chunk IDs), so self-hosting can't scale horizontally without sticky sessions; and auth is env-var users (`SYNC_USER1="user:pass"`) with PBKDF2 over a **hardcoded fixed salt** — a reasonable starting shape, but use a per-user random salt. License is **AGPL-3.0-or-later**: read the design, don't copy the code.
 
@@ -478,7 +478,7 @@ Also worth knowing if anyone revisits this: the domain silently moved from `elec
 ## B. PowerSync — still the best "buy," but the burden is roughly double what I reported
 
 ### New and genuinely good
-- **There is an official Tauri plugin**, which I missed: `tauri-plugin-powersync` **0.0.6**, first published 2026-03-26, 7,856 downloads, alpha announced 2026-03-31. Relevant constraint: *"Connecting to the PowerSync service is only possible from Rust. Calling `connect()` from JavaScript will throw"* — the right shape for Lattice.
+- **There is an official Tauri plugin**, which I missed: `tauri-plugin-powersync` **0.0.6**, first published 2026-03-26, 7,856 downloads, alpha announced 2026-03-31. Relevant constraint: *"Connecting to the PowerSync service is only possible from Rust. Calling `connect()` from JavaScript will throw"* — the right shape for Sourcework.
 - **Sync Streams went GA 2026-05-14**, superseding Sync Rules ("now considered legacy… will be deprecated eventually"). Excluding your ~35 embedding tables is simply not defining streams for them. Clean.
 - **A public Jepsen test suite exists** (`nurturenature/jepsen-powersync`, active as of 2026-09-15), reporting causal consistency, strong convergence and atomicity in a no-fault environment. Sponsored but developed in public — a real credibility signal, and rare in this category.
 - **Offline queue durability is excellent:** `ps_crud` rows are written by triggers *in the same transaction* as the data change, so the queue can never desync from local data.

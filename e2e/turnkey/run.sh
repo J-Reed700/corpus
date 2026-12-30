@@ -23,7 +23,7 @@
 #   TURNKEY_CACHE=1      keep the cargo registry, npm cache and target dir in
 #                        Docker volumes between runs (faster, no longer a
 #                        from-nothing run). `docker volume rm` the three
-#                        lattice-turnkey-* volumes to drop them.
+#                        sourcework-turnkey-* volumes to drop them.
 #   TURNKEY_FULL_LTO=1   build with the shipping release profile. By default
 #                        the run sets codegen-units=16 and no LTO: under x86
 #                        emulation on Apple Silicon one codegen unit for the
@@ -47,9 +47,9 @@ HERE="$ROOT/e2e/turnkey"
 PLATFORM=linux/amd64
 STAMP="$(date +%Y%m%dT%H%M%S)"
 OUT="$ROOT/e2e-results/turnkey/$STAMP"
-SETUP_BOX="lattice-turnkey-setup-$STAMP"
-DESKTOP_BOX="lattice-turnkey-desktop-$STAMP"
-DEPS_BOX="lattice-turnkey-deps-$STAMP"
+SETUP_BOX="sourcework-turnkey-setup-$STAMP"
+DESKTOP_BOX="sourcework-turnkey-desktop-$STAMP"
+DEPS_BOX="sourcework-turnkey-deps-$STAMP"
 CPUS="${TURNKEY_CPUS:-8}"
 MEMORY="${TURNKEY_MEMORY:-7g}"
 
@@ -74,7 +74,7 @@ docker info >/dev/null 2>&1 || fail "the Docker daemon is not running"
 
 build_image() {
   log "Building the clean $1 image (ubuntu:24.04, $PLATFORM)"
-  docker build --quiet --platform "$PLATFORM" --target "$1" -t "lattice-turnkey:$1" "$HERE" >/dev/null
+  docker build --quiet --platform "$PLATFORM" --target "$1" -t "sourcework-turnkey:$1" "$HERE" >/dev/null
 }
 
 pack_source() {
@@ -94,12 +94,12 @@ pack_source() {
 # Docker Desktop's memory setting works too.
 check_vm_memory() {
   local total
-  total="$(docker run --rm --platform "$PLATFORM" lattice-turnkey:fresh \
+  total="$(docker run --rm --platform "$PLATFORM" sourcework-turnkey:fresh \
     awk '/^(MemTotal|SwapTotal):/ {kb += $2} END {print int(kb / 1048576)}' /proc/meminfo)"
   (( total >= 14 )) && return 0
   log "The Docker VM has ${total} GB of memory plus swap; building the app needs about 14 GB here."
   log "Add 8 GB of swap to the VM (lasts until Docker restarts):"
-  log "  docker run --rm --privileged --pid=host -v /var/lib/lattice-turnkey-swap:/swapdir alpine sh -c 'fallocate -l 8G /swapdir/swapfile && chmod 600 /swapdir/swapfile && mkswap /swapdir/swapfile && swapon /swapdir/swapfile'"
+  log "  docker run --rm --privileged --pid=host -v /var/lib/sourcework-turnkey-swap:/swapdir alpine sh -c 'fallocate -l 8G /swapdir/swapfile && chmod 600 /swapdir/swapfile && mkswap /swapdir/swapfile && swapon /swapdir/swapfile'"
   fail "not enough memory in the Docker VM"
 }
 
@@ -112,31 +112,31 @@ run_setup() {
   [[ "${TURNKEY_FULL_LTO:-0}" == 1 ]] && profile=()
   local volumes=()
   if [[ "${TURNKEY_CACHE:-0}" == 1 ]]; then
-    volumes=(-v lattice-turnkey-cargo:/home/ubuntu/.cargo/registry
-             -v lattice-turnkey-npm:/home/ubuntu/.npm
-             -v lattice-turnkey-target:/home/ubuntu/lattice/target)
+    volumes=(-v sourcework-turnkey-cargo:/home/ubuntu/.cargo/registry
+             -v sourcework-turnkey-npm:/home/ubuntu/.npm
+             -v sourcework-turnkey-target:/home/ubuntu/sourcework/target)
   fi
 
   docker run -d --platform "$PLATFORM" --name "$SETUP_BOX" --cpus "$CPUS" --memory "$MEMORY" \
     ${profile[@]+"${profile[@]}"} ${volumes[@]+"${volumes[@]}"} \
-    lattice-turnkey:fresh sleep infinity >/dev/null
+    sourcework-turnkey:fresh sleep infinity >/dev/null
   if [[ ${#volumes[@]} -gt 0 ]]; then
     docker exec -u root "$SETUP_BOX" chown -R ubuntu:ubuntu \
-      /home/ubuntu/.cargo /home/ubuntu/.npm /home/ubuntu/lattice
+      /home/ubuntu/.cargo /home/ubuntu/.npm /home/ubuntu/sourcework
   fi
   docker cp "$OUT/source.tar.gz" "$SETUP_BOX:/tmp/source.tar.gz"
-  docker exec "$SETUP_BOX" bash -c 'mkdir -p ~/lattice && tar -xzf /tmp/source.tar.gz -C ~/lattice 2>/dev/null'
+  docker exec "$SETUP_BOX" bash -c 'mkdir -p ~/sourcework && tar -xzf /tmp/source.tar.gz -C ~/sourcework 2>/dev/null'
 
   log "Stage 1: ./scripts/setup/setup.sh --yes --no-launch (log: setup.log)"
   local started=$SECONDS
-  if ! docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./scripts/setup/setup.sh --yes --no-launch' >"$OUT/setup.log" 2>&1; then
+  if ! docker exec "$SETUP_BOX" bash -c 'cd ~/sourcework && ./scripts/setup/setup.sh --yes --no-launch' >"$OUT/setup.log" 2>&1; then
     tail -n 40 "$OUT/setup.log"
     fail "setup.sh exited non-zero"
   fi
   log "setup.sh finished in $(( (SECONDS - started) / 60 )) min"
 
   local deb
-  deb="$(docker exec "$SETUP_BOX" bash -c 'ls -t ~/lattice/target/release/bundle/deb/*.deb | head -n1')"
+  deb="$(docker exec "$SETUP_BOX" bash -c 'ls -t ~/sourcework/target/release/bundle/deb/*.deb | head -n1')"
   mkdir -p "$OUT/deb"
   docker cp "$SETUP_BOX:$deb" "$OUT/deb/"
   DEB="$OUT/deb/$(basename "$deb")"
@@ -146,12 +146,12 @@ run_setup() {
   docker exec "$SETUP_BOX" dpkg-query -W -f='${Status}\n' "$package" | grep -q 'install ok installed' \
     || fail "package $package is not installed"
   docker exec "$SETUP_BOX" dpkg -L "$package" >"$OUT/installed-files.txt"
-  grep -qx '/usr/bin/lattice-llama-server' "$OUT/installed-files.txt" || fail "the package installs no lattice-llama-server"
+  grep -qx '/usr/bin/sourcework-llama-server' "$OUT/installed-files.txt" || fail "the package installs no sourcework-llama-server"
   grep -q 'learning-python/python.wasm$' "$OUT/installed-files.txt" || fail "the package installs no bundled Python"
   log "Installed: $package ($(grep -c . "$OUT/installed-files.txt") paths)"
 
   log "Stage 1: ./scripts/setup/setup.sh --check must now find nothing missing"
-  docker exec "$SETUP_BOX" bash -c 'cd ~/lattice && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
+  docker exec "$SETUP_BOX" bash -c 'cd ~/sourcework && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
     || { cat "$OUT/check.log"; fail "setup.sh --check still reports something missing"; }
   log "Stage 1 passed"
 }
@@ -162,11 +162,11 @@ run_first_run() {
   build_image desktop
   log "Stage 2: installing $(basename "$deb") with apt on a clean machine"
   docker run -d --platform "$PLATFORM" --name "$DESKTOP_BOX" --cpus "$CPUS" --memory "$MEMORY" \
-    --shm-size 1g lattice-turnkey:desktop sleep infinity >/dev/null
-  docker cp "$deb" "$DESKTOP_BOX:/tmp/lattice.deb"
+    --shm-size 1g sourcework-turnkey:desktop sleep infinity >/dev/null
+  docker cp "$deb" "$DESKTOP_BOX:/tmp/sourcework.deb"
   docker cp "$HERE/first_run.py" "$DESKTOP_BOX:/tmp/first_run.py"
   docker exec "$DESKTOP_BOX" bash -c \
-    'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/lattice.deb' \
+    'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/sourcework.deb' \
     >"$OUT/apt-install.log" 2>&1 || { tail -n 30 "$OUT/apt-install.log"; fail "apt could not install the .deb"; }
 
   log "Stage 2: first launch, Install, downloads, one chat answer (log: first-run.log)"
@@ -196,13 +196,13 @@ run_deps() {
   local unpacked="$OUT/source"
   mkdir -p "$unpacked"
   tar -xzf "$OUT/source.tar.gz" -C "$unpacked"
-  docker cp "$unpacked/." "$DEPS_BOX:/root/lattice"
+  docker cp "$unpacked/." "$DEPS_BOX:/root/sourcework"
   rm -rf "$unpacked"
-  if ! docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./scripts/setup/setup.sh --yes --deps' >"$OUT/deps.log" 2>&1; then
+  if ! docker exec "$DEPS_BOX" bash -c 'cd /root/sourcework && ./scripts/setup/setup.sh --yes --deps' >"$OUT/deps.log" 2>&1; then
     tail -n 30 "$OUT/deps.log"
     fail "setup.sh --deps failed on $image"
   fi
-  docker exec "$DEPS_BOX" bash -c 'cd /root/lattice && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
+  docker exec "$DEPS_BOX" bash -c 'cd /root/sourcework && ./scripts/setup/setup.sh --check' >"$OUT/check.log" 2>&1 \
     || { cat "$OUT/check.log"; fail "setup.sh --check still reports something missing on $image"; }
   log "Deps passed on $image"
 }

@@ -10,16 +10,16 @@ Install the normal Tauri prerequisites and CMake. Then:
 
 ```bash
 npm ci
-bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh
+bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh
 npm run test:desktop:build
 npm run test:desktop
 ```
 
 On an Intel Mac, the fetch command installs the published binary pinned in
-`crates/lattice-desktop/scripts/sidecar/llama-server.lock`; no local sidecar build is required. To
+`crates/sourcework-desktop/scripts/sidecar/llama-server.lock`; no local sidecar build is required. To
 test the source-build path locally, run
-`bash crates/lattice-desktop/scripts/sidecar/build-intel-macos-sidecar.sh` before a debug build
-with `LATTICE_ALLOW_UNPINNED_SIDECAR=1`. CI fetches and verifies the published
+`bash crates/sourcework-desktop/scripts/sidecar/build-intel-macos-sidecar.sh` before a debug build
+with `SOURCEWORK_ALLOW_UNPINNED_SIDECAR=1`. CI fetches and verifies the published
 Intel sidecar from `llama-server.lock` just like every other platform.
 
 Linux without a desktop session: `xvfb-run --auto-servernum npm run test:desktop`.
@@ -104,8 +104,8 @@ Debian extraction does not test package-manager dependency installation.
 
 The embedded WebDriver server is an optional Cargo dependency behind
 `desktop-e2e`; normal builds omit it. The build script rejects that feature with
-the production app identity. Test bundles use `tech.lattice.compatibility.*`,
-separate application data, a scratch `LATTICE_HOME` for the library folders
+the production app identity. Test bundles use `tech.sourcework.compatibility.*`,
+separate application data, a scratch `SOURCEWORK_HOME` for the library folders
 that startup sweeps, and a dynamically allocated loopback port. Tauri's
 global API, test-driver capability, and explicit window-focus permission are
 enabled only by the test config. The harness shows and focuses its isolated
@@ -131,7 +131,7 @@ shutdown timeouts or orphan-sidecar recovery on the next launch.
 macOS WebKit XPC processes and Metal allocations need separate Instruments
 measurements. The workload uses only the isolated compatibility library.
 
-On macOS, `LATTICE_NATIVE_LEAK_SCAN=1 npm run test:desktop` additionally captures
+On macOS, `SOURCEWORK_NATIVE_LEAK_SCAN=1 npm run test:desktop` additionally captures
 Apple `leaks` output for the candidate before shutdown in `native-leaks.txt`.
 It also captures `native-leaks-baseline.txt` before the repeated-use workload
 so startup retention can be distinguished from allocations added by the cycles.
@@ -162,5 +162,5 @@ counted as failures in the report.
 | `SOAK_EXPLORER_ROOT` | `crates` | Folder the Explorer indexes and reads |
 | `SOAK_LIBRARY_ROOT` | `docs` | Folder copied into the library and indexed |
 | `SOAK_NO_MODEL` | unset | `1` skips the embedding model |
-| `LATTICE_NATIVE_LEAK_SCAN` | unset | `1` adds Apple `leaks` scans at the start and end (macOS) |
+| `SOURCEWORK_NATIVE_LEAK_SCAN` | unset | `1` adds Apple `leaks` scans at the start and end (macOS) |
 | `SOAK_MALLOC_STACKS` | unset | `1` records allocation stacks for those scans |

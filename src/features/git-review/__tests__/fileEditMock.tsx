@@ -167,7 +167,7 @@ export function whyNotEditable(file: Pick<Wire.ExplorerFileDto, 'binary' | 'tooL
   if (file.binary) return "Binary files can't be edited.";
   if (file.tooLarge) return 'This file is too large to edit.';
   if (file.text === null) return "This file's text couldn't be read.";
-  if (!file.fingerprint) return "This file isn't plain UTF-8 text, so Lattice won't edit it.";
+  if (!file.fingerprint) return "This file isn't plain UTF-8 text, so Sourcework won't edit it.";
   return null;
 }
 

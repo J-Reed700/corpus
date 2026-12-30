@@ -13,7 +13,7 @@ function formatIndividualConflict(conflict: EventSchemas.Vault.NoteConflict): {
   if (conflict.kind === 'keptCopy') {
     return {
       title: `Kept both versions of "${conflict.noteTitle}"`,
-      message: `It was changed in Lattice and in its file at the same time. The note now has the file's version. Lattice's version is in "${conflict.copyTitle}".`,
+      message: `It was changed in Sourcework and in its file at the same time. The note now has the file's version. Sourcework's version is in "${conflict.copyTitle}".`,
     };
   }
   return {

@@ -107,7 +107,7 @@ describe('useFileForEdit', () => {
     expect(reasons).toEqual({
       binary: "Binary files can't be edited.",
       large: 'This file is too large to edit.',
-      latin1: "This file isn't plain UTF-8 text, so Lattice won't edit it.",
+      latin1: "This file isn't plain UTF-8 text, so Sourcework won't edit it.",
     });
   });
 

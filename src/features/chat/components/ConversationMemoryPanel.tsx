@@ -117,7 +117,7 @@ function describeStatus(details: ConversationMemoryDetailsDto): {
     case 'unsupported_schema':
       return {
         tone: 'blocked',
-        heading: 'Created by a newer version of Lattice',
+        heading: 'Created by a newer version of Sourcework',
         body: 'Update the app to use this conversation’s memory.',
       };
     default:

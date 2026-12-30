@@ -69,7 +69,7 @@ describe('useMessageActions verbs', () => {
       const result = render();
       await act(() => result.current.handleBookmarkToggle());
       expect(h.state.bookmarkMessage).toHaveBeenCalledWith('c1', 'm2', 'The Silk Road linked Chang’an and Rome.', null);
-      expect(h.toast.success).toHaveBeenCalledWith('Saved', { message: 'Lattice will use this in future answers.' });
+      expect(h.toast.success).toHaveBeenCalledWith('Saved', { message: 'Sourcework will use this in future answers.' });
     });
 
     it('cuts a long title and stays quiet when the save fails', async () => {

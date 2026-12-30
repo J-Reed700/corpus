@@ -71,7 +71,7 @@ export function ForgeDescription({ reviewId, markdown, webUrl }: ForgeDescriptio
             <ImageDown aria-hidden="true" />
             Load {plural(prepared.images.length, 'image', 'images')}
           </Button>
-          <span>Lattice fetches them for you, so this page never contacts the host.</span>
+          <span>Sourcework fetches them for you, so this page never contacts the host.</span>
         </div>
       )}
       {failed > 0 && (

@@ -7,9 +7,9 @@ import { fromCorpusEntry } from '../sourceAdapter';
 const makeSource = (overrides: Partial<CorpusSourceDto> = {}): CorpusSourceDto => ({
   id: 'explorer:9f86d081884c7d659a2feaa0c55ad015',
   provider: 'explorer',
-  name: 'lattice',
-  displayPath: '~/Projects/lattice',
-  rootPath: '/Users/ada/Projects/lattice',
+  name: 'sourcework',
+  displayPath: '~/Projects/sourcework',
+  rootPath: '/Users/ada/Projects/sourcework',
   exists: true,
   pinned: false,
   entryCount: 420,
@@ -62,13 +62,13 @@ describe('fromCorpusEntry', () => {
 
     expect(target.locator).toBeNull();
     expect(target.source.fileName).toBe('index.ts');
-    expect(target.source.filePath).toBe('/Users/ada/Projects/lattice/src/features/corpus/index.ts');
+    expect(target.source.filePath).toBe('/Users/ada/Projects/sourcework/src/features/corpus/index.ts');
     expect(target.source.fileSizeBytes).toBe(1024);
     expect(target.source.category).toBe('typescript');
     expect(target.source.corpusRef).toEqual({
       sourceId: source.id,
       entryPath: 'src/features/corpus/index.ts',
-      rootPath: '/Users/ada/Projects/lattice',
+      rootPath: '/Users/ada/Projects/sourcework',
       line: null,
       canOpenInExplorer: true,
       canRevealInFileManager: true,

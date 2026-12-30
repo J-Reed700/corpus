@@ -73,7 +73,7 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -O SHA256SUMS.txt
-          dmg="Lattice_${VERSION}_aarch64.dmg"
+          dmg="Sourcework_${VERSION}_aarch64.dmg"
           sha="$(awk -v f="$dmg" '$2 == f { print $1 }' SHA256SUMS.txt)"
           if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
             echo "::error::Could not find valid SHA-256 for $dmg in SHA256SUMS.txt"
@@ -90,7 +90,7 @@ jobs:
           path: tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
-      - name: Update Casks/lattice.rb
+      - name: Update Casks/sourcework.rb
         if: steps.tag.outputs.matched == 'true'
         working-directory: tap
         env:
@@ -100,11 +100,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import os, re, sys
-          path = "Casks/lattice.rb"
+          path = "Casks/sourcework.rb"
           text = open(path, encoding="utf-8").read()
           m_ver = re.search(r'version "(\d+)\.(\d+)\.(\d+),(\d+)"', text)
           m_sha = re.search(r'sha256 "([0-9a-f]{64})"', text)
-          assert m_ver and m_sha, "Could not parse existing version/sha256 from Casks/lattice.rb"
+          assert m_ver and m_sha, "Could not parse existing version/sha256 from Casks/sourcework.rb"
           current = tuple(int(g) for g in m_ver.groups())
           new_ver = tuple(int(x) for x in os.environ["VERSION"].split(".")) + (int(os.environ["REVISION"]),)
           sha_val = os.environ["SHA256"]
@@ -125,14 +125,18 @@ jobs:
           text, n1 = re.subn(r'version "[^"]+"', f'version "{version_val}"', text, count=1)
           text, n2 = re.subn(r'sha256 "[0-9a-f]{64}"', f'sha256 "{sha_val}"', text, count=1)
           assert n1 == 1 and n2 == 1, f"Unexpected cask format: n1={n1}, n2={n2}"
+          # The cask still describes release 19, which was built as Lattice; every later release is built as Sourcework.
+          text = re.sub(r'(?m)^  # Release 19 was built before the rename.*\n', "", text)
+          text = text.replace("/Lattice_#{version", "/Sourcework_#{version").replace('app "Lattice.app"', 'app "Sourcework.app"')
+          assert "/Sourcework_#{version" in text and 'app "Sourcework.app"' in text, "The cask does not install Sourcework.app"
           open(path, "w", encoding="utf-8").write(text)
           PY
-          if git diff --quiet Casks/lattice.rb; then
+          if git diff --quiet Casks/sourcework.rb; then
             echo "Cask is already up to date."
             exit 0
           fi
           git config user.name "J-Reed700"
           git config user.email "57416645+J-Reed700@users.noreply.github.com"
-          git add Casks/lattice.rb
-          git commit -m "Update lattice cask to ${VERSION} (r${REVISION})"
+          git add Casks/sourcework.rb
+          git commit -m "Update sourcework cask to ${VERSION} (r${REVISION})"
           git push origin main

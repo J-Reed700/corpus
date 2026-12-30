@@ -275,7 +275,7 @@ describe('Settings', () => {
 
       expect(mockExportSettings).toHaveBeenCalled();
       expect(mockSaveTextFile).toHaveBeenCalledWith(
-        'lattice-settings.json',
+        'sourcework-settings.json',
         JSON_FILTERS,
         '{"foo":"bar"}',
       );

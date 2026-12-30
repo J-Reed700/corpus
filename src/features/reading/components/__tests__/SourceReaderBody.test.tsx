@@ -407,7 +407,7 @@ describe('SourceReaderBody saved web articles', () => {
   });
 
   it('shows the saved page of an article in a custom data folder', async () => {
-    const folder = '/data/lattice/web-archive/x/';
+    const folder = '/data/sourcework/web-archive/x/';
     mocks.savedWebArticle.mockResolvedValue({ ok: true, data: savedArticle(folder) });
     renderBody(articleSource(`${folder}article.md`));
 

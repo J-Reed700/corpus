@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up Lattice on a macOS or Linux machine with one command.
+# Set up Sourcework on a macOS or Linux machine with one command.
 #
 #   ./scripts/setup/setup.sh                 from the repo folder (a clone or an unzipped download)
 #
@@ -12,7 +12,7 @@
 #   2. Rust (pinned in rust-toolchain.toml, through rustup) and Node.js 24, when missing or too old.
 #   3. npm ci, and the pinned llama-server sidecar.
 #   4. A release build of the app, installed as a .deb (apt), an .rpm (dnf)
-#      or Lattice.app in /Applications (macOS), then opened.
+#      or Sourcework.app in /Applications (macOS), then opened.
 #
 # On its first launch the app offers a chat model and an embedding model sized
 # to the machine. Clicking Install downloads both and activates them.
@@ -26,14 +26,14 @@
 #   -h, --help    show this text
 #
 # Environment:
-#   LATTICE_DIR   where the curl mode puts the source (default: ~/lattice)
-#   LATTICE_REF   branch or tag the curl mode downloads (default: main)
+#   SOURCEWORK_DIR   where the curl mode puts the source (default: ~/sourcework)
+#   SOURCEWORK_REF   branch or tag the curl mode downloads (default: main)
 #
 # Windows: run setup.ps1 in PowerShell instead.
 
 set -euo pipefail
 
-REPO_SLUG="J-Reed700/lattice"
+REPO_SLUG="J-Reed700/sourcework"
 NODE_MAJOR=24
 DEFAULT_RUST_CHANNEL="1.100.0"
 
@@ -74,18 +74,18 @@ ROOT=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
-if [[ -z "$ROOT" || ! -f "$ROOT/crates/lattice-desktop/tauri.conf.json" ]]; then
-  dest="${LATTICE_DIR:-$HOME/lattice}"
-  ref="${LATTICE_REF:-main}"
-  if [[ -f "$dest/crates/lattice-desktop/tauri.conf.json" ]]; then
-    step "Using the Lattice source in $dest"
+if [[ -z "$ROOT" || ! -f "$ROOT/crates/sourcework-desktop/tauri.conf.json" ]]; then
+  dest="${SOURCEWORK_DIR:-$HOME/sourcework}"
+  ref="${SOURCEWORK_REF:-main}"
+  if [[ -f "$dest/crates/sourcework-desktop/tauri.conf.json" ]]; then
+    step "Using the Sourcework source in $dest"
     if [[ -d "$dest/.git" ]] && command -v git >/dev/null 2>&1; then
       git -C "$dest" pull --ff-only || note "Could not fast-forward $dest; building it as it is."
     fi
   elif [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
-    die "$dest exists and is not a Lattice checkout. Set LATTICE_DIR to another folder."
+    die "$dest exists and is not a Sourcework checkout. Set SOURCEWORK_DIR to another folder."
   else
-    step "Downloading the Lattice source ($ref) to $dest"
+    step "Downloading the Sourcework source ($ref) to $dest"
     if command -v git >/dev/null 2>&1; then
       git clone --depth 1 --branch "$ref" "https://github.com/$REPO_SLUG.git" "$dest"
     else
@@ -127,14 +127,14 @@ case "$OS" in
     macos_version="$(sw_vers -productVersion)"
     # tauri.conf.json bundle.macOS.minimumSystemVersion
     if [[ "$(printf '%s\n13.3\n' "$macos_version" | sort -V | head -n1)" != "13.3" ]]; then
-      die "Lattice needs macOS 13.3 or newer; this Mac runs $macos_version."
+      die "Sourcework needs macOS 13.3 or newer; this Mac runs $macos_version."
     fi
     ;;
   Linux)
     PLATFORM=linux
-    # The pinned llama-server release (crates/lattice-desktop/scripts/sidecar/llama-server.lock)
+    # The pinned llama-server release (crates/sourcework-desktop/scripts/sidecar/llama-server.lock)
     # has Linux binaries for x86_64 only.
-    [[ "$ARCH" == x86_64 ]] || die "Lattice builds on x86_64 Linux only; this machine is $ARCH."
+    [[ "$ARCH" == x86_64 ]] || die "Sourcework builds on x86_64 Linux only; this machine is $ARCH."
     for candidate in apt-get dnf pacman; do
       if command -v "$candidate" >/dev/null 2>&1; then PKG="$candidate"; break; fi
     done
@@ -265,7 +265,7 @@ linux_build_tools() {
   missing "System packages: ${absent[*]}"
   NEEDS_WORK=1
   [[ "$MODE" == check ]] && return
-  confirm "Install them with $PKG (needs sudo)?" || die "These packages are required to build Lattice."
+  confirm "Install them with $PKG (needs sudo)?" || die "These packages are required to build Sourcework."
   keep_sudo
   case "$PKG" in
     apt-get)
@@ -409,7 +409,7 @@ lock_digest() {
 }
 
 ensure_npm_packages() {
-  local stamp="node_modules/.lattice-setup-lock" digest
+  local stamp="node_modules/.sourcework-setup-lock" digest
   digest="$(lock_digest package-lock.json)"
   if [[ -f "$stamp" && "$(cat "$stamp")" == "$digest" ]]; then
     ok "npm packages match package-lock.json"
@@ -424,7 +424,7 @@ ensure_npm_packages() {
 }
 
 ensure_sidecar() {
-  local fetch="crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh"
+  local fetch="crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh"
   if [[ "$MODE" == check ]]; then
     if bash "$fetch" --check >/dev/null 2>&1; then
       ok "llama-server sidecar matches the lock"
@@ -451,7 +451,7 @@ bundle_kind() {
 }
 
 cargo_target_dir() {
-  (cd crates/lattice-desktop && cargo metadata --format-version 1 --no-deps \
+  (cd crates/sourcework-desktop && cargo metadata --format-version 1 --no-deps \
     | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 }
 
@@ -506,7 +506,7 @@ build_app() {
     (( jobs > cpus )) && jobs=$cpus
     export CARGO_BUILD_JOBS=$jobs
   fi
-  step "Building Lattice (release, $kind, cargo jobs: $CARGO_BUILD_JOBS). The first build takes a while."
+  step "Building Sourcework (release, $kind, cargo jobs: $CARGO_BUILD_JOBS). The first build takes a while."
   if [[ "$PLATFORM" == macos && -z "${APPLE_SIGNING_IDENTITY:-}" ]]; then
     APPLE_SIGNING_IDENTITY="-" npm run tauri -- build --bundles "$kind"
   else
@@ -527,7 +527,7 @@ install_app() {
         # --reinstall: the version number does not change between local builds.
         as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall "$artifact"
         APP_BIN="$(dpkg -L "$(dpkg-deb -f "$artifact" Package)" \
-          | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
+          | grep -Fx '/usr/bin/sourcework-desktop' | head -n1 || true)"
       else
         local name
         name="$(rpm -qp --queryformat '%{NAME}' "$artifact")"
@@ -536,22 +536,29 @@ install_app() {
         else
           as_root dnf install -y "$artifact"
         fi
-        APP_BIN="$(rpm -ql "$name" | grep -Fx '/usr/bin/lattice-desktop' | head -n1 || true)"
+        APP_BIN="$(rpm -ql "$name" | grep -Fx '/usr/bin/sourcework-desktop' | head -n1 || true)"
       fi
-      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it did not install /usr/bin/lattice-desktop."
+      [[ -n "$APP_BIN" ]] || die "$(basename "$artifact") installed, but it did not install /usr/bin/sourcework-desktop."
       ok "Installed $APP_BIN"
       ;;
     app)
-      artifact="$bundle_dir/Lattice.app"
-      [[ -d "$artifact" ]] || die "The build produced no Lattice.app in $bundle_dir"
+      artifact="$bundle_dir/Sourcework.app"
+      [[ -d "$artifact" ]] || die "The build produced no Sourcework.app in $bundle_dir"
       local apps=/Applications
       [[ -w "$apps" ]] || apps="$HOME/Applications"
       mkdir -p "$apps"
       osascript -e 'tell application id "tech.lattice.app" to quit' >/dev/null 2>&1 || true
-      step "Installing Lattice.app into $apps"
-      rm -rf "$apps/Lattice.app"
-      ditto "$artifact" "$apps/Lattice.app"
-      APP_BIN="$apps/Lattice.app"
+      step "Installing Sourcework.app into $apps"
+      rm -rf "$apps/Sourcework.app"
+      ditto "$artifact" "$apps/Sourcework.app"
+      # Builds from before the rename installed the same app as Lattice.app; two
+      # copies would open one library.
+      local old="$apps/Lattice.app"
+      if [[ "$(defaults read "$old/Contents/Info" CFBundleIdentifier 2>/dev/null)" == tech.lattice.app ]]; then
+        rm -rf "$old"
+        ok "Removed $old, the app's old name"
+      fi
+      APP_BIN="$apps/Sourcework.app"
       ok "Installed $APP_BIN"
       ;;
   esac
@@ -563,13 +570,13 @@ launch_app() {
     macos) open "$APP_BIN" ;;
     linux)
       if [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-        note "No graphical session here; start Lattice from your app menu or run $APP_BIN."
+        note "No graphical session here; start Sourcework from your app menu or run $APP_BIN."
         return 0
       fi
       nohup "$APP_BIN" >/dev/null 2>&1 &
       ;;
   esac
-  ok "Lattice is starting"
+  ok "Sourcework is starting"
 }
 
 # ---------------------------------------------------------------------------
@@ -577,8 +584,8 @@ launch_app() {
 # ---------------------------------------------------------------------------
 case "$MODE" in
   check) step "Checking what this machine has (nothing will be installed)" ;;
-  dev|deps) step "Installing what Lattice needs to build in $ROOT" ;;
-  install) step "Setting up Lattice from $ROOT" ;;
+  dev|deps) step "Installing what Sourcework needs to build in $ROOT" ;;
+  install) step "Setting up Sourcework from $ROOT" ;;
 esac
 
 case "$PLATFORM" in
@@ -621,14 +628,14 @@ if [[ "$MODE" == dev ]]; then
 fi
 
 kind="$(bundle_kind)"
-[[ -n "$kind" ]] || die "There is no package format for $PKG. Run ./scripts/setup/setup.sh --dev to run Lattice from source."
+[[ -n "$kind" ]] || die "There is no package format for $PKG. Run ./scripts/setup/setup.sh --dev to run Sourcework from source."
 build_app "$kind"
 install_app "$kind"
 launch_app
 
 cat <<EOF
 
-${GREEN}${BOLD}Lattice is installed.${RESET}
+${GREEN}${BOLD}Sourcework is installed.${RESET}
 On first launch it shows "Set up AI" with a chat model and an embedding model
 picked for this machine. Click Install; the downloads continue in the
 background and both models are switched on when they finish.

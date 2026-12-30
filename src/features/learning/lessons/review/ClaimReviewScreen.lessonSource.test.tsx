@@ -63,7 +63,7 @@ describe('Claim review screen, adding a source to the whole lesson', () => {
     show(twoWaiting());
     await user.click(await screen.findByRole('button', { name: BUTTON }));
     expect(screen.getByRole('heading', { name: BUTTON })).toBeVisible();
-    expect(screen.getByText('Lattice checks every open statement in this lesson against it.')).toBeVisible();
+    expect(screen.getByText('Sourcework checks every open statement in this lesson against it.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'A link' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Paste text instead' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Choose a file…' })).toBeVisible();

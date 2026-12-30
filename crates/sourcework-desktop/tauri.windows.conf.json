@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/sourcework-llama-server",
+      "binaries/sourcework-llama-server-cpu"
+    ]
+  }
+}

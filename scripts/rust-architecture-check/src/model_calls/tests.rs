@@ -2,7 +2,7 @@ use super::*;
 use crate::ratchet::{counts, parse_baseline, render_baseline, Counts};
 
 const CALLER: &str = "features/chat/ask.rs";
-const IMPORT: &str = "use lattice_core::application::services::model_contract::legacy;\n";
+const IMPORT: &str = "use sourcework_core::application::services::model_contract::legacy;\n";
 
 fn source(prefix: &str, relative: &str, text: &str) -> SourceFile {
     SourceFile {
@@ -73,10 +73,10 @@ fn build() {{
 #[test]
 fn the_full_path_counts_without_an_import_of_the_module() {
     let text = "
-use lattice_core::application::services::model_contract;
+use sourcework_core::application::services::model_contract;
 fn build() {
     let r = model_contract::legacy::completion(fields);
-    let s = lattice_core::application::services::model_contract::legacy::schema(json);
+    let s = sourcework_core::application::services::model_contract::legacy::schema(json);
 }
 ";
     assert_eq!(rows(CALLER, text), vec![old("legacy", 2)]);
@@ -99,9 +99,9 @@ fn build() { legacy::open(); }
 #[test]
 fn the_module_may_be_imported_through_a_group_or_self() {
     for import in [
-        "use lattice_core::application::services::{model_contract::{legacy, answer}, other};",
-        "use lattice_core::application::services::model_contract::{self, legacy};",
-        "use lattice_core::application::services::model_contract::legacy::{self};",
+        "use sourcework_core::application::services::{model_contract::{legacy, answer}, other};",
+        "use sourcework_core::application::services::model_contract::{self, legacy};",
+        "use sourcework_core::application::services::model_contract::legacy::{self};",
     ] {
         let text = format!("{import}\nfn build() {{ legacy::says(&mut r); }}\n");
         assert_eq!(rows(CALLER, &text), vec![old("legacy", 1)], "{import}");
@@ -111,12 +111,12 @@ fn the_module_may_be_imported_through_a_group_or_self() {
 #[test]
 fn calls_of_the_answer_function_count_when_it_is_imported_or_qualified() {
     let text = "
-use lattice_core::application::services::model_contract::{answer, ask};
+use sourcework_core::application::services::model_contract::{answer, ask};
 async fn run() {
     let a = answer(&transport, request).await;
     let b = answer::<T, A>(&transport, request).await;
     let c = model_contract::answer(&transport, request).await;
-    let d = lattice_core::application::services::model_contract::answer(&t, r).await;
+    let d = sourcework_core::application::services::model_contract::answer(&t, r).await;
     let e = reply.answer(question);
     let f = answer;
 }
@@ -137,12 +137,12 @@ fn answer_again() { answer(3); }
 #[test]
 fn a_renamed_or_glob_import_of_answer_counts_its_calls() {
     let renamed = "
-use lattice_core::application::services::model_contract::answer as old_answer;
+use sourcework_core::application::services::model_contract::answer as old_answer;
 async fn run() { old_answer(&t, r).await; answer(1); }
 ";
     assert_eq!(rows(CALLER, renamed), vec![old("answer", 1)]);
     let glob = "
-use lattice_core::application::services::model_contract::*;
+use sourcework_core::application::services::model_contract::*;
 async fn run() { answer(&t, r).await; }
 ";
     assert_eq!(rows(CALLER, glob), vec![old("answer", 1)]);
@@ -151,7 +151,7 @@ async fn run() { answer(&t, r).await; }
 #[test]
 fn answer_calls_inside_macros_count_but_methods_and_definitions_do_not() {
     let text = "
-use lattice_core::application::services::model_contract::answer;
+use sourcework_core::application::services::model_contract::answer;
 async fn run() {
     let n = format!(\"{}\", answer(&t, r).await.len());
     let m = format!(\"{}\", reply.answer(q));
@@ -164,7 +164,7 @@ async fn run() {
 #[test]
 fn both_kinds_count_under_their_own_target() {
     let text = format!(
-        "{IMPORT}use lattice_core::application::services::model_contract::answer;
+        "{IMPORT}use sourcework_core::application::services::model_contract::answer;
 async fn run() {{
     let r = legacy::completion(fields);
     answer(&t, r).await;
@@ -181,7 +181,7 @@ async fn run() {{
 #[test]
 fn test_code_is_not_counted() {
     let text = format!(
-        "{IMPORT}use lattice_core::application::services::model_contract::answer;
+        "{IMPORT}use sourcework_core::application::services::model_contract::answer;
 #[cfg(test)]
 mod tests {{ fn t() {{ legacy::says(&mut r); answer(&t, r); }} }}
 #[cfg(any(test, feature = \"test-support\"))]
@@ -214,15 +214,15 @@ fn test_files_are_not_counted() {
 #[test]
 fn the_legacy_module_is_not_counted_but_the_same_path_in_another_crate_is() {
     let text = "
-use lattice_core::application::services::model_contract::legacy;
+use sourcework_core::application::services::model_contract::legacy;
 fn again() { legacy::completion(fields); }
 ";
     assert_eq!(rows(LEGACY_FILE, text), Vec::new());
     assert_eq!(
-        rows_in("lattice-learning/", LEGACY_FILE, text),
+        rows_in("sourcework-learning/", LEGACY_FILE, text),
         vec![row(
             OLD_MODEL_CALL,
-            &format!("lattice-learning/{LEGACY_FILE}"),
+            &format!("sourcework-learning/{LEGACY_FILE}"),
             "legacy",
             1
         )]
@@ -232,21 +232,21 @@ fn again() { legacy::completion(fields); }
 #[test]
 fn a_library_files_subject_carries_its_crate_prefix_and_each_site_its_line() {
     let text = format!("{IMPORT}fn a() {{\n    legacy::says(&mut r);\n}}\n");
-    let found = findings(&source("lattice-learning/", "lessons/ask.rs", &text));
+    let found = findings(&source("sourcework-learning/", "lessons/ask.rs", &text));
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].key.subject, "lattice-learning/lessons/ask.rs");
-    assert_eq!(found[0].location, "lattice-learning/lessons/ask.rs:3");
+    assert_eq!(found[0].key.subject, "sourcework-learning/lessons/ask.rs");
+    assert_eq!(found[0].location, "sourcework-learning/lessons/ask.rs:3");
 }
 
 #[test]
 fn importing_an_item_a_glob_or_a_renamed_module_is_flagged_not_counted() {
     for import in [
-        "use lattice_core::application::services::model_contract::legacy::completion;",
-        "use lattice_core::application::services::model_contract::legacy::{completion, Completion};",
-        "use lattice_core::application::services::model_contract::legacy::*;",
-        "use lattice_core::application::services::model_contract::legacy as old;",
-        "use lattice_core::application::services::model_contract::legacy::{self as old};",
-        "use lattice_core::application::services::model_contract::{legacy::says};",
+        "use sourcework_core::application::services::model_contract::legacy::completion;",
+        "use sourcework_core::application::services::model_contract::legacy::{completion, Completion};",
+        "use sourcework_core::application::services::model_contract::legacy::*;",
+        "use sourcework_core::application::services::model_contract::legacy as old;",
+        "use sourcework_core::application::services::model_contract::legacy::{self as old};",
+        "use sourcework_core::application::services::model_contract::{legacy::says};",
     ] {
         let hidden = rows(CALLER, &format!("{import}\nfn f() {{ completion(x); }}\n"));
         assert_eq!(hidden.len(), 1, "{import}");
@@ -261,15 +261,15 @@ fn importing_an_item_a_glob_or_a_renamed_module_is_flagged_not_counted() {
 #[test]
 fn each_hidden_import_is_its_own_site_with_the_path_it_names() {
     let text = "
-use lattice_core::application::services::model_contract::legacy::{completion, says};
-use lattice_core::application::services::model_contract::legacy::*;
+use sourcework_core::application::services::model_contract::legacy::{completion, says};
+use sourcework_core::application::services::model_contract::legacy::*;
 ";
     assert_eq!(
         locations(CALLER, text),
         vec![
-            format!("{CALLER}:2 lattice_core::application::services::model_contract::legacy::completion"),
-            format!("{CALLER}:2 lattice_core::application::services::model_contract::legacy::says"),
-            format!("{CALLER}:3 lattice_core::application::services::model_contract::legacy::*"),
+            format!("{CALLER}:2 sourcework_core::application::services::model_contract::legacy::completion"),
+            format!("{CALLER}:2 sourcework_core::application::services::model_contract::legacy::says"),
+            format!("{CALLER}:3 sourcework_core::application::services::model_contract::legacy::*"),
         ]
     );
     assert_eq!(
@@ -282,7 +282,7 @@ use lattice_core::application::services::model_contract::legacy::*;
 fn an_import_in_test_code_is_not_flagged() {
     let text = "
 #[cfg(test)]
-mod tests { use lattice_core::application::services::model_contract::legacy::*; }
+mod tests { use sourcework_core::application::services::model_contract::legacy::*; }
 ";
     assert_eq!(rows(CALLER, text), Vec::new());
 }
@@ -311,7 +311,7 @@ fn a_tree_with_an_old_call_fails_until_the_baseline_records_it() {
         .unwrap()
         .as_nanos();
     let root = std::env::temp_dir().join(format!(
-        "lattice-old-model-calls-{}-{unique}",
+        "sourcework-old-model-calls-{}-{unique}",
         std::process::id()
     ));
     fs::create_dir_all(&root).unwrap();

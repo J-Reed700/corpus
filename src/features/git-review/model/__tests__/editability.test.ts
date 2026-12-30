@@ -5,7 +5,7 @@ import type * as Wire from '@/lib/bindings';
 import { reviewFixture } from '../../__tests__/fixtures';
 import { columnEditBlock, editBlockedReason } from '../editability';
 
-const round = (headKind: Wire.HeadKindDto, root: string | null = '/code/lattice') => {
+const round = (headKind: Wire.HeadKindDto, root: string | null = '/code/sourcework') => {
   const review = reviewFixture({ root });
   return { root, snapshot: { ...review.snapshot, headKind } };
 };

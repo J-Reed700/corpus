@@ -11,7 +11,7 @@ Date: 2026-11-08. Status: signed off 2026-11-08; being built.
   - code review practicals fold into drills;
   - code lab, project and debugging fold into Code;
   - interviews and the other role-plays share one engine.
-- **A course states once what it is preparing for, and every practice generator reads it.** This answers the earlier question of where to tell Lattice to cater a drill or a problem to an interview format.
+- **A course states once what it is preparing for, and every practice generator reads it.** This answers the earlier question of where to tell Sourcework to cater a drill or a problem to an interview format.
 
 ## 0. What exists today
 
@@ -221,7 +221,7 @@ It never sees the reference or the misreadings.
 
 ### 4.9 Coming back
 
-- **A catalogue of problem patterns** in `lattice-core`, beside the drill catalogue: about twenty patterns in six families (lookup, scanning, ordering, structures, search, building). Each pattern has a recognition cue for the debrief, such as "pairs that sum to a target → remember what you've seen in a dict".
+- **A catalogue of problem patterns** in `sourcework-core`, beside the drill catalogue: about twenty patterns in six families (lookup, scanning, ordering, structures, search, building). Each pattern has a recognition cue for the debrief, such as "pairs that sum to a target → remember what you've seen in a dict".
 - **A rating for each pattern in the problem, by rule.** This mirrors the drills' `rating(&IssueOutcome)`:
 
 | Outcome | Rating |
@@ -370,7 +370,7 @@ pub trait Debriefer: Send + Sync {
 
 The session holds its `Debriefer` beside its policy rather than reaching it through the policy, so a policy only decides when and how the counterpart speaks. A policy's `check` holds only its own rule on the text (an interviewer asks one question); the checks every reply gets, and the ones that run code, stay in the turn generator.
 
-`BuildSteps` is new and has one method. The build job implements it over `JobContext::progress` (`lattice-core/src/shared/runtime/jobs/runtime.rs:148`), and tests record the steps. `LearningLabFile` is the lab's existing file type (`runtime/lab_runtime.rs:133`).
+`BuildSteps` is new and has one method. The build job implements it over `JobContext::progress` (`sourcework-core/src/shared/runtime/jobs/runtime.rs:148`), and tests record the steps. `LearningLabFile` is the lab's existing file type (`runtime/lab_runtime.rs:133`).
 
 A setting is an enum, not a trait. `Setting::discloses(hidden, submitted)` answers what the learner may see: a failing hidden case's input, an uncaught misreading, the worked solution (Coached shows it after the first submit). The DTO mapper applies it, so one stored session can be shown in any setting.
 
@@ -386,7 +386,7 @@ How the SOLID principles land:
 
 ### 7.2 Modules
 
-**Backend: `crates/lattice-learning/src/practice/coding/`**
+**Backend: `crates/sourcework-learning/src/practice/coding/`**
 
 | File | Holds |
 |---|---|
@@ -403,7 +403,7 @@ How the SOLID principles land:
 | `jobs.rs` | The build job and its steps |
 
 **Elsewhere:**
-- **Core** (`crates/lattice-core/src/domain/learning/practice/`): `problem_patterns.rs` (the catalogue) and `scorecard.rs` (`Scorecard`, `Evidence`).
+- **Core** (`crates/sourcework-core/src/domain/learning/practice/`): `problem_patterns.rs` (the catalogue) and `scorecard.rs` (`Scorecard`, `Evidence`).
 - **Simulation refactor**: `practice/simulation_policy.rs`, holding `TurnPolicy` and the two existing policies, taken out of `practical_generation.rs:522-688`.
 - **Desktop**: `plugin/coding.rs` (the commands), registered in `plugin.rs`.
 - **Frontend** (`src/features/learning/practice/`):
@@ -531,7 +531,7 @@ The audit read the code only; screens are inferred from markup. Every claim cite
   - Feynman's save effect runs on mount and writes the empty initial state before the saved draft loads (`FeynmanTechniquePanel.tsx:309-335`). It moves to `useDraft`.
 - **Magic strings and numbers:**
   - typed busy states instead of comparing labels (`busyLabel === 'Saving response'`);
-  - conflict checks match a regex over the message (`PracticeWorkbenchPanel.tsx:50-53`, `useQuizAutosave.ts:16`, `StartingPointPanel.tsx:92`). `ErrorCode` has no conflict code (`lattice-core/src/shared/ipc/mod.rs:152`): add one, and match `details.code`;
+  - conflict checks match a regex over the message (`PracticeWorkbenchPanel.tsx:50-53`, `useQuizAutosave.ts:16`, `StartingPointPanel.tsx:92`). `ErrorCode` has no conflict code (`sourcework-core/src/shared/ipc/mod.rs:152`): add one, and match `details.code`;
   - each `maxLength` literal either gets a nameable purpose or goes.
 - **Theme:** tokens replace raw palette classes and hard-coded hex (`RunOutput.tsx:18` is `#211f1b` in both themes).
 - **Misnamed and inert code:**

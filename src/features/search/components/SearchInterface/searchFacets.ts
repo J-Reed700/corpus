@@ -1,9 +1,9 @@
 import {
   formatLibraryDisplayPath,
-  isInternalLatticePath,
+  isInternalSourceworkPath,
   isWebArchivePath,
   normalizeSlashPath,
-  stripInternalLatticePrefix,
+  stripInternalSourceworkPrefix,
 } from '@/shared/sources/libraryPaths';
 import type { SearchResult } from '@/types';
 
@@ -40,7 +40,7 @@ export function cleanSearchPath(path: string | undefined): string | null {
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
-  const stripped = stripInternalLatticePrefix(trimmed);
+  const stripped = stripInternalSourceworkPrefix(trimmed);
   return stripped || trimmed;
 }
 
@@ -61,7 +61,7 @@ function getExtension(value: string | undefined): string | null {
 
 /**
  * Mirrors backend `type_bucket(web, file_type)` in
- * `crates/lattice-desktop/src/features/stats/type_bucket.rs`.
+ * `crates/sourcework-desktop/src/features/stats/type_bucket.rs`.
  */
 function typeBucketFromFileType(web: boolean, fileType: string): string {
   if (web) return 'Web';
@@ -130,7 +130,7 @@ export function inferSearchResultSource(result: SearchResult): string | null {
   if (/^https?:\/\//i.test(path)) {
     return formatLibraryDisplayPath(path) ?? 'Web';
   }
-  if (isInternalLatticePath(path)) {
+  if (isInternalSourceworkPath(path)) {
     return formatLibraryDisplayPath(path);
   }
   const segments = normalizeSlashPath(path.trim()).split('/').filter(Boolean);

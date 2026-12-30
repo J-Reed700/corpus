@@ -8,7 +8,7 @@ Every feature that cuts text wrote its own cutter. Twenty of them, with fourteen
 
 | Consumer | Code | Unit and sentence rule | Measure | Packing |
 |---|---|---|---|---|
-| Library import and reindex (production) | `ChunkingStrategy::chunk` (`lattice-core/domain/value_objects/chunking_strategy.rs:96`) over `ChunkingService::chunk_by_sentences` (`domain/services/chunking_service.rs:69`) | `.!?\n` before whitespace or an uppercase letter, 13 abbreviations | words, though the field is `max_tokens` | greedy, no overlap, sentences re-joined with spaces: no byte offsets, line breaks lost |
+| Library import and reindex (production) | `ChunkingStrategy::chunk` (`sourcework-core/domain/value_objects/chunking_strategy.rs:96`) over `ChunkingService::chunk_by_sentences` (`domain/services/chunking_service.rs:69`) | `.!?\n` before whitespace or an uppercase letter, 13 abbreviations | words, though the field is `max_tokens` | greedy, no overlap, sentences re-joined with spaces: no byte offsets, line breaks lost |
 | Library (retrieval eval `--mode production`) | `SemanticChunker` (`features/indexing/engine/chunker.rs`) | `.!?\n` before whitespace, last 50 tokens | tokens | 800 / 120 overlap |
 | Embedding input fit | `input_policy::cut_candidates` (`features/embedding/input_policy.rs:195`) | paragraph > `.!?…` + whitespace, `。！？` > whitespace; never in a fence or table | tokens | partition, floors ½ ½ ¾ |
 | Course index | `span_chunks` (`infrastructure/passage_index/chunking/spans.rs`) | `.!?…` + closers + whitespace, `。！？`, `\n` | chars | windows, step |
@@ -42,7 +42,7 @@ Three concerns are mixed together in every cutter above, and each one gets one o
 - **How big a piece is**: bytes, characters, words or tokens. This is a property of the consumer's budget.
 - **How pieces are chosen** under the budget: exact tiling, or overlapping windows. This is a property of the consumer's contract.
 
-The layer lives in `lattice-core/src/shared/text/segmentation/` and has no dependencies beyond `unicode-segmentation` (already in the lockfile, 1.13).
+The layer lives in `sourcework-core/src/shared/text/segmentation/` and has no dependencies beyond `unicode-segmentation` (already in the lockfile, 1.13).
 
 ```rust
 pub type Span = std::ops::Range<usize>;            // bytes, both ends on char boundaries
@@ -102,7 +102,7 @@ There is a Section break before a top-level item (`fn`, `class`, `export`, a doc
 
 ### 2d. Measures
 
-`Bytes`, `Chars` and `Words` live in core. A word is a maximal run of non-whitespace, and `reach` stops before the next word's first byte. `Tokens` lives in lattice-desktop beside the tokenizer. It is built per text from one encoding, `Tokens::new(&tokenizer, text)`, and `reach` binary-searches the token end offsets, floored to a char boundary. A token count taken from the whole text's encoding can differ by a token or two at a cut, so the embedding fit keeps its exact re-count of each piece.
+`Bytes`, `Chars` and `Words` live in core. A word is a maximal run of non-whitespace, and `reach` stops before the next word's first byte. `Tokens` lives in sourcework-desktop beside the tokenizer. It is built per text from one encoding, `Tokens::new(&tokenizer, text)`, and `reach` binary-searches the token end offsets, floored to a char boundary. A token count taken from the whole text's encoding can differ by a token or two at a cut, so the embedding fit keeps its exact re-count of each piece.
 
 ### 2e. Packing
 

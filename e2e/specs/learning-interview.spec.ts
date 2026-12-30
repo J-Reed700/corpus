@@ -20,7 +20,7 @@ for (const scenario of [{ width: 1280, mode: "practice" }, { width: 390, mode: "
     await page.setViewportSize({ width: scenario.width, height: 900 });
     await installLearningStudioBackend(page);
     await mockCommands(page, () => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: LearningPracticalWorkspaceDto } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: LearningPracticalWorkspaceDto } }).__SOURCEWORK_LEARNING_STATE__;
       state.practicalWorkspace.activities = [];
       const plan: LearningInterviewPlanDto = {
         companyName: "Acme", companyUrl: "https://acme.example", targetRole: "Staff Engineer",
@@ -114,7 +114,7 @@ for (const scenario of [{ width: 1280, mode: "practice" }, { width: 390, mode: "
       await expect(page.getByLabel("Company interview dossier").locator("pre").filter({ hasText: "response=lost" })).toBeVisible();
       await expect(page.getByLabel("Company interview dossier").locator('img[src^="https://untrusted-image.example/"]')).toHaveCount(0);
     }
-    const generatedRequest = await page.evaluate(() => window.__LATTICE_IPC__.calls.find((call) => call.command === "generate_learning_practical_activity")?.args.request);
+    const generatedRequest = await page.evaluate(() => window.__SOURCEWORK_IPC__.calls.find((call) => call.command === "generate_learning_practical_activity")?.args.request);
     expect(generatedRequest).toMatchObject({
       kind: "interview", practiceMode: scenario.mode,
       interviewTarget: { companyName: "Acme", companyUrl: companyWebsite, targetRole: "Staff Engineer", roundKind: "system_design" },
@@ -149,6 +149,6 @@ for (const scenario of [{ width: 1280, mode: "practice" }, { width: 390, mode: "
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
     expect(remoteImages).toEqual([]);
-    expect(await page.evaluate(() => window.__LATTICE_IPC__.unsupported)).toEqual([]);
+    expect(await page.evaluate(() => window.__SOURCEWORK_IPC__.unsupported)).toEqual([]);
   });
 }

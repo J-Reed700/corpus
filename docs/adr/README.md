@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This directory contains Architecture Decision Records (ADRs) documenting significant architectural decisions made for the Lattice desktop application (Tauri/Rust backend).
+This directory contains Architecture Decision Records (ADRs) documenting significant architectural decisions made for the Sourcework desktop application (Tauri/Rust backend).
 
 ## What are ADRs?
 

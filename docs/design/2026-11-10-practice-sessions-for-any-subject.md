@@ -29,7 +29,7 @@ example a molecule shown with some of its parts missing, to be filled in.
 
 ## 1. What exists today (#422 at `5adcdf3b3`)
 
-`P` is `crates/lattice-learning/src/practice`.
+`P` is `crates/sourcework-learning/src/practice`.
 
 | Piece | Where | Tied to code by |
 |---|---|---|
@@ -115,13 +115,13 @@ misreading" in every kind, and Coached shows its description.
 ### 3.1 Layers and the one dependency rule
 
 ```
-lattice-core   domain/learning/practice/work.rs        values only: ids, enums, Piece, PartRef, Case, Exercise
-lattice-learning  practice/session/                    the engine: service, policy, hints, counterpart, debrief,
+sourcework-core   domain/learning/practice/work.rs        values only: ids, enums, Piece, PartRef, Case, Exercise
+sourcework-learning  practice/session/                    the engine: service, policy, hints, counterpart, debrief,
                                                        observation, proof, build, spacing, records, dto, kind.rs
                   practice/kinds/program/              everything that knows about code
                   practice/kinds/structure/ …          one folder per kind
                   practice_repository/, practical_repository/sessions/    the only SQL
-lattice-desktop   features/learning/plugin/practice_sessions.rs   commands; builds the registry (composition root)
+sourcework-desktop   features/learning/plugin/practice_sessions.rs   commands; builds the registry (composition root)
 src/features/learning/practice/session/                the screen
 src/features/learning/practice/kinds/<kind>/           one editor and one results view per kind
 ```

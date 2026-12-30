@@ -830,7 +830,7 @@ def _cmd_summary(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Validate and grade Lattice journal synthesis evaluations."
+        description="Validate and grade Sourcework journal synthesis evaluations."
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

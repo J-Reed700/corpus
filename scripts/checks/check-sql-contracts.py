@@ -16,18 +16,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sqlx_migrations  # noqa: E402
 # The app, the core crate (the job store's SQL) and the crates split out of the app.
 SOURCE_ROOTS = (
-    'crates/lattice-desktop/src',
-    'crates/lattice-backup/src',
-    'crates/lattice-chat/src',
-    'crates/lattice-core/src',
-    'crates/lattice-explorer/src',
-    'crates/lattice-index/src',
-    'crates/lattice-indexing/src',
-    'crates/lattice-learning/src',
-    'crates/lattice-llm/src',
-    'crates/lattice-review/src',
-    'crates/lattice-store/src',
-    'crates/lattice-web/src',
+    'crates/sourcework-desktop/src',
+    'crates/sourcework-backup/src',
+    'crates/sourcework-chat/src',
+    'crates/sourcework-core/src',
+    'crates/sourcework-explorer/src',
+    'crates/sourcework-index/src',
+    'crates/sourcework-indexing/src',
+    'crates/sourcework-learning/src',
+    'crates/sourcework-llm/src',
+    'crates/sourcework-review/src',
+    'crates/sourcework-store/src',
+    'crates/sourcework-web/src',
 )
 
 def prepare(connection, sql):

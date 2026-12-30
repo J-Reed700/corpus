@@ -190,7 +190,7 @@ async function draw(source: string): Promise<RenderResult> {
   try {
     await mermaid.parse(source);
     renderCount += 1;
-    const { svg } = await mermaid.render(`lattice-mermaid-${renderCount}`, source);
+    const { svg } = await mermaid.render(`sourcework-mermaid-${renderCount}`, source);
     const clean = purify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },
       ADD_TAGS: ['style'],

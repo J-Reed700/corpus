@@ -12,7 +12,7 @@ interface ImportMeta {
   readonly env: ImportMetaEnv
 }
 
-interface LatticeBootGuard {
+interface SourceworkBootGuard {
   markLoaded(): void
   markMounted(): void
   isMounted(): boolean
@@ -20,7 +20,7 @@ interface LatticeBootGuard {
 }
 
 interface Window {
-  __LATTICE_BOOT__?: LatticeBootGuard
+  __SOURCEWORK_BOOT__?: SourceworkBootGuard
   /** Set by the app where the system draws a material behind the window. */
-  __LATTICE_WINDOW_MATERIAL__?: boolean
+  __SOURCEWORK_WINDOW_MATERIAL__?: boolean
 }

@@ -12,19 +12,19 @@ There are three levels:
 
 ## 1. Unit tests
 
-Run from `crates/lattice-desktop/`:
+Run from `crates/sourcework-desktop/`:
 
 ```bash
-cd crates/lattice-desktop
-CARGO_INCREMENTAL=0 cargo test -p lattice-learning --lib -j 2
+cd crates/sourcework-desktop
+CARGO_INCREMENTAL=0 cargo test -p sourcework-learning --lib -j 2
 CARGO_INCREMENTAL=0 cargo test --lib features::learning -j 2
 ```
 
-The first runs the engine's tests in `lattice-learning`; the second runs the tests of the plugin and the stand-ins that stay in the app.
+The first runs the engine's tests in `sourcework-learning`; the second runs the tests of the plugin and the stand-ins that stay in the app.
 
-At `09d5a552`, before the split, `features::learning` ran 448 tests, all passing (414 at `62b3151f`). Use a narrower filter while working, for example `outline_linking`, `outline_review`, `outline_repair`, `generation::evidence`, `content_verification::research`, `evidence_paging`, `content_caps`, `patient_model`, `course_generation`. Keep `-j 2` and `CARGO_INCREMENTAL=0` to bound build memory and disk cache usage. A fresh checkout or git worktree needs `crates/lattice-desktop/binaries/` (the sidecar stub) and `dist/` before the lib test binary builds.
+At `09d5a552`, before the split, `features::learning` ran 448 tests, all passing (414 at `62b3151f`). Use a narrower filter while working, for example `outline_linking`, `outline_review`, `outline_repair`, `generation::evidence`, `content_verification::research`, `evidence_paging`, `content_caps`, `patient_model`, `course_generation`. Keep `-j 2` and `CARGO_INCREMENTAL=0` to bound build memory and disk cache usage. A fresh checkout or git worktree needs `crates/sourcework-desktop/binaries/` (the sidecar stub) and `dist/` before the lib test binary builds.
 
-Where the tests live (paths under `crates/lattice-learning/src/`):
+Where the tests live (paths under `crates/sourcework-learning/src/`):
 
 | Area | Tests |
 |---|---|
@@ -59,7 +59,7 @@ python3 -m unittest scripts/evals/tests/test_lesson_claim_pairs.py scripts/evals
 From `.github/workflows/ci.yml`. Run them before handing over a change:
 
 ```bash
-cd crates/lattice-desktop
+cd crates/sourcework-desktop
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets
 cd ..
@@ -72,12 +72,12 @@ cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
 
 ## 2. Live tests
 
-All live tests are `#[ignore]` lib tests in `crates/lattice-desktop/src/features/learning/lessons/`, compiled into the desktop crate's lib test binary. They are wired as `features::learning::tests::generation_jobs::live_lesson_tests` (`live_lesson_tests.rs`, declared in `features/learning/tests/generation_jobs.rs`) with submodules `course_e2e` (`live_course_e2e.rs`), `small` (`live_small_lesson.rs`) and `claim_pairs` (`live_claim_pairs_eval.rs`).
+All live tests are `#[ignore]` lib tests in `crates/sourcework-desktop/src/features/learning/lessons/`, compiled into the desktop crate's lib test binary. They are wired as `features::learning::tests::generation_jobs::live_lesson_tests` (`live_lesson_tests.rs`, declared in `features/learning/tests/generation_jobs.rs`) with submodules `course_e2e` (`live_course_e2e.rs`), `small` (`live_small_lesson.rs`) and `claim_pairs` (`live_claim_pairs_eval.rs`).
 
 ### What a live run touches
 
 - **Database:** a new SQLite file in the run's artifact directory, created with `create_new` and migrated from `migrations/`. The test refuses to run if the file exists. It never opens the user's library.
-- **Model:** the llama.cpp server configured in the settings file named by `LATTICE_LLAMACPP_SETTINGS` (its `settings.llm` block). On Josh's machine this is his real remote Qwen3.8-27B llama-server with a 131k window. If `llamaCpp.authHeaderName` names a header, the value comes from `LATTICE_LLAMACPP_AUTH_HEADER_VALUE`, and a run without it stops. It is single-slot: while a run is going, the app's own chat queues behind it, and a run takes the server for hours.
+- **Model:** the llama.cpp server configured in the settings file named by `SOURCEWORK_LLAMACPP_SETTINGS` (its `settings.llm` block). On Josh's machine this is his real remote Qwen3.8-27B llama-server with a 131k window. If `llamaCpp.authHeaderName` names a header, the value comes from `SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE`, and a run without it stops. It is single-slot: while a run is going, the app's own chat queues behind it, and a run takes the server for hours.
 - **Web:** real searches (DuckDuckGo) and real page fetches through `WebService`, with its cache in `<run>/web/`.
 - **Disk:** every model call is recorded (`call-N.json`), so a run directory can reach hundreds of files.
 - **Window:** a lesson needs about 20k tokens of window to be written. The 9B at a saved context of 8,704 tokens could not write lessons (2026-10-16), so a settings file or recipe for a lesson run needs a larger window; the scored eval's 9B recipe serves and configures 32,768 (§7).
@@ -90,12 +90,12 @@ Run one live course at a time, and only one local llama-server at a time.
 Build once, then copy the binary into the artifacts so the run is pinned to known code and a rebuild cannot replace it mid-run:
 
 ```bash
-cd crates/lattice-desktop
+cd crates/sourcework-desktop
 CARGO_INCREMENTAL=0 cargo test --lib --no-run -j 2 2>&1 | grep 'Executable unittests src/lib.rs'
-#   Executable unittests src/lib.rs (<target-dir>/debug/deps/lattice-<hash>)
+#   Executable unittests src/lib.rs (<target-dir>/debug/deps/sourcework-<hash>)
 RUN=../../artifacts/course-e2e-$(date +%F)
 mkdir -p $RUN/bin
-cp <target-dir>/debug/deps/lattice-<hash> $RUN/bin/<label>-$(git rev-parse --short HEAD)
+cp <target-dir>/debug/deps/sourcework-<hash> $RUN/bin/<label>-$(git rev-parse --short HEAD)
 ```
 
 Name the binary `<label>-<short sha>`, as in `artifacts/course-e2e-2026-10-14/bin/final2-37c6ef57`. `artifacts/` is gitignored.
@@ -106,15 +106,15 @@ Name the binary `<label>-<short sha>`, as in `artifacts/course-e2e-2026-10-14/bi
 
 | Variable | Meaning |
 |---|---|
-| `LATTICE_LLAMACPP_SETTINGS` | Settings JSON; the test reads `settings.llm`. The app's file is `$HOME/Library/Application Support/tech.lattice.app/settings.json` |
-| `LATTICE_COURSE_REQUEST` | A `GenerateLearningProgramRequestDto` JSON. Must be topic-only (`documentIds` and `sourceUrls` empty) |
-| `LATTICE_COURSE_ARTIFACTS` | A new directory for this run |
-| `LATTICE_COURSE_MANUAL_REPAIRS` | Repair presses allowed after generation. Default 0, which proves generation alone yields an acceptable outline |
+| `SOURCEWORK_LLAMACPP_SETTINGS` | Settings JSON; the test reads `settings.llm`. The app's file is `$HOME/Library/Application Support/tech.lattice.app/settings.json` |
+| `SOURCEWORK_COURSE_REQUEST` | A `GenerateLearningProgramRequestDto` JSON. Must be topic-only (`documentIds` and `sourceUrls` empty) |
+| `SOURCEWORK_COURSE_ARTIFACTS` | A new directory for this run |
+| `SOURCEWORK_COURSE_MANUAL_REPAIRS` | Repair presses allowed after generation. Default 0, which proves generation alone yields an acceptable outline |
 
 What it does and asserts:
 
 1. Runs `service::generate_with_references_and_progress` with the real model and web, exactly as the app does.
-2. Presses Repair (`outline_draft::repair_saved`) up to `LATTICE_COURSE_MANUAL_REPAIRS` times while the outline has not passed.
+2. Presses Repair (`outline_draft::repair_saved`) up to `SOURCEWORK_COURSE_MANUAL_REPAIRS` times while the outline has not passed.
 3. Asserts the outline review status is `Passed`.
 4. Accepts the course (`service::accept`) and asserts it is `Active`.
 5. Starts a lesson-preparation job for the first lesson of module 1 and runs it through the native job runtime with the production worker (`small::run_and_confirm`). Transient failures stay queued and are redelivered.
@@ -143,7 +143,7 @@ scripts/dev/live-course-e2e.sh <binary> <label> <requests-dir> [artifacts-root]
 scripts/dev/live-course-e2e.sh artifacts/course-e2e-2026-10-15/bin/run1-abc1234 run1 evals/courses/requests
 ```
 
-It runs every JSON in `<requests-dir>` one after another with one binary. Each request gets `<artifacts-root>/<label>-<request name>/` and a log beside it. `<artifacts-root>` defaults to `artifacts/course-e2e-<today>`. The script refuses to reuse an existing run directory. `<label>-summary.txt` records the binary's sha256, the commit, start and end times, exit code, minutes and the last result lines. Set `LATTICE_LLAMACPP_SETTINGS` to use another settings file and `LATTICE_COURSE_MANUAL_REPAIRS` to allow Repair presses.
+It runs every JSON in `<requests-dir>` one after another with one binary. Each request gets `<artifacts-root>/<label>-<request name>/` and a log beside it. `<artifacts-root>` defaults to `artifacts/course-e2e-<today>`. The script refuses to reuse an existing run directory. `<label>-summary.txt` records the binary's sha256, the commit, start and end times, exit code, minutes and the last result lines. Set `SOURCEWORK_LLAMACPP_SETTINGS` to use another settings file and `SOURCEWORK_COURSE_MANUAL_REPAIRS` to allow Repair presses.
 
 Requests live in `evals/courses/requests/` and, for the scored eval's terse twins, `evals/courses/requests-terse/`:
 
@@ -183,8 +183,8 @@ jq -r '.answer' $RUN/call-42.json | head -c 2000
 
 | Variable | Meaning |
 |---|---|
-| `LATTICE_LESSON_CALLS` | A directory holding `lesson.sqlite` and `job-id.txt`; new `call-N.json` files continue the existing numbering |
-| `LATTICE_LLAMACPP_SETTINGS` | As above |
+| `SOURCEWORK_LESSON_CALLS` | A directory holding `lesson.sqlite` and `job-id.txt`; new `call-N.json` files continue the existing numbering |
+| `SOURCEWORK_LLAMACPP_SETTINGS` | As above |
 
 The job must be `Pending`, `Running` or `Failed`, and no other job of the program may be active. `lesson-fix-1` retried the failed lesson job of run `wp1-1` ("What's New in .NET 10 & ASP.NET Core 10", job `ffa5f37f`) with code that later became commit `2885fd55`. It reached Ready in 128 minutes (new job `7905f3ac`). The recipe:
 
@@ -192,9 +192,9 @@ The job must be `Pending`, `Running` or `Failed`, and no other job of the progra
 A=artifacts/course-e2e-2026-10-14
 cp -R $A/wp1-1 $A/lesson-fix-1          # keeps job-id.txt and the call files
 mv $A/lesson-fix-1/course.sqlite $A/lesson-fix-1/lesson.sqlite
-cd crates/lattice-desktop
-LATTICE_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
-LATTICE_LESSON_CALLS=$PWD/../../$A/lesson-fix-1 \
+cd crates/sourcework-desktop
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_LESSON_CALLS=$PWD/../../$A/lesson-fix-1 \
   <binary> live_small_lesson_resumes_to_ready --ignored --nocapture > ../../$A/lesson-fix-1.log 2>&1
 ```
 
@@ -202,24 +202,24 @@ Always work on a copy. The test writes to the database it is given.
 
 ### Other live tests
 
-These probe one stage with the real model. Each takes `LATTICE_LLAMACPP_SETTINGS` and an artifact directory in `LATTICE_LESSON_CALLS`, plus the inputs listed. The small-lesson fixtures and their commands are described in [learning-studio-verification.md](learning-studio-verification.md#small-live-lesson-publication-check).
+These probe one stage with the real model. Each takes `SOURCEWORK_LLAMACPP_SETTINGS` and an artifact directory in `SOURCEWORK_LESSON_CALLS`, plus the inputs listed. The small-lesson fixtures and their commands are described in [learning-studio-verification.md](learning-studio-verification.md#small-live-lesson-publication-check).
 
 | Test | Extra inputs | What it checks |
 |---|---|---|
-| `small::live_small_lesson_reaches_ready` | `LATTICE_LESSON_FIXTURE` (`live_fixtures/*.json`) | One small lesson from a fixed outline and source to Ready |
-| `small::live_contract_fidelity_controls` | `LATTICE_FIDELITY_CASES`, `LATTICE_CHECK_BATCH` | Requirements versus empirical claims in fidelity and checks |
-| `small::live_inventory_slots_keep_every_section` | `LATTICE_INVENTORY_SECTIONS` | Extraction keeps every section in one call |
-| `small::live_review_schema_preserves_grounding` | `LATTICE_REVIEW_CASES` | Teaching review schema keeps grounding |
-| `small::live_saved_inventory_revision_finishes` | `LATTICE_INVENTORY_BASIS`, `LATTICE_INVENTORY_DRAFT` | A recorded inventory revision completes |
-| `live_batched_verification_matches_individual_checks_and_measures_cost` | `LATTICE_BATCH_BENCH_MODE` | Batched versus single claim checks |
-| `live_coverage_mapping_recovers_existing_claims_without_inventing_missing_ones` | `LATTICE_MAPPING_FIXTURE` | Coverage mapping |
-| `live_passage_coverage_preserves_complete_assertions` | `LATTICE_COVERAGE_CALL`, `LATTICE_COVERAGE_UNITS`, `LATTICE_COVERAGE_REQUIRED_MISSING` | Fidelity audit on a recorded call |
-| `live_source_passage_judgments` | `LATTICE_CLAIM_CASES`, `LATTICE_CLAIM_POLICY`, `LATTICE_CLAIM_PROGRAM`, `LATTICE_LESSON_DATABASE` | Strict judge on captured evidence cases |
-| `live_reference_selection` | `LATTICE_REFERENCE_CASES` (optional) | `select_references` on committed controls |
-| `live_teaching_review_evidence_scope` | `LATTICE_TEACHING_REVIEW_CALL` | Teaching review on a recorded call |
-| `live_review_findings_require_evidence` | `LATTICE_REVIEW_DRAFT`, `LATTICE_REVIEW_AUTHORING` (the lesson's kept authoring context, as JSON), `LATTICE_TEACHING_REVIEW_CALL`, `LATTICE_LESSON_DATABASE`, `LATTICE_REVIEW_PROGRAM` | Review findings are bound to evidence |
-| `live_enqueue_saved_lesson_for_native_resume` | `LATTICE_LESSON_DATABASE`, `LATTICE_LESSON_JOB` | Enqueues a retry for the app's own worker to resume |
-| `live_retry_saved_lesson_through_publication` | `LATTICE_LESSON_DATABASE`, `LATTICE_LESSON_JOB`, `LATTICE_LESSON_RECOVER_ORPHAN`, `LATTICE_REMOVE_RESEARCH_SOURCES` | Retries a failed job in a given database through publication |
+| `small::live_small_lesson_reaches_ready` | `SOURCEWORK_LESSON_FIXTURE` (`live_fixtures/*.json`) | One small lesson from a fixed outline and source to Ready |
+| `small::live_contract_fidelity_controls` | `SOURCEWORK_FIDELITY_CASES`, `SOURCEWORK_CHECK_BATCH` | Requirements versus empirical claims in fidelity and checks |
+| `small::live_inventory_slots_keep_every_section` | `SOURCEWORK_INVENTORY_SECTIONS` | Extraction keeps every section in one call |
+| `small::live_review_schema_preserves_grounding` | `SOURCEWORK_REVIEW_CASES` | Teaching review schema keeps grounding |
+| `small::live_saved_inventory_revision_finishes` | `SOURCEWORK_INVENTORY_BASIS`, `SOURCEWORK_INVENTORY_DRAFT` | A recorded inventory revision completes |
+| `live_batched_verification_matches_individual_checks_and_measures_cost` | `SOURCEWORK_BATCH_BENCH_MODE` | Batched versus single claim checks |
+| `live_coverage_mapping_recovers_existing_claims_without_inventing_missing_ones` | `SOURCEWORK_MAPPING_FIXTURE` | Coverage mapping |
+| `live_passage_coverage_preserves_complete_assertions` | `SOURCEWORK_COVERAGE_CALL`, `SOURCEWORK_COVERAGE_UNITS`, `SOURCEWORK_COVERAGE_REQUIRED_MISSING` | Fidelity audit on a recorded call |
+| `live_source_passage_judgments` | `SOURCEWORK_CLAIM_CASES`, `SOURCEWORK_CLAIM_POLICY`, `SOURCEWORK_CLAIM_PROGRAM`, `SOURCEWORK_LESSON_DATABASE` | Strict judge on captured evidence cases |
+| `live_reference_selection` | `SOURCEWORK_REFERENCE_CASES` (optional) | `select_references` on committed controls |
+| `live_teaching_review_evidence_scope` | `SOURCEWORK_TEACHING_REVIEW_CALL` | Teaching review on a recorded call |
+| `live_review_findings_require_evidence` | `SOURCEWORK_REVIEW_DRAFT`, `SOURCEWORK_REVIEW_AUTHORING` (the lesson's kept authoring context, as JSON), `SOURCEWORK_TEACHING_REVIEW_CALL`, `SOURCEWORK_LESSON_DATABASE`, `SOURCEWORK_REVIEW_PROGRAM` | Review findings are bound to evidence |
+| `live_enqueue_saved_lesson_for_native_resume` | `SOURCEWORK_LESSON_DATABASE`, `SOURCEWORK_LESSON_JOB` | Enqueues a retry for the app's own worker to resume |
+| `live_retry_saved_lesson_through_publication` | `SOURCEWORK_LESSON_DATABASE`, `SOURCEWORK_LESSON_JOB`, `SOURCEWORK_LESSON_RECOVER_ORPHAN`, `SOURCEWORK_REMOVE_RESEARCH_SOURCES` | Retries a failed job in a given database through publication |
 | `claim_pairs::live_claim_pairs_eval` | see [below](#the-shipped-judge-live_claim_pairs_eval) | Scores the shipped judge on labelled pairs |
 
 ## 3. The acceptance bar
@@ -263,19 +263,19 @@ Scores the lesson's strict passage judge (`ClaimChecker`, `CheckPolicy::Strict`)
 
 | Variable | Meaning |
 |---|---|
-| `LATTICE_LLAMACPP_SETTINGS` | Settings whose `settings.llm` names the model to test (Josh's Qwen, or a settings copy pointing at another server such as Laguna) |
-| `LATTICE_LLAMACPP_AUTH_HEADER_VALUE` | The value of the header named by `llamaCpp.authHeaderName` in those settings. Required when the settings name a header; the settings file never holds the value |
-| `LATTICE_CLAIM_PAIRS` | The gold JSONL |
-| `LATTICE_CLAIM_RESULTS` | Output JSONL; appended per batch, so a stopped run resumes |
-| `LATTICE_CLAIM_CHECKER` | Name written into each row (default `lesson-judge`) |
-| `LATTICE_CLAIM_BATCH` | Claims per batch (default 8, as in the pipeline) |
+| `SOURCEWORK_LLAMACPP_SETTINGS` | Settings whose `settings.llm` names the model to test (Josh's Qwen, or a settings copy pointing at another server such as Laguna) |
+| `SOURCEWORK_LLAMACPP_AUTH_HEADER_VALUE` | The value of the header named by `llamaCpp.authHeaderName` in those settings. Required when the settings name a header; the settings file never holds the value |
+| `SOURCEWORK_CLAIM_PAIRS` | The gold JSONL |
+| `SOURCEWORK_CLAIM_RESULTS` | Output JSONL; appended per batch, so a stopped run resumes |
+| `SOURCEWORK_CLAIM_CHECKER` | Name written into each row (default `lesson-judge`) |
+| `SOURCEWORK_CLAIM_BATCH` | Claims per batch (default 8, as in the pipeline) |
 
 ```bash
-cd crates/lattice-desktop
-LATTICE_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
-LATTICE_CLAIM_PAIRS=$PWD/../../evals/grounding/lesson-claims-w1/gold-w1.jsonl \
-LATTICE_CLAIM_RESULTS=$PWD/../../evals/grounding/results/<date>-lesson-w1-<checker>.jsonl \
-LATTICE_CLAIM_CHECKER=<checker> \
+cd crates/sourcework-desktop
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_CLAIM_PAIRS=$PWD/../../evals/grounding/lesson-claims-w1/gold-w1.jsonl \
+SOURCEWORK_CLAIM_RESULTS=$PWD/../../evals/grounding/results/<date>-lesson-w1-<checker>.jsonl \
+SOURCEWORK_CLAIM_CHECKER=<checker> \
   <binary> live_claim_pairs_eval --ignored --nocapture
 ```
 
@@ -283,10 +283,10 @@ Rows: `id, checker, label, difficulty, verdict, reason, latency_ms, batch, calls
 
 ### Granite Guardian: `scripts/evals/runners/claim_checker_granite.py`
 
-Granite Guardian 3.3 8B (Q8 GGUF at `~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf`) served by the bundled `crates/lattice-desktop/binaries/lattice-llama-server-aarch64-apple-darwin`. A typical start (the exact flags used on 2026-10-14 were not recorded):
+Granite Guardian 3.3 8B (Q8 GGUF at `~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf`) served by the bundled `crates/sourcework-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin`. A typical start (the exact flags used on 2026-10-14 were not recorded):
 
 ```bash
-crates/lattice-desktop/binaries/lattice-llama-server-aarch64-apple-darwin \
+crates/sourcework-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin \
   -m ~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf --port 8094 -c 8192
 python3 scripts/evals/runners/claim_checker_granite.py --url http://127.0.0.1:8094 \
   --dataset evals/grounding/lesson-claims-w1/gold-w1.jsonl \
@@ -365,7 +365,7 @@ The live test of §2 says pass or fail for one request. The scored eval measures
 The run procedure:
 
 1. Snapshot the test binary as in §2, into `artifacts/course-eval/bin/`.
-2. Pick a recipe in `evals/courses/recipes/` and start its server: the 9B recipe's `server.launch` line, or set `LATTICE_COURSE_SERVER_URL` (and `LATTICE_COURSE_SERVER_AUTH`) for the remote one. The recipe replaces `LATTICE_LLAMACPP_SETTINGS`.
+2. Pick a recipe in `evals/courses/recipes/` and start its server: the 9B recipe's `server.launch` line, or set `SOURCEWORK_COURSE_SERVER_URL` (and `SOURCEWORK_COURSE_SERVER_AUTH`) for the remote one. The recipe replaces `SOURCEWORK_LLAMACPP_SETTINGS`.
 3. Run `scripts/evals/runners/course-eval.sh run <recipe> <label> --binary <binary>`. It runs one request at a time under one lock, so nothing else may use the model server, including the chat eval. It has no time limit; stop it with Ctrl-C and run the same command again to resume.
 4. Run `scripts/evals/runners/course_eval.py collect`, `score` and `summarize` on the run directory. Results go to `evals/courses/results/<results_model>/<date>-course-eval-v1-<label>/`.
 5. Compare against the previous run in the same model folder with `scripts/evals/runners/shipped_path_stats.py compare` at the slot level. Only the slot-level verdict is quoted.

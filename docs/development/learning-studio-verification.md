@@ -506,14 +506,14 @@ instructions. A particular lesson's failed claim and source passages are repair
 data, not global rules for that subject. Scope and exception checks apply to
 every claim, including quantifiers, conditions, lists and claimed consequences.
 The opt-in `live_source_passage_judgments` test can exercise
-`content_verification/claim_scope_cases.json` via `LATTICE_CLAIM_CASES`.
+`content_verification/claim_scope_cases.json` via `SOURCEWORK_CLAIM_CASES`.
 These are controlled evidence fixtures covering biology, baking and programming,
 with both supported and overbroad claims. Domain labels and expected verdicts
 are not sent to the checker. They test the same comparison protocol across
 subjects; passing them does not establish broad factual accuracy. Executable
 examples separately use the available language runtimes and their restrictions.
 The same live harness can check assessment-context preservation with
-`LATTICE_CLAIM_POLICY=fidelity` and
+`SOURCEWORK_CLAIM_POLICY=fidelity` and
 `content_verification/fidelity_context_cases.json`. These paired cases distinguish
 an explicitly established prerequisite from an unrelated scenario fact across
 subjects. The optional `context` field is interpretation data; expected verdicts
@@ -522,7 +522,7 @@ remain test assertions and are never included in model requests.
 fidelity harness with `contextKind: "teaching"`. It tests local scope against
 explicit universal assertions and omitted consequences across subjects.
 `content_verification/claim_prerequisite_cases.json` exercises the corresponding
-conditional-source comparisons with `LATTICE_CLAIM_POLICY=strict`. The factual
+conditional-source comparisons with `SOURCEWORK_CLAIM_POLICY=strict`. The factual
 judge also requires supplied premises to establish a source's prerequisite;
 it cannot bridge different descriptions using unstated domain knowledge.
 Before approval, it looks for a counter-scenario consistent with the claim's
@@ -533,12 +533,12 @@ judgments. Both the missing-premise and explicitly established-premise cases
 must pass the live regression; rejecting every claim is not success.
 These evidence-policy changes require fresh factual judgments while unchanged
 coverage receipts remain valid under their own policies.
-The live claim harness can also set `LATTICE_CLAIM_PROGRAM` and
-`LATTICE_LESSON_DATABASE` to retrieve from an explicitly selected saved library
+The live claim harness can also set `SOURCEWORK_CLAIM_PROGRAM` and
+`SOURCEWORK_LESSON_DATABASE` to retrieve from an explicitly selected saved library
 instead of using fixture passages. This exercises production hybrid retrieval,
 context restoration and evidence comparison together, without editing lessons
 or using expected verdicts as model input.
-Set `LATTICE_CLAIM_POLICY=publication` to exercise the complete claim approval
+Set `SOURCEWORK_CLAIM_POLICY=publication` to exercise the complete claim approval
 path, including the independent challenge after strict source comparison.
 `content_verification/evidence_challenge_cases.json` includes deliberately
 misleading source assertions and correct controls across the same three
@@ -953,21 +953,21 @@ synthetic prompts, outputs, model identity, latency, and token usage. Ordinary
 tests never contact this endpoint. Reproduce with a provider-compatible config:
 
 ```bash
-LATTICE_TEACHING_CONFIG_PATH=/path/to/opencode.json \
-LATTICE_TEACHING_EVAL_DIR=/path/to/new-evaluation-directory \
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
+SOURCEWORK_TEACHING_CONFIG_PATH=/path/to/opencode.json \
+SOURCEWORK_TEACHING_EVAL_DIR=/path/to/new-evaluation-directory \
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
   --features bindings-export --test teaching_course_evals \
   -- --ignored --nocapture --test-threads=1 --skip live_retained_lesson_review
 ```
 
-For an interrupted retained evaluation, `LATTICE_TEACHING_RESUME=1` resumes the
+For an interrupted retained evaluation, `SOURCEWORK_TEACHING_RESUME=1` resumes the
 same saved outline and skips already prepared lessons. Optional
-`LATTICE_TEACHING_REPLAY=1` reuses only successful production-adapter calls whose
+`SOURCEWORK_TEACHING_REPLAY=1` reuses only successful production-adapter calls whose
 model, messages, reasoning effort, and output ceiling match exactly; each reuse
 is printed in the log. Both are evaluation-only controls. Ordinary fresh runs
 contact the provider for every authoring and review stage.
 
-The separate retained-lesson regression requires `LATTICE_TEACHING_REVIEW_CALL`
+The separate retained-lesson regression requires `SOURCEWORK_TEACHING_REVIEW_CALL`
 to point to a synthetic `call-NNN.json` containing an authored lesson. Run only
 `live_retained_lesson_review` with `--exact --ignored --nocapture`, the provider
 config, and the evaluation directory. It uses the production review/repair path
@@ -1184,12 +1184,12 @@ npm run contracts:check
 npm run contracts:commands
 npm run contracts:sql
 
-cargo fmt --manifest-path crates/lattice-desktop/Cargo.toml --all -- --check
-SQLX_OFFLINE=true cargo check --manifest-path crates/lattice-desktop/Cargo.toml --lib
-SQLX_OFFLINE=true cargo clippy --manifest-path crates/lattice-desktop/Cargo.toml --lib -- -D warnings
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml -p lattice-learning --lib
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml --lib features::learning::
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml --test learning_studio_evals
+cargo fmt --manifest-path crates/sourcework-desktop/Cargo.toml --all -- --check
+SQLX_OFFLINE=true cargo check --manifest-path crates/sourcework-desktop/Cargo.toml --lib
+SQLX_OFFLINE=true cargo clippy --manifest-path crates/sourcework-desktop/Cargo.toml --lib -- -D warnings
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml -p sourcework-learning --lib
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml --lib features::learning::
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml --test learning_studio_evals
 
 npm run type-check
 npm run type-check:e2e
@@ -1253,8 +1253,8 @@ and run component interaction tests; a live visual preview is not implemented.
 Run the real Docker catalog checks after starting Docker:
 
 ```bash
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
-  -p lattice-learning --lib runtime::runtime_catalog::tests::docker_ \
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
+  -p sourcework-learning --lib runtime::runtime_catalog::tests::docker_ \
   -- --ignored --test-threads=1
 ```
 
@@ -1270,10 +1270,10 @@ runtime. The opt-in smoke test uses an already-local, immutable image and never
 pulls. The selected image must provide `/bin/sh` and `cat`.
 
 ```bash
-LATTICE_LAB_SMOKE_ENGINE=docker \
-LATTICE_LAB_SMOKE_IMAGE_ID=sha256:<64-lowercase-hex-digest> \
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
-  -p lattice-learning --lib \
+SOURCEWORK_LAB_SMOKE_ENGINE=docker \
+SOURCEWORK_LAB_SMOKE_IMAGE_ID=sha256:<64-lowercase-hex-digest> \
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
+  -p sourcework-learning --lib \
   runtime::lab_runtime::tests::opt_in_container_smoke_proves_runtime_containment_and_read_only_checks \
   -- --ignored --nocapture
 ```
@@ -1303,10 +1303,10 @@ The test creates a new SQLite database in the artifact directory and refuses
 to overwrite an existing database. It never opens the user's library.
 
 ```bash
-LATTICE_LLAMACPP_SETTINGS=/path/to/settings.json \
-LATTICE_LESSON_FIXTURE="$PWD/crates/lattice-desktop/src/features/learning/lessons/live_fixtures/card_workflow.json" \
-LATTICE_LESSON_CALLS=/path/to/new-test-directory \
-cargo test --manifest-path crates/lattice-desktop/Cargo.toml --lib \
+SOURCEWORK_LLAMACPP_SETTINGS=/path/to/settings.json \
+SOURCEWORK_LESSON_FIXTURE="$PWD/crates/sourcework-desktop/src/features/learning/lessons/live_fixtures/card_workflow.json" \
+SOURCEWORK_LESSON_CALLS=/path/to/new-test-directory \
+cargo test --manifest-path crates/sourcework-desktop/Cargo.toml --lib \
   live_small_lesson_reaches_ready --no-default-features \
   -- --ignored --nocapture
 ```
@@ -1319,7 +1319,7 @@ This proves completion of that run, not accuracy for arbitrary subjects.
 The `live_fixtures/card_workflow.json` fixture supplies a complete one-page
 specification for a fictional three-state training workflow. It exercises the
 same publication gates with a fully defined source, without pretending to
-validate real-world claims. Choose it with `LATTICE_LESSON_FIXTURE` and use a new
+validate real-world claims. Choose it with `SOURCEWORK_LESSON_FIXTURE` and use a new
 artifact directory for each independent run.
 
 To test recovery, interrupt the test after a saved checkpoint, then run
@@ -1380,7 +1380,7 @@ Claim extraction uses the same pattern with `unit-N` keys and unit-specific
 passage IDs. Completed inventories remain reusable: this changes the response
 transport, not the meaning or validity rules for saved claims. The opt-in
 `live_inventory_slots_keep_every_section` check accepts captured units through
-`LATTICE_INVENTORY_SECTIONS` and requires a complete inventory in one real model
+`SOURCEWORK_INVENTORY_SECTIONS` and requires a complete inventory in one real model
 call; it does not approve those claims as true.
 Coverage saves its validated passage mapping before checking fidelity, then
 saves each completed comparison independently. A model disconnect midway
@@ -1440,13 +1440,13 @@ are validated separately from the model's prose.
 The opt-in `live_reference_selection` test defaults to the committed
 `live_fixtures/reference_scope_controls.json`, covering captured out-of-scope
 research hits and relevant documentation for two other subjects. Set
-`LATTICE_REFERENCE_CASES` to supply additional captured cases. These are
+`SOURCEWORK_REFERENCE_CASES` to supply additional captured cases. These are
 selection controls over recorded discovery metadata, not source captures or
 factual publication approvals.
 `live_contract_fidelity_controls` defaults to the committed
-`live_fixtures/verification_controls.json`; set `LATTICE_CHECK_BATCH=1` to check
+`live_fixtures/verification_controls.json`; set `SOURCEWORK_CHECK_BATCH=1` to check
 those same controls through the production batched checker. A captured-case
-file can be supplied with `LATTICE_FIDELITY_CASES`. These controls test the judge,
+file can be supplied with `SOURCEWORK_FIDELITY_CASES`. These controls test the judge,
 not lesson publication; the end-to-end test above must independently reach Ready.
 
 ## Opt-in live-model benchmark
@@ -1455,16 +1455,16 @@ The committed benchmark contacts no model during an ordinary test run. Configure
 an Ollama-compatible local or private endpoint explicitly:
 
 ```bash
-LATTICE_LEARNING_EVAL_MODEL=qwen3:8b \
-LATTICE_LEARNING_EVAL_ENDPOINT=http://127.0.0.1:11434 \
-LATTICE_LEARNING_EVAL_LOG_DIR="$HOME/lattice-eval-results" \
-SQLX_OFFLINE=true cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
+SOURCEWORK_LEARNING_EVAL_MODEL=qwen3:8b \
+SOURCEWORK_LEARNING_EVAL_ENDPOINT=http://127.0.0.1:11434 \
+SOURCEWORK_LEARNING_EVAL_LOG_DIR="$HOME/sourcework-eval-results" \
+SQLX_OFFLINE=true cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
   --test learning_studio_evals -- --ignored --nocapture --test-threads=1
 ```
 
 Optional authentication uses
-`LATTICE_LEARNING_EVAL_AUTH_HEADER_NAME` and
-`LATTICE_LEARNING_EVAL_AUTH_HEADER_VALUE`. The credential is passed to the
+`SOURCEWORK_LEARNING_EVAL_AUTH_HEADER_NAME` and
+`SOURCEWORK_LEARNING_EVAL_AUTH_HEADER_VALUE`. The credential is passed to the
 client and is never written to the trace.
 
 The benchmark calls the production open-response grader with correct,
@@ -1475,7 +1475,7 @@ practical-authoring pipeline, including independently generated hidden checks,
 and records frozen-source grounding, public/check file counts, a withheld
 solution canary, latency, and RSS. Each record is appended before an assertion,
 so a failing run remains reviewable at
-`lattice-learning-studio-evals-<pid>.jsonl`.
+`sourcework-learning-studio-evals-<pid>.jsonl`.
 
 The same target includes interview controls for two contrasting invented
 companies (including website-only intake), unverified pasted notes, a brief
@@ -1505,10 +1505,10 @@ The code-authoring control requires the configured hidden evaluator entrypoint,
 in addition to keeping public files and independent checks separate. An evaluator
 that collides with public starter files receives one correction attempt.
 
-Set `LATTICE_LEARNING_EVAL_TRACE_CALLS=1` to retain synthetic model inputs and
-public responses in a separate `lattice-learning-studio-model-calls-<pid>.jsonl`.
+Set `SOURCEWORK_LEARNING_EVAL_TRACE_CALLS=1` to retain synthetic model inputs and
+public responses in a separate `sourcework-learning-studio-model-calls-<pid>.jsonl`.
 It excludes authentication headers, hidden reasoning and provider replay state.
-`LATTICE_LEARNING_EVAL_INTERVIEW_CASE` optionally selects one named authoring case.
+`SOURCEWORK_LEARNING_EVAL_INTERVIEW_CASE` optionally selects one named authoring case.
 
 With the same model environment variables set, the live research-planning
 control uses recorded web responses and a temporary course database. It checks
@@ -1516,7 +1516,7 @@ distinct company searches, withholding private applicant details and URL tokens,
 and saving fetched page bodies with research provenance:
 
 ```bash
-SQLX_OFFLINE=true cargo test -p lattice-desktop --lib \
+SQLX_OFFLINE=true cargo test -p sourcework-desktop --lib \
   live_interview_research_keeps_queries_public_and_captures_real_page_bodies \
   -- --ignored --nocapture
 ```
@@ -1525,10 +1525,10 @@ When company planning yields no usable searches, an explicitly supplied company
 name or website host supplies two bounded public discovery queries. These use
 the same privacy checks and host scope; private notes never supply fallback terms.
 
-For a llama.cpp server, set `LATTICE_LEARNING_EVAL_PROVIDER=llama_cpp`,
-`LATTICE_LEARNING_EVAL_ENDPOINT` to that server's root URL, and
-`LATTICE_LEARNING_EVAL_MODEL` to its model identifier. Set
-`LATTICE_LEARNING_EVAL_CONTEXT_TOKENS` to the served window (default 32768).
+For a llama.cpp server, set `SOURCEWORK_LEARNING_EVAL_PROVIDER=llama_cpp`,
+`SOURCEWORK_LEARNING_EVAL_ENDPOINT` to that server's root URL, and
+`SOURCEWORK_LEARNING_EVAL_MODEL` to its model identifier. Set
+`SOURCEWORK_LEARNING_EVAL_CONTEXT_TOKENS` to the served window (default 32768).
 The client uses the same production llama.cpp adapter as the application;
 Ollama remains the default provider. Both providers honor the optional
 authentication header fields above.

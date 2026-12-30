@@ -34,7 +34,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Close the material and bring it back from memory: write it out, answer questions, or explain it aloud. A wrong attempt followed by the answer still helps.',
     evidence: 'One of the most replicated findings in learning research: practising retrieval leads to better long-term retention than rereading the same material, in laboratories and in classrooms. The benefit is largest after a delay, and when feedback follows.',
     citations: [SOURCES.roediger2006, SOURCES.adesope2017, SOURCES.dunlosky2013],
-    inLattice: 'Every lesson asks you to commit to an answer before its reasoning is revealed, and to explain the lesson from memory before you see the key takeaways.',
+    inSourcework: 'Every lesson asks you to commit to an answer before its reasoning is revealed, and to explain the lesson from memory before you see the key takeaways.',
     actionLabel: 'Open free recall',
   },
   {
@@ -44,7 +44,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Return to material over days and weeks instead of all in one sitting.',
     evidence: 'Spreading the same study time across sessions reliably beats massing it. The best gap grows with how long you need to remember; expanding and equal gaps both work, and what matters most is that each return is a successful recall.',
     citations: [SOURCES.cepeda2006, SOURCES.cepeda2008, SOURCES.karpicke2007],
-    inLattice: 'Review cards are scheduled by FSRS, which sets each card’s next review from how you answered. A lesson’s checks join your reviews when you answer them, and warm-ups bring due ideas back before new lessons.',
+    inSourcework: 'Review cards are scheduled by FSRS, which sets each card’s next review from how you answered. A lesson’s checks join your reviews when you answer them, and warm-ups bring due ideas back before new lessons.',
     actionLabel: 'Open your review schedule',
   },
   {
@@ -54,7 +54,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Explain the idea in plain words, as if to someone new to it. Where your explanation stalls is what you do not yet understand.',
     evidence: 'Prompting learners to explain material to themselves improves understanding, with a moderate average benefit across studies. Explaining to others helps most when it means recalling the ideas rather than reading from notes.',
     citations: [SOURCES.bisra2018, SOURCES.fiorella2013],
-    inLattice: 'Each lesson ends by asking you to explain it from memory, as if teaching it, and then compare with the key takeaways.',
+    inSourcework: 'Each lesson ends by asking you to explain it from memory, as if teaching it, and then compare with the key takeaways.',
     actionLabel: 'Open the explanation workbench',
   },
   {
@@ -64,7 +64,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Mix related kinds of problems, and study an idea beside a near-miss that looks similar but works differently.',
     evidence: 'Mixing problem types helps you learn to choose the right approach, most of all when the kinds are easy to confuse; with very different material it helps less, or not at all. Comparing cases side by side improves learning and transfer.',
     citations: [SOURCES.rohrer2007, SOURCES.brunmair2019, SOURCES.alfieri2013],
-    inLattice: 'Lessons set an idea beside a deceptively similar case and name the one feature that changes the outcome; later checks ask which idea applies.',
+    inSourcework: 'Lessons set an idea beside a deceptively similar case and name the one feature that changes the outcome; later checks ask which idea applies.',
     actionLabel: 'Open mixed review',
   },
   {
@@ -74,7 +74,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Pair an explanation with a diagram, table or sketch of its structure: parts and how they relate, a flow, a sequence.',
     evidence: 'People generally learn more from words with relevant pictures than from words alone. Decorative pictures do not help and can distract.',
     citations: [SOURCES.clark1991, SOURCES.weinstein2018],
-    inLattice: 'Lessons include a diagram when an idea has structure, and the canvas has templates for drawing your own.',
+    inSourcework: 'Lessons include a diagram when an idea has structure, and the canvas has templates for drawing your own.',
     actionLabel: 'Open the canvas',
   },
   {
@@ -84,7 +84,7 @@ export const RETENTION_FRAMEWORKS: readonly RetentionFramework[] = [
     description: 'Summarise and connect ideas in your own words rather than copying them, by hand or typed.',
     evidence: 'Generating your own summaries, maps and explanations helps learning. The well-known finding that handwritten notes beat laptop notes did not hold up in a larger replication: what matters is working the ideas over, not the pen.',
     citations: [SOURCES.fiorella2016, SOURCES.morehead2019],
-    inLattice: 'The notebook keeps your notes beside each lesson.',
+    inSourcework: 'The notebook keeps your notes beside each lesson.',
     actionLabel: 'Open the notebook',
   },
 ] as const;
@@ -200,7 +200,7 @@ export function RetentionFrameworksModal({
                       </p>
                       <p className="text-text-secondary">
                         <span className="font-medium text-text-primary">In your lessons: </span>
-                        {framework.inLattice}
+                        {framework.inSourcework}
                       </p>
                     </div>
                     <div className="mt-2 space-y-1">

@@ -49,7 +49,7 @@ lines. A passage drill's text is written **one sentence per line**, split with t
 Paragraphs are kept as a blank line between sentence lines; the passage view (§6) renders sentence lines inline, so
 the learner reads prose, not a list.
 
-## 3. The core (lattice-core `domain::learning::drills`)
+## 3. The core (sourcework-core `domain::learning::drills`)
 
 - **`Material`**: `Code { language }` | `Passage`. `Drill.language` becomes `Drill.material`; `DrillSpec.language`
   likewise. Serde keeps reading a stored `language` as `Code { language }` so existing rows load.

@@ -108,20 +108,20 @@ describe('ModelSetupModal recommended list', () => {
     expect(radios[2]).toHaveAccessibleName(/Uses 13\.6 of 16 GB on NVIDIA GeForce RTX 4080/);
   });
 
-  it('shows the labels the backend gave each card, and Tested by Lattice only when measured', async () => {
+  it('shows the labels the backend gave each card, and Tested by Sourcework only when measured', async () => {
     renderModal();
     const radios = await cards();
     expect(radios[0]).toHaveAccessibleName(/Best for this computer/);
-    expect(radios[0]).toHaveAccessibleName(/Tested by Lattice/);
+    expect(radios[0]).toHaveAccessibleName(/Tested by Sourcework/);
     expect(radios[0]).not.toHaveAccessibleName(/Fastest/);
     expect(radios[0]).not.toHaveAccessibleName(/Smallest download/);
 
     expect(radios[1]).toHaveAccessibleName(/Fastest/);
     expect(radios[1]).toHaveAccessibleName(/Smallest download/);
     expect(radios[1]).not.toHaveAccessibleName(/Best for this computer/);
-    expect(radios[1]).not.toHaveAccessibleName(/Tested by Lattice/);
+    expect(radios[1]).not.toHaveAccessibleName(/Tested by Sourcework/);
 
-    expect(radios[2]).not.toHaveAccessibleName(/Best for this computer|Fastest|Smallest download|Tested by Lattice/);
+    expect(radios[2]).not.toHaveAccessibleName(/Best for this computer|Fastest|Smallest download|Tested by Sourcework/);
   });
 
   it('says in plain words what each recommended model is for', async () => {

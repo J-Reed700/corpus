@@ -1,5 +1,5 @@
 [package]
-name = "lattice-data-contract-check"
+name = "sourcework-data-contract-check"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100.0"

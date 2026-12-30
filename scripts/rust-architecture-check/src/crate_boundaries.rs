@@ -1,8 +1,8 @@
 //! Per-crate dependency and import boundaries: the Memory Hub crates (design
-//! doc `docs/design/2026-12-20-memory-hub.md` §3), `lattice-core`,
-//! `lattice-sync`, and the engine crates (`lattice-llm`, `lattice-audio`,
-//! `lattice-backup`, `lattice-explorer`, `lattice-indexing`, `lattice-store`,
-//! `lattice-chat`, `lattice-review`, `lattice-web`), which must build without
+//! doc `docs/design/2026-12-20-memory-hub.md` §3), `sourcework-core`,
+//! `sourcework-sync`, and the engine crates (`sourcework-llm`, `sourcework-audio`,
+//! `sourcework-backup`, `sourcework-explorer`, `sourcework-indexing`, `sourcework-store`,
+//! `sourcework-chat`, `sourcework-review`, `sourcework-web`), which must build without
 //! the desktop shell, unauthorized `tauri` crates, or heavy crates owned by
 //! another adapter/engine (`candle-*`, `gix`).
 //!
@@ -27,7 +27,7 @@ type Error = Box<dyn std::error::Error>;
 /// Dependency and import limits for one workspace crate.
 #[derive(Debug, Clone, Copy)]
 struct CrateRule {
-    /// Directory name under `crates/` (e.g. `lattice-hub`).
+    /// Directory name under `crates/` (e.g. `sourcework-hub`).
     crate_name: &'static str,
     /// Exact Cargo package names forbidden in any dependency table.
     forbidden_packages: &'static [&'static str],
@@ -47,7 +47,7 @@ struct CrateRule {
 
 const RULES: &[CrateRule] = &[
     CrateRule {
-        crate_name: "lattice-hub",
+        crate_name: "sourcework-hub",
         forbidden_packages: &[
             "tauri",
             "sqlx",
@@ -55,11 +55,11 @@ const RULES: &[CrateRule] = &[
             "hyper",
             "reqwest",
             "rmcp",
-            "lattice",
+            "sourcework",
             "gix",
             "imara-diff",
         ],
-        forbidden_package_prefixes: &["lattice-", "tauri-", "candle-"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
         allowed_packages: &[],
         forbidden_imports: &[
             "tauri",
@@ -68,102 +68,102 @@ const RULES: &[CrateRule] = &[
             "hyper",
             "reqwest",
             "rmcp",
-            // `lattice-desktop`'s library crate is named `lattice`.
-            "lattice",
+            // `sourcework-desktop`'s library crate is named `sourcework`.
+            "sourcework",
             "gix",
             "imara_diff",
         ],
-        forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-hub has zero lattice-* dependencies (no I/O, Tauri, sqlx, HTTP, or MCP)",
+        reason: "sourcework-hub has zero sourcework-* dependencies (no I/O, Tauri, sqlx, HTTP, or MCP)",
     },
     CrateRule {
-        crate_name: "lattice-mcp",
-        forbidden_packages: &["lattice", "tauri", "sqlx", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["lattice-", "tauri-", "candle-"],
-        allowed_packages: &["lattice-hub"],
-        forbidden_imports: &["lattice", "tauri", "sqlx", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
-        allowed_imports: &["lattice_hub"],
-        reason: "lattice-mcp is transport only and may only depend on lattice-hub among lattice-* crates (no lattice-desktop, lattice-core, tauri, or sqlx)",
+        crate_name: "sourcework-mcp",
+        forbidden_packages: &["sourcework", "tauri", "sqlx", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-hub"],
+        forbidden_imports: &["sourcework", "tauri", "sqlx", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_hub"],
+        reason: "sourcework-mcp is transport only and may only depend on sourcework-hub among sourcework-* crates (no sourcework-desktop, sourcework-core, tauri, or sqlx)",
     },
     CrateRule {
-        crate_name: "lattice-mcp-stdio",
+        crate_name: "sourcework-mcp-stdio",
         forbidden_packages: &["tauri", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["lattice-", "tauri-", "candle-"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["lattice", "tauri", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
+        forbidden_imports: &["sourcework", "tauri", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-mcp-stdio is a standalone bridge and may not depend on any lattice-* or tauri* crate",
+        reason: "sourcework-mcp-stdio is a standalone bridge and may not depend on any sourcework-* or tauri* crate",
     },
     CrateRule {
-        crate_name: "lattice-core",
-        forbidden_packages: &["tauri", "lattice", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["lattice-", "tauri-", "candle-"],
+        crate_name: "sourcework-core",
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-core may not depend on any lattice-* crate, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-core may not depend on any sourcework-* crate, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-learning",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-learning",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "non-desktop crates may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-index",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-index",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "non-desktop crates may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-git",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice"],
+        crate_name: "sourcework-git",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-git may not depend on lattice-desktop, tauri*, or candle-* crates",
+        reason: "sourcework-git may not depend on sourcework-desktop, tauri*, or candle-* crates",
     },
     CrateRule {
-        crate_name: "lattice-forge",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-forge",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "non-desktop crates may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-llm",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-llm",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        // `lattice-desktop`'s library crate is named `lattice`.
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        // `sourcework-desktop`'s library crate is named `sourcework`.
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-llm may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-llm may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-audio",
-        // `lattice` is `lattice-desktop`'s library crate name.
+        crate_name: "sourcework-audio",
+        // `sourcework` is `sourcework-desktop`'s library crate name.
         forbidden_packages: &[
-            "lattice-desktop",
-            "lattice",
+            "sourcework-desktop",
+            "sourcework",
             "tauri",
             "sqlx",
             "gix",
@@ -172,8 +172,8 @@ const RULES: &[CrateRule] = &[
         forbidden_package_prefixes: &["tauri-"],
         allowed_packages: &[],
         forbidden_imports: &[
-            "lattice_desktop",
-            "lattice",
+            "sourcework_desktop",
+            "sourcework",
             "tauri",
             "sqlx",
             "gix",
@@ -181,106 +181,106 @@ const RULES: &[CrateRule] = &[
         ],
         forbidden_import_prefixes: &["tauri_"],
         allowed_imports: &[],
-        reason: "lattice-audio holds engines only and may not depend on lattice-desktop, tauri, sqlx, or git adapter crates",
+        reason: "sourcework-audio holds engines only and may not depend on sourcework-desktop, tauri, sqlx, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-indexing",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-indexing",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        // `lattice-desktop`'s library crate is named `lattice`.
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        // `sourcework-desktop`'s library crate is named `sourcework`.
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-indexing may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-indexing may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-store",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-store",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-store may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-store may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-chat",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-chat",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-chat may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-chat may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-review",
+        crate_name: "sourcework-review",
         forbidden_packages: &[
             "tauri",
-            "lattice-desktop",
-            "lattice",
+            "sourcework-desktop",
+            "sourcework",
             "gix",
             "imara-diff",
             "reqwest",
-            "lattice-git",
-            "lattice-forge",
+            "sourcework-git",
+            "sourcework-forge",
         ],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
         forbidden_imports: &[
             "tauri",
-            "lattice_desktop",
-            "lattice",
+            "sourcework_desktop",
+            "sourcework",
             "gix",
             "imara_diff",
             "reqwest",
-            "lattice_git",
-            "lattice_forge",
+            "sourcework_git",
+            "sourcework_forge",
         ],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-review may not depend on lattice-desktop, tauri*, candle-*, reqwest, or git/forge adapter crates",
+        reason: "sourcework-review may not depend on sourcework-desktop, tauri*, candle-*, reqwest, or git/forge adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-web",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-web",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-web may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-web may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-sync",
-        forbidden_packages: &["tauri", "lattice", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["lattice-", "tauri-", "candle-"],
+        crate_name: "sourcework-sync",
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["lattice_", "tauri_", "candle_"],
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-sync is a standalone service and may not depend on any lattice-* crate, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-sync is a standalone service and may not depend on any sourcework-* crate, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-backup",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-backup",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-backup may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-backup may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
-        crate_name: "lattice-explorer",
-        forbidden_packages: &["tauri", "lattice-desktop", "lattice", "gix", "imara-diff"],
+        crate_name: "sourcework-explorer",
+        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
         forbidden_package_prefixes: &["tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "lattice_desktop", "lattice", "gix", "imara_diff"],
+        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "lattice-explorer may not depend on lattice-desktop, tauri*, candle-*, or git adapter crates",
+        reason: "sourcework-explorer may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
     },
 ];
 
@@ -781,11 +781,11 @@ mod tests {
     fn manifest_check_catches_direct_renamed_subtable_target_and_ignores_comments() {
         let manifest = r#"
 [package]
-name = "lattice-hub"
+name = "sourcework-hub"
 
 [dependencies]
 # sqlx = "0.8"
-lattice-core = { path = "../lattice-core" }
+sourcework-core = { path = "../sourcework-core" }
 db = { package = "sqlx", version = "0.8" }
 axum.workspace = true
 "reqwest" = "0.12"
@@ -796,7 +796,7 @@ version = "0.1"
 
 [target.'cfg(unix)'.dependencies]
 hyper = "1"
-alias = { package = "lattice-desktop", path = "../lattice-desktop" }
+alias = { package = "sourcework-desktop", path = "../sourcework-desktop" }
 
 [dependencies.custom_alias]
 package = "tauri"
@@ -805,20 +805,20 @@ version = "2"
 [features]
 default = []
 "#;
-        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-hub"))
+        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-hub"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
         assert_eq!(
             found,
             vec![
-                "lattice-core",
+                "sourcework-core",
                 "sqlx",
                 "axum",
                 "reqwest",
                 "rmcp",
                 "hyper",
-                "lattice-desktop",
+                "sourcework-desktop",
                 "tauri",
             ]
         );
@@ -828,66 +828,66 @@ default = []
     fn manifest_check_enforces_mcp_and_stdio_rules() {
         let mcp_manifest = r#"
 [dependencies]
-lattice-hub = { path = "../lattice-hub" }
+sourcework-hub = { path = "../sourcework-hub" }
 axum = { workspace = true }
 sqlx = { workspace = true }
 tauri = "2"
-lattice-desktop = { path = "../lattice-desktop" }
+sourcework-desktop = { path = "../sourcework-desktop" }
 "#;
-        let found: Vec<String> = forbidden_manifest_deps(mcp_manifest, rule_for("lattice-mcp"))
+        let found: Vec<String> = forbidden_manifest_deps(mcp_manifest, rule_for("sourcework-mcp"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
-        assert_eq!(found, vec!["sqlx", "tauri", "lattice-desktop"]);
+        assert_eq!(found, vec!["sqlx", "tauri", "sourcework-desktop"]);
 
         let stdio_manifest = r#"
 [dependencies]
 reqwest = "0.12"
-lattice-core = { path = "../lattice-core" }
-hub = { package = "lattice-hub", path = "../lattice-hub" }
-lattice-mcp = { path = "../lattice-mcp" }
+sourcework-core = { path = "../sourcework-core" }
+hub = { package = "sourcework-hub", path = "../sourcework-hub" }
+sourcework-mcp = { path = "../sourcework-mcp" }
 "#;
         let found: Vec<String> =
-            forbidden_manifest_deps(stdio_manifest, rule_for("lattice-mcp-stdio"))
+            forbidden_manifest_deps(stdio_manifest, rule_for("sourcework-mcp-stdio"))
                 .into_iter()
                 .map(|(_, pkg)| pkg)
                 .collect();
-        assert_eq!(found, vec!["lattice-core", "lattice-hub", "lattice-mcp"]);
+        assert_eq!(found, vec!["sourcework-core", "sourcework-hub", "sourcework-mcp"]);
     }
 
     #[test]
     fn manifest_check_keeps_llm_off_all_tauri_and_desktop() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
+sourcework-core = { path = "../sourcework-core" }
 sqlx = { workspace = true }
 tauri-utils = "2.9.3"
 tauri = "2"
 
 [dev-dependencies]
-shell = { package = "lattice-desktop", path = "../lattice-desktop" }
+shell = { package = "sourcework-desktop", path = "../sourcework-desktop" }
 "#;
-        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-llm"))
+        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-llm"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
-        assert_eq!(found, vec!["tauri-utils", "tauri", "lattice-desktop"]);
+        assert_eq!(found, vec!["tauri-utils", "tauri", "sourcework-desktop"]);
     }
 
     #[test]
     fn import_check_keeps_llm_off_all_tauri_and_desktop() {
         let source = r#"
-use lattice_core::shared::error::AppError;
+use sourcework_core::shared::error::AppError;
 use sqlx::SqlitePool;
 use tauri_utils::platform;
 use tauri::AppHandle;
-use lattice_desktop::features;
+use sourcework_desktop::features;
 fn paths() {
     let _ = tauri_utils::platform::current_exe();
-    let _ = lattice::container();
+    let _ = sourcework::container();
 }
 "#;
-        let found: Vec<String> = inspect_imports(source, rule_for("lattice-llm"))
+        let found: Vec<String> = inspect_imports(source, rule_for("sourcework-llm"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -897,9 +897,9 @@ fn paths() {
             vec![
                 "tauri_utils::platform",
                 "tauri::AppHandle",
-                "lattice_desktop::features",
+                "sourcework_desktop::features",
                 "tauri_utils::platform::current_exe",
-                "lattice::container",
+                "sourcework::container",
             ]
         );
     }
@@ -908,22 +908,22 @@ fn paths() {
     fn audio_rule_catches_app_tauri_and_sqlx_dependencies_and_imports() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
-lattice-desktop = { path = "../lattice-desktop" }
-app = { package = "lattice", path = "../lattice-desktop" }
+sourcework-core = { path = "../sourcework-core" }
+sourcework-desktop = { path = "../sourcework-desktop" }
+app = { package = "sourcework", path = "../sourcework-desktop" }
 tauri = "2"
 tauri-plugin-shell = "2.0"
 sqlx = { workspace = true }
 "#;
-        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-audio"))
+        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-audio"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
         assert_eq!(
             found,
             vec![
-                "lattice-desktop",
-                "lattice",
+                "sourcework-desktop",
+                "sourcework",
                 "tauri",
                 "tauri-plugin-shell",
                 "sqlx",
@@ -931,14 +931,14 @@ sqlx = { workspace = true }
         );
 
         let source = r#"
-use lattice_core::domain::DocumentId;
-use lattice_desktop::container;
-use lattice::features;
+use sourcework_core::domain::DocumentId;
+use sourcework_desktop::container;
+use sourcework::features;
 use tauri::AppHandle;
 use tauri_plugin_shell::ShellExt;
 use sqlx::SqlitePool;
 "#;
-        let found: Vec<String> = inspect_imports(source, rule_for("lattice-audio"))
+        let found: Vec<String> = inspect_imports(source, rule_for("sourcework-audio"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -946,8 +946,8 @@ use sqlx::SqlitePool;
         assert_eq!(
             found,
             vec![
-                "lattice_desktop::container",
-                "lattice::features",
+                "sourcework_desktop::container",
+                "sourcework::features",
                 "tauri::AppHandle",
                 "tauri_plugin_shell::ShellExt",
                 "sqlx::SqlitePool",
@@ -958,7 +958,7 @@ use sqlx::SqlitePool;
     #[test]
     fn import_check_catches_use_extern_path_derive_macro_and_allows_locals() {
         let source = r#"
-use lattice_core::domain::DocumentId;
+use sourcework_core::domain::DocumentId;
 use sqlx::{Pool, query as q};
 use ::tauri::Window;
 use axum as web;
@@ -969,14 +969,14 @@ fn local_vars() {
     let axum = 1;
     let _ = axum;
     let _ = hyper::StatusCode::OK;
-    wrap!(lattice_desktop::foo);
+    wrap!(sourcework_desktop::foo);
 }
 #[cfg(test)]
 mod tests {
-    use lattice::container;
+    use sourcework::container;
 }
 "#;
-        let found: Vec<String> = inspect_imports(source, rule_for("lattice-hub"))
+        let found: Vec<String> = inspect_imports(source, rule_for("sourcework-hub"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -984,7 +984,7 @@ mod tests {
         assert_eq!(
             found,
             vec![
-                "lattice_core::domain::DocumentId",
+                "sourcework_core::domain::DocumentId",
                 "sqlx::Pool",
                 "sqlx::query",
                 "tauri::Window",
@@ -992,22 +992,22 @@ mod tests {
                 "extern crate reqwest",
                 "rmcp::Schemars",
                 "hyper::StatusCode::OK",
-                "lattice_desktop::foo",
-                "lattice::container",
+                "sourcework_desktop::foo",
+                "sourcework::container",
             ]
         );
     }
 
     #[test]
-    fn import_check_forbids_all_lattice_crates_in_stdio_bridge() {
+    fn import_check_forbids_all_sourcework_crates_in_stdio_bridge() {
         let source = r#"
 use std::io;
-use lattice_core::x;
-use lattice_hub::y;
-use lattice_mcp::z;
-use lattice::w;
+use sourcework_core::x;
+use sourcework_hub::y;
+use sourcework_mcp::z;
+use sourcework::w;
 "#;
-        let found: Vec<String> = inspect_imports(source, rule_for("lattice-mcp-stdio"))
+        let found: Vec<String> = inspect_imports(source, rule_for("sourcework-mcp-stdio"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -1015,10 +1015,10 @@ use lattice::w;
         assert_eq!(
             found,
             vec![
-                "lattice_core::x",
-                "lattice_hub::y",
-                "lattice_mcp::z",
-                "lattice::w",
+                "sourcework_core::x",
+                "sourcework_hub::y",
+                "sourcework_mcp::z",
+                "sourcework::w",
             ]
         );
     }
@@ -1036,24 +1036,24 @@ use tauri::Manager;
 use tauri_utils::platform::current_exe;
 "#;
         for crate_name in [
-            "lattice-core",
-            "lattice-learning",
-            "lattice-index",
-            "lattice-indexing",
-            "lattice-store",
-            "lattice-llm",
-            "lattice-audio",
-            "lattice-git",
-            "lattice-forge",
-            "lattice-hub",
-            "lattice-mcp",
-            "lattice-mcp-stdio",
-            "lattice-chat",
-            "lattice-review",
-            "lattice-web",
-            "lattice-sync",
-            "lattice-backup",
-            "lattice-explorer",
+            "sourcework-core",
+            "sourcework-learning",
+            "sourcework-index",
+            "sourcework-indexing",
+            "sourcework-store",
+            "sourcework-llm",
+            "sourcework-audio",
+            "sourcework-git",
+            "sourcework-forge",
+            "sourcework-hub",
+            "sourcework-mcp",
+            "sourcework-mcp-stdio",
+            "sourcework-chat",
+            "sourcework-review",
+            "sourcework-web",
+            "sourcework-sync",
+            "sourcework-backup",
+            "sourcework-explorer",
         ] {
             let rule = rule_for(crate_name);
             let deps: Vec<String> = forbidden_manifest_deps(manifest, rule)
@@ -1087,9 +1087,9 @@ tauri-build = "2"
 candle-core = "0.11"
 gix = "0.91"
 imara-diff = "0.2"
-lattice = { path = "../lattice-desktop" }
+sourcework = { path = "../sourcework-desktop" }
 "#;
-        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-llm"))
+        let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-llm"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
@@ -1104,7 +1104,7 @@ lattice = { path = "../lattice-desktop" }
                 "candle-core",
                 "gix",
                 "imara-diff",
-                "lattice",
+                "sourcework",
             ]
         );
 
@@ -1116,7 +1116,7 @@ use tauri_specta::Builder;
 use candle_core::Device;
 use gix::Repository;
 "#;
-        let found: Vec<String> = inspect_imports(source, rule_for("lattice-llm"))
+        let found: Vec<String> = inspect_imports(source, rule_for("sourcework-llm"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -1138,31 +1138,31 @@ use gix::Repository;
     fn chat_review_and_web_forbid_desktop_tauri_and_unauthorized_heavy_crates() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
+sourcework-core = { path = "../sourcework-core" }
 tauri = "2"
 tauri-plugin-dialog = "2"
-lattice-desktop = { path = "../lattice-desktop" }
-app = { package = "lattice", path = "../lattice-desktop" }
+sourcework-desktop = { path = "../sourcework-desktop" }
+app = { package = "sourcework", path = "../sourcework-desktop" }
 candle-core = "0.11"
 gix = "0.91"
 imara-diff = "0.2"
 "#;
         let source = r#"
-use lattice_core::domain::DocumentId;
+use sourcework_core::domain::DocumentId;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
-use lattice_desktop::container;
-use lattice::features;
+use sourcework_desktop::container;
+use sourcework::features;
 use candle_nn::VarBuilder;
 use gix::Repository;
 use imara_diff::Diff;
 "#;
         for name in [
-            "lattice-backup",
-            "lattice-chat",
-            "lattice-explorer",
-            "lattice-review",
-            "lattice-web",
+            "sourcework-backup",
+            "sourcework-chat",
+            "sourcework-explorer",
+            "sourcework-review",
+            "sourcework-web",
         ] {
             let deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for(name))
                 .into_iter()
@@ -1173,8 +1173,8 @@ use imara_diff::Diff;
                 vec![
                     "tauri",
                     "tauri-plugin-dialog",
-                    "lattice-desktop",
-                    "lattice",
+                    "sourcework-desktop",
+                    "sourcework",
                     "candle-core",
                     "gix",
                     "imara-diff",
@@ -1192,8 +1192,8 @@ use imara_diff::Diff;
                 vec![
                     "tauri::AppHandle",
                     "tauri_plugin_dialog::DialogExt",
-                    "lattice_desktop::container",
-                    "lattice::features",
+                    "sourcework_desktop::container",
+                    "sourcework::features",
                     "candle_nn::VarBuilder",
                     "gix::Repository",
                     "imara_diff::Diff",
@@ -1207,23 +1207,23 @@ use imara_diff::Diff;
     fn review_rule_forbids_reqwest_and_direct_git_or_forge_adapters() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
+sourcework-core = { path = "../sourcework-core" }
 reqwest = "0.12"
-lattice-git = { path = "../lattice-git" }
-lattice-forge = { path = "../lattice-forge" }
+sourcework-git = { path = "../sourcework-git" }
+sourcework-forge = { path = "../sourcework-forge" }
 "#;
-        let deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-review"))
+        let deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-review"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
-        assert_eq!(deps, vec!["reqwest", "lattice-git", "lattice-forge"]);
+        assert_eq!(deps, vec!["reqwest", "sourcework-git", "sourcework-forge"]);
 
         let source = r#"
 use reqwest::Client;
-use lattice_git::GixOpener;
-use lattice_forge::ForgeRegistry;
+use sourcework_git::GixOpener;
+use sourcework_forge::ForgeRegistry;
 "#;
-        let imports: Vec<String> = inspect_imports(source, rule_for("lattice-review"))
+        let imports: Vec<String> = inspect_imports(source, rule_for("sourcework-review"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -1232,28 +1232,28 @@ use lattice_forge::ForgeRegistry;
             imports,
             vec![
                 "reqwest::Client",
-                "lattice_git::GixOpener",
-                "lattice_forge::ForgeRegistry",
+                "sourcework_git::GixOpener",
+                "sourcework_forge::ForgeRegistry",
             ]
         );
     }
 
     #[test]
-    fn check_enforces_lattice_core_rule_and_deduplicates_roots() {
+    fn check_enforces_sourcework_core_rule_and_deduplicates_roots() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let base = std::env::temp_dir().join(format!(
-            "lattice-crate-boundaries-core-{}-{unique}",
+            "sourcework-crate-boundaries-core-{}-{unique}",
             std::process::id()
         ));
-        let core_dir = base.join("lattice-core");
+        let core_dir = base.join("sourcework-core");
         let core_src = core_dir.join("src");
         fs::create_dir_all(&core_src).unwrap();
         fs::write(
             core_dir.join("Cargo.toml"),
-            "[package]\nname = \"lattice-core\"\n[dependencies]\ntauri = \"2\"\n",
+            "[package]\nname = \"sourcework-core\"\n[dependencies]\ntauri = \"2\"\n",
         )
         .unwrap();
         fs::write(core_src.join("lib.rs"), "use tauri::Manager;\n").unwrap();
@@ -1269,36 +1269,36 @@ use lattice_forge::ForgeRegistry;
     fn manifest_check_keeps_the_app_and_tauri_out_of_indexing_and_store() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
-lattice-store = { path = "../lattice-store" }
+sourcework-core = { path = "../sourcework-core" }
+sourcework-store = { path = "../sourcework-store" }
 sqlx = { workspace = true }
 tauri = "2"
 
 [dev-dependencies]
-app = { package = "lattice-desktop", path = "../lattice-desktop" }
+app = { package = "sourcework-desktop", path = "../sourcework-desktop" }
 "#;
-        for name in ["lattice-indexing", "lattice-store"] {
+        for name in ["sourcework-indexing", "sourcework-store"] {
             let found: Vec<String> = forbidden_manifest_deps(manifest, rule_for(name))
                 .into_iter()
                 .map(|(_, pkg)| pkg)
                 .collect();
-            assert_eq!(found, vec!["tauri", "lattice-desktop"], "{name}");
+            assert_eq!(found, vec!["tauri", "sourcework-desktop"], "{name}");
         }
     }
 
     #[test]
     fn import_check_keeps_the_app_and_tauri_out_of_indexing_and_store() {
         let source = r#"
-use lattice_core::domain::DocumentId;
-use lattice_store::document::DocumentRepository;
+use sourcework_core::domain::DocumentId;
+use sourcework_store::document::DocumentRepository;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
-use lattice::container;
+use sourcework::container;
 fn run() {
-    let _ = lattice_desktop::run;
+    let _ = sourcework_desktop::run;
 }
 "#;
-        for name in ["lattice-indexing", "lattice-store"] {
+        for name in ["sourcework-indexing", "sourcework-store"] {
             let found: Vec<String> = inspect_imports(source, rule_for(name))
                 .unwrap()
                 .into_iter()
@@ -1308,8 +1308,8 @@ fn run() {
                 found,
                 vec![
                     "tauri::AppHandle",
-                    "lattice::container",
-                    "lattice_desktop::run",
+                    "sourcework::container",
+                    "sourcework_desktop::run",
                 ],
                 "{name}"
             );
@@ -1317,52 +1317,52 @@ fn run() {
     }
 
     #[test]
-    fn leaf_crates_forbid_all_lattice_prefix_deps_and_mcp_allows_only_hub() {
+    fn leaf_crates_forbid_all_sourcework_prefix_deps_and_mcp_allows_only_hub() {
         let manifest = r#"
 [dependencies]
-lattice-core = { path = "../lattice-core" }
-lattice-hub = { path = "../lattice-hub" }
-lattice-store = { path = "../lattice-store" }
-lattice-chat = { path = "../lattice-chat" }
-lattice-sync = { path = "../lattice-sync" }
+sourcework-core = { path = "../sourcework-core" }
+sourcework-hub = { path = "../sourcework-hub" }
+sourcework-store = { path = "../sourcework-store" }
+sourcework-chat = { path = "../sourcework-chat" }
+sourcework-sync = { path = "../sourcework-sync" }
 "#;
         let source = r#"
-use lattice_core::domain::DocumentId;
-use lattice_hub::Hub;
-use lattice_mcp::router;
-use lattice_store::document::DocumentRepository;
-use lattice_chat::conversation::dto::MessageDto;
-use lattice_sync::config::AppConfig;
+use sourcework_core::domain::DocumentId;
+use sourcework_hub::Hub;
+use sourcework_mcp::router;
+use sourcework_store::document::DocumentRepository;
+use sourcework_chat::conversation::dto::MessageDto;
+use sourcework_sync::config::AppConfig;
 "#;
         for (crate_name, expected_imports) in [
             (
-                "lattice-core",
+                "sourcework-core",
                 vec![
-                    "lattice_hub::Hub",
-                    "lattice_mcp::router",
-                    "lattice_store::document::DocumentRepository",
-                    "lattice_chat::conversation::dto::MessageDto",
-                    "lattice_sync::config::AppConfig",
+                    "sourcework_hub::Hub",
+                    "sourcework_mcp::router",
+                    "sourcework_store::document::DocumentRepository",
+                    "sourcework_chat::conversation::dto::MessageDto",
+                    "sourcework_sync::config::AppConfig",
                 ],
             ),
             (
-                "lattice-hub",
+                "sourcework-hub",
                 vec![
-                    "lattice_core::domain::DocumentId",
-                    "lattice_mcp::router",
-                    "lattice_store::document::DocumentRepository",
-                    "lattice_chat::conversation::dto::MessageDto",
-                    "lattice_sync::config::AppConfig",
+                    "sourcework_core::domain::DocumentId",
+                    "sourcework_mcp::router",
+                    "sourcework_store::document::DocumentRepository",
+                    "sourcework_chat::conversation::dto::MessageDto",
+                    "sourcework_sync::config::AppConfig",
                 ],
             ),
             (
-                "lattice-sync",
+                "sourcework-sync",
                 vec![
-                    "lattice_core::domain::DocumentId",
-                    "lattice_hub::Hub",
-                    "lattice_mcp::router",
-                    "lattice_store::document::DocumentRepository",
-                    "lattice_chat::conversation::dto::MessageDto",
+                    "sourcework_core::domain::DocumentId",
+                    "sourcework_hub::Hub",
+                    "sourcework_mcp::router",
+                    "sourcework_store::document::DocumentRepository",
+                    "sourcework_chat::conversation::dto::MessageDto",
                 ],
             ),
         ] {
@@ -1373,11 +1373,11 @@ use lattice_sync::config::AppConfig;
             assert_eq!(
                 deps,
                 vec![
-                    "lattice-core",
-                    "lattice-hub",
-                    "lattice-store",
-                    "lattice-chat",
-                    "lattice-sync",
+                    "sourcework-core",
+                    "sourcework-hub",
+                    "sourcework-store",
+                    "sourcework-chat",
+                    "sourcework-sync",
                 ],
                 "{crate_name} manifest"
             );
@@ -1389,21 +1389,21 @@ use lattice_sync::config::AppConfig;
             assert_eq!(imports, expected_imports, "{crate_name} imports");
         }
 
-        let mcp_deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for("lattice-mcp"))
+        let mcp_deps: Vec<String> = forbidden_manifest_deps(manifest, rule_for("sourcework-mcp"))
             .into_iter()
             .map(|(_, pkg)| pkg)
             .collect();
         assert_eq!(
             mcp_deps,
             vec![
-                "lattice-core",
-                "lattice-store",
-                "lattice-chat",
-                "lattice-sync"
+                "sourcework-core",
+                "sourcework-store",
+                "sourcework-chat",
+                "sourcework-sync"
             ]
         );
 
-        let mcp_imports: Vec<String> = inspect_imports(source, rule_for("lattice-mcp"))
+        let mcp_imports: Vec<String> = inspect_imports(source, rule_for("sourcework-mcp"))
             .unwrap()
             .into_iter()
             .map(|(_, item)| item)
@@ -1411,10 +1411,10 @@ use lattice_sync::config::AppConfig;
         assert_eq!(
             mcp_imports,
             vec![
-                "lattice_core::domain::DocumentId",
-                "lattice_store::document::DocumentRepository",
-                "lattice_chat::conversation::dto::MessageDto",
-                "lattice_sync::config::AppConfig",
+                "sourcework_core::domain::DocumentId",
+                "sourcework_store::document::DocumentRepository",
+                "sourcework_chat::conversation::dto::MessageDto",
+                "sourcework_sync::config::AppConfig",
             ]
         );
     }
@@ -1426,23 +1426,23 @@ use lattice_sync::config::AppConfig;
             .unwrap()
             .as_nanos();
         let base = std::env::temp_dir().join(format!(
-            "lattice-crate-boundaries-examples-build-{}-{unique}",
+            "sourcework-crate-boundaries-examples-build-{}-{unique}",
             std::process::id()
         ));
-        let crate_dir = base.join("lattice-core");
+        let crate_dir = base.join("sourcework-core");
         let src_dir = crate_dir.join("src");
         let examples_dir = crate_dir.join("examples");
         fs::create_dir_all(&src_dir).unwrap();
         fs::create_dir_all(&examples_dir).unwrap();
         fs::write(
             crate_dir.join("Cargo.toml"),
-            "[package]\nname = \"lattice-core\"\n",
+            "[package]\nname = \"sourcework-core\"\n",
         )
         .unwrap();
         fs::write(src_dir.join("lib.rs"), "pub fn ok() {}\n").unwrap();
         fs::write(
             examples_dir.join("demo.rs"),
-            "use lattice_hub::Hub;\nfn main() {}\n",
+            "use sourcework_hub::Hub;\nfn main() {}\n",
         )
         .unwrap();
         fs::write(

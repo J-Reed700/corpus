@@ -20,21 +20,21 @@ async function holdNextLostSaveResponse(page: Page, kind: "canvas" | "lab") {
   // Keep the failed write in flight until navigation tries to flush it. Browser
   // click/scroll timing must not decide whether autosave or navigation goes first.
   await page.evaluate((kind) => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: {
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: {
       canvasSaveLostResponsesRemaining: number;
       labDraftLostResponses: number;
       lostSaveResponseGate: Promise<void> | null;
       releaseLostSaveResponse: (() => void) | null;
-    } }).__LATTICE_LEARNING_STATE__;
+    } }).__SOURCEWORK_LEARNING_STATE__;
     if (kind === "canvas") state.canvasSaveLostResponsesRemaining = 1;
     else state.labDraftLostResponses = 1;
     state.lostSaveResponseGate = new Promise((resolve) => { state.releaseLostSaveResponse = resolve; });
   }, kind);
   return async () => page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: {
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: {
       lostSaveResponseGate: Promise<void> | null;
       releaseLostSaveResponse: (() => void) | null;
-    } }).__LATTICE_LEARNING_STATE__;
+    } }).__SOURCEWORK_LEARNING_STATE__;
     state.releaseLostSaveResponse?.();
     state.lostSaveResponseGate = null;
     state.releaseLostSaveResponse = null;
@@ -77,8 +77,8 @@ async function openProgram(page: Page) {
 
 async function expectNoUnsupportedIpc(page: Page) {
   const unsupported = await page.evaluate(() =>
-    (window as unknown as { __LATTICE_LEARNING_STATE__: { unsupportedCommands: string[] } })
-      .__LATTICE_LEARNING_STATE__.unsupportedCommands,
+    (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { unsupportedCommands: string[] } })
+      .__SOURCEWORK_LEARNING_STATE__.unsupportedCommands,
   );
   expect(unsupported).toEqual([]);
 }
@@ -88,7 +88,7 @@ test('Lesson preparation explains verification and research across navigation an
   await page.goto('/studio');
   await expect(page.getByRole('button', { name: /Reasoning from field observations/ })).toBeVisible();
   await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { program: { modules: Array<{ lessons: Array<{ title: string; preparation: string; blocks: unknown[] }> }> }; planWorkspace: { programId: string; programRevision: number; jobs: unknown[] } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { program: { modules: Array<{ lessons: Array<{ title: string; preparation: string; blocks: unknown[] }> }> }; planWorkspace: { programId: string; programRevision: number; jobs: unknown[] } } }).__SOURCEWORK_LEARNING_STATE__;
     const lesson = state.program.modules[0].lessons[0];
     lesson.preparation = 'outline';
     lesson.blocks = [];
@@ -133,7 +133,7 @@ test('Lesson preparation explains verification and research across navigation an
   await panel.getByRole('button', { name: 'Details' }).click();
   await openStudioSection(page, 'Sources');
   await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { planWorkspace: { jobs: Array<{ progressMessage: string; activity: { phase: string; modelRunning: boolean } }> } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { planWorkspace: { jobs: Array<{ progressMessage: string; activity: { phase: string; modelRunning: boolean } }> } } }).__SOURCEWORK_LEARNING_STATE__;
     state.planWorkspace.jobs[0].activity.phase = 'research';
     state.planWorkspace.jobs[0].activity.modelRunning = false;
     state.planWorkspace.jobs[0].progressMessage = 'Saving additional references for unresolved statements';
@@ -174,7 +174,7 @@ test("Study activity remains interactive across tabs and handles a slow referenc
   await installLearningStudioBackend(page);
   await openProgram(page);
   await page.evaluate(() => {
-    const ipc = window.__LATTICE_IPC__;
+    const ipc = window.__SOURCEWORK_IPC__;
     const refresh = ipc.handlers.refresh_learning_source!;
     ipc.handlers.refresh_learning_source = (args, bridge) => new Promise((resolve, reject) => {
       (window as unknown as { __STUDY_ACTIVITY_TEST__: { fail: () => void; release: () => void } }).__STUDY_ACTIVITY_TEST__ = {
@@ -218,7 +218,7 @@ test("Learning Studio saved draft findings can be repaired at desktop and narrow
   await installLearningStudioBackend(page);
   await page.goto("/studio");
   await expect(page.getByRole("button", { name: /Reasoning from field observations/ })).toBeVisible();
-  await page.evaluate(() => (window as unknown as { __LATTICE_OUTLINE_TEST__: { makeUnresolvedDraft(): void } }).__LATTICE_OUTLINE_TEST__.makeUnresolvedDraft());
+  await page.evaluate(() => (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: { makeUnresolvedDraft(): void } }).__SOURCEWORK_OUTLINE_TEST__.makeUnresolvedDraft());
   await page.getByRole("button", { name: /Reasoning from field observations/ }).click();
   const review = page.getByRole("region", { name: "Outline review" });
   await expect(review.getByText("Saved draft · 1 unresolved finding")).toBeVisible();
@@ -307,7 +307,7 @@ test('Studio makes an outline citation failure visible and retryable', async ({ 
   const program = page.getByRole('button', { name: /Reasoning from field observations/ });
   await expect(program).toBeVisible();
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_LEARNING_STATE__: { outlineEvidenceFailuresRemaining: number } }).__LATTICE_LEARNING_STATE__.outlineEvidenceFailuresRemaining = 1;
+    (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { outlineEvidenceFailuresRemaining: number } }).__SOURCEWORK_LEARNING_STATE__.outlineEvidenceFailuresRemaining = 1;
   });
   await program.click();
   await expect(page.getByRole('alert')).toContainText('Outline citations could not be loaded');
@@ -430,12 +430,12 @@ async function runLearningStudioJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               memory: { lessonNotes: Array<{ note: { content: string } }> };
               noteWrites: number;
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return {
           content: state.memory.lessonNotes[0]?.note.content,
           writes: state.noteWrites,
@@ -494,11 +494,11 @@ async function runLearningStudioJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               memory: { drafts: Array<{ question: string }> };
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.memory.drafts[0]?.question;
       }),
     )
@@ -533,14 +533,14 @@ async function runLearningStudioJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               memory: {
                 dueCount: number;
                 studyDeck: { cards: unknown[] } | null;
               };
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return {
           dueCount: state.memory.dueCount,
           cards: state.memory.studyDeck?.cards.length ?? 0,
@@ -569,7 +569,7 @@ async function runLearningStudioJourney(
       (element) => element.scrollWidth - element.clientWidth,
     ),
   ).toBeLessThanOrEqual(1);
-  if (process.env.LATTICE_CAPTURE_E2E_SCREENSHOTS === "1") {
+  if (process.env.SOURCEWORK_CAPTURE_E2E_SCREENSHOTS === "1") {
     await page.screenshot({
       path: test.info().outputPath(`learning-studio-${width}px.png`),
       fullPage: true,
@@ -588,7 +588,7 @@ async function runLearningStudioJourney(
     () =>
       (
         window as unknown as {
-          __LATTICE_LEARNING_STATE__: {
+          __SOURCEWORK_LEARNING_STATE__: {
             reviewRequests: Array<{
               reviewId: string;
               cardId: string;
@@ -603,7 +603,7 @@ async function runLearningStudioJourney(
             };
           };
         }
-      ).__LATTICE_LEARNING_STATE__,
+      ).__SOURCEWORK_LEARNING_STATE__,
   );
   // The explicit UI retry reuses the same operation ID, and the mock
   // scheduler applies it once. Mutations do not retry implicitly.
@@ -628,11 +628,11 @@ async function runLearningStudioJourney(
     () =>
       (
         window as unknown as {
-          __LATTICE_LEARNING_STATE__: {
+          __SOURCEWORK_LEARNING_STATE__: {
             calls: Array<{ command: string }>;
           };
         }
-      ).__LATTICE_LEARNING_STATE__.calls.filter(
+      ).__SOURCEWORK_LEARNING_STATE__.calls.filter(
         (call) =>
           call.command === "generate_learning_card_drafts",
       ).length,
@@ -703,7 +703,7 @@ test('Studio keeps margin notes and navigation guarded when collapsing fails to 
   const editor = page.getByLabel('Lesson margin notes', { exact: true });
   await expect(editor).toBeVisible();
   await page.evaluate(() => {
-    const ipc = window.__LATTICE_IPC__;
+    const ipc = window.__SOURCEWORK_IPC__;
     const save = ipc.handlers.update_workspace_note!;
     const gate = { failing: true };
     (window as unknown as { __NOTE_SAVE_GATE__: typeof gate }).__NOTE_SAVE_GATE__ = gate;
@@ -917,13 +917,13 @@ async function runCanvasJourney(
   const saveBaseline = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           canvasWorkspace: { canvases: Array<{ revision: number }> };
           canvasMutationCalls: Array<{ command: string }>;
           canvasSavedRevisions: number[];
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return {
       revision: state.canvasWorkspace.canvases[0].revision,
       callCount: state.canvasMutationCalls.filter(
@@ -953,11 +953,11 @@ async function runCanvasJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               canvasMutationCalls: Array<{ command: string }>;
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.canvasMutationCalls.filter(
           (call) => call.command === "save_learning_canvas",
         ).length;
@@ -968,7 +968,7 @@ async function runCanvasJourney(
   const savedState = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           canvasWorkspace: {
             canvases: Array<{
               id: string;
@@ -985,7 +985,7 @@ async function runCanvasJourney(
           canvasSavedRevisions: number[];
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state;
   });
   const firstCanvas = savedState.canvasWorkspace.canvases[0];
@@ -1037,9 +1037,9 @@ async function runCanvasJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: { calls: Array<{ command: string }> };
+            __SOURCEWORK_LEARNING_STATE__: { calls: Array<{ command: string }> };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.calls.filter(
           (call) =>
             call.command === "get_learning_canvas_workspace",
@@ -1068,11 +1068,11 @@ async function runCanvasJourney(
       page.evaluate(() => {
         const canvas = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               canvasWorkspace: { canvases: Array<{ revision: number }> };
             };
           }
-        ).__LATTICE_LEARNING_STATE__.canvasWorkspace.canvases[0];
+        ).__SOURCEWORK_LEARNING_STATE__.canvasWorkspace.canvases[0];
         return canvas.revision;
       }),
     )
@@ -1110,7 +1110,7 @@ async function runCanvasJourney(
   const history = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           canvasWorkspace: {
             canvases: Array<{
               revision: number;
@@ -1119,7 +1119,7 @@ async function runCanvasJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.canvasWorkspace.canvases[0];
   });
   // One revision for the title/description edit, one for restoring the
@@ -1168,7 +1168,7 @@ async function runCanvasJourney(
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   await expectNoUnsupportedIpc(page);
-  if (process.env.LATTICE_CAPTURE_E2E_SCREENSHOTS === "1") {
+  if (process.env.SOURCEWORK_CAPTURE_E2E_SCREENSHOTS === "1") {
     await page.screenshot({
       path: test.info().outputPath(`learning-canvas-${width}px.png`),
       fullPage: true,
@@ -1213,7 +1213,7 @@ async function runSourceLibraryJourney(
   const initialState = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           program: { sources: Array<{ id: string }> };
           sourceWorkspace: {
             sources: Array<{
@@ -1224,7 +1224,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return {
       citedVersionId: state.program.sources[0]?.id,
       sources: state.sourceWorkspace.sources,
@@ -1291,13 +1291,13 @@ async function runSourceLibraryJourney(
   const addedSourceId = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{ id: string; requestedUrl: string | null }>;
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find(
       (item) => item.requestedUrl === "https://example.org/supplementary-notes",
     )?.id;
@@ -1310,13 +1310,13 @@ async function runSourceLibraryJourney(
   const unchangedRevision = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{ id: string; revision: number }>;
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId)
       ?.revision;
   }, addedSourceId);
@@ -1327,7 +1327,7 @@ async function runSourceLibraryJourney(
   const afterUnchanged = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1338,7 +1338,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const source = state.sourceWorkspace.sources.find(
       (item) => item.id === sourceId,
     );
@@ -1353,11 +1353,11 @@ async function runSourceLibraryJourney(
   await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           nextSourceRefreshOutcome: "unchanged" | "changed" | "failed";
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.nextSourceRefreshOutcome = "failed";
   });
   await refreshButton.click();
@@ -1365,7 +1365,7 @@ async function runSourceLibraryJourney(
   const afterFailed = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1375,7 +1375,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(afterFailed).toMatchObject({
@@ -1386,7 +1386,7 @@ async function runSourceLibraryJourney(
   const changedBaseline = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           nextSourceRefreshOutcome: "unchanged" | "changed" | "failed";
           sourceLostResponsesRemaining: number;
           sourceWorkspace: {
@@ -1398,7 +1398,7 @@ async function runSourceLibraryJourney(
           }>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.nextSourceRefreshOutcome = "changed";
     state.sourceLostResponsesRemaining = 1;
     return {
@@ -1422,7 +1422,7 @@ async function runSourceLibraryJourney(
   const changedState = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1440,7 +1440,7 @@ async function runSourceLibraryJourney(
           sourceAppliedEffects: Record<string, number>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const source = state.sourceWorkspace.sources.find(
       (item) => item.id === sourceId,
     );
@@ -1480,7 +1480,7 @@ async function runSourceLibraryJourney(
       page.evaluate((sourceId) => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               sourceWorkspace: {
                 sources: Array<{
                   id: string;
@@ -1491,7 +1491,7 @@ async function runSourceLibraryJourney(
               };
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.sourceWorkspace.sources.find(
           (item) => item.id === sourceId,
         );
@@ -1503,7 +1503,7 @@ async function runSourceLibraryJourney(
   const reusedPending = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1515,7 +1515,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(reusedPending).toMatchObject({
@@ -1537,11 +1537,11 @@ async function runSourceLibraryJourney(
   await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           nextSourceRefreshOutcome: "unchanged" | "changed" | "failed";
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.nextSourceRefreshOutcome = "unchanged";
   });
   await refreshButton.click();
@@ -1549,7 +1549,7 @@ async function runSourceLibraryJourney(
   const clearedPending = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1561,7 +1561,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(clearedPending).toMatchObject({
@@ -1575,11 +1575,11 @@ async function runSourceLibraryJourney(
   await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           nextSourceRefreshOutcome: "unchanged" | "changed" | "failed";
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.nextSourceRefreshOutcome = "changed";
   });
   await refreshButton.click();
@@ -1587,7 +1587,7 @@ async function runSourceLibraryJourney(
   const reusedHistoricalPending = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1598,7 +1598,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(reusedHistoricalPending).toMatchObject({
@@ -1637,7 +1637,7 @@ async function runSourceLibraryJourney(
   const reopenedWorkspace = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1649,7 +1649,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(reopenedWorkspace).toMatchObject({
@@ -1673,7 +1673,7 @@ async function runSourceLibraryJourney(
   const adoptedState = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1684,7 +1684,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(adoptedState).toMatchObject({
@@ -1696,13 +1696,13 @@ async function runSourceLibraryJourney(
   await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{ id: string; revision: number }>;
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const source = state.sourceWorkspace.sources.find(
       (item) => item.id === sourceId,
     );
@@ -1716,9 +1716,9 @@ async function runSourceLibraryJourney(
   const workspaceReadsBeforeConflictReload = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: { calls: Array<{ command: string }> };
+        __SOURCEWORK_LEARNING_STATE__: { calls: Array<{ command: string }> };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.calls.filter(
       (call) =>
         call.command === "get_learning_source_workspace",
@@ -1730,9 +1730,9 @@ async function runSourceLibraryJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: { calls: Array<{ command: string }> };
+            __SOURCEWORK_LEARNING_STATE__: { calls: Array<{ command: string }> };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.calls.filter(
           (call) =>
             call.command === "get_learning_source_workspace",
@@ -1744,13 +1744,13 @@ async function runSourceLibraryJourney(
   const reloadedRevision = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{ id: string; revision: number }>;
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId)?.revision;
   }, addedSourceId);
   const policySelect = reopened.getByLabel("Freshness policy", { exact: true });
@@ -1763,7 +1763,7 @@ async function runSourceLibraryJourney(
   const policyState = await page.evaluate((sourceId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           sourceWorkspace: {
             sources: Array<{
               id: string;
@@ -1773,7 +1773,7 @@ async function runSourceLibraryJourney(
           };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.sourceWorkspace.sources.find((item) => item.id === sourceId);
   }, addedSourceId);
   expect(policyState).toMatchObject({
@@ -1810,7 +1810,7 @@ async function runSourceLibraryJourney(
   ).toBeVisible();
 
   const otherProgramSources = await page.evaluate(async () => {
-    const invoke = window.__LATTICE_IPC__.invoke;
+    const invoke = window.__SOURCEWORK_IPC__.invoke;
     return invoke("get_learning_source_workspace", {
       id: "program-learning-other",
     });
@@ -1820,7 +1820,7 @@ async function runSourceLibraryJourney(
     sources: [],
   });
   const otherProgramSearch = await page.evaluate(async () => {
-    const invoke = window.__LATTICE_IPC__.invoke;
+    const invoke = window.__SOURCEWORK_IPC__.invoke;
     return invoke("search_learning_sources", {
       request: {
         programId: "program-learning-other",
@@ -1846,7 +1846,7 @@ async function runSourceLibraryJourney(
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   await expectNoUnsupportedIpc(page);
-  if (process.env.LATTICE_CAPTURE_E2E_SCREENSHOTS === "1") {
+  if (process.env.SOURCEWORK_CAPTURE_E2E_SCREENSHOTS === "1") {
     await page.screenshot({
       path: test.info().outputPath(`learning-sources-${width}px.png`),
       fullPage: true,
@@ -1868,7 +1868,7 @@ test("Learning Sources library remains accessible without overflow at 390px", as
 
 async function fixtureInvokeError(page: Page, command: CommandName, args: MockArgs) {
   return page.evaluate(async ({ command, args }) => {
-    const invoke = window.__LATTICE_IPC__.invoke;
+    const invoke = window.__SOURCEWORK_IPC__.invoke;
     try {
       await invoke(command, args);
       return null;
@@ -1919,7 +1919,7 @@ async function runPracticeWorkbenchJourney(
   const started = await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceWorkspace: {
             sessions: Array<{
               id: string;
@@ -1931,7 +1931,7 @@ async function runPracticeWorkbenchJourney(
           practiceSessions: Map<string, { rubric: unknown[] }>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const summary = state.practiceWorkspace.sessions[0];
     return {
       summary,
@@ -1952,11 +1952,11 @@ async function runPracticeWorkbenchJourney(
   await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceLostResponsesRemaining: number;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.practiceLostResponsesRemaining = 1;
   });
   const firstText =
@@ -1972,7 +1972,7 @@ async function runPracticeWorkbenchJourney(
   const firstSave = await page.evaluate((sessionId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceMutationCalls: Array<{
             command: string;
             request: Record<string, unknown>;
@@ -1984,7 +1984,7 @@ async function runPracticeWorkbenchJourney(
           >;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const calls = state.practiceMutationCalls.filter(
       (item) =>
         item.command === "save_learning_practice_artifact" &&
@@ -2012,11 +2012,11 @@ async function runPracticeWorkbenchJourney(
       page.evaluate((sessionId) => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               practiceSessions: Map<string, { artifact: { text: string } }>;
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.practiceSessions.get(sessionId)?.artifact.text;
       }, started.summary!.id),
     )
@@ -2027,7 +2027,7 @@ async function runPracticeWorkbenchJourney(
   const changedSave = await page.evaluate((sessionId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceMutationCalls: Array<{
             command: string;
             request: Record<string, unknown>;
@@ -2039,7 +2039,7 @@ async function runPracticeWorkbenchJourney(
           >;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const calls = state.practiceMutationCalls.filter(
       (item) =>
         item.command === "save_learning_practice_artifact" &&
@@ -2069,11 +2069,11 @@ async function runPracticeWorkbenchJourney(
   await page.evaluate(() => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           nextSourceRefreshOutcome: "unchanged" | "changed" | "failed";
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     state.nextSourceRefreshOutcome = "changed";
   });
   await sourcesPanel.getByRole("button", { name: "Check for changes" }).click();
@@ -2090,7 +2090,7 @@ async function runPracticeWorkbenchJourney(
       page.evaluate(() => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               sourceWorkspace: {
                 sources: Array<{
                   id: string;
@@ -2100,7 +2100,7 @@ async function runPracticeWorkbenchJourney(
               };
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.sourceWorkspace.sources.find(
           (source) => source.id === "logical-source-field-notes",
         );
@@ -2110,12 +2110,12 @@ async function runPracticeWorkbenchJourney(
   const afterAdoption = await page.evaluate((sessionId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceSessions: Map<string, { summary: { sourceVersionIds: string[] } }>;
           sourceWorkspace: { sources: Array<{ activeVersionId: string | null }> };
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return {
       frozen: state.practiceSessions.get(sessionId)?.summary.sourceVersionIds,
       active: state.sourceWorkspace.sources[0]?.activeVersionId,
@@ -2139,14 +2139,14 @@ async function runPracticeWorkbenchJourney(
   await expect(workbench.getByRole("button", { name: /Review reveal choice/ })).toHaveCount(0);
 
   const demoDenials = await page.evaluate(async (sessionId) => {
-    const invoke = window.__LATTICE_IPC__.invoke;
+    const invoke = window.__SOURCEWORK_IPC__.invoke;
     const revision = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceSessions: Map<string, { summary: { revision: number } }>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__.practiceSessions.get(sessionId)!.summary.revision;
+    ).__SOURCEWORK_LEARNING_STATE__.practiceSessions.get(sessionId)!.summary.revision;
     const base = {
       operationId: crypto.randomUUID(),
       programId: "program-learning-1",
@@ -2212,11 +2212,11 @@ async function runPracticeWorkbenchJourney(
         page.evaluate((sessionId) => {
           const state = (
             window as unknown as {
-              __LATTICE_LEARNING_STATE__: {
+              __SOURCEWORK_LEARNING_STATE__: {
                 practiceSessions: Map<string, { tutorTurns: unknown[] }>;
               };
             }
-          ).__LATTICE_LEARNING_STATE__;
+          ).__SOURCEWORK_LEARNING_STATE__;
           return state.practiceSessions.get(sessionId)?.tutorTurns.length;
         }, started.summary!.id),
       )
@@ -2286,11 +2286,11 @@ async function runPracticeWorkbenchJourney(
       page.evaluate((sessionId) => {
         const state = (
           window as unknown as {
-            __LATTICE_LEARNING_STATE__: {
+            __SOURCEWORK_LEARNING_STATE__: {
               practiceSessions: Map<string, { artifact: { text: string } }>;
             };
           }
-        ).__LATTICE_LEARNING_STATE__;
+        ).__SOURCEWORK_LEARNING_STATE__;
         return state.practiceSessions.get(sessionId)?.artifact.text;
       }, started.summary!.id),
     )
@@ -2301,7 +2301,7 @@ async function runPracticeWorkbenchJourney(
   const submitted = await page.evaluate((sessionId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceSessions: Map<string, {
             summary: { status: string; mode: string; revision: number; sourceVersionIds: string[] };
             artifact: { revision: number; text: string };
@@ -2310,7 +2310,7 @@ async function runPracticeWorkbenchJourney(
           }>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     return state.practiceSessions.get(sessionId);
   }, started.summary!.id);
   expect(submitted).toMatchObject({
@@ -2353,13 +2353,13 @@ async function runPracticeWorkbenchJourney(
   const postSubmitCalls = await page.evaluate((sessionId) => {
     const state = (
       window as unknown as {
-        __LATTICE_LEARNING_STATE__: {
+        __SOURCEWORK_LEARNING_STATE__: {
           practiceMutationCalls: Array<{ command: string; request: Record<string, unknown> }>;
           calls: Array<{ command: string; args: unknown }>;
           practiceSessions: Map<string, { summary: { revision: number } }>;
         };
       }
-    ).__LATTICE_LEARNING_STATE__;
+    ).__SOURCEWORK_LEARNING_STATE__;
     const op = state.practiceSessions.get(sessionId)!.summary.revision;
     return {
       revision: op,
@@ -2394,7 +2394,7 @@ async function runPracticeWorkbenchJourney(
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   await expectNoUnsupportedIpc(page);
-  if (process.env.LATTICE_CAPTURE_E2E_SCREENSHOTS === "1") {
+  if (process.env.SOURCEWORK_CAPTURE_E2E_SCREENSHOTS === "1") {
     await page.screenshot({
       path: test.info().outputPath(`learning-practice-workbench-${width}px.png`),
       fullPage: true,
@@ -2483,7 +2483,7 @@ async function runAssessmentAndPlanWorkflow(page: Page, width: number, height: n
     await plan.getByRole("button", { name: "Discard draft", exact: true }).click();
     await expect(plan.getByText("No pending revision", { exact: true })).toBeVisible();
     const curriculum = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { planWorkspace: { acceptedRevision: { revisionNumber: number; modules: Array<{ lessons: Array<{ title: string; objective: string }> }> }; draftRevision: unknown } } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { planWorkspace: { acceptedRevision: { revisionNumber: number; modules: Array<{ lessons: Array<{ title: string; objective: string }> }> }; draftRevision: unknown } } }).__SOURCEWORK_LEARNING_STATE__;
       return { title: state.planWorkspace.acceptedRevision.modules[0].lessons[0].title, objective: state.planWorkspace.acceptedRevision.modules[0].lessons[0].objective, draft: state.planWorkspace.draftRevision };
     });
     expect(curriculum).toEqual({ title: "Compare field measurements", objective: "Record a measure and the period used to observe it.", draft: null });
@@ -2528,7 +2528,7 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     await portability.getByRole("button", { name: "Save to…" }).click();
     await expect(portability.getByText(/Course file saved to \/Downloads\/.+\.lattice-learning/)).toBeVisible();
     const saved = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__SOURCEWORK_LEARNING_STATE__;
       return state.packMutationCalls.find((item) => item.command === "save_learning_pack_as")?.request;
     });
     expect(saved).toMatchObject({ options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
@@ -2551,7 +2551,7 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     await expect(portability.getByRole("button", { name: "Apply these changes" })).toHaveCount(0);
     await portability.getByRole("button", { name: "Cancel preview" }).click();
     const cancelled = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string }>; portabilityWorkspace: { imports: unknown[]; importPreviews: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { packMutationCalls: Array<{ command: string }>; portabilityWorkspace: { imports: unknown[]; importPreviews: Array<{ status: string }> } } }).__SOURCEWORK_LEARNING_STATE__;
       return { cancelCalls: state.packMutationCalls.filter((item) => item.command === "cancel_learning_pack_import_preview").length, importCount: state.portabilityWorkspace.imports.length, status: state.portabilityWorkspace.importPreviews[0]?.status };
     });
     expect(cancelled).toMatchObject({ cancelCalls: 1, importCount: 0, status: "cancelled" });
@@ -2568,7 +2568,7 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     await expect(portability.getByText("Dry run · applied")).toBeVisible();
     await expect(portability.getByText("“Reasoning from field observations” is ready on this computer.")).toBeVisible();
     const movedBack = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }>; portabilityWorkspace: { imports: Array<{ importedProgramId: string }> } } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }>; portabilityWorkspace: { imports: Array<{ importedProgramId: string }> } } }).__SOURCEWORK_LEARNING_STATE__;
       const previews = state.packMutationCalls.filter((item) => item.command === "preview_learning_pack_import").map((item) => item.request);
       const applied = state.packMutationCalls.find((item) => item.command === "apply_learning_pack_import")?.request;
       return {
@@ -2586,13 +2586,13 @@ async function runPortabilityAndExportAllWorkflow(page: Page, width: number, hei
     const exportAll = page.getByTestId("export-all-courses");
     await expect(exportAll.getByRole("heading", { name: "Export all courses" })).toBeVisible();
     await exportAll.getByRole("button", { name: "Choose folder and export" }).click();
-    await expect(exportAll.getByRole("status")).toHaveText("Exported 1 of 2 courses to /Downloads/Lattice courses.");
+    await expect(exportAll.getByRole("status")).toHaveText("Exported 1 of 2 courses to /Downloads/Sourcework courses.");
     await expect(exportAll.getByRole("list", { name: "Exported courses" })).toContainText("Reasoning from field observations");
     const notExported = exportAll.getByRole("list", { name: "Courses that could not be exported" });
     await expect(notExported).toContainText("Statistics draft");
     await expect(notExported).toContainText("This course is still being prepared.");
     const exportAllRequest = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { packMutationCalls: Array<{ command: string; request: Record<string, unknown> }> } }).__SOURCEWORK_LEARNING_STATE__;
       return state.packMutationCalls.find((item) => item.command === "export_all_learning_packs")?.request;
     });
     expect(exportAllRequest).toMatchObject({ operationId: expect.any(String), options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });
@@ -2618,7 +2618,7 @@ async function runRecallEvolutionWorkflow(page: Page, width: number, height: num
     await recall.getByRole("button", { name: "Mark as duplicate", exact: true }).click();
     await expect(recall.getByRole("status")).toContainText("Duplicate suggestion confirmed.");
     const recallState = await page.evaluate(() => {
-      const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { recallV2Workspace: { cards: Array<{ id: string; contentRevision: number; content: { prompt: string }; scheduler: { reviewCount: number }; versions: unknown[]; reviewHistory: unknown[] }>; duplicates: Array<{ status: string }> } } }).__LATTICE_LEARNING_STATE__;
+      const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { recallV2Workspace: { cards: Array<{ id: string; contentRevision: number; content: { prompt: string }; scheduler: { reviewCount: number }; versions: unknown[]; reviewHistory: unknown[] }>; duplicates: Array<{ status: string }> } } }).__SOURCEWORK_LEARNING_STATE__;
       const card = state.recallV2Workspace.cards.find((item) => item.id === "recall-card-e2e");
       return { revision: card?.contentRevision, prompt: card?.content.prompt, versionCount: card?.versions.length, scheduler: card?.scheduler, reviewCount: card?.reviewHistory.length, duplicate: state.recallV2Workspace.duplicates[0]?.status };
     });
@@ -2670,10 +2670,10 @@ test("built-in practice remains available without Docker and C# setup becomes re
   await expect(environments).toHaveAttribute("aria-expanded", "false");
   await environments.click();
   const setup = page.locator("#learning-runtime-setup");
-  await expect(setup.getByText("Included with Lattice", { exact: true }).first()).toBeVisible();
+  await expect(setup.getByText("Included with Sourcework", { exact: true }).first()).toBeVisible();
   await expect(setup.getByRole("button", { name: "Set up C#", exact: true })).toBeDisabled();
   await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: { runtimeCapabilities: Array<{ engine: string; available: boolean; reason: string | null; version: string | null }> } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: { runtimeCapabilities: Array<{ engine: string; available: boolean; reason: string | null; version: string | null }> } } }).__SOURCEWORK_LEARNING_STATE__;
     state.practicalWorkspace.runtimeCapabilities = [{ engine: "docker", available: true, reason: null, version: "fixture" }];
   });
   await setup.getByRole("button", { name: /Refresh/ }).click();
@@ -2681,7 +2681,7 @@ test("built-in practice remains available without Docker and C# setup becomes re
   await expect(install).toBeEnabled();
   await install.click();
   await expect(setup.getByText("Ready", { exact: true }).last()).toBeVisible();
-  await expect.poll(async () => page.evaluate(() => (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: { runtimeProfiles: Array<{ name: string }> } } }).__LATTICE_LEARNING_STATE__.practicalWorkspace.runtimeProfiles.filter((profile) => profile.name === "C#").length)).toBe(1);
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: { runtimeProfiles: Array<{ name: string }> } } }).__SOURCEWORK_LEARNING_STATE__.practicalWorkspace.runtimeProfiles.filter((profile) => profile.name === "C#").length)).toBe(1);
   await expectNoUnsupportedIpc(page);
 });
 
@@ -2706,7 +2706,7 @@ test("lab drafts survive immediate program navigation and renderer restart witho
   await page.getByRole("button", { name: /Reasoning from field observations/ }).click();
   await expect((await openLab(page)).locator(".cm-line")).toHaveText(lines);
   const saved = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { labDrafts: Map<string, { draftRevision: number; files: Array<{ content: string }> }>; practicalWorkspace: { runs: unknown[] } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { labDrafts: Map<string, { draftRevision: number; files: Array<{ content: string }> }>; practicalWorkspace: { runs: unknown[] } } }).__SOURCEWORK_LEARNING_STATE__;
     return { drafts: [...state.labDrafts.values()], runs: state.practicalWorkspace.runs.length };
   });
   expect(saved.drafts[0]).toMatchObject({ draftRevision: 1, files: [{ content: lines.join("\n") }] });
@@ -2719,7 +2719,7 @@ test("failed lab saves block leaving and retry lost acknowledgements without dup
   await openProgram(page);
   const editor = await openLab(page);
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_LEARNING_STATE__: { labDraftFailuresBeforeSave: number } }).__LATTICE_LEARNING_STATE__.labDraftFailuresBeforeSave = 20;
+    (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { labDraftFailuresBeforeSave: number } }).__SOURCEWORK_LEARNING_STATE__.labDraftFailuresBeforeSave = 20;
   });
   await editor.fill("important_work = True");
   await page.getByRole("button", { name: "All programs", exact: true }).click();
@@ -2727,7 +2727,7 @@ test("failed lab saves block leaving and retry lost acknowledgements without dup
   await expect(editor).toContainText("important_work = True");
   await expect(page.getByRole("heading", { name: "Your programs", exact: true })).toHaveCount(0);
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_LEARNING_STATE__: { labDraftFailuresBeforeSave: number } }).__LATTICE_LEARNING_STATE__.labDraftFailuresBeforeSave = 0;
+    (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { labDraftFailuresBeforeSave: number } }).__SOURCEWORK_LEARNING_STATE__.labDraftFailuresBeforeSave = 0;
   });
   await page.getByRole("button", { name: "Retry saving draft", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved on this device" })).toBeVisible();
@@ -2740,7 +2740,7 @@ test("failed lab saves block leaving and retry lost acknowledgements without dup
   await page.getByRole("button", { name: "Retry saving draft", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved on this device" })).toBeVisible();
   const saved = await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { labDrafts: Map<string, { draftRevision: number }>; labDraftSaveCalls: Array<{ operationId: string }>; labDraftOperations: Map<string, unknown> } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { labDrafts: Map<string, { draftRevision: number }>; labDraftSaveCalls: Array<{ operationId: string }>; labDraftOperations: Map<string, unknown> } }).__SOURCEWORK_LEARNING_STATE__;
     return { revision: [...state.labDrafts.values()][0].draftRevision, lastCalls: state.labDraftSaveCalls.slice(-2), operations: state.labDraftOperations.size };
   });
   expect(saved.revision).toBe(2);
@@ -2778,7 +2778,7 @@ test("code editing provides syntax, line numbers, indentation, search, undo, and
   await installLearningStudioBackend(page);
   await openProgram(page);
   await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: { activities: Array<{ files: Array<{ path: string; content: string }> }> } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: { activities: Array<{ files: Array<{ path: string; content: string }> }> } } }).__SOURCEWORK_LEARNING_STATE__;
     state.practicalWorkspace.activities[0].files[0] = { ...state.practicalWorkspace.activities[0].files[0], path: "solution.py", content: "value = 42\nprint(value)" };
   });
   await openStudioSection(page, "Code & simulations");
@@ -2811,7 +2811,7 @@ test("C# files remain readable at 390px and search controls have contrast in bot
   await installLearningStudioBackend(page);
   await openProgram(page);
   await page.evaluate(() => {
-    const state = (window as unknown as { __LATTICE_LEARNING_STATE__: { practicalWorkspace: { activities: Array<{ files: Array<{ path: string; content: string }> }> } } }).__LATTICE_LEARNING_STATE__;
+    const state = (window as unknown as { __SOURCEWORK_LEARNING_STATE__: { practicalWorkspace: { activities: Array<{ files: Array<{ path: string; content: string }> }> } } }).__SOURCEWORK_LEARNING_STATE__;
     state.practicalWorkspace.activities[0].files[0] = {
       ...state.practicalWorkspace.activities[0].files[0], path: "Program.cs",
       content: "using System;\n\nstatic int Add(int left, int right)\n{\n    return left + right;\n}\n\nConsole.WriteLine(Add(3, 4));",
@@ -2931,13 +2931,13 @@ test("course generation shows real stages and permits cancellation without losin
   await page.getByRole("button", { name: "Add optional materials" }).click();
   await page.getByRole("textbox", { name: /Reference URLs/ }).fill("https://doc.rust-lang.org/book/print.html");
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_OUTLINE_TEST__: { hold: boolean } }).__LATTICE_OUTLINE_TEST__.hold = true;
+    (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: { hold: boolean } }).__SOURCEWORK_OUTLINE_TEST__.hold = true;
   });
   await page.getByRole("button", { name: "Create outline", exact: true }).click();
   const panel = page.getByRole("region", { name: "Course generation progress" });
   await expect(panel.getByRole("status")).toHaveText("Reading your references");
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_OUTLINE_TEST__: { update: (value: unknown) => void } }).__LATTICE_OUTLINE_TEST__.update({
+    (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: { update: (value: unknown) => void } }).__SOURCEWORK_OUTLINE_TEST__.update({
       stage: "repairing", elapsedSeconds: 240, stageSeconds: 95, responseCharacters: 12480, modelName: "Progress fixture model",
     });
   });
@@ -2966,12 +2966,12 @@ test("course generation preserves structured backend errors and retry inputs", a
   await page.getByLabel("Your goal").fill("Learn Rust and build a command-line tool");
   await page.getByRole("radio", { name: /Complete course/ }).check();
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_OUTLINE_TEST__: { hold: boolean } }).__LATTICE_OUTLINE_TEST__.hold = true;
+    (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: { hold: boolean } }).__SOURCEWORK_OUTLINE_TEST__.hold = true;
   });
   await page.getByRole("button", { name: "Create outline", exact: true }).click();
   await expect(page.getByRole("region", { name: "Course generation progress" })).toBeVisible();
   await page.evaluate(() => {
-    (window as unknown as { __LATTICE_OUTLINE_TEST__: { fail: (error: unknown) => void } }).__LATTICE_OUTLINE_TEST__.fail({
+    (window as unknown as { __SOURCEWORK_OUTLINE_TEST__: { fail: (error: unknown) => void } }).__SOURCEWORK_OUTLINE_TEST__.fail({
       code: "TIMEOUT", message: "Course generation timed out while checking the revised outline. Your inputs are kept. Try a focused course or a faster model.",
     });
   });

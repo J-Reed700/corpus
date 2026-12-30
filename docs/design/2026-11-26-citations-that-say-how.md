@@ -97,7 +97,7 @@ The first four are the distinctions academic writing teaches: quotation, paraphr
 
 ### 2.3 The part rules
 
-The relation of a statement the part-wise judge read is a pure function of its parts. It lives in `lattice_core::domain::citation` so every caller derives it the same way:
+The relation of a statement the part-wise judge read is a pure function of its parts. It lives in `sourcework_core::domain::citation` so every caller derives it the same way:
 
 ```rust
 pub enum Grounds { Stated, Follows }
@@ -120,7 +120,7 @@ First match wins:
 
 ### 2.4 A lesson statement's citation
 
-`lattice-learning`'s `content_verification/support.rs` replaces `stands_on` with one function. It is the only place a lesson statement's citation is decided:
+`sourcework-learning`'s `content_verification/support.rs` replaces `stands_on` with one function. It is the only place a lesson statement's citation is decided:
 
 ```rust
 pub(super) struct Cited<'f> {
@@ -148,7 +148,7 @@ First match wins:
 
 ### 2.5 One quote rule
 
-`lattice_core::shared::text::same_text::quotation(text, quote) -> Option<(usize, usize)>` returns where `text` holds `quote`. The quote must be long enough to stand as a quotation, at least 25 characters and 5 words, and found word for word apart from spacing, typography, emphasis marks and letter case.
+`sourcework_core::shared::text::same_text::quotation(text, quote) -> Option<(usize, usize)>` returns where `text` holds `quote`. The quote must be long enough to stand as a quotation, at least 25 characters and 5 words, and found word for word apart from spacing, typography, emphasis marks and letter case.
 
 It is the one rule for three callers:
 - the generator's own quotations (`validate_excerpt_quote`)
