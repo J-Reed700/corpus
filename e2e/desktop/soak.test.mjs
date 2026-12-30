@@ -133,7 +133,7 @@ test(`desktop memory soak (${minutes} min)`, { timeout: (minutes + 20) * 60_000 
   const dataRoot = process.platform === 'darwin' ? path.join(os.homedir(), 'Library/Application Support')
     : process.platform === 'win32' ? process.env.APPDATA
       : process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share');
-  assert.match(manifest.identifier, /^tech\.lattice\.compatibility\./, 'Soak only a test candidate, never the real app');
+  assert.match(manifest.identifier, /^tech\.sourcework\.compatibility\./, 'Soak only a test candidate, never the real app');
   // Each soak starts from an empty library. The last run's reports stay in
   // their own folder; its data (the model included) is not kept.
   for (const folder of [path.join(dataRoot, manifest.identifier), scratchHome]) {

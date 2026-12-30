@@ -15,7 +15,7 @@ import { listProcesses, sameProcess, sampleProcessTree, scanNativeLeaks } from '
 const output = path.resolve('e2e-results/desktop');
 const reports = path.join(output, 'reports', String(Date.now()));
 const manifest = JSON.parse(await readFile(path.join(output, 'manifest.json'), 'utf8'));
-assert.match(manifest.identifier, /^tech\.lattice\.compatibility\.t[a-f0-9]{32}$/);
+assert.match(manifest.identifier, /^tech\.sourcework\.compatibility\.t[a-f0-9]{32}$/);
 await mkdir(reports, { recursive: true });
 const results = { ...manifest, os: os.release(), checks: [], passed: false };
 let app;
