@@ -6,6 +6,7 @@ import { useLocation, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
+import { ArtifactPane } from '@/features/chat/components/ArtifactPane';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { ConversationSidebar } from '@/features/chat/components/ConversationSidebar';
 import { ConversationSpotlight } from '@/features/chat/components/ConversationSpotlight';
@@ -483,6 +484,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       )}
       <ChatPanel showErrorBanner={sidebarCollapsed} showHeaderTitle />
       <ReaderPane rowWidth={row.width} availableWidth={row.available} resetKey={activeConversationId} />
+      <ArtifactPane rowWidth={row.width} availableWidth={row.available} resetKey={activeConversationId} />
       <ConversationSpotlight isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />
     </div>
   );
