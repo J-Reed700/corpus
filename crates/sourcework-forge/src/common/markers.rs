@@ -19,7 +19,7 @@ use crate::common::digest_of;
 
 const REVIEW: &str = "<!-- lattice-review:";
 const COMMENT: &str = "<!-- lattice-comment:";
-const OPEN: &str = "<!-- sourcework-";
+const OPEN: &str = "<!-- lattice-";
 const CLOSE: &str = "-->";
 
 /// The longest local id written into a marker as it is.
@@ -88,7 +88,7 @@ pub(crate) fn strip_markers(text: &str) -> String {
     }
 }
 
-/// A whole `<!-- sourcework-...: ... -->` on one line.
+/// A whole `<!-- lattice-...: ... -->` on one line.
 fn is_marker(candidate: &str) -> bool {
     (candidate.starts_with(REVIEW) || candidate.starts_with(COMMENT)) && !candidate.contains('\n')
 }

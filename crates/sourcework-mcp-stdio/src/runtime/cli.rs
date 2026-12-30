@@ -15,10 +15,15 @@ pub const ENV_HUB_ACCOUNT: &str = "SOURCEWORK_HUB_ACCOUNT";
 pub const ENV_HUB_ALLOW_INSECURE_HTTP: &str = "SOURCEWORK_HUB_ALLOW_INSECURE_HTTP";
 
 /// The value of a `SOURCEWORK_HUB_*` variable, else of the same variable under
-/// the `SOURCEWORK_HUB_*` name it had before the app was renamed.
+/// the `LATTICE_HUB_*` name it had before the app was renamed.
 pub(crate) fn hub_variable(name: &str) -> Option<String> {
-    let old = name.replacen("SOURCEWORK_", "SOURCEWORK_", 1);
-    std::env::var(name).or_else(|_| std::env::var(old)).ok()
+    std::env::var(name)
+        .or_else(|_| std::env::var(old_name(name)))
+        .ok()
+}
+
+fn old_name(name: &str) -> String {
+    name.replacen("SOURCEWORK_", "LATTICE_", 1)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,6 +251,15 @@ pub fn normalize_hub_url(raw: &str) -> Result<Url, CliError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hub_variable_is_also_read_under_the_name_it_had_as_lattice() {
+        assert_eq!(old_name(ENV_HUB_URL), "LATTICE_HUB_URL");
+        assert_eq!(
+            old_name(ENV_HUB_ALLOW_INSECURE_HTTP),
+            "LATTICE_HUB_ALLOW_INSECURE_HTTP"
+        );
+    }
 
     #[test]
     fn normalizes_base_and_mcp_urls() {

@@ -75,7 +75,7 @@ impl std::fmt::Display for SearchStrategy {
 pub enum ToolIntent {
     /// Do not use retrieval tools.
     None,
-    /// Use only the local sourcework (knowledge base).
+    /// Use only the local library (knowledge base).
     VaultOnly,
     /// Use only web search.
     WebOnly,

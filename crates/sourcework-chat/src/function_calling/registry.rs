@@ -131,7 +131,7 @@ pub fn init_function_registry() -> Result<FunctionRegistry> {
 
     registry.register(ToolDefinition::new(
         builtin::SEMANTIC_SEARCH,
-        "Search the user's document sourcework using semantic, keyword, or hybrid ranking. Returns a ranked subset, not a complete inventory. Scores measure query relevance within the selected algorithm; they are not confidence probabilities or diagnostics of embedding quality. Verify claims from the returned text.",
+        "Search the user's document library using semantic, keyword, or hybrid ranking. Returns a ranked subset, not a complete inventory. Scores measure query relevance within the selected algorithm; they are not confidence probabilities or diagnostics of embedding quality. Verify claims from the returned text.",
         json!({
             "type": "object",
             "properties": {

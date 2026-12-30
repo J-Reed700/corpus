@@ -221,7 +221,7 @@ async fn pick_archive_file<R: Runtime>(app: AppHandle<R>) -> Option<std::path::P
         app.dialog()
             .file()
             .set_title("Choose a Sourcework backup")
-            .add_filter("Sourcework backup", &["sourcework-backup"])
+            .add_filter("Sourcework backup", &["lattice-backup"])
             .blocking_pick_file()
             .and_then(|picked| picked.into_path().ok())
     })

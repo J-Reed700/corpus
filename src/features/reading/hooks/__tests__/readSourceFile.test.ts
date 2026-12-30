@@ -54,7 +54,7 @@ describe('readSourceBytes', () => {
 
     expect(mocks.assetUrl).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
     expect(fetchMock).toHaveBeenCalledWith(
-      'asset://localhost/%2Fhome%2Fuser%2F.sourcework%2Ffiles%2Fabc%2Fpaper.pdf',
+      'asset://localhost/%2Fhome%2Fuser%2F.lattice%2Ffiles%2Fabc%2Fpaper.pdf',
     );
     expect(mocks.readFileBytes).not.toHaveBeenCalled();
     expect(result).toEqual({ ok: true, data: bytes });

@@ -1,13 +1,13 @@
 //! Reads the app's own environment variables.
 //!
-//! They were called `SOURCEWORK_*` until the app was renamed. The old names still
-//! work: ignoring `SOURCEWORK_HOME` would open the user's main library from a copy
+//! They were called `LATTICE_*` until the app was renamed. The old names still
+//! work: ignoring `LATTICE_HOME` would open the user's main library from a copy
 //! of the app that was told to keep to a folder of its own.
 
 use std::ffi::OsString;
 
 const PREFIX: &str = "SOURCEWORK_";
-const OLD_PREFIX: &str = "SOURCEWORK_";
+const OLD_PREFIX: &str = "LATTICE_";
 
 /// The value of `name` (`SOURCEWORK_*`), else of the same variable under its
 /// old name.
@@ -38,7 +38,7 @@ mod tests {
 
     #[test]
     fn the_old_name_is_read_only_when_the_new_one_is_not_set() {
-        let old = ("SOURCEWORK_HOME", "/old");
+        let old = ("LATTICE_HOME", "/old");
         let new = ("SOURCEWORK_HOME", "/new");
         assert_eq!(read_from(&[old], "SOURCEWORK_HOME"), Some("/old".into()));
         assert_eq!(

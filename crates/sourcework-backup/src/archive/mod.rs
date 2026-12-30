@@ -135,7 +135,7 @@ pub async fn sweep_backup_scratch(app_data_dir: &Path) -> std::io::Result<usize>
     Ok(removed)
 }
 
-/// Sweep stale `sourcework-backup-*.lattice-backup.part` files (>24h old) left in
+/// Sweep stale `lattice-backup-*.lattice-backup.part` files (>24h old) left in
 /// the configured off-device archive destination by a prior crash.
 pub async fn sweep_configured_archive_parts(app_data_dir: &Path) -> usize {
     let Ok(Some(cfg)) = config::ArchiveConfig::load(app_data_dir).await else {

@@ -73,10 +73,10 @@ fn text_that_holds_no_marker_is_untouched() {
         "",
         "  plain  \n",
         "<!-- somebody else's comment -->\n\n",
-        "<!-- sourcework-other:1 -->\n",
+        "<!-- lattice-other:1 -->\n",
         "<!-- lattice-comment:unterminated",
         "<!-- lattice-comment:a\nb -->",
-        "<!-- sourcework- and then -->",
+        "<!-- lattice- and then -->",
     ] {
         assert_eq!(strip_markers(text), text, "{text:?}");
     }
@@ -84,6 +84,6 @@ fn text_that_holds_no_marker_is_untouched() {
 
 #[test]
 fn what_looks_like_a_marker_but_is_not_stays_beside_a_real_one() {
-    let text = "<!-- sourcework-other:1 --> keep\n\n<!-- lattice-comment:c1 -->";
-    assert_eq!(strip_markers(text), "<!-- sourcework-other:1 --> keep");
+    let text = "<!-- lattice-other:1 --> keep\n\n<!-- lattice-comment:c1 -->";
+    assert_eq!(strip_markers(text), "<!-- lattice-other:1 --> keep");
 }

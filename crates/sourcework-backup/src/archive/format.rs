@@ -41,7 +41,7 @@ pub const MAX_ARGON2_T_COST: u32 = 16;
 pub const MIN_ARGON2_P_COST: u32 = 1;
 pub const MAX_ARGON2_P_COST: u32 = 8;
 /// Archive file extension (no leading dot).
-pub const ARCHIVE_EXTENSION: &str = "sourcework-backup";
+pub const ARCHIVE_EXTENSION: &str = "lattice-backup";
 /// Subfolder created inside the user's chosen destination.
 pub const ARCHIVE_SUBDIR: &str = "Lattice Backups";
 /// Archive filename prefix; full name is

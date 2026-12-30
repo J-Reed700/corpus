@@ -22,7 +22,7 @@ pub const REFERENCE_TEXT_EXTRACTION_VERSION: &str = "web_reference_markdown_v2";
 ///
 /// Searches the web using DuckDuckGo when information isn't in the library.
 /// Use this when the user asks about current events, external information,
-/// or when sourcework search returns no results.
+/// or when library search returns no results.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebSearchInput {
     /// Web search query
