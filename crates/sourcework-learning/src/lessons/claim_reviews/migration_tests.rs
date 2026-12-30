@@ -20,7 +20,7 @@ const PART_CHANGED: i64 = 20_261_107_030_000;
 const IDENTITY: i64 = 20_261_110_000_000;
 
 fn migrator() -> Migrator {
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_core::shared::testing::sqlite::every_migration()
 }
 
 async fn memory_pool() -> SqlitePool {

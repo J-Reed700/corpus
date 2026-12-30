@@ -4,6 +4,7 @@
 use super::{reconcile_line_endings, run_migrations};
 use crate::infrastructure::persistence::database::DatabaseConnection;
 use sha2::{Digest, Sha384};
+use sourcework_core::shared::persistence::earlier_migrations::earlier_migrations;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::testing::logs::{capture_logs, CapturedLogs};
 use sqlx::migrate::{Migration, Migrator};
@@ -14,6 +15,8 @@ use std::borrow::Cow;
 
 /// A recorded migration: its version and its checksum in hex.
 type Row = (i64, String);
+
+const ESTABLISHED_FACT_KIND: i64 = 20260921000000;
 
 fn embedded() -> Migrator {
     sqlx::migrate!("./migrations")
@@ -33,6 +36,23 @@ async fn empty_database() -> SqlitePool {
 async fn migrated_database() -> SqlitePool {
     let pool = empty_database().await;
     embedded().run(&pool).await.unwrap();
+    pool
+}
+
+/// A database as the last build with the earlier migrations left it.
+async fn earlier_database() -> SqlitePool {
+    earlier_database_until(i64::MAX).await
+}
+
+/// A database with the earlier migrations before `version`.
+async fn earlier_database_until(version: i64) -> SqlitePool {
+    let pool = empty_database().await;
+    let mut migrator = earlier_migrations();
+    migrator
+        .migrations
+        .to_mut()
+        .retain(|migration| migration.version < version);
+    migrator.run(&pool).await.unwrap();
     pool
 }
 
@@ -147,9 +167,9 @@ fn assert_nothing_reconciled_was_logged(logs: &CapturedLogs) {
 
 #[tokio::test]
 async fn a_database_recorded_with_the_other_line_endings_opens_with_this_builds_checksums() {
-    let pool = migrated_database().await;
+    let pool = earlier_database().await;
     let db = Database::new(pool.clone());
-    let migrator = embedded();
+    let migrator = earlier_migrations();
     for migration in migrator.iter() {
         set_other_line_endings(&pool, migration).await;
     }
@@ -158,7 +178,7 @@ async fn a_database_recorded_with_the_other_line_endings_opens_with_this_builds_
 
     run_migrations(&db).await.unwrap();
 
-    assert_eq!(recorded(&pool).await, embedded_rows(&migrator));
+    assert_eq!(recorded(&pool).await, embedded_rows(&embedded()));
     let versions: Vec<i64> = migrator.iter().map(|migration| migration.version).collect();
     assert_eq!(updates_seen(&pool).await, versions);
     let lines = migrator_lines(&logs);
@@ -174,9 +194,9 @@ async fn a_database_recorded_with_the_other_line_endings_opens_with_this_builds_
 
 #[tokio::test]
 async fn only_rows_with_other_line_endings_are_updated_and_a_second_start_updates_none() {
-    let pool = migrated_database().await;
+    let pool = earlier_database().await;
     let db = Database::new(pool.clone());
-    let migrator = embedded();
+    let migrator = earlier_migrations();
     let mut switched = Vec::new();
     for migration in migrator.iter().step_by(2) {
         set_other_line_endings(&pool, migration).await;
@@ -186,7 +206,7 @@ async fn only_rows_with_other_line_endings_are_updated_and_a_second_start_update
 
     run_migrations(&db).await.unwrap();
 
-    assert_eq!(recorded(&pool).await, embedded_rows(&migrator));
+    assert_eq!(recorded(&pool).await, embedded_rows(&embedded()));
     assert_eq!(updates_seen(&pool).await, switched);
 
     sqlx::query("DELETE FROM updates_seen")
@@ -201,9 +221,9 @@ async fn only_rows_with_other_line_endings_are_updated_and_a_second_start_update
 
 #[tokio::test]
 async fn a_checksum_that_is_not_the_other_line_endings_of_the_same_sql_is_refused_and_left_alone() {
-    let pool = migrated_database().await;
+    let pool = earlier_database().await;
     let db = Database::new(pool.clone());
-    let migrator = embedded();
+    let migrator = earlier_migrations();
     let migrations: Vec<_> = migrator.iter().collect();
     let target = migrations[3];
     let neighbour = migrations[4];
@@ -245,9 +265,9 @@ async fn a_checksum_that_is_not_the_other_line_endings_of_the_same_sql_is_refuse
 
 #[tokio::test]
 async fn a_refused_start_changes_no_row_not_even_one_that_differs_only_in_line_endings() {
-    let pool = migrated_database().await;
+    let pool = earlier_database().await;
     let db = Database::new(pool.clone());
-    let migrator = embedded();
+    let migrator = earlier_migrations();
     for migration in migrator.iter() {
         set_other_line_endings(&pool, migration).await;
     }
@@ -441,9 +461,9 @@ async fn reconciling_a_database_without_a_migrations_table_does_not_create_one()
 
 #[tokio::test]
 async fn the_rewrites_are_one_transaction_and_are_logged_only_once_committed() {
-    let pool = migrated_database().await;
+    let pool = earlier_database().await;
     let db = Database::new(pool.clone());
-    let migrator = embedded();
+    let migrator = earlier_migrations();
     for migration in migrator.iter() {
         set_other_line_endings(&pool, migration).await;
     }
@@ -491,10 +511,10 @@ async fn upgrading_through_established_fact_kind_preserves_memory_evidence_and_s
         .unwrap();
 
     // Apply ONLY migrations strictly prior to `20260921000000_established_fact_kind.sql`.
-    let full = embedded();
+    let full = earlier_migrations();
     let pre_upgrade_migrations: Vec<Migration> = full
         .iter()
-        .filter(|migration| migration.version < super::ESTABLISHED_FACT_KIND_VERSION)
+        .filter(|migration| migration.version < ESTABLISHED_FACT_KIND)
         .map(|migration| {
             Migration::new(
                 migration.version,
@@ -630,28 +650,132 @@ async fn upgrading_through_established_fact_kind_preserves_memory_evidence_and_s
 }
 
 #[tokio::test]
-async fn legacy_established_fact_kind_checksums_reconcile_while_tampered_checksums_fail() {
-    let migrator = embedded();
-
-    for legacy in [
-        super::LEGACY_ESTABLISHED_FACT_KIND_LF_SHA384.as_slice(),
-        super::LEGACY_ESTABLISHED_FACT_KIND_CRLF_SHA384.as_slice(),
-    ] {
-        let pool = migrated_database().await;
+async fn the_earlier_texts_of_an_edited_migration_are_brought_up_to_date_and_no_other_is() {
+    for line_ending in 0..2 {
+        let pool = earlier_database().await;
         let db = Database::new(pool.clone());
-        set_checksum(&pool, super::ESTABLISHED_FACT_KIND_VERSION, legacy).await;
+        for edited in super::EDITED_MIGRATIONS {
+            set_checksum(&pool, edited.version, &[0x99u8; 48]).await;
+            let error = run_migrations(&db).await.unwrap_err().to_string();
+            assert!(error.contains(&refusal(edited.version)), "{error}");
+
+            let earlier = hex::decode(edited.earlier_checksums[line_ending]).unwrap();
+            set_checksum(&pool, edited.version, &earlier).await;
+        }
 
         run_migrations(&db).await.unwrap();
-        assert_eq!(recorded(&pool).await, embedded_rows(&migrator));
+        assert_eq!(recorded(&pool).await, embedded_rows(&embedded()));
     }
+}
 
-    // An unrecognized checksum on `20260921000000` must still be refused.
+#[tokio::test]
+async fn a_library_says_what_opening_it_takes_and_why_it_cannot_be_opened() {
+    use super::{library_state, refusal as reason, LibraryState, Refusal};
+
+    let new = Database::new(empty_database().await);
+    assert_eq!(library_state(&new).await.unwrap(), LibraryState::Current);
+
     let pool = migrated_database().await;
     let db = Database::new(pool.clone());
-    set_checksum(&pool, super::ESTABLISHED_FACT_KIND_VERSION, &[0x99u8; 48]).await;
-    let error = run_migrations(&db).await.unwrap_err().to_string();
-    assert!(
-        error.contains(&refusal(super::ESTABLISHED_FACT_KIND_VERSION)),
-        "{error}"
+    assert_eq!(library_state(&db).await.unwrap(), LibraryState::Current);
+    assert_eq!(reason(&db).await.unwrap(), None);
+
+    let earlier = Database::new(earlier_database().await);
+    assert_eq!(
+        library_state(&earlier).await.unwrap(),
+        LibraryState::Outdated
     );
+    assert_eq!(reason(&earlier).await.unwrap(), None);
+
+    for (version, expected) in [
+        (20260427000000_i64, Refusal::TooOld),
+        (29990101000000, Refusal::MadeByANewerBuild),
+    ] {
+        sqlx::query("DELETE FROM _sqlx_migrations")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) \
+             VALUES (?1, 'from another build', 1, x'07', 0)",
+        )
+        .bind(version)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(library_state(&db).await.unwrap(), LibraryState::Outdated);
+        assert_eq!(reason(&db).await.unwrap(), Some(expected));
+    }
+}
+
+/// Every table, index and trigger as it was created, every row without the times it
+/// was written at, and the statistics SQLite plans queries by.
+async fn contents(pool: &SqlitePool) -> Vec<(String, String)> {
+    let mut contents: Vec<(String, String)> = sqlx::query_as(
+        "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite~_%' ESCAPE '~' \
+         ORDER BY type, name",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.name, group_concat('quote(\"' || c.name || '\")', ' || '','' || ') \
+         FROM pragma_table_list t JOIN pragma_table_info(t.name) c \
+         WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite~_%' ESCAPE '~' \
+           AND t.name <> '_sqlx_migrations' \
+           AND c.name NOT IN ('created_at', 'updated_at', 'applied_at', 'downloaded_at') \
+         GROUP BY t.name ORDER BY t.name",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    for (table, columns) in columns {
+        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT {columns} FROM \"{table}\" ORDER BY 1"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        contents.extend(rows.into_iter().map(|row| (table.clone(), row)));
+    }
+    let statistics: Vec<(String, String)> = sqlx::query_as(
+        "SELECT 'statistics', concat_ws(' ', tbl, idx, stat) FROM sqlite_stat1 ORDER BY 2",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert!(!statistics.is_empty());
+    contents.extend(statistics);
+    contents
+}
+
+#[tokio::test]
+async fn a_library_that_began_with_the_earlier_migrations_ends_up_like_a_new_one() {
+    let new = contents(&migrated_database().await).await;
+    assert!(
+        new.len() > 500,
+        "tables and rows are compared: {}",
+        new.len()
+    );
+
+    // After the first migration, as the last two releases of Lattice left theirs,
+    // and with all of them.
+    for next in [
+        ESTABLISHED_FACT_KIND,
+        20261220120000,
+        20261223000000,
+        i64::MAX,
+    ] {
+        let pool = earlier_database_until(next).await;
+        let db = Database::new(pool.clone());
+
+        run_migrations(&db).await.unwrap();
+
+        assert_eq!(contents(&pool).await, new, "before {next}");
+        assert_eq!(recorded(&pool).await, embedded_rows(&embedded()));
+        assert_eq!(
+            super::library_state(&db).await.unwrap(),
+            super::LibraryState::Current
+        );
+    }
 }

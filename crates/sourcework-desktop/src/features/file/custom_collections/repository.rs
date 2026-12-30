@@ -237,9 +237,12 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../../migrations/20260930000000_custom_collections.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260930000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -312,9 +315,12 @@ mod tests {
             .connect("sqlite::memory:?cache=shared")
             .await
             .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../../migrations/20260930000000_custom_collections.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260930000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();

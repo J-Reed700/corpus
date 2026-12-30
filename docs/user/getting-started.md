@@ -33,6 +33,8 @@ Other Linux distributions, ARM Windows, and ARM Linux are not supported with pre
 
 ## Installation
 
+If you used the app when it was called Lattice, read [Moving from Lattice](faq.md#moving-from-lattice) first. Sourcework opens the library you already have.
+
 ### Option A: Prebuilt installer (easiest)
 
 Open the [Releases](https://github.com/J-Reed700/sourcework/releases) page and look for the latest **Sourcework app release** (`Sourcework_<version>_...` files — ignore `llama-server` sidecar releases).
@@ -196,7 +198,7 @@ The database file is `sourcework.db`. If you turn on **Mirror notes to disk** in
 - **Chat or Studio says there's no model.** Open **Settings → Models & AI → Connections** to check your server or cloud provider, or **Settings → Models & AI → Models & Roles** to assign a model to Chat or Learning.
 - **Import says the embedding model is not ready.** Install an embedding model in **Settings → Models & AI → Catalog**, assign it to **Embedding** under **Settings → Models & AI → Models & Roles**, then import again.
 - **Search finds nothing.** Check that your import finished in **Import → History**.
-- **The app won't start because the database won't open.** Quit Sourcework, move `sourcework.db` out of the data folder (keep it in case you need it), and start again with a fresh database. Don't delete the models folder; it has nothing to do with database problems.
+- **The app won't start because it can't open your library.** Your data is still there, and the message says where. Follow the steps in [Sourcework can't open or update your library](troubleshooting.md#sourcework-cant-open-or-update-your-library).
 
 For more, see the [Troubleshooting](troubleshooting.md) guide and the [FAQ](faq.md). **Settings → System → Logs** shows recent log messages.
 

@@ -1,4 +1,6 @@
 use super::*;
+use crate::infrastructure::setup::setup_database;
+use sourcework_core::shared::persistence::earlier_migrations::earlier_migrations;
 use sourcework_core::shared::persistence::Database;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
@@ -86,8 +88,18 @@ impl Lattice {
         }
     }
 
+    async fn change(&self, sql: &'static str) {
+        let database = open_to_change(&self.data().join("lattice.db"))
+            .await
+            .unwrap();
+        let mut tx = database.begin_write().await.unwrap();
+        sqlx::raw_sql(sql).execute(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
+        database.close().await;
+    }
+
     async fn settle(&self) -> Result<()> {
-        move_library(
+        settle_former(
             &self.data(),
             &self.data().join("lattice.db"),
             &self.data().join("sourcework.db"),
@@ -253,6 +265,64 @@ async fn nothing_moves_while_lattice_is_running() {
     assert!(error.to_string().contains("Lattice is still running"));
     assert!(library.has(".lattice/files/ab/a.pdf"));
     assert!(library.has("data/lattice.db"));
+}
+
+/// Lattice can still open such a library, so it has to stay where Lattice
+/// looks for it.
+#[tokio::test]
+async fn nothing_moves_when_this_build_cannot_open_the_library() {
+    let library = Lattice::new(Some("")).await;
+    library
+        .change(
+            "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, checksum BLOB, success BOOLEAN);
+             INSERT INTO _sqlx_migrations VALUES (20260427000000, x'07', 1)",
+        )
+        .await;
+
+    let error = library.settle().await.unwrap_err().to_string();
+
+    assert!(error.contains("before 16 September 2026"), "{error}");
+    assert!(error.contains("lattice.db"), "{error}");
+    assert!(!error.contains("start Sourcework again"), "{error}");
+    for path in [
+        ".lattice/files/ab/a.pdf",
+        ".cache/lattice/models/m/m.gguf",
+        "Lattice/notes/n.md",
+        "data/lattice.db",
+        "data/.lattice-instance-id",
+    ] {
+        assert!(library.has(path), "{path}");
+    }
+    assert!(!library.has("data/sourcework.db"));
+    assert!(!library.has("data/backups"));
+}
+
+/// The first start after Lattice moves the library and then updates it.
+#[tokio::test]
+async fn a_moved_library_is_updated_and_copied_only_once() {
+    let library = Lattice::new(Some("")).await;
+    let former = open_to_change(&library.data().join("lattice.db"))
+        .await
+        .unwrap();
+    let mut tx = former.begin_write().await.unwrap();
+    earlier_migrations()
+        .run_direct(None, &mut *tx, false)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    former.close().await;
+
+    library.settle().await.unwrap();
+    setup_database(library.data().join("sourcework.db"))
+        .await
+        .unwrap()
+        .close()
+        .await
+        .unwrap();
+
+    assert_eq!(library.saved_paths().await, MOVED);
+    assert!(library.has("data/backups/before-sourcework-names.db"));
+    assert!(!library.has("data/backups/before-first-update.db"));
 }
 
 #[tokio::test]

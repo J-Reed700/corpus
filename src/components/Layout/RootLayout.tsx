@@ -8,6 +8,7 @@ import { useJournalSyntheses, useSynthesisPanel } from '@/features/journal/shell
 import { useStopSpeechOnChange } from '@/features/speech';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 
+import { RenameNotice } from './RenameNotice';
 import { useRestoreLockoutStore } from '../../features/backup/restoreLockoutStore';
 import { CommandPalette } from '../../features/palette/components/CommandPalette';
 import { useKeyboardShortcuts } from '../../hooks/ui/useKeyboardShortcuts';
@@ -206,6 +207,7 @@ export function RootLayout() {
       <div className="contents" inert={isDatabaseRestoredRestartRequired || undefined}>
         <Outlet />
         <EditModeBar />
+        <RenameNotice />
         {(editorOpen || editorMounted) && (
           <Suspense fallback={null}>
             <ContentEditor />

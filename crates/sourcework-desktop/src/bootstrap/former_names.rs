@@ -8,6 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::infrastructure::persistence::database::connection::{move_database, reports_corruption};
+use crate::infrastructure::setup::refuse_unsupported;
 use serde_json::Value;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::fs::roots::{
@@ -46,19 +47,35 @@ pub async fn settle(data_dir: &Path) -> Result<PathBuf> {
         return Ok(database);
     }
     let vault = former::default_vault();
-    move_library(
+    settle_former(
         data_dir,
         &former_database,
         &database,
         former::app_folders(),
         vault,
     )
-    .await
-    .context(
-        "Sourcework could not finish renaming the library from its time as Lattice. \
-             Nothing was deleted; start Sourcework again to carry on where it stopped",
-    )?;
+    .await?;
     Ok(database)
+}
+
+async fn settle_former(
+    data_dir: &Path,
+    former_database: &Path,
+    database: &Path,
+    app_folders: Vec<FolderMove>,
+    vault: Option<FolderMove>,
+) -> Result<()> {
+    // Held until the end, so a copy of the old app cannot open what is moving.
+    let _former_app = keep_former_app_out(data_dir)?;
+    // Before anything has its new name: Lattice can still open what this
+    // build can't.
+    refuse_unsupported(former_database).await?;
+    move_library(data_dir, former_database, database, app_folders, vault)
+        .await
+        .context(
+            "Sourcework could not finish renaming the library from its time as Lattice. \
+             Nothing was deleted; start Sourcework again to carry on where it stopped",
+        )
 }
 
 async fn move_library(
@@ -69,8 +86,6 @@ async fn move_library(
     vault: Option<FolderMove>,
 ) -> Result<()> {
     tracing::info!(data_dir = %data_dir.display(), "Renaming a library made as Lattice");
-    // Held until the end, so a copy of the old app cannot open what is moving.
-    let _former_app = keep_former_app_out(data_dir)?;
     keep_safety_copy(data_dir, former_database).await?;
 
     let mut moved = Vec::new();
