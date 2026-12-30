@@ -34,9 +34,9 @@ import { useStudioNavigationGuard } from '@/features/learning/workspace/useStudi
 import { useReaderRoom } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
 import { useStopSpeechOnChange } from '@/features/speech';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { flushPendingSaves } from '@/lib/pendingSaves';
-import type { StudyDestination } from '@/lib/studyActivity';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
+import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 
 import './learningStudio.css';
 

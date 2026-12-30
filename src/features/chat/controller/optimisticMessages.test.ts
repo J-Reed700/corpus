@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OptimisticMessage } from '@/types/conversation';
+import type { OptimisticMessage } from '@/types/domain/conversation';
 
 import {
   MAX_UNSAVED_PROMPTS,

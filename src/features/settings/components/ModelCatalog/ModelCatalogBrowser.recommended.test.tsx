@@ -22,7 +22,7 @@ const { stub } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({ useModelCatalog: () => h.catalog }));
 vi.mock('@/features/model/stores/modelCatalogStore', () => ({ useModelCatalogStore: () => h.store }));
 vi.mock('./ModelDetailPanel', () => ({ ModelDetailPanel: stub('ModelDetailPanel') }));

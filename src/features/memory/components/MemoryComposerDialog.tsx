@@ -35,7 +35,7 @@ import {
   dayToDate,
   localDayOf,
   validityRangeInstants,
-} from '@/utils/validityDates';
+} from '@/utils/formatting/validityDates';
 
 import { MemoryScopeSelect } from './MemoryScopeSelect';
 

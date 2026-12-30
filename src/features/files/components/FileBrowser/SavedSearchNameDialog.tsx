@@ -1,4 +1,5 @@
-import { Button as InlineButton } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Button as InlineButton } from '@/components/ui/primitives/button';
 import {
   Dialog,
   DialogContent,
@@ -6,8 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from '@/components/ui/primitives/dialog';
 
 export type SavedSearchNameDialogMode = 'create' | 'rename';
 

@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CONSERVATIVE_DEFAULT, presetGeometry, type VisionDeclaration, type VisionGeometry } from '@/utils/visionGeometry';
+import { CONSERVATIVE_DEFAULT, presetGeometry, type VisionDeclaration, type VisionGeometry } from '@/utils/ui/visionGeometry';
 
 import { VisionDeclarationEditor } from './VisionDeclarationEditor';
 import { chooseRadixOption } from '../radixSelectTestUtils';

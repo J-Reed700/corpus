@@ -2,15 +2,15 @@ import { type FormEvent, useState } from 'react';
 
 import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, Layers3, Link2, Sparkles } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Button } from '@/components/ui/primitives/button';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { OutlineGenerationProgress } from '@/features/learning/curriculum/OutlineGenerationProgress';
 import { programBuilderDraftKeys } from '@/features/learning/curriculum/programBuilderDraft';
 import { LearningDocumentPicker, type LearningDocumentSelection } from '@/features/learning/sources/LearningDocumentPicker';
-import { COURSE_DEPTHS } from '@/lib/bindingConstants';
 import type { GenerateLearningProgramRequestDto, LearningCourseDepth, LearningOutlineProgressDto } from '@/lib/bindings';
+import { COURSE_DEPTHS } from '@/lib/contracts/bindingConstants';
 import { useDraft } from '@/shared/drafts/drafts';
 
 

@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { formatDistanceToNow } from 'date-fns';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import {
   useIndexingActivitiesQuery,
   useIndexingControlMutation,
 } from '@/features/files/hooks/useIndexingStatusQuery';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { INDEXING_SETTINGS_PATH } from '@/lib/settingsLinks';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { INDEXING_SETTINGS_PATH } from '@/lib/dom/settingsLinks';
 import type { IndexingSnapshot } from '@/types/api/indexing';
 
 import { FailedItemsList } from './FailedItemsList';

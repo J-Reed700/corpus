@@ -21,9 +21,9 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { handleAsyncEvent, voidAsync } from '@/utils/promiseHandlers';
-import { sanitizeFileName } from '@/utils/sanitize';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
+import { sanitizeFileName } from '@/utils/formatting/sanitize';
+import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
 import { ButtonLoading } from '../LoadingState';
 

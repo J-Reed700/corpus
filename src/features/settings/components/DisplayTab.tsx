@@ -13,13 +13,13 @@ import { Check, Layers, Monitor, Moon, Palette, RefreshCw, Sun } from 'lucide-re
 
 import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useIrisStore } from '@/features/iris/stores/irisStore';
-import { cn } from '@/lib/utils';
-import { hasWindowMaterial } from '@/lib/windowMaterial';
+import { cn } from '@/lib/dom/utils';
+import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { THEME_PRESETS, useAppearanceStore } from '@/stores/appearanceStore';
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { SWITCH_CLASS } from './settingsStyles';
 import {

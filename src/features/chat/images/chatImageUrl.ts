@@ -6,7 +6,7 @@
 
 import { convertFileSrc } from '@tauri-apps/api/core';
 
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 /** The private scheme the backend registers for chat pictures. */
 export const CHAT_IMAGE_PROTOCOL = 'lattice-image';

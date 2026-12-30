@@ -9,7 +9,7 @@ import { resetPracticalGenerationStore, usePracticalGenerationStore } from "@/fe
 import { type ComposerRequest, PracticalWorkbenchPanel } from "@/features/learning/practice/practical/PracticalWorkbenchPanel";
 import type { LearningLessonDto, LearningProgramDto } from "@/lib/bindings";
 import { learningSourcesKey } from "@/shared/queryKeys/learningQueryKeys";
-import { deferred } from "@/tests/deferred";
+import { deferred } from "@/tests/helpers/deferred";
 
 
 const mocks = vi.hoisted(() => ({
@@ -25,8 +25,8 @@ const mocks = vi.hoisted(() => ({
   getDraft: vi.fn(),
   saveDraft: vi.fn(),
 }));
-vi.mock("@/lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api")>()),
+vi.mock("@/lib/api/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/api")>()),
   default: {
     getLearningPracticalWorkspace: mocks.workspace,
     getLearningRuntimeCatalog: mocks.runtimeCatalog,

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { UNVERIFIED_REASONS } from '@/features/learning/lessons/review/claimReviewCopy';
 import { useLessonClaimReview, useResolveLearningClaim } from '@/features/learning/lessons/review/useLessonClaimReview';
 import type { ClaimReviewItemDto, LearningLessonEvidenceDto, UnverifiedReasonDto } from '@/lib/bindings';

@@ -10,9 +10,9 @@ import { type FC, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { readSourceBytes } from '@/features/reading/hooks/readSourceFile';
-import { cn } from '@/lib/utils';
-import type { CorpusSourceRef } from '@/types/corpus';
-import { assetUrl } from '@/utils/assetUrl';
+import { cn } from '@/lib/dom/utils';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
+import { assetUrl } from '@/utils/files/assetUrl';
 
 /** One transcript passage, positioned in the recording. */
 export interface AudioSegment {

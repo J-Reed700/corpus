@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { ConversationMessageBookmarkDto } from '@/types';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 import {
   parseBookmarkSourceReferences,
   resolveBookmarkPayload,
-} from '@/utils/chatBookmarks';
+} from '@/utils/chat/chatBookmarks';
 
 const buildBookmark = (overrides: Partial<ConversationMessageBookmarkDto>): ConversationMessageBookmarkDto => ({
   id: 'bookmark_1',

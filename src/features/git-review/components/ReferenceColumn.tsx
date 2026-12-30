@@ -4,7 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { FileText, X } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import type * as Wire from '@/lib/bindings';
 import { codeHighlighting } from '@/lib/code/highlight';
 import { resolveLanguage } from '@/lib/code/languages';

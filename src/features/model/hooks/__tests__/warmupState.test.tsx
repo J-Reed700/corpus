@@ -4,14 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
-import { listenValidated } from '@/types/events';
+import { VaultAPI } from '@/lib/api/api';
+import { listenValidated } from '@/types/runtime/events';
 
 import { selectIsChatWarming, useModelWarmupStore } from '../../stores/modelWarmupStore';
 import { useModelWarmupListener } from '../useModelWarmupListener';
 
-vi.mock('@/types/events', async (original) => ({
-  ...(await original<typeof import('@/types/events')>()),
+vi.mock('@/types/runtime/events', async (original) => ({
+  ...(await original<typeof import('@/types/runtime/events')>()),
   listenValidated: vi.fn(),
 }));
 

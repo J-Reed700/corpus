@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type * as Wire from '@/lib/bindings';
-import { apiWrapper } from '@/tests/renderWithApi';
+import { apiWrapper } from '@/tests/helpers/renderWithApi';
 
 import {
   changeRequestFixture,

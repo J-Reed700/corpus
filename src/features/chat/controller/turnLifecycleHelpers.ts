@@ -2,18 +2,18 @@ import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { migrateStagedFiles } from '@/features/chat/stores/stagedFilesStore';
 import { LOADED_MODELS_QUERY_KEY } from '@/features/model/shell';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { ChatResponse, ChatStreamEventDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { parseSources } from '@/shared/conversations/sourceMetadata';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
 import type {
   ChatImage, Conversation, ConversationMessage, OptimisticMessage, SourceWithMetadata,
-} from '@/types/conversation';
-import { RetrievalTraceSchema, TurnModelSchema, TurnStepSchema } from '@/types/conversation';
-import { ChatStreamStatus } from '@/types/events';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
-import { textPiece, type ReplyPiece } from '@/utils/replyPieces';
+} from '@/types/domain/conversation';
+import { RetrievalTraceSchema, TurnModelSchema, TurnStepSchema } from '@/types/domain/conversation';
+import { ChatStreamStatus } from '@/types/runtime/events';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
+import { textPiece, type ReplyPiece } from '@/utils/chat/replyPieces';
 
 import { isScopedConversation } from './conversationActionHelpers';
 import {

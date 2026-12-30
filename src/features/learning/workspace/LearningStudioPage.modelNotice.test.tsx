@@ -1,17 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { quizOverview } from '@/features/learning/quizzes/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
-import { queryClient as activityClient } from '@/lib/queryClient';
-import { STUDY_ACTIVITY_KEY } from '@/lib/studyActivity';
-import { deferred } from '@/tests/deferred';
+import { STUDY_ACTIVITY_KEY } from '@/lib/lifecycle/studyActivity';
+import { queryClient as activityClient } from '@/lib/query/queryClient';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { ok } from '@/tests/learningStudioFixtures';
+import { ok } from '@/tests/fixtures/learningStudioFixtures';
+import { deferred } from '@/tests/helpers/deferred';
 import type { AppSettings } from '@/types/api/settings';
 
 /**
@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(), updateSettings: vi.fn(), downloadedModels: vi.fn(), activeModels: vi.fn(),
   listPrograms: vi.fn(), getProgram: vi.fn(),
 }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: [] }),
   listLearningPrograms: mocks.listPrograms,

@@ -1,12 +1,12 @@
 import { FoldHorizontal, WrapText } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import { NumberStepper } from '@/components/ui/number-stepper';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/primitives/select';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { reviewSourceKindOf, type DomainComparisonSpecDto, type ReviewSourceKindDto } from '../api/reviewTypes';
 import { defaultViewModeFor, isGitSource, isSingleDocumentReview } from '../model/contentKind';

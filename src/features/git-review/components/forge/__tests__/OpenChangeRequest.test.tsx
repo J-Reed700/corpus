@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 import { ErrorCode } from '@/types/api/errorCodes';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { hostFixture, linkedReviewFixture, projectFixture, refFixture, summaryFixture } from './forgeFixtures';
 import { ok, repositoryFixture, ROOT } from '../../../__tests__/fixtures';

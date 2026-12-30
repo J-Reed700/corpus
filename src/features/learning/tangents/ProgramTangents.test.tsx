@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { learningApi } from '@/features/learning/api/client';
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
@@ -15,7 +15,7 @@ import {
 } from '@/features/learning/tangents/ProgramTangents';
 import type { LearningProgramDto, LearningTangentDto } from '@/lib/bindings';
 import { LEARNING_ALL_TANGENTS_KEY, learningCourseTangentsKey } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 const mockNavigate = vi.fn();
 const mockSelectConversation = vi.fn().mockResolvedValue(undefined);

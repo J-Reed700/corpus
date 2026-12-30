@@ -2,10 +2,10 @@ import type { RefObject } from 'react';
 
 import { Archive, ArrowRight, Layers3, LoaderCircle, Plus, Upload } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
+import { PlainError } from '@/components/PlainError/PlainError';
 import { Skeleton } from '@/components/Skeleton';
 import { ProgressRing } from '@/components/ui';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import {
   describeOutlineStage,
   formatOutlineDuration,
@@ -16,7 +16,7 @@ import { usePortabilityRunStore } from '@/features/learning/portability/portabil
 import { FlashcardsSection } from '@/features/learning/recall/flashcards/FlashcardsSection';
 import { CourseTangentsSection } from '@/features/learning/tangents/CourseTangentsSection';
 import type { LearningOutlineProgressDto, LearningProgramSummaryDto } from '@/lib/bindings';
-import type { StudyDestination } from '@/lib/studyActivity';
+import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { EditModeToggle } from '@/shared/edits/EditModeToggle';
 
 export interface OutlineGenerationLibraryState {

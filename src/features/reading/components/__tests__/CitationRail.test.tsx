@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui';
 import { CitationRail, type CitationRailProps } from '@/features/reading/components/CitationRail';
 import type { QuoteDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const TEXT = ['# The Quillet Guide', 'Intro words.', '## Brewing', 'Water boils. Tea is hot and sweet.', '## Storage', 'Keep leaves dry.'].join(
   '\n\n',

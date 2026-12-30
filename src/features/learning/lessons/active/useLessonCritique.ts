@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { CritiqueLessonResponseRequestDto, LessonResponseCritiqueDto, LessonResponseDto } from '@/lib/bindings';
-import { failureToError } from '@/lib/errorHandling';
+import { failureToError } from '@/lib/errors/errorHandling';
 
 /**
  * How a kind of answer words its critique: what the button says before a

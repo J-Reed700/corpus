@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { Check, ChevronDown, Pencil, Plus, Sparkles } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
 import { CustomLensDialog } from './CustomLensDialog';

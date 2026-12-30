@@ -4,7 +4,7 @@ import { useApi } from '@/contexts/ApiContext';
 import {
   INDEXED_FOLDERS_QUERY_KEY,
   SETTINGS_QUERY_KEY,
-} from '@/lib/queryClient';
+} from '@/lib/query/queryClient';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
 import type { IndexedFolder } from '@/types/api/files';
 

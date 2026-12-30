@@ -9,7 +9,7 @@
  */
 import { create } from 'zustand';
 
-import type { CompactionRecord } from '@/types/conversation';
+import type { CompactionRecord } from '@/types/domain/conversation';
 
 export type CompactionRun =
   | { state: 'running'; startedAt: number; cancelling?: boolean }

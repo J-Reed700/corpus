@@ -12,15 +12,15 @@ import {
   X,
 } from 'lucide-react';
 
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/primitives/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
 import { useConversationUiStore } from '@/features/chat/shell';
 import { openSpacesInOrder, SpaceGlyph, useCreateSpace, useSpacesQuery } from '@/features/spaces';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationSpaceDto } from '@/types';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import {
   MAX_RAIL_SPACES,

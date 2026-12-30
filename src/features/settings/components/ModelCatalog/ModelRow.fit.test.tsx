@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ModelMetadata, ModelRecommendation } from '@/types/modelCatalog';
+import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { ModelRow } from './ModelRow';
 

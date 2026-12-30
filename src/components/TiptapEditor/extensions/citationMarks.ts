@@ -2,8 +2,8 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import type { FoundMark } from '@/utils/foundMark';
-import { QUOTE_END, QUOTE_START } from '@/utils/replyPieces';
+import type { FoundMark } from '@/utils/chat/foundMark';
+import { QUOTE_END, QUOTE_START } from '@/utils/chat/replyPieces';
 
 export const citationMarksKey = new PluginKey('citationMarks');
 

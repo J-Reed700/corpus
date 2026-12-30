@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
 import { fileNameWithinModel } from '@/features/model/hooks/useDownloads';
-import { cn } from '@/lib/utils';
-import type { DownloadStatus } from '@/types/downloads';
-import { formatRelativeDate } from '@/utils/formatters';
-import { showErrorToast } from '@/utils/toast';
+import { cn } from '@/lib/dom/utils';
+import type { DownloadStatus } from '@/types/models/downloads';
+import { formatRelativeDate } from '@/utils/formatting/formatters';
+import { showErrorToast } from '@/utils/ui/toast';
 
 import { actionFor, type DownloadRowActions, type DownloadVerb, verbsFor } from './downloadActions';
 import { basename, formatProgressBytes, formatTransfer, isActive, normalizePercentage, STATE_LABELS } from './downloadFormat';

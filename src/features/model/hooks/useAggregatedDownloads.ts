@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 import { transferProgress } from '../utils/downloadProgress';
 

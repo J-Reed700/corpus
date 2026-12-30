@@ -8,11 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { conflictPolicyOption, DEFAULT_CONFLICT_POLICY } from '@/features/learning/portability/conflictPolicies';
 import { PortabilityPanel } from '@/features/learning/portability/PortabilityPanel';
 import { resetPortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const mocks = vi.hoisted(() => ({ open: vi.fn(), workspace: vi.fn(), exportPack: vi.fn(), saveAs: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), showInFolder: vi.fn(), onImported: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.open }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPortabilityWorkspace: mocks.workspace,
   exportLearningPack: mocks.exportPack,
   saveLearningPackAs: mocks.saveAs,

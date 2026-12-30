@@ -1,5 +1,5 @@
 import type { MemoryCatalogItemDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { type MemoryStatusLabel, memoryStatusLabels } from '@/shared/memory/formatters';
 
 const TONE_CLASS: Record<MemoryStatusLabel, string> = {

@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { PanelRightClose } from 'lucide-react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 
 export type ContextTab = 'conversation' | 'highlights' | 'sources';
 

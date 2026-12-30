@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { DOWNLOADS_QUERY_KEY, toDownloadState, useDownloadActions, useDownloadsListener } from './useDownloads';
 
@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
-vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
 const row = (id: string, overrides: Partial<DownloadStatus> = {}): DownloadStatus => ({
   id, url: `https://example.org/${id}`, destination: `/models/${id}.gguf`, state: 'Downloading', bytes_downloaded: 10,

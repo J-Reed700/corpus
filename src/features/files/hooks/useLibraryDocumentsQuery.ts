@@ -11,8 +11,8 @@ import {
   sortLibraryDocuments,
   useFileBrowserStore,
 } from '@/features/files/stores/fileBrowserStore';
-import VaultAPI, { type ApiClient } from '@/lib/api';
-import type { CustomCollection, DocumentMetadata } from '@/types/fileBrowser';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
+import type { CustomCollection, DocumentMetadata } from '@/types/domain/fileBrowser';
 
 export const LIBRARY_DOCUMENTS_QUERY_KEY = ['library-documents'] as const;
 const EMPTY_CUSTOM_COLLECTIONS: CustomCollection[] = [];

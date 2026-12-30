@@ -13,7 +13,7 @@ import { listen } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { FolderIndexStatus } from '@/features/explorer/stores/explorerStore';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { ExplorerFolderListDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { folderFileKey } from '@/shared/files/folderFileKeys';

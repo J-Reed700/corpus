@@ -18,7 +18,7 @@ import type {
   TurnModel,
   TurnRecord,
   TurnStep,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 
 /**
  * How one generation turn ended.

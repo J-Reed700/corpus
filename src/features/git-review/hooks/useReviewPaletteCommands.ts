@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { FolderOpen, GitBranch, GitCompareArrows, PanelTop, Pencil } from 'lucide-react';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';

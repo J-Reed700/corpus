@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { whyNotEditable, type FileVersion, type NotEditable } from '@/features/file-edit';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { unwrapApiResult } from '@/types/api/result';
 
 /**

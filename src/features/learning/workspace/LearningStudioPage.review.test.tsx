@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +27,7 @@ vi.mock('@/features/learning/tangents/StudyTangentSelection', async (importOrigi
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), evidence: vi.fn(), review: vi.fn(), plan: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: [] }),
   listLearningPrograms: mocks.list,

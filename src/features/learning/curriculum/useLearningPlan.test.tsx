@@ -7,11 +7,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { useAcceptLearningCurriculumRevision, useLearningPlan } from '@/features/learning/curriculum/useLearningPlan';
 import { useCompleteLearningLesson, useLearningProgram, usePrepareLearningLesson } from '@/features/learning/workspace/useLearningStudio';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import type { LearningPlanDto, LearningProgramDto } from '@/lib/bindings';
 import { LEARNING_PROGRAMS_KEY, learningCoursePlanKey, learningPlanKey, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningPlan: vi.fn(), getLearningProgram: vi.fn(), acceptLearningCurriculumRevision: vi.fn(),
   completeLearningLesson: vi.fn(), prepareLearningLesson: vi.fn(),
 } }));

@@ -6,7 +6,7 @@ import {
   withoutInlineCode,
   type ReferenceReader,
 } from '@/features/reading/model/answerSentences';
-import { findNoteMarks, NOTE_MARKER } from '@/utils/noteCitations';
+import { findNoteMarks, NOTE_MARKER } from '@/utils/chat/noteCitations';
 
 const noteReader: ReferenceReader = {
   numbersIn: (sentence) => findNoteMarks(sentence).map((mark) => mark.number),

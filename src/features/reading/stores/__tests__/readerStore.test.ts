@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import {
   READER_DEFAULT_WIDTH,

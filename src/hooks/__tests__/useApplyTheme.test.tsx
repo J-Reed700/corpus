@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useAppearanceStore } from '@/stores/appearanceStore';
 
-import { useApplyTheme, useEffectiveTheme } from '../useApplyTheme';
+import { useApplyTheme, useEffectiveTheme } from '../app/useApplyTheme';
 
 const settings = vi.hoisted(() => ({ theme: 'system', loaded: true }));
 vi.mock('@/shared/settings/useSettingsQuery', () => ({

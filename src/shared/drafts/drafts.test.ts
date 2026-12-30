@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 import { clearDraft, flushDrafts, readDraft, setDraft, useDraft } from '@/shared/drafts/drafts';
 
 describe('drafts', () => {

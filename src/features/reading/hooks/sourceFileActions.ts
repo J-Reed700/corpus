@@ -1,4 +1,4 @@
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 
 /** A cited document's current path, by id; the path a citation kept can be stale. */
 export const resolveSourcePath = (documentId: string, api: ApiClient = VaultAPI) => api.getFilePathById(documentId);

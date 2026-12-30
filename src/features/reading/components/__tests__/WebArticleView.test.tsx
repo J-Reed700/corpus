@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui';
 import { WebArticleView } from '@/features/reading/components/WebArticleView';
-import { reply } from '@/tests/replyFixtures';
-import type { SourceWithMetadata } from '@/types/conversation';
-import type { ReplyPiece } from '@/utils/replyPieces';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { ReplyPiece } from '@/utils/chat/replyPieces';
 
 
 // Stable between renders: the reader memoises on these.

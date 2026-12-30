@@ -5,16 +5,16 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { isMacOS } from '@/config/shortcuts';
 import { conversationUiStore, revealInReview, revealOnDiskInReview, reviewFocusFor } from '@/features/chat';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type * as Wire from '@/lib/bindings';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { listFixture, ok, repositoryFixture, reviewFixture, ROOT, settingsFixture } from '../../__tests__/fixtures';
 import { DEFAULT_CHAT_PX, useReviewViewStore } from '../../stores/reviewViewStore';

@@ -4,7 +4,7 @@ import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } fr
 
 import { useApi } from '@/contexts/ApiContext';
 import { fetchConversationList } from '@/features/chat';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type * as Wire from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';

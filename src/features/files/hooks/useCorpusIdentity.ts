@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 
 export interface TypeBucket {

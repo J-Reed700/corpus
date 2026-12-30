@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { FileText, Globe2, Library, LoaderCircle, Type, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { AddSourceResult } from '@/features/learning/lessons/review/AddSourceResult';
 import { ADD_SOURCE_HINT, ADD_SOURCE_LESSON_HINT, addSourceTitle, attachSummary, lessonSourceSummary, progressLine, type AttachSummary } from '@/features/learning/lessons/review/claimReviewCopy';
 import { useAddSource } from '@/features/learning/lessons/review/useAddSource';

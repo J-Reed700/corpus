@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CitationHoverCard } from '@/features/reading/components/CitationHoverCard';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const rect = { top: 400, bottom: 420, left: 100, width: 20, height: 20, right: 120, x: 100, y: 400 } as DOMRect;
 

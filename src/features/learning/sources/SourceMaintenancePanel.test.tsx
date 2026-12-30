@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SourceMaintenancePanel } from '@/features/learning/sources/SourceMaintenancePanel';
 
 const mocks = vi.hoisted(() => ({ workspace: vi.fn(), version: vi.fn(), search: vi.fn(), selector: vi.fn(), remove: vi.fn(), reimport: vi.fn(), semantic: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningSourceWorkspace: mocks.workspace,
   getLearningSourceVersion: mocks.version,
   searchLearningSources: mocks.search,

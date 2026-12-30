@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SupportDto } from '@/lib/bindings';
-import { cites, filePiece, said } from '@/tests/replyFixtures';
-import type { SourceWithMetadata } from '@/types/conversation';
-import type { ReplyPiece } from '@/utils/replyPieces';
+import { cites, filePiece, said } from '@/tests/fixtures/replyFixtures';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { ReplyPiece } from '@/utils/chat/replyPieces';
 
 import { anchoredOccurrences, attachAnchoredOccurrences } from '../occurrences';
 import { anchoredCardDetails } from '../source';

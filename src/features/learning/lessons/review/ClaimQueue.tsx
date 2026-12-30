@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Check, ChevronRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { claimsCount, resolvedChip, SELECT_NONE, SELECT_STATEMENT, selectAll, statementsCount, teachingNotesForYou } from '@/features/learning/lessons/review/claimReviewCopy';
 import { GROUP_MODE_LABELS, type ClaimGroup, type GroupMode } from '@/features/learning/lessons/review/claimReviewPresentation';
 import { ReviewCheckbox } from '@/features/learning/lessons/review/SelectionBar';

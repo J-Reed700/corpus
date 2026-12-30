@@ -6,8 +6,8 @@ import { useApi } from '@/contexts/ApiContext';
 import { createJournal, updateJournal, deleteJournal, journalsQueryOptions } from '@/features/journal/api/queries';
 import { defaultJournalTitle } from '@/features/journal/hooks/useJournalNote';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
-import type { AppNavigate } from '@/hooks/useAppNavigate';
-import type VaultAPI from '@/lib/api';
+import type { AppNavigate } from '@/hooks/app/useAppNavigate';
+import type VaultAPI from '@/lib/api/api';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 

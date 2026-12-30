@@ -7,7 +7,7 @@
  * a tier so the UI can say which of the three happened.
  */
 
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 /**
  * Collapse whitespace, fold case, drop punctuation that OCR/markdown mangles.

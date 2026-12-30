@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { ArrowRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { CheckAnswerScope, RecallAnswerScope } from '@/features/learning/lessons/active/LessonAnswer';
 import { LessonCheck } from '@/features/learning/lessons/active/LessonCheck';
 import { LessonCritiqueAction, LessonCritiqueResult } from '@/features/learning/lessons/active/LessonCritique';
@@ -26,7 +26,7 @@ import type {
   LearningSourceDto,
 } from '@/lib/bindings';
 import { Editable } from '@/shared/edits/Editable';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const LISTEN_CLASS =
   'inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xxs text-text-tertiary transition-colors duration-fast hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';

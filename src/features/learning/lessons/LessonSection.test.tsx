@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonSection, type LessonSectionProps } from '@/features/learning/lessons/LessonSection';
 import { StudyTangentsContext } from '@/features/learning/tangents/StudyTangentSelection';
 import type { LearningPracticeCriterionDto } from '@/lib/bindings';
-import { block } from '@/tests/learningStudioFixtures';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { block } from '@/tests/fixtures/learningStudioFixtures';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 vi.mock('@/features/reading/components/viewers/MarkdownViewer', () => ({
   MarkdownViewer: ({ content }: { content: string }) => <div>{content}</div>,

@@ -8,8 +8,8 @@ import { ApiProvider } from '@/contexts/ApiContext';
 import { useResetLearningLessonPreparation } from '@/features/learning/curriculum/useLearningPlan';
 import type { ResetLearningLessonPreparationResultDto } from '@/lib/bindings';
 import { learningClaimReviewKey } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { ok } from '@/tests/learningStudioFixtures';
+import { ok } from '@/tests/fixtures/learningStudioFixtures';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 it('reads again the claim reviews of the course whose lessons were reset, and no other course’s', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

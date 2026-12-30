@@ -8,7 +8,7 @@ import {
   showPromiseToast,
   showSuccessToast,
   showWarningToast,
-} from '../toast';
+} from '../ui/toast';
 
 const toast = vi.hoisted(() => ({
   success: vi.fn(),

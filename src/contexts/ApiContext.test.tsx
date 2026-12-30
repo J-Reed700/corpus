@@ -6,10 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { fetchConversationList } from '@/features/chat/api/conversationQueryData';
 import { useLessonClaimReview } from '@/features/learning/lessons/review/useLessonClaimReview';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
-import { createTestApi } from '@/tests/apiClient';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { ApiProvider, useApi, type ApiClient } from './ApiContext';
 

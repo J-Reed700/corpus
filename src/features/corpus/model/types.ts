@@ -19,4 +19,4 @@ export type {
   CorpusSourceId,
   CorpusSourceListDto,
   CorpusSourceRef,
-} from '@/types/corpus';
+} from '@/types/domain/corpus';

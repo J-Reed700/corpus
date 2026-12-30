@@ -18,7 +18,7 @@ import type {
   LearningLessonDto,
   LearningProgramDto,
 } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export interface ActiveRecallBrainDumpProps {
   program: LearningProgramDto;

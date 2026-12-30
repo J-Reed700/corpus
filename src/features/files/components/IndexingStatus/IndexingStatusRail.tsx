@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 
 import { Pause, Play, RefreshCw, Square } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import {
   useIndexingControlMutation,
   useIndexingStatusQuery,
 } from '@/features/files/hooks/useIndexingStatusQuery';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 

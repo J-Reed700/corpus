@@ -5,10 +5,10 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { ChatTab } from './ChatTab';
 import { LlmSettingsProvider } from './LlmSettingsProvider';

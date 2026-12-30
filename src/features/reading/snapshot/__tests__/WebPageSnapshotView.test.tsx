@@ -44,7 +44,7 @@ vi.mock('@/shared/ipc/transport', () => ({
     return Promise.resolve({ ok: false, error: `Unexpected command: ${command}` });
   }),
 }));
-vi.mock('@/utils/openExternalUrl', () => ({ openExternalUrl: mocks.openExternalUrl }));
+vi.mock('@/utils/ui/openExternalUrl', () => ({ openExternalUrl: mocks.openExternalUrl }));
 
 const CONVERSATION = 'conv-1';
 const URL_CITED = 'https://www.example.com/2026/10/story';

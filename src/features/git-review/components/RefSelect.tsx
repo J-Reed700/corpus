@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { Cloud, GitBranch, Tag } from 'lucide-react';
 
-import { SearchableSelect, type SearchableOption } from '@/components/ui/SearchableSelect';
-import { useDebounce } from '@/hooks/useDebounce';
+import { SearchableSelect, type SearchableOption } from '@/components/ui/controls/SearchableSelect';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import type * as Wire from '@/lib/bindings';
 
 import { useRefs } from '../api/queries';

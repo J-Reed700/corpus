@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { MicError, type MicHandlers } from './micInput';
 import { FRAME_SAMPLES } from './micProcessor';

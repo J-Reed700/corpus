@@ -1,7 +1,7 @@
 import { queryOptions, useMutation } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { ApiResult } from '@/types';
 
 export interface RecommendedModel {

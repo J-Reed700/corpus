@@ -15,7 +15,7 @@ const listConversationSpaces = vi.fn();
 const listJournals = vi.fn();
 const listPassageReferences = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     listMessageBookmarks: (...args: unknown[]) => listMessageBookmarks(...args),
     listWorkspaceNotes: () => listWorkspaceNotes(),

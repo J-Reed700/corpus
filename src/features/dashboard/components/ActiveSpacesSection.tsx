@@ -1,5 +1,5 @@
 import { SpaceGlyph } from '@/features/spaces';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationSpaceDto } from '@/types';
 

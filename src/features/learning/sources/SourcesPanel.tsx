@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, FileText, Globe2, Plus, RefreshCw, Search, ShieldAlert, Upload, X } from 'lucide-react';
 
 
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useApi } from '@/contexts/ApiContext';
 import { progressLine, recheckLine } from '@/features/learning/lessons/review/claimReviewCopy';
 import { addedByLabel } from '@/features/learning/lessons/review/claimReviewPresentation';
@@ -27,13 +27,13 @@ import {
 } from '@/features/learning/sources/useLearningSources';
 import { useSavedSourceReader } from '@/features/learning/sources/useSavedSourceReader';
 import { useReaderClosesWithOwner } from '@/features/reading';
-import { newId, unwrap } from '@/lib/apiResult';
 import type {
   ClaimAttachProgressDto,
   LearningSourceLibraryItemDto,
   LearningSourcePolicy,
   LearningTrustLevel,
 } from '@/lib/bindings';
+import { newId, unwrap } from '@/lib/contracts/apiResult';
 
 type AddKind = 'web' | 'document' | 'paste';
 type Filter = 'all' | 'updates' | 'pinned' | 'attention';

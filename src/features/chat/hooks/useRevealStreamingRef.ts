@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { revealInFolder } from '@/features/chat/model/folderThreadHost';
-import type { FileTarget } from '@/utils/replyPieces';
+import type { FileTarget } from '@/utils/chat/replyPieces';
 
 /**
  * While a folder thread's answer streams, show the newest file reference it

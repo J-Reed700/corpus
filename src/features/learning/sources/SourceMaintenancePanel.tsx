@@ -13,8 +13,8 @@ import {
 import { useRetry } from '@/features/learning/practice/shared/useRetry';
 import { useCourseIndexStatus } from '@/features/learning/sources/useCourseIndexStatus';
 import { useLearningSourceVersion, useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
-import { newId } from '@/lib/apiResult';
 import type { LearningSourceLibraryItemDto } from '@/lib/bindings';
+import { newId } from '@/lib/contracts/apiResult';
 import { utf16ToByte } from '@/shared/edits/offsets';
 import { learningCourseIndexStatusKey } from '@/shared/queryKeys/learningQueryKeys';
 

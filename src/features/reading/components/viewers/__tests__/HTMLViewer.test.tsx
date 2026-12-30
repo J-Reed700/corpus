@@ -7,8 +7,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { HTMLViewer } from '../HTMLViewer';
 
 const mocks = vi.hoisted(() => ({ readFileContent: vi.fn(), theme: 'dark' }));
-vi.mock('@/lib/api', () => ({ default: { readFileContent: mocks.readFileContent } }));
-vi.mock('@/hooks/useApplyTheme', () => ({ useEffectiveTheme: () => mocks.theme }));
+vi.mock('@/lib/api/api', () => ({ default: { readFileContent: mocks.readFileContent } }));
+vi.mock('@/hooks/app/useApplyTheme', () => ({ useEffectiveTheme: () => mocks.theme }));
 
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

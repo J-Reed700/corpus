@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { invalidatePracticeSessions } from '@/features/learning/api/learningInvalidation';
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 import { sessionApi } from './sessionApi';
 import { useObservation } from './useObservation';

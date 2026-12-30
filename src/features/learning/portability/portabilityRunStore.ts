@@ -5,7 +5,7 @@ import { refreshLearningProgramAfterImport } from '@/features/learning/api/learn
 import { DEFAULT_CONFLICT_POLICY } from '@/features/learning/portability/conflictPolicies';
 import { MOVE_EXPORT_DEFAULTS, packOptionsRequest, type PackExportOptionsValue } from '@/features/learning/portability/PackExportOptions';
 import { failureMessage, nextRetryEntry, type RetryEntry } from '@/features/learning/portability/requestRetry';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type {
   ApplyLearningPackImportRequestDto,
   CancelLearningPackImportPreviewRequestDto,
@@ -16,7 +16,7 @@ import type {
   LearningPackImportPreviewDto,
   PreviewLearningPackImportRequestDto,
 } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 import { LEARNING_PORTABILITY_ROOT, learningPortabilityKey } from '@/shared/queryKeys/learningQueryKeys';
 import { unwrapApiResult as unwrap } from '@/types/api/result';
 

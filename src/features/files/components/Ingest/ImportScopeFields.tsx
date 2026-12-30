@@ -1,13 +1,13 @@
 import type { FC } from 'react';
 
+import { SettingsRow } from '@/components/ui/layout/SettingsSection';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { SettingsRow } from '@/components/ui/SettingsSection';
+} from '@/components/ui/primitives/select';
 import type { ManualCollectionOption } from '@/features/files/hooks/useBatchFileImportSession';
 import type { ConversationSpaceDto } from '@/types';
 

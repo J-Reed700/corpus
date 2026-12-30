@@ -1,7 +1,7 @@
 import {
   type SavedSearchPreset,
   type SourceFilter,
-} from '@/types/fileBrowser';
+} from '@/types/domain/fileBrowser';
 
 import { normalizeToken } from './libraryDocumentFilters';
 

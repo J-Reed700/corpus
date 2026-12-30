@@ -5,7 +5,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 import { useApi } from '@/contexts/ApiContext';
 import { invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
 import type { DeepenLearningSectionResultDto } from '@/lib/bindings';
-import { failureToError } from '@/lib/errorHandling';
+import { failureToError } from '@/lib/errors/errorHandling';
 import { learningSectionDeepDiveKey } from '@/shared/queryKeys/learningQueryKeys';
 
 /**

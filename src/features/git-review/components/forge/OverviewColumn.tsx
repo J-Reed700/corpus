@@ -2,10 +2,10 @@ import type { ReactNode, Ref } from 'react';
 
 import { ChevronsLeft, RefreshCw } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { ChangeRequestHeader } from './ChangeRequestHeader';
 import { ForgeDescription } from './ForgeDescription';

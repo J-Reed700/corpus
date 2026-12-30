@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(), status: vi.fn(), poll: vi.fn(),
   fileDrop: { paths: null as null | ((paths: string[]) => void), dragging: false },
 }));
-vi.mock('@/lib/api', () => ({ default: { startBatchFileImport: mocks.start, getBatchJobStatus: mocks.status } }));
+vi.mock('@/lib/api/api', () => ({ default: { startBatchFileImport: mocks.start, getBatchJobStatus: mocks.status } }));
 vi.mock('@/features/chat/model/attachmentImportPoll', () => ({ pollAttachmentImport: mocks.poll }));
 vi.mock('@/features/chat/hooks/useChatFileDrop', () => ({
   useChatFileDrop: (_ref: unknown, onPaths: (paths: string[]) => void) => { mocks.fileDrop.paths = onPaths; return { isDragging: mocks.fileDrop.dragging }; },

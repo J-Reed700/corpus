@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeStep } from '@/features/chat/controller/messageMetadata';
-import { TurnStepSchema } from '@/types/conversation';
+import { TurnStepSchema } from '@/types/domain/conversation';
 
 const step = {
   id: 'thinking-1', kind: 'generate', label: 'Thinking',

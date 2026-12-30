@@ -10,10 +10,10 @@ import { Button, Input, PageHeader, SettingsRow, SettingsSection, Switch } from 
 import { useApi } from '@/contexts/ApiContext';
 import { probeCustomTool } from '@/features/settings/hooks/connectionProbes';
 import { useJsonFileDialogs } from '@/features/settings/hooks/useJsonFileDialogs';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
 import type { CustomToolSettings as ApiCustomToolSettings } from '@/types/api/settings';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { CUSTOM_TOOL_PRESETS, ROW_ACTION_CLASS, SWITCH_CLASS, normalizeCustomTool } from './shared';
 import { useLlmSettings } from './useLlmSettings';

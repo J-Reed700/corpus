@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
 import type { ChatFigure } from '@/components/TiptapEditor/extensions/chatImage';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { kindLabel, type CommentKind } from '../model/discussions';
 import { prepareMarkdown } from '../model/forgeMarkdown';

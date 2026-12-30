@@ -4,7 +4,7 @@ import type { WorkspaceNote } from '@/types/api/dailyNotes';
 import {
   buildCapturedChatReferenceIndex,
   chatReferenceKey,
-} from '@/utils/chatReferenceIndex';
+} from '@/utils/chat/chatReferenceIndex';
 
 const buildNote = (overrides: Partial<WorkspaceNote>): WorkspaceNote => ({
   id: 'note_default',

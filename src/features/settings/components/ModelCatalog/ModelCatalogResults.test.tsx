@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ModelRecommendation } from '@/types/modelCatalog';
+import type { ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { CATALOG_PAGE_SIZE, ModelCatalogResults } from './ModelCatalogResults';
 

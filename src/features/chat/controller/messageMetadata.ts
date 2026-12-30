@@ -8,13 +8,13 @@ import type {
   SourceWithMetadata,
   TurnRecord,
   TurnStep,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 import {
   ChatImageSchema,
   MessageVerificationSummarySchema,
   RetrievalTraceSchema,
   TurnRecordSchema,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 
 export const parseVerification = (raw: unknown): MessageVerificationSummary | null => {
   if (!raw || typeof raw !== 'object') return null;

@@ -1,6 +1,6 @@
 import { format, startOfWeek } from 'date-fns';
 
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { SourceDto } from '@/lib/bindings';
 import type { SynthesisCitationDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';

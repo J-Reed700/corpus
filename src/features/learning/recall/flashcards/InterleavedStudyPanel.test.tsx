@@ -9,7 +9,7 @@ import { InterleavedStudyPanel } from '@/features/learning/recall/flashcards/Int
 import type { StudyCardDto, StudyDeckDto, StudyDeckSummaryDto } from '@/lib/bindings';
 
 const mocks = vi.hoisted(() => ({ getStudyDeck: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getStudyDeck: mocks.getStudyDeck } }));
+vi.mock('@/lib/api/api', () => ({ default: { getStudyDeck: mocks.getStudyDeck } }));
 
 const summary = (id: string, title: string): StudyDeckSummaryDto => ({
   id, title, focus: '', cardCount: 1, dueCount: 1, quizAttempts: 0, quizCorrect: 0, createdAt: 100,

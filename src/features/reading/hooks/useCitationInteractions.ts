@@ -12,9 +12,9 @@ import type { CitationHover } from '@/features/reading/components/CitationHoverC
 import type { ClaimHover } from '@/features/reading/components/SentenceHoverCard';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type { LinesDto, RevisionTargetDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { createCitationMap } from '@/utils/citations';
-import { revisionFromAttribute } from '@/utils/replyPieces';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { createCitationMap } from '@/utils/chat/citations';
+import { revisionFromAttribute } from '@/utils/chat/replyPieces';
 
 interface CitationInteractionOptions {
   sources: SourceWithMetadata[];

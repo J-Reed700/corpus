@@ -4,7 +4,7 @@ import { createMemoryRouter, Link, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useStudioNavigationGuard } from "@/features/learning/workspace/useStudioNavigationGuard";
-import { registerPendingSave } from "@/lib/pendingSaves";
+import { registerPendingSave } from "@/lib/lifecycle/pendingSaves";
 
 
 function Studio() {

@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { BatchJobSummary } from '@/types/api/batch';
 
-import { deleteBatchJob, getBatchJobDetails, listAllBatchJobs, listBatchJobs, retryFailedItems } from '../batchHistory';
-import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '../batchImport';
+import { deleteBatchJob, getBatchJobDetails, listAllBatchJobs, listBatchJobs, retryFailedItems } from '../files/batchHistory';
+import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '../files/batchImport';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = {
   listBatchJobs: vi.fn(), deleteBatchJob: vi.fn(), retryFailedBatchItems: vi.fn(),
   getBatchJobStatus: vi.fn(), cancelBatchJob: vi.fn(), startBatchUrlImport: vi.fn(),

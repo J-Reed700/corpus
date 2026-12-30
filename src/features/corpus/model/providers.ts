@@ -1,4 +1,4 @@
-import type { CorpusSourceId } from '@/types/corpus';
+import type { CorpusSourceId } from '@/types/domain/corpus';
 
 /**
  * The provider ids the backend registers corpus sources under: each adapter's

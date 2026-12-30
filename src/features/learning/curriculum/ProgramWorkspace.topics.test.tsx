@@ -27,7 +27,7 @@ vi.mock('@/features/learning/memory/MemoryPanels', async (importOriginal) => ({
 }));
 
 const api = vi.hoisted(() => ({ plan: vi.fn(), coursePlan: vi.fn(), planCourse: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan,
   getLearningCoursePlan: api.coursePlan,
   planLearningCourse: api.planCourse,

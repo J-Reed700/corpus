@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { ArrowUpRight, Check, Copy, Quote, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { ReferenceAnnotationStrip } from '@/features/references/components/ReferenceAnnotationStrip';
 import { passageTitle } from '@/features/references/model/inboxItems';
 import type { PassageReferenceDto } from '@/types/api/references';

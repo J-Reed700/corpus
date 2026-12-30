@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActiveModels } from '@/lib/bindings';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { roleDescriptor } from './roleConfig';
 

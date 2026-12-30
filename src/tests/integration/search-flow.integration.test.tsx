@@ -147,7 +147,7 @@ describe('Search flow', () => {
 
   it('opens a result through the API when its row is clicked', async () => {
     searchState.data = [result({ id: 'chunk-1' })];
-    const { VaultAPI } = await import('../../lib/api');
+    const { VaultAPI } = await import('../../lib/api/api');
     const openFileById = vi.fn().mockResolvedValue({
       ok: true,
       data: { action: 'open_external' },

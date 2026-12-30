@@ -6,7 +6,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 
 import { useArtifactStore } from '@/shared/artifacts/artifactStore';
 import { toast } from '@/stores/toastStore';
-import { copyText } from '@/utils/clipboard';
+import { copyText } from '@/utils/ui/clipboard';
 
 import { MermaidFigure } from '../mermaid/MermaidFigure';
 

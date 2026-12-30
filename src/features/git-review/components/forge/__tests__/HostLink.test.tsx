@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HostLink } from '../HostLink';
 
 const openExternalUrl = vi.hoisted(() => vi.fn(async () => true));
-vi.mock('@/utils/openExternalUrl', () => ({ openExternalUrl }));
+vi.mock('@/utils/ui/openExternalUrl', () => ({ openExternalUrl }));
 
 beforeEach(() => openExternalUrl.mockClear());
 

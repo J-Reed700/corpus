@@ -8,7 +8,7 @@ import { useLessonCitationSources } from '@/features/learning/lessons/useLessonC
 import type { LearningCitationDto, LearningLessonEvidenceDto } from '@/lib/bindings';
 
 const mocks = vi.hoisted(() => ({ version: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningSourceVersion: mocks.version } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningSourceVersion: mocks.version } }));
 
 const FULL_TEXT: Record<string, string> = {
   'guide-v1': 'The whole field guide. A carefully chosen passage sits in the middle of it.',

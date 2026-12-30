@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { ArrowUpRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { CORPUS_PROVIDER, useCorpusSourcesQuery, type CorpusSourceDto } from '@/features/corpus';
 import { useIndexedFoldersQuery } from '@/features/files/hooks/useIndexedFoldersQuery';
 import { formatFolderDisplayName } from '@/features/files/model/documentMetadata';
@@ -12,7 +12,7 @@ import {
   type CustomCollection,
   type LibraryScope,
   type SavedSearchPreset,
-} from '@/types/fileBrowser';
+} from '@/types/domain/fileBrowser';
 
 interface LibraryRailProps {
   scope: LibraryScope;

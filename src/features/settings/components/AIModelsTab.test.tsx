@@ -3,13 +3,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { ActiveModels, ModelRef } from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { isCloudProvider, resolveDefaultChatOption } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { isCloudProvider, resolveDefaultChatOption } from '@/utils/chat/chatModelSelection';
 
 import { AIModelsTab } from './AIModelsTab';
 import { LlmSettingsProvider } from './AITab/LlmSettingsProvider';

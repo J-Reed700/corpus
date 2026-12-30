@@ -8,7 +8,7 @@ import { OutlineCitation, OutlineEvidenceStatus } from '@/features/learning/curr
 import type { LearningOutlineCitationDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ evidence: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningOutlineEvidence: api.evidence } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningOutlineEvidence: api.evidence } }));
 
 function Evidence() {
   const report = useLearningOutlineEvidence('course', 1);

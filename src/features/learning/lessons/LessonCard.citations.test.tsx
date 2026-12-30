@@ -9,11 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import type { LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto } from '@/lib/bindings';
-import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
-import { cites, said } from '@/tests/replyFixtures';
+import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
+import { cites, said } from '@/tests/fixtures/replyFixtures';
 
 const api = vi.hoisted(() => ({ plan: vi.fn(), review: vi.fn(), index: vi.fn(), evidence: vi.fn(), version: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan, getLearningLessonClaimReview: api.review, getLearningLessonEvidence: api.evidence, courseIndexStatus: api.index,
   getLearningSourceVersion: api.version,
 } }));

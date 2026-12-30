@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { Check, X } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/primitives/badge';
 import { drillMeta, kindOf } from '@/features/learning/drills/drillMaterial';
 import { durationText, momentOf, percentText, plural } from '@/features/learning/drills/reveal/revealCopy';
 import { leadingLine } from '@/features/learning/drills/reveal/revealPresentation';

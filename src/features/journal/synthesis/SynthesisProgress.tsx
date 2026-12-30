@@ -6,9 +6,9 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { Button } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { SynthesisStage } from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import { dismissSynthesis, isSynthesisLive, rememberSynthesis, retrySynthesis, synthesisKeys, useJournalSyntheses, type JournalSynthesisDto } from './api';

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 
 import { CitationCard, citationCardProps } from '@/features/reading/citations';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 export interface CitationHover {
   number: number;

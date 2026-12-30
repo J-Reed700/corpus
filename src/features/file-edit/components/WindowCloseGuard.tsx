@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { isTauri } from '@tauri-apps/api/core';
 
-import { registerShutdownHold } from '@/lib/shutdownHolds';
+import { registerShutdownHold } from '@/lib/lifecycle/shutdownHolds';
 import { closeCurrentWindow } from '@/shared/runtime/nativeWindow';
 import { registerReloadGuard } from '@/shared/runtime/reloadGuard';
 import { toast } from '@/stores/toastStore';

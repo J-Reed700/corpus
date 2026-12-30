@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 import { ChevronDown, Info, PanelRightClose, PanelRightOpen, SlidersHorizontal } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { CourseNavigator } from '@/features/learning/curriculum/CourseNavigator';
 import { OutlineCitation } from '@/features/learning/curriculum/OutlineEvidence';
 import type { WorkspaceTab } from '@/features/learning/curriculum/workspaceTabModel';

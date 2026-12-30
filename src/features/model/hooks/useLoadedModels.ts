@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { LoadedModelDto, ModelRef } from '@/lib/bindings';
-import { sameModelRef } from '@/utils/chatModelSelection';
+import { sameModelRef } from '@/utils/chat/chatModelSelection';
 
 /**
  * The models loaded right now. Invalidated when a turn pins its model, which

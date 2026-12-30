@@ -7,9 +7,9 @@ import type { ApiClient } from '@/contexts/ApiContext';
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
 import { StudyTangentsContext } from '@/features/learning/tangents/StudyTangentSelection';
 import type { CourseIndexStatusDto, LearningLessonDto, LearningPlanDto, LearningProgramDto } from '@/lib/bindings';
-import { block, lesson as lessonFixture, ok, program as programFixture } from '@/tests/learningStudioFixtures';
-import { apiFailure } from '@/tests/plainErrors';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { block, lesson as lessonFixture, ok, program as programFixture } from '@/tests/fixtures/learningStudioFixtures';
+import { apiFailure } from '@/tests/helpers/plainErrors';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 vi.mock('@/features/reading/components/viewers/MarkdownViewer', () => ({
   MarkdownViewer: ({ content }: { content: string }) => <div>{content}</div>,

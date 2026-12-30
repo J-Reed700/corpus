@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const api = vi.hoisted(() => ({
   startBatchFileImport: vi.fn(),
@@ -27,7 +27,7 @@ const drop = vi.hoisted(() => ({
 const loadConversationLinkedDocuments = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 
-vi.mock('@/lib/api', () => ({ VaultAPI: api, default: api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: api, default: api }));
 vi.mock('@/features/chat/model/attachmentImportPoll', () => ({ pollAttachmentImport: poll }));
 vi.mock('@/features/chat/hooks/useChatFileDrop', () => ({
   useChatFileDrop: (_ref: unknown, onDrop: (paths: string[]) => void) => {

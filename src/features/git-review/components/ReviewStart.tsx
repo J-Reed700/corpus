@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 
 import { ArrowRight, FileText, FolderOpen, GitCompareArrows, Map, MessageSquarePlus, Pencil, Table2 } from 'lucide-react';
 
-import { PageHeader, SectionHeading } from '@/components/ui/PageHeader';
+import { PageHeader, SectionHeading } from '@/components/ui/layout/PageHeader';
 import { isMacOS } from '@/config/shortcuts';
 import { useExplorerFolders } from '@/features/explorer';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
 
 import { DocumentReviewDialog } from './DocumentReviewDialog';

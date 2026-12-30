@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { useCitationInteractions } from '@/features/reading/hooks/useCitationInteractions';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const source: SourceWithMetadata = {
   documentId: 'course:v1',

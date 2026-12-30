@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Pencil, Trash2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import type * as Wire from '@/lib/bindings';
 
 import { CommentBody, KindChip } from './CommentBody';

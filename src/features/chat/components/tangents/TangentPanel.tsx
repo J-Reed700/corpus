@@ -3,9 +3,9 @@ import { useCallback, useRef, useState, type ComponentType } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';
 
-import { CodeExcerpt } from '@/components/CodeExcerpt';
+import { CodeExcerpt } from '@/components/CodeExcerpt/CodeExcerpt';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
 import { usePromoteTangentMutation } from '@/features/chat/hooks/useConversationTangents';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
@@ -13,7 +13,7 @@ import type { CodeAnchorDto, ConversationTangentDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-import { describeLineRange, quotedLines, shortRevision } from '@/utils/codeRange';
+import { describeLineRange, quotedLines, shortRevision } from '@/utils/formatting/codeRange';
 
 import { TangentConversation } from './TangentConversation';
 

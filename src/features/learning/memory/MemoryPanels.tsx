@@ -5,10 +5,10 @@ import { BookOpen, Check, ExternalLink, FileText, LoaderCircle, Pause, PencilLin
 import { useInRouterContext } from 'react-router';
 
 import { TiptapEditor } from '@/components/TiptapEditor';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { SaveStatus } from '@/components/ui/SaveStatus';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SaveStatus } from '@/components/ui/display/SaveStatus';
+import { Button } from '@/components/ui/primitives/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/primitives/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useApi } from '@/contexts/ApiContext';
 import { createNoteSaveQueue, WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/shell';
@@ -20,9 +20,9 @@ import { CardText, cardPreview } from '@/features/learning/recall/CardText';
 import { CardLifecycleDialogs, type CardTarget } from '@/features/learning/recall/flashcards/CardLifecycleDialogs';
 import { fromNow, MAX_ATTEMPTS, RELEARN_GAP } from '@/features/learning/recall/flashcards/retrieval';
 import { useSetFlashcardSuspended } from '@/features/learning/recall/flashcards/useFlashcards';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { LearningCardDraftDto, LearningCardOriginDto, LearningMemoryDto, LearningProgramDto, StudyCardDto, WorkspaceNoteDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 import { Editable } from '@/shared/edits/Editable';
 import { openEditor } from '@/shared/edits/editorStore';
 import { useNoteAutosave } from '@/shared/notes/useNoteAutosave';

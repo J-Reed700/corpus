@@ -9,15 +9,15 @@ import { CONFLICT_POLICIES } from '@/features/learning/portability/conflictPolic
 import { ImportCourseFlow } from '@/features/learning/portability/ImportCourseFlow';
 import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const mocks = vi.hoisted(() => ({ open: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), flush: vi.fn(), onImported: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.open }));
-vi.mock('@/lib/pendingSaves', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/pendingSaves')>(),
+vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>(),
   flushPendingSaves: mocks.flush,
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   previewLearningPackImport: mocks.preview,
   applyLearningPackImport: mocks.apply,
   cancelLearningPackImportPreview: mocks.cancel,

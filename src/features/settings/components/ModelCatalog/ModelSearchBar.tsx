@@ -10,7 +10,7 @@ import { Search, X } from 'lucide-react';
 
 import { settingsFieldClass } from '@/components/ui';
 import { useModelCatalog } from '@/features/model';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 
 export function ModelSearchBar() {

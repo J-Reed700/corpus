@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/navigation/appNavigator', () => ({ navigateApp: vi.fn() }));
 vi.mock('@/features/model/hooks/useModelCatalog', () => ({ useModelCatalog: () => mocks.catalog }));
-vi.mock('@/lib/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
+vi.mock('@/lib/api/api', () => ({ default: mocks.api, VaultAPI: mocks.api }));
 
 const GB = 1_073_741_824;
 const status = (overrides: Record<string, unknown> = {}) => JSON.stringify({

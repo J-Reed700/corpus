@@ -8,7 +8,7 @@ import {
   type WorkspaceContextStripProps,
 } from '@/features/learning/curriculum/WorkspaceContextStrip';
 import type { LearningModuleDto } from '@/lib/bindings';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 const tides: LearningModuleDto = {
   id: 'module-tides',

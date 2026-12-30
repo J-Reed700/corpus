@@ -5,12 +5,12 @@ import { Loader2, AlertCircle, ExternalLink, Link2 } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { readCorpusEntryText, readingKeys, readSourceText } from '@/features/reading/hooks/readSourceFile';
-import { useEffectiveTheme } from '@/hooks/useApplyTheme';
-import type { ApiClient } from '@/lib/api';
+import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
+import type { ApiClient } from '@/lib/api/api';
 import type { SavedWebArticleDto } from '@/lib/bindings';
-import type { CorpusSourceRef } from '@/types/corpus';
-import { openExternalUrl } from '@/utils/openExternalUrl';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { htmlReadingDocument } from './htmlReadingDocument';
 

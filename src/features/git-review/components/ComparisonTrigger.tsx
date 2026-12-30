@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { ChevronDown, GitCompareArrows } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type * as Wire from '@/lib/bindings';
 
 import { ComparisonPicker } from './ComparisonPicker';

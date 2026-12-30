@@ -11,7 +11,7 @@ import { useCallback, useState } from 'react';
 
 import { create } from 'zustand';
 
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 const STORAGE_KEY = 'lattice.drafts';
 const WRITE_DEBOUNCE_MS = 250;

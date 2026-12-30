@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { focusReturnTarget } from '@/lib/focusReturn';
+import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { focusReturnTarget } from '@/lib/dom/focusReturn';
 
 /** The same test as Tailwind's `max-lg`, below which the panel lies over the list. */
 const COVERS_LIST_MEDIA = 'not all and (min-width: 64rem)';

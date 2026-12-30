@@ -2,7 +2,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import { FILE_MARK, fileLabel, markIndex, type FileTarget } from '@/utils/replyPieces';
+import { FILE_MARK, fileLabel, markIndex, type FileTarget } from '@/utils/chat/replyPieces';
 
 import { fileRefFromHref, type LineRange } from './fileRefs';
 

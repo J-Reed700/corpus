@@ -16,8 +16,8 @@ import {
   learningRecallKey,
   learningSourcesKey,
 } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { ok } from '@/tests/learningStudioFixtures';
+import { ok } from '@/tests/fixtures/learningStudioFixtures';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 const recall = { programId: 'birding', cards: [], duplicates: [], dueCount: 0, schedulerDisclosure: '' } satisfies LearningRecallWorkspaceDto;
 const review = { reviewId: 'review-1', programId: 'birding', cardId: 'warbler-song', expectedReviewCount: 2, rating: 'good', selectedOption: null } satisfies ReviewLearningRecallCardRequestDto;

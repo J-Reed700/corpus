@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SourceCitations } from '@/features/reading/components/SourceCitations';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const source = (overrides: Partial<SourceWithMetadata>): SourceWithMetadata => ({
   documentId: 'doc-1',

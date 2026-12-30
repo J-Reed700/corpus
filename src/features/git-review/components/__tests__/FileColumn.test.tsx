@@ -4,10 +4,10 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import type * as Wire from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { codeTangentState, resetCodeTangents, tangentFixture } from '../../__tests__/codeTangentsMock';
 import { anchorFixture, commentFixture, discussionFixture } from '../../__tests__/discussionFixtures';

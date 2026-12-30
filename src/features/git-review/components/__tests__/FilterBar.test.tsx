@@ -4,10 +4,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { ok, listFixture } from '../../__tests__/fixtures';
 import { useReviewFiles } from '../../api/queries';

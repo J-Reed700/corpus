@@ -13,7 +13,7 @@ import { PracticeWorkbenchPanel } from '@/features/learning/practice/PracticeWor
 import { PracticeSession } from '@/features/learning/practice/session/PracticeSession';
 import { StatusLine } from '@/features/learning/practice/shared/StatusLine';
 import type * as Wire from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 import { CODING_LANGUAGE, MOCK_DIFFICULTY, type StartAction } from './practiceChoices';
 import { PracticeHome } from './PracticeHome';

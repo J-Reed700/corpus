@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { RetrievalTraceSchema } from '../conversation';
+import { RetrievalTraceSchema } from '../domain/conversation';
 
 it('keeps the trace with an over-long unavailable reason whole', () => {
   const parsed = RetrievalTraceSchema.safeParse({

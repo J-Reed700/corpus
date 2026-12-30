@@ -4,7 +4,7 @@ import { Check, GitBranch, MessageSquare } from 'lucide-react';
 
 import { useDirtyPaths } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { Minimap } from './Minimap';
 import { NotInRound } from './NotInRound';

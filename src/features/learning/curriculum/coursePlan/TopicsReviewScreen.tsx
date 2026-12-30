@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { ArrowLeft } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Button } from '@/components/ui/primitives/button';
 import { CoursePlanStatus, IDEAS_SEPARATOR } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
 import { TopicLists } from '@/features/learning/curriculum/coursePlan/TopicLists';
 import { useTopicsChangeStore } from '@/features/learning/curriculum/coursePlan/topicsChangeStore';

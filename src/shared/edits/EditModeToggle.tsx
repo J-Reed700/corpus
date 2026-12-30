@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 import { Pencil } from 'lucide-react';
 
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/primitives/button';
+import { cn } from '@/lib/dom/utils';
 
 import { useEditMode } from './editMode';
 

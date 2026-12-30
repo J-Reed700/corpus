@@ -2,7 +2,7 @@ import Image, { type ImageOptions } from '@tiptap/extension-image';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { NodeView } from '@tiptap/pm/view';

@@ -6,12 +6,12 @@ import {
   useBatchUrlImportStore,
 } from '@/features/files/stores/batchUrlImportStore';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { toast } from '@/stores/toastStore';
 import type { CorpusShapeDto } from '@/types';
 import type { BatchJobItem } from '@/types/api/batch';
-import { listAllBatchJobs } from '@/utils/batchHistory';
-import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '@/utils/batchImport';
+import { listAllBatchJobs } from '@/utils/files/batchHistory';
+import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '@/utils/files/batchImport';
 
 const BATCH_POLL_INTERVAL_MS = 800;
 const BATCH_POLL_TIMEOUT_MS = 180000;

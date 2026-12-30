@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 
 import { BookOpen, ExternalLink, GitBranch, Pencil } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import { useRenameConversation } from '@/features/chat';
 import { useAllTangents } from '@/features/learning/tangents/useLearningTangents';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { LearningTangentDto } from '@/lib/bindings';
-import type { StudyDestination } from '@/lib/studyActivity';
+import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { useOptionalConversationsStore } from '@/shared/conversations/conversationsStore';
 
 export interface CourseTangentsSectionProps {

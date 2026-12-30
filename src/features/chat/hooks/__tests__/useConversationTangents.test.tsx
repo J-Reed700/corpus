@@ -9,7 +9,7 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationTangentsQuery, usePromoteTangentMutation } from '../useConversationTangents';
 
 const h = vi.hoisted(() => ({ api: { listConversationTangents: vi.fn(), promoteConversationTangent: vi.fn() } }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

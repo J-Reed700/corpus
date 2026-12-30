@@ -7,9 +7,9 @@ import type {
   ModelRecommendation,
   ModelCatalogCacheStats,
 } from '@/types';
-import type { DownloadModelResponse } from '@/types/download';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import type { SearchModelCatalogRequest } from '@/types/modelCatalog';
+import type { DownloadModelResponse } from '@/types/models/download';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import type { SearchModelCatalogRequest } from '@/types/models/modelCatalog';
 
 export const modelApi = {
   /**

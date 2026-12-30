@@ -14,10 +14,10 @@ import {
   findPassagePage,
 } from '@/features/reading/model/pdfPassageSearch';
 import type { ApiResult } from '@/types';
-import type { PassageLocator, PassageMatchTier } from '@/types/conversation';
-import type { CorpusSourceRef } from '@/types/corpus';
-import { assetUrl } from '@/utils/assetUrl';
-import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '@/utils/fileSources';
+import type { PassageLocator, PassageMatchTier } from '@/types/domain/conversation';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
+import { assetUrl } from '@/utils/files/assetUrl';
+import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '@/utils/files/fileSources';
 
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';

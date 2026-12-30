@@ -8,7 +8,7 @@ import {
 } from '@/features/reading/model/articleBlocks';
 import { blocksWithin, inlineRuns, type InlineRun } from '@/features/reading/model/inlineMarkdown';
 import { toast } from '@/stores/toastStore';
-import { whyExternalUrlDidNotOpen } from '@/utils/openExternalUrl';
+import { whyExternalUrlDidNotOpen } from '@/utils/ui/openExternalUrl';
 
 /** A passage to mark, as an offset range into the article's text. */
 export interface ArticlePassage {

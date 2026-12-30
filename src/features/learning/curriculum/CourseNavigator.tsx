@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Check, Circle } from 'lucide-react';
 
-import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { SearchableSelect } from '@/components/ui/controls/SearchableSelect';
 import type { LearningModuleDto } from '@/lib/bindings';
 
 /** Course-specific labels and progress belong here; the pickers are shared UI. */

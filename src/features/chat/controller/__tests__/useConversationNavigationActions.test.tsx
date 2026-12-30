@@ -6,7 +6,7 @@ import { conversationUiStore } from '@/features/chat/stores/conversationUiStore'
 import { spaceKeys } from '@/features/spaces/api/queries';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useConversationNavigationActions } from '../useConversationNavigationActions';
 
@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
     listConversationWebSources: vi.fn(),
   },
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const refused = (error: string) => ({ ok: false as const, error });

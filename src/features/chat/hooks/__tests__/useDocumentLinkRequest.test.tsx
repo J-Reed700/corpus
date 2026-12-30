@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   },
   loadLinkedDocuments: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: unknown) => unknown) => select({ loadConversationLinkedDocuments: h.loadLinkedDocuments }),
 }));

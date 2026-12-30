@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 
 const h = vi.hoisted(() => ({ navigate: vi.fn(), capture: vi.fn() }));
 vi.mock('react-router', () => ({ useNavigate: () => h.navigate }));
-vi.mock('@/utils/diagnostics', () => ({ diagnostics: { capture: h.capture } }));
+vi.mock('@/utils/diagnostics/diagnostics', () => ({ diagnostics: { capture: h.capture } }));
 
 describe('useAppNavigate', () => {
   beforeEach(() => {

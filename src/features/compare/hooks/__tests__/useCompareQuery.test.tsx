@@ -10,7 +10,7 @@ import { compareQueryKey, useCompareQuery } from '../useCompareQuery';
 
 const compareDocuments = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { compareDocuments: (...args: unknown[]) => compareDocuments(...args) };
   return { VaultAPI: api, default: api };
 });

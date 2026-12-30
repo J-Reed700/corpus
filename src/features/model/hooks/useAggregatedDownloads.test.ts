@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { DownloadState, DownloadStatus } from '@/types/downloads';
+import type { DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 import { useAggregatedDownloads } from './useAggregatedDownloads';
 

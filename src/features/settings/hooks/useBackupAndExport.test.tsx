@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   api: { createBackup: vi.fn(), exportMarkdown: vi.fn(), exportJson: vi.fn(), showInFolder: vi.fn(), listBackups: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 
 let client: QueryClient;

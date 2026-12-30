@@ -11,8 +11,8 @@ import {
 } from 'date-fns';
 import { Loader2, PanelLeft } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { SidebarHeader, SidebarSearch, SidebarTabs } from '@/components/ui/SidebarHeader';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { SidebarHeader, SidebarSearch, SidebarTabs } from '@/components/ui/layout/SidebarHeader';
 import { PassageListItem } from '@/features/references/components/PassageListItem';
 import { ReferenceListItem } from '@/features/references/components/ReferenceListItem';
 import { ReferenceOriginPicker } from '@/features/references/components/ReferenceOriginPicker';
@@ -24,8 +24,8 @@ import type {
 import type { InboxItem } from '@/features/references/model/inboxItems';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type { PassageReferenceDto } from '@/types/api/references';
-import { chatReferenceKey } from '@/utils/chatReferenceIndex';
-import { createObserveElementRect } from '@/utils/virtualizerRect';
+import { chatReferenceKey } from '@/utils/chat/chatReferenceIndex';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 
 interface ReferenceListProps {

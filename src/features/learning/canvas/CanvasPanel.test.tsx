@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CanvasPanel from '@/features/learning/canvas/CanvasPanel';
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
 import type { JsonValue, LearningCanvasDto, LearningCanvasWorkspaceDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 
 
 
@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   createLearningCanvasSnapshot: vi.fn(), restoreLearningCanvasSnapshot: vi.fn(),
   exportScene: vi.fn(),
 }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: api }));
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: api }));
 vi.mock('@excalidraw/excalidraw', () => ({ serializeAsJSON: (elements: unknown[], _state: unknown, _files: unknown, source: string) => JSON.stringify({ type: 'excalidraw', version: 2, source, elements, appState: {}, files: {} }) }));
 vi.mock('@/features/learning/canvas/CanvasSurface', async () => {
   const React = await import('react');

@@ -3,7 +3,7 @@ import { useCallback, useContext } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/queryClient';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
 
 /**
  * Append markdown to the journal page written to last. The result names the

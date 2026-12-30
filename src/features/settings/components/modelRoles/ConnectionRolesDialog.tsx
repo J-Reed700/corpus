@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 
 interface ConnectionRolesDialogProps {
   title: string;

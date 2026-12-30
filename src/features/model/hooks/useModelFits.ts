@@ -1,9 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { FitVerdictDto, ModelFileRefDto } from '@/lib/bindings';
-import type { ModelMetadata } from '@/types/modelCatalog';
+import type { ModelMetadata } from '@/types/models/modelCatalog';
 
 /** What a row shows for its fit: a verdict, `null` while its size is read, `'unknown'` when it could not be, `undefined` for no label. */
 export type ShownFit = FitVerdictDto | 'unknown' | null | undefined;

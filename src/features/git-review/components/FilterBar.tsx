@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 
 import { Plus, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Menu, MenuItem } from '@/components/ui/Menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Menu, MenuItem } from '@/components/ui/controls/Menu';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { FilterRuleEditor } from './FilterRuleEditor';
 import {

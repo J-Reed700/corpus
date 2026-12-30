@@ -1,6 +1,6 @@
 import { AlertCircle, Loader2, RotateCcw } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export type StatusState =
   | { kind: 'idle' }

@@ -11,7 +11,7 @@ import type {
   LearningLessonDto,
   LearningProgramDto,
 } from '@/lib/bindings';
-import { lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
+import { lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 
 function makeLesson(
   id: string,

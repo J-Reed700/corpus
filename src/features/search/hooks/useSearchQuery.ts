@@ -1,9 +1,9 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
-import { describeFailure } from '@/lib/errorHandling';
-import { SETTINGS_QUERY_KEY } from '@/lib/queryClient';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
+import { describeFailure } from '@/lib/errors/errorHandling';
+import { SETTINGS_QUERY_KEY } from '@/lib/query/queryClient';
 import { type SearchResult } from '@/types';
 import type { AppSettings } from '@/types/api/settings';
 

@@ -9,7 +9,7 @@ import type { LearningVerifierAuditDto } from '@/lib/bindings';
 import { learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningProgramVerifierAudit: api.get, setLearningProgramVerifierAudit: api.set } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningProgramVerifierAudit: api.get, setLearningProgramVerifierAudit: api.set } }));
 
 const off: LearningVerifierAuditDto = {
   programId: 'program-1', on: false, webSearch: false, consentAt: null, consentProvider: null, verifier: null,

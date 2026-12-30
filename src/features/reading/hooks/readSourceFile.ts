@@ -1,9 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { isInternalFilesPath } from '@/shared/sources/libraryPaths';
-import type { CorpusSourceRef } from '@/types/corpus';
-import { assetUrl } from '@/utils/assetUrl';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
+import { assetUrl } from '@/utils/files/assetUrl';
 
 /** Paths inside `~/.lattice/files` match `assetProtocol.scope` in `tauri.conf.json`. */
 export function isScopedAssetPath(path: string): boolean {

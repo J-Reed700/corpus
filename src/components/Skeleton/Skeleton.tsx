@@ -17,7 +17,7 @@
 
 import React from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export interface SkeletonProps {
   /** Width of skeleton (CSS value or number for pixels) */

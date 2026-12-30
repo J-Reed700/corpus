@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { INDEXED_FOLDERS_QUERY_KEY } from './useIndexedFoldersQuery';
 import {
@@ -35,7 +35,7 @@ const h = vi.hoisted(() => ({
     removeIndexedFile: vi.fn(),
   },
 }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

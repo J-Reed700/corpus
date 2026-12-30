@@ -2,9 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { lensFixture, ok, reviewFixture, savedLensFixture } from '../../__tests__/fixtures';
 import { LensPicker } from '../LensPicker';

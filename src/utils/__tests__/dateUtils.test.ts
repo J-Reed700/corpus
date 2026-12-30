@@ -5,7 +5,7 @@ import {
   formatRelativeTime,
   getDateGroup,
   groupBy,
-} from '../dateUtils';
+} from '../formatting/dateUtils';
 
 const NOW = new Date('2026-10-08T18:00:00');
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

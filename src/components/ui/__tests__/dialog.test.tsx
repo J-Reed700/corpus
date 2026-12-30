@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastContainer } from '@/components/Toast/ToastContainer';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useToastStore } from '@/stores/toastStore';
 
 function Harness({ hideClose = false, unstyled = false }: { hideClose?: boolean; unstyled?: boolean }) {

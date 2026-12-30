@@ -11,7 +11,7 @@ import {
   startBatchUrlImportRun,
 } from '@/features/files/hooks/batchUrlImportRunner';
 import { useBatchUrlImportStore } from '@/features/files/stores/batchUrlImportStore';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { useToastStore } from '@/stores/toastStore';
 import type { BatchJobStatus } from '@/types/api/batch';
 import type { UrlPreview } from '@/types/api/web';

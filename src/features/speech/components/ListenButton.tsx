@@ -1,6 +1,6 @@
 import { Loader2, Pause, Play, Square, Volume2 } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useListen } from '../hooks/useSpeech';
 

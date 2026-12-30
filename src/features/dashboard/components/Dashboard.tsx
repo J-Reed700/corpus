@@ -12,7 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 
-import { RollingNumber } from '@/components/ui/RollingNumber';
+import { RollingNumber } from '@/components/ui/display/RollingNumber';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -26,13 +26,13 @@ import {
 import { fromRecentDocument } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
 import { openSpacesInOrder, useSpacesQuery } from '@/features/spaces';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import type { RecentDocument } from '@/types';
 import type { ConversationMessageBookmarkDto } from '@/types/api/conversation';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { formatBytes, formatRelativeTime } from '@/utils/formatters';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { formatBytes, formatRelativeTime } from '@/utils/formatting/formatters';
 
 import { ActiveSpacesSection } from './ActiveSpacesSection';
 import { ContinueLearningSection } from './ContinueLearningSection';

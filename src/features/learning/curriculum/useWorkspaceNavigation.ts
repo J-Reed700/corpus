@@ -4,8 +4,8 @@ import type { ProgramRecallView } from '@/features/learning/curriculum/ProgramRe
 import { WORKSPACE_PANEL_ID, type SourcesView, type WorkspaceTab } from '@/features/learning/curriculum/workspaceTabModel';
 import { usePracticeView } from '@/features/learning/practice/home/usePracticeView';
 import type { LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
-import type { StudyDestination, StudyTab } from '@/lib/studyActivity';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
+import type { StudyDestination, StudyTab } from '@/lib/lifecycle/studyActivity';
 
 const isDraftTab = (next: WorkspaceTab) => next === 'lessons' || next === 'sources' || next === 'portability';
 

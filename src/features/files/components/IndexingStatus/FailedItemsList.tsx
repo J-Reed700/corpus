@@ -4,8 +4,8 @@ import {
   useRemoveIndexedFileMutation,
   useRetryIndexedFileMutation,
 } from '@/features/files/hooks/useIndexingStatusQuery';
-import { describeError } from '@/lib/errorHandling';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
+import { describeError } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
 import type { IndexingFailure } from '@/types/api/indexing';
 

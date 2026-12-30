@@ -18,8 +18,8 @@
 
 import type { ActiveModels } from '@/lib/bindings';
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { modelRefForRow, sameModelRef } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { modelRefForRow, sameModelRef } from '@/utils/chat/chatModelSelection';
 
 export type RoleId = 'chat' | 'utility' | 'embedding' | 'learning' | 'verifier';
 

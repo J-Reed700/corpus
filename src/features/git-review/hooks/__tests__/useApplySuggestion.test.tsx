@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as Wire from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { apiWrapper } from '@/tests/renderWithApi';
+import { apiWrapper } from '@/tests/helpers/renderWithApi';
 
 import { anchorFixture, commentFixture, discussionFixture, draftFixture } from '../../__tests__/discussionFixtures';
 import { bufferOf, fileEdit, fileOnDisk, resetFileEdit, typedInto } from '../../__tests__/fileEditMock';

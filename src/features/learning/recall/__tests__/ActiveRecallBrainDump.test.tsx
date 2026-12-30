@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   reviewStudyCard: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     getStudyDeck: mocks.getStudyDeck,
     reviewStudyCard: mocks.reviewStudyCard,

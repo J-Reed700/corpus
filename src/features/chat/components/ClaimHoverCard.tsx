@@ -1,8 +1,8 @@
 import { CircleCheck, CircleDashed, CircleHelp, CircleX } from 'lucide-react';
 
 import { type ClaimHover, SentenceHoverCard } from '@/features/reading';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
-import { sanitizeFileName } from '@/utils/sanitize';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
+import { sanitizeFileName } from '@/utils/formatting/sanitize';
 
 interface ClaimHoverCardProps {
   hover: ClaimHover | null;

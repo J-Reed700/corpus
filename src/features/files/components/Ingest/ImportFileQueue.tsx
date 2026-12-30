@@ -2,12 +2,12 @@ import type { FC } from 'react';
 
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
 import type { BatchImportFileItem } from '@/features/files/hooks/useBatchFileImportSession';
 import { formatDisplayPath } from '@/features/files/model/documentMetadata';
 import type { SourceGroup } from '@/lib/bindings';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 interface ActiveImportOperation {
   processedFiles: number;

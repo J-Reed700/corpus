@@ -11,7 +11,7 @@ import {
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-import { registerMessageMountRequester } from '@/utils/chatMessageNavigation';
+import { registerMessageMountRequester } from '@/utils/chat/chatMessageNavigation';
 
 export interface VirtualizedMessageListHandle {
   scrollToIndex: (index: number, options?: { align?: 'auto' | 'center' | 'end' | 'start'; behavior?: 'auto' | 'smooth' }) => void;

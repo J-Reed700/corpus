@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, GitBranch, Pencil, Trash2, X } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import {
   ChatPanel,
   conversationUiStore,
@@ -15,7 +15,7 @@ import {
 } from '@/features/chat';
 import { invalidateLearningTangents } from '@/features/learning/api/learningInvalidation';
 import { CitationVisibilityToggle } from '@/features/reading';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { LearningTangentDto } from '@/lib/bindings';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';

@@ -2,7 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { isMacOS } from '../../config/shortcuts';
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
+import { useKeyboardShortcuts } from '../../hooks/ui/useKeyboardShortcuts';
 
 describe('Global Shortcuts Integration', () => {
   const modKey = isMacOS() ? { metaKey: true } : { ctrlKey: true };

@@ -1,6 +1,6 @@
 import type { ChangeEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 export type SelectionAction = {
   label: string;

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { CorpusShapeDto } from '@/types';
 
 export const CORPUS_SHAPE_QUERY_KEY = ['corpus', 'shape'] as const;

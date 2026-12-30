@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import { persistedRequestIds } from '@/features/chat/controller/optimisticMessages';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
-import type { ConversationMessage, OptimisticMessage } from '@/types/conversation';
+import type { ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
 
 const EMPTY_REAL_MESSAGES: ConversationMessage[] = [];
 

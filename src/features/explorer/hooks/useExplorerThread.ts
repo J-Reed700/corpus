@@ -4,7 +4,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { useBoundThread } from '@/features/chat';
 import { bindThreadToFolder, useExplorerFolderMutations, useExplorerFoldersQuery } from '@/features/explorer/api/queries';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 /** Under the list prefix, so every list invalidation refreshes it too. */
 const threadsKey = (root: string) => [...conversationKeys.lists, 'explorer', root] as const;

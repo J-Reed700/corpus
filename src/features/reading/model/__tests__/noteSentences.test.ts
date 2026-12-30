@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { findSourcedPassages } from '@/features/reading/model/sourcedPassages';
-import { findNoteMarks } from '@/utils/noteCitations';
+import { findNoteMarks } from '@/utils/chat/noteCitations';
 
 import { noteSentencesByOccurrence, noteSentencesCiting } from '../noteSentences';
 

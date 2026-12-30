@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { LearningWindowShortfallDto, ModelRef } from '@/lib/bindings';
-import { sameModelRef } from '@/utils/chatModelSelection';
+import { sameModelRef } from '@/utils/chat/chatModelSelection';
 
 /**
  * The last learning work refused because the Learning model's window was too

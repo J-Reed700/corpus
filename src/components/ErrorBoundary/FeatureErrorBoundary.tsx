@@ -5,7 +5,7 @@ import { RefreshCw } from 'lucide-react';
 import { requestWindowReload } from '@/shared/runtime/reloadGuard';
 
 import { ErrorBoundary } from './ErrorBoundary';
-import { sanitizeErrorMessage } from '../../utils/redact';
+import { sanitizeErrorMessage } from '../../utils/diagnostics/redact';
 
 
 interface FeatureErrorFallbackProps {

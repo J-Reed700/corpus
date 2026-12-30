@@ -10,7 +10,7 @@ import type { ClaimReviewItemDto, LessonClaimReviewDto, TeachingFindingDto } fro
 
 // What the screen says while teaching notes wait: never that everything is resolved.
 const api = vi.hoisted(() => ({ review: vi.fn(), resolve: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve, getLearningLessonAudit: api.audit,
   getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),

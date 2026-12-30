@@ -2,12 +2,12 @@ import { Chunk, diff as cmDiff, type Change } from '@codemirror/merge';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as Wire from '@/lib/bindings';
-import { logger } from '@/utils/logger';
+import { logger } from '@/utils/diagnostics/logger';
 
 import { changesToCm, makeOverride, withFinalNewline } from '../changesToCm';
 import { backendLines, blockSpans, chunkSpans, docOf, levelBetween, lineDiff, type Spans } from './diffFixtures';
 
-vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn() } }));
+vi.mock('@/utils/diagnostics/logger', () => ({ logger: { warn: vi.fn() } }));
 
 const span = (start: number, count: number) => ({ start, count });
 const block = (old: [number, number], added: [number, number], inline: Wire.InlineEditDto[] = []): Wire.LineChangeDto => ({

@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /** Suggested prompts, under a line of their own when there is one. Picking one fills the composer rather than sending. */
 export function StarterList({ starters, onPick, note, className }: {

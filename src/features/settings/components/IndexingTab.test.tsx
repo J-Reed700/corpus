@@ -26,7 +26,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
   open: mockDialogOpen,
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   __esModule: true,
   default: {
     getSettings: mockGetSettings,

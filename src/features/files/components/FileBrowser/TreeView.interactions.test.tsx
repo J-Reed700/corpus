@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { TreeView } from './TreeView';
 

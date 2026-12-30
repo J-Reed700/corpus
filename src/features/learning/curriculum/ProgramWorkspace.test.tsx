@@ -11,7 +11,7 @@ import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/lea
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import { quizOverview } from '@/features/learning/quizzes/quizTestData';
 import type { LearningGenerationJob, LearningLessonDto, LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
-import type { StudyDestination } from '@/lib/studyActivity';
+import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
 
 vi.mock('@/features/learning/tangents/ProgramTangents', () => ({
@@ -75,7 +75,7 @@ vi.mock('@/features/learning/memory/MemoryPanels', async (importOriginal) => ({
 }));
 
 const api = vi.hoisted(() => ({ plan: vi.fn(), review: vi.fn(), cancel: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningPlan: api.plan,
   getLearningLessonClaimReview: api.review,
   cancelLearningGenerationJob: api.cancel,

@@ -15,10 +15,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { useSettingsTransfer } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { useJsonFileDialogs } from '../hooks/useJsonFileDialogs';
 

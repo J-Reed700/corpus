@@ -12,8 +12,8 @@ import {
 import { parseMessageMetadataSources } from '@/shared/conversations/sourceMetadata';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { sanitizeFileName } from '@/utils/sanitize';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { sanitizeFileName } from '@/utils/formatting/sanitize';
 
 interface InsightMessageProps {
   message: SnapshotMessage;

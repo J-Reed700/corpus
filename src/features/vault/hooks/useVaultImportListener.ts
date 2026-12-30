@@ -7,8 +7,8 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/queryClient';
-import { TauriEventNames, EventSchemas, listenValidated } from '@/types/events';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
+import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
 
 import { useVaultImportStore } from '../stores/vaultImportStore';
 

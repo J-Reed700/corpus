@@ -11,7 +11,7 @@
  * fire otherwise.
  */
 
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 export type SourceProvenance = 'journal' | 'reference' | null;
 

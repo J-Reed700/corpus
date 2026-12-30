@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { CorpusSourceRef } from '@/types/corpus';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
 
 import { corpusTextQueryOptions, sourceTextQueryOptions } from './readSourceFile';
 

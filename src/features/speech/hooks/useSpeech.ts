@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { SpeechStatusDto } from '@/lib/bindings';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
 
 import { speechPlayer, type SpeechPieces, type SpeechStatus } from '../model/speechPlayer';

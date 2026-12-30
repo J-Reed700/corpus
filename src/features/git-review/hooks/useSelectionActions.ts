@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { toast } from '@/stores/toastStore';
 
 import { explorerPath, selectionLink } from '../model/selectionActions';

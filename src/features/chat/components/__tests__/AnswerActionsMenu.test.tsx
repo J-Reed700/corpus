@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnswerActionsMenu } from '@/features/chat/components/actions/AnswerActionsMenu';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -17,7 +17,7 @@ vi.mock('react-router', async () => {
   return { ...actual, useNavigate: () => navigate };
 });
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   VaultAPI: { quickCapture },
   default: { quickCapture },
 }));

@@ -8,10 +8,10 @@ import { Button, PageHeader } from '@/components/ui';
 import { useCompareQuery } from '@/features/compare/hooks/useCompareQuery';
 import { useQuickCapture } from '@/features/journal/shell';
 import { FilePreviewModal } from '@/features/reading/viewers';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { toast } from '@/stores/toastStore';
 import type { CompareCellDto, CompareRowDto } from '@/types/api/compare';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 import { ColumnEditor, parseColumns } from './ColumnEditor';
 import { CompareTable } from './CompareTable';

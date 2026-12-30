@@ -43,16 +43,16 @@ import { useConversationsStore, useThreadStartsAfter } from '@/shared/conversati
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { OptimisticMessage } from '@/types/conversation';
+import type { OptimisticMessage } from '@/types/domain/conversation';
 import {
   buildChatModelOptions,
   isUnavailableChatModel,
   resolveDefaultChatOption,
   resolveEffectiveChatOption,
   sameModelRef,
-} from '@/utils/chatModelSelection';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+} from '@/utils/chat/chatModelSelection';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 export interface ChatPanelProps {
   /** A line above the composer from the surface hosting this chat. */

@@ -13,7 +13,7 @@ const { mockGetStatus, mockSetToken, mockDeleteToken } = vi.hoisted(() => ({
   mockDeleteToken: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   __esModule: true,
   default: {
     getHuggingFaceTokenStatus: mockGetStatus,

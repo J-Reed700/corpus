@@ -20,7 +20,6 @@ import { RuntimeSetupPanel } from "@/features/learning/practice/practical/Runtim
 import { SimulationPanel } from "@/features/learning/practice/practical/SimulationPanel";
 import { useLearningLabDraft } from "@/features/learning/practice/practical/useLearningLabDraft";
 import { usePracticalWorkspace } from "@/features/learning/practice/practical/usePracticalWorkspace";
-import { newId, unwrap } from "@/lib/apiResult";
 import type {
   LearningLabFile,
   LearningSimulationSessionDto,
@@ -30,7 +29,8 @@ import type {
   LearningPracticalActivityKind,
   LearningProgramDto,
 } from "@/lib/bindings";
-import { getErrorMessage } from "@/lib/errorUtils";
+import { newId, unwrap } from "@/lib/contracts/apiResult";
+import { getErrorMessage } from "@/lib/errors/errorUtils";
 
 /** Asks the workbench to open the composer ready to go; a new `id` asks again. */
 export type ComposerRequest = {

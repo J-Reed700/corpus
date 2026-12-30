@@ -8,16 +8,16 @@ import { PassageReader } from '@/features/references/components/PassageReader';
 import { ReferenceList } from '@/features/references/components/ReferenceList';
 import { ReferenceReader } from '@/features/references/components/ReferenceReader';
 import { useReferenceInbox } from '@/features/references/hooks/useReferenceInbox';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import { toast } from '@/stores/toastStore';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type { PassageReferenceDto } from '@/types/api/references';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
-import type { CapturedChatReference } from '@/utils/chatReferenceIndex';
-import { mimeTypeForPath } from '@/utils/mimeTypes';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
+import type { CapturedChatReference } from '@/utils/chat/chatReferenceIndex';
+import { mimeTypeForPath } from '@/utils/files/mimeTypes';
 
 
 const SIDEBAR_COLLAPSED_KEY = 'references.sidebar.collapsed';

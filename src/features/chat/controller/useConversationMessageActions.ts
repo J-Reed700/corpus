@@ -4,7 +4,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { saveBookmark, removeBookmark } from '@/features/references/api/queries';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 
 import { isScopedConversation, restoreMissingItem, setUiError, type ConversationActionsDependencies } from './conversationActionHelpers';
 import { toConversationMessage } from '../api/conversationQueryData';

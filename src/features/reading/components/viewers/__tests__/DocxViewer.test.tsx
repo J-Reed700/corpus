@@ -12,13 +12,13 @@ const mocks = vi.hoisted(() => ({
   convertToHtml: vi.fn(),
   theme: 'dark',
 }));
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     readFileBytes: mocks.readFileBytes,
     corpusReadEntryBytes: mocks.corpusReadEntryBytes,
   },
 }));
-vi.mock('@/hooks/useApplyTheme', () => ({ useEffectiveTheme: () => mocks.theme }));
+vi.mock('@/hooks/app/useApplyTheme', () => ({ useEffectiveTheme: () => mocks.theme }));
 vi.mock('mammoth', () => ({ convertToHtml: mocks.convertToHtml }));
 
 function renderWithClient(ui: ReactElement) {

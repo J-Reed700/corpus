@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Edit3, MoreHorizontal, Trash2 } from 'lucide-react';
 
 import { formatDisplayPath, metaLine, nameShowsType } from '@/features/files/model/documentMetadata';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { FileIcon } from './FileIcon';
 

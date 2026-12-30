@@ -5,13 +5,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { DOWNLOADS_QUERY_KEY } from './useDownloads';
 import { summarizeModelDownloads, useDownloadState } from './useDownloadState';
 
 const api = vi.hoisted(() => ({ listDownloads: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 // Rows as the backend lists them: states arrive in lowercase and are mapped on read.
 const row = (id: string, overrides: Partial<Omit<DownloadStatus, 'state'>> & { state?: string } = {}): DownloadStatus => ({

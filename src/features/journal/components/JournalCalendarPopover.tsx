@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 
 import { CalendarDays } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
 
 const DayPicker = lazy(() => import('react-day-picker').then((module) => ({ default: module.DayPicker })));

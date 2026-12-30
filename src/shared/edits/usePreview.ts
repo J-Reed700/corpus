@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 
 import { openContentEdit, previewContentEdit } from './api';
 

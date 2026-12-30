@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterIndexablePaths, getExtensionFromPath, validateIndexablePath } from '../indexingFileValidation';
+import { filterIndexablePaths, getExtensionFromPath, validateIndexablePath } from '../files/indexingFileValidation';
 
 describe('indexing input validation', () => {
   it.each([

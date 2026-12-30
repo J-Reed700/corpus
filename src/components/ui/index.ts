@@ -4,8 +4,8 @@
  * Reusable primitive components following design system standards
  */
 
-export { Button, buttonVariants } from './button';
-export type { ButtonProps } from './button';
+export { Button, buttonVariants } from './primitives/button';
+export type { ButtonProps } from './primitives/button';
 export { Input } from './input';
 export type { InputProps, InputSize } from './input';
 export { Textarea } from './textarea';
@@ -14,8 +14,8 @@ export { Slider } from './slider';
 export type { SliderProps } from './slider';
 export { NumberStepper } from './number-stepper';
 export type { NumberStepperProps, NumberStepperSize } from './number-stepper';
-export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card';
-export { Switch } from './switch';
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './primitives/card';
+export { Switch } from './primitives/switch';
 export {
   Select,
   SelectGroup,
@@ -25,7 +25,7 @@ export {
   SelectLabel,
   SelectItem,
   SelectSeparator,
-} from './select';
+} from './primitives/select';
 export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
 export {
@@ -39,31 +39,31 @@ export {
   DialogFooter,
   DialogTitle,
   DialogDescription,
-} from './dialog';
-export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent } from './popover';
-export { Menu, MenuItem, MenuSeparator } from './Menu';
-export type { MenuProps, MenuItemProps } from './Menu';
-export { Badge, badgeVariants } from './badge';
-export type { BadgeProps } from './badge';
-export { Tabs, TabsList, TabsTrigger, TabsContent } from './tabs';
-export type { TabsVariant, TabsProps, TabsListProps, TabsTriggerProps } from './tabs';
+} from './primitives/dialog';
+export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent } from './primitives/popover';
+export { Menu, MenuItem, MenuSeparator } from './controls/Menu';
+export type { MenuProps, MenuItemProps } from './controls/Menu';
+export { Badge, badgeVariants } from './primitives/badge';
+export type { BadgeProps } from './primitives/badge';
+export { Tabs, TabsList, TabsTrigger, TabsContent } from './primitives/tabs';
+export type { TabsVariant, TabsProps, TabsListProps, TabsTriggerProps } from './primitives/tabs';
 export { ScrollArea } from './ScrollArea';
-export { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent, TooltipPortal, TooltipArrow } from './tooltip';
-export type { TooltipProps, TooltipProviderProps } from './tooltip';
-export { PageHeader, SectionHeading } from './PageHeader';
-export { SettingsSection, SettingsRow, settingsFieldClass, settingsTextareaClass } from './SettingsSection';
-export { IconButton } from './IconButton';
-export { InlineTitleEditor } from './InlineTitleEditor';
-export type { InlineTitleEditorProps } from './InlineTitleEditor';
-export { SidebarHeader, SidebarSearch, SidebarTabs } from './SidebarHeader';
-export { SearchableSelect } from './SearchableSelect';
-export type { SearchableOption } from './SearchableSelect';
-export { NavigationTabs } from './NavigationTabs';
-export { ResizableColumns } from './ResizableColumns';
-export { SplitHandle } from './SplitHandle';
-export type { SplitHandleProps } from './SplitHandle';
-export { SortableList } from './SortableList';
-export { PairingBoard } from './PairingBoard';
-export { SaveStatus } from './SaveStatus';
-export { ProgressRing } from './ProgressRing';
-export type { ProgressRingProps } from './ProgressRing';
+export { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent, TooltipPortal, TooltipArrow } from './primitives/tooltip';
+export type { TooltipProps, TooltipProviderProps } from './primitives/tooltip';
+export { PageHeader, SectionHeading } from './layout/PageHeader';
+export { SettingsSection, SettingsRow, settingsFieldClass, settingsTextareaClass } from './layout/SettingsSection';
+export { IconButton } from './controls/IconButton';
+export { InlineTitleEditor } from './controls/InlineTitleEditor';
+export type { InlineTitleEditorProps } from './controls/InlineTitleEditor';
+export { SidebarHeader, SidebarSearch, SidebarTabs } from './layout/SidebarHeader';
+export { SearchableSelect } from './controls/SearchableSelect';
+export type { SearchableOption } from './controls/SearchableSelect';
+export { NavigationTabs } from './controls/NavigationTabs';
+export { ResizableColumns } from './layout/ResizableColumns';
+export { SplitHandle } from './layout/SplitHandle';
+export type { SplitHandleProps } from './layout/SplitHandle';
+export { SortableList } from './controls/SortableList';
+export { PairingBoard } from './layout/PairingBoard';
+export { SaveStatus } from './display/SaveStatus';
+export { ProgressRing } from './display/ProgressRing';
+export type { ProgressRingProps } from './display/ProgressRing';

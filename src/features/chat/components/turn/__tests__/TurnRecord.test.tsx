@@ -8,7 +8,7 @@ import type {
   RetrievalTrace,
   TurnRecord as TurnRecordData,
   TurnStep,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 
 
 const step = (overrides: Partial<TurnStep> & Pick<TurnStep, 'id' | 'kind'>): TurnStep => ({

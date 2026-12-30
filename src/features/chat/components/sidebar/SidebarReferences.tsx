@@ -5,18 +5,18 @@ import {
   Loader2
 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import { formatRoleLabel, formatShortRelativeTime, isReferenceInboxEnabled } from '@/features/chat/components/sidebar/sidebarUtils';
 import { useCapturedReferencesQuery, useSidebarBookmarksQuery } from '@/features/chat/hooks/workspaceQueries';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationMessageBookmarkDto } from '@/types';
-import { scrollToMessage } from '@/utils/chatMessageNavigation';
+import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
 import {
   chatReferenceKey,
   type CapturedChatReference
-} from '@/utils/chatReferenceIndex';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+} from '@/utils/chat/chatReferenceIndex';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 
 const INITIAL_VISIBLE_REFERENCES = 20;

@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { LibraryScope } from '@/types/fileBrowser';
+import type { LibraryScope } from '@/types/domain/fileBrowser';
 
 import { useFolderScope } from './useFolderScope';
 

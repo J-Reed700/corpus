@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 const startup = vi.hoisted(() => ({
-  initialization: { status: 'pending' } as ReturnType<typeof import('./hooks/useAppInitialization').useAppInitialization>,
+  initialization: { status: 'pending' } as ReturnType<typeof import('./hooks/app/useAppInitialization').useAppInitialization>,
   shutdown: { ready: false, error: null as string | null, isQuitting: false },
 }));
 
-vi.mock('./hooks/useAppInitialization', () => ({ useAppInitialization: () => startup.initialization }));
-vi.mock('./hooks/useNativeShutdown', () => ({ useNativeShutdown: () => startup.shutdown }));
-vi.mock('./hooks/useApplyTheme', () => ({ useApplyTheme: () => {} }));
+vi.mock('./hooks/app/useAppInitialization', () => ({ useAppInitialization: () => startup.initialization }));
+vi.mock('./hooks/app/useNativeShutdown', () => ({ useNativeShutdown: () => startup.shutdown }));
+vi.mock('./hooks/app/useApplyTheme', () => ({ useApplyTheme: () => {} }));
 vi.mock('./features/model/hooks/useDownloadedModels', () => ({ useDownloadedModelsListener: () => {} }));
 vi.mock('./features/learning/api/useCourseTurnEndListener', () => ({ useCourseTurnEndListener: () => {} }));
 vi.mock('./features/model/hooks/useDownloads', () => ({ useDownloadsListener: () => {} }));

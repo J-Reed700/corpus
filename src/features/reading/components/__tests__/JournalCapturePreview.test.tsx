@@ -6,10 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { JournalCapturePreview } from '@/features/reading/components/JournalCapturePreview';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 
 
-vi.mock('@/lib/api', () => ({ default: { quickCapture: vi.fn() } }));
+vi.mock('@/lib/api/api', () => ({ default: { quickCapture: vi.fn() } }));
 
 const render = (view: ReactElement) =>
   renderView(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{view}</QueryClientProvider>);

@@ -18,7 +18,7 @@ const { items, proxy, readFileBytes, corpusReadEntryBytes, seenFiles } = vi.hois
     seenFiles: [] as unknown[],
   };
 });
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     readFileBytes,
     corpusReadEntryBytes,

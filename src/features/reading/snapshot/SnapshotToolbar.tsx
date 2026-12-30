@@ -8,10 +8,10 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 
 import { Lock, Minus, MoreHorizontal, Plus, Snowflake, Sparkles } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/primitives/tooltip';
+import { cn } from '@/lib/dom/utils';
 
 import { middleEllipsis, splitUrl } from './snapshotFrameUrl';
 

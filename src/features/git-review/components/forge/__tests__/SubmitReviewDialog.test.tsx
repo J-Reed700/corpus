@@ -6,7 +6,7 @@ import type * as Wire from '@/lib/bindings';
 import { readDraft, setDraft } from '@/shared/drafts/drafts';
 import { ErrorCode } from '@/types/api/errorCodes';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import {
   capabilitiesFixture,

@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 
 import { Button, Checkbox, Switch } from '@/components/ui';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import type { JsonValue, LocalModelConfigDto } from '@/lib/bindings';
 import { ROLES } from '@/shared/settings/roleConfig';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { contextFitWarning, fittedLaunchWindow } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { contextFitWarning, fittedLaunchWindow } from '@/utils/chat/chatModelSelection';
 
 import { RoleButton } from './RoleButton';
 import { HelpTooltip, MIN_CONTEXT_LENGTH, TokenLimitField } from './TokenLimitField';

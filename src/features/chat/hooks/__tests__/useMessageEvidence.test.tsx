@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMessageEvidence } from '@/features/chat/hooks/useMessageEvidence';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
 
 const h = vi.hoisted(() => ({
   reader: { open: vi.fn(), session: null as null | Record<string, unknown> },

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/textarea';
 
 import {

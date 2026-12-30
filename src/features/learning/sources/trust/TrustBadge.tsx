@@ -1,6 +1,6 @@
 import { BadgeCheck, Ban, CircleHelp, Landmark, UserCheck, Users, type LucideIcon } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { badgeText } from '@/features/learning/sources/trust/trustPresentation';
 import { TrustReasons } from '@/features/learning/sources/trust/TrustReasons';
 import type { LearningSourceTrustDto, LearningSourceTrustEntryDto, LearningTrustLevel } from '@/lib/bindings';

@@ -7,7 +7,7 @@
 
 import React from 'react';
 
-import { queryClient } from '@/lib/queryClient';
+import { queryClient } from '@/lib/query/queryClient';
 
 import { ErrorBoundary, type ErrorBoundaryProps } from './ErrorBoundary';
 import { FullPageError } from './FullPageError';

@@ -5,8 +5,8 @@ import {
   isInternalLatticePath,
   normalizeSlashPath,
 } from '@/shared/sources/libraryPaths';
-import { type DocumentMetadata } from '@/types/fileBrowser';
-import { formatRelativeTime } from '@/utils/dateUtils';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { formatRelativeTime } from '@/utils/formatting/dateUtils';
 
 const normalizeToken = (value: string): string => value.trim().toLowerCase();
 

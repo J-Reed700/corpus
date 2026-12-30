@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { sanitizeFileName, sanitizeText, sanitizeFilePath } from '../sanitize';
+import { sanitizeFileName, sanitizeText, sanitizeFilePath } from '../formatting/sanitize';
 
 describe('sanitizeFileName', () => {
   it('should pass through normal file names', () => {

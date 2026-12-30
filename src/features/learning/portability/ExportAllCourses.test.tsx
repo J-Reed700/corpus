@@ -8,10 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExportAllCourses } from '@/features/learning/portability/ExportAllCourses';
 import { resetPortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { LEARNING_PORTABILITY_ROOT } from '@/shared/queryKeys/learningQueryKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const mocks = vi.hoisted(() => ({ exportAll: vi.fn(), showInFolder: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { exportAllLearningPacks: mocks.exportAll, showInFolder: mocks.showInFolder } }));
+vi.mock('@/lib/api/api', () => ({ default: { exportAllLearningPacks: mocks.exportAll, showInFolder: mocks.showInFolder } }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const fail = (error: string) => ({ ok: false as const, error });

@@ -2,7 +2,7 @@ import { fireEvent, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useCitationTravel } from '@/features/reading/hooks/useCitationTravel';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const cited = (id: number, anchored: boolean): SourceWithMetadata => ({
   documentId: `course:${id}`,

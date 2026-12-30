@@ -8,7 +8,7 @@ import {
   renderHighlightedText,
   selectInformativeTerms,
   termImportance,
-} from '../sourcePreview';
+} from '../files/sourcePreview';
 
 describe('source URLs', () => {
   it.each([

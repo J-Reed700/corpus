@@ -22,7 +22,7 @@ import {
 } from '@/features/references/api/queries';
 import { mergeInboxItems, type InboxItem } from '@/features/references/model/inboxItems';
 import { useSpacesQuery } from '@/features/spaces';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import { toast } from '@/stores/toastStore';
 import type { ConversationMessageBookmarkDto } from '@/types';
 import type {
@@ -30,12 +30,12 @@ import type {
   ConversationSpaceDto,
 } from '@/types/api/conversation';
 import type { PassageReferenceDto } from '@/types/api/references';
-import type { BookmarkPayload } from '@/utils/chatBookmarks';
-import { captureChatReferenceToWorkspaceNote } from '@/utils/chatReferenceCapture';
+import type { BookmarkPayload } from '@/utils/chat/chatBookmarks';
+import { captureChatReferenceToWorkspaceNote } from '@/utils/chat/chatReferenceCapture';
 import {
   chatReferenceKey,
   type CapturedChatReference,
-} from '@/utils/chatReferenceIndex';
+} from '@/utils/chat/chatReferenceIndex';
 
 export type OriginFilter = 'all' | 'chat' | 'journal' | 'document';
 export type StatusChip = 'all' | 'recent' | 'captured';

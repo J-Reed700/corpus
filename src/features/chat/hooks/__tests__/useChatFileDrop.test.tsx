@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
 import { migrateStagedFiles, useStagedFilesStore } from '@/features/chat/stores/stagedFilesStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 type Payload = { type: 'enter' | 'over' | 'drop' | 'leave'; paths?: string[]; position?: { x: number; y: number } };
 

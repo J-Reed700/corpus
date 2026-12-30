@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CorpusEntryDto, CorpusSearchHitDto, CorpusSourceDto } from '@/types/corpus';
+import type { CorpusEntryDto, CorpusSearchHitDto, CorpusSourceDto } from '@/types/domain/corpus';
 
 import { fromCorpusEntry } from '../sourceAdapter';
 

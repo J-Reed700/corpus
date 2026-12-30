@@ -10,7 +10,7 @@ import type { ConversationsState } from '@/shared/conversations/conversationsSto
 import { useJournalEntryActions } from '../useJournalEntryActions';
 
 const api = vi.hoisted(() => ({ addConversationToJournal: vi.fn(), renameConversation: vi.fn(), deleteConversation: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 let createConversation: ReturnType<typeof vi.fn>;
 

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { resetBatchFileImportWorkflow } from '@/features/files/hooks/batchFileImportWatcher';
 
 import { BatchFileImport } from './BatchFileImport';
@@ -27,7 +27,7 @@ vi.mock('@/features/files/hooks/useIndexing', async (importOriginal) => ({
   useIndexing: () => ({ startBatchImport: mocks.startBatchImport, cancelBatchImport: mocks.cancelBatchImport, getOperation: mocks.getOperation, operations: mocks.operations }),
 }));
 // Changing action identities must not make unchanged progress update state again.
-vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }) }));
+vi.mock('@/hooks/ui/useToast', () => ({ useToast: () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }) }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: { selectedSpaceId: null }) => unknown) => select({ selectedSpaceId: null }),
 }));
@@ -38,7 +38,7 @@ vi.mock('@/features/files/hooks/useCustomCollectionsQuery', () => ({
 vi.mock('@/features/spaces/api/queries', () => ({
   useSpacesQuery: () => ({ data: [], isLoading: false }),
 }));
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: {
     selectMultipleFiles: mocks.selectFiles,
     indexFile: mocks.indexFile,

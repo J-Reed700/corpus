@@ -11,15 +11,15 @@ import {
 } from '@/features/model/shell';
 
 import { ToastContainer } from './components/Toast';
-import { LatticeMark } from './components/ui/LatticeMark';
-import { TooltipProvider } from './components/ui/tooltip';
+import { LatticeMark } from './components/ui/display/LatticeMark';
+import { TooltipProvider } from './components/ui/primitives/tooltip';
 import { useVaultConflictListener } from './features/vault/hooks/useVaultConflictListener';
 import { useVaultFocusRescan } from './features/vault/hooks/useVaultFocusRescan';
 import { useVaultImportListener } from './features/vault/hooks/useVaultImportListener';
 import { useVaultWriteErrorListener } from './features/vault/hooks/useVaultWriteErrorListener';
-import { useAppInitialization } from './hooks/useAppInitialization';
-import { useApplyTheme } from './hooks/useApplyTheme';
-import { useNativeShutdown } from './hooks/useNativeShutdown';
+import { useAppInitialization } from './hooks/app/useAppInitialization';
+import { useApplyTheme } from './hooks/app/useApplyTheme';
+import { useNativeShutdown } from './hooks/app/useNativeShutdown';
 import { preloadInitialRoute, router } from './routes';
 import { requestWindowReload } from './shared/runtime/reloadGuard';
 

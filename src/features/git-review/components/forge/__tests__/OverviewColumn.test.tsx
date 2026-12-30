@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as Wire from '@/lib/bindings';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import {
   capabilitiesFixture,

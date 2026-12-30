@@ -1,8 +1,8 @@
 import type { FC } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useBatchFileImportSession } from '@/features/files/hooks/useBatchFileImportSession';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { ImportDropZone } from './ImportDropZone';
 import { ImportFileQueue } from './ImportFileQueue';

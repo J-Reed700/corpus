@@ -5,7 +5,7 @@ import { Copy, GitBranch } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 import { selectionText } from '@/components/TiptapEditor';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type { LearningTangentDto } from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

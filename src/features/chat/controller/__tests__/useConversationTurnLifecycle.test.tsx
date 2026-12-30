@@ -4,10 +4,10 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { MessageDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 
 import { createConversationLifecycleRegistry } from '../lifecycleRegistry';
 import { VERIFICATION_WAIT_MS } from '../messageMetadata';

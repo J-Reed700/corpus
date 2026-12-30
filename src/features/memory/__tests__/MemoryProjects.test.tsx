@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { catalogOf, memory, ok, renderWorkspace, targetsOf } from './support';
 import { useMemoryViewStore } from '../stores/memoryViewStore';

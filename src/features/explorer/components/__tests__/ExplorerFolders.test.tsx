@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/ipc/transport', () => ({ apiCall: mocks.apiCall }));
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     explorerFoldersList: mocks.list,
     explorerFolderRename: mocks.rename,

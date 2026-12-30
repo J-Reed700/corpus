@@ -19,15 +19,15 @@ import { useReaderRoom } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
 import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { useStopSpeechOnChange } from '@/features/speech';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import { toast } from '@/stores/toastStore';
-import type { Conversation } from '@/types/conversation';
-import { scrollToMessage } from '@/utils/chatMessageNavigation';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
+import type { Conversation } from '@/types/domain/conversation';
+import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 
 const SIDEBAR_COLLAPSED_KEY = 'chat.sidebar.collapsed';
 

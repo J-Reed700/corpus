@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { clearDraft, readDraft } from '@/shared/drafts/drafts';
 
 import { ApplySuggestion } from './ApplySuggestion';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { focusReturnTarget } from '../focusReturn';
+import { focusReturnTarget } from '../dom/focusReturn';
 
 // jsdom, like macOS WebKit, does not focus a button on mousedown.
 function press(element: Element, prevent = false) {

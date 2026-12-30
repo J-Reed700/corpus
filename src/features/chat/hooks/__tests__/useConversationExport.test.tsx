@@ -16,7 +16,7 @@ vi.mock('react-router', async () => {
   return { ...actual, useNavigate: () => navigate };
 });
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   VaultAPI: { getConversationMessages, quickCapture },
   default: { getConversationMessages, quickCapture },
 }));

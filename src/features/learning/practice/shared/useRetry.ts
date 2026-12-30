@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
-import { isConflict } from '@/lib/apiResult';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { isConflict } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 /**
  * Runs an action that can fail, keeping its error text and the arguments of its

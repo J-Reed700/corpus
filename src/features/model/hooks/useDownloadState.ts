@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { DownloadStatus, DownloadState } from '@/types/downloads';
+import type { DownloadStatus, DownloadState } from '@/types/models/downloads';
 
 import { DOWNLOADS_QUERY_KEY, fetchDownloadMap } from './useDownloads';
 import { useDownloadStore } from '../stores/downloadStore';

@@ -1,5 +1,5 @@
 import { runsOf } from '@/features/chat/components/turn/rounds';
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 
 /**

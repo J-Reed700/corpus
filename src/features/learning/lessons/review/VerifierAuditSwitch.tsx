@@ -3,8 +3,8 @@ import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
+import { Switch } from '@/components/ui/primitives/switch';
 import { useProgramVerifierAudit, useSetProgramVerifierAudit } from '@/features/learning/lessons/review/useVerifierAudit';
 import type { LearningProgramDto } from '@/lib/bindings';
 import { learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';

@@ -10,9 +10,9 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
 import { jobFixture } from '@/tests/fixtures/jobs';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { failed, ok, reviewFixture } from '../../__tests__/fixtures';
 import { discussionKeys, gitReviewKeys } from '../../api/keys';

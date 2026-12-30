@@ -9,7 +9,7 @@ import { SavedSourceCitations, type SavedSourceCitation } from '@/features/learn
 import { anchoredCardDetails } from '@/features/reading/citations';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const mocks = vi.hoisted(() => ({ workspace: vi.fn(), version: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data });

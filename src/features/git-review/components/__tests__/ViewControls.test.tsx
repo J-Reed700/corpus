@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { polyfillRadixSelect } from '@/features/settings/components/radixSelectTestUtils';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { reviewFixture } from '../../__tests__/fixtures';
 import { useReviewViewStore } from '../../stores/reviewViewStore';

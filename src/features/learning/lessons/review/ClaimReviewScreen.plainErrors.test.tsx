@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
 import { waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
 import { review } from '@/features/learning/lessons/review/claimReviewTestData';
-import { expectPlainError, findAlertWith, PLAIN_ERROR_CASES } from '@/tests/plainErrors';
+import { expectPlainError, findAlertWith, PLAIN_ERROR_CASES } from '@/tests/helpers/plainErrors';
 
 /**
  * A claim action that fails (Remove it, Accept, ...) says so in a plain
@@ -16,7 +16,7 @@ import { expectPlainError, findAlertWith, PLAIN_ERROR_CASES } from '@/tests/plai
 const api = vi.hoisted(() => ({
   review: vi.fn(), resolve: vi.fn(), audit: vi.fn(), trust: vi.fn(), plan: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve,
   getLearningLessonAudit: api.audit, getLearningSourceTrust: api.trust, getLearningPlan: api.plan,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),

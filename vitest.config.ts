@@ -9,7 +9,7 @@ export default defineConfig({
     // DOMPurify explicitly requires a standards-compliant DOM for security;
     // happy-dom is not a supported sanitizer runtime.
     environment: 'jsdom',
-    setupFiles: ['./src/tests/setup.ts'],
+    setupFiles: ['./src/tests/setup/setup.ts'],
     include: ['src/**/*.{test,spec,integration.test}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
@@ -37,7 +37,7 @@ export default defineConfig({
         statements: 89.9,
         // These lifecycle, I/O and import boundaries must retain complete
         // coverage individually; a well-covered sibling cannot hide a gap.
-        'src/{lib/pendingSaves,features/reading/hooks/useFileContent,hooks/useDebounce,utils/batchHistory,utils/batchImport,features/model/components/Downloads/downloadFormat}.ts': {
+        'src/{lib/lifecycle/pendingSaves,features/reading/hooks/useFileContent,hooks/ui/useDebounce,utils/files/batchHistory,utils/files/batchImport,features/model/components/Downloads/downloadFormat}.ts': {
           perFile: true,
           lines: 100,
           functions: 100,
@@ -50,14 +50,14 @@ export default defineConfig({
           branches: 75,
           statements: 89,
         },
-        'src/utils/{dateUtils,fileTypeDetector,toast}.ts': {
+        'src/utils/{formatting/dateUtils,files/fileTypeDetector,ui/toast}.ts': {
           perFile: true,
           lines: 100,
           functions: 100,
           branches: 100,
           statements: 100,
         },
-        'src/utils/{fileSources,promiseHandlers,sourcePreview}.ts': {
+        'src/utils/{files/fileSources,ui/promiseHandlers,files/sourcePreview}.ts': {
           perFile: true,
           lines: 96,
           functions: 96,

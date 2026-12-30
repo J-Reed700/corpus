@@ -1,7 +1,7 @@
 import { Code2 } from "lucide-react";
 
 import type { LearningLessonDto, LearningPracticalActivityDto } from "@/lib/bindings";
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 export function ActivityShelf({
   lesson,

@@ -8,8 +8,8 @@ import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useReviewThread, type UseReviewThreadOptions } from '../useReviewThread';
 

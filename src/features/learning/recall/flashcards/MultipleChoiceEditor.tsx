@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { settingsFieldClass } from '@/components/ui/SettingsSection';
+import { settingsFieldClass } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
 import {
   createChoiceDraft,
   MIN_CARD_CHOICES,

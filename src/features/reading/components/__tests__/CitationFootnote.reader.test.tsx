@@ -5,14 +5,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { CitationFootnote } from '@/features/reading/components/CitationFootnote';
 import { ReaderPane } from '@/features/reading/components/ReaderPane';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {} }));
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {} }));
 // The reader's body asks the conversations store which chat it sits beside; none here.
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (selector: (_state: unknown) => unknown) =>

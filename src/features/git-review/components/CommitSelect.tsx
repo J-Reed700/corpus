@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { SearchableSelect, type SearchableOption } from '@/components/ui/SearchableSelect';
+import { SearchableSelect, type SearchableOption } from '@/components/ui/controls/SearchableSelect';
 
 import { typedRevision } from './RefSelect';
 import { COMMIT_LIMIT, useCommits } from '../api/queries';

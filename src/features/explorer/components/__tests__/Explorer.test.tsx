@@ -12,7 +12,7 @@ import { ExplorerTree } from '../ExplorerTree';
 import { ScopeBar } from '../ScopeBar';
 
 const mocks = vi.hoisted(() => ({ listDir: vi.fn() }));
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { explorerListDir: mocks.listDir };
   return { VaultAPI: mockApi, default: mockApi };
 });

@@ -5,14 +5,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { isMacOS } from '@/config/shortcuts';
 import type * as Wire from '@/lib/bindings';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
 import { useToastStore } from '@/stores/toastStore';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { anchorFixture, discussionFixture } from '../../__tests__/discussionFixtures';
 import { fileEdit, fileOnDisk, resetFileEdit, typedInto } from '../../__tests__/fileEditMock';

@@ -7,8 +7,8 @@ import { useCloudModels } from '@/features/model';
 import type { CloudProvider } from '@/lib/bindings';
 import { useCloudApiKeyMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { CLOUD_PROVIDER_NAMES } from '@/utils/chatModelSelection';
-import { handleAsyncEvent, voidAsync } from '@/utils/promiseHandlers';
+import { CLOUD_PROVIDER_NAMES } from '@/utils/chat/chatModelSelection';
+import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
 export function CloudConnection({
   provider,

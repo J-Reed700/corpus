@@ -3,8 +3,8 @@ import { Markdown } from 'tiptap-markdown';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RevisionTargetDto } from '@/lib/bindings';
-import { filePiece, said } from '@/tests/replyFixtures';
-import { drawReply, type FileTarget } from '@/utils/replyPieces';
+import { filePiece, said } from '@/tests/fixtures/replyFixtures';
+import { drawReply, type FileTarget } from '@/utils/chat/replyPieces';
 
 import { createExtensions } from '../extensions';
 import { CodeRefMarks, codeRefMarksKey } from '../extensions/codeRefMarks';

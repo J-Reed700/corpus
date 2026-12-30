@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useJournalNote } from '@/features/journal/hooks/useJournalNote';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 const api = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   updateWorkspaceNote: vi.fn(),
   deleteWorkspaceNote: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: api, default: api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: api, default: api }));
 
 const page = (id: string, overrides: Partial<WorkspaceNote> = {}) => ({
   id, revision: 0, title: id, content: 'Knead well.', linkedDocumentIds: [], linkedConversationIds: [], highlights: [], stickyNotes: [],

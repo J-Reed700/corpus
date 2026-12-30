@@ -18,7 +18,7 @@ import type { GutterMark } from '@/lib/code/gutterMarks';
 import type { InlineBlock } from '@/lib/code/inlineBlocks';
 import { activeTextSelection } from '@/lib/code/textPicking';
 import { toast } from '@/stores/toastStore';
-import { describeLineRange } from '@/utils/codeRange';
+import { describeLineRange } from '@/utils/formatting/codeRange';
 
 import { CodeContextMenu } from './CodeContextMenu';
 import { CodeViewer, type CodeContextMenuInfo } from './CodeViewer';

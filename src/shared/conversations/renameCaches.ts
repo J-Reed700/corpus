@@ -1,4 +1,4 @@
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { conversationKeys } from './conversationKeys';
 

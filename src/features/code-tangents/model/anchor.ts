@@ -1,5 +1,5 @@
 import type * as Wire from '@/lib/bindings';
-import { describeLineRange } from '@/utils/codeRange';
+import { describeLineRange } from '@/utils/formatting/codeRange';
 
 /** A range of lines of one file of a repository, at a commit or in the working tree. */
 export interface CodeAnchor {

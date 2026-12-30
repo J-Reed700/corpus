@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RevisionTargetDto } from '@/lib/bindings';
-import { cites, filePiece, reply, said } from '@/tests/replyFixtures';
+import { cites, filePiece, reply, said } from '@/tests/fixtures/replyFixtures';
 
 import {
   drawReply,
@@ -20,7 +20,7 @@ import {
   withoutMarks,
   writtenOf,
   type ReplyPiece,
-} from '../replyPieces';
+} from '../chat/replyPieces';
 
 describe('reply pieces', () => {
   it('reads an index back from its mark', () => {

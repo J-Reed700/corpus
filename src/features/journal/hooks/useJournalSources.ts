@@ -9,8 +9,8 @@ import {
 } from '@/features/journal/hooks/useJournalEntries';
 import { parseMessageMetadataSources } from '@/shared/conversations/sourceMetadata';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { getSourceExternalUrl } from '@/utils/sourcePreview';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { getSourceExternalUrl } from '@/utils/files/sourcePreview';
 
 const JOURNAL_SOURCE_SCAN_BATCH_SIZE = 12;
 

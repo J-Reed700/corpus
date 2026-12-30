@@ -4,7 +4,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/ui/primitives/select';
 import type { OriginFilter } from '@/features/references/hooks/useReferenceInbox';
 
 interface ReferenceOriginPickerProps {

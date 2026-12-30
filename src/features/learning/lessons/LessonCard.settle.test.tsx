@@ -11,13 +11,13 @@ import { claimItem, review } from '@/features/learning/lessons/review/claimRevie
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import type { LearningClaimEvidenceDto, LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto } from '@/lib/bindings';
 import { learningClaimReviewPrefix, learningLessonEvidencePrefix, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
-import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
+import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 
 // The learner settles a published lesson's unverified statements from the note under their section
 // (design-settle-published.md). The evidence report names each statement's claim (`claimId`); Confirm and Edit
 // go through the review's claim action with the review's revision, and the review, evidence and program refresh.
 const api = vi.hoisted(() => ({ plan: vi.fn(), review: vi.fn(), index: vi.fn(), evidence: vi.fn(), resolve: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan, getLearningLessonClaimReview: api.review, getLearningLessonEvidence: api.evidence, courseIndexStatus: api.index,
   resolveLearningClaim: api.resolve,
 } }));

@@ -1,10 +1,10 @@
 import { act, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { logger } from '../../utils/logger';
-import { useIsShortcutAvailable, useKeyboardShortcuts, useRegisteredShortcuts } from '../useKeyboardShortcuts';
+import { logger } from '../../utils/diagnostics/logger';
+import { useIsShortcutAvailable, useKeyboardShortcuts, useRegisteredShortcuts } from '../ui/useKeyboardShortcuts';
 
-import type { KeyboardShortcutRegistration } from '../../types/shortcuts';
+import type { KeyboardShortcutRegistration } from '../../types/domain/shortcuts';
 
 const shortcut = (id: string, keys: string, extra: Partial<KeyboardShortcutRegistration> = {}): KeyboardShortcutRegistration => ({
   id, keys, description: id, handler: vi.fn(), ...extra,

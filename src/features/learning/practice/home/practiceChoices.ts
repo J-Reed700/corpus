@@ -1,6 +1,6 @@
 import type { CodingBuildChoice } from '@/features/learning/practice/kinds';
 import type { ComposerRequest } from '@/features/learning/practice/practical/PracticalWorkbenchPanel';
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
 
 import type { AttemptMode } from './usePracticeView';

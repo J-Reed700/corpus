@@ -7,7 +7,7 @@ import { LessonEvidencePanel } from '@/features/learning/lessons/LessonEvidenceP
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 
 const mocks = vi.hoisted(() => ({ evidence: vi.fn(), version: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningLessonEvidence: mocks.evidence, getLearningSourceVersion: mocks.version } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningLessonEvidence: mocks.evidence, getLearningSourceVersion: mocks.version } }));
 vi.mock('@/features/reading/components/FilePreviewModal', () => ({
   FilePreviewModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="preview-modal" /> : null),
 }));

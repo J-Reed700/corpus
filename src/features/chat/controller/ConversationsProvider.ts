@@ -8,7 +8,7 @@ import { conversationUiStore } from '@/features/chat/stores/conversationUiStore'
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 
 import type { StoreApi } from 'zustand/vanilla';
 

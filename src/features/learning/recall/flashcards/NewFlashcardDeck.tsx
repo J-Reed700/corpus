@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { settingsFieldClass } from '@/components/ui/SettingsSection';
+import { PageHeader } from '@/components/ui/layout/PageHeader';
+import { settingsFieldClass } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
 import { FlashcardGenerations } from '@/features/learning/recall/flashcards/FlashcardGenerations';
 import {
   useCreateFlashcardDeck,
@@ -10,7 +10,7 @@ import {
   useFlashcardGenerations,
   useGenerateFlashcardDeck,
 } from '@/features/learning/recall/flashcards/useFlashcards';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 type DeckCreationMode = 'generate' | 'blank';
 

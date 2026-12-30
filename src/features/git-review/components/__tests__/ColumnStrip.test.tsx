@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { isMacOS } from '@/config/shortcuts';
 import type * as Wire from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
@@ -82,7 +82,7 @@ vi.mock('@/components/TiptapEditor', () => ({
 }));
 vi.mock('@/features/code-tangents', async () => (await import('../../__tests__/codeTangentsMock')).codeTangentsModule());
 vi.mock('@/features/file-edit', async () => (await import('../../__tests__/fileEditMock')).fileEditModule());
-vi.mock('@/hooks/useAppNavigate', () => ({ useAppNavigate: () => mocks.navigate }));
+vi.mock('@/hooks/app/useAppNavigate', () => ({ useAppNavigate: () => mocks.navigate }));
 
 // The discussions are read and written through the backend, which the hooks' own tests cover.
 vi.mock('../../api/discussions', () => {

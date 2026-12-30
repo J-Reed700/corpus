@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
  listPassageReferences: vi.fn(), getConversationMessages: vi.fn(), unbookmarkConversationMessage: vi.fn(),
  bookmarkConversationMessage: vi.fn(), updateWorkspaceNote: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 const bookmark = (id = 'bookmark-one') => ({ id, conversationId: 'conv-one', conversationTitle: 'Conversation', spaceId: 'space_general', messageId: id, messageRole: 'assistant', messagePreview: 'Reference', title: null, note: null, createdAt: '2026-10-01T10:00:00.000Z' });
 function harness(client: QueryClient) { return ({children}: {children: ReactNode}) => createElement(QueryClientProvider, {client}, children); }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => {resolve=r}); return {promise,resolve}; }

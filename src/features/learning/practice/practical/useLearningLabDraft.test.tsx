@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useLearningLabDraft } from '@/features/learning/practice/practical/useLearningLabDraft';
 import type { LearningPracticalDraftDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 
 
 const api = vi.hoisted(() => ({ getLearningPracticalDraft: vi.fn(), saveLearningPracticalDraft: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: api }));
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: api }));
 const conflict = (message: string) => Object.assign(new Error(message), { details: { code: 'CONFLICT' } });
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });

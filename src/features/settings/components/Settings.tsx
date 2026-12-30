@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { LlmSettingsProvider } from './AITab';
 import {

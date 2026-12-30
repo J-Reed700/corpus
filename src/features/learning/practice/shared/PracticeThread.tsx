@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Send } from 'lucide-react';
 
 import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { setDraft, useDraft } from '@/shared/drafts/drafts';
 
 import { StatusLine } from './StatusLine';

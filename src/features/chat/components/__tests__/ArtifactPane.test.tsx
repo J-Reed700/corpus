@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReaderStore } from '@/features/reading';
 import { ARTIFACT_DEFAULT_WIDTH, useArtifactStore } from '@/shared/artifacts/artifactStore';
 import { useToastStore } from '@/stores/toastStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import { ArtifactPane } from '../ArtifactPane';
 

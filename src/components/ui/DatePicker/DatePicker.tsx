@@ -4,7 +4,7 @@ import { differenceInCalendarDays, format } from 'date-fns';
 import { Calendar, X } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 
 /**
  * DatePicker

@@ -31,7 +31,7 @@ const errorsBesidesTheSettingsLoad = () =>
 
 vi.mock('@/stores/toastStore');
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   __esModule: true,
   VaultAPI: {
     getSettings: vi.fn().mockResolvedValue({ ok: false, error: 'not mocked' }),

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 import { invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
-import type { ApiClient } from '@/lib/api';
-import { unwrap } from '@/lib/apiResult';
+import type { ApiClient } from '@/lib/api/api';
+import { unwrap } from '@/lib/contracts/apiResult';
 import type {
   GenerateLearningPracticalActivityRequestDto,
   LearningPracticalActivityKind,

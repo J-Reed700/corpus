@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type * as Wire from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 import { PracticeWorkspace } from './PracticeWorkspace';
 import { sessionApi } from './sessionApi';

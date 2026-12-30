@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { LearningLessonAuditResultDto } from '@/lib/bindings';
 import {
   learningClaimReviewKey,

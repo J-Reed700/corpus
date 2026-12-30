@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Check, LoaderCircle } from 'lucide-react';
 
-import { WaitingNotice } from '@/components/WaitingNotice';
+import { WaitingNotice } from '@/components/WaitingNotice/WaitingNotice';
 import type { LearningOutlineProgressDto, OutlineStage } from '@/lib/bindings';
 
 export const OUTLINE_STAGES: Record<OutlineStage, { step: number; title: string; detail: string }> = {

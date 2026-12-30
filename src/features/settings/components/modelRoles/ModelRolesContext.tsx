@@ -25,8 +25,8 @@ import type { RoleId } from '@/shared/settings/roleConfig';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { modelRefForRow } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { modelRefForRow } from '@/utils/chat/chatModelSelection';
 
 interface ModelRolesContextValue {
   models: DownloadedModel[];

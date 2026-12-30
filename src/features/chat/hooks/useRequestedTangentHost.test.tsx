@@ -8,7 +8,7 @@ import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import type { ConversationDto, GetConversationResponseDto } from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { useRequestedTangentHost, type RequestedTangentHostThreads } from './useRequestedTangentHost';
 

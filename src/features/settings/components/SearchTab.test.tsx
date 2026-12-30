@@ -6,10 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import { VaultAPI } from '@/lib/api';
-import { createTestApi } from '@/tests/apiClient';
+import { VaultAPI } from '@/lib/api/api';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import type { DownloadStatus } from '@/types/downloads';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { chooseRadixOption } from './radixSelectTestUtils';
 import { describeReranker, formatDownloadSize, SearchTab } from './SearchTab';

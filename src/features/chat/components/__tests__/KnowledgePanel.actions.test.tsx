@@ -8,7 +8,7 @@ import { KnowledgePanel } from '@/features/chat/components/KnowledgePanel';
 import type { KnowledgeItemDto } from '@/lib/bindings';
 
 const manageKnowledge = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { manageKnowledge };
   return { VaultAPI: mockApi, default: mockApi };
 });

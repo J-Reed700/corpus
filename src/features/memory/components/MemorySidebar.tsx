@@ -35,7 +35,7 @@ import type {
   HubSpokeStatusDto,
   MemorySummaryCountsDto,
 } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { normalizeSensitivity } from '@/shared/memory/formatters';
 
 export type MemorySidebarView =

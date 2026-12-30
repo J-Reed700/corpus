@@ -2,8 +2,8 @@ import { useId } from 'react';
 
 import { RecommendationCardBody } from '@/features/model';
 import type { RecommendationDto } from '@/lib/bindings';
-import type { ModelRecommendation } from '@/types/modelCatalog';
-import { VISION_CAPABILITY } from '@/utils/visionGeometry';
+import type { ModelRecommendation } from '@/types/models/modelCatalog';
+import { VISION_CAPABILITY } from '@/utils/ui/visionGeometry';
 
 interface RecommendedSectionProps {
   recommendations: RecommendationDto[];

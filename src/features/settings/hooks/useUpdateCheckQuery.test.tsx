@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCheckForUpdatesMutation, useVersionInfoQuery } from './useUpdateCheckQuery';
 
 const h = vi.hoisted(() => ({ api: { getVersionInfo: vi.fn(), checkForUpdates: vi.fn() } }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react';
 
 import { FieldError, FieldHelper, FieldLabel } from '@/components/ui/field/FieldMessage';
 import { clampNumber } from '@/components/ui/field/numberUtils';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 /**
  * NumberStepper

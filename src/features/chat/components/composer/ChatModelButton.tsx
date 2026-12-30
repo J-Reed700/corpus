@@ -9,7 +9,7 @@ import {
   type EffectiveChatModel,
   isUnavailableChatModel,
   runningOnCpuSentence,
-} from '@/utils/chatModelSelection';
+} from '@/utils/chat/chatModelSelection';
 
 export interface ChatModelButtonProps {
   /** What this chat asked for. */

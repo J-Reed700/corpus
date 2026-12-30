@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type VaultAPI from '@/lib/api';
-import { unwrap } from '@/lib/apiResult';
+import type VaultAPI from '@/lib/api/api';
+import { unwrap } from '@/lib/contracts/apiResult';
 import type {
   ChangeLearningPracticeModeRequestDto,
   DecideLearningPracticeProposalRequestDto,

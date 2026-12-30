@@ -13,7 +13,7 @@ import { FileBrowserSkeleton } from '@/components/Skeleton';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { formatDisplayPath, metaLine, nameShowsType } from '@/features/files/model/documentMetadata';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import { type DocumentMetadata } from '@/types/fileBrowser';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { CorpusEmptyState, ErrorState, FilterEmptyState } from './EmptyStates';
 import { FileIcon } from './FileIcon';

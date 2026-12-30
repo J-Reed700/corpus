@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useToastStore } from '@/stores/toastStore';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { failed, ok } from '../../__tests__/fixtures';
 import { linkedReviewFixture } from '../../components/forge/__tests__/forgeFixtures';

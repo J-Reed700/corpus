@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   fetchConversationList: vi.fn(),
   sendMessage: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 vi.mock('@/features/chat', () => ({ fetchConversationList: h.fetchConversationList }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: { sendMessage: unknown }) => unknown) => select({ sendMessage: h.sendMessage }),

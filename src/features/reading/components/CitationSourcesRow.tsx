@@ -1,5 +1,5 @@
 import { CitationFootnote } from '@/features/reading/components/CitationFootnote';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 export interface CitationSourcesRowEntry {
   number: number;

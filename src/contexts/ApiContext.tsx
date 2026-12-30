@@ -1,8 +1,8 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 
-export type { ApiClient } from '@/lib/api';
+export type { ApiClient } from '@/lib/api/api';
 
 // Standalone consumers use the desktop adapter. The app composition root
 // supplies it explicitly; tests and embedded trees can supply their own client.

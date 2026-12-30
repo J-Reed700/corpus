@@ -1,6 +1,6 @@
 import { Send } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 import { useLinkedReview } from './ForgeReviewContext';
 import { useDiscussions } from '../../api/discussions';

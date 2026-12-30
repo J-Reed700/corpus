@@ -3,10 +3,10 @@ import { useMemo } from 'react';
 import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { CloudProvider } from '@/lib/bindings';
 import { CLOUD_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
-import type { CloudModelCatalogs } from '@/utils/chatModelSelection';
+import type { CloudModelCatalogs } from '@/utils/chat/chatModelSelection';
 
 const PROVIDERS = ['openai', 'anthropic', 'google'] as const;
 

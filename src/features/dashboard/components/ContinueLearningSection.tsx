@@ -2,7 +2,7 @@ import { ArrowRight, BookOpenCheck } from 'lucide-react';
 
 import { ProgressRing } from '@/components/ui';
 import { coursePercent, type HomeCourse } from '@/features/dashboard/model/homeCourses';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export function buildCourseResumePath(course: HomeCourse): string {
   const params = new URLSearchParams({ course: course.summary.id });

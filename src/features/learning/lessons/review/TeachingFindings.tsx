@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { LoaderCircle } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { ReviewCheckbox, SelectionBar } from '@/features/learning/lessons/review/SelectionBar';
 import { useRemoveTeachingSentences, useResolveLearningClaims, useSettleTeachingFindings } from '@/features/learning/lessons/review/useLessonClaimReview';
 import { useReviewSelection } from '@/features/learning/lessons/review/useReviewSelection';

@@ -1,7 +1,7 @@
 import type * as Wire from '@/lib/bindings';
 import { apiCall } from '@/shared/ipc/transport';
 import type { ApiResult } from '@/types';
-import type { TranscriptionStatus } from '@/types/transcription';
+import type { TranscriptionStatus } from '@/types/domain/transcription';
 
 export const transcriptionApi = {
   /**

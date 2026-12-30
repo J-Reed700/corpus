@@ -28,7 +28,7 @@ import { useSourceUrlImport } from '@/features/reading/hooks/useSourceUrlImport'
 import { passageMatchNotice, sourceHeaderMeta } from '@/features/reading/model/filePreviewMeta';
 import { textFragmentUrl } from '@/features/reading/model/textFragment';
 import { useWebPageMode } from '@/features/reading/snapshot';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { buildExplorerUrl } from '@/shared/sources/explorerUrl';
 import { toast } from '@/stores/toastStore';
@@ -36,16 +36,16 @@ import type {
   PassageLocator,
   PassageMatchTier,
   SourceWithMetadata,
-} from '@/types/conversation';
-import { openExternalUrl, whyExternalUrlDidNotOpen } from '@/utils/openExternalUrl';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
-import { sanitizeFileName } from '@/utils/sanitize';
+} from '@/types/domain/conversation';
 import {
   getSourceExternalUrl,
   getSourcePreviewKind,
   isCourseSource,
   isHttpUrl,
-} from '@/utils/sourcePreview';
+} from '@/utils/files/sourcePreview';
+import { sanitizeFileName } from '@/utils/formatting/sanitize';
+import { openExternalUrl, whyExternalUrlDidNotOpen } from '@/utils/ui/openExternalUrl';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 
 /**

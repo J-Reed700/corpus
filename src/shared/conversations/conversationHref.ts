@@ -1,5 +1,5 @@
-import { surfaceHref } from '@/shared/surfaces';
-import type { Conversation } from '@/types/conversation';
+import { surfaceHref } from '@/shared/navigation/surfaces';
+import type { Conversation } from '@/types/domain/conversation';
 
 type Bindings = Pick<Conversation, 'explorerRoot' | 'programId' | 'reviewId'>;
 

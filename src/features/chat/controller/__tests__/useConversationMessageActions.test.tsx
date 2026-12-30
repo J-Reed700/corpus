@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { createConversationLifecycleRegistry } from '../lifecycleRegistry';
 import { useConversationMessageActions } from '../useConversationMessageActions';
@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   saveBookmark: vi.fn(),
   removeBookmark: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 vi.mock('@/features/references/api/queries', () => ({ saveBookmark: h.saveBookmark, removeBookmark: h.removeBookmark }));
 
 const message = (id: string, content: string) => ({ id, conversationId: 'c1', role: 'user', content, status: 'completed', createdAt: '' });

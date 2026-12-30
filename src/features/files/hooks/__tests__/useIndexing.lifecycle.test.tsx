@@ -2,14 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
-import { deferred } from '@/tests/deferred';
 import { jobFixture } from '@/tests/fixtures/jobs';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useIndexing } from '../useIndexing';
 
 const api = vi.hoisted(() => ({ listBatchJobs: vi.fn(), getBatchJobStatus: vi.fn(), batchFileImport: vi.fn(), cancelBatchJob: vi.fn() }));
 const events = vi.hoisted(() => new Map<string, Set<(event: { payload: unknown }) => void>>());
-vi.mock('@/lib/api', () => ({ VaultAPI: api, default: api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: api, default: api }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {
     const handlers = events.get(name) ?? new Set();

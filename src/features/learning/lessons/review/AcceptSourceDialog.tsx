@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { ACCEPT_LEVELS, claimsCount, kindWithArticle, standingWords } from '@/features/learning/lessons/review/claimReviewCopy';
 import { useSetSourceTrustOverride, useSourceTrust } from '@/features/learning/sources/trust/useSourceTrust';
 import type { ClaimSupportDto, LearningTrustChangeResultDto, LearningTrustLevel } from '@/lib/bindings';

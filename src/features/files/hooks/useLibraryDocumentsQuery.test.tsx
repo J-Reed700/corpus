@@ -5,12 +5,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import VaultAPI from '@/lib/api';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import VaultAPI from '@/lib/api/api';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { fetchLibraryDocuments, LIBRARY_DOCUMENTS_QUERY_KEY, useLibraryDocumentsQuery } from './useLibraryDocumentsQuery';
 
-vi.mock('@/lib/api', () => ({ default: { listAllDocuments: vi.fn(), getFolderDocuments: vi.fn() } }));
+vi.mock('@/lib/api/api', () => ({ default: { listAllDocuments: vi.fn(), getFolderDocuments: vi.fn() } }));
 vi.mock('@/features/files/hooks/useClustersQuery', () => ({ useClustersQuery: () => ({ data: [] }) }));
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); useFileBrowserStore.getState().setScope({ kind: 'all' }); });

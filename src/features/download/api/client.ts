@@ -1,7 +1,7 @@
 import type * as Wire from '@/lib/bindings';
 import { apiCall } from '@/shared/ipc/transport';
 import type { ApiResult } from '@/types';
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 function normalizeDownloadStatus(
   raw: Wire.DownloadStatusResponse,

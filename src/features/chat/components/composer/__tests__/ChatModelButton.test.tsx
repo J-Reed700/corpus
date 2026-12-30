@@ -4,8 +4,8 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ChatModelButton, type ChatModelButtonProps } from '@/features/chat/components/composer/ChatModelButton';
-import { render } from '@/tests/renderWithQueryClient';
-import type { ChatModelOption } from '@/utils/chatModelSelection';
+import { render } from '@/tests/helpers/renderWithQueryClient';
+import type { ChatModelOption } from '@/utils/chat/chatModelSelection';
 
 vi.mock('@/features/model/hooks/useActiveModels', () => ({ useActiveModels: () => ({ activeModels: null }) }));
 vi.mock('@/features/model/hooks/useDownloadedModels', () => ({ useDownloadedModels: () => ({ downloadedModels: [] }) }));

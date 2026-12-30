@@ -19,10 +19,10 @@ import { X } from 'lucide-react';
 
 import { Button, Input, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { IndexingActivitySection, useIndexedFoldersActions } from '@/features/files';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { ROW_ACTION_CLASS, SWITCH_CLASS } from './settingsStyles';
 import { usePickDirectoryDialog } from '../hooks/usePickDirectoryDialog';

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 import type * as Wire from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { listJobs, onJobStatus } from '@/shared/jobs/jobs';
 
 import { programApi } from './programApi';

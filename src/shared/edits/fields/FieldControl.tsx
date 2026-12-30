@@ -1,7 +1,7 @@
 import { useId, type ReactElement } from 'react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 import {
   defaultMemberValue,

@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { useQuizStopStore } from '@/features/learning/quizzes/quizStopStore';
-import type VaultAPI from '@/lib/api';
-import { isConflict } from '@/lib/apiResult';
+import type VaultAPI from '@/lib/api/api';
+import { isConflict } from '@/lib/contracts/apiResult';
 import type {
   LearningAssessmentFormDto,
   LearningCurriculumRevisionActionRequestDto,

@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { TopicLists } from '@/features/learning/curriculum/coursePlan/TopicLists';
 import { usePlanCourse } from '@/features/learning/curriculum/coursePlan/useCoursePlan';
 import type { CoursePlanEntryDto, CoursePlanViewDto } from '@/lib/bindings';

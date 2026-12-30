@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useApi } from '@/contexts/ApiContext';
 import { useBoundThread, type BoundThreads } from '@/features/chat';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { useBindReviewConversation } from '../api/chat';
 

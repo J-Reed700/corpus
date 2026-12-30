@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode, type Ref } from 'react';
 
 import { Check, ChevronDown, Maximize2, MessageSquarePlus, Minimize2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { cn } from '@/lib/utils';
-import type { Conversation } from '@/types/conversation';
+import { cn } from '@/lib/dom/utils';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { ChatPanel } from './ChatPanel';
 import { DeleteConversationDialog } from './DeleteConversationDialog';

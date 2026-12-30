@@ -1,4 +1,4 @@
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 /**
  * A conversation that lives beside what it is bound to: a folder's thread in

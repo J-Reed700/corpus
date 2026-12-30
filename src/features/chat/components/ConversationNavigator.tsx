@@ -4,8 +4,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDownToLine, ChevronDown, ChevronUp, List, PanelRightClose } from 'lucide-react';
 
 import { useChatNavigationStore } from '@/features/chat/stores/chatNavigationStore';
-import type { ConversationMessage, OptimisticMessage } from '@/types/conversation';
-import { plainTextOf } from '@/utils/replyPieces';
+import type { ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
+import { plainTextOf } from '@/utils/chat/replyPieces';
 
 import '@/features/chat/components/conversation-navigator.css';
 

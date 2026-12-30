@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { Button } from '@/components/ui/button';
-import { newId } from '@/lib/apiResult';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { Button } from '@/components/ui/primitives/button';
+import { newId } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import { contentEditKeys, getContentEditHistory, invalidateAfterEdit, revertContentEdit } from './api';

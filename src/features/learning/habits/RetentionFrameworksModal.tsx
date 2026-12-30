@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react';
 
 import { Brain, CheckCircle2, CircleSlash, GraduationCap, Heart, RotateCcw, Sparkles } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/primitives/badge';
+import { Button } from '@/components/ui/primitives/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/primitives/card';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { cn } from '@/lib/utils';
+} from '@/components/ui/primitives/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/primitives/tabs';
+import { cn } from '@/lib/dom/utils';
 
 import { CHECKLIST_ITEMS, SOURCES } from './types';
 import { useHabitChecklist } from './useHabitChecklist';

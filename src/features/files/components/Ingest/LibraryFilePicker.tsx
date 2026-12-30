@@ -1,12 +1,12 @@
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { settingsFieldClass } from '@/components/ui/SettingsSection';
+import { settingsFieldClass } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
 import { useApi } from '@/contexts/ApiContext';
 import { fetchLibraryDocuments } from '@/features/files/hooks/useLibraryDocumentsQuery';
-import { getErrorMessage } from '@/lib/errorUtils';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 export function LibraryFilePicker({ onAdd, disabled }: { onAdd: (paths: string[]) => void; disabled: boolean }) {
   const api = useApi();

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerScopedConversation } from '@/features/chat/controller/conversationActionHelpers';
 import { useConversationsController } from '@/features/chat/controller/useConversationsController';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 
 const api = VaultAPI as unknown as Record<string, ReturnType<typeof vi.fn>>;

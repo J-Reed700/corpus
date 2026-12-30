@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ConversationSidebar } from '@/features/chat/components/ConversationSidebar';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 const h = vi.hoisted(() => ({
   store: {} as Record<string, any>,
@@ -25,8 +25,8 @@ vi.mock('@/features/chat/components/sidebar/useConversationSynthesis', () => ({ 
 vi.mock('@/features/chat/hooks/useConversationExport', () => ({ useConversationExport: () => ({ export: true }) }));
 vi.mock('@/features/spaces/hooks/useSpaceEditor', () => ({ useSpaceEditor: () => ({ editor: true }) }));
 vi.mock('@/features/chat/components/sidebar/useNewSpaceForm', () => ({ useNewSpaceForm: () => ({ form: true }) }));
-vi.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value }));
-vi.mock('@/utils/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
+vi.mock('@/hooks/ui/useDebounce', () => ({ useDebounce: (value: unknown) => value }));
+vi.mock('@/utils/chat/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
 vi.mock('@/features/chat/components/sidebar/ConversationList', () => ({
   ConversationList: (props: Record<string, any>) => { h.listProps = props; return <div data-testid="list" />; },
 }));

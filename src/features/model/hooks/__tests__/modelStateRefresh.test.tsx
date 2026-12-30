@@ -4,17 +4,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { LearningWindowShortfallDto, LoadedModelDto } from '@/lib/bindings';
-import { listenValidated } from '@/types/events';
+import { listenValidated } from '@/types/runtime/events';
 
 import { useModelWarmupStore } from '../../stores/modelWarmupStore';
 import { LEARNING_WINDOW_SHORTFALL_QUERY_KEY, SHORTFALL_RECHECK_MS, useLearningWindowShortfall } from '../useLearningWindowShortfall';
 import { DEGRADED_RECHECK_MS, LOADED_MODELS_QUERY_KEY, degradedReasonFor, useLoadedModels } from '../useLoadedModels';
 import { useModelWarmupListener } from '../useModelWarmupListener';
 
-vi.mock('@/types/events', async (original) => ({
-  ...(await original<typeof import('@/types/events')>()),
+vi.mock('@/types/runtime/events', async (original) => ({
+  ...(await original<typeof import('@/types/runtime/events')>()),
   listenValidated: vi.fn(),
 }));
 

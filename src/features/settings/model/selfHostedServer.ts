@@ -14,7 +14,7 @@
 
 import type { RemoteAuthStatusDto, RemoteServer, StoredAuthScheme } from '@/lib/bindings';
 import type { LLMSettings } from '@/types/api/settings';
-import { isCloudProvider } from '@/utils/chatModelSelection';
+import { isCloudProvider } from '@/utils/chat/chatModelSelection';
 
 export type ServerProtocol = 'openai_compat' | 'ollama';
 

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CourseDrillsDto, DrillLessonDto, LearningPracticeProfileDto } from '@/lib/bindings';

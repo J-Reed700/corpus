@@ -1,16 +1,16 @@
 import { Loader2, PanelLeft, Search, X } from 'lucide-react';
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { cn } from '@/lib/utils';
-import { type SortField, type SortOrder, type SourceFilter } from '@/types/fileBrowser';
+} from '@/components/ui/primitives/select';
+import { cn } from '@/lib/dom/utils';
+import { type SortField, type SortOrder, type SourceFilter } from '@/types/domain/fileBrowser';
 
 interface SourceCounts {
   all: number;

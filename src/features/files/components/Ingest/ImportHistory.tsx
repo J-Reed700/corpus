@@ -6,12 +6,12 @@ import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } f
 import { useApi } from '@/contexts/ApiContext';
 import { BATCH_IMPORT_JOBS } from '@/features/batch/jobKinds';
 import { formatDisplayPath, isInternalLatticePath } from '@/features/files/model/documentMetadata';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { useJobStatus } from '@/shared/jobs/jobs';
 import { openNativeDialog } from '@/shared/runtime/nativeDialogs';
 import type { BatchJobSummary, BatchJobStatus, BatchJobItem } from '@/types/api/batch';
-import { listAllBatchJobs, deleteBatchJob, retryFailedItems, getBatchJobDetails, BATCH_IMPORT_JOBS_QUERY_KEY } from '@/utils/batchHistory';
-import { validateIndexablePath } from '@/utils/indexingFileValidation';
+import { listAllBatchJobs, deleteBatchJob, retryFailedItems, getBatchJobDetails, BATCH_IMPORT_JOBS_QUERY_KEY } from '@/utils/files/batchHistory';
+import { validateIndexablePath } from '@/utils/files/indexingFileValidation';
 
 interface ImportHistoryProps { onRefresh?: () => void; }
 const isActive = (job: BatchJobSummary) => ['running', 'pending', 'processing'].includes(job.status);

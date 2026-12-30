@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook as renderBareHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { parseMessageMetadataSources } from '@/shared/conversations/sourceMetadata';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
 
 import { collectEntrySources, getSourceOpenUrl, useJournalSources } from './useJournalSources';
@@ -14,7 +14,7 @@ import { collectEntrySources, getSourceOpenUrl, useJournalSources } from './useJ
 function message(sources: unknown[], role: SnapshotMessage['role'] = 'assistant'): SnapshotMessage {
   return { id: crypto.randomUUID(), role, content: 'Reply', createdAt: '2026-10-08T12:00:00Z', metadata: JSON.stringify({ sources }) };
 }
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { getConversationMessages: vi.fn() };
   return { default: api, VaultAPI: api };
 });

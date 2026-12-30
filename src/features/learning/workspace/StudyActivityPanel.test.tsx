@@ -3,13 +3,13 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { StudyActivityPanel } from '@/features/learning/workspace/StudyActivityPanel';
-import { queryClient } from '@/lib/queryClient';
-import { beginStudyActivity, shortCourseTitle, STUDY_ACTIVITY_KEY, type StudyActivity } from '@/lib/studyActivity';
+import { beginStudyActivity, shortCourseTitle, STUDY_ACTIVITY_KEY, type StudyActivity } from '@/lib/lifecycle/studyActivity';
+import { queryClient } from '@/lib/query/queryClient';
 import { LEARNING_CLAIM_REVIEW_ROOT } from '@/shared/queryKeys/learningQueryKeys';
-import { render } from '@/tests/renderWithQueryClient';
+import { render } from '@/tests/helpers/renderWithQueryClient';
 
 const api = vi.hoisted(() => ({ review: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningLessonClaimReview: api.review } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningLessonClaimReview: api.review } }));
 
 beforeEach(() => { vi.useFakeTimers(); queryClient.clear(); });
 afterEach(() => { cleanup(); queryClient.clear(); vi.useRealTimers(); vi.resetAllMocks(); });

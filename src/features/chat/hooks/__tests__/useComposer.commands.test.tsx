@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useComposer } from '@/features/chat/hooks/useComposer';
 import { useModelWarmupStore } from '@/features/model/stores/modelWarmupStore';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 type SuggestOptions = {
   resolveItems: (trigger: { kind: string; query: string; start: number; end: number }) => Array<Record<string, unknown>>;
