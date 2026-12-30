@@ -1,7 +1,11 @@
 use super::*;
 use crate::conversation::chat::prompt_settings::normalize_prompt_settings;
+use crate::conversation::chat::test_runtime::{FakeRuntime, Scripted};
+use crate::conversation::chat::turn::assemble::PlannedRequest;
+use crate::conversation::chat::turn::generate::generate_answer;
 use crate::conversation::chat::turn::message::MessageFrame;
 use lattice_core::application::contracts::settings::LLMPromptSettingsDto;
+use lattice_core::application::ports::llm_port::CompletionResponse;
 use lattice_core::application::services::context_assembler::{
     ContextAssembler, ContextRequest, ModelCapacity, RecallDiagnostics,
 };
@@ -104,4 +108,80 @@ fn only_what_the_whole_request_carries_is_counted_as_waiting() {
     let first = shorter_request(&message, &plan).unwrap();
     let text = first.input.last().unwrap().text().into_owned();
     assert!(text.contains(&format!("closest 40 of the {carried} found")));
+}
+
+fn source(citation: u32) -> SourceDto {
+    serde_json::from_value(serde_json::json!({
+        "documentId": format!("d{citation}"),
+        "chunkId": format!("c{citation}"),
+        "content": "",
+        "score": 0.9,
+        "fileName": format!("d{citation}.md"),
+        "filePath": format!("d{citation}.md"),
+        "mimeType": "text/markdown",
+        "category": "Text",
+        "fileSizeBytes": 0,
+        "modifiedAt": "",
+        "citationId": citation,
+    }))
+    .unwrap()
+}
+
+/// Runs the generate stage over 120 passages with the model's `replies`.
+async fn generated(id: &str, replies: Vec<&str>) -> Vec<u32> {
+    let message = message(120);
+    let plan = plan(&message, 262_144);
+    let first_read = shorter_request(&message, &plan);
+    assert!(first_read.is_some());
+    let runtime = FakeRuntime::default();
+    let turn = PreparedTurn::for_test(
+        id,
+        id,
+        Scripted::new(replies.into_iter().map(CompletionResponse::from_text)),
+        runtime.conversations.clone(),
+        runtime.turn_cancellation.clone(),
+    )
+    .unwrap();
+    let sources = (1..=120).map(source).collect();
+    let prompt = RenderedPrompt {
+        message: Some(message),
+        ..RenderedPrompt::resumed(sources, None, None, Default::default())
+    };
+    let request = PlannedRequest {
+        input: plan.messages,
+        tools: Vec::new(),
+        max_output_tokens: 512,
+        input_budget: 200_000,
+        memory_usage: None,
+        summary_refold: None,
+        first_read,
+    };
+    let sink: ChatEventSink = Arc::new(|_| Ok(()));
+    let answer = generate_answer(
+        &runtime,
+        &turn,
+        SearchFlags::from_preferences(None),
+        prompt,
+        request,
+        None,
+        &sink,
+        &mut ConversationFlowTimingMetrics::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(answer.response, "It renews in May.");
+    answer
+        .sources
+        .iter()
+        .filter_map(|source| source.citation_id)
+        .collect()
+}
+
+#[tokio::test]
+async fn an_answer_lists_only_the_sources_it_was_shown() {
+    let shown = generated("first-read-sources", vec!["It renews in May."]).await;
+    assert_eq!(shown, (1..=40).collect::<Vec<_>>());
+
+    let all = generated("read-on-sources", vec![READ_ON, "It renews in May."]).await;
+    assert_eq!(all, (1..=120).collect::<Vec<_>>());
 }
