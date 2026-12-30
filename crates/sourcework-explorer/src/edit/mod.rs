@@ -163,7 +163,7 @@ fn temp_path(real: &Path) -> PathBuf {
         }
         kept.push(character);
     }
-    real.with_file_name(format!(".{kept}.lattice-{}.tmp", uuid::Uuid::new_v4()))
+    real.with_file_name(format!(".{kept}.sourcework-{}.tmp", uuid::Uuid::new_v4()))
 }
 
 /// Replaces `real` with `bytes` all at once: either the whole new file is
