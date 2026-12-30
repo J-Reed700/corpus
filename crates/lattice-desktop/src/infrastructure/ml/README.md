@@ -5,7 +5,7 @@ Shared model infrastructure lives here:
 | File | What it is | Who uses it |
 |------|------------|-------------|
 | `tokenizer.rs` | Loads a Hugging Face `tokenizer.json`. | the retrieval eval's production mode |
-| `compute_device` | Picks the Candle device: Metal first, then CPU. Lives in `lattice-audio` (`crates/lattice-audio/src/compute_device.rs`) and is re-exported here. | Whisper (`crates/lattice-audio/src/transcription/engine/whisper/load.rs`) |
+| `compute_device` | Picks the Candle device: Metal first, then CPU. Lives in `lattice-audio` (`crates/lattice-audio/src/compute_device/mod.rs`) and is re-exported here. | Whisper (`crates/lattice-audio/src/transcription/engine/whisper/load.rs`) |
 | `embedding_generation.rs` | Resumable preparation of a new embedding model's vector space: embeds the library's chunks into `embedding_generation_vectors` before the model is activated. | activation (`features/model_management`) and the search runtime (`features/search`) |
 
 The parts that loading a model needs are in `crates/lattice-llm/src/ml/`;
