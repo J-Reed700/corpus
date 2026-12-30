@@ -284,7 +284,7 @@ click(chat_nav)
 time.sleep(4)
 screenshot("chat")
 # An empty Chat page has no message box until a conversation is started.
-# Mod+N (Ctrl+N here) starts one on the Chat page (src/components/RootLayout.tsx),
+# Mod+N (Ctrl+N here) starts one on the Chat page (src/components/Layout/RootLayout.tsx),
 # once the page is listening; on a loaded machine the first press can come too
 # early. The "New conversation" button under "No conversation open." is the
 # other way in; its light-on-dark label is the one thing OCR cannot read, so

@@ -10,7 +10,7 @@ use tauri::plugin::{Builder, TauriPlugin};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{Manager, Runtime};
 
-/// Read by `public/theme-bootstrap.js` and `src/lib/windowMaterial.ts`.
+/// Read by `public/theme-bootstrap.js` and `src/lib/dom/windowMaterial.ts`.
 const TELL_THE_PAGE: &str = "window.__LATTICE_WINDOW_MATERIAL__ = true;";
 
 /// The first Windows 11 build, and the first that can draw Mica.

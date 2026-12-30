@@ -101,7 +101,7 @@ artifact cleanup; exceptions to the automated check require an inline
 Only `src/shared/ipc/transport.ts` calls `invoke()`, and it accepts only a
 command name from the generated `src/shared/ipc/routes.generated.ts`. Feature
 clients in `src/features/<feature>/api/client.ts` wrap the commands;
-`src/lib/api.ts` (`VaultAPI`) loads them on first use. Views
+`src/lib/api/api.ts` (`VaultAPI`) loads them on first use. Views
 (`src/components/**`, `src/features/*/components/**`) reach the backend through
 query and mutation hooks: lint rejects a value import of `VaultAPI`, a feature
 client, the transport or a `@tauri-apps` plugin there. The files that predate
