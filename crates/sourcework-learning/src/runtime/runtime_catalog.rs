@@ -134,7 +134,9 @@ pub fn learning_runtime_catalog() -> Vec<LearningRuntimePresetDto> {
             command: vec![
                 "/bin/sh".into(),
                 "-c".into(),
-                "ln -s /opt/sourcework/node_modules /workspace/node_modules && /opt/sourcework/node_modules/.bin/tsc --project tsconfig.json --noEmit && node --import tsx --test checks/checks.test.tsx".into(),
+                // Not renamed with the app: the image installs here, and saved
+                // profiles are matched to this preset by the exact command.
+                "ln -s /opt/lattice/node_modules /workspace/node_modules && /opt/lattice/node_modules/.bin/tsc --project tsconfig.json --noEmit && node --import tsx --test checks/checks.test.tsx".into(),
             ],
             limits: runtime_limits(),
             entrypoint_contract: format!("{NODE_ENVIRONMENT} Provide React/TypeScript source under src/, a workspace-root tsconfig.json with react-jsx enabled that includes the source and evaluator tests, and checks/checks.test.tsx using node:test. The generated runner checks types, then executes React component tests without network access. The runner reserves /workspace/node_modules; project files must not use that path."),
