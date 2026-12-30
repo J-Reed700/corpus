@@ -55,7 +55,7 @@ function ensureSidecar() {
   if (process.env[ALLOW_UNPINNED_ENV] === '1') return 0;
 
   const triple = TRIPLES[`${process.platform}-${process.arch}`];
-  const stale = readFileSync(path.join(crate, 'scripts', 'llama-server.lock'), 'utf8')
+  const stale = readFileSync(path.join(crate, 'scripts', 'sidecar', 'llama-server.lock'), 'utf8')
     .split(/\r?\n/)
     .map(line => line.trim().split(/\s+/))
     .filter(([key, , file]) => key === 'sha256' && triple && file?.replace(/\.exe$/, '').endsWith(`-${triple}`))

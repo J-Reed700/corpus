@@ -38,7 +38,8 @@ function Stop-Setup([string]$Text) { Write-Host ''; Write-Host "error: $Text" -F
 # ---------------------------------------------------------------------------
 # No checkout: fetch the source, then run the setup.ps1 inside it.
 # ---------------------------------------------------------------------------
-$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# Piped into PowerShell, the script has no folder and $PSScriptRoot is empty.
+$Root = if ($PSScriptRoot) { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..')) } else { '' }
 if (-not $Root -or -not (Test-Path (Join-Path $Root 'crates\lattice-desktop\tauri.conf.json'))) {
     $dest = if ($env:LATTICE_DIR) { $env:LATTICE_DIR } else { Join-Path $env:USERPROFILE 'lattice' }
     $ref = if ($env:LATTICE_REF) { $env:LATTICE_REF } else { 'main' }

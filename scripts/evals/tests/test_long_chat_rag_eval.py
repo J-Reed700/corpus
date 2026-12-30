@@ -9,7 +9,7 @@ for _eval_dir in ('runners',):
 import long_chat_eval as lce
 
 ROOT = Path(__file__).resolve().parents[3]
-DATASET_PATH = ROOT / "evals" / "conversation-memory" / "long-chats-v1.json"
+DATASET_PATH = ROOT / "evals" / "conversation-memory" / "datasets" / "long-chats-v1.json"
 
 
 def probe(kind="early_fact", source_turns=(1,), must_mention=(("9107",),), **extra):
@@ -87,8 +87,6 @@ class Validate(unittest.TestCase):
         self.assertTrue(any("turn 4" in p and "abstaining" in p for p in problems), problems)
 
     def test_shipped_dataset_is_sound(self):
-        if not DATASET_PATH.exists():
-            self.skipTest("long-chats-v1.json is not present")
         import json
         data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
         self.assertEqual(lce.validate_dataset(data), [])

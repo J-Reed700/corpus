@@ -17,8 +17,8 @@ Arms:
           rule after it.
   AFTER_Q AFTER, saying that a last question nobody answered goes under Open threads, not answered (shipped).
 
-  python -X utf8 -I -u scripts/replay_handoff_ab.py --out OUT --answers A.jsonl [--llama URL | --claude MODEL ...]
-  python -X utf8 -I scripts/replay_handoff_ab.py --out OUT --answers A.jsonl --summary
+  python -X utf8 -I -u scripts/evals/replay/replay_handoff_ab.py --out OUT --answers A.jsonl [--llama URL | --claude MODEL ...]
+  python -X utf8 -I scripts/evals/replay/replay_handoff_ab.py --out OUT --answers A.jsonl --summary
 """
 import argparse, json, os, random, statistics, sys
 
@@ -27,7 +27,7 @@ import replay_claude as claude  # noqa: E402
 import replay_close_read_ab as base  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-QUESTIONS = os.path.join(ROOT, "evals", "retrieval", "desktop-path-v1.json")
+QUESTIONS = os.path.join(ROOT, "evals", "retrieval", "datasets", "desktop-path-v1.json")
 SYSTEM = "You summarize conversations faithfully and concisely. You never add facts the material does not contain."
 HEADINGS = ("## Where things stand", "## Established", "## Decisions", "## Open threads")
 RULES = [

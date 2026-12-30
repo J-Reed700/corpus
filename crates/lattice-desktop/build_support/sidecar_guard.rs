@@ -4,7 +4,7 @@
 //! live in a build script, so `tests/sidecar_guard_test.rs` includes it a
 //! second time to run the unit tests at the bottom under `cargo test`.
 //!
-//! `scripts/llama-server.lock` is the list: for the target being compiled the
+//! `scripts/sidecar/llama-server.lock` is the list: for the target being compiled the
 //! guard checks that the Tauri config bundles exactly the sidecars the lock
 //! pins for that triple, that each of those files is byte-for-byte the build
 //! the lock pins and is executable, and that the app's declared macOS minimum
@@ -747,7 +747,7 @@ mod tests {
     fn evaluate_checks_the_merged_config_and_every_required_sidecar() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        fs::create_dir_all(root.join("scripts")).unwrap();
+        fs::create_dir_all(root.join(LOCK_PATH).parent().unwrap()).unwrap();
         fs::create_dir_all(root.join("binaries")).unwrap();
         let primary = format!("lattice-llama-server-{WINDOWS}.exe");
         let cpu = format!("lattice-llama-server-cpu-{WINDOWS}.exe");
