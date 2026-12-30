@@ -77,6 +77,11 @@ impl Report {
         }
     }
 
+    /// The middle of many readings that are not worth their extremes.
+    pub fn middle(&mut self, name: &str, mut values: Vec<f64>) {
+        self.value(name, percentile(&mut values, 50));
+    }
+
     pub fn memory(&mut self, name: &str, memory: &Memory) {
         self.value(&format!("memory_{name}_mib"), memory.resident);
         if let Some(own) = memory.own {

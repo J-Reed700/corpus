@@ -559,7 +559,7 @@ Rust compiler, so they are the parts that bite a newcomer.
   feature's `plugin.rs`, the command name in `crates/lattice-desktop/build.rs` under
   `InlinedPlugin::commands`, the matching `<feature>:allow-<command>` permission
   in `capabilities/main.json`, and its entry in `export_bindings`'s
-  `collect_commands!` list. Missing any one of the five is not a compile
+  `command_types!` list. Missing any one of the five is not a compile
   error — the ACL rejects the command at runtime. `npm run bindings:generate`
   then writes the TypeScript bindings and `src/shared/ipc/routes.generated.ts`,
   taking each command's plugin from its grant in `capabilities/main.json`; the
