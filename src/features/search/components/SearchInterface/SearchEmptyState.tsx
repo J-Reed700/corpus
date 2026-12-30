@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { Search, SearchX } from 'lucide-react';
+import { ArrowUpRight, Search, SearchX } from 'lucide-react';
 
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { SectionHeading } from '@/components/ui';
@@ -40,27 +40,37 @@ export function SearchEmptyState({ hasSearched, query, isSearching, onPickRecent
 
   if (!hasSearched) {
     if (recent.length === 0 || !onPickRecent) return (
-      <div className="mt-8 flex items-start gap-4 rounded-xl border border-border-subtle bg-surface p-6 shadow-sm">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-muted text-accent ring-1 ring-inset ring-accent/12"><Search className="h-5 w-5" aria-hidden="true" /></span>
+      <div className="mt-8 flex items-start gap-4 rounded-2xl border border-border-subtle bg-surface p-7 shadow-sm">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent shadow-control ring-1 ring-inset ring-accent/20">
+          <Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        </span>
         <div>
-          <h2 className="font-sans text-sm font-semibold tracking-[-0.015em] text-text-primary">Search across your sources</h2>
-          <p className="mt-1.5 max-w-[48ch] text-sm leading-relaxed text-text-secondary">Search by topic, phrase, or question.</p>
-          <p className="mt-3 text-xs leading-relaxed text-text-muted">Hybrid blends meaning and keywords; Semantic matches ideas; Keyword matches exact words.</p>
+          <h2 className="font-serif text-xl font-medium tracking-[-0.02em] text-text-primary [font-optical-sizing:auto] [font-variation-settings:'opsz'_28]">
+            Search across your sources
+          </h2>
+          <p className="mt-1.5 max-w-[48ch] text-sm leading-relaxed text-text-secondary">
+            Search by topic, phrase, or question.
+          </p>
+          <p className="mt-3 text-xs leading-relaxed text-text-muted">
+            Hybrid blends meaning and keywords; Semantic matches ideas; Keyword matches exact words.
+          </p>
         </div>
       </div>
     );
     return (
       <section className="mt-6">
         <SectionHeading>Recent</SectionHeading>
-        <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-sm">
           {recent.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onPickRecent(item.label)}
-              className="row-hover flex w-full items-center border-b border-border-subtle px-3.5 py-2.5 text-left text-sm text-text-secondary transition-colors duration-fast last:border-b-0 hover:text-text-primary"
+              className="group row-hover flex w-full items-center gap-2.5 border-b border-border-subtle px-4 py-2.5 text-left text-sm text-text-secondary transition-colors duration-fast last:border-b-0 hover:text-text-primary"
             >
-              {item.label}
+              <Search className="h-3.5 w-3.5 shrink-0 text-text-muted transition-colors duration-fast group-hover:text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-text-muted opacity-0 transition-[opacity,transform] duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" strokeWidth={1.75} aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -70,7 +80,7 @@ export function SearchEmptyState({ hasSearched, query, isSearching, onPickRecent
 
   if (isSearching) {
     return (
-      <div role="status" aria-label="Searching" className="overflow-hidden rounded-xl border border-border-subtle bg-surface">
+      <div role="status" aria-label="Searching" className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-sm">
         {[62, 48, 55].map((width) => (
           <div key={width} className="space-y-2.5 border-b border-border-subtle px-4 py-4 last:border-b-0">
             <Skeleton width={`${width}%`} height={15} />
@@ -83,8 +93,8 @@ export function SearchEmptyState({ hasSearched, query, isSearching, onPickRecent
   }
 
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border-subtle bg-surface p-5 shadow-sm">
-      <SearchX className="mt-0.5 h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+    <div className="flex items-start gap-3.5 rounded-2xl border border-border-subtle bg-surface p-6 shadow-sm">
+      <SearchX className="mt-0.5 h-5 w-5 shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0">
         <p className="wrap-break-word font-sans text-sm font-semibold tracking-[-0.01em] text-text-primary">No results for “{query}”.</p>
         <p className="mt-1 text-sm text-text-secondary">Try a broader term or a different search mode.</p>

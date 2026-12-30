@@ -180,9 +180,9 @@ function SearchResultComponent({
   return (
     <div
       className={cn(
-        'group relative border-b border-border-subtle transition-colors duration-fast last:border-b-0',
+        'group relative border-b border-border-subtle transition-[background-color,box-shadow] duration-fast last:border-b-0',
         isSelected
-          ? 'bg-accent-muted/45'
+          ? 'bg-accent-muted/45 shadow-[inset_2px_0_0_hsl(var(--accent))]'
           : 'row-hover'
       )}
     >

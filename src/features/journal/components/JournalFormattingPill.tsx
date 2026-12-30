@@ -28,9 +28,9 @@ function PillButton({ label, isActive, disabled, onRun, className, children }: P
       }}
       onClick={onRun}
       className={cn(
-        'inline-flex h-6 items-center justify-center gap-1 rounded-md px-1.5 text-xs leading-none transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex h-6 items-center justify-center gap-1 rounded-full px-2 text-xs leading-none transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
         isActive
-          ? 'bg-accent-muted font-medium text-accent'
+          ? 'bg-accent-muted font-medium text-accent ring-1 ring-inset ring-accent/20'
           : 'text-text-secondary hover:bg-surface-sunken hover:text-text-primary',
         className,
       )}
@@ -80,7 +80,7 @@ export function JournalFormattingPill({ editor }: JournalFormattingPillProps) {
     <div
       role="toolbar"
       aria-label="Text formatting"
-      className="inline-flex items-center gap-0.5 rounded-lg border border-border-subtle bg-surface px-1.5 py-0.5 shadow-sm dark:bg-surface-overlay"
+      className="inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-surface/95 px-1.5 py-0.5 shadow-control backdrop-blur-sm dark:bg-surface-overlay/95"
     >
       <PillButton
         label="Heading 1"
