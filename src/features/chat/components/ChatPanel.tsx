@@ -135,6 +135,7 @@ export function ChatPanel({
       : undefined,
   );
   const messageRetrieval = useConversationsStore((state) => state.messageRetrieval);
+  const messageTurn = useConversationsStore((state) => state.messageTurn);
   const cancelGeneration = useConversationsStore((state) => state.cancelGeneration);
   const error = useConversationsStore((state) => state.error);
   const clearError = useConversationsStore((state) => state.clearError);
@@ -426,6 +427,16 @@ export function ChatPanel({
     threadStartsAfter,
   ]);
 
+  const latestContextUsed = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const msg = messages[i];
+      if (!msg || msg.role === 'user' || !('id' in msg) || !msg.id) continue;
+      const used = messageTurn?.get(msg.id)?.tokens?.contextUsed;
+      if (typeof used === 'number' && used > 0) return used;
+    }
+    return null;
+  }, [messages, messageTurn]);
+
   if (!activeConversationId) {
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-bg">
@@ -582,6 +593,7 @@ export function ChatPanel({
         isSending={isSending}
         isCompacting={isCompacting}
         isChatUnavailable={isChatUnavailable}
+        contextUsed={latestContextUsed}
         onCancel={() => void handleCancel()}
       />
     </div>

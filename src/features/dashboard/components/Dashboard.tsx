@@ -12,7 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 
-import { PageHeader } from '@/components/ui';
+import { RollingNumber } from '@/components/ui/RollingNumber';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -86,15 +86,15 @@ function writeDismissedWeek(value: string): void {
 }
 
 const rowClass =
-  'row-hover group flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
+  'row-hover group flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 /** Warm, low-chroma steps for the file-type bar: proportion, not category colour. */
 const TYPE_BAR_OPACITY = [0.9, 0.62, 0.42, 0.28, 0.18];
 
 function SectionTitle({ children, action }: { children: string; action?: { label: string; run: () => void } }) {
   return (
-    <div className="mb-2.5 flex items-baseline justify-between px-0.5">
-      <h2 className="text-ui font-medium tracking-[-0.01em] text-text-secondary">{children}</h2>
+    <div className="mb-2 flex items-baseline justify-between border-b border-border-subtle pb-2">
+      <h2 className="text-xxs font-medium uppercase tracking-[0.06em] text-text-tertiary">{children}</h2>
       {action ? (
         <button
           type="button"
@@ -225,13 +225,30 @@ export const Dashboard = () => {
   return (
     <main className="relative h-full overflow-y-auto bg-bg">
       <div className="mx-auto w-full max-w-[1080px] px-8 pt-8 pb-16">
-        <PageHeader title={greeting()} meta={formatTodayLabel()} />
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-5">
+          <div className="min-w-0">
+            <p className="text-xxs font-medium uppercase tracking-[0.08em] text-text-muted tabular-nums">
+              {formatTodayLabel()}
+            </p>
+            <h1 className="editorial-display mt-1 font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.022em] text-text-primary">
+              {greeting()}
+            </h1>
+          </div>
+          {stats ? (
+            <div className="flex items-center gap-2 text-xs tabular-nums text-text-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-success-fg" aria-hidden="true" />
+              <span>
+                {numberFormat.format(stats.documentCount)} {stats.documentCount === 1 ? 'document' : 'documents'} indexed
+              </span>
+            </div>
+          ) : null}
+        </header>
 
         {/* The palette is the universal front door. */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-          className="group mb-3.5 flex h-11 w-full items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 text-left shadow-sm transition-[border-color,background-color] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="group mb-3.5 flex h-11 w-full items-center gap-3 rounded-xl border border-border-default bg-surface px-4 text-left shadow-sm transition-[border-color,background-color] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Search className="h-4 w-4 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.7} />
           <span className="flex-1 text-sm text-text-muted">Find a document, an idea, a connection…</span>
@@ -272,17 +289,17 @@ export const Dashboard = () => {
               onNavigate={(path) => navigate(path)}
             />
 
-            {/* Today */}
+            {/* Today — editorial spotlight card */}
             <section>
               <SectionTitle>Today</SectionTitle>
               {todayEntry ? (
                 <button
                   type="button"
                   onClick={goToJournal}
-                  className="pressable group w-full rounded-xl border border-border-subtle bg-surface p-5 text-left shadow-sm transition-[border-color,background-color,scale] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pressable matte-grain group w-full rounded-xl border border-border-default bg-surface p-5 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <div className="truncate font-sans text-lg font-semibold tracking-[-0.025em] text-text-primary">
+                    <div className="editorial-display truncate font-serif text-xl font-medium tracking-[-0.015em] text-text-primary">
                       {todayEntry.title || 'Untitled entry'}
                     </div>
                     <div className="shrink-0 text-xs tabular-nums text-text-muted">
@@ -290,17 +307,17 @@ export const Dashboard = () => {
                     </div>
                   </div>
                   {todayEntry.lastMessagePreview?.trim() ? (
-                    <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-text-secondary">
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-text-secondary">
                       {truncate(todayEntry.lastMessagePreview, 240)}
                     </p>
                   ) : null}
-                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-accent">
+                  <div className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
                     Continue writing
                     <ArrowRight className="h-3.5 w-3.5 transition-transform duration-fast group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                 </button>
               ) : (
-                <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+                <div className="divide-y divide-border-subtle">
                   <button type="button" onClick={goToJournal} className={cn(rowClass, 'items-center')}>
                     <RowGlyph icon={NotebookPen} accent />
                     <div className="font-sans text-ui font-semibold tracking-[-0.01em] text-text-primary">Start today&rsquo;s entry</div>
@@ -325,10 +342,10 @@ export const Dashboard = () => {
               </section>
             ) : null}
 
-            {/* Continue conversations */}
+            {/* Continue conversations — hairline-divided editorial list */}
             <section>
               <SectionTitle action={{ label: 'All conversations', run: () => navigate('/chat') }}>Continue</SectionTitle>
-              <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+              <div className="divide-y divide-border-subtle">
                 {recentConversations.length === 0 ? (
                   <EmptyRow>Your conversations will appear here. Start one above to explore an idea.</EmptyRow>
                 ) : (
@@ -361,10 +378,10 @@ export const Dashboard = () => {
               onNavigate={(path) => navigate(path)}
             />
 
-            {/* Saved references — elevated above the fold */}
+            {/* Saved references — hairline-divided editorial list */}
             <section>
               <SectionTitle action={{ label: 'All references', run: () => navigate('/references') }}>Saved</SectionTitle>
-              <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+              <div className="divide-y divide-border-subtle">
                 {recentReferences.length === 0 ? (
                   <EmptyRow>Nothing saved yet. Bookmark a message to keep it here.</EmptyRow>
                 ) : (
@@ -398,7 +415,9 @@ export const Dashboard = () => {
                 <div className="grid grid-cols-2 gap-x-4 gap-y-4">
                   {tiles.map((tile) => (
                     <div key={tile.label}>
-                      <div className="font-sans text-2xl font-semibold leading-none tracking-[-0.025em] tabular-nums text-text-primary">{tile.value}</div>
+                      <div className="font-sans text-2xl font-semibold leading-none tracking-[-0.025em] tabular-nums text-text-primary">
+                        <RollingNumber value={tile.value} />
+                      </div>
                       <div className="mt-1.5 text-xs text-text-muted">{tile.label}</div>
                     </div>
                   ))}
@@ -435,10 +454,10 @@ export const Dashboard = () => {
               </div>
             </section>
 
-            {/* Recently indexed */}
+            {/* Recently indexed — hairline-divided editorial list */}
             <section>
               <SectionTitle>Recently indexed</SectionTitle>
-              <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+              <div className="divide-y divide-border-subtle">
                 {recentDocuments.length === 0 ? (
                   <EmptyRow>Add your first files to make your library searchable.</EmptyRow>
                 ) : (

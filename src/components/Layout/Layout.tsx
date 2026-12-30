@@ -10,7 +10,6 @@ import {
   FilePlus2,
   FolderTree,
   Home,
-  Layers3,
   LibraryBig,
   MessageCircle,
   NotebookPen,
@@ -21,9 +20,10 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
+import { LatticeMark } from '@/components/ui/LatticeMark';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris/components/Iris';
-import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator } from '@/features/model/shell';
+import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/useAppNavigate';
 import { cn } from '@/lib/utils';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
@@ -76,12 +76,15 @@ interface NavItem {
 const ICON_CLASS = 'h-4 w-4 shrink-0';
 const STROKE = 1.6;
 
-const PRIMARY_NAV: NavItem[] = [
+const WORKSPACE_NAV: NavItem[] = [
   { view: 'home', label: 'Home', shortcut: '⌘0', icon: <Home className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'search', label: 'Search', shortcut: '⌘1', icon: <Search className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'files', label: 'Library', shortcut: '⌘2', icon: <LibraryBig className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'journals', label: 'Journal', shortcut: '⌘3', icon: <NotebookPen className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'chat', label: 'Chat', shortcut: '⌘4', icon: <MessageCircle className={ICON_CLASS} strokeWidth={STROKE} /> },
+];
+
+const KNOWLEDGE_NAV: NavItem[] = [
   { view: 'references', label: 'References', shortcut: '⌘5', icon: <Bookmark className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'explorer', label: 'Explorer', shortcut: '⌘6', icon: <FolderTree className={ICON_CLASS} strokeWidth={STROKE} /> },
   { view: 'studio', label: 'Studio', shortcut: '⌘7', icon: <BookOpenCheck className={ICON_CLASS} strokeWidth={STROKE} /> },
@@ -180,15 +183,15 @@ export function Layout() {
   const wide = (classes: string) => (compact ? null : classes);
 
   return (
-    <div className="flex h-screen min-h-0 bg-chrome">
+    <div className="rail-shell matte-grain flex h-screen min-h-0">
       {/* The rail is window chrome: dim, quiet, and draggable where it is empty. */}
       <aside
         data-tauri-drag-region
-        className={cn('flex w-[60px] shrink-0 flex-col px-2 pb-2.5 pt-[calc(var(--titlebar-inset)+12px)]', wide('xl:w-[212px] xl:px-2.5'))}
+        className={cn('rail-chrome flex w-[60px] shrink-0 flex-col px-2 pb-2.5 pt-[calc(var(--titlebar-inset)+12px)]', wide('xl:w-[212px] xl:px-2.5'))}
       >
         <div data-tauri-drag-region className={cn('mb-3 flex h-8 items-center justify-center gap-2.5', wide('xl:justify-start xl:px-2'))} aria-label="Lattice">
-          <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted ring-1 ring-accent/15">
-            <Layers3 className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
+          <span className="pointer-events-none flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-accent-muted shadow-control ring-1 ring-inset ring-accent/20">
+            <LatticeMark className="h-[15px] w-[15px] text-accent" />
           </span>
           <span className={cn('pointer-events-none hidden font-sans text-md font-semibold tracking-[-0.025em] text-text-primary', wide('xl:block'))}>Lattice</span>
         </div>
@@ -229,18 +232,38 @@ export function Layout() {
                 : undefined
             }
           />
-          <div ref={scrollRef} className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div ref={scrollRef} className="rail-scroll-mask relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto pt-1">
             <div className="flex w-full flex-col gap-px">
-              {PRIMARY_NAV.map((item) => (
+              <div
+                aria-hidden="true"
+                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+              >
+                Workspace
+              </div>
+              {WORKSPACE_NAV.map((item) => (
                 <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
               ))}
             </div>
 
-            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+
+            <div className="flex w-full flex-col gap-px">
+              <div
+                aria-hidden="true"
+                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+              >
+                Knowledge &amp; Code
+              </div>
+              {KNOWLEDGE_NAV.map((item) => (
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
+              ))}
+            </div>
+
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
             <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleAsyncEvent(() => go(IMPORT_NAV.view))} compact={compact} />
 
-            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
             <RailSpacesSection compact={compact} isOnChat={activeView === 'chat'} />
 
@@ -248,6 +271,7 @@ export function Layout() {
           </div>
 
           <div ref={footerRef} className="relative z-[1] flex w-full shrink-0 flex-col items-center gap-px border-t border-border-subtle pt-2">
+            <RailEnginePill compact={compact} />
             <Iris compact={compact} />
             <IndexingStatusRail compact={compact} />
             <HeaderDownloadsIndicator compact={compact} />
@@ -318,8 +342,10 @@ export function Layout() {
       </aside>
 
       {/* The page: one lit sheet set into the chrome. */}
-      <div className="relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-bg shadow-sheet">
-        <Outlet />
+      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl shadow-sheet">
+        <div key={activeView} className="page-reveal flex min-h-0 min-w-0 flex-1 flex-col">
+          <Outlet />
+        </div>
       </div>
 
       {/* Downloads UI. The single IPC listener lives in App.tsx; this only reads the store. */}
