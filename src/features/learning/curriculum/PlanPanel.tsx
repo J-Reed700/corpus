@@ -99,7 +99,7 @@ function OtherJobCard({ job, programId, revision }: { job: LearningGenerationJob
 /** One line for an earlier attempt: how and where it ended, when, and why. */
 function attemptOutcome(job: LearningGenerationJob): string {
   if (job.endedBy === 'reset') return `Ended by a course reset · ${dateLabel(job.finishedAt ?? job.createdAt)}`;
-  if (job.endedBy === 'update') return `Ended by a Lattice update · ${dateLabel(job.finishedAt ?? job.createdAt)}`;
+  if (job.endedBy === 'update') return `Ended by a Corpus update · ${dateLabel(job.finishedAt ?? job.createdAt)}`;
   const phase = job.kind === 'lesson_preparation' && job.activity ? shownPhase(job.activity).title : null;
   const statusText = jobStatusLabel(job.status);
   return [

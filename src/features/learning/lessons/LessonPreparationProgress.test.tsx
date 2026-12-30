@@ -46,7 +46,7 @@ describe('Durable lesson preparation progress', () => {
 
   it('shows a saved connection interruption and resumes without a manual retry', async () => {
     let current: LearningGenerationJob = { ...job, status: 'pending',
-      error: 'The model or network is temporarily unavailable. Preparation retries automatically while Lattice is open.',
+      error: 'The model or network is temporarily unavailable. Preparation retries automatically while Corpus is open.',
       errorCode: 'NETWORK_ERROR',
       progressMessage: 'Connection interrupted; saved work will resume automatically',
     };
@@ -54,10 +54,10 @@ describe('Durable lesson preparation progress', () => {
     const view = show();
     expect(await screen.findByRole('status')).toHaveTextContent('Preparation will resume automatically');
     expect(screen.getByText('Waiting to retry')).toBeVisible();
-    const waitingSentence = "Can't reach the model server. Lattice keeps trying.";
+    const waitingSentence = "Can't reach the model server. Corpus keeps trying.";
     const notice = await findAlertWith(waitingSentence);
     expect(within(notice).getByText(/Your work is kept\./)).toBeVisible();
-    await expectPlainError(notice, { headline: waitingSentence, raw: 'Preparation retries automatically while Lattice is open.' });
+    await expectPlainError(notice, { headline: waitingSentence, raw: 'Preparation retries automatically while Corpus is open.' });
     await openDetails();
     expect(screen.getByRole('heading', { name: 'Preparation interrupted' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Pause lesson preparation' })).toBeEnabled();
@@ -73,11 +73,11 @@ describe('Durable lesson preparation progress', () => {
   });
 
   it.each([
-    ['DATABASE_BUSY', 'Another task is using the database. Lattice keeps trying.', false],
-    ['NETWORK_ERROR', "Can't reach the model server. Lattice keeps trying.", true],
+    ['DATABASE_BUSY', 'Another task is using the database. Corpus keeps trying.', false],
+    ['NETWORK_ERROR', "Can't reach the model server. Corpus keeps trying.", true],
   ])('says what a %s wait is on, and offers model settings only when it is the model', async (errorCode, sentence, onModel) => {
     const waiting: LearningGenerationJob = { ...job, status: 'pending', errorCode: errorCode as ErrorCode,
-      error: 'The wait is saved. Preparation retries automatically while Lattice is open.',
+      error: 'The wait is saved. Preparation retries automatically while Corpus is open.',
       progressMessage: 'Waiting to retry',
     };
     api.plan.mockImplementation(async () => ({ ok: true, data: { jobs: [waiting] } }));

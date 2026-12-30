@@ -35,7 +35,7 @@ export const PLAIN_ERROR_CASES: PlainErrorCase[] = [
   {
     name: 'the model server cannot be reached',
     failure: apiFailure('NETWORK_ERROR', 'Network error', 'llama.cpp request failed: connection refused (os error 10061)'),
-    headline: 'Lattice couldn\'t reach the model server.',
+    headline: 'Corpus couldn\'t reach the model server.',
     raw: 'llama.cpp request failed: connection refused (os error 10061)',
   },
   {
@@ -59,13 +59,13 @@ export const PLAIN_ERROR_CASES: PlainErrorCase[] = [
   {
     name: 'the database fails',
     failure: apiFailure('DATABASE_ERROR', 'Database error', 'disk I/O error'),
-    headline: 'Lattice couldn\'t save your work. Try again.',
+    headline: 'Corpus couldn\'t save your work. Try again.',
     raw: 'disk I/O error',
   },
   {
     name: 'the bundled model server cannot start',
     failure: apiFailure('MODEL_LOAD_ERROR', 'AI model not available', 'llama-server exited with code 1 before it was ready'),
-    headline: "The model server couldn't start. Reinstall Lattice, or choose another model in Settings.",
+    headline: "The model server couldn't start. Reinstall Corpus, or choose another model in Settings.",
     raw: 'llama-server exited with code 1 before it was ready',
   },
   {

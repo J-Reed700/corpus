@@ -71,7 +71,7 @@ describe('Diagram Visual Templates', () => {
     const scene: CanvasScene = {
       type: 'excalidraw',
       version: 2,
-      source: 'Lattice Learning Studio',
+      source: 'Corpus Learning Studio',
       elements: [...elements],
       appState: { viewBackgroundColor: '#ffffff' },
       files: {},

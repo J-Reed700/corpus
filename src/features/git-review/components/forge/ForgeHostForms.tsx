@@ -60,7 +60,7 @@ export function TokenForm({ host, kind, submitLabel, pending, error, onSubmit, o
         autoComplete="off"
         spellCheck={false}
         disabled={pending}
-        helperText="Kept in your keychain. Lattice never shows it again and never stores it anywhere else."
+        helperText="Kept in your keychain. Corpus never shows it again and never stores it anywhere else."
         onChange={(event) => setToken(event.target.value)}
       />
       {error && (
@@ -118,7 +118,7 @@ export function AddHostForm({ pending, error, onSubmit, onCancel }: AddHostFormP
         autoComplete="off"
         spellCheck={false}
         disabled={pending}
-        helperText="The address you sign in at. A link is fine, Lattice keeps only the host."
+        helperText="The address you sign in at. A link is fine, Corpus keeps only the host."
         onChange={(event) => setHost(event.target.value)}
       />
       <div role="group" aria-label="Kind of host" className="flex flex-wrap gap-1">
@@ -148,7 +148,7 @@ export function AddHostForm({ pending, error, onSubmit, onCancel }: AddHostFormP
         autoComplete="off"
         spellCheck={false}
         disabled={pending}
-        helperText="Kept in your keychain. Lattice never shows it again and never stores it anywhere else."
+        helperText="Kept in your keychain. Corpus never shows it again and never stores it anywhere else."
         onChange={(event) => setToken(event.target.value)}
       />
       <details className="text-xs text-text-secondary">
@@ -159,7 +159,7 @@ export function AddHostForm({ pending, error, onSubmit, onCancel }: AddHostFormP
           <Input
             label="API address"
             value={apiBase}
-            placeholder="Left empty, Lattice works it out from the host"
+            placeholder="Left empty, Corpus works it out from the host"
             spellCheck={false}
             disabled={pending}
             onChange={(event) => setApiBase(event.target.value)}

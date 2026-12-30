@@ -133,7 +133,7 @@ export function ProgramBuilder({ pending, error, onDismissError, activeDepth, on
           </div>
           <div className="mt-7 border-t border-border-subtle pt-6">
             <h3 className="text-xs font-semibold uppercase tracking-[.14em] text-accent">03 · Materials, if you have them</h3>
-            <p className="mt-2.5 text-sm leading-6 text-text-secondary">Add trusted books, papers, notes, or links. Lattice researches extra references automatically if needed.</p>
+            <p className="mt-2.5 text-sm leading-6 text-text-secondary">Add trusted books, papers, notes, or links. Corpus researches extra references automatically if needed.</p>
             <Button type="button" variant="outline" aria-expanded={materialsOpen} aria-controls="course-materials" onClick={() => setMaterialsOpen(!materialsOpen)} className="mt-3.5">
               <BookOpen size={15} />
               {materialsOpen ? 'Hide materials' : 'Add optional materials'}

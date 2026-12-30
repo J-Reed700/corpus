@@ -57,11 +57,11 @@ function printRecoveryWords(words: string[]): boolean {
   container.id = PRINT_CONTAINER_ID;
 
   const heading = document.createElement('h1');
-  heading.textContent = 'Lattice recovery code';
+  heading.textContent = 'Corpus recovery code';
 
   const note = document.createElement('p');
   note.textContent =
-    'These 24 words unlock your encrypted Lattice backups. Keep this page somewhere safe: anyone who has it can read your backups, and Lattice cannot issue a replacement for a code it never stored.';
+    'These 24 words unlock your encrypted Corpus backups. Keep this page somewhere safe: anyone who has it can read your backups, and Corpus cannot issue a replacement for a code it never stored.';
 
   const list = document.createElement('ol');
   for (const word of words) {
@@ -264,7 +264,7 @@ export function ArchiveSetupWizard({ open, mode, status, onClose }: ArchiveSetup
               Saves an encrypted backup file to any folder you pick (iCloud, Dropbox, NAS, or USB).
             </p>
             <p>
-              You&apos;ll get a 24-word recovery code next. Lattice never stores it and cannot reset
+              You&apos;ll get a 24-word recovery code next. Corpus never stores it and cannot reset
               it — keep it safe.
             </p>
             {isRotate ? (
@@ -366,7 +366,7 @@ export function ArchiveSetupWizard({ open, mode, status, onClose }: ArchiveSetup
         {step === 'destination' ? (
           <div className="space-y-3">
             <p className="text-sm text-text-secondary">
-              Pick the folder the archives are written to. Lattice creates a “Lattice Backups”
+              Pick the folder the archives are written to. Corpus creates a “Corpus Backups”
               folder inside it.
             </p>
             {shownStatus?.destination ? (

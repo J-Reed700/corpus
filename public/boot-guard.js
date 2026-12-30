@@ -152,7 +152,7 @@
 
     const heading = document.createElement('h1');
     heading.className = 'lattice-boot-heading';
-    heading.textContent = "Lattice couldn't load.";
+    heading.textContent = "Corpus couldn't load.";
 
     const message = document.createElement('p');
     message.className = 'lattice-boot-body';

@@ -23,9 +23,9 @@ vi.mock('@/lib/api/api', () => ({ default: {
 } }));
 
 /** What `lesson_failure` records for a pending job: the raw AppError text, then the recovery paragraph. */
-const CAUSE = 'Network error: llama.cpp request failed: connection refused (os error 10061) Your draft and completed checks are saved. Preparation retries automatically while Lattice is open, with increasing delays of up to five minutes. If the same failure comes back with nothing saved in between, preparation stops and shows it instead of retrying again. You can leave this screen or cancel.';
-const WAITING = "Can't reach the model server. Lattice keeps trying.";
-const RATE_LIMITED = 'The model is getting too many requests. Lattice keeps trying.';
+const CAUSE = 'Network error: llama.cpp request failed: connection refused (os error 10061) Your draft and completed checks are saved. Preparation retries automatically while Corpus is open, with increasing delays of up to five minutes. If the same failure comes back with nothing saved in between, preparation stops and shows it instead of retrying again. You can leave this screen or cancel.';
+const WAITING = "Can't reach the model server. Corpus keeps trying.";
+const RATE_LIMITED = 'The model is getting too many requests. Corpus keeps trying.';
 
 const job: LearningGenerationJob = {
   id: 'job-1', programId: 'program-1', operationId: 'operation-1', kind: 'lesson_preparation',

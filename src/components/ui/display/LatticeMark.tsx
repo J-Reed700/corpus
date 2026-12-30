@@ -5,8 +5,8 @@ interface LatticeMarkProps {
 }
 
 /**
- * Precision-drafted geometric brand mark for Lattice: two interlaced isometric
- * planes meeting at three accented lattice nodes. Renders cleanly at 14–28px.
+ * Precision-drafted geometric brand mark for Corpus: stacked indexed pages
+ * with a prominent citation bar on the front sheet. Renders cleanly at 14–28px.
  */
 export function LatticeMark({ className }: LatticeMarkProps) {
   return (
@@ -16,29 +16,42 @@ export function LatticeMark({ className }: LatticeMarkProps) {
       aria-hidden="true"
       className={cn('h-4 w-4 shrink-0', className)}
     >
+      {/* Back indexed sheet */}
       <path
-        d="M12 2.75 20.25 7.5 12 12.25 3.75 7.5 12 2.75Z"
+        d="M9.5 4.25h8.75a1.5 1.5 0 0 1 1.5 1.5v10.5"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M3.75 12 12 16.75 20.25 12"
-        stroke="currentColor"
-        strokeOpacity="0.62"
+        strokeOpacity="0.4"
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M3.75 16.5 12 21.25 20.25 16.5"
+      {/* Front focal sheet */}
+      <rect
+        x="4.25"
+        y="7.25"
+        width="12.5"
+        height="13.5"
+        rx="2"
         stroke="currentColor"
-        strokeOpacity="0.34"
         strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <circle cx="12" cy="7.5" r="1.45" fill="currentColor" />
+      {/* Citation bar */}
+      <path
+        d="M7.5 11.25v5.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      {/* Cited passage lines */}
+      <path
+        d="M10.5 12h3.5M10.5 15.25h2.5"
+        stroke="currentColor"
+        strokeOpacity="0.72"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
+
+export { LatticeMark as CorpusMark };

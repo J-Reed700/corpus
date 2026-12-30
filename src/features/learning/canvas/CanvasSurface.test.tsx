@@ -215,7 +215,7 @@ describe('CanvasSurface', () => {
     const { ref } = await openEditor();
     const json = await ref.current!.exportScene('json');
     expect(json.type).toBe('application/json');
-    expect(JSON.parse(await json.text())).toMatchObject({ source: 'Lattice Learning Studio', elements: [rect] });
+    expect(JSON.parse(await json.text())).toMatchObject({ source: 'Corpus Learning Studio', elements: [rect] });
 
     editor.exportToSvg.mockResolvedValue(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     const svg = await ref.current!.exportScene('svg');

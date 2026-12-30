@@ -283,7 +283,7 @@ export function ToolsTab() {
     <>
       <PageHeader
         title="Tools"
-        description="Add JSON HTTP endpoints that conversations can call alongside Lattice's own search."
+        description="Add JSON HTTP endpoints that conversations can call alongside Corpus's own search."
         actions={
           <Button
             type="button"

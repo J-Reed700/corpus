@@ -11,7 +11,7 @@ import { EVERY_NOUN_PLURAL } from '../../model/forgeLabels';
 export function ForgeHostsTab() {
   return (
     <>
-      <PageHeader title="Code hosts" description={`Where Lattice reads ${EVERY_NOUN_PLURAL} from, and publishes your comments to when you choose.`} />
+      <PageHeader title="Code hosts" description={`Where Corpus reads ${EVERY_NOUN_PLURAL} from, and publishes your comments to when you choose.`} />
       <ForgeHostsSettings />
     </>
   );

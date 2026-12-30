@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Lattice. Keep changes focused, include tests for
+Thanks for helping improve Corpus. Keep changes focused, include tests for
 behavioral changes, and avoid committing local reports or work-session notes.
 
 ## Setup
@@ -164,9 +164,9 @@ store) create a pool or a `Database`; everything else takes the one it is given.
 
 The check also holds `raw-process` at zero: production code starts a child
 process only through `lattice_core::shared::process::BoundCommand`, which ends
-the child with Lattice however Lattice ends, so naming `std::process::Command`
+the child with Corpus however Corpus ends, so naming `std::process::Command`
 or `tokio::process::Command` anywhere else fails. A launch that must outlive
-Lattice (revealing a file in the OS file manager) carries a
+Corpus (revealing a file in the OS file manager) carries a
 `// detached-process: <reason>` comment directly above the statement or its fn.
 
 It holds `adapter-crate-import` at zero as well: only `crates/lattice-git` names
@@ -203,7 +203,7 @@ Schema changes go in a new dated migration,
 `crates/lattice-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit a migration that
 has been applied, including the squashed `20260916000000_init_schema.sql`;
 sqlx checksums applied migrations and startup refuses a changed history.
-Lattice is pre-release, so don't add compatibility code for old local data.
+Corpus is pre-release, so don't add compatibility code for old local data.
 Full workspace-note edits must include the revision read by the editor. Captures
 append inside a repository transaction; do not implement read/modify/write of a
 whole note in the renderer. A conflict must retain the draft and surface an error.

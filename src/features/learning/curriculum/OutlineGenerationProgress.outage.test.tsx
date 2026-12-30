@@ -13,7 +13,7 @@ import type { LearningOutlineProgressDto, OutlineStage } from '@/lib/bindings';
  * the state of the whole run, not as a muted line under a spinner.
  */
 
-const SENTENCE = 'Can\'t reach the model server. Lattice keeps trying.';
+const SENTENCE = 'Can\'t reach the model server. Corpus keeps trying.';
 const WAITING = { retryInSeconds: 12, errorCode: 'NETWORK_ERROR' } as const;
 
 const progress = (stage: OutlineStage, waiting?: LearningOutlineProgressDto['waiting'], detail: string | null = null): LearningOutlineProgressDto => (
@@ -43,9 +43,9 @@ describe('outline progress while the model server is out of reach', () => {
   });
 
   it.each([
-    ['RATE_LIMIT_EXCEEDED', 'The model is getting too many requests. Lattice keeps trying.'],
-    ['SERVICE_NOT_AVAILABLE', 'The model server is busy or starting. Lattice keeps trying.'],
-    ['INTERNAL_ERROR', 'Lattice is waiting to try again.'],
+    ['RATE_LIMIT_EXCEEDED', 'The model is getting too many requests. Corpus keeps trying.'],
+    ['SERVICE_NOT_AVAILABLE', 'The model server is busy or starting. Corpus keeps trying.'],
+    ['INTERNAL_ERROR', 'Corpus is waiting to try again.'],
   ] as const)('reads a %s wait as its own sentence, with the seconds beside it', (errorCode, sentence) => {
     render(<Tree current={progress('drafting', { retryInSeconds: 30, errorCode })} onCancel={vi.fn()} />);
     expect(screen.getByText(sentence)).toBeVisible();

@@ -182,7 +182,7 @@ export function ContextMenu({
     }] : []),
     ...(canPreview && onViewInRecall ? [{
       id: 'view-in-lattice',
-      label: 'View in Lattice',
+      label: 'View in Corpus',
       icon: <Eye className="w-4 h-4" />,
       action: () => {
         onViewInRecall(doc);

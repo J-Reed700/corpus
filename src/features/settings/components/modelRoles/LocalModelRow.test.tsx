@@ -44,7 +44,7 @@ vi.mock('@/features/model/hooks/useLoadedModels', async (importOriginal) => ({
 const UNUSABLE =
   "The bundled lattice-llama-server can't run on this machine: " +
   'dyld[1006]: Library not loaded: @rpath/libllama-common.0.dylib. ' +
-  'Reinstall Lattice.' +
+  'Reinstall Corpus.' +
   '\n\nllama-server output (last 1 lines):\n  dyld[1006]: Library not loaded';
 
 function utilityModel(): DownloadedModel {
@@ -102,7 +102,7 @@ describe('LocalModelRow load status', () => {
     expect(alert).toHaveTextContent(
       "Didn't load: The bundled lattice-llama-server can't run on this machine",
     );
-    expect(alert).toHaveTextContent('Reinstall Lattice');
+    expect(alert).toHaveTextContent('Reinstall Corpus');
     expect(alert).not.toHaveTextContent('fetch-llama-binaries');
     expect(alert).not.toHaveTextContent('llama-server output');
     expect(alert).toHaveAttribute('title', UNUSABLE);

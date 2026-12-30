@@ -348,7 +348,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'display',
     section: 'About',
     label: 'Version & updates',
-    description: 'View current build version and check for Lattice updates.',
+    description: 'View current build version and check for Corpus updates.',
     keywords: ['about', 'version', 'build', 'update', 'check for updates', 'release'],
   },
 
@@ -599,7 +599,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'indexing',
     section: 'Watched folders',
     label: 'Watched folders',
-    description: 'Add or remove directories indexed into your Lattice library.',
+    description: 'Add or remove directories indexed into your Corpus library.',
     keywords: ['watched folders', 'directories', 'library', 'add folder', 'index'],
   },
   {
@@ -674,7 +674,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     section: 'Clients & Grants',
     innerTab: 'clients',
     label: 'MCP clients, bearer tokens & grants',
-    description: 'Mint, rotate, edit, or revoke scoped tokens for Claude Code, Builder, Cursor, and spokes.',
+    description: 'Mint, rotate, edit, or revoke scoped tokens for Claude Code, Solder, Cursor, and spokes.',
     keywords: ['client', 'token', 'grant', 'claude code', 'builder', 'cursor', 'mcp', 'permissions'],
   },
   {

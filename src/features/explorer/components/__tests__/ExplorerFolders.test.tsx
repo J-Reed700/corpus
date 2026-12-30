@@ -260,8 +260,8 @@ describe('Your folders', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for canopy-logger' }));
     await user.click(await screen.findByRole('button', { name: 'Remove…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove canopy-logger from Lattice?' });
-    expect(dialog).toHaveTextContent('Its index (42 MB) is deleted from Lattice’s data.');
+    const dialog = await screen.findByRole('dialog', { name: 'Remove canopy-logger from Corpus?' });
+    expect(dialog).toHaveTextContent('Its index (42 MB) is deleted from Corpus’s data.');
     expect(dialog).toHaveTextContent('The folder on disk isn\'t touched.');
     const threads = within(dialog).getByRole('checkbox', { name: /Also delete its 3 chat threads/ });
     expect(threads).not.toBeChecked();
@@ -330,7 +330,7 @@ describe('Your folders', () => {
     await screen.findByRole('heading', { name: 'Your folders' });
     await user.click(screen.getByRole('button', { name: 'Actions for plugins' }));
     await user.click(await screen.findByRole('button', { name: 'Remove…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove plugins from Lattice?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Remove plugins from Corpus?' });
     expect(dialog).toHaveTextContent('It uses the index of ~/Code/MusicVST, which stays.');
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));

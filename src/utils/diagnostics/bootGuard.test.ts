@@ -114,7 +114,7 @@ describe('public/boot-guard.js', () => {
     const recovery = document.querySelector('[data-boot-recovery="true"]');
     expect(recovery).not.toBeNull();
     expect(recovery?.querySelector('[data-tauri-drag-region]')).not.toBeNull();
-    expect(recovery?.textContent).toContain("Lattice couldn't load.");
+    expect(recovery?.textContent).toContain("Corpus couldn't load.");
     expect(recovery?.textContent).toContain('Store initialization exploded');
     expect(reloadSpy).not.toHaveBeenCalled();
 

@@ -652,7 +652,7 @@ describe("Learning Studio Labs & simulations", () => {
     expect(within(dialog).getByLabelText("Interview round")).toBeVisible();
     expect(within(dialog).getByLabelText("Job description or company notes")).toBeVisible();
     expect(
-      within(dialog).getByText(/Lattice will research the company/i),
+      within(dialog).getByText(/Corpus will research the company/i),
     ).toBeVisible();
 
     await user.type(within(dialog).getByLabelText("Company name"), "Stripe");

@@ -87,7 +87,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
   return (
     <SettingsSection
       title="In-app Memory Hub server"
-      description="Lets AI apps you authorize search your library and memories while Lattice is open. Off by default."
+      description="Lets AI apps you authorize search your library and memories while Corpus is open. Off by default."
     >
       <SettingsRow
         label="Run Memory Hub in this app"
@@ -112,14 +112,14 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       )}
 
       <SettingsRow
-        label="Start automatically with Lattice"
-        hint="Starts the Memory Hub each time you open Lattice."
+        label="Start automatically with Corpus"
+        hint="Starts the Memory Hub each time you open Corpus."
       >
         <Switch
           checked={autoStart}
           disabled={isMutating}
           onCheckedChange={(checked) => void handleAutoStart(checked)}
-          aria-label="Start automatically with Lattice"
+          aria-label="Start automatically with Corpus"
         />
       </SettingsRow>
 

@@ -89,7 +89,7 @@ describe('search term highlighting', () => {
 
   it('normalizes, deduplicates, filters, ranks, and caps terms', () => {
     const selected = selectInformativeTerms(
-      ['  Lattice ', 'lattice', 'of', '1234', 'retrieval', 'aaaa'],
+      ['  Corpus ', 'lattice', 'of', '1234', 'retrieval', 'aaaa'],
       2,
     );
 

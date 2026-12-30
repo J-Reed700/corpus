@@ -174,7 +174,7 @@ describe('native shutdown', () => {
   it('does not enable editing if shutdown registration fails', async () => {
     mocks.listen.mockRejectedValue(new Error('IPC unavailable'));
     const { result } = renderHook(useNativeShutdown);
-    await waitFor(() => expect(result.current.error).toContain('Restart Lattice'));
+    await waitFor(() => expect(result.current.error).toContain('Restart Corpus'));
     expect(result.current.ready).toBe(false);
   });
 });

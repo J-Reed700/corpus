@@ -129,3 +129,6 @@ lattice-conversation-memory-evals-*.jsonl
 
 # Personal course requests stay local (the repository is public)
 /evals/courses/requests/1-dotnet-interview.json
+
+# Generated static site output
+docs/site/_site/

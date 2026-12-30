@@ -1,6 +1,6 @@
 # Frequently Asked Questions
 
-Short answers about Lattice. For step-by-step fixes, see [Troubleshooting](troubleshooting.md).
+Short answers about Corpus. For step-by-step fixes, see [Troubleshooting](troubleshooting.md).
 
 ## Table of Contents
 
@@ -16,9 +16,9 @@ Short answers about Lattice. For step-by-step fixes, see [Troubleshooting](troub
 
 ## General
 
-### What is Lattice?
+### What is Corpus?
 
-Lattice is a local-first desktop knowledge base. You import files and web pages. Lattice indexes them on your computer, so you can search them by keyword and by meaning and ask questions in Chat. Every answer cites the passages it came from.
+Corpus is a local-first desktop knowledge base. You import files and web pages. Corpus indexes them on your computer, so you can search them by keyword and by meaning and ask questions in Chat. Every answer cites the passages it came from.
 
 Around that core are:
 
@@ -46,7 +46,7 @@ Not supported: images, WMA audio, older Office formats (`.doc`, `.xls`, `.ppt`) 
 
 ### Is it free?
 
-Yes. Lattice is released under the MIT License (see the `LICENSE` file). You can use it, change it and redistribute it under that license.
+Yes. Corpus is released under the MIT License (see the `LICENSE` file). You can use it, change it and redistribute it under that license.
 
 ### Does it work offline?
 
@@ -58,7 +58,7 @@ Windows 10/11 (x64), macOS 13.3 or later on Apple Silicon, and Ubuntu 24.04 LTS 
 
 ### How much disk space and memory does it need?
 
-Most of the space goes to models. On first run, Lattice suggests a chat model and an embedding model that fit your machine's memory and graphics hardware. It shows the total download size and checks that you have the space before downloading. Expect several GB. Your library adds a copy of each imported file plus its search index.
+Most of the space goes to models. On first run, Corpus suggests a chat model and an embedding model that fit your machine's memory and graphics hardware. It shows the total download size and checks that you have the space before downloading. Expect several GB. Your library adds a copy of each imported file plus its search index.
 
 ---
 
@@ -73,26 +73,26 @@ Your documents, notes, conversations and indexes are stored on your computer. Th
 Only these things, and only when you use them:
 
 - **Model downloads** from Hugging Face. If you save a Hugging Face token, it's sent to Hugging Face with your downloads.
-- **URL imports.** Lattice fetches the page you asked for.
+- **URL imports.** Corpus fetches the page you asked for.
 - **Web search and Wikipedia** in Chat. These run only when you turn them on for a turn (`/web`, `/wiki`, or their chips). Web search sends its queries to the finders switched on in **Settings → Search & Indexing → Web Sources**, then reads the pages they find. Finders include web search engines such as DuckDuckGo, scholarly indexes, package registries, code hosts and other public sources. The ones that need no key are on by default. Brave, Tavily and Exa stay off until you add a key, SearXNG until you set your own instance, and Crossref and Unpaywall until you enter a contact email, which is sent to them. Wikipedia queries go to wikipedia.org.
 - **Studio research.** Preparing and checking Studio outlines and lessons can search the web the same way to find references, and reads the pages it picks.
-- **Internet Archive.** When a page won't load, Lattice asks archive.org for a saved copy, which sends it the page's address. This is on by default. Turn off **Read pages from the Internet Archive** in **Settings → Search & Indexing → Web Sources** to stop it.
+- **Internet Archive.** When a page won't load, Corpus asks archive.org for a saved copy, which sends it the page's address. This is on by default. Turn off **Read pages from the Internet Archive** in **Settings → Search & Indexing → Web Sources** to stop it.
 - **Cloud models.** If you choose OpenAI, Anthropic, or Google as a chat source, your prompts and the passages retrieved from your library are sent to that provider.
-- **Your own servers.** A llama.cpp, Ollama, or OpenAI-compatible server you point Lattice at, and any custom tools you add in **Settings → Models & AI → Tools**.
-- **Code hosts.** Only if you add a GitHub or GitLab host and a token in **Review**. Lattice then asks that host for the pull or merge requests you open, and sends what you choose to publish: comments, replies and reviews. The token stays in your keychain. Avatars are fetched by Lattice, and pictures in a description only when you press **Load images**. With a cloud model, a review chat sends that turn's prompt and what the chat reads to the provider, like any chat.
+- **Your own servers.** A llama.cpp, Ollama, or OpenAI-compatible server you point Corpus at, and any custom tools you add in **Settings → Models & AI → Tools**.
+- **Code hosts.** Only if you add a GitHub or GitLab host and a token in **Review**. Corpus then asks that host for the pull or merge requests you open, and sends what you choose to publish: comments, replies and reviews. The token stays in your keychain. Avatars are fetched by Corpus, and pictures in a description only when you press **Load images**. With a cloud model, a review chat sends that turn's prompt and what the chat reads to the provider, like any chat.
 - **Update checks**, only when you click **Check for updates**.
 
-**Settings → System → Privacy** has switches for anonymous usage statistics and crash reports. Both are off by default, and this version doesn't send either. Crash reports are only written to the `crashes/` folder in Lattice's app data. OpenTelemetry trace export is a developer-only build option and is not included in release builds.
+**Settings → System → Privacy** has switches for anonymous usage statistics and crash reports. Both are off by default, and this version doesn't send either. Crash reports are only written to the `crashes/` folder in Corpus's app data. OpenTelemetry trace export is a developer-only build option and is not included in release builds.
 
 ### Where is my data stored?
 
-In Lattice's app data folder: `~/Library/Application Support/tech.lattice.app/` on macOS, `%APPDATA%\tech.lattice.app\` on Windows, and `~/.local/share/tech.lattice.app/` on Linux. A few things live elsewhere:
+In Corpus's app data folder: `~/Library/Application Support/tech.lattice.app/` on macOS, `%APPDATA%\tech.lattice.app\` on Windows, and `~/.local/share/tech.lattice.app/` on Linux. A few things live elsewhere:
 
 - Downloaded models are in `~/.cache/lattice/models/`.
-- Lattice's copies of imported files are in `~/.lattice/files/`.
+- Corpus's copies of imported files are in `~/.lattice/files/`.
 - Log files are in a separate `lattice/logs` folder.
 
-The full table is in [Troubleshooting](troubleshooting.md#where-lattice-keeps-things).
+The full table is in [Troubleshooting](troubleshooting.md#where-corpus-keeps-things).
 
 ### Is the database encrypted?
 
@@ -131,9 +131,9 @@ Yes, when you ask it to:
 
 Partly, and it's worth knowing exactly how much.
 
-A long conversation eventually won't fit in the model's context window, so older messages stop being sent. To keep requirements from getting lost that way, Lattice reads the older part of the conversation and records the constraints, decisions, goals and preferences it finds. It stores each one with the exact quotation from your message that it came from, and adds the required items to every later prompt in that conversation. This is on by default. The switch is **Remember requirements in a conversation** in **Settings → Models & AI → Tuning**.
+A long conversation eventually won't fit in the model's context window, so older messages stop being sent. To keep requirements from getting lost that way, Corpus reads the older part of the conversation and records the constraints, decisions, goals and preferences it finds. It stores each one with the exact quotation from your message that it came from, and adds the required items to every later prompt in that conversation. This is on by default. The switch is **Remember requirements in a conversation** in **Settings → Models & AI → Tuning**.
 
-This doesn't remember everything you said. Finding those items is itself a model step, and it can miss things or misread them. What Lattice does promise:
+This doesn't remember everything you said. Finding those items is itself a model step, and it can miss things or misread them. What Corpus does promise:
 
 - Anything it recorded can be traced to words you actually wrote.
 - It won't quietly drop a requirement it already recorded.
@@ -152,7 +152,7 @@ Yes, with spaces. Create them from the **Spaces** panel in the sidebar. A conver
 
 Yes, in Explorer (⌘6). Choose a folder and it stays open as the scope until you close it. On the left you browse the files in a read-only viewer. On the right is a chat that can list, read and search the files in that folder, and that points at the exact lines it's talking about. Click a reference to open the file at those lines.
 
-Explorer never changes your files. Its search index lives in Lattice's app data, not in the folder.
+Explorer never changes your files. Its search index lives in Corpus's app data, not in the folder.
 
 ### Why did a quiz answer lose points?
 
@@ -163,7 +163,7 @@ Open the result. A choice answer says which option you picked, which is right, a
 Yes:
 
 - Download models from the catalog in **Settings → Models & AI → Catalog**.
-- Point Lattice at folders of `.gguf` files under **External model folders** on the same page.
+- Point Corpus at folders of `.gguf` files under **External model folders** on the same page.
 - Connect a `llama-server`, Ollama, or OpenAI-compatible server in **Settings → Models & AI → Connections**.
 - Use OpenAI, Anthropic, or Google Gemini with your own API key.
 
@@ -177,11 +177,11 @@ Without the model, and on Windows and Linux, pages that are only images are skip
 
 ### Can I get my notes as plain files?
 
-Yes. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, and Lattice writes your notes as Markdown files in `~/Lattice` (or a folder you choose). **Watch for external edits** brings changes you make in other editors back into Lattice.
+Yes. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, and Corpus writes your notes as Markdown files in `~/Lattice` (or a folder you choose). **Watch for external edits** brings changes you make in other editors back into Corpus.
 
 ### Does it support languages other than English?
 
-Lattice stores and displays any Unicode text. Searching by meaning uses **Qwen3 Embedding 0.6B** by default on every machine, which is multilingual.
+Corpus stores and displays any Unicode text. Searching by meaning uses **Qwen3 Embedding 0.6B** by default on every machine, which is multilingual.
 
 Keyword search handles English word forms (for example "running" matches "run"). Other languages are matched on the words as written.
 
@@ -191,18 +191,18 @@ Keyword search handles English word forms (for example "running" matches "run").
 
 ### Does it sync across devices?
 
-No. Don't put Lattice's data folder inside Dropbox, iCloud Drive, OneDrive or Google Drive. Sync apps copy the database while Lattice is writing to it, which can corrupt it. If the data folder is inside a synced folder, Lattice warns you in **Settings → Storage & Backups → Vault**. To keep a copy off your computer, use off-device backup.
+No. Don't put Corpus's data folder inside Dropbox, iCloud Drive, OneDrive or Google Drive. Sync apps copy the database while Corpus is writing to it, which can corrupt it. If the data folder is inside a synced folder, Corpus warns you in **Settings → Storage & Backups → Vault**. To keep a copy off your computer, use off-device backup.
 
 ### How do I protect my library if my drive fails?
 
 Turn on off-device backup in **Settings → Storage & Backups → Vault**:
 
 1. Click **Set up encrypted backup**.
-2. Write down the 24-word recovery code Lattice shows you, and confirm three of the words. The recovery code is the only way back in if you forget your passphrase. Lattice can't reset it.
+2. Write down the 24-word recovery code Corpus shows you, and confirm three of the words. The recovery code is the only way back in if you forget your passphrase. Corpus can't reset it.
 3. Optionally set a passphrase.
 4. Choose a folder: one your cloud storage app syncs, a NAS, or a USB drive.
 
-Lattice then writes one encrypted `.lattice-backup` file about once a day while it's running, into a `Lattice Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
+Corpus then writes one encrypted `.lattice-backup` file about once a day while it's running, into a `Corpus Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
 
 Each archive contains:
 
@@ -215,11 +215,11 @@ Search indexes are left out and rebuilt after a restore.
 
 **To restore**, choose **Restore from file** and enter the archive's passphrase or recovery code. On a new computer, set up off-device backup first: **Restore from file** appears once it's set up. If the archive is still only in the cloud, open it in your sync app so it downloads, then retry.
 
-The **Backups** list on the same page is different. **Back up now** there saves a copy of the database only, inside Lattice's app data folder. It protects against mistakes, not against losing the drive.
+The **Backups** list on the same page is different. **Back up now** there saves a copy of the database only, inside Corpus's app data folder. It protects against mistakes, not against losing the drive.
 
 ### Can I export my data?
 
-- **Conversations and journals:** Markdown or JSON, from **Export** in **Settings → Storage & Backups → Vault**. Files go to the `exports/` folder in Lattice's app data.
+- **Conversations and journals:** Markdown or JSON, from **Export** in **Settings → Storage & Backups → Vault**. Files go to the `exports/` folder in Corpus's app data.
 - **One conversation:** **Copy as Markdown** in its menu.
 - **Notes as files:** turn on **Mirror notes to disk** (see above).
 - **Settings:** **Export** and **Import** at the bottom of the Settings sidebar save and load a JSON file.
@@ -244,13 +244,13 @@ There's no fixed limit. Indexing time and disk use grow with your library.
 
 ### Why is chat slow on my computer?
 
-Local models are fastest on a GPU: Metal on Apple Silicon, Vulkan on Windows and Linux. Without one, Lattice runs the model on the CPU, which is much slower. Use a smaller chat model, or run a llama.cpp server on a faster machine and point Lattice at it. See [Chat is slow](troubleshooting.md#chat-is-slow).
+Local models are fastest on a GPU: Metal on Apple Silicon, Vulkan on Windows and Linux. Without one, Corpus runs the model on the CPU, which is much slower. Use a smaller chat model, or run a llama.cpp server on a faster machine and point Corpus at it. See [Chat is slow](troubleshooting.md#chat-is-slow).
 
-### Does Lattice watch folders for new files?
+### Does Corpus watch folders for new files?
 
-Yes. Add a folder under **Watched folders** in **Settings → Search & Indexing → Indexing**, and keep **Auto-index new files** on. Lattice imports the supported files already in the folder and its subfolders, then new ones as they appear. Files added while Lattice was closed are imported the next time it starts. Exclude patterns on the same page apply.
+Yes. Add a folder under **Watched folders** in **Settings → Search & Indexing → Indexing**, and keep **Auto-index new files** on. Corpus imports the supported files already in the folder and its subfolders, then new ones as they appear. Files added while Corpus was closed are imported the next time it starts. Exclude patterns on the same page apply.
 
-When you edit a file, Lattice updates its document and keeps the document's name, tags and spaces. Deleting a file from the folder leaves its document in your library. If you remove a document from your library, its file isn't imported again, even after an edit.
+When you edit a file, Corpus updates its document and keeps the document's name, tags and spaces. Deleting a file from the folder leaves its document in your library. If you remove a document from your library, its file isn't imported again, even after an edit.
 
 Explorer is different: while a folder is open there, its index is updated as its files change.
 
@@ -264,13 +264,13 @@ Tauri 2, with a Rust backend and a React and TypeScript interface. Data is store
 
 ### Which AI components does it use?
 
-- **Chat:** GGUF models run by a llama.cpp `llama-server` engine that ships inside Lattice. The engine runs on your computer and is reachable only from it. It can also use a llama.cpp or Ollama server, OpenAI, Anthropic or Google Gemini.
+- **Chat:** GGUF models run by a llama.cpp `llama-server` engine that ships inside Corpus. The engine runs on your computer and is reachable only from it. It can also use a llama.cpp or Ollama server, OpenAI, Anthropic or Google Gemini.
 - **Embeddings:** Qwen3 Embedding 0.6B (GGUF), run locally by the same bundled llama.cpp engine.
 - **Optional:** a reranker model that rescores search results, and Whisper models for transcribing audio.
 
 ### Do I need to install Python, Ollama or anything else?
 
-No. Everything Lattice needs ships with it. Ollama and external llama.cpp servers are optional.
+No. Everything Corpus needs ships with it. Ollama and external llama.cpp servers are optional.
 
 ### Is there an API, CLI or browser extension?
 
@@ -288,6 +288,6 @@ you add as custom tools in **Settings → Models & AI → Tools**. See
 
 - [Troubleshooting](troubleshooting.md): fixes for common problems, and how to report a bug
 - [Error Messages and Codes](error-codes.md): what an error code means
-- [User Manual](user-manual.md): how each part of Lattice works
+- [User Manual](user-manual.md): how each part of Corpus works
 
-Lattice keeps a log of recent errors in **Settings → System → Logs**, and you can export it to attach to a bug report.
+Corpus keeps a log of recent errors in **Settings → System → Logs**, and you can export it to attach to a bug report.

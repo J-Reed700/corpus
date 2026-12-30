@@ -94,7 +94,7 @@ describe('gathering comments into the review', () => {
     expect(gitReviewSetPublishMode).toHaveBeenCalledWith(['newer'], 'pending');
   });
 
-  it('does not reject when the comment could not be gathered: it stays in Lattice with its badge', async () => {
+  it('does not reject when the comment could not be gathered: it stays in Corpus with its badge', async () => {
     api = createTestApi({ gitReviewSetPublishMode: vi.fn().mockResolvedValue(failed('This host takes no comments')) });
     const { result } = renderHook(() => useQueueForReview('r1'), { wrapper });
     await act(async () => {

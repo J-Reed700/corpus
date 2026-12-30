@@ -1,1 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect x="100" y="100" width="824" height="824" rx="185" fill="hsl(30 8% 9%)"/><line x1="287" y1="287" x2="437" y2="287" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="287" x2="287" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="437" x2="437" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="437" x2="287" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="587" x2="437" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="587" x2="287" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="287" y1="737" x2="437" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="287" x2="587" y2="287" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="287" x2="437" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="437" x2="587" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="437" x2="437" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="587" x2="587" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="587" x2="437" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="437" y1="737" x2="587" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="287" x2="737" y2="287" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="287" x2="587" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="437" x2="737" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="437" x2="587" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="587" x2="737" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="587" x2="587" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="587" y1="737" x2="737" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="737" y1="287" x2="737" y2="437" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="737" y1="437" x2="737" y2="587" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><line x1="737" y1="587" x2="737" y2="737" stroke="hsl(12 52% 40%)" stroke-opacity=".35" stroke-width="9.45"/><polyline points="287,287 287,737 737,737" fill="none" stroke="hsl(22 58% 72%)" stroke-width="34.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="287" cy="287" r="39" fill="hsl(22 58% 72%)"/><circle cx="287" cy="437" r="39" fill="hsl(22 58% 72%)"/><circle cx="287" cy="587" r="39" fill="hsl(22 58% 72%)"/><circle cx="287" cy="737" r="39" fill="hsl(22 58% 72%)"/><circle cx="437" cy="287" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="437" cy="437" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="437" cy="587" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="437" cy="737" r="39" fill="hsl(22 58% 72%)"/><circle cx="587" cy="287" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="587" cy="437" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="587" cy="587" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="587" cy="737" r="39" fill="hsl(22 58% 72%)"/><circle cx="737" cy="287" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="737" cy="437" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="737" cy="587" r="21.000000000000004" fill="hsl(12 52% 40%)"/><circle cx="737" cy="737" r="39" fill="hsl(22 58% 72%)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Corpus">
+  <defs>
+    <linearGradient id="bg" x1="160" y1="80" x2="864" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#221F1C"/>
+      <stop offset="1" stop-color="#141210"/>
+    </linearGradient>
+    <linearGradient id="copper" x1="280" y1="300" x2="460" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E5AE87"/>
+      <stop offset="1" stop-color="#B85636"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="230" y1="260" x2="710" y2="830" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F5F1EA"/>
+      <stop offset="1" stop-color="#E4DDD2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App tile -->
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect x="12" y="12" width="1000" height="1000" rx="212" fill="none" stroke="#F5EFE6" stroke-opacity="0.08" stroke-width="6"/>
+
+  <!-- Back indexed sheet -->
+  <rect x="366" y="176" width="444" height="536" rx="44" fill="#2A2622" stroke="#F5EFE6" stroke-opacity="0.14" stroke-width="8"/>
+
+  <!-- Middle indexed sheet with terracotta index tab -->
+  <path d="M584 206h128c22 0 40 18 40 40v36H584v-76Z" fill="#B85636"/>
+  <rect x="292" y="246" width="460" height="548" rx="44" fill="#35302B" stroke="#F5EFE6" stroke-opacity="0.18" stroke-width="8"/>
+
+  <!-- Front focal sheet -->
+  <rect x="214" y="316" width="474" height="548" rx="44" fill="url(#paper)"/>
+
+  <!-- Highlighted cited passage band -->
+  <rect x="278" y="458" width="352" height="142" rx="20" fill="#B85636" fill-opacity="0.13"/>
+
+  <!-- Copper citation bar -->
+  <rect x="278" y="458" width="28" height="142" rx="14" fill="url(#copper)"/>
+
+  <!-- Editorial document / code index lines -->
+  <rect x="278" y="388" width="220" height="28" rx="14" fill="#26221E"/>
+  <circle cx="606" cy="402" r="18" fill="url(#copper)"/>
+
+  <rect x="334" y="488" width="260" height="24" rx="12" fill="#2B2622"/>
+  <rect x="334" y="544" width="196" height="24" rx="12" fill="#5C534B"/>
+
+  <rect x="278" y="654" width="318" height="22" rx="11" fill="#8C8278" fill-opacity="0.55"/>
+  <rect x="278" y="706" width="246" height="22" rx="11" fill="#8C8278" fill-opacity="0.4"/>
+  <rect x="278" y="758" width="164" height="22" rx="11" fill="#8C8278" fill-opacity="0.28"/>
+</svg>

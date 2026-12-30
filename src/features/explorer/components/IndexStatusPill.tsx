@@ -117,7 +117,7 @@ export function IndexStatusPill({ status, onRebuild, onRetry }: IndexStatusPillP
               <p className="mt-1 text-xs leading-5 text-text-secondary">Uses the index of {status.indexRoot}.</p>
             )}
             <p className="mt-1 text-xs leading-5 text-text-muted">
-              {busy ? 'Search covers what is indexed so far. ' : ''}The index lives in Lattice&apos;s data, not in the folder.
+              {busy ? 'Search covers what is indexed so far. ' : ''}The index lives in Corpus&apos;s data, not in the folder.
             </p>
           </div>
           <button

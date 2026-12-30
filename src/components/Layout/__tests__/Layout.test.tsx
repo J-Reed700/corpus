@@ -99,10 +99,10 @@ describe('Layout', () => {
     expect(screen.getByTestId('outlet')).toBeInTheDocument();
   });
 
-  it('styles Lattice wordmark, Find anything control, and active rail pill for Option A', () => {
+  it('styles Corpus wordmark, Find anything control, and active rail pill for Option A', () => {
     renderLayout('/home');
-    const brand = screen.getByLabelText('Lattice');
-    expect(brand.textContent).toBe('Lattice');
+    const brand = screen.getByLabelText('Corpus');
+    expect(brand.textContent).toBe('Corpus');
     expect(brand.querySelector('span:last-child')?.className).toContain('font-sans');
     expect(brand.querySelector('span:last-child')?.className).toContain('font-semibold');
 

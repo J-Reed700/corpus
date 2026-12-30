@@ -75,7 +75,7 @@ export function ForgeTimeline({ items, truncated = false, labels, webUrl }: Forg
       </ol>
       {truncated && (
         <p className="px-3 pb-2 text-xs text-text-muted">
-          The conversation is longer than Lattice reads. The newest entries are on {labels.host}.
+          The conversation is longer than Corpus reads. The newest entries are on {labels.host}.
         </p>
       )}
     </>

@@ -84,7 +84,7 @@ describe('what will be published', () => {
     expect(items[2]).toHaveTextContent('src/c.rs');
   });
 
-  it('never lists a model’s draft, a comment kept to Lattice, or one already published', async () => {
+  it('never lists a model’s draft, a comment kept to Corpus, or one already published', async () => {
     open();
     await screen.findByText('3 comments will be published');
     const text = dialog().textContent ?? '';
@@ -441,7 +441,7 @@ describe('when the change request has new commits', () => {
   });
 
   it('does not ask for a refresh for another conflict, such as drafts of someone else’s on the host', async () => {
-    const message = 'There are drafts on this merge request that Lattice did not make. Publish or discard them on GitLab first.';
+    const message = 'There are drafts on this merge request that Corpus did not make. Publish or discard them on GitLab first.';
     const gitReviewSubmitForgeReview = vi.fn().mockResolvedValue({
       ok: false,
       error: message,

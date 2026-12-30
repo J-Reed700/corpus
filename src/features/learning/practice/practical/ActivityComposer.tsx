@@ -333,7 +333,7 @@ export function ActivityComposer({
               />
             </label>
             <p className="text-xs leading-5 text-text-muted">
-              Provide a company URL or paste context. Lattice will research the company, save captured pages to your course Source Library, and tailor the questions to the available evidence. If research is unavailable, the dossier will explain the gaps.
+              Provide a company URL or paste context. Corpus will research the company, save captured pages to your course Source Library, and tailor the questions to the available evidence. If research is unavailable, the dossier will explain the gaps.
             </p>
           </section>
         )}
@@ -347,10 +347,10 @@ export function ActivityComposer({
                 className="mt-1.5 w-full min-w-0 rounded-lg border border-border-default bg-surface-sunken px-3 py-2.5 text-sm text-text-primary"
               >
                 <option value="">{needsExecution ? "Choose a language to run" : "Review this project without running code"}</option>
-                <optgroup label="Ready inside Lattice">
+                <optgroup label="Ready inside Corpus">
                 {supportedBuiltins.map((runtime) => (
                   <option key={runtime.id} value={`builtin:${runtime.id}`}>
-                    {runtime.name} · Included with Lattice
+                    {runtime.name} · Included with Corpus
                   </option>
                 ))}
                 </optgroup>
@@ -365,7 +365,7 @@ export function ActivityComposer({
             </label>
             <p className="mt-2 text-xs leading-5 text-text-muted">
               {needsExecution ? "Choose where your code will run before generating the exercise." : "Choose a language for executable projects, or keep this as a review activity."}
-              {supportedBuiltins.length > 0 && " Python and JavaScript can run inside Lattice."}
+              {supportedBuiltins.length > 0 && " Python and JavaScript can run inside Corpus."}
             </p>
             <button type="button" onClick={() => { openingSetup.current = true; onRequestRuntimeSetup(); }} className="mt-2 text-xs font-medium text-accent underline underline-offset-4">
               Set up C#, Rust, or React &amp; TypeScript

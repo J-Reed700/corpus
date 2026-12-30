@@ -232,7 +232,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "The installer exited with code $($process.ExitCode)." }
           $installed = $null
           $exe = $null
-          foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Lattice'), (Join-Path $env:LOCALAPPDATA 'Programs\Lattice'), (Join-Path $env:ProgramFiles 'Lattice'))) {
+          foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'Corpus'), (Join-Path $env:LOCALAPPDATA 'Programs\Corpus'), (Join-Path $env:ProgramFiles 'Corpus'))) {
             if (-not (Test-Path $dir)) { continue }
             $candidate = Join-Path $dir 'lattice-desktop.exe'
             if (Test-Path $candidate) { $exe = Get-Item $candidate; $installed = $dir; break }
@@ -288,7 +288,7 @@ jobs:
           mkdir -p "$mount"
           hdiutil attach "$INSTALLER" -mountpoint "$mount" -nobrowse -readonly
           trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
-          app="$mount/Lattice.app"
+          app="$mount/Corpus.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           test -x "$app/Contents/MacOS/lattice-desktop"
           test -x "$app/Contents/MacOS/lattice-hub"
@@ -371,7 +371,7 @@ jobs:
         run: |
           tag="app/v${VERSION}-r${RUN_NUMBER}"
           {
-            echo "Lattice $VERSION, built from commit \`$GITHUB_SHA\`."
+            echo "Corpus $VERSION, built from commit \`$GITHUB_SHA\`."
             echo
             echo "| File | For |"
             echo "|---|---|"
@@ -391,5 +391,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$GITHUB_SHA" \
-            --title "Lattice $VERSION (r$RUN_NUMBER)" \
+            --title "Corpus $VERSION (r$RUN_NUMBER)" \
             --notes-file notes.md

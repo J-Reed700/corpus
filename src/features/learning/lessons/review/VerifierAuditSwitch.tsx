@@ -69,7 +69,7 @@ export function VerifierAuditSwitch({ programId }: { programId: string }) {
           <DialogDescription asChild>
             <div className="space-y-3 text-sm leading-6 text-text-secondary">
               <p>Before a lesson of “{course}” becomes ready, its full lesson text (every section, question, answer and explanation), every factual statement extracted from it, and the exact cited passages from your references are sent to <strong className="text-text-primary">{data.destination ?? provider}</strong> for a second check. Nothing else from your library is sent. If the Verifier is allowed to search the web, the statements are also sent to your configured web search.</p>
-              <p>Your provider’s usage terms and pricing apply; Lattice shows the tokens sent and received for each audit. You can turn this off at any time; audits already running stop at the next batch.</p>
+              <p>Your provider’s usage terms and pricing apply; Corpus shows the tokens sent and received for each audit. You can turn this off at any time; audits already running stop at the next batch.</p>
             </div>
           </DialogDescription>
           <label className="mt-2 flex items-center gap-2 text-sm text-text-primary">

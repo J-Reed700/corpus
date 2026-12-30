@@ -96,7 +96,7 @@ export function unplaceable({ discussion }: PendingEntry): string | null {
 }
 
 const STATE_LABELS: Record<PublishState, string> = {
-  local: 'Only in Lattice',
+  local: 'Only in Corpus',
   pending: 'Posts with your review',
   published: 'Published',
   failed: 'Failed',

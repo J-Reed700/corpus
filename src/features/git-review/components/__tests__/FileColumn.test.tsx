@@ -877,10 +877,10 @@ describe('FileColumn in Edit mode', () => {
 
   it('is read-only when reading the file for editing is refused, with the reason given', () => {
     useEditViewStore.getState().begin();
-    fileRefused(ROOT, PATH, 'Lattice only edits files in folders you have opened in Explorer');
+    fileRefused(ROOT, PATH, 'Corpus only edits files in folders you have opened in Explorer');
     column();
     expect(edit()).toBe('no');
-    expect(screen.getByText('Read only')).toHaveAttribute('title', 'Lattice only edits files in folders you have opened in Explorer');
+    expect(screen.getByText('Read only')).toHaveAttribute('title', 'Corpus only edits files in folders you have opened in Explorer');
   });
 
   it('is read-only without a folder to save to', () => {

@@ -1,6 +1,6 @@
-# Lattice User Manual
+# Corpus User Manual
 
-A guide to each part of Lattice. If you haven't installed it yet, start with
+A guide to each part of Corpus. If you haven't installed it yet, start with
 [Getting Started](getting-started.md).
 
 ## Table of Contents
@@ -29,10 +29,10 @@ A guide to each part of Lattice. If you haven't installed it yet, start with
 
 ## Key Ideas
 
-- **Library**: the documents and web pages you've imported. Lattice keeps its
+- **Library**: the documents and web pages you've imported. Corpus keeps its
   own copy of each imported file, so moving or deleting the original doesn't
   break anything.
-- **Index**: when you import something, Lattice extracts its text, splits it
+- **Index**: when you import something, Corpus extracts its text, splits it
   into passages, and stores both the words (for keyword search) and an
   embedding of each passage (for search by meaning).
 - **Models**: a chat model writes answers and an embedding model powers search
@@ -59,12 +59,12 @@ The rail on the left of the window holds the main surfaces:
 | Explorer | ⌘6 | A folder on disk next to a chat that can read it |
 | Studio | ⌘7 | Learning programs and flashcards |
 | Review | ⌘8 | A repository's git changes, one column per file, beside a chat that can read them |
-| Memory | ⌘9 | What Lattice remembers from your chats, and who can read it |
+| Memory | ⌘9 | What Corpus remembers from your chats, and who can read it |
 | Import | ⌘I | Add files and web pages |
 | Settings | ⌘, | Models, search, backups and everything else |
 
 On a wide window the rail shows names; **Collapse** at its bottom shrinks it to
-icons, and the same button expands it again. Lattice remembers the choice. On a
+icons, and the same button expands it again. Corpus remembers the choice. On a
 narrow window the rail is always icons.
 
 On Windows and Linux, use **Ctrl** wherever this manual says **⌘**.
@@ -139,13 +139,13 @@ role in its **Configure model** menu under **Settings → Models & AI → Models
 - **Code**: most common languages, including Python, JavaScript, TypeScript,
   Rust, Go, C and C++, Java, Kotlin, Scala, Swift, Ruby, PHP, R, Elixir, Erlang,
   Clojure, CSS and shell scripts
-- **Audio**: MP3, WAV, Ogg, FLAC, AAC and M4A. Lattice transcribes the recording
+- **Audio**: MP3, WAV, Ogg, FLAC, AAC and M4A. Corpus transcribes the recording
   on your computer, then indexes the transcript. Install a transcription model
   from **Settings → Models & AI → Catalog** first.
 
 Images, video, archives, executables and WMA audio can't be imported.
 
-On macOS, Lattice can read scanned PDF pages. Install the OCR model
+On macOS, Corpus can read scanned PDF pages. Install the OCR model
 (PaddleOCR-VL) from **Settings → Models & AI → Catalog** first. On Windows and
 Linux, a scanned PDF needs a text layer before its text can be searched.
 
@@ -155,7 +155,7 @@ Linux, a scanned PDF needs a text layer before its text can be searched.
 
 Home (⌘0) is a summary of your library and your recent work: what's been
 indexed recently, today's journal entry, what you've saved, and conversations
-worth continuing. If Lattice can't work out a number, it leaves that tile out
+worth continuing. If Corpus can't work out a number, it leaves that tile out
 rather than showing zero.
 
 ---
@@ -185,7 +185,7 @@ Library (⌘2) is everything you've imported.
   which groups your documents by topic.
 - **Collections**: add documents with **Add to collection…** and manage them
   from the rail.
-- **Document actions** (right-click a document): view it in Lattice, open it in
+- **Document actions** (right-click a document): view it in Corpus, open it in
   your system viewer, show it in its folder, copy its path, ask about it in
   Chat, rename, reindex, add to or remove from a collection, remove it from the
   index, or delete it.
@@ -195,8 +195,8 @@ Library (⌘2) is everything you've imported.
 - **Select several** documents to delete them together or to
   [compare](#compare) them.
 
-Deleting a document removes it and its passages from Lattice. Your original file
-is never touched; Lattice only deletes its own copy once nothing uses it.
+Deleting a document removes it and its passages from Corpus. Your original file
+is never touched; Corpus only deletes its own copy once nothing uses it.
 
 ---
 
@@ -231,7 +231,7 @@ message box, and you can also type `/` to set them:
 | `/web` | Let the answer search the web |
 | `/wiki` | Search and summarise Wikipedia |
 | `/deep` | Deep research: searches wide first, then keeps searching for what that missed before it answers (slower) |
-| `/auto` | Let Lattice decide whether this is a new topic or a follow-up |
+| `/auto` | Let Corpus decide whether this is a new topic or a follow-up |
 | `/followup` | Keep every turn on the current topic |
 | `/query` | Always search sources before answering |
 | `/compact` | Fold older messages into a summary |
@@ -244,7 +244,7 @@ Drop files onto the chat to attach them to the conversation.
 - Numbered citations link to the passages used. Hover to preview a passage;
   click to open the source.
 - With **Verify responses** on (in **Settings → Models & AI → Tuning**, on by default),
-  Lattice checks claims against the passages they cite and marks which ones it
+  Corpus checks claims against the passages they cite and marks which ones it
   could and couldn't verify.
 - A turn record shows what was searched and which sources were pulled in.
 
@@ -255,7 +255,7 @@ Its counter tracks the message you are reading, even within a long answer. Open
 the list icon for numbered previews of your messages and the assistant's replies;
 click one to jump to its beginning. The arrows move to the previous or next
 message, and **Latest** returns to the end. Collapse the list with its top-right
-button or Escape. Lattice remembers whether you left it expanded.
+button or Escape. Corpus remembers whether you left it expanded.
 
 On a message you can copy, edit and resend, regenerate, try the question with
 another model, branch the conversation from that point, add it to your
@@ -279,10 +279,10 @@ lines they quote, and open in the same panel (see [Explorer](#explorer) and
 ### Conversation memory
 
 With **Remember requirements in a conversation** on (the default, in
-**Settings → Models & AI → Tuning**), Lattice records the constraints, decisions and goals
+**Settings → Models & AI → Tuning**), Corpus records the constraints, decisions and goals
 you state, with the words they came from, and keeps them in view for later
 turns. The conversation's memory panel shows what it has kept. To see everything
-Lattice remembers, across all conversations, open [Memory](#memory).
+Corpus remembers, across all conversations, open [Memory](#memory).
 
 ---
 
@@ -306,10 +306,10 @@ minimizes the panel while you use another screen. When it finishes, choose
 If saving fails, **Retry saving** keeps the finished synthesis without running
 the model again.
 
-To keep plain Markdown copies of your notes outside Lattice, turn on
+To keep plain Markdown copies of your notes outside Corpus, turn on
 **Mirror notes to disk** in **Settings → Storage & Backups → Vault**. Notes go to `~/Lattice` unless
 you choose another folder. Turn on **Watch for external edits** to bring
-changes made in another editor back into Lattice (takes effect after a
+changes made in another editor back into Corpus (takes effect after a
 restart).
 
 ---
@@ -341,12 +341,12 @@ Explorer (⌘6) puts a folder from your disk on the left and a chat on the right
    inside the folder, and when it mentions lines (for example
    `src/main.rs:10-24`) they appear as links that open the file and highlight
    those lines. If an answer names a file without its whole path (just
-   `engine.cpp:12`), Lattice finds it in the folder; when more than one file
-   fits, it lists them so you can pick. Lattice remembers the file it found (or
+   `engine.cpp:12`), Corpus finds it in the folder; when more than one file
+   fits, it lists them so you can pick. Corpus remembers the file it found (or
    the one you picked), so the same link opens it straight away next time.
    Directory names narrow the match: `crash/mod.rs:57` finds files ending in
    `crash/mod.rs`, without listing other `mod.rs` files. If no path has that
-   ending, Lattice also checks for omitted intermediate folders while keeping
+   ending, Corpus also checks for omitted intermediate folders while keeping
    every named folder in order.
    References work however the answer writes them (`src/main.rs:10-24`,
    `main.rs#L12`, "lines 10–24 of main.rs", a list in brackets, or just a file
@@ -360,11 +360,11 @@ place: the viewer becomes an editor, with undo and redo (⌘Z, ⌘⇧Z) and Tab 
 indent (press Esc to leave the editor with the keyboard), and the lines you
 picked and the tangent marks stay where they are. A dot on the button says the
 file has changes that aren't saved; ⌘S saves them. Edit mode stays on as you
-open other files, and ⌘E turns it off; if a file has unsaved changes, Lattice
+open other files, and ⌘E turns it off; if a file has unsaved changes, Corpus
 asks whether to save them, discard them or stay before you turn it off, open
 another file, change folder or leave Explorer.
 
-Saving changes only that file's text. Lattice never creates, renames, deletes,
+Saving changes only that file's text. Corpus never creates, renames, deletes,
 stages or commits files, and doesn't edit anything inside a `.git` folder.
 Only a text file that opened whole (UTF-8, no NUL bytes, not too large to show)
 can be edited, and the **Edit** button says why when it can't. A file can be at
@@ -374,11 +374,11 @@ to a temporary file beside it and then swaps it in, so a failed save never
 leaves half a file.
 
 If the file changed on disk after you began editing it (another program, a
-branch switch, a formatter), Lattice writes nothing and shows **This file changed
+branch switch, a formatter), Corpus writes nothing and shows **This file changed
 on disk**: **Compare** puts the disk's version beside yours so you can edit yours
 into what you want to keep and **Save this**; **Keep mine** overwrites the file
 with your version; **Use the disk version** drops your changes; **Cancel** leaves
-everything as it is. Lattice only saves in folders you have opened in Explorer.
+everything as it is. Corpus only saves in folders you have opened in Explorer.
 
 **Tangents on code.** A tangent is a side conversation about just the lines
 you picked. **Ask a tangent** opens a box for your question; the answer comes as
@@ -406,7 +406,7 @@ somewhere else, choose **Close folder** and pick another one.
 Each folder has its own threads, listed in Explorer's thread switcher. Explorer
 threads don't appear in Chat's sidebar.
 
-**Folder index.** When you open a folder, Lattice also builds a search index for
+**Folder index.** When you open a folder, Corpus also builds a search index for
 it in the background so the chat can find code by meaning, not only by exact
 text. The pill beside the folder's path shows how far it has got and the time
 left (for example "Indexing 28% · ~14 min left"); click it for the counts and
@@ -415,11 +415,11 @@ search covers what is indexed so far. The index is kept separately from
 your library (in the `folder-index` folder of your data folder) and isn't
 included in backups. It follows changes to files while the folder is open, and
 picks up where it left off when you reopen the folder. Once the open folder's
-index is finished, Lattice also finishes any paused folder's index in the
+index is finished, Corpus also finishes any paused folder's index in the
 background, the most recently opened first, one at a time; opening a folder
 pauses that until the new folder's index is done. A folder inside one
-that already has an index uses that index. Lattice doesn't index your home
-folder itself, the root of your disk, or Lattice's own data folder; Explorer
+that already has an index uses that index. Corpus doesn't index your home
+folder itself, the root of your disk, or Corpus's own data folder; Explorer
 still works in those, just without the index. Large folders have no fixed
 file-count cap and are indexed incrementally in batches. Indexing needs an
 embedding model.
@@ -431,7 +431,7 @@ it has, the index's size and when you last opened it. Pin a folder to keep it
 at the top; the **⋯** menu has **Rename**, **Settings…**, **Delete index**
 (frees the space; the next open builds it again) and **Remove…**, which deletes
 the index and asks whether to delete the folder's threads too. Nothing in the
-folder on disk is changed by that, and Lattice never deletes an index unless you ask.
+folder on disk is changed by that, and Corpus never deletes an index unless you ask.
 
 **Folder settings.** Each folder has its own **system prompt** and **space**,
 set from **Settings…** in its **⋯** menu or the sliders button beside **Close
@@ -476,7 +476,7 @@ Studio (⌘7) builds learning programs from material you trust.
   marks (70 % for a quiz, 75 % for a test and the exam) can be changed under
   **Settings** on the Quizzes tab.
 - **Flashcards.** Make a deck from the documents you choose, optionally with a
-  topic and a learning goal. Lattice writes the questions from your documents,
+  topic and a learning goal. Corpus writes the questions from your documents,
   each with its source. Review them as flashcards; your results and next review
   dates are saved.
 
@@ -485,7 +485,7 @@ Studio (⌘7) builds learning programs from material you trust.
 ## Review
 
 Review (⌘8) lays a repository's changes out the way a wide screen allows: each
-changed file is a column, and the columns scroll sideways. Lattice never stages,
+changed file is a column, and the columns scroll sideways. Corpus never stages,
 commits, creates, renames or deletes a file, and it never runs your git hooks or
 filters. It changes the text of a file that is already there only in [Edit
 mode](#edit-mode-in-review), when you turn it on.
@@ -584,7 +584,7 @@ shortcuts list too:
 
 A discussion is a thread of comments on some lines of one file. It stays with
 those lines when the code moves, and it is part of the review, not of the
-repository: Lattice never writes a comment into your files.
+repository: Corpus never writes a comment into your files.
 
 - **Start one.** Click a line number to pick that line (shift-click or drag for
   several), then press **c**. With nothing picked, **c** comments on the change
@@ -621,7 +621,7 @@ repository: Lattice never writes a comment into your files.
   return. Discussions are not drawn there: **c** asks you to go back first, and
   **n** and **p** pass over that column. This works when a round was made of
   the files on disk, as an agent's loop makes them, even though the next edit
-  overwrote them: Lattice keeps the text of the staged files and of the files on
+  overwrote them: Corpus keeps the text of the staged files and of the files on
   disk that each round read, in its own database and not in your repository, so a
   comment on a file you or an agent edited afterwards still finds its lines.
   Each review keeps up to 32 MiB, dropping the oldest versions nothing needs
@@ -651,7 +651,7 @@ getting closer to one, and acting on the lines you are looking at.
   instead of jumping. **Focus** shows one file across the whole width, with its
   unchanged lines open, so you can read it like a page; **[** and **]** turn to
   the previous and next file. **z** goes to the map and back, and **⌘⇧0** returns to
-  the strip. (⌘0 is Home in Lattice, so it isn't used here.)
+  the strip. (⌘0 is Home in Corpus, so it isn't used here.)
 - **Code size.** **⌥⌘=**, **⌥⌘-** and **⌥⌘0** make the code larger, smaller or
   the usual size, and the line under the columns has the same buttons. The
   size is kept between sessions and doesn't change the zoom.
@@ -684,7 +684,7 @@ getting closer to one, and acting on the lines you are looking at.
 
 ### Edit mode in Review
 
-Reviewing finds what to fix; Edit mode lets you fix it without leaving. Lattice
+Reviewing finds what to fix; Edit mode lets you fix it without leaving. Corpus
 saves only the text of files that already exist, in a folder you have opened in
 Explorer. It never stages or commits, and never creates, renames or deletes a
 file. Explorer has the same Edit button and the same saving.
@@ -706,10 +706,10 @@ file. Explorer has the same Edit button and the same saving.
   button in its header. A dot in the column's header and on the file's tile in
   the file list marks a file with edits that are not saved; they stay while you
   swipe away or zoom to the map and come back. If the file changed on disk since
-  you started, nothing is written and Lattice asks: **Compare** the two and save
+  you started, nothing is written and Corpus asks: **Compare** the two and save
   what you choose, **Keep mine**, **Use the disk version**, or **Cancel**.
   Windows line endings and a byte order mark are kept as the file had them.
-- **Leave.** Press **Edit** or **⌘E** again. With unsaved edits Lattice asks
+- **Leave.** Press **Edit** or **⌘E** again. With unsaved edits Corpus asks
   first (**Save**, **Discard** or **Cancel**). If you saved anything, the review is
   refreshed into a new round, so the changes and the comments catch up and each
   comment follows its lines. Until then the banner says "Your saved edits join
@@ -756,7 +756,7 @@ for more.
   your comments until you accept it.
 
   A change that is too large for one chat turn (more than eight files, or more
-  than about 800 changed lines) is not read in the chat. Lattice says so and
+  than about 800 changed lines) is not read in the chat. Corpus says so and
   reads it in the background instead: one model call for each file or small
   group of files, taking turns with whatever else the model is doing, and a
   second call that checks each draft against the lines it points at before it is
@@ -790,12 +790,12 @@ only for reviews you link to one of its requests.
   gitlab.com are there ready to connect; **Add host…** takes the address of a
   GitHub Enterprise or a self-managed GitLab, and, under **More about this
   host**, any other names your git remotes use for it (as in your SSH config).
-  Paste a token once: Lattice asks the host who it belongs to and shows the
+  Paste a token once: Corpus asks the host who it belongs to and shows the
   answer, and **Test** asks again. The token is kept in your keychain, never in
-  Lattice's database, a prompt or a log, and it isn't shown again. **Remove**
+  Corpus's database, a prompt or a log, and it isn't shown again. **Remove**
   deletes it. For GitHub, make a fine-grained token that can read and write
   pull requests and read contents and metadata. For GitLab, make one with the
-  `api` scope. A token that can only read (`read_api`) works, and Lattice then
+  `api` scope. A token that can only read (`read_api`) works, and Corpus then
   offers no comments or reviews on that host. Ticking **Read only** on a host
   does the same whatever its token could do.
 - **Open one.** The picker's **Change request** tab appears for a repository
@@ -804,16 +804,16 @@ only for reviews you link to one of its requests.
   `!12`) for the repository's project, or pick one from **Requested from you**,
   **Yours** or **All open**. Pasting a link anywhere on the Review page opens it
   too. Opening a request you've reviewed before returns to its review. If it
-  can't be opened, Lattice says whether the host isn't connected, has no token,
+  can't be opened, Corpus says whether the host isn't connected, has no token,
   didn't let the token in, or has no such request, and where to mend the first
   three.
 - **Where the code comes from.** If the repository on disk has both commits of
-  the request, Lattice reads them there, as for any comparison. Otherwise it
+  the request, Corpus reads them there, as for any comparison. Otherwise it
   reads the changed files through the host, and the toolbar says "Reading from"
   the host; with no clone at all you can still review from a link. A request
   with more files than the host lists carries the toolbar's warning that not
   every changed file is shown; clone the repository and refresh, and it is read
-  from disk without that limit. Either way Lattice writes nothing to your
+  from disk without that limit. Either way Corpus writes nothing to your
   repository and fetches nothing into it.
 - **The Overview.** A column at the start of the row, with the request's state,
   author and branches, how big it is, whether its checks pass, who has reviewed
@@ -822,14 +822,14 @@ only for reviews you link to one of its requests.
   and back, the toolbar's **Overview** button shows or hides it, and the arrows
   fold it to a thin strip. A description is shown as plain Markdown: raw HTML is
   turned into text, links are checked, and pictures stay hidden until you press
-  **Load images**, when Lattice fetches them for you, so this page never
+  **Load images**, when Corpus fetches them for you, so this page never
   contacts the host itself.
 - **Threads from the host.** They sit in the columns at their lines beside your
   own discussions, with their authors, when they wrote, a link to each comment
   on the host, resolved and outdated states, and suggested changes. They are
   read-only until you reply or resolve them (below), and what you see is what
   the host said at the last sync.
-- **Syncing.** Lattice syncs when the page opens, every minute while it is
+- **Syncing.** Corpus syncs when the page opens, every minute while it is
   visible and in front (less often after several syncs that found nothing),
   when you come back to it, and when you press **Sync now** or **Refresh**. The
   toolbar says "Synced 20 s ago", or "Rate limited · retrying at 14:02" when
@@ -840,7 +840,7 @@ only for reviews you link to one of its requests.
   you're building: a badge says **Posts with your review** and offers **Comment
   now** (posts that one at once) and **Keep local**. A reply in a thread from the
   host works the same way; a reply in a discussion of your own that isn't on the
-  host yet stays in Lattice. **Resolve** and **Reopen** on a
+  host yet stays in Corpus. **Resolve** and **Reopen** on a
   thread from the host change it there, where the host allows it. The box at the
   end of the Overview comments on the request as a whole, and posts at once.
   A comment's badge also says **Published** (with a link) or **Failed** (with the
@@ -868,7 +868,7 @@ only for reviews you link to one of its requests.
 
 ## Memory
 
-Memory (⌘9) lists everything Lattice remembers: what it learned from your chats,
+Memory (⌘9) lists everything Corpus remembers: what it learned from your chats,
 what you added yourself, and what connected apps suggested and you accepted.
 
 - **Remember** adds a memory yourself. Say what kind it is, and which chats may
@@ -888,9 +888,9 @@ what you added yourself, and what connected apps suggested and you accepted.
   the old version in its history. **Sharing scope** changes which chats use it:
   type part of a name or folder path to find a project, space or course. The one
   the memory was learned in and those you used lately come first.
-- **Forget** stops Lattice using a memory, without deleting the messages it came
+- **Forget** stops Corpus using a memory, without deleting the messages it came
   from. **Restore**, in **Archived & forgotten**, brings it back for the same
-  chats as before. If that space is gone, or Lattice no longer knows who could
+  chats as before. If that space is gone, or Corpus no longer knows who could
   read it, the memory comes back private. A memory your Hub removed cannot be
   restored on this device, unless you were the one who forgot it here.
 - Tick several memories to check, move, forget or restore them together.
@@ -909,7 +909,7 @@ use it.
 **Proposals** holds memories that connected apps or your other devices suggest.
 Nothing there is used until you accept it, unless you let an app save memories
 to a space without asking. A proposal marked **Untrusted source** cites something
-Lattice could not confirm, such as a web page, so read it carefully.
+Corpus could not confirm, such as a web page, so read it carefully.
 
 ---
 
@@ -962,7 +962,7 @@ defaults.
 - **Retrieval**: retrieval options, including reranking, a corrective retry
   when the first search comes back thin, document summaries, how vectors are
   stored, and maximum results.
-- **Indexing**: the folders Lattice watches, whether it imports new and
+- **Indexing**: the folders Corpus watches, whether it imports new and
   edited files from them, and patterns for files to leave out.
 - **Web Sources**: the search engines and source finders web search uses, your
   own SearXNG instance, a contact email for Crossref and Unpaywall, and
@@ -988,7 +988,7 @@ app needs a token you create.
 - **Vaults & Sensitivity**: mark each space **Public**, **Personal**,
   **Sensitive** or **Restricted**. No connected app can read a Restricted space,
   and a Spoke sends nothing from it to the Hub. Before a change gives an app
-  access to a space, Lattice names the app and asks.
+  access to a space, Corpus names the app and asks.
 - **Clients & Grants**: create a token for each app and choose the spaces it may
   read and what it may do. The token is shown once. You can replace or revoke it
   at any time; either one stops the old token immediately.
@@ -1003,13 +1003,13 @@ first, and only then stops using the Hub.
 - **Source trust**: how far Studio trusts each site, the bar a claim has to
   clear, and how reliable each checker is.
 - **Code hosts**: optional GitHub and GitLab hosts for Review, their tokens
-  (kept in your keychain), and what Lattice may publish to pull and merge
+  (kept in your keychain), and what Corpus may publish to pull and merge
   requests.
 
 ### System
 
 - **Privacy**: switches for anonymous usage statistics and crash reports. Both
-  are off by default, and Lattice doesn't currently send either anywhere.
+  are off by default, and Corpus doesn't currently send either anywhere.
 - **Logs**: recent log messages; search them, filter by severity, export them,
   or clear them.
 
@@ -1026,7 +1026,7 @@ All of this is in **Settings → Storage & Backups → Vault**.
 
 **Back up now** saves a copy of your database to the `backups` folder in your
 data folder. Earlier backups are listed with **Restore**. Restoring replaces
-everything indexed since that backup, and you need to quit and reopen Lattice
+everything indexed since that backup, and you need to quit and reopen Corpus
 afterwards. These backups contain the database only, not your imported files or
 models.
 
@@ -1043,12 +1043,12 @@ takes five steps:
 5. Choose the folder.
 
 Each archive holds your database, imported files, mirrored notes and settings,
-but not models. Once set up, Lattice writes an archive daily and when you press
+but not models. Once set up, Corpus writes an archive daily and when you press
 **Back up now**, and deletes the oldest ones beyond **Archives to keep**.
 
 To restore, choose **Restore from file**, pick an archive and unlock it with the
-recovery code or passphrase, then quit and reopen Lattice. Keep the recovery
-code safe: Lattice never stores it and can't replace it.
+recovery code or passphrase, then quit and reopen Corpus. Keep the recovery
+code safe: Corpus never stores it and can't replace it.
 
 ### Export
 
@@ -1068,8 +1068,8 @@ conversation, use **Copy conversation as Markdown** from its menu in Chat.
 | Logs (one file per day, about a week kept) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
 | Markdown mirror of notes (if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
 
-Lattice is pre-release and doesn't migrate data from earlier pre-release builds.
-If a new build can't open your database, quit Lattice, move `lattice.db` aside,
+Corpus is pre-release and doesn't migrate data from earlier pre-release builds.
+If a new build can't open your database, quit Corpus, move `lattice.db` aside,
 and start again; then restore what you need from an export or backup.
 
 ---
@@ -1081,4 +1081,4 @@ and start again; then restore what you need from an export or backup.
 - [Troubleshooting](troubleshooting.md): fixes for common problems
 - [FAQ](faq.md): short answers
 - [Error Codes](error-codes.md): what error messages mean
-- [GitHub Issues](https://github.com/J-Reed700/lattice/issues): report a problem
+- [GitHub Issues](https://github.com/J-Reed700/corpus/issues): report a problem

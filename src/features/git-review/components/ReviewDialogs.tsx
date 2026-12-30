@@ -88,7 +88,7 @@ export function DeleteReviewDialog({ title, onDelete, onCancel }: DeleteReviewDi
         <DialogHeader>
           <DialogTitle>{title === null ? 'Delete this review?' : `Delete “${title}”?`}</DialogTitle>
           <DialogDescription>
-            Its rounds and the files you marked viewed are deleted from Lattice. The repository isn&apos;t touched.
+            Its rounds and the files you marked viewed are deleted from Corpus. The repository isn&apos;t touched.
           </DialogDescription>
         </DialogHeader>
         <div className="rounded-lg bg-surface-sunken px-3.5 py-3 ring-1 ring-inset ring-border-subtle">

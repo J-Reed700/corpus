@@ -47,7 +47,7 @@ const NETWORK = 'llama.cpp request failed: connection refused (os error 10061)';
 const UNKNOWN = 'The quiz bank builder returned no usable questions after 3 attempts.';
 
 const causes = [
-  { name: 'the model server cannot be reached', error: NETWORK, errorCode: 'NETWORK_ERROR', headline: 'Lattice couldn\'t reach the model server.' },
+  { name: 'the model server cannot be reached', error: NETWORK, errorCode: 'NETWORK_ERROR', headline: 'Corpus couldn\'t reach the model server.' },
   { name: 'no Learning model is set', error: NO_LEARNING_MODEL_TEXT, errorCode: 'LEARNING_MODEL_NOT_SET', headline: 'Courses need a model to write them.' },
   { name: 'the job recorded no code', error: UNKNOWN, errorCode: undefined, headline: 'Something went wrong.' },
 ];

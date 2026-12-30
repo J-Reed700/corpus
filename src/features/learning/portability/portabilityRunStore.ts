@@ -135,7 +135,7 @@ export async function promptChooseCourseFile(): Promise<string | null> {
     multiple: false,
     directory: false,
     title: 'Choose a course file',
-    filters: [{ name: 'Lattice course', extensions: ['lattice-learning'] }],
+    filters: [{ name: 'Corpus course', extensions: ['lattice-learning'] }],
   });
   if (!chosen || Array.isArray(chosen)) return null;
   return chosen;

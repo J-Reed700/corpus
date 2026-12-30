@@ -70,7 +70,7 @@ describe('a website that answered with an error status', () => {
 
   it('is waited out as a busy website', () => {
     expect(waitingSentence(ErrorCode.HTTP_STATUS))
-      .toBe('The website is busy. Lattice tries again shortly.');
+      .toBe('The website is busy. Corpus tries again shortly.');
   });
 });
 
@@ -78,12 +78,12 @@ describe('what a wait is on', () => {
   it('names a busy database as the database', () => {
     const busy: string = 'DATABASE_BUSY';
     expect(waitingSentence(busy as ErrorCode))
-      .toBe('Another task is using the database. Lattice keeps trying.');
+      .toBe('Another task is using the database. Corpus keeps trying.');
   });
 
   it('claims no cause for a code with no sentence', () => {
     for (const code of [undefined, 'UNKNOWN', 'temporarily_unavailable']) {
-      expect(waitingSentence(code as ErrorCode | undefined)).toBe('Lattice is waiting to try again.');
+      expect(waitingSentence(code as ErrorCode | undefined)).toBe('Corpus is waiting to try again.');
     }
   });
 });
@@ -103,7 +103,7 @@ describe('the codes of the model, cancellation and lesson errors', () => {
   });
 
   it.each(Object.keys(messages))('%s is not waited out', code => {
-    expect(waitingSentence(code as ErrorCode)).toBe('Lattice is waiting to try again.');
+    expect(waitingSentence(code as ErrorCode)).toBe('Corpus is waiting to try again.');
     expect(waitsOnModel(code as ErrorCode)).toBe(false);
   });
 });

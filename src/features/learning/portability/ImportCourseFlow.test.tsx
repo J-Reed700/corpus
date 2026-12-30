@@ -68,7 +68,7 @@ describe('Importing a course onto this computer', () => {
     const user = userEvent.setup();
     const { invalidate } = renderFlow();
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
-    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, directory: false, filters: [{ name: 'Lattice course', extensions: ['lattice-learning'] }] }));
+    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, directory: false, filters: [{ name: 'Corpus course', extensions: ['lattice-learning'] }] }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
     const request = mocks.preview.mock.calls[0][0];
     expect(request).toEqual({ sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe', operationId: expect.any(String), previewId: expect.any(String) });
@@ -145,7 +145,7 @@ describe('Importing a course onto this computer', () => {
 
   it('blocks a pack from a different build with no Apply and no other choice', async () => {
     const user = userEvent.setup();
-    const schemaReason = 'This pack was made by a different build of Lattice (database schema 20261001000000; this computer has 20261013000000). Install the same Lattice version on both computers, then export the course again.';
+    const schemaReason = 'This pack was made by a different build of Corpus (database schema 20261001000000; this computer has 20261013000000). Install the same Corpus version on both computers, then export the course again.';
     respondByPolicy({ merge_safe: { conflicts: [conflict('pack_schema', { existingId: null, existingTitle: null, reason: schemaReason })], canApply: false } });
     renderFlow();
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));

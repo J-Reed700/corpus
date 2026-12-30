@@ -285,7 +285,7 @@ export function DisplayTab() {
           hint={
             canBeTranslucent
               ? 'Blend the desktop sidebar with native macOS vibrancy or Windows Mica.'
-              : 'Needs the Lattice app on macOS or Windows 11.'
+              : 'Needs the Corpus app on macOS or Windows 11.'
           }
           htmlFor="display-vibrancy"
         >
