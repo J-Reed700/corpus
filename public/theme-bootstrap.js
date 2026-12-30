@@ -24,9 +24,8 @@
   root.dataset.theme = theme;
   root.dataset.preset = preset;
   root.dataset.vibrancy = vibrancy;
-  if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-    root.dataset.desktop = '1';
-  }
+  // Set by the app where the system draws a material behind the window.
+  root.toggleAttribute('data-window-material', window.__LATTICE_WINDOW_MATERIAL__ === true);
   root.classList.toggle('dark', theme === 'dark');
   root.style.colorScheme = theme;
 })();

@@ -31,6 +31,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(setup::window_material::plugin())
         // Frozen web snapshots: served only to the main webview, hash-checked
         // on every request, under a CSP that allows no script or network.
         .register_asynchronous_uri_scheme_protocol(
@@ -83,24 +84,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             setup::microphone::allow_in_main_window(app);
 
-            // Apply native OS material behind the translucent sidebar chrome:
-            // macOS Sidebar vibrancy (follows window active state) and Windows 11 Mica.
-            // Best-effort only — older OS releases fall back to the opaque CSS chrome token.
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
-            if let Some(window) = app.get_webview_window("main") {
-                #[cfg(target_os = "macos")]
-                let effects = tauri::window::EffectsBuilder::new()
-                    .effect(tauri::window::Effect::Sidebar)
-                    .state(tauri::window::EffectState::FollowsWindowActiveState)
-                    .build();
-                #[cfg(target_os = "windows")]
-                let effects = tauri::window::EffectsBuilder::new()
-                    .effect(tauri::window::Effect::Mica)
-                    .build();
-                if let Err(err) = window.set_effects(effects) {
-                    tracing::debug!(error = %err, "Native window vibrancy unavailable on this OS");
-                }
-            }
+            setup::window_material::apply_to_main_window(app);
 
             // Plugins require the managed container. A failed initialization
             // shows its dialog and exits the process from inside this call;

@@ -17,6 +17,7 @@ beforeEach(() => {
   useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
 });
 afterEach(() => {
+  window.__LATTICE_WINDOW_MATERIAL__ = undefined;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -114,4 +115,12 @@ it('applies color palette preset and vibrancy attributes to the document root', 
   });
   expect(document.documentElement).toHaveAttribute('data-preset', 'obsidian');
   expect(document.documentElement).toHaveAttribute('data-vibrancy', 'off');
+});
+
+it('leaves the window see-through only where the system draws a material behind it', () => {
+  renderHook(useApplyTheme).unmount();
+  expect(document.documentElement).not.toHaveAttribute('data-window-material');
+  window.__LATTICE_WINDOW_MATERIAL__ = true;
+  renderHook(useApplyTheme);
+  expect(document.documentElement).toHaveAttribute('data-window-material');
 });

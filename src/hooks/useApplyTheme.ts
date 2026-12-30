@@ -11,6 +11,7 @@
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
+import { hasWindowMaterial } from '@/lib/windowMaterial';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { useAppearanceStore } from '@/stores/appearanceStore';
 
@@ -41,10 +42,6 @@ function subscribeSystemTheme(onChange: () => void): () => void {
   return () => media.removeEventListener('change', onChange);
 }
 
-function isTauriDesktop(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
 export function useApplyTheme() {
   const { data } = useSettingsQuery();
   const theme = useEffectiveTheme();
@@ -65,9 +62,7 @@ export function useApplyTheme() {
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-preset', preset);
     root.setAttribute('data-vibrancy', nextVibrancy);
-    if (isTauriDesktop()) {
-      root.setAttribute('data-desktop', '1');
-    }
+    root.toggleAttribute('data-window-material', hasWindowMaterial());
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = theme;
     if (visualChanged) {

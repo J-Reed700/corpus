@@ -483,11 +483,11 @@
     --chart-1: 352 48% 74%;
   }
 
-  /* Native OS sidebar vibrancy on Tauri desktop: keep the webview transparent
-     so NSVisualEffectMaterial::Sidebar / Windows Mica shines through the rail
-     while the main page sheet remains opaque and crisp. */
-  html[data-desktop="1"][data-vibrancy="on"],
-  html[data-desktop="1"][data-vibrancy="on"] body {
+  /* Translucent sidebar: keep the page transparent so the macOS sidebar material
+     or Windows Mica shows through the rail, while the sheet stays opaque. Only
+     where the system draws a material; elsewhere the desktop would show. */
+  html[data-window-material][data-vibrancy="on"],
+  html[data-window-material][data-vibrancy="on"] body {
     background-color: transparent;
   }
 
@@ -495,7 +495,7 @@
     background-color: hsl(var(--chrome));
   }
 
-  html[data-desktop="1"][data-vibrancy="on"] .rail-shell {
+  html[data-window-material][data-vibrancy="on"] .rail-shell {
     background-color: hsl(var(--chrome-glass));
   }
 

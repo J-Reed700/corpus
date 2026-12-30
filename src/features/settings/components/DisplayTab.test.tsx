@@ -30,6 +30,7 @@ describe('DisplayTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    window.__LATTICE_WINDOW_MATERIAL__ = true;
     useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
     h.settings = { data: { ui: { theme: 'dark' } }, isLoading: false, isError: false, refetch: vi.fn() };
     h.update = { mutate: vi.fn(), isPending: false, isError: false };
@@ -95,6 +96,16 @@ describe('DisplayTab', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);
     expect(useAppearanceStore.getState().vibrancy).toBe(false);
+  });
+
+  it('does not offer a translucent sidebar where the system draws nothing behind it', () => {
+    window.__LATTICE_WINDOW_MATERIAL__ = undefined;
+    render(<DisplayTab />);
+    const toggle = screen.getByRole('switch', { name: 'Translucent sidebar' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('Needs the Lattice app on macOS or Windows 11.')).toBeInTheDocument();
+    expect(h.commands.find((command) => command.id === 'appearance.toggleVibrancy')?.enabled).toBe(false);
   });
 
   it('shows a dash before the version is known', () => {

@@ -14,6 +14,7 @@ import { Check, Layers, Monitor, Moon, Palette, RefreshCw, Sun } from 'lucide-re
 import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useIrisStore } from '@/features/iris/stores/irisStore';
 import { cn } from '@/lib/utils';
+import { hasWindowMaterial } from '@/lib/windowMaterial';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
@@ -42,6 +43,7 @@ export function DisplayTab() {
   const vibrancy = useAppearanceStore((state) => state.vibrancy);
   const setVibrancy = useAppearanceStore((state) => state.setVibrancy);
   const toggleVibrancy = useAppearanceStore((state) => state.toggleVibrancy);
+  const canBeTranslucent = hasWindowMaterial();
   const irisEnabled = useIrisStore((state) => state.enabled);
   const setIrisEnabled = useIrisStore((state) => state.setEnabled);
 
@@ -75,10 +77,11 @@ export function DisplayTab() {
         group: 'Appearance',
         icon: Layers,
         keywords: ['vibrancy', 'glass', 'mica', 'translucent', 'sidebar', 'opaque'],
+        enabled: canBeTranslucent,
         run: () => toggleVibrancy(),
       },
     ],
-    [isChecking, checkMutate, setPreset, vibrancy, toggleVibrancy],
+    [isChecking, checkMutate, setPreset, canBeTranslucent, vibrancy, toggleVibrancy],
   );
   useRegisterPaletteCommands(paletteCommands);
 
@@ -279,13 +282,18 @@ export function DisplayTab() {
         </SettingsRow>
         <SettingsRow
           label="Translucent sidebar"
-          hint="Blend the desktop sidebar with native macOS vibrancy or Windows Mica."
+          hint={
+            canBeTranslucent
+              ? 'Blend the desktop sidebar with native macOS vibrancy or Windows Mica.'
+              : 'Needs the Lattice app on macOS or Windows 11.'
+          }
           htmlFor="display-vibrancy"
         >
           <Switch
             id="display-vibrancy"
             className={SWITCH_CLASS}
-            checked={vibrancy}
+            checked={canBeTranslucent && vibrancy}
+            disabled={!canBeTranslucent}
             onCheckedChange={setVibrancy}
           />
         </SettingsRow>
