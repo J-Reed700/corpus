@@ -3,6 +3,8 @@ import { Editor } from '@tiptap/core';
 import { Markdown } from 'tiptap-markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useArtifactStore } from '@/shared/artifacts/artifactStore';
+
 import { createExtensions } from '../extensions';
 import { hslTripleToHex } from '../mermaid/render';
 import { TiptapViewer } from '../TiptapViewer';
@@ -37,11 +39,32 @@ afterEach(() => {
 });
 
 describe('code blocks in the read-only viewer', () => {
-  it('keeps an ordinary fence a highlighted code block', async () => {
-    const view = render(<TiptapViewer content={fence('js', 'const answer = 42;')} />);
-    await waitFor(() => expect(view.container.querySelector('pre code.language-js')).not.toBeNull());
-    expect(view.container.querySelector('pre .hljs-keyword')).not.toBeNull();
-    expect(view.container.querySelector('.diagram-figure')).toBeNull();
+  it('keeps an ordinary fence a highlighted code block with header controls', async () => {
+    const unregister = useArtifactStore.getState().registerPane();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      const view = render(<TiptapViewer content={fence('js', 'const answer = 42;')} />);
+      await waitFor(() => expect(view.container.querySelector('pre code.language-js')).not.toBeNull());
+      expect(view.container.querySelector('pre .hljs-keyword')).not.toBeNull();
+      expect(view.container.querySelector('.diagram-figure')).toBeNull();
+      expect(view.container.querySelector('.code-block-lang')).toHaveTextContent('js');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Wrap' }));
+      expect(view.container.querySelector('.code-block-frame')).toHaveAttribute('data-wrap', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+      expect(writeText).toHaveBeenCalledWith('const answer = 42;');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open code in side pane' }));
+      expect(useArtifactStore.getState().artifact).toMatchObject({
+        language: 'js',
+        code: 'const answer = 42;',
+      });
+    } finally {
+      useArtifactStore.getState().close();
+      unregister();
+    }
   });
 
   it('draws a closed mermaid fence once, however often it mounts, and sanitises the SVG', async () => {

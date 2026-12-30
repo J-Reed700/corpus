@@ -239,6 +239,97 @@
   line-height: 1.55;
 }
 
+.tiptap-viewer .code-block-frame {
+  margin: 1.25em 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border-default));
+  border-radius: var(--radius-lg);
+  background: hsl(var(--surface-sunken));
+  box-shadow: var(--shadow-sm);
+}
+
+.tiptap-viewer .code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  background: hsl(var(--surface));
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+.tiptap-viewer .code-block-lang {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--accent-muted));
+  color: hsl(var(--accent));
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  font-weight: 500;
+  line-height: 1.4;
+  text-transform: lowercase;
+}
+
+.tiptap-viewer .code-block-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tiptap-viewer .code-block-btn {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: hsl(var(--text-tertiary));
+  font-family: var(--font-sans);
+  font-size: var(--text-xxs);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.tiptap-viewer .code-block-btn:hover {
+  background: hsl(var(--surface-raised));
+  color: hsl(var(--text-primary));
+}
+
+.tiptap-viewer .code-block-btn[aria-pressed='true'] {
+  border-color: hsl(var(--border-default));
+  background: hsl(var(--surface-raised));
+  color: hsl(var(--text-primary));
+}
+
+.tiptap-viewer .code-block-btn[data-copied='true'] {
+  background: hsl(var(--success-muted));
+  color: hsl(var(--success-fg));
+}
+
+.tiptap-viewer .code-block-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.tiptap-viewer .code-block-frame > pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.9rem 1.1rem;
+  font-size: var(--text-ui);
+  line-height: 1.62;
+}
+
+.tiptap-viewer .code-block-frame[data-wrap='true'] > pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .tiptap-editor pre code,
 .tiptap-viewer pre code {
   background: transparent;
@@ -520,20 +611,25 @@
 
 /* ------------------------------------------------------------------ *
  * 6. Syntax highlighting (lowlight / highlight.js classes)
- *    Monochrome plus the product accent.
- *    Default: everything is --text-primary. Only strings/regex reach for accent.
+ *    Refined editorial multi-hue palette tuned separately for light and dark
+ *    modes so code blocks stay legible and calm without neon glare.
  * ------------------------------------------------------------------ */
 
 .tiptap-editor pre .hljs-keyword,
 .tiptap-viewer pre .hljs-keyword,
+.tiptap-editor pre .hljs-selector-tag,
+.tiptap-viewer pre .hljs-selector-tag {
+  color: hsl(14 58% 42%);
+  font-weight: 500;
+}
+
 .tiptap-editor pre .hljs-built_in,
 .tiptap-viewer pre .hljs-built_in,
 .tiptap-editor pre .hljs-type,
 .tiptap-viewer pre .hljs-type,
-.tiptap-editor pre .hljs-selector-tag,
-.tiptap-viewer pre .hljs-selector-tag {
-  color: hsl(var(--text-primary));
-  font-weight: 600;
+.tiptap-editor pre .hljs-title.class_,
+.tiptap-viewer pre .hljs-title.class_ {
+  color: hsl(34 72% 34%);
 }
 
 .tiptap-editor pre .hljs-string,
@@ -542,7 +638,7 @@
 .tiptap-viewer pre .hljs-regexp,
 .tiptap-editor pre .hljs-template-string,
 .tiptap-viewer pre .hljs-template-string {
-  color: hsl(var(--accent));
+  color: hsl(152 54% 31%);
 }
 
 .tiptap-editor pre .hljs-number,
@@ -551,8 +647,7 @@
 .tiptap-viewer pre .hljs-literal,
 .tiptap-editor pre .hljs-symbol,
 .tiptap-viewer pre .hljs-symbol {
-  color: hsl(var(--text-primary));
-  font-weight: 500;
+  color: hsl(282 44% 42%);
 }
 
 .tiptap-editor pre .hljs-comment,
@@ -571,7 +666,7 @@
 .tiptap-viewer pre .hljs-name,
 .tiptap-editor pre .hljs-section,
 .tiptap-viewer pre .hljs-section {
-  color: hsl(var(--text-primary));
+  color: hsl(212 58% 38%);
 }
 
 .tiptap-editor pre .hljs-attr,
@@ -609,6 +704,51 @@
 .tiptap-editor pre .hljs-addition,
 .tiptap-viewer pre .hljs-addition {
   color: hsl(var(--success-fg));
+}
+
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-keyword,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-keyword,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-selector-tag,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-selector-tag {
+  color: hsl(20 68% 72%);
+}
+
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-built_in,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-built_in,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-type,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-type,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-title.class_,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-title.class_ {
+  color: hsl(42 74% 72%);
+}
+
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-string,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-string,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-regexp,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-regexp,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-template-string,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-template-string {
+  color: hsl(152 46% 68%);
+}
+
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-number,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-number,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-literal,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-literal,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-symbol,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-symbol {
+  color: hsl(286 52% 76%);
+}
+
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-function,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-function,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-title,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-title,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-name,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-name,
+:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-section,
+:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-section {
+  color: hsl(208 66% 74%);
 }
 
 /* ------------------------------------------------------------------ *

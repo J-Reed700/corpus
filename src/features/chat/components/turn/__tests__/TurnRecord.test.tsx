@@ -73,6 +73,23 @@ describe('TurnRecord', () => {
     expect(line).toHaveTextContent('12.4s');
   });
 
+  it('shows average generation speed when completion tokens and generation time are recorded', () => {
+    render(
+      <TurnRecord
+        trace={null}
+        record={record({
+          timing: { totalMs: 2500, routerMs: 0, retrievalMs: 0, generationMs: 2000, verificationMs: 0, toolMs: 0 },
+          tokens: { completion: 150, contextUsed: 4200 },
+        })}
+        liveSteps={null}
+        isPending={false}
+        isWriting={false}
+        verification={null}
+      />
+    );
+    expect(screen.getByTitle('Average generation speed')).toHaveTextContent('75.0 t/s');
+  });
+
   it.each([
     ['default', 'Qwen3.5-27B · app default'],
     ['chat_override', 'Qwen3.5-27B · chosen for this chat'],
