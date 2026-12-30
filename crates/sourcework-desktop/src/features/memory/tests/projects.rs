@@ -113,9 +113,9 @@ async fn projects_are_counted_and_filtered_like_spaces() {
     assert_eq!(
         by_folder,
         [
-            ("Sourcework", "/work/sourcework", 2),
             ("Other", "/work/other", 0),
             ("scratch", "/tmp/scratch", 1),
+            ("Sourcework", "/work/sourcework", 2),
         ]
     );
 
@@ -128,7 +128,7 @@ async fn projects_are_counted_and_filtered_like_spaces() {
         .collect();
     assert_eq!(
         folders,
-        [("Sourcework", "/work/sourcework"), ("Other", "/work/other")]
+        [("Other", "/work/other"), ("Sourcework", "/work/sourcework")]
     );
 
     let shared_with = |root: &str| MemoryCatalogRequestDto {
