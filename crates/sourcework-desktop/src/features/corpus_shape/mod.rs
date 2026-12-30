@@ -1,6 +1,6 @@
 //! # Corpus-shape feature
 //!
-//! Clusters a sourcework's documents over their mean-pooled chunk embeddings
+//! Clusters a library's documents over their mean-pooled chunk embeddings
 //! using HDBSCAN, assigns each cluster an LLM-generated 3-5 word label,
 //! and caches labels across re-runs via a stability fingerprint so small
 //! membership churn doesn't reshuffle the whole label set.

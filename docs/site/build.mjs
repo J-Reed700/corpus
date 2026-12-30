@@ -602,7 +602,10 @@ ${body}
 
 function renderHomePage(basePath, release, hasDemoVideo) {
   const brewCmd = 'brew tap j-reed700/tap && brew install --cask j-reed700/tap/sourcework';
-  const debCmd = `sudo apt install ./Sourcework_${release.version}_amd64.deb`;
+  const debFile = release.linuxUrl.endsWith('.deb')
+    ? path.posix.basename(new URL(release.linuxUrl).pathname)
+    : `Sourcework_${release.version}_amd64.deb`;
+  const debCmd = `sudo apt install ./${debFile}`;
   const sourceCmd = `git clone ${REPO_URL}.git && cd sourcework && ./scripts/setup/setup.sh`;
 
   const mediaItems = [];
@@ -865,7 +868,7 @@ function renderHomePage(basePath, release, hasDemoVideo) {
           <p class="section-label">Under the hood</p>
           <h2>Architecture &amp; stack</h2>
           <p class="section-intro">
-            In development for about two years, structured as a 10-crate Rust workspace with strict layer boundaries enforced by a custom <code>syn</code> AST checker and a reproducible retrieval evaluation harness.
+            In development for about two years, structured as a 19-crate Rust workspace with strict layer boundaries enforced by a custom <code>syn</code> AST checker and a reproducible retrieval evaluation harness.
           </p>
         </div>
 

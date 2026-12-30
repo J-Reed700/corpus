@@ -91,7 +91,7 @@ pub fn should_isolate_os_keyring() -> bool {
 pub fn should_isolate_os_keyring_in_test(cfg_test: bool) -> bool {
     let exe_path = std::env::current_exe().ok();
     should_isolate_for(
-        std::env::var_os("SOURCEWORK_USE_OS_KEYRING").is_some(),
+        crate::shared::environment::var_os("SOURCEWORK_USE_OS_KEYRING").is_some(),
         cfg_test,
         std::env::var_os("RUST_TEST_THREADS").is_some() || std::env::var_os("NEXTEST").is_some(),
         exe_path.as_deref(),

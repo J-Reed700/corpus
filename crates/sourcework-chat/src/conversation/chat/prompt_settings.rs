@@ -54,7 +54,7 @@ pub fn normalize_prompt_settings(
     const UPDATED_GREETING_TEMPLATE: &str =
         "The user greeted you: \"{question}\". Reply briefly and warmly, then offer help with documents, web search, or general questions.";
     const PREVIOUS_NO_CONTEXT_TEMPLATE: &str =
-        "The user asked: \"{question}\"\n\n{context}\n\nAnswer from general knowledge where you can, and say plainly that this answer is not backed by their own documents. If they want sourced evidence, offer a web search or adding documents to their sourcework.";
+        "The user asked: \"{question}\"\n\n{context}\n\nAnswer from general knowledge where you can, and say plainly that this answer is not backed by their own documents. If they want sourced evidence, offer a web search or adding documents to their lattice.";
     const LEGACY_NO_CONTEXT_TEMPLATE_SIGNATURES: [u64; 2] =
         [0x5384_8234_c2d7_4254, 0x4de7_593e_1cc6_dd55];
     const LEGACY_RAG_TEMPLATE_SIGNATURE: u64 = 0xa971_9544_23a3_fba2;
@@ -253,6 +253,15 @@ mod tests {
         assert_eq!(
             default.replace("Sourcework", "Lattice"),
             OLD_NAME_SYSTEM_PROMPT
+        );
+
+        let saved_no_context = LLMPromptSettingsDto {
+            no_context_prompt_template: "The user asked: \"{question}\"\n\n{context}\n\nAnswer from general knowledge where you can, and say plainly that this answer is not backed by their own documents. If they want sourced evidence, offer a web search or adding documents to their lattice.".to_string(),
+            ..LLMPromptSettingsDto::default()
+        };
+        assert_eq!(
+            normalize_prompt_settings(saved_no_context).no_context_prompt_template,
+            DEFAULT_NO_CONTEXT_PROMPT_TEMPLATE
         );
     }
 

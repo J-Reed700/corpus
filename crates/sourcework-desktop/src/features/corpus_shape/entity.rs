@@ -1,7 +1,7 @@
 //! Corpus-shape domain entities.
 //!
 //! Clustering runs over document embeddings, producing stable, LLM-labeled
-//! clusters that act as a read-only overlay on the sourcework.
+//! clusters that act as a read-only overlay on the library.
 //!
 //! The entities here are intentionally "dumb" records — all mutation rules
 //! live in `use_cases/run_clustering.rs` and the repository.
