@@ -38,26 +38,21 @@
 //!   `diff.renames` and `status.showUntrackedFiles` can change what a review
 //!   shows.
 
-mod attributes;
-mod blame;
 mod blobs;
 mod changes;
-mod config;
+mod core;
 mod diff;
-mod error;
-mod fingerprint;
+mod history;
 mod ids;
-mod ignored;
-mod limits;
-mod lookup;
-mod refs;
 mod remotes;
 mod renames;
 mod repo;
-mod resolve;
 mod treediff;
-mod view;
 mod worktree;
+
+use core::{config, error, fingerprint, limits};
+use history::{blame, lookup, refs, resolve};
+use worktree::{attributes, ignored, view};
 
 pub use diff::ImaraDiff;
 

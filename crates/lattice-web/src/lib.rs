@@ -15,7 +15,7 @@
 //! crate has zero `tauri` dependency.
 
 pub mod domain;
-pub mod dto;
+pub use domain::dto;
 pub mod images;
 #[cfg(any(test, feature = "test-support"))]
 #[allow(

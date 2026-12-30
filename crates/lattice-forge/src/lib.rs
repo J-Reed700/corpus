@@ -35,22 +35,17 @@
 //! asks the [`TokenSource`] for it on each request and puts it in one
 //! sensitive header.
 
-mod bare;
 mod cache;
 mod client;
 mod common;
-mod content;
-mod failures;
 mod github;
 mod gitlab;
-mod images;
-mod markers;
-mod positions;
-mod remotes;
-mod timestamps;
 
+use cache::{content, images};
+use client::failures;
+use common::{markers, positions, remotes, timestamps};
 #[cfg(test)]
-mod test_support;
+use tests::support as test_support;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -315,5 +310,4 @@ impl fmt::Debug for ForgeRegistry {
 }
 
 #[cfg(test)]
-#[path = "lib_tests.rs"]
 mod tests;

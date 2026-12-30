@@ -52,7 +52,7 @@ memory hub (`crates/lattice-hub/`), hosted by the `lattice-hub` binary
 MCP clients through `crates/lattice-mcp-stdio/`.
 
 Its current routes (source of truth:
-[`crates/lattice-mcp/src/protocol.rs`](../../crates/lattice-mcp/src/protocol.rs)) are:
+[`crates/lattice-mcp/src/transport/protocol.rs`](../../crates/lattice-mcp/src/transport/protocol.rs)) are:
 
 - `POST /mcp` — authenticated JSON-RPC 2.0 endpoint supporting MCP protocol
   revisions `2025-06-18`, `2025-03-26`, and `2024-11-05` with no

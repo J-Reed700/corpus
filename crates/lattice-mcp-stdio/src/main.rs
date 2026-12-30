@@ -2,10 +2,9 @@
 //!
 //! All diagnostics go strictly to stderr so stdout remains clean JSON-RPC.
 
-mod bridge;
-mod cli;
-mod framing;
-mod token;
+mod runtime;
+
+use runtime::{bridge, cli, framing, token};
 
 use std::process::ExitCode;
 
