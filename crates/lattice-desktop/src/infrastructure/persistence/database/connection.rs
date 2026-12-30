@@ -1,4 +1,5 @@
 use lattice_core::shared::error::{AppError, Result, ResultExt};
+use lattice_core::shared::fs::held_files::rename_closed_file;
 use lattice_core::shared::persistence::Database;
 pub use lattice_core::shared::persistence::{open_to_change, open_to_read};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
@@ -68,7 +69,7 @@ async fn move_database_aside(db_path: &Path, backup_path: &Path) -> std::io::Res
     for suffix in ["-wal", "-shm", "-journal"] {
         let from = sidecar_path(db_path, suffix);
         let to = sidecar_path(backup_path, suffix);
-        match rename_after_sqlite_close(&from, &to).await {
+        match rename_closed_file(from.clone(), to.clone()).await {
             Ok(()) => moved.push((from, to)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
@@ -77,7 +78,7 @@ async fn move_database_aside(db_path: &Path, backup_path: &Path) -> std::io::Res
             }
         }
     }
-    if let Err(e) = rename_after_sqlite_close(db_path, backup_path).await {
+    if let Err(e) = rename_closed_file(db_path.to_path_buf(), backup_path.to_path_buf()).await {
         rollback_renamed_files(&moved).await;
         return Err(e);
     }
@@ -86,35 +87,13 @@ async fn move_database_aside(db_path: &Path, backup_path: &Path) -> std::io::Res
 
 async fn rollback_renamed_files(moved: &[(PathBuf, PathBuf)]) {
     for (original, backup) in moved.iter().rev() {
-        if let Err(err) = rename_after_sqlite_close(backup, original).await {
+        if let Err(err) = rename_closed_file(backup.clone(), original.clone()).await {
             tracing::warn!(
                 from = %backup.display(),
                 to = %original.display(),
                 error = %err,
                 "Failed to roll back moved database sidecar after recovery failure"
             );
-        }
-    }
-}
-
-async fn rename_after_sqlite_close(from: &Path, to: &Path) -> std::io::Result<()> {
-    // SQLx drops a connection whose initialization PRAGMAs fail, but SQLite's
-    // worker closes its file handle asynchronously. Windows cannot rename the
-    // file until that handle is closed. Retry only sharing/lock violations;
-    // permission and other filesystem errors must still be reported.
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-    let mut delay = Duration::from_millis(20);
-    loop {
-        match std::fs::rename(from, to) {
-            Err(error)
-                if cfg!(windows)
-                    && matches!(error.raw_os_error(), Some(32 | 33))
-                    && tokio::time::Instant::now() < deadline =>
-            {
-                tokio::time::sleep_until((tokio::time::Instant::now() + delay).min(deadline)).await;
-                delay = (delay * 2).min(Duration::from_millis(250));
-            }
-            result => return result,
         }
     }
 }
@@ -694,7 +673,7 @@ mod tests {
         connection.close().await.unwrap();
 
         let moved = dir.path().join("populated-moved.db");
-        rename_after_sqlite_close(&db, &moved).await.unwrap();
+        rename_closed_file(db.clone(), moved.clone()).await.unwrap();
         assert!(moved.exists());
     }
 

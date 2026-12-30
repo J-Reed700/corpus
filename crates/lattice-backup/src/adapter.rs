@@ -18,6 +18,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use lattice_core::application::ports::backup_port::{BackupInfoData, BackupPort};
 use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::fs::held_files::{remove_closed_file, rename_closed_file};
 use lattice_core::shared::path_safety::{single_file_name, PathUnsafe};
 use lattice_core::shared::persistence::{open_to_read, Database};
 #[cfg(test)]
@@ -214,62 +215,26 @@ fn validate_safe_filename(filename: &str) -> Result<()> {
     })
 }
 
+/// Remove the journal files left beside a database whose connections have just
+/// closed, so SQLite cannot replay them into the file that takes its place.
 pub(crate) async fn remove_db_wal_sidecars(db_path: &Path) -> std::io::Result<()> {
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
     for suffix in ["-wal", "-shm"] {
         let mut raw = db_path.as_os_str().to_os_string();
         raw.push(suffix);
         let sidecar = PathBuf::from(raw);
-        let mut delay = std::time::Duration::from_millis(20);
-        loop {
-            match tokio::fs::remove_file(&sidecar).await {
-                Ok(()) => break,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
-                Err(error)
-                    if cfg!(windows)
-                        && matches!(error.raw_os_error(), Some(32 | 33))
-                        && tokio::time::Instant::now() < deadline =>
-                {
-                    tokio::time::sleep_until((tokio::time::Instant::now() + delay).min(deadline))
-                        .await;
-                    delay = (delay * 2).min(std::time::Duration::from_millis(250));
-                }
-                Err(error) => {
-                    error!(
-                        path = %sidecar.display(),
-                        %error,
-                        "failed to remove stale database sidecar"
-                    );
-                    return Err(error);
-                }
+        match remove_closed_file(sidecar.clone()).await {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                error!(
+                    path = %sidecar.display(),
+                    %error,
+                    "failed to remove stale database sidecar"
+                );
+                return Err(error);
             }
+            _ => {}
         }
     }
     Ok(())
-}
-
-/// Rename a SQLite database file right after `database.close().await`.
-///
-/// SQLx closes its underlying SQLite file handles asynchronously on worker
-/// threads; on Windows `rename` can transiently fail with sharing/lock
-/// violations (`ERROR_SHARING_VIOLATION` 32 / `ERROR_LOCK_VIOLATION` 33) until
-/// those handles close.
-pub(crate) async fn rename_db_after_close(from: &Path, to: &Path) -> std::io::Result<()> {
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-    let mut delay = std::time::Duration::from_millis(20);
-    loop {
-        match tokio::fs::rename(from, to).await {
-            Err(error)
-                if cfg!(windows)
-                    && matches!(error.raw_os_error(), Some(32 | 33))
-                    && tokio::time::Instant::now() < deadline =>
-            {
-                tokio::time::sleep_until((tokio::time::Instant::now() + delay).min(deadline)).await;
-                delay = (delay * 2).min(std::time::Duration::from_millis(250));
-            }
-            result => return result,
-        }
-    }
 }
 
 /// Put the pre-restore safety copy back as the live database. Returns what to
@@ -287,7 +252,7 @@ pub(crate) async fn roll_back_database(safety: &Path, db_path: &Path) -> Option<
         ));
     }
     // repository-barrier-allow: rolling back the live database file.
-    match rename_db_after_close(safety, db_path).await {
+    match rename_closed_file(safety.to_path_buf(), db_path.to_path_buf()).await {
         Ok(()) => {
             info!("Rolled back to original database");
             None
@@ -578,7 +543,7 @@ impl BackupPort for BackupAdapter {
         match copied {
             Ok(()) => {
                 let swapped = match remove_db_wal_sidecars(&self.db_path).await {
-                    Ok(()) => rename_db_after_close(&temp_path, &self.db_path).await,
+                    Ok(()) => rename_closed_file(temp_path.clone(), self.db_path.clone()).await,
                     Err(e) => Err(e),
                 };
                 // Atomic rename

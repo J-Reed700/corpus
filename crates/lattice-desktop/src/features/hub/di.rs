@@ -22,6 +22,7 @@ use crate::features::hub::repository::control_store::{self, HubHostSettingsRow};
 use crate::features::hub::repository::grant_store::SqlGrantStore;
 use crate::features::hub::repository::manifest_repo;
 use crate::features::hub::repository::spoke_store::{self, SpokeRole};
+use crate::features::hub::repository::waiting_documents;
 use crate::features::hub::review_queue::SqlReviewQueue;
 use crate::features::hub::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
 use crate::features::hub::search_adapter::HubPassageSearch;
@@ -30,7 +31,7 @@ use crate::interfaces::di::Container;
 use async_trait::async_trait;
 use axum::Router;
 use lattice_core::application::ports::EmbeddingPort;
-use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::error::{is_about_the_file, AppError, Result};
 use lattice_core::shared::ipc::ApiError;
 use lattice_hub::domain::{InstanceId, Sensitivity};
 use lattice_hub::ports::{
@@ -338,11 +339,18 @@ impl ReindexRunner for ContainerReindexRunner {
     async fn reindex(&self, document_id: &str) -> Result<()> {
         // Held for the reindex, so the model is not unloaded as idle midway.
         let _model = self.container.get_or_load_embedding().await?;
-        self.container
+        let indexed = self
+            .container
             .reindex_document_use_case()
             .execute(document_id.to_owned())
-            .await
-            .map(|_| ())
+            .await;
+        if let Err(error) = &indexed {
+            if is_about_the_file(error) {
+                waiting_documents::mark_failed(self.container.database(), document_id, error)
+                    .await?;
+            }
+        }
+        indexed.map(|_| ())
     }
 }
 

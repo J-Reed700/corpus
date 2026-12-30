@@ -34,7 +34,7 @@ fn remove_vector_files(dir: &Path) {
     for entry in entries.filter_map(|entry| entry.ok()) {
         if entry.file_name().to_string_lossy().starts_with(PREFIX) {
             let path = entry.path();
-            if let Err(error) = lattice_core::shared::fs::removal::remove_file(&path) {
+            if let Err(error) = lattice_core::shared::fs::held_files::remove_file(&path) {
                 tracing::warn!(path = %path.display(), %error, "Passage index: could not remove a vectors file");
             }
         }
@@ -42,7 +42,7 @@ fn remove_vector_files(dir: &Path) {
 }
 
 /// Removes every vectors file (and its key map and manifest) in `dir` off the
-/// Tokio worker pool (on Windows `removal::remove_file` may retry with sleep).
+/// Tokio worker pool (on Windows `held_files::remove_file` may retry with sleep).
 async fn remove_vector_files_async(dir: PathBuf) -> Result<()> {
     tokio::task::spawn_blocking(move || remove_vector_files(&dir))
         .await

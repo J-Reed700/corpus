@@ -26,6 +26,21 @@ pub fn smaller_parts_may_succeed(error: &AppError) -> bool {
     }
 }
 
+/// Whether a file failed for what is in it, and would fail again until it
+/// changes. Any other failure, such as too little free memory, may pass.
+pub fn is_about_the_file(error: &AppError) -> bool {
+    match error {
+        AppError::Context { source, .. } => is_about_the_file(source),
+        _ => matches!(
+            error,
+            AppError::InvalidInput(_)
+                | AppError::UnsupportedFileType { .. }
+                | AppError::ContentExtraction { .. }
+                | AppError::FileTooLarge { .. }
+        ),
+    }
+}
+
 impl ErrorClass {
     /// The one classification of an error, for every caller.
     pub fn of(error: &AppError) -> Self {
