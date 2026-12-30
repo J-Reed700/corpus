@@ -32,7 +32,7 @@ LABEL=$2
 REQUESTS=${3:A}
 ROOT=${4:-$REPO/artifacts/course-e2e-$(date +%F)}
 ROOT=${ROOT:A}
-SETTINGS=${SOURCEWORK_LLAMACPP_SETTINGS:-"$HOME/Library/Application Support/tech.lattice.app/settings.json"}
+SETTINGS=${SOURCEWORK_LLAMACPP_SETTINGS:-"$HOME/Library/Application Support/tech.sourcework.desktop/settings.json"}
 
 if [[ ! -x $BIN ]]; then
   print -u2 "Not an executable test binary: $BIN"

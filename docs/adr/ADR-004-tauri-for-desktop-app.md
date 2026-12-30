@@ -4,7 +4,7 @@
 
 **Accepted** - Implemented in Phase 1 (2025-11-15)
 
-Status (2026-10-02): decision stands (Tauri 2.11, React 19, Vite). The snippets below are illustrative and partly Tauri 1-shaped: the real config is `crates/sourcework-desktop/tauri.conf.json` (identifier `tech.lattice.app`), permissions are Tauri 2 capabilities in `crates/sourcework-desktop/capabilities/main.json` (there is no allowlist), commands are grouped into one Tauri plugin per feature and registered by `crates/sourcework-desktop/src/plugins/mod.rs`, bindings are generated to `src/lib/bindings.ts` by the `export_bindings` binary (`npm run bindings:generate`), there is no system tray or Tauri updater (update checks query GitHub Releases in `features/updates/`), and `tauri-plugin-single-instance` allows one running instance.
+Status (2026-10-02): decision stands (Tauri 2.11, React 19, Vite). The snippets below are illustrative and partly Tauri 1-shaped: the real config is `crates/sourcework-desktop/tauri.conf.json` (identifier `tech.sourcework.desktop`), permissions are Tauri 2 capabilities in `crates/sourcework-desktop/capabilities/main.json` (there is no allowlist), commands are grouped into one Tauri plugin per feature and registered by `crates/sourcework-desktop/src/plugins/mod.rs`, bindings are generated to `src/lib/bindings.ts` by the `export_bindings` binary (`npm run bindings:generate`), there is no system tray or Tauri updater (update checks query GitHub Releases in `features/updates/`), and `tauri-plugin-single-instance` allows one running instance.
 
 ## Context
 

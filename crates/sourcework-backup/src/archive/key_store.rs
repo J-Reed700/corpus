@@ -22,12 +22,14 @@ use zeroize::Zeroize;
 use super::crypto::{self, MasterKey};
 use super::format::{ArchiveError, KeyEnvelope};
 use sourcework_core::shared::error::AppError;
+use sourcework_core::shared::fs::roots::APP_ID;
 use sourcework_core::shared::runtime::lock_unpoisoned;
-use sourcework_core::shared::security::should_isolate_os_keyring_in_test;
+use sourcework_core::shared::security::{should_isolate_os_keyring_in_test, take_former_secret};
 
 /// Keyring service name. Distinct from the credentials adapter's service so
 /// "forget my API keys" can never take the backup key with it.
-pub const KEYRING_SERVICE: &str = "tech.lattice.app";
+pub const KEYRING_SERVICE: &str = APP_ID;
+const FORMER_KEYRING_SERVICE: &str = "tech.lattice.app";
 /// Keyring account/user name.
 pub const KEYRING_USER: &str = "backup-master-key";
 /// File fallback name under `<app_data_dir>/backup/`.
@@ -61,29 +63,47 @@ trait KeyringBackend: Send + Sync {
 
 struct OsKeyringBackend {
     service: String,
+    /// What `service` was called while the app was Lattice.
+    former_service: Option<&'static str>,
+}
+
+fn read_entry(service: &str) -> Result<Option<String>, keyring::Error> {
+    match keyring::Entry::new(service, KEYRING_USER)?.get_password() {
+        Ok(encoded) => Ok(Some(encoded)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+fn delete_entry(service: &str) -> Result<(), keyring::Error> {
+    match keyring::Entry::new(service, KEYRING_USER)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(err) => Err(err),
+    }
 }
 
 impl KeyringBackend for OsKeyringBackend {
     fn get(&self) -> Result<Option<String>, keyring::Error> {
-        let entry = keyring::Entry::new(&self.service, KEYRING_USER)?;
-        match entry.get_password() {
-            Ok(encoded) => Ok(Some(encoded)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(err) => Err(err),
+        match (read_entry(&self.service)?, self.former_service) {
+            (None, Some(former)) => take_former_secret(
+                || read_entry(former),
+                |encoded| self.set(encoded),
+                || delete_entry(former),
+            ),
+            (found, _) => Ok(found),
         }
     }
 
     fn set(&self, value: &str) -> Result<(), keyring::Error> {
-        let entry = keyring::Entry::new(&self.service, KEYRING_USER)?;
-        entry.set_password(value)
+        keyring::Entry::new(&self.service, KEYRING_USER)?.set_password(value)
     }
 
     fn delete(&self) -> Result<(), keyring::Error> {
-        let entry = keyring::Entry::new(&self.service, KEYRING_USER)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err),
+        // The former one first: left alone, the next read would bring it back.
+        if let Some(former) = self.former_service {
+            delete_entry(former)?;
         }
+        delete_entry(&self.service)
     }
 }
 
@@ -110,18 +130,30 @@ pub struct MasterKeyStore {
 impl MasterKeyStore {
     pub fn new(app_data_dir: PathBuf) -> Self {
         let use_keyring = !should_isolate_os_keyring_in_test(cfg!(test));
-        Self::with_service(KEYRING_SERVICE.to_string(), app_data_dir, use_keyring)
+        Self::over(
+            use_keyring.then(|| OsKeyringBackend {
+                service: KEYRING_SERVICE.to_string(),
+                former_service: Some(FORMER_KEYRING_SERVICE),
+            }),
+            app_data_dir,
+        )
     }
 
     /// Escape hatch for tests: a bogus service name, or the keyring disabled
     /// entirely, exercises the file fallback without touching the user's
     /// real keychain.
     pub fn with_service(service: String, app_data_dir: PathBuf, use_keyring: bool) -> Self {
-        let keyring: Option<Box<dyn KeyringBackend>> = if use_keyring {
-            Some(Box::new(OsKeyringBackend { service }))
-        } else {
-            None
-        };
+        Self::over(
+            use_keyring.then_some(OsKeyringBackend {
+                service,
+                former_service: None,
+            }),
+            app_data_dir,
+        )
+    }
+
+    fn over(keyring: Option<OsKeyringBackend>, app_data_dir: PathBuf) -> Self {
+        let keyring = keyring.map(|backend| Box::new(backend) as Box<dyn KeyringBackend>);
         Self {
             app_data_dir,
             keyring,

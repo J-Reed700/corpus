@@ -86,7 +86,7 @@ Only these things, and only when you use them:
 
 ### Where is my data stored?
 
-In Sourcework's app data folder: `~/Library/Application Support/tech.lattice.app/` on macOS, `%APPDATA%\tech.lattice.app\` on Windows, and `~/.local/share/tech.lattice.app/` on Linux. A few things live elsewhere:
+In Sourcework's app data folder: `~/Library/Application Support/tech.sourcework.desktop/` on macOS, `%APPDATA%\tech.sourcework.desktop\` on Windows, and `~/.local/share/tech.sourcework.desktop/` on Linux. A few things live elsewhere:
 
 - Downloaded models are in `~/.cache/sourcework/models/`.
 - Sourcework's copies of imported files are in `~/.sourcework/files/`.
@@ -100,6 +100,8 @@ Sourcework used to be called Lattice. The first time it starts, it renames what 
 
 - `~/.lattice` becomes `~/.sourcework`, and the downloaded models move with their folder to `~/.cache/sourcework`.
 - Your notes folder `~/Lattice` becomes `~/Sourcework`. If you chose a notes folder yourself, or already have a folder called `Sourcework`, your notes stay where they are. If another app, such as Obsidian, opens `~/Lattice`, point it at the new folder.
+- The app data folder `tech.lattice.app` becomes `tech.sourcework.desktop`.
+- Keys and tokens saved in your system keychain get a new name when Sourcework first needs each one. Your system may ask whether Sourcework may read it, and macOS may ask about the microphone again.
 - The database `lattice.db` becomes `sourcework.db`. A copy from before the change is kept in `backups/before-sourcework-names.db` in the app data folder; delete it when you no longer want it.
 
 Nothing is deleted, and if the change is interrupted, the next start finishes it. Quit Lattice first if it is still running. Backups and course files made with Lattice still open.

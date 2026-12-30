@@ -19,19 +19,17 @@ use crate::infrastructure::storage::content_addressed_storage::{
     ContentAddressedStorage, STALE_CAS_TMP_AGE,
 };
 use crate::interfaces::di::Container;
+use sourcework_core::shared::fs::roots::APP_ID;
 use sourcework_core::shared::persistence::Database;
 use sourcework_hub::domain::InstanceId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
-/// Default application data directory name under `dirs::data_local_dir()`.
-pub const APP_DATA_DIR_NAME: &str = "tech.lattice.app";
-
 /// Returns whether `data_dir` matches the platform default desktop app data
-/// directory (`dirs::data_local_dir()/tech.lattice.app`).
+/// directory (`dirs::data_local_dir()/<APP_ID>`).
 pub fn is_default_data_dir(data_dir: &Path) -> bool {
-    let Some(default_dir) = dirs::data_local_dir().map(|base| base.join(APP_DATA_DIR_NAME)) else {
+    let Some(default_dir) = dirs::data_local_dir().map(|base| base.join(APP_ID)) else {
         return false;
     };
     if data_dir == default_dir {

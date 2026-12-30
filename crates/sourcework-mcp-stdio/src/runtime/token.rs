@@ -3,7 +3,7 @@
 //! Resolution order:
 //! 1. `SOURCEWORK_HUB_TOKEN` environment variable
 //! 2. `--token-file` / `SOURCEWORK_HUB_TOKEN_FILE` (Unix mode must have no group/other bits)
-//! 3. OS keychain (service `tech.lattice.hub`, configured account)
+//! 3. OS keychain (service `tech.sourcework.hub`, configured account)
 
 use std::fmt;
 use std::fs::File;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use zeroize::Zeroizing;
 
-pub const KEYCHAIN_SERVICE: &str = "tech.lattice.hub";
+pub const KEYCHAIN_SERVICE: &str = "tech.sourcework.hub";
 
 /// Maximum accepted token file size (16 KiB).
 ///

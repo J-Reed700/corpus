@@ -62,13 +62,23 @@ pub fn initialize_app(app: &mut tauri::App) {
     let result = tauri::async_runtime::block_on(Box::pin(initialize_app_async(app_handle.clone())));
 
     if let Err(failure) = result {
-        tracing::error!(error = %failure.message, "{}", failure.title);
-        super::show_error_dialog(&app_handle, failure.title, &failure.message);
-        super::graceful_shutdown(&app_handle);
-        std::process::exit(1);
+        give_up(&app_handle, &failure);
     }
 
     tracing::info!("Application initialization complete");
+}
+
+/// Ends a start that failed before the app had a window, as [`initialize_app`]
+/// does.
+pub fn refuse_to_start(app: &AppHandle, error: AppError) -> ! {
+    give_up(app, &StartupFailure::setup(error))
+}
+
+fn give_up(app: &AppHandle, failure: &StartupFailure) -> ! {
+    tracing::error!(error = %failure.message, "{}", failure.title);
+    super::show_error_dialog(app, failure.title, &failure.message);
+    super::graceful_shutdown(app);
+    std::process::exit(1);
 }
 
 /// The order matters: each step says what it needs from the ones before it.
