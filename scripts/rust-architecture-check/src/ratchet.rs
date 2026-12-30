@@ -2536,7 +2536,7 @@ fn build() { let _ = sourcework_forge::ForgeRegistry::new(); }";
             .map(|finding| finding.key.subject.clone())
             .collect();
         subjects.sort();
-        assert_eq!(subjects, vec!["sourcework-learning/lib.rs", "lib.rs"]);
+        assert_eq!(subjects, vec!["lib.rs", "sourcework-learning/lib.rs"]);
     }
 
     #[test]
