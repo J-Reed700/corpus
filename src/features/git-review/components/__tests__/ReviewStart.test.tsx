@@ -4,9 +4,9 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useToastStore } from '@/stores/toastStore';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { commitFixture, failed, ok, refFixture, repositoryFixture, reviewFixture, ROOT, summaryFixture } from '../../__tests__/fixtures';
 import { ReviewStart } from '../ReviewStart';

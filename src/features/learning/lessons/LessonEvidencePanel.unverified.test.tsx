@@ -9,7 +9,7 @@ import type { LearningClaimEvidenceDto, LearningLessonEvidenceDto } from '@/lib/
 // A lesson publishes statements verification could not settle, marked "Not verified"
 // (design-publish-unverified.md, "Wording"). The learner never reads one as verified.
 const mocks = vi.hoisted(() => ({ evidence: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningLessonEvidence: mocks.evidence } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningLessonEvidence: mocks.evidence } }));
 
 const claim = (overrides: Partial<LearningClaimEvidenceDto>): LearningClaimEvidenceDto => ({
   sectionIndex: 0, contentQuote: 'The sentence.', claim: 'A statement.', verdict: 'supported', reason: 'Checked.', supportingQuote: null,

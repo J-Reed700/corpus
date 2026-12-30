@@ -1,10 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { registerPendingSave } from '@/lib/pendingSaves';
-import { registerShutdownHold } from '@/lib/shutdownHolds';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
+import { registerShutdownHold } from '@/lib/lifecycle/shutdownHolds';
 
-import { useNativeShutdown } from '../useNativeShutdown';
+import { useNativeShutdown } from '../app/useNativeShutdown';
 
 const mocks = vi.hoisted(() => ({ listen: vi.fn(), emit: vi.fn(), stop: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }));

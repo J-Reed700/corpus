@@ -9,7 +9,7 @@ import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { FileEditDialogs } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { ExplorerFileView } from '../ExplorerFileView';
 

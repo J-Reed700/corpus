@@ -2,13 +2,13 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { useModelWarmupStore } from '@/features/model/stores/modelWarmupStore';
 import type { LearningWindowShortfallDto, LoadedModelDto } from '@/lib/bindings';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { render } from '@/tests/renderWithQueryClient';
+import { render } from '@/tests/helpers/renderWithQueryClient';
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { LocalModelRow } from './LocalModelRow';
 

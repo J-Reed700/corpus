@@ -2,9 +2,9 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deferred } from '@/tests/deferred';
-import '@/tests/interactionDom';
-import { render } from '@/tests/renderWithQueryClient';
+import { deferred } from '@/tests/helpers/deferred';
+import '@/tests/helpers/interactionDom';
+import { render } from '@/tests/helpers/renderWithQueryClient';
 
 import { ChatTab } from './ChatTab';
 import { chooseRadixOption } from '../radixSelectTestUtils';

@@ -34,7 +34,7 @@ import { RECENT_DECK_SIZE, useJournalSynthesis } from '@/features/journal/hooks/
 import { usePinnedNoteHighlights, useSidebarCollapsed } from '@/features/journal/hooks/useJournalViewPrefs';
 import { useWeeklySynthesisCandidatesQuery } from '@/features/journal/hooks/useWeeklySynthesisCandidatesQuery';
 import { useActiveSynthesis } from '@/features/journal/synthesis/synthesisPanel';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 
 function nowIso(): string {
   return new Date().toISOString();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClaimVerdict, MessageVerificationSummary, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, MessageVerificationSummary, SourceWithMetadata } from '@/types/domain/conversation';
 
 import {
   answerToMarkdown,
@@ -12,7 +12,7 @@ import {
   vaultDocumentIds,
   verificationLine,
   type ExportableMessage,
-} from '../conversationExport';
+} from '../chat/conversationExport';
 
 
 const AT = new Date('2026-09-19T14:30:00.000Z');

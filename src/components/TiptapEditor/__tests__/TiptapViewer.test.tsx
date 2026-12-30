@@ -1,8 +1,8 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { reply } from '@/tests/replyFixtures';
-import { drawReply } from '@/utils/replyPieces';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import { drawReply } from '@/utils/chat/replyPieces';
 
 import { TiptapViewer } from '../TiptapViewer';
 

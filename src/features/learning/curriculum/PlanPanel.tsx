@@ -2,15 +2,15 @@ import { useMemo, useState } from 'react';
 
 import { ArrowUp, Check, MoreHorizontal, Plus, RefreshCw, RotateCcw, ShieldQuestion, SkipForward, Sparkles, X } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
+import { PlainError } from '@/components/PlainError/PlainError';
 import { TiptapViewer } from '@/components/TiptapEditor';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/controls/Menu';
 import { Input } from '@/components/ui/input';
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { NumberStepper } from '@/components/ui/number-stepper';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/primitives/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useAcceptLearningCurriculumRevision,
@@ -27,14 +27,14 @@ import { jobKindLabel, shownPhase } from '@/features/learning/lessons/lessonPrep
 import { LessonPreparationStatus } from '@/features/learning/lessons/LessonPreparationProgress';
 import { CheckerAccuracy } from '@/features/learning/lessons/review/CheckerAccuracy';
 import { VerifierAuditSwitch } from '@/features/learning/lessons/review/VerifierAuditSwitch';
-import { newId } from '@/lib/apiResult';
 import type {
   LearningCurriculumLesson,
   LearningCurriculumOperation,
   LearningGenerationJob,
   LearningPlanDto,
 } from '@/lib/bindings';
-import { jobErrorToError } from '@/lib/errorHandling';
+import { newId } from '@/lib/contracts/apiResult';
+import { jobErrorToError } from '@/lib/errors/errorHandling';
 import { openEditor } from '@/shared/edits/editorStore';
 
 

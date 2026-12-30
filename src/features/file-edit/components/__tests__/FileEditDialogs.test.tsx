@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { confirmLeaving } from '../../hooks/useUnsavedGuard';
 import { useBufferStore } from '../../stores/bufferStore';

@@ -1,6 +1,6 @@
 import { X, Maximize2, Minimize2, PanelRightClose } from 'lucide-react';
 
-import { DialogClose, DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogTitle } from '@/components/ui/primitives/dialog';
 
 const TITLE_CLASS =
   'wrap-break-word font-sans text-base font-semibold leading-snug tracking-[-0.015em] text-text-primary';

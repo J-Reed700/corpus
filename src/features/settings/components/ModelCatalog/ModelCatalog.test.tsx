@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useModelCatalogStore } from '@/features/model/stores/modelCatalogStore';
-import type { ModelMetadata, ModelRecommendation } from '@/types/modelCatalog';
+import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { modelMetaLine } from './catalogUtils';
 import { ModelFilterPanel } from './ModelFilterPanel';

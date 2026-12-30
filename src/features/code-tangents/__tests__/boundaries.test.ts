@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { featureLine } from '@/tests/featureLayers';
+import { featureLine } from '@/tests/lint/featureLayers';
 
 /**
  * A tangent on code is used by Explorer and Review and builds on Chat, never

@@ -90,16 +90,16 @@ cd crates/lattice-desktop && CARGO_INCREMENTAL=0 ~/.local/bin/cargo-slot cargo t
 mkdir -p ../../artifacts/course-eval/bin && cp <target>/debug/deps/lattice-<hash> ../../artifacts/course-eval/bin/base-$(git rev-parse --short HEAD)
 
 # 2. run every request of the set, resumable, one at a time
-scripts/course-eval.sh run evals/courses/recipes/course-eval-9b-local.json base \
-  --binary artifacts/course-eval/bin/base-<sha> [--requests evals/courses/course-eval-v1.json] [--only postgres-performance,…]
+scripts/evals/runners/course-eval.sh run evals/courses/recipes/course-eval-9b-local.json base \
+  --binary artifacts/course-eval/bin/base-<sha> [--requests evals/courses/datasets/course-eval-v1.json] [--only postgres-performance,…]
 #   writes artifacts/course-eval/<date>-base/<request-id>/…
 
 # 3. collect, score, summarize
-python3 scripts/course_eval.py collect artifacts/course-eval/<date>-base \
+python3 scripts/evals/runners/course_eval.py collect artifacts/course-eval/<date>-base \
   --out evals/courses/results/qwen3.5-9b-local/<date>-course-eval-v1-base
-python3 scripts/course_eval.py score evals/courses/results/qwen3.5-9b-local/<date>-course-eval-v1-base \
+python3 scripts/evals/runners/course_eval.py score evals/courses/results/qwen3.5-9b-local/<date>-course-eval-v1-base \
   --endpoint http://127.0.0.1:8090 --model <judge model> [--window 32768] [--claims] [--allow-self-judge]
-python3 scripts/course_eval.py summarize evals/courses/results/qwen3.5-9b-local/<date>-course-eval-v1-base
+python3 scripts/evals/runners/course_eval.py summarize evals/courses/results/qwen3.5-9b-local/<date>-course-eval-v1-base
 ```
 
 The label (`base` above) names the run: use `base` for a baseline and `cand` for a candidate, or any short word. The judge is named per scoring run, not in the recipe. It can be any OpenAI-compatible server; the manifest records what answered and whether it is the model that wrote the course, which is the weakest setup. `score` refuses an item too long for the judge's window rather than cutting it, and the summary counts refused items. `score` resumes: run it again and it skips items already scored.
@@ -120,7 +120,7 @@ The driver runs the snapshotted binary's ignored test `course_eval::live_course_
 
 ### Stopping and resuming
 
-Nothing in the run has a time limit. To stop a stuck run, press Ctrl-C or `kill` it. To resume, run the same `scripts/course-eval.sh run` command again: requests with a `done.json` are skipped, an outline left unchecked continues through the app's own Repair continuation (and is marked `resumed` in the summary), a lesson job continues from its checkpoints, and a lesson that failed on a transient error is retried. A request that exits non-zero is recorded in `<request-id>/exit.json` and the run moves on to the next one. Each request's output goes to `<request-id>.log`.
+Nothing in the run has a time limit. To stop a stuck run, press Ctrl-C or `kill` it. To resume, run the same `scripts/evals/runners/course-eval.sh run` command again: requests with a `done.json` are skipped, an outline left unchecked continues through the app's own Repair continuation (and is marked `resumed` in the summary), a lesson job continues from its checkpoints, and a lesson that failed on a transient error is retried. A request that exits non-zero is recorded in `<request-id>/exit.json` and the run moves on to the next one. Each request's output goes to `<request-id>.log`.
 
 ### Web replay
 
@@ -159,11 +159,11 @@ The results directory, `results/<results_model>/<date>-course-eval-v1-<label>/`,
 ## Comparing two runs
 
 ```sh
-python3 scripts/shipped_path_stats.py compare \
+python3 scripts/evals/runners/shipped_path_stats.py compare \
   --baseline evals/courses/results/qwen3.8-27b-remote/2026-10-22-course-eval-v1-base/slots.scored.jsonl \
   --candidate evals/courses/results/qwen3.8-27b-remote/2026-10-25-course-eval-v1-cand/slots.scored.jsonl \
   --outcome both [--json report.json]
-python3 scripts/shipped_path_stats.py compare --baseline …/scored.jsonl --candidate …/scored.jsonl --outcome both
+python3 scripts/evals/runners/shipped_path_stats.py compare --baseline …/scored.jsonl --candidate …/scored.jsonl --outcome both
 ```
 
 Both levels are reported, and they may claim different things:
@@ -178,10 +178,10 @@ Claims are not paired across runs, since a claim exists only in the lesson that 
 A judge's pass rate means little until a person has checked a sample of its verdicts. Draw a blind slice, label it, and score the judge against it:
 
 ```sh
-python3 scripts/shipped_path_stats.py calibration-sample \
+python3 scripts/evals/runners/shipped_path_stats.py calibration-sample \
   RUN/items.json RUN/answers.jsonl RUN/scored.jsonl RUN/calibration-labels.json [--half-width H] [--seed N]
 # Josh fills human_verdict (pass/fail on the rubric alone), then:
-python3 scripts/shipped_path_stats.py calibration-score RUN/calibration-labels.json [--judge OTHER/scored.jsonl]
+python3 scripts/evals/runners/shipped_path_stats.py calibration-score RUN/calibration-labels.json [--judge OTHER/scored.jsonl]
 ```
 
 `RUN` is a results directory. The labelling file shows the artifact, the criterion and the rubric, in random order, without the judge's verdict; fill each `human_verdict` from the rubric alone. `calibration-score` gives the judge's false-pass and false-fail rates and the corrected pass rate with exact intervals. The same two commands on `RUN/claims.items.json`, `RUN/claims.jsonl` and `RUN/claims.scored.jsonl` calibrate the claim judge, and on `RUN/quiz.items.json`, `RUN/quiz.jsonl` and `RUN/quiz.scored.jsonl` (written to `RUN/quiz.calibration-labels.json`) the quiz judge; a quiz item passes for the person when every one of its criteria holds, and its lesson is in `requests/<id>/lesson-<sel>.md`. A lesson's seven items share one lesson, so the time estimate in the labelling file counts the lesson seven times; a person reads it once.
@@ -193,7 +193,7 @@ The quiz stage asks whether the questions are good; the grading set asks whether
 | File | Contents |
 |---|---|
 | `sets.json` | The registry (`quiz-grading-sets/1`): each set's rows file, bank file and, once frozen, their hashes and baseline |
-| `bank-v1.json` | The fixed bank (`quiz-grading-bank/1`): three subjects, at least one not about software (music theory, Postgres, system design, the subjects of the committed requests), the source passages by version id, and items in the eval item shape documented at the top of `scripts/course_eval_quiz.py`, each with its `subject`. Explanation items carry a `reference_answer`; every item has a lesson block or a source quote found verbatim in its source |
+| `bank-v1.json` | The fixed bank (`quiz-grading-bank/1`): three subjects, at least one not about software (music theory, Postgres, system design, the subjects of the committed requests), the source passages by version id, and items in the eval item shape documented at the top of `scripts/evals/runners/course_eval_quiz.py`, each with its `subject`. Explanation items carry a `reference_answer`; every item has a lesson block or a source quote found verbatim in its source |
 | `quiz-grading-v1.jsonl` | The rows: one learner answer each |
 
 | Row field | Meaning |
@@ -207,9 +207,9 @@ The quiz stage asks whether the questions are good; the grading set asks whether
 | `expected` | `{"path": "deterministic", "points": p}` by section 3's arithmetic, or `{"path": "model"}` for an explanation or a short answer that matches no variant. `validate` recomputes it and refuses a mismatch |
 | `generator` | Persona rows: the writing model, seed, temperature and prompt hash |
 
-The deterministic rows are the engine's own arithmetic: `scripts/course_eval_quiz.py` mirrors `normalize_answer`, `parse_number` and `text_matches`, and the Rust test `grading_set_rows_grade_as_the_engine_grades_them` grades every row with `grade_keyed` and checks it against `expected`. Normalisation: diacritics (NFKD) and case folded, a comma, thin space or `_` between digits dropped, a decimal point between digits kept, every other non-alphanumeric character a space, whitespace collapsed, a leading English article dropped. An answer that parses as a number (one trailing unit variant allowed, `a/b` fractions too) is always decided in code: against the numeric key within its absolute tolerance, else against the variants. An empty answer scores 0 with "No answer given" and never reaches a model, written answers included. Only a non-empty, non-numeric short answer that matches no variant, or a non-empty written answer, goes to the model.
+The deterministic rows are the engine's own arithmetic: `scripts/evals/runners/course_eval_quiz.py` mirrors `normalize_answer`, `parse_number` and `text_matches`, and the Rust test `grading_set_rows_grade_as_the_engine_grades_them` grades every row with `grade_keyed` and checks it against `expected`. Normalisation: diacritics (NFKD) and case folded, a comma, thin space or `_` between digits dropped, a decimal point between digits kept, every other non-alphanumeric character a space, whitespace collapsed, a leading English article dropped. An answer that parses as a number (one trailing unit variant allowed, `a/b` fractions too) is always decided in code: against the numeric key within its absolute tolerance, else against the variants. An empty answer scores 0 with "No answer given" and never reaches a model, written answers included. Only a non-empty, non-numeric short answer that matches no variant, or a non-empty written answer, goes to the model.
 
-**Rules.** Rows and bank items may be added or corrected until the baseline is scored and committed. Then `freeze` records the hashes in `sets.json`, and `validate`, which CI runs through `scripts/validate_rag_evals.py`, fails if either file changes. After that a new row, a correction or a new bank item goes into a new version: copy the files to `quiz-grading-v2.jsonl` (and `bank-v2.json` if the bank changes), register it, and never edit v1. Verdicts and points are labelled blind first; reasons only after, so the grader's reason is never in view while the verdict is decided. Persona rows come from `scripts/course_eval_personas.py` against the eval lessons' real banks once those items are in the bank file; a person reviews every one before `merge` takes it.
+**Rules.** Rows and bank items may be added or corrected until the baseline is scored and committed. Then `freeze` records the hashes in `sets.json`, and `validate`, which CI runs through `scripts/evals/runners/validate_rag_evals.py`, fails if either file changes. After that a new row, a correction or a new bank item goes into a new version: copy the files to `quiz-grading-v2.jsonl` (and `bank-v2.json` if the bank changes), register it, and never edit v1. Verdicts and points are labelled blind first; reasons only after, so the grader's reason is never in view while the verdict is decided. Persona rows come from `scripts/evals/runners/course_eval_personas.py` against the eval lessons' real banks once those items are in the bank file; a person reviews every one before `merge` takes it.
 
 **The reason bar** is predeclared: `sets.json` holds each set's `reason_bar` (`max_fabricated` 0, `min_accepted_share` 0.83, a B or better, set by the owner on 2026-10-24; quizzes design §7.2), `score --max-fabricated N --min-accepted-share S` may override it before any label exists, and the bar a run is judged by is written into its manifest and `run.json` when it is scored. `report` reads it from there, never from the command line, so it cannot be chosen after the labels are in.
 
@@ -230,25 +230,25 @@ The deterministic rows are the engine's own arithmetic: `scripts/course_eval_qui
 
 Every row has one `first` grade: from `grade_keyed` with its `detail` for a deterministic row, from the model for the rest (`status` `couldnt_grade` with its `error` when the checks found no reason). Every contested model-graded row has three `regrade` entries graded with the note as data and a `response_to_note`; `seed` numbers them, and each is a fresh call at the recipe's own sampling settings, since the app's model port takes no seed. A greedy recipe therefore measures the note's effect alone, not sampling noise. `rationale` is what the learner is shown; `raw`, when recorded, is what the checks below read, since the shown rationale has already had its bad spans dropped.
 
-**Running.** The quiz stage needs no command of its own: `scripts/course-eval.sh run` runs each Ready lesson's quiz job (the `quiz_bank` job its publication queued, through the app's `QuizBankWorker` on the job runtime), then `quiz_bank_jobs::prepare_bank_now` for whatever that job left missing, and records the bank, keys and numbers included, as `quiz-<sel>.json`: `target` (three forms' worth per blueprint requirement), `bank_size`, `blueprint_mix`, `written` and `dropped` (with why) by both steps together, `validated` (written of authored), `key_review` (candidate counts by review status), the stage's calls, tokens and seconds, and `lesson_stage` and `top_up` (each one's written, dropped, calls and seconds; `lesson_stage` also its job's id and status). The eval runs the quiz job right after its lesson, not beside the next lesson as the app's runtime may, so each stage's cost is its own. A failure is recorded as `quiz_error` in `metrics.json` with no file, so the next run of the request retries it. The grading hook runs once per grader, from the snapshotted test binary, on the recipe's server:
+**Running.** The quiz stage needs no command of its own: `scripts/evals/runners/course-eval.sh run` runs each Ready lesson's quiz job (the `quiz_bank` job its publication queued, through the app's `QuizBankWorker` on the job runtime), then `quiz_bank_jobs::prepare_bank_now` for whatever that job left missing, and records the bank, keys and numbers included, as `quiz-<sel>.json`: `target` (three forms' worth per blueprint requirement), `bank_size`, `blueprint_mix`, `written` and `dropped` (with why) by both steps together, `validated` (written of authored), `key_review` (candidate counts by review status), the stage's calls, tokens and seconds, and `lesson_stage` and `top_up` (each one's written, dropped, calls and seconds; `lesson_stage` also its job's id and status). The eval runs the quiz job right after its lesson, not beside the next lesson as the app's runtime may, so each stage's cost is its own. A failure is recorded as `quiz_error` in `metrics.json` with no file, so the next run of the request retries it. The grading hook runs once per grader, from the snapshotted test binary, on the recipe's server:
 
 ```sh
 LATTICE_COURSE_RECIPE=evals/courses/recipes/course-eval-9b-local.json \
 LATTICE_QUIZ_GRADING_RUN=artifacts/course-eval/grading/<date>-<label> [LATTICE_QUIZ_GRADING_SET=quiz-grading-v1] \
   artifacts/course-eval/bin/base-<sha> --ignored --nocapture live_quiz_grading_eval
 #   writes call-N.json, run.json, grades.partial.jsonl (resumable: run it again) and, at the end, grades.json
-python3 scripts/course_eval_grading.py validate
-python3 scripts/course_eval_personas.py generate quiz-grading-v1 --endpoint URL --model NAME \
+python3 scripts/evals/runners/course_eval_grading.py validate
+python3 scripts/evals/runners/course_eval_personas.py generate quiz-grading-v1 --endpoint URL --model NAME \
   --out artifacts/course-eval/grading-draft.jsonl [--items ID,…] [--personas P,…] [--per-item N]
 #   a person reads the draft, fixes a persona or answer where the model missed, sets "reviewed": true
-python3 scripts/course_eval_personas.py merge artifacts/course-eval/grading-draft.jsonl quiz-grading-v1
-python3 scripts/course_eval_grading.py score quiz-grading-v1 artifacts/course-eval/grading/<date>-<label>/grades.json \
+python3 scripts/evals/runners/course_eval_personas.py merge artifacts/course-eval/grading-draft.jsonl quiz-grading-v1
+python3 scripts/evals/runners/course_eval_grading.py score quiz-grading-v1 artifacts/course-eval/grading/<date>-<label>/grades.json \
   --out evals/courses/results/<results_model>/<date>-quiz-grading-v1-<label> [--max-fabricated N] [--min-accepted-share S]
-python3 scripts/course_eval_grading.py label RESULTS        # Josh: human_verdict and human_points, blind
-python3 scripts/shipped_path_stats.py calibration-score RESULTS/calibration-labels.json
-python3 scripts/course_eval_grading.py reasons RESULTS      # Josh: human_reason on the marked-down rows
-python3 scripts/course_eval_grading.py report RESULTS [--labels BASELINE/calibration-labels.json]
-python3 scripts/course_eval_grading.py freeze quiz-grading-v1 --baseline RESULTS   # once, after the baseline
+python3 scripts/evals/runners/course_eval_grading.py label RESULTS        # Josh: human_verdict and human_points, blind
+python3 scripts/evals/runners/shipped_path_stats.py calibration-score RESULTS/calibration-labels.json
+python3 scripts/evals/runners/course_eval_grading.py reasons RESULTS      # Josh: human_reason on the marked-down rows
+python3 scripts/evals/runners/course_eval_grading.py report RESULTS [--labels BASELINE/calibration-labels.json]
+python3 scripts/evals/runners/course_eval_grading.py freeze quiz-grading-v1 --baseline RESULTS   # once, after the baseline
 ```
 
 `score` writes `items.json`, `answers.jsonl` and `scored.jsonl` (with its manifest) in the chat eval's shapes, one row per model-graded answer: the grader is the judge, and full credit is a pass. `label` draws every graded row through `calibration_sample` unchanged (`--half-width 0`) and adds `human_points`; a row the grader couldn't grade is a known stratum and needs no label. A later run of the same set is scored against the baseline's labels with `--labels`, as `calibration-score --judge` does. `rationale.jsonl`, `deterministic.json` and a copy of the grades file sit beside them.

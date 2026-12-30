@@ -7,8 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { anchorFixture, commentFixture, discussionFixture, draftFixture } from '../../__tests__/discussionFixtures';
 import { failed, ok } from '../../__tests__/fixtures';

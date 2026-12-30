@@ -4,8 +4,8 @@ import DOMPurify from 'dompurify';
 
 import { useApi } from '@/contexts/ApiContext';
 import { readSourceBytes } from '@/features/reading/hooks/readSourceFile';
-import type { CorpusSourceRef } from '@/types/corpus';
-import { assetUrl } from '@/utils/assetUrl';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
+import { assetUrl } from '@/utils/files/assetUrl';
 
 interface ImageViewerProps {
   filePath: string;

@@ -1,19 +1,19 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { resetBatchUrlImport } from '@/features/files/hooks/batchUrlImportRunner';
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { useToastStore } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 import type { ApiResult } from '@/types';
 import type { BatchJobStatus } from '@/types/api/batch';
 import type { UrlPreview } from '@/types/api/web';
-import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '@/utils/batchImport';
+import { cancelBatchJob, getBatchJobStatus, startBatchUrlImport } from '@/utils/files/batchImport';
 
 import { BatchUrlImport } from './BatchUrlImport';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = {
     fetchUrlPreview: vi.fn(),
     listBatchJobs: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('@/lib/api', () => {
   };
   return { VaultAPI: mockApi, default: mockApi };
 });
-vi.mock('@/utils/batchImport', () => ({ startBatchUrlImport: vi.fn(), getBatchJobStatus: vi.fn(), cancelBatchJob: vi.fn() }));
+vi.mock('@/utils/files/batchImport', () => ({ startBatchUrlImport: vi.fn(), getBatchJobStatus: vi.fn(), cancelBatchJob: vi.fn() }));
 
 const URL_A = 'https://example.org/one';
 const URL_B = 'https://example.org/two';

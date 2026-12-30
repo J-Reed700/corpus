@@ -135,7 +135,7 @@ pub(super) fn root_string(path: &Path) -> String {
 
 pub(super) async fn remove_dir(dir: &Path) {
     lattice_index::passage_index::store::evict_read_only_pool(dir).await;
-    match lattice_core::shared::fs::removal::remove_written_dir(dir.to_path_buf()).await {
+    match lattice_core::shared::fs::held_files::remove_written_dir(dir.to_path_buf()).await {
         Ok(()) => info!(dir = %dir.display(), "Removed a folder index"),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => warn!(dir = %dir.display(), %error, "Could not remove a folder index"),

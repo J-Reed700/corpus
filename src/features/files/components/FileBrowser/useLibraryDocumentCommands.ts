@@ -2,9 +2,9 @@ import { useCallback, useMemo } from 'react';
 
 import type { useLibraryDocumentActions } from '@/features/files/hooks/useLibraryDocumentActions';
 import { useSpacesQuery } from '@/features/spaces';
-import { describeError } from '@/lib/errorHandling';
+import { describeError } from '@/lib/errors/errorHandling';
 import { toast } from '@/stores/toastStore';
-import { type DocumentMetadata, type FileBrowserActions } from '@/types/fileBrowser';
+import { type DocumentMetadata, type FileBrowserActions } from '@/types/domain/fileBrowser';
 
 import { errorMessage, plural } from './fileBrowserHelpers';
 

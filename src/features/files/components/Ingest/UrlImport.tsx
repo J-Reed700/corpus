@@ -2,11 +2,11 @@ import { useState, useCallback, useMemo, type ChangeEvent } from 'react';
 
 import { Globe, Loader2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/primitives/button';
 import { useWebImport } from '@/features/files/hooks/useWebImport';
 import type { UrlPreview } from '@/types/api/web';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 interface UrlImportProps {
   onImport?: (_url: string) => void;

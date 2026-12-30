@@ -7,10 +7,10 @@
 import { render, renderHook, act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 
 import { isMacOS, matchesShortcut } from '../../config/shortcuts';
-import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
+import { useKeyboardShortcuts } from '../ui/useKeyboardShortcuts';
 
 describe('useKeyboardShortcuts', () => {
   const modKey = isMacOS() ? { metaKey: true } : { ctrlKey: true };

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { CriteriaList, type CriterionView } from '@/features/learning/practice/shared/CriteriaList';
 import type { LearningPracticeSessionDto } from '@/lib/bindings';
 

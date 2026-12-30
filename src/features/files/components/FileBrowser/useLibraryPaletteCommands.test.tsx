@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { useLibraryPaletteCommands } from './useLibraryPaletteCommands';
 

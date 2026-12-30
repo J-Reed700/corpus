@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { Plus, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 const PRESETS = [
   'method, sample size, finding',

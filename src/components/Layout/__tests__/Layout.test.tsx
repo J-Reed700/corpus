@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '../../ui/tooltip';
+import { TooltipProvider } from '../../ui/primitives/tooltip';
 import { Layout } from '../Layout';
 
 vi.mock('@/features/model/components/Downloads/DownloadsDrawerOnDemand', () => ({ DownloadsDrawerOnDemand: () => null }));
 vi.mock('@/features/model/components/Downloads/HeaderDownloadsIndicator', () => ({
   HeaderDownloadsIndicator: () => null,
 }));
+vi.mock('@/features/model/components/RailEnginePill', () => ({ RailEnginePill: () => null }));
 vi.mock('@/features/files/components/IndexingStatus/IndexingStatusRail', () => ({ IndexingStatusRail: () => null }));
 vi.mock('@/features/iris/components/Iris', () => ({ Iris: () => null }));
 vi.mock('../RailSpacesSection', () => ({ RailSpacesSection: () => null }));

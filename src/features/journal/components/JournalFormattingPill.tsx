@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useReducer } from 'react';
 
 import { CheckSquare, List, Quote } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import type { Editor } from '@tiptap/react';
 

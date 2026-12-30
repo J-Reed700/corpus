@@ -11,8 +11,8 @@ import type {
   TurnModel,
   TurnRecord as TurnRecordData,
   TurnStep,
-} from '@/types/conversation';
-import { runningOnCpuSentence } from '@/utils/chatModelSelection';
+} from '@/types/domain/conversation';
+import { runningOnCpuSentence } from '@/utils/chat/chatModelSelection';
 
 import '@/features/chat/components/turn/turn-record.css';
 
@@ -109,17 +109,24 @@ export function TurnRecord({
   const answeringWith = isPending ? liveModel : null;
   const summary = summaryLine({ trace, record, answeringWith, verification, rounds: roundCount(steps) });
   const runningRound = runningStep ? roundOf(steps, runningStep.id) : null;
+  const tokensPerSecond = formatTokensPerSecond(record);
+  const statusTone = isPending
+    ? 'running'
+    : verification?.enabled && (verification.claimsEvaluated ?? 0) > 0 && verification.supportedClaims === verification.claimsEvaluated
+      ? 'verified'
+      : 'done';
   // Nothing to say and nothing happening: draw nothing at all.
   if (!summary && steps.length === 0) return null;
 
   return (
-    <div className="turn-record">
+    <div className="turn-record" data-open={open ? 'true' : 'false'}>
       <button
         type="button"
         className="turn-record-summary"
         aria-expanded={open}
         onClick={() => setManuallyOpen(!open)}
       >
+        <span className="turn-record-status-dot" data-tone={statusTone} aria-hidden="true" />
         <Chevron open={open} />
         <span
           className="turn-record-line"
@@ -138,6 +145,11 @@ export function TurnRecord({
             (summary ?? 'Working')
           )}
         </span>
+        {tokensPerSecond && (
+          <span className="turn-record-speed" title="Average generation speed">
+            {tokensPerSecond}
+          </span>
+        )}
       </button>
       {open && (
         <TurnClockContext.Provider value={isPending ? turnStartedAt : null}>
@@ -215,6 +227,16 @@ function TurnNote({ trace }: { trace: RetrievalTrace | null }) {
       ))}
     </>
   );
+}
+
+/** Average generation throughput ("74.2 t/s") when the turn recorded both tokens and generation time. */
+function formatTokensPerSecond(record: TurnRecordData | null): string | null {
+  const completion = record?.tokens.completion;
+  const genMs = record?.timing.generationMs;
+  if (!completion || !genMs || completion <= 0 || genMs < 50) return null;
+  const tps = completion / (genMs / 1000);
+  if (!Number.isFinite(tps) || tps <= 0) return null;
+  return `${tps >= 100 ? Math.round(tps) : tps.toFixed(1)} t/s`;
 }
 
 /**

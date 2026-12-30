@@ -31,13 +31,13 @@ import {
   useCitationDisplayStore,
   useReaderStore,
 } from '@/features/reading';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';
 import { markHintSeen, useDiscoverabilityHint } from '@/shared/discoverability/hints';
-import type { DisplayMessage, SourceWithMetadata } from '@/types/conversation';
-import { withoutMarks } from '@/utils/replyPieces';
+import type { DisplayMessage, SourceWithMetadata } from '@/types/domain/conversation';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 const lookupConversation = (s: ConversationsState, id: string | undefined) => (
   id ? (s.conversationsById?.get(id) ?? s.conversations.find((c) => c.id === id)) : undefined
@@ -394,8 +394,8 @@ export const Message = memo(({
           onMouseLeave={isUser || !showCitations ? undefined : handleBodyMouseLeave}
           className={`wrap-break-word wrap-anywhere ${
             isUser
-              ? 'ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border border-border-subtle bg-surface px-4 py-2.5 font-sans text-md leading-[1.55] text-text-primary shadow-sm'
-              : 'chat-answer max-w-none font-serif text-base leading-[1.7]'
+              ? 'ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border border-border-default/80 bg-surface px-4 py-2.5 font-sans text-md leading-[1.55] text-text-primary shadow-control'
+              : 'chat-answer max-w-none font-serif text-base leading-[1.72]'
           }`}
         >
           <TangentSelection conversationId={conversationId} messageId={messageId} enabled={!isUser && !isPending && !isFailed && message.status !== 'processing'}>
@@ -412,15 +412,13 @@ export const Message = memo(({
             images={figures}
           />
           </TangentSelection>
-          {/* Streaming cursor — spec §3.7 */}
+          {/* Streaming cursor — calm copper capsule */}
           {!isUser && isPending && (
             <span
               aria-hidden="true"
-              className="inline-block text-[hsl(var(--text-tertiary))] align-baseline"
-              style={{ width: '0.5em', animation: 'chat-cursor-blink 1s steps(2, end) infinite' }}
-            >
-              ▍
-            </span>
+              className="ml-0.5 inline-block h-[0.95em] w-[0.42em] translate-y-[0.12em] rounded-[2px] bg-accent/80 align-baseline"
+              style={{ animation: 'chat-cursor-blink 1.1s ease-in-out infinite' }}
+            />
           )}
         </div>
         )}

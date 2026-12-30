@@ -8,14 +8,14 @@ import { emptyPlan } from '@/features/learning/curriculum/coursePlan/coursePlanF
 import { quizOverview } from '@/features/learning/quizzes/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { ok, program } from '@/tests/learningStudioFixtures';
+import { ok, program } from '@/tests/fixtures/learningStudioFixtures';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), generate: vi.fn(), repair: vi.fn(), coursePlan: vi.fn(), planCourse: vi.fn() }));
-vi.mock('@/lib/pendingSaves', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/pendingSaves')>(),
+vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>(),
   flushPendingSaves: async () => true,
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: [] }),
   listLearningPrograms: mocks.list,

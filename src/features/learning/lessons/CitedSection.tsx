@@ -12,8 +12,8 @@ import {
   useReaderStore,
 } from '@/features/reading';
 import type { LearningLessonEvidenceDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { markReply, withoutMarks } from '@/utils/replyPieces';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { markReply, withoutMarks } from '@/utils/chat/replyPieces';
 
 /** One lesson section drawn as a chat answer is: chips after the sentences that stand on a source, each checked sentence marked, and the sources it cites listed beneath. */
 export function CitedSection({ lessonId, sectionIndex, body, report, sources, showCitations, wrap }: {

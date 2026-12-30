@@ -1,4 +1,4 @@
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudConnection } from './CloudConnection';
 
 const api = vi.hoisted(() => ({ listCloudModels: vi.fn(), setCloudApiKey: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api }));
+vi.mock('@/lib/api/api', () => ({ default: api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const models = [{ id: 'claude-new', name: 'Claude New' }, { id: 'claude-small', name: 'Claude Small' }];

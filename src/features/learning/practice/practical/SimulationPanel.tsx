@@ -12,7 +12,6 @@ import { StatusLine, type StatusState } from '@/features/learning/practice/share
 import { useRetry } from '@/features/learning/practice/shared/useRetry';
 import { SavedSourceCitations } from '@/features/learning/sources/SavedSourceCitations';
 import { useCitationDisplayStore } from '@/features/reading';
-import { newId, unwrap } from '@/lib/apiResult';
 import type {
   FinishLearningSimulationRequestDto,
   LearningPracticalActivityDto,
@@ -20,6 +19,7 @@ import type {
   SendLearningSimulationTurnRequestDto,
   StartLearningSimulationRequestDto,
 } from '@/lib/bindings';
+import { newId, unwrap } from '@/lib/contracts/apiResult';
 import { readDraft, setDraft } from '@/shared/drafts/drafts';
 import { learningPracticalWorkspaceKey } from '@/shared/queryKeys/learningQueryKeys';
 

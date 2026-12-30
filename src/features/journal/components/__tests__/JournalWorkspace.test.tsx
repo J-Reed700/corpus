@@ -13,7 +13,7 @@ const { listJournals, createJournal, deleteJournal } = vi.hoisted(() => ({
   deleteJournal: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({ default: { listJournals, createJournal, deleteJournal }, VaultAPI: { listJournals, createJournal, deleteJournal } }));
+vi.mock('@/lib/api/api', () => ({ default: { listJournals, createJournal, deleteJournal }, VaultAPI: { listJournals, createJournal, deleteJournal } }));
 vi.mock('@/features/journal/hooks/useWeeklySynthesisCandidatesQuery', () => ({
   useWeeklySynthesisCandidatesQuery: () => ({ data: { total: 0 }, refetch: vi.fn() }),
 }));

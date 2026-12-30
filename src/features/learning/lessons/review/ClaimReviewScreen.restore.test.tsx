@@ -8,7 +8,7 @@ import { claimItem, review } from '@/features/learning/lessons/review/claimRevie
 import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ review: vi.fn(), resolve: vi.fn(), resolveMany: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve, resolveLearningClaims: api.resolveMany, getLearningLessonAudit: api.audit,
   getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),

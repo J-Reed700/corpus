@@ -1,8 +1,8 @@
 import {
   SourceWithMetadataSchema,
   SourcesArraySchema,
-} from '@/types/conversation';
-import type { SourceWithMetadata } from '@/types/conversation';
+} from '@/types/domain/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const asTrimmedString = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';

@@ -5,8 +5,8 @@ import { Plus } from 'lucide-react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
 import type { ChatFigure } from '@/components/TiptapEditor/extensions/chatImage';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
-import { cn } from '@/lib/utils';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
+import { cn } from '@/lib/dom/utils';
 
 import { useVirtualizedBlockReveal } from '../hooks/useVirtualizedBlockReveal';
 import { selectedRange, textLines } from '../model/anchors';

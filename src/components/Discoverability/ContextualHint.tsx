@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { Lightbulb, X } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export interface ContextualHintProps {
   children: ReactNode;

@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 
 import { KeyRound } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { normalizeHost, parseAliases } from '../../model/forge';
 import { DEFAULT_SELF_HOSTED_KIND, forgeLabels, SELF_HOSTED_KINDS } from '../../model/forgeLabels';

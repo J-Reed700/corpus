@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 
 import { aggregateDownloads } from '@/features/model/hooks/useAggregatedDownloads';
 import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { progressOf, sectionsOf, toEntries } from './downloadSections';
 

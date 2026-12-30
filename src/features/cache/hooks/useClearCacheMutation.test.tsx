@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { useClearCacheMutation } from './useClearCacheMutation';
 

@@ -7,7 +7,7 @@
  */
 
 import { sentenceSpans } from '@/features/reading/model/sourcedPassages';
-import { MARK, markIndex, markReply, QUOTE_END, QUOTE_START, type ReplyPiece } from '@/utils/replyPieces';
+import { MARK, markIndex, markReply, QUOTE_END, QUOTE_START, type ReplyPiece } from '@/utils/chat/replyPieces';
 
 /** The marks a quotation travels between: the words matter to a matcher, the marks do not. */
 const QUOTE_MARKS = new RegExp(`[${QUOTE_START}${QUOTE_END}]`, 'g');

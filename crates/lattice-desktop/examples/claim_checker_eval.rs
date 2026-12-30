@@ -58,7 +58,7 @@ const DEFAULT_CONTEXT_WINDOW: u32 = 4096;
 /// the reason and the quote; the explanation is not what is being measured.
 const REPLY_CHARS_KEPT: usize = 600;
 
-/// One labelled pair, as `evals/grounding/claim-pairs-v1.jsonl` stores it.
+/// One labelled pair, as `evals/grounding/datasets/claim-pairs-v1.jsonl` stores it.
 #[derive(Deserialize)]
 struct Pair {
     id: String,

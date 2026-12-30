@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useChangeRequests, type ChangeRequestQuery } from '../../api/forge';
 import { describeState, displayName } from '../../model/forge';

@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { SearchInterface } from '@/features/search/components/SearchInterface';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import type { ApiResult, SearchResult } from '@/types';
 
-import { deferred } from '../deferred';
+import { deferred } from '../helpers/deferred';
 
-vi.mock('@/lib/api', () => ({ default: { searchHybrid: vi.fn(), openFileById: vi.fn(), openFile: vi.fn() } }));
+vi.mock('@/lib/api/api', () => ({ default: { searchHybrid: vi.fn(), openFileById: vi.fn(), openFile: vi.fn() } }));
 vi.mock('@/features/reading/components/FilePreviewModal', () => ({
   FilePreviewModal: ({ isOpen, source }: { isOpen: boolean; source: { filePath: string } | null }) =>
     isOpen && source ? <div aria-label="Opened file">{source.filePath}</div> : null,

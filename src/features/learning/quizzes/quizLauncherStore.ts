@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 
 import { learningQuizOverviewKey } from '@/features/learning/quizzes/quizKeys';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { LearningQuizScopeDto, LearningQuizStatusDto } from '@/lib/bindings';
 import { learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
 import { unwrapApiResult as unwrap } from '@/types/api/result';

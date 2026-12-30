@@ -11,8 +11,8 @@ import type {
   PassageLocator,
   PassageMatchTier,
   SourceWithMetadata,
-} from '@/types/conversation';
-import { formatFileSize, getLanguageFromFileName } from '@/utils/files';
+} from '@/types/domain/conversation';
+import { formatFileSize, getLanguageFromFileName } from '@/utils/files/files';
 
 const TextViewer = lazy(() =>
   import('@/features/reading/components/viewers/TextViewer').then((module) => ({

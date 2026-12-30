@@ -129,7 +129,7 @@ pub(super) fn clear_directory(dir: &Path) -> Result<()> {
 
 /// Removes one of the index's files; one already gone counts as removed.
 pub(in crate::passage_index) fn remove_index_file(path: &Path) -> Result<()> {
-    match lattice_core::shared::fs::removal::remove_written_file(path) {
+    match lattice_core::shared::fs::held_files::remove_written_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             Err(AppError::FileStorage(format!(
                 "Passage index: could not remove {}: {error}",

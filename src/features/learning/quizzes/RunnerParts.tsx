@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 
 import { ArrowLeft, Check, Clock3, CloudOff, LoaderCircle } from 'lucide-react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { isAnswered, type FormItem, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
 import { moveRoving } from '@/features/learning/quizzes/items/roving';
 import type { SaveState } from '@/features/learning/quizzes/useQuizAutosave';

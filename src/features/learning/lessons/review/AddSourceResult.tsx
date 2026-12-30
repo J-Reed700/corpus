@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { failureLine } from '@/features/learning/lessons/review/claimReviewCopy';
 import { useCaptureSourceSnapshot } from '@/features/learning/lessons/review/useLessonClaimReview';
 import type { AttachNextStepDto, ClaimAttachReportDto } from '@/lib/bindings';

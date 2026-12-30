@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { IconButton } from '@/components/ui';
 import type { StagedFile } from '@/features/chat/hooks/useChatFileDrop';
 import { chatImageUrl } from '@/features/chat/images/chatImageUrl';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 /**
  * The staged-files row above the composer.

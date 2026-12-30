@@ -2,14 +2,14 @@ import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect
 
 import { AlertCircle, ArrowDownToLine, Check, ChevronDown, CircleHelp, Clock3, FileJson2, ImageDown, LoaderCircle, Plus, RotateCcw, Save, Sparkles, Text } from 'lucide-react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
 import DiagramTemplatesToolbar from '@/features/learning/canvas/DiagramTemplatesToolbar';
 import { useCreateLearningCanvas, useCreateLearningCanvasSnapshot, useLearningCanvas, useRestoreLearningCanvasSnapshot, useSaveLearningCanvas } from '@/features/learning/canvas/useLearningCanvas';
-import { isConflict } from '@/lib/apiResult';
 import type { JsonValue, LearningCanvasDto, LearningCanvasSnapshotDto, LearningLessonDto } from '@/lib/bindings';
-import { registerPendingSave } from '@/lib/pendingSaves';
+import { isConflict } from '@/lib/contracts/apiResult';
+import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 
 import type { Theme } from '@excalidraw/excalidraw/element/types';

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COMMAND_PLUGINS, type CommandName } from '@/shared/ipc/routes.generated';
-import { diagnostics } from '@/utils/diagnostics';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { documentApi } from './documents';
 

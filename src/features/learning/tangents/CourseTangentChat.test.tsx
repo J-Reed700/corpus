@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { fetchConversationDetail, fetchMessages } from '@/features/chat/api/conversationQueryData';
 import { setUiError } from '@/features/chat/controller/conversationActionHelpers';
@@ -13,7 +13,7 @@ import type { LearningTangentDto } from '@/lib/bindings';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import { LEARNING_ALL_TANGENTS_KEY, learningCourseTangentsKey } from '@/shared/queryKeys/learningQueryKeys';
 import { toast } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { CourseTangentChat } from './CourseTangentChat';
 

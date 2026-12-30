@@ -4,12 +4,12 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { z } from 'zod';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
-import { describeFailure } from '@/lib/errorHandling';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type { ApiFailure } from '@/types/api/result';
-import type { DownloadStatus, DownloadState } from '@/types/downloads';
-import { TauriEventNames, EventSchemas, TauriEvents, listenValidated } from '@/types/events';
+import type { DownloadStatus, DownloadState } from '@/types/models/downloads';
+import { TauriEventNames, EventSchemas, TauriEvents, listenValidated } from '@/types/runtime/events';
 
 import { useDownloadStore } from '../stores/downloadStore';
 

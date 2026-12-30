@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { JOURNAL_SPACE_DEFAULT_ACCENT, JOURNAL_SPACE_DEFAULT_ICON } from '@/features/chat/components/sidebar/sidebarUtils';
 import { useAddConversationsToJournalMutation, useCreateJournalMutation, useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
 

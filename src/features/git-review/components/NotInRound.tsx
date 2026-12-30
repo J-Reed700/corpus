@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { FileX } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { DiscussionWidget } from './DiscussionWidget';
 import { commentCount, excerpt, isResolved } from '../model/discussions';

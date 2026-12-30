@@ -9,15 +9,17 @@
 
 import { useMemo } from 'react';
 
-import { Check, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
+import { Check, Layers, Monitor, Moon, Palette, RefreshCw, Sun } from 'lucide-react';
 
 import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useIrisStore } from '@/features/iris/stores/irisStore';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
+import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { THEME_PRESETS, useAppearanceStore } from '@/stores/appearanceStore';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { SWITCH_CLASS } from './settingsStyles';
 import {
@@ -35,6 +37,13 @@ export function DisplayTab() {
   const { data: settings, isLoading, isError, refetch } = useSettingsQuery();
   const updateSettings = useUpdateSettingsMutation();
   const activeTheme = settings?.ui.theme ?? 'system';
+  const preset = useAppearanceStore((state) => state.preset);
+  const activePreset = THEME_PRESETS.find((item) => item.id === preset) ?? THEME_PRESETS[0];
+  const setPreset = useAppearanceStore((state) => state.setPreset);
+  const vibrancy = useAppearanceStore((state) => state.vibrancy);
+  const setVibrancy = useAppearanceStore((state) => state.setVibrancy);
+  const toggleVibrancy = useAppearanceStore((state) => state.toggleVibrancy);
+  const canBeTranslucent = hasWindowMaterial();
   const irisEnabled = useIrisStore((state) => state.enabled);
   const setIrisEnabled = useIrisStore((state) => state.setEnabled);
 
@@ -54,8 +63,25 @@ export function DisplayTab() {
         enabled: !isChecking,
         run: () => checkMutate(),
       },
+      ...THEME_PRESETS.map((item) => ({
+        id: `appearance.preset.${item.id}`,
+        label: `Color palette: ${item.label}`,
+        group: 'Appearance',
+        icon: Palette,
+        keywords: ['theme', 'palette', 'color', item.id, item.label.toLowerCase()],
+        run: () => setPreset(item.id),
+      })),
+      {
+        id: 'appearance.toggleVibrancy',
+        label: vibrancy ? 'Use opaque sidebar' : 'Use translucent sidebar',
+        group: 'Appearance',
+        icon: Layers,
+        keywords: ['vibrancy', 'glass', 'mica', 'translucent', 'sidebar', 'opaque'],
+        enabled: canBeTranslucent,
+        run: () => toggleVibrancy(),
+      },
     ],
-    [isChecking, checkMutate],
+    [isChecking, checkMutate, setPreset, canBeTranslucent, vibrancy, toggleVibrancy],
   );
   useRegisterPaletteCommands(paletteCommands);
 
@@ -123,19 +149,20 @@ export function DisplayTab() {
                       : [theme.value]
                     ).map((scene) => {
                       const isDark = scene === 'dark';
+                      const swatch = isDark ? activePreset.swatchDark : activePreset.swatchLight;
                       return (
                         <span
                           key={scene}
                           className="theme-preview-scene"
                           data-scene={scene}
-                          style={{ backgroundColor: isDark ? '#1c1917' : '#faf7f2' }}
+                          style={{ backgroundColor: swatch.bg }}
                         >
                           <span
                             className="theme-preview-sidebar"
-                            style={{ backgroundColor: isDark ? '#141210' : '#efeae2' }}
+                            style={{ backgroundColor: swatch.rail }}
                           >
                             <span
-                              style={{ backgroundColor: isDark ? '#24211e' : '#ffffff' }}
+                              style={{ backgroundColor: swatch.surface }}
                             />
                             <span />
                             <span />
@@ -143,10 +170,10 @@ export function DisplayTab() {
                           <span className="theme-preview-page">
                             <span
                               className="theme-preview-card"
-                              style={{ backgroundColor: isDark ? '#24211e' : '#ffffff' }}
+                              style={{ backgroundColor: swatch.surface }}
                             >
                               <span
-                                style={{ backgroundColor: isDark ? '#d98c6c' : '#9b4431' }}
+                                style={{ backgroundColor: swatch.accent }}
                               />
                               <span />
                               <span />
@@ -179,6 +206,97 @@ export function DisplayTab() {
             Couldn&apos;t save your theme. Try selecting it again.
           </p>
         )}
+        <SettingsRow
+          label="Color palette"
+          hint="Tuned surface and accent pairs across both dark and light modes."
+          stacked
+        >
+          <div
+            id="display-palette"
+            role="radiogroup"
+            aria-label="Color palette"
+            className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4"
+          >
+            {THEME_PRESETS.map((item) => {
+              const isActive = preset === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onKeyDown={(event) => {
+                    const direction = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                      ? 1
+                      : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                        ? -1
+                        : 0;
+                    if (!direction) return;
+                    event.preventDefault();
+                    const index = THEME_PRESETS.findIndex((entry) => entry.id === item.id);
+                    const nextIndex = (index + direction + THEME_PRESETS.length) % THEME_PRESETS.length;
+                    const buttons =
+                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                        '[role="radio"]',
+                      );
+                    buttons?.[nextIndex]?.focus();
+                    setPreset(THEME_PRESETS[nextIndex].id);
+                  }}
+                  onClick={() => setPreset(item.id)}
+                  className={cn(
+                    'pressable flex min-w-0 flex-col rounded-xl border p-2.5 text-left shadow-sm transition-[border-color,background-color,box-shadow,color,scale] duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    isActive
+                      ? 'border-accent bg-surface text-text-primary ring-1 ring-accent/25'
+                      : 'border-border-subtle bg-surface text-text-secondary hover:border-border-default hover:text-text-primary',
+                  )}
+                >
+                  <span className="flex h-8 w-full overflow-hidden rounded-lg border border-border-subtle" aria-hidden="true">
+                    <span
+                      className="flex flex-1 items-center justify-end pr-1.5"
+                      style={{ backgroundColor: item.swatchDark.bg }}
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: item.swatchDark.accent }}
+                      />
+                    </span>
+                    <span
+                      className="flex flex-1 items-center justify-start pl-1.5"
+                      style={{ backgroundColor: item.swatchLight.bg }}
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: item.swatchLight.accent }}
+                      />
+                    </span>
+                  </span>
+                  <span className="mt-2 flex items-center justify-between gap-1 text-xs font-medium">
+                    <span className="truncate">{item.label}</span>
+                    {isActive ? <Check className="h-3 w-3 shrink-0 text-accent" aria-hidden="true" /> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label="Translucent sidebar"
+          hint={
+            canBeTranslucent
+              ? 'Blend the desktop sidebar with native macOS vibrancy or Windows Mica.'
+              : 'Needs the Lattice app on macOS or Windows 11.'
+          }
+          htmlFor="display-vibrancy"
+        >
+          <Switch
+            id="display-vibrancy"
+            className={SWITCH_CLASS}
+            checked={canBeTranslucent && vibrancy}
+            disabled={!canBeTranslucent}
+            onCheckedChange={setVibrancy}
+          />
+        </SettingsRow>
         <SettingsRow
           label="Iris"
           hint="Sidebar indicator for background activity."

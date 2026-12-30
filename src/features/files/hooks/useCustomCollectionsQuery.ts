@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { CustomCollection } from '@/types/fileBrowser';
+import type { CustomCollection } from '@/types/domain/fileBrowser';
 
 export const CUSTOM_COLLECTIONS_QUERY_KEY = ['custom-collections'] as const;
 

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { createExtensions } from '@/components/TiptapEditor/extensions';
 import { CitationMarks, citationMarksKey } from '@/components/TiptapEditor/extensions/citationMarks';
-import { reply } from '@/tests/replyFixtures';
-import { drawReply, findReplyMarks } from '@/utils/replyPieces';
+import { reply } from '@/tests/fixtures/replyFixtures';
+import { drawReply, findReplyMarks } from '@/utils/chat/replyPieces';
 
 import { sentencesByOccurrence } from '../answerSentences';
 

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WEB_TOOL_NAMES } from '@/features/chat/components/composer/toolNames';
 import { useComposer } from '@/features/chat/hooks/useComposer';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
-import type { ChatImage } from '@/types/conversation';
+import type { ChatImage } from '@/types/domain/conversation';
 
 const store = vi.hoisted(() => ({
   conversations: [{ id: 'conversation-1', spaceId: 'space-thesis' }],

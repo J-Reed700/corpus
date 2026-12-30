@@ -18,7 +18,7 @@ app, and indexes the other primitives in `src/components/ui/`.
 
 ### Overview
 
-`src/components/ui/tooltip.tsx` is a thin wrapper over Radix UI's tooltip.
+`src/components/ui/primitives/tooltip.tsx` is a thin wrapper over Radix UI's tooltip.
 `Tooltip`, `TooltipTrigger`, `TooltipProvider`, `TooltipPortal` and
 `TooltipArrow` are the Radix parts re-exported as they are; `TooltipContent` is
 the one styled part. There is no `content` prop: a tooltip is composed from its
@@ -300,7 +300,7 @@ From the barrel, `@/components/ui`:
 
 Imported by path, not from the barrel: `DatePicker`
 (`@/components/ui/DatePicker`). Toasts live in `src/components/Toast` (with
-`@/hooks/useToast`) and loading placeholders in `src/components/Skeleton`.
+`@/hooks/ui/useToast`) and loading placeholders in `src/components/Skeleton`.
 
 ---
 
@@ -351,7 +351,7 @@ when every item is disabled the menu itself takes focus, so Escape still
 closes it. While the menu has focus no key reaches a screen's own shortcuts.
 
 ```tsx
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/controls/Menu';
 
 <Menu label="Plan actions for Lesson 3" trigger={<IconButton label="Plan actions for Lesson 3"><MoreHorizontal /></IconButton>}>
   <MenuItem onSelect={move}><ArrowUp aria-hidden="true" />Move</MenuItem>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { openExternalUrl, whyExternalUrlDidNotOpen } from '../openExternalUrl';
+import { openExternalUrl, whyExternalUrlDidNotOpen } from '../ui/openExternalUrl';
 
 const openInShell = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: openInShell }));

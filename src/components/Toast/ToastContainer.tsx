@@ -112,6 +112,8 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       style={getPositionStyles()}
+      className="toast-stack"
+      data-stacked={toasts.length > 1 ? 'true' : 'false'}
       aria-live="polite"
       aria-atomic="false"
       role="region"
@@ -122,8 +124,9 @@ export const ToastContainer: React.FC = () => {
       {toasts.map((toast, index) => (
         <div
           key={toast.id}
-          style={{ pointerEvents: 'auto' }}
-          className="animate-slide-in"
+          style={{ pointerEvents: 'auto', zIndex: toasts.length - index }}
+          className="toast-stack-item animate-slide-in"
+          data-toast-index={index}
         >
           <ToastItem
             toast={toast}

@@ -1,4 +1,4 @@
-import { VaultAPI, type ApiClient } from '@/lib/api';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { ApiResult, TestOllamaConnectionResponse } from '@/types';
 
 import type { ServerProtocol } from '../model/selfHostedServer';

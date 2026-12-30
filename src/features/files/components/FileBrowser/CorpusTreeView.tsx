@@ -10,8 +10,8 @@ import {
   type CorpusEntryDto,
   type CorpusSourceDto,
 } from '@/features/corpus';
-import type { DocumentMetadata } from '@/types/fileBrowser';
-import { formatFileSize } from '@/utils/files';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
+import { formatFileSize } from '@/utils/files/files';
 
 import { ROW_HEIGHT } from './CorpusRow';
 import { ErrorState } from './EmptyStates';

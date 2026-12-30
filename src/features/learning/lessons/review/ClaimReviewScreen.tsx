@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useLearningPlan } from '@/features/learning/curriculum/useLearningPlan';
 import { AcceptSourceDialog } from '@/features/learning/lessons/review/AcceptSourceDialog';
 import { AddSourceSheet, type AddSourceTarget } from '@/features/learning/lessons/review/AddSourceSheet';
@@ -22,7 +22,7 @@ import { useReviewDrop, type DroppedSource } from '@/features/learning/lessons/r
 import { useReviewSelection } from '@/features/learning/lessons/review/useReviewSelection';
 import { EMPTY_LESSON_ATTACH_RUN, lessonAttachRunKey, useSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import { useEvidenceWaitsForIndex } from '@/features/learning/sources/useCourseIndexStatus';
-import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useKeyboardShortcuts } from '@/hooks/ui/useKeyboardShortcuts';
 import type { ClaimSupportDto, ContentAddress, TeachingFindingDto } from '@/lib/bindings';
 import { openEditor, useEditorStore } from '@/shared/edits/editorStore';
 

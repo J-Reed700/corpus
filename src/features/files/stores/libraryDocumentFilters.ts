@@ -5,7 +5,7 @@ import {
   type SortField,
   type SortOrder,
   type DocumentMetadata,
-} from '@/types/fileBrowser';
+} from '@/types/domain/fileBrowser';
 
 export const sortLibraryDocuments = (
   documents: DocumentMetadata[],

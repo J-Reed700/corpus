@@ -12,8 +12,8 @@ import { LessonCheck } from '@/features/learning/lessons/active/LessonCheck';
 import { LessonFromMemory } from '@/features/learning/lessons/active/LessonFromMemory';
 import { LessonWarmUp, warmUpQueue } from '@/features/learning/lessons/active/LessonWarmUp';
 import type { LearningCheckDto, LearningRecallCardDto } from '@/lib/bindings';
-import { expectPlainError, findAlertWith } from '@/tests/plainErrors';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { expectPlainError, findAlertWith } from '@/tests/helpers/plainErrors';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 vi.mock('@/features/reading/components/viewers/MarkdownViewer', () => ({ MarkdownViewer: ({ content }: { content: string }) => <div>{content}</div> }));
 

@@ -6,10 +6,10 @@ import { ChevronRight } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
 import { completedAtMs } from '@/features/model/utils/downloadPhase';
-import { cn } from '@/lib/utils';
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
-import { formatBytes, formatRelativeTime } from '@/utils/formatters';
-import { showErrorToast } from '@/utils/toast';
+import { cn } from '@/lib/dom/utils';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
+import { formatBytes, formatRelativeTime } from '@/utils/formatting/formatters';
+import { showErrorToast } from '@/utils/ui/toast';
 
 import { actionFor, canApply, type DownloadRowActions, type DownloadVerb, targetsOf, verbsFor } from './downloadActions';
 import { formatProgressBytes, formatTransfer, isActive, STATE_LABELS } from './downloadFormat';

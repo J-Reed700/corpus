@@ -4,8 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import VaultAPI from '@/lib/api';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import VaultAPI from '@/lib/api/api';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { FileBrowser } from './FileBrowser';
 

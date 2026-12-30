@@ -5,9 +5,9 @@ behavioral changes, and avoid committing local reports or work-session notes.
 
 ## Setup
 
-On macOS or Linux, `./setup.sh --dev` installs the toolchains and
-dependencies and starts the app in development mode (`setup.cmd` or
-`setup.ps1 -Dev` on Windows). The README's
+On macOS or Linux, `./scripts/setup/setup.sh --dev` installs the toolchains and
+dependencies and starts the app in development mode (`scripts/setup/setup.cmd` or
+`scripts/setup/setup.ps1 -Dev` on Windows). The README's
 [Quickstart](README.md#quickstart) and
 [Developer setup](README.md#developer-setup) sections list what it installs.
 
@@ -20,10 +20,10 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` and `npm run tauri:dev` run `scripts/ensure-sidecar.mjs` first,
+`npm run dev` and `npm run tauri:dev` run `scripts/dev/ensure-sidecar.mjs` first,
 which installs or updates the pinned `llama-server` sidecar automatically. To
 pre-fetch or verify it manually, run
-`bash crates/lattice-desktop/scripts/fetch-llama-binaries.sh`.
+`bash crates/lattice-desktop/scripts/sidecar/fetch-llama-binaries.sh`.
 
 ## Code organization
 
@@ -84,7 +84,7 @@ Do not recreate a generic `shared/utils/` folder or a second `Result` alias.
 `npm run build` builds the desktop app and its installers (`tauri build`); pass
 Tauri options after `--`, as in `npm run build -- --debug --no-bundle`. To build
 only the web frontend, run `npx vite build`.
-Run the base-schema smoke check with `bash crates/lattice-desktop/scripts/test-migrations.sh`.
+Run the base-schema smoke check with `bash crates/lattice-desktop/scripts/db/test-migrations.sh`.
 OpenTelemetry OTLP trace export is excluded from default and release builds; opt
 in locally with `--features otel` (see
 `crates/lattice-desktop/src/infrastructure/observability/README.md`).
@@ -101,7 +101,7 @@ artifact cleanup; exceptions to the automated check require an inline
 Only `src/shared/ipc/transport.ts` calls `invoke()`, and it accepts only a
 command name from the generated `src/shared/ipc/routes.generated.ts`. Feature
 clients in `src/features/<feature>/api/client.ts` wrap the commands;
-`src/lib/api.ts` (`VaultAPI`) loads them on first use. Views
+`src/lib/api/api.ts` (`VaultAPI`) loads them on first use. Views
 (`src/components/**`, `src/features/*/components/**`) reach the backend through
 query and mutation hooks: lint rejects a value import of `VaultAPI`, a feature
 client, the transport or a `@tauri-apps` plugin there. The files that predate
@@ -123,7 +123,7 @@ Keep one representation for each domain concept. Rust DTOs exported over IPC
 come from the generated TypeScript bindings (`src/lib/bindings`); types in
 `src/types/api` re-export them rather than redeclaring them.
 
-In Rust, `bash scripts/check-rust-layer-boundaries.sh` enforces the inner
+In Rust, `bash scripts/checks/check-rust-layer-boundaries.sh` enforces the inner
 layers: `domain` imports no other layer and touches no filesystem or
 environment, `application` imports no feature, infrastructure or interfaces
 module, and `shared/error` imports no layer or driver. It also ratchets the
@@ -137,10 +137,10 @@ interfaces files, the composition root (`bootstrap`, startup and shutdown)
 referenced from anywhere but `main.rs`, `lib.rs` and `bin/*`, raw
 `tokio`/`tauri`/`std::thread` spawns outside `shared/runtime`, global state
 and file length. A new or rising count fails. After removing violations, run
-`bash scripts/check-rust-layer-boundaries.sh --write-baseline` and commit the
+`bash scripts/checks/check-rust-layer-boundaries.sh --write-baseline` and commit the
 smaller baselines; never add a line to get a change through. To find every
 site of a rule, run
-`bash scripts/check-rust-layer-boundaries.sh --list <rule> [subject]`.
+`bash scripts/checks/check-rust-layer-boundaries.sh --list <rule> [subject]`.
 
 The same check holds six data-access rules at zero, with no baseline. A
 transaction begins only with `begin_write()` or `begin_read()` (SQLite crates;
@@ -197,7 +197,7 @@ When adding a Tauri command, update all five integration points:
 Missing step 3 or 4 still compiles and is rejected at runtime;
 `npm run contracts:commands` catches it. It also fails on a new
 `#[tauri::command]` function that no handler registers
-(`scripts/tauri-command-orphans.baseline`).
+(`scripts/checks/tauri-command-orphans.baseline`).
 
 Schema changes go in a new dated migration,
 `crates/lattice-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit a migration that
@@ -219,7 +219,7 @@ Chromium/WebKit journeys and the isolated packaged desktop suite. See the
 [testing guide](e2e/README.md) for individual commands, coverage boundaries and
 failure artifacts. Use `npm run test:unit` for a non-interactive Vitest run.
 
-On a fresh clone, run `bash scripts/prepare-dev-placeholders.sh` once before
+On a fresh clone, run `bash scripts/dev/prepare-dev-placeholders.sh` once before
 `cargo check` / `cargo clippy` / `cargo test` so Tauri's `dist/` and sidecar
 placeholders exist (or run `cargo check --workspace --exclude lattice-desktop`
 to check all library crates without Tauri placeholders).
@@ -230,16 +230,16 @@ npm run type-check:e2e
 npm run lint
 npm run contracts:check
 npm run test:unit
-bash scripts/prepare-dev-placeholders.sh
+bash scripts/dev/prepare-dev-placeholders.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --lib
-bash scripts/check-repository-barrier.sh
-bash scripts/check-rust-layer-boundaries.sh
+bash scripts/checks/check-repository-barrier.sh
+bash scripts/checks/check-rust-layer-boundaries.sh
 cargo test --locked --manifest-path scripts/rust-architecture-check/Cargo.toml
 cargo test --locked --manifest-path scripts/data-contract-check/Cargo.toml
-python3 scripts/check-sql-contracts.py
-python3 scripts/check-tauri-command-inventory.py
+python3 scripts/checks/check-sql-contracts.py
+python3 scripts/checks/check-tauri-command-inventory.py
 ```
 
 If you add a dependency or a route to the startup path, build the renderer
@@ -247,7 +247,7 @@ and run the initial-JavaScript budget check CI enforces:
 
 ```bash
 npx vite build
-node scripts/check-initial-js-budget.mjs dist
+node scripts/checks/check-initial-js-budget.mjs dist
 ```
 
 If an IPC contract changes, also run:
@@ -266,8 +266,8 @@ npm run contracts:check
   final sweep or CI.
 - Keep build concurrency bounded (`CARGO_BUILD_JOBS=2`, `-j 2 -- --test-threads=2`)
   to avoid thermal throttling or memory pressure on developer laptops.
-- Pair `bash scripts/check-repository-barrier.sh` with
-  `bash scripts/check-rust-layer-boundaries.sh` whenever touching feature or
+- Pair `bash scripts/checks/check-repository-barrier.sh` with
+  `bash scripts/checks/check-rust-layer-boundaries.sh` whenever touching feature or
   repository code.
 - Note that `bindings-export` enables `dep:specta-typescript` and
   `dep:tauri-specta` on `lattice-desktop` itself, even though only

@@ -6,7 +6,7 @@ import {
   provenanceLabel,
   sourceProvenance,
 } from '@/features/chat/model/sourceProvenance';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const UUID = '3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { spaceKeys } from '@/features/spaces';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import type { SpaceDocument } from '@/types';
 
 /**

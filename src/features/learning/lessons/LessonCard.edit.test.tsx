@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ import type { LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto }
 import type { EditableProps } from '@/shared/edits/Editable';
 import { useEditMode } from '@/shared/edits/editMode';
 import { closeEditor, useEditorStore } from '@/shared/edits/editorStore';
-import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
+import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 
 const capture = vi.hoisted(() => ({ fn: null as null | ((props: EditableProps) => void) }));
 vi.mock('@/shared/edits/Editable', async (importOriginal) => {
@@ -29,7 +29,7 @@ vi.mock('@/shared/edits/Editable', async (importOriginal) => {
 
 // Every section of a ready lesson is wrapped for edit mode; a held recap is not wrapped.
 const api = vi.hoisted(() => ({ plan: vi.fn(), review: vi.fn(), evidence: vi.fn(), index: vi.fn(), recall: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan,
   getLearningLessonClaimReview: api.review,
   getLearningLessonEvidence: api.evidence,

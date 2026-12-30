@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import type { ActiveModels } from '@/lib/bindings';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 import type { AppSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { OllamaMetaRow } from './OllamaMetaRow';
 

@@ -106,7 +106,7 @@ class SelectTests(unittest.TestCase):
         for path in [
             "crates/lattice-desktop/Cargo.toml",
             "crates/lattice-desktop/build.rs",
-            "crates/lattice-desktop/scripts/llama-architectures.txt",
+            "crates/lattice-desktop/scripts/sidecar/llama-architectures.txt",
             "crates/lattice-desktop/resources/learning-node/Dockerfile",
             "Cargo.lock",
             "Cargo.toml",

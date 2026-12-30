@@ -1,4 +1,4 @@
-import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 /** How long a finished download may wait for its owner to commit before the row gives up on it. */
 export const FINISHING_WINDOW_MS = 60_000;

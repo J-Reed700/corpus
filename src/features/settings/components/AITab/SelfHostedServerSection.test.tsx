@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RemoteAuthStatusDto } from '@/lib/bindings';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { SelfHostedServerSection } from './SelfHostedServerSection';
 

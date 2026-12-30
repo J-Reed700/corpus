@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-import { MediaLightbox } from '@/components/MediaLightbox';
+import { MediaLightbox } from '@/components/MediaLightbox/MediaLightbox';
 
 import { peekMermaid, renderMermaid, type RenderResult } from './render';
 import { useThemeEpoch } from './themeEpoch';

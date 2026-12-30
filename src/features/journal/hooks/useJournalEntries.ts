@@ -9,12 +9,12 @@ import {
   useSetJournalEntryPinnedMutation,
 } from '@/features/journal/api/queries';
 import { useVaultImportStore } from '@/features/vault/stores/vaultImportStore';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { toast } from '@/stores/toastStore';
 import type { ConversationDto, MessageDto } from '@/types/api/conversation';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
-import type { ConversationMessage as ChatConversationMessage } from '@/types/conversation';
+import type { ConversationMessage as ChatConversationMessage } from '@/types/domain/conversation';
 
 export interface JournalEntrySummary {
   id: string;

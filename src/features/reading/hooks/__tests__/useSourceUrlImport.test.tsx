@@ -8,7 +8,7 @@ import { useReaderStore } from '@/features/reading/stores/readerStore';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { toast } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useSourceUrlImport } from '../useSourceUrlImport';
 
@@ -18,9 +18,9 @@ const api = vi.hoisted(() => ({
   getDocument: vi.fn(),
   openFile: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 const whyExternalUrlDidNotOpen = vi.hoisted(() => vi.fn());
-vi.mock('@/utils/openExternalUrl', () => ({ whyExternalUrlDidNotOpen }));
+vi.mock('@/utils/ui/openExternalUrl', () => ({ whyExternalUrlDidNotOpen }));
 
 const URL_TO_IMPORT = 'https://example.org/medieval-guilds';
 const spaces = [{ id: 'history', name: 'History' }, { id: 'cooking', name: 'Cooking' }];

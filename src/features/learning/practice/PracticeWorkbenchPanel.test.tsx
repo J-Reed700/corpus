@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { PracticeWorkbenchPanel } from '@/features/learning/practice/PracticeWorkbenchPanel';
 import { ReaderPane } from '@/features/reading/components/ReaderPane';
@@ -26,7 +26,7 @@ vi.mock('@/shared/conversations/conversationsStore', () => ({
     selector({ activeConversationId: null, conversations: [], spaces: [], selectedSpaceId: null, messageVerification: new Map(), loadConversationLinkedDocuments: vi.fn() }),
 }));
 vi.mock('@/features/voice/hooks/useVoiceConversation', () => ({ useVoiceConversation: () => ({ phase: 'off', toggle: vi.fn() }) }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningPracticeWorkspace: mocks.getWorkspace,
   getLearningPracticeSession: mocks.getSession,
   startLearningPracticeSession: mocks.start,

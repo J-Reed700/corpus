@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CompactionStatus, formatElapsed } from '@/features/chat/components/CompactionStatus';
 import { useCompactionStore } from '@/features/chat/stores/compactionStore';
-import type { CompactionRecord } from '@/types/conversation';
+import type { CompactionRecord } from '@/types/domain/conversation';
 
 const record: CompactionRecord = {
   id: 'c1',

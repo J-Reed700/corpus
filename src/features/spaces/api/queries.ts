@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { invalidateAllMemoryQueries } from '@/shared/memory/invalidation';
 import type { ConversationSpaceDto } from '@/types';

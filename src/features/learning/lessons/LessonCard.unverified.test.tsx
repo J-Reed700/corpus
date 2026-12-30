@@ -10,13 +10,13 @@ import { LessonCard } from '@/features/learning/lessons/LessonCard';
 import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import type { ClaimReviewItemDto, LearningClaimEvidenceDto, LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto } from '@/lib/bindings';
-import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
+import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 
 // A lesson that publishes with statements verification could not settle says so on the course page
 // (design-publish-unverified.md, "Wording"). The review and the evidence report are given the same
 // statements, so these tests do not fix which of the two the card and the section note read.
 const api = vi.hoisted(() => ({ plan: vi.fn(), review: vi.fn(), index: vi.fn(), evidence: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPlan: api.plan, getLearningLessonClaimReview: api.review, getLearningLessonEvidence: api.evidence, courseIndexStatus: api.index,
 } }));
 vi.mock('@/features/learning/tangents/StudyTangentSelection', () => ({

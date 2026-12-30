@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 
 import { ExternalLink, GitBranch, Pencil, Search, X } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import { TangentDock, TangentExpandButton, useRenameConversation } from '@/features/chat';
 import { CourseTangentChat } from '@/features/learning/tangents/CourseTangentChat';
 import {
@@ -14,7 +14,7 @@ import {
   useStudyTangentsContext,
 } from '@/features/learning/tangents/StudyTangentSelection';
 import { useCourseTangents, useCreateLearningTangent } from '@/features/learning/tangents/useLearningTangents';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { LearningProgramDto, LearningTangentDto } from '@/lib/bindings';
 import { useOptionalConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';

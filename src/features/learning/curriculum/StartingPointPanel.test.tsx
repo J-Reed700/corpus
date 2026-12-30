@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StartingPointPanel } from '@/features/learning/curriculum/StartingPointPanel';
 import type { LearningDiagnosticAttemptDto, SubmitLearningDiagnosticRequestDto } from '@/lib/bindings';
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 
 
 const mocks = vi.hoisted(() => ({ plan: vi.fn(), program: vi.fn(), start: vi.fn(), submit: vi.fn(), skip: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: { getLearningPlan: mocks.plan, getLearningProgram: mocks.program, startLearningDiagnostic: mocks.start, submitLearningDiagnostic: mocks.submit, skipLearningDiagnostic: mocks.skip } }));
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: { getLearningPlan: mocks.plan, getLearningProgram: mocks.program, startLearningDiagnostic: mocks.start, submitLearningDiagnostic: mocks.submit, skipLearningDiagnostic: mocks.skip } }));
 let attempt: LearningDiagnosticAttemptDto;
 const responses = new Map<string, LearningDiagnosticAttemptDto>();
 const ok = <T,>(data: T) => ({ ok: true as const, data: structuredClone(data) });

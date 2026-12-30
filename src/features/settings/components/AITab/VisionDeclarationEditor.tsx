@@ -13,8 +13,8 @@ import { useEffect, useId, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import type { ModelRef } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
-import { modelRefKey } from '@/utils/chatModelSelection';
+import { cn } from '@/lib/dom/utils';
+import { modelRefKey } from '@/utils/chat/chatModelSelection';
 import {
   CONSERVATIVE_DEFAULT,
   VISION_PRESETS,
@@ -28,7 +28,7 @@ import {
   type VisionDeclaration,
   type VisionGeometry,
   type VisionPreset,
-} from '@/utils/visionGeometry';
+} from '@/utils/ui/visionGeometry';
 
 import { useLlmSettings } from './useLlmSettings';
 import { SettingsNumberField, SettingsSelect } from '../SettingControls';

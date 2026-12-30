@@ -1,4 +1,4 @@
-import { PairingBoard } from '@/components/ui/PairingBoard';
+import { PairingBoard } from '@/components/ui/layout/PairingBoard';
 import type { EditorProps, ReviewProps } from '@/features/learning/quizzes/items/itemTypes';
 import { KeyExplanation, PartMark, partAt, PartWhy } from '@/features/learning/quizzes/items/ReviewParts';
 

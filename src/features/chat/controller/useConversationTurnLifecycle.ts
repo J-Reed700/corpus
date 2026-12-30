@@ -14,9 +14,9 @@ import type { ApiResult } from '@/types';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type {
   ChatImage, Conversation, ConversationMessage, OptimisticMessage, ToolPreferences,
-} from '@/types/conversation';
-import { createFrameBatcher } from '@/utils/frameBatcher';
-import { extendReply, writtenOf, type ReplyPiece } from '@/utils/replyPieces';
+} from '@/types/domain/conversation';
+import { extendReply, writtenOf, type ReplyPiece } from '@/utils/chat/replyPieces';
+import { createFrameBatcher } from '@/utils/ui/frameBatcher';
 
 import { isScopedConversation, setUiError } from './conversationActionHelpers';
 import { markVerificationInterrupted, VERIFICATION_WAIT_MS } from './messageMetadata';

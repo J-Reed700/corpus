@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
-import { captureChatReferenceToWorkspaceNote } from '@/utils/chatReferenceCapture';
+import { VaultAPI } from '@/lib/api/api';
+import { captureChatReferenceToWorkspaceNote } from '@/utils/chat/chatReferenceCapture';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { captureReference: vi.fn() };
   return { default: api, VaultAPI: api };
 });

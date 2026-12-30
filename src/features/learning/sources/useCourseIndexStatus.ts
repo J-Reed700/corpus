@@ -4,7 +4,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { downloadedModelsQueryOptions } from '@/features/model';
-import VaultAPI, { type ApiClient } from '@/lib/api';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { CourseIndexStatusDto } from '@/lib/bindings';
 import { useJobStatus, type JobDto } from '@/shared/jobs/jobs';
 import { learningCourseIndexStatusKey } from '@/shared/queryKeys/learningQueryKeys';

@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import { useLearningOutlineEvidence, useLearningLessonEvidence } from '@/features/learning/api/evidenceQueries';
 
 const mocks = vi.hoisted(() => ({ outline: vi.fn(), lesson: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningOutlineEvidence: mocks.outline,
   getLearningLessonEvidence: mocks.lesson,
 } }));

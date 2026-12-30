@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 
 export const TRANSCRIPTION_STATUS_QUERY_KEY = ['transcription', 'status'] as const;
 

@@ -7,8 +7,8 @@ import { ApiProvider } from '@/contexts/ApiContext';
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
 import type { RerankerStatusDto } from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { RerankerRow } from './RerankerRow';
 

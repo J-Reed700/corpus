@@ -17,14 +17,14 @@ import { hasUnsettledItems, useIndexing } from '@/features/files/hooks/useIndexi
 import { useNativeFileDrop } from '@/features/files/hooks/useNativeFileDrop';
 import { useBatchFileImportStore } from '@/features/files/stores/batchFileImportStore';
 import { useSpacesQuery } from '@/features/spaces';
-import { useToast } from '@/hooks/useToast';
+import { useToast } from '@/hooks/ui/useToast';
 import type { SourceGroup } from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationSpaceDto } from '@/types';
-import type { CustomCollection } from '@/types/fileBrowser';
-import { filterIndexablePaths, validateIndexablePath } from '@/utils/indexingFileValidation';
-import { mimeTypeForPath } from '@/utils/mimeTypes';
+import type { CustomCollection } from '@/types/domain/fileBrowser';
+import { filterIndexablePaths, validateIndexablePath } from '@/utils/files/indexingFileValidation';
+import { mimeTypeForPath } from '@/utils/files/mimeTypes';
 
 export interface BatchImportFileItem {
   path: string;

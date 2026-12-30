@@ -7,7 +7,7 @@ import {
   useHubHostStatusQuery,
   useHubSpokeStatusQuery,
 } from '@/features/hub/api/queries';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
 import { HostServerSettings } from './HostServerSettings';

@@ -1,8 +1,8 @@
 import { articleBlocks } from '@/features/reading/model/articleBlocks';
 import type { Relation } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { sanitizeFileName } from '@/utils/sanitize';
-import { isWebSource } from '@/utils/sourcePreview';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { isWebSource } from '@/utils/files/sourcePreview';
+import { sanitizeFileName } from '@/utils/formatting/sanitize';
 
 import { placeAnchors } from './anchors';
 import { headingTrail } from './headingTrail';

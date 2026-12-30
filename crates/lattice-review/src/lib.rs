@@ -19,35 +19,27 @@
 //! via [`events::ReviewEvents`].
 
 mod binding;
-mod binding_repository;
-mod diff_cache;
-mod diffs;
+mod diff;
 pub mod discussions;
-mod errors;
 pub mod events;
-mod filters;
-mod fingerprint;
 pub mod forge;
-mod globs;
 pub mod handoff;
-mod interdiff;
 mod kept;
-mod lens_prompts;
-mod notes;
 pub mod pass;
 mod prompt;
-mod reanchor;
-mod references;
 mod repository;
 pub mod service;
 mod session;
-mod snapshots;
 mod sources;
-mod spooled;
+mod support;
 mod tools;
 pub mod turn;
-mod unified;
 mod watcher;
+
+use diff::{cache as diff_cache, reanchor, unified};
+use prompt::lens_prompts;
+use repository::binding as binding_repository;
+use support::{errors, fingerprint, globs, notes, references};
 
 #[cfg(any(test, feature = "test-support"))]
 #[allow(

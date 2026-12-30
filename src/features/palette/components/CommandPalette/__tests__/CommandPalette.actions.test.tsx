@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
 import { useToastStore } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
-import { logger } from '@/utils/logger';
+import { deferred } from '@/tests/helpers/deferred';
+import { logger } from '@/utils/diagnostics/logger';
 
 import { CommandPalette } from '../CommandPalette';
 import { CommandPaletteDialog } from '../CommandPaletteDialog';

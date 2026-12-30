@@ -6,16 +6,16 @@ import { CUSTOM_COLLECTIONS_QUERY_KEY } from '@/features/files/hooks/useCustomCo
 import { INDEXED_FOLDERS_QUERY_KEY } from '@/features/files/hooks/useIndexedFoldersQuery';
 import { INDEXING_ACTIVITIES_QUERY_KEY, INDEXING_STATUS_QUERY_KEY } from '@/features/files/hooks/useIndexingStatusQuery';
 import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files/hooks/useLibraryDocumentsQuery';
-import VaultAPI, { type ApiClient } from '@/lib/api';
-import { describeFailure } from '@/lib/errorHandling';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { fetchMemberships } from '@/shared/conversations/memberships';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import { LEARNING_SPACE_DOCUMENTS_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { unwrapApiResult } from '@/types/api/result';
-import type { DocumentMetadata } from '@/types/fileBrowser';
-import { isHttpUrl } from '@/utils/sourcePreview';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
+import { isHttpUrl } from '@/utils/files/sourcePreview';
 
 import { THEMES_QUERY_KEY } from './useClustersQuery';
 

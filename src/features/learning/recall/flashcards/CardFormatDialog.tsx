@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { settingsFieldClass } from '@/components/ui/SettingsSection';
+import { settingsFieldClass } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import {
   initialChoicesForCard,
   validateCardAnswerDraft,

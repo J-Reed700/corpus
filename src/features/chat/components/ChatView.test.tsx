@@ -6,13 +6,13 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
-import { deferred } from '@/tests/deferred';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { ChatView } from './ChatView';
 
@@ -39,8 +39,8 @@ vi.mock('@/features/chat/hooks/useDocumentLinkRequest', () => ({
 }));
 vi.mock('@/features/chat/stores/conversationUiStore', () => ({ conversationUiStore: { setState: h.uiSetState } }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
-vi.mock('@/utils/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
-vi.mock('@/utils/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
+vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
+vi.mock('@/utils/chat/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
 vi.mock('@/features/chat/components/ChatPanel', () => ({ ChatPanel: () => <div data-testid="chat-panel" /> }));
 vi.mock('@/features/chat/components/ConversationSidebar', () => ({
   ConversationSidebar: ({ onCollapse }: { onCollapse: () => void }) => (

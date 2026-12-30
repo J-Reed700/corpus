@@ -9,7 +9,7 @@ import {
   workspaceNotesQueryOptions,
 } from '@/features/journal/api/queries';
 import { useJournalNote } from '@/features/journal/hooks/useJournalNote';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 
@@ -18,7 +18,7 @@ const createWorkspaceNote = vi.fn();
 const updateWorkspaceNote = vi.fn();
 const deleteWorkspaceNote = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     listWorkspaceNotes: (...args: unknown[]) => listWorkspaceNotes(...args),
     createWorkspaceNote: (...args: unknown[]) => createWorkspaceNote(...args),

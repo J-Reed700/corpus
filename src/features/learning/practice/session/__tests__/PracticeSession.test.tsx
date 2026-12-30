@@ -13,8 +13,8 @@ import { sessionApi } from '../sessionApi';
 import { createFakeKind, flushDraft } from './fakeKind';
 import { practiceCheck, practiceDebrief, practiceHint, practiceSession } from './fixtures';
 
-vi.mock('@/lib/api', () => ({ default: {}, VaultAPI: {} }));
-vi.mock('@/lib/apiResult', () => {
+vi.mock('@/lib/api/api', () => ({ default: {}, VaultAPI: {} }));
+vi.mock('@/lib/contracts/apiResult', () => {
   let count = 0;
   return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, isConflict: () => false };
 });

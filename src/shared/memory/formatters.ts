@@ -3,7 +3,7 @@ import type {
   MemoryCatalogItemDto,
   MemoryRevisionDto,
 } from '@/lib/bindings';
-import { localDayOf } from '@/utils/validityDates';
+import { localDayOf } from '@/utils/formatting/validityDates';
 
 /**
  * Pure presentation helpers for Memory Workspace & Memory Hub Control Plane.

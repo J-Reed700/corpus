@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { NumberStepper } from '@/components/ui/number-stepper';
+import { Button } from '@/components/ui/primitives/button';
 import { useOperationIds, useUpdateQuizSettings } from '@/features/learning/quizzes/useQuizzes';
 import type { LearningQuizSettingsDto } from '@/lib/bindings';
 

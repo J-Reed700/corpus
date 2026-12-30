@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import type { JournalSynthesisDto } from '@/lib/bindings';
 import { apiCall } from '@/shared/ipc/transport';
 import { JOB_STATUS_EVENT, type JobDto } from '@/shared/jobs/jobs';
@@ -17,7 +17,7 @@ import { useSynthesisPanel } from './synthesisPanel';
 import { SynthesisProgress } from './SynthesisProgress';
 
 const mocks = vi.hoisted(() => ({ listeners: new Map<string, Set<(event: { payload: unknown }) => void>>() }));
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { quickCapture: vi.fn(), listWorkspaceNotes: vi.fn(), updateWorkspaceNote: vi.fn() };
   return { VaultAPI: api, default: api };
 });

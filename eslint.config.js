@@ -110,7 +110,7 @@ const FEATURE_PUBLIC_SURFACE_ZONES = BARREL_ENFORCED_FEATURES.map((feature) => (
 const IMPORT_ZONES = [
   {
     target: './src/features',
-    from: './src/components/RootLayout.tsx',
+    from: './src/components/Layout/RootLayout.tsx',
     message: 'Features cannot import the app shell. Put shared constants in src/shared.',
   },
   {
@@ -175,9 +175,11 @@ const IMPORT_ZONES = [
     // src/components holds shared UI plus the app shell (Layout,
     // RootLayout), which composes features and so is not listed.
     target: [
-      './src/components/ConfirmDialog', './src/components/EmptyState', './src/components/ErrorBoundary',
-      './src/components/ErrorToast', './src/components/LoadingState', './src/components/Skeleton',
-      './src/components/TiptapEditor', './src/components/Toast', './src/components/ui',
+      './src/components/CodeExcerpt', './src/components/ConfirmDialog', './src/components/EmptyState',
+      './src/components/ErrorBoundary', './src/components/ErrorToast', './src/components/LoadingState',
+      './src/components/MediaLightbox', './src/components/OpenModelSettingsButton', './src/components/PlainError',
+      './src/components/Skeleton', './src/components/SurfaceSwitch', './src/components/TiptapEditor',
+      './src/components/Toast', './src/components/WaitingNotice', './src/components/ui',
       './src/stores', './src/utils',
     ],
     from: './src/features',
@@ -205,7 +207,7 @@ const RAW_INVOKE_IMPORTS = [
 ];
 
 const VIEW_BACKEND_IMPORTS = [
-  '@/lib/api', '**/lib/api',
+  '@/lib/api', '**/lib/api', '@/lib/api/api', '**/lib/api/api',
   '@/lib/bindings', '**/lib/bindings',
   '@/shared/ipc/**', '**/shared/ipc/**',
   '**/api/client', '**/api/*Client', '**/files/api/documents', '**/learning/api/lessonReview',
@@ -337,7 +339,7 @@ function ratchet(name, files, breaksRule) {
 const valueImportSources = (text) =>
   [...text.matchAll(/^\s*(?:import|export)\s+(?!type\s)[^;]*?\bfrom\s+['"]([^'"]+)['"]/gm)].map((match) => match[1]);
 const isBackendSource = (source) =>
-  /(^|\/)(lib\/api|lib\/bindings|api\/client|api\/[^/]*Client|files\/api\/documents)$/.test(source) || /(^|\/)shared\/ipc(\/|$)/.test(source);
+  /(^|\/)(lib\/api(\/api)?|lib\/bindings|api\/client|api\/[^/]*Client|files\/api\/documents)$/.test(source) || /(^|\/)shared\/ipc(\/|$)/.test(source);
 
 // View files that imported VaultAPI, a feature client or the transport when
 // the rule arrived. Do not add to this list: move the file's backend calls
@@ -675,7 +677,7 @@ export default [
         {
           patterns: [
             {
-              group: ['@/lib/api', '**/lib/api', '@/lib/bindings', '**/lib/bindings', '@/features/**/api/**', '**/features/**/api/**', '@/shared/ipc/**', '**/shared/ipc/**', '@tauri-apps/**'],
+              group: ['@/lib/api', '**/lib/api', '@/lib/api/api', '**/lib/api/api', '@/lib/bindings', '**/lib/bindings', '@/features/**/api/**', '**/features/**/api/**', '@/shared/ipc/**', '**/shared/ipc/**', '@tauri-apps/**'],
               message: 'Backend access is prohibited in Zustand stores. Use a React Query hook or service.',
             },
             { group: ['@/components/**', '**/components/**', '@/features/**/components/**'], message: 'Stores cannot depend on view modules.' },
@@ -692,7 +694,7 @@ export default [
     ignores: ['**/__tests__/**', '**/*.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{
-        group: ['@/lib/api', '**/lib/api', '@/lib/bindings', '**/lib/bindings', '@/features/**/api/**', '**/features/**/api/**', '@/shared/ipc/**', '**/shared/ipc/**', '@tauri-apps/**'],
+        group: ['@/lib/api', '**/lib/api', '@/lib/api/api', '**/lib/api/api', '@/lib/bindings', '**/lib/bindings', '@/features/**/api/**', '**/features/**/api/**', '@/shared/ipc/**', '**/shared/ipc/**', '@tauri-apps/**'],
         message: 'Use the sidebar query/mutation hooks instead of accessing the backend from a view.',
       }] }],
     },

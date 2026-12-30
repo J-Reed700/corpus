@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { CitationCard, fromStudySource } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
 import type { StudySourceDto } from '@/lib/bindings';

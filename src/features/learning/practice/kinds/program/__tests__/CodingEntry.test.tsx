@@ -14,8 +14,8 @@ import { CodingEntry, type CodingBuildChoice } from '../CodingEntry';
 import { programApi } from '../programApi';
 import { programSession } from './fixtures';
 
-vi.mock('@/lib/api', () => ({ default: {}, VaultAPI: {} }));
-vi.mock('@/lib/apiResult', () => {
+vi.mock('@/lib/api/api', () => ({ default: {}, VaultAPI: {} }));
+vi.mock('@/lib/contracts/apiResult', () => {
   let count = 0;
   return { newId: () => `id-${++count}`, unwrap: <T,>(value: T) => value, isConflict: () => false };
 });

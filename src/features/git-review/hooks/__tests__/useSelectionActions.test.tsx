@@ -8,7 +8,7 @@ import { useReviewViewStore, type LineSelection } from '../../stores/reviewViewS
 import { useSelectionActions } from '../useSelectionActions';
 
 const navigate = vi.hoisted(() => vi.fn());
-vi.mock('@/hooks/useAppNavigate', () => ({ useAppNavigate: () => navigate }));
+vi.mock('@/hooks/app/useAppNavigate', () => ({ useAppNavigate: () => navigate }));
 
 const picked: LineSelection = { path: 'src/a.rs', side: 'head', startLine: 7, lineCount: 2 };
 const titles = () => useToastStore.getState().toasts.map((toast) => toast.title);

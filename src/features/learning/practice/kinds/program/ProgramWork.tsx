@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 
 import { programApi } from './programApi';
 import { RunBar } from './RunBar';

@@ -11,7 +11,7 @@ import type {
   SnapshotNoteDto,
   TeachingSettleDto,
 } from '@/lib/bindings';
-import { failureToError } from '@/lib/errorHandling';
+import { failureToError } from '@/lib/errors/errorHandling';
 import { refreshAffected } from '@/shared/edits/affected';
 import { learningClaimReviewKey, learningPlanKey, learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
 import type { ApiResult } from '@/types';

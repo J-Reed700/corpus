@@ -1,6 +1,6 @@
 import { Globe, Lock, Shield, ShieldAlert } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import {
   normalizeSensitivity,
   SENSITIVITY_META,

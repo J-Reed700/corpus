@@ -11,7 +11,7 @@ import {
 import { MessageCircle, PanelLeft, PenLine, Plus } from 'lucide-react';
 
 import { Button, IconButton } from '@/components/ui';
-import { SidebarSearch, SidebarTabs } from '@/components/ui/SidebarHeader';
+import { SidebarSearch, SidebarTabs } from '@/components/ui/layout/SidebarHeader';
 import { EntryListItem } from '@/features/journal/components/EntryListItem';
 import { JournalCalendarPopover } from '@/features/journal/components/JournalCalendarPopover';
 import { JournalPickerMenu } from '@/features/journal/components/JournalPickerMenu';

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { ConversationFilterMode } from '@/shared/conversations/conversationsStore.types';
-import type { OptimisticMessage, RetrievalTrace, TurnModel, TurnStep } from '@/types/conversation';
+import type { OptimisticMessage, RetrievalTrace, TurnModel, TurnStep } from '@/types/domain/conversation';
 
 export interface ConversationUiState {
   selectedSpaceId: string | null;

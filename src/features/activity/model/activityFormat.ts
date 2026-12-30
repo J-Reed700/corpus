@@ -3,7 +3,7 @@ import {
   formatBytes as canonicalFormatBytes,
   formatTimeLeft as canonicalFormatTimeLeft,
   progressPercent,
-} from '@/utils/formatters';
+} from '@/utils/formatting/formatters';
 
 export function formatBytes(bytes: number): string {
   return canonicalFormatBytes(bytes, { fixedDecimals: true, decimals: 1 });

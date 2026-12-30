@@ -1,5 +1,5 @@
 import { spaceGlyphColor } from '@/features/spaces/model/spaces';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 export interface SpaceGlyphProps {
   space: { id: string; icon?: string | null; accentColor?: string | null };

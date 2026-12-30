@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ResearchDeck } from '@/features/chat/components/turn/ResearchDeck';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 
 const openExternalUrl = vi.hoisted(() => vi.fn(async () => true));
-vi.mock('@/utils/openExternalUrl', () => ({ openExternalUrl }));
+vi.mock('@/utils/ui/openExternalUrl', () => ({ openExternalUrl }));
 
 const step = (overrides: Partial<TurnStep> & Pick<TurnStep, 'id' | 'kind'>): TurnStep => ({
   label: 'Doing something',

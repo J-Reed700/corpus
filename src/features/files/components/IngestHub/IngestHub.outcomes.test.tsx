@@ -33,7 +33,7 @@ const h = vi.hoisted(() => ({
   fetchCorpusShape: vi.fn(),
 }));
 
-vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ toast: h.toast }) }));
+vi.mock('@/hooks/ui/useToast', () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock('@/features/corpus-shape/hooks/useCorpusShapeQuery', () => ({ fetchCorpusShape: h.fetchCorpusShape }));
 vi.mock('@/features/files/components/Ingest/UrlImport', () => ({
   UrlImport: ({ onImportComplete }: { onImportComplete: (success: boolean, url: string) => void }) => (

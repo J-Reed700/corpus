@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { SectionLoading } from '@/components/LoadingState';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { toast } from '@/stores/toastStore';
 
 import { useCreateReview, useDeleteReview, useRepository, useReviews } from '../api/queries';

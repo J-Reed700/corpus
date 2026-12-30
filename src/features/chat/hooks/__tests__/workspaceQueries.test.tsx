@@ -5,11 +5,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCreateJournalMutation, useJournalsQuery, useSidebarBookmarksQuery } from '@/features/chat/hooks/workspaceQueries';
-import { VaultAPI } from '@/lib/api';
-import { queryClient } from '@/lib/queryClient';
+import { VaultAPI } from '@/lib/api/api';
+import { queryClient } from '@/lib/query/queryClient';
 
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { listJournals: vi.fn(), createJournal: vi.fn(), listMessageBookmarks: vi.fn() };
   return { VaultAPI: mockApi, default: mockApi };
 });

@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { toast, useToastStore } from '@/stores/toastStore';
 
 import { useVaultConflictListener } from './useVaultConflictListener';

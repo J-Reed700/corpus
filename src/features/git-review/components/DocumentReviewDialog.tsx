@@ -2,12 +2,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { BookOpen, FileText, FolderOpen, Search, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import { Input } from '@/components/ui/input';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { cn } from '@/lib/dom/utils';
 import type { DocumentMetadata } from '@/types';
 
 import { LensPicker } from './LensPicker';

@@ -10,7 +10,7 @@ import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 // The review screen serves a published lesson's unverified statements too (design-settle-published.md): its
 // Edit form says the user's sentence replaces the published one, where a draft's says it is checked on resume.
 const api = vi.hoisted(() => ({ review: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, getLearningLessonAudit: api.audit, getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),
 } }));

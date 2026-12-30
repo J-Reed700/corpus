@@ -17,7 +17,7 @@ import type {
   LearningProgramDto,
 } from '@/lib/bindings';
 import { learningQuizFormKey } from '@/shared/queryKeys/learningQueryKeys';
-import { lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/learningStudioFixtures';
+import { lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 
 const api = vi.hoisted(() => ({
   prepareLessons: vi.fn(),
@@ -27,8 +27,8 @@ const api = vi.hoisted(() => ({
   resetPreparation: vi.fn(),
 }));
 
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
+vi.mock('@/lib/api/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/api')>()),
   default: {
     prepareLearningLessons: api.prepareLessons,
     cancelLearningGenerationJob: api.cancelJob,

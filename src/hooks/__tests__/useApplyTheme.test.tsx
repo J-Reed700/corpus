@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { useApplyTheme, useEffectiveTheme } from '../useApplyTheme';
+import { useAppearanceStore } from '@/stores/appearanceStore';
+
+import { useApplyTheme, useEffectiveTheme } from '../app/useApplyTheme';
 
 const settings = vi.hoisted(() => ({ theme: 'system', loaded: true }));
 vi.mock('@/shared/settings/useSettingsQuery', () => ({
@@ -12,8 +14,10 @@ beforeEach(() => {
   settings.theme = 'system';
   settings.loaded = true;
   localStorage.clear();
+  useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
 });
 afterEach(() => {
+  window.__LATTICE_WINDOW_MATERIAL__ = undefined;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -97,4 +101,26 @@ it('suppresses CSS transitions synchronously during a theme switch and cleans up
   expect(removeAttributeSpy).toHaveBeenCalledWith('data-theme-switching');
   expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   expect(document.documentElement).not.toHaveAttribute('data-theme-switching');
+});
+
+it('applies color palette preset and vibrancy attributes to the document root', () => {
+  settings.theme = 'dark';
+  renderHook(useApplyTheme);
+  expect(document.documentElement).toHaveAttribute('data-preset', 'copper');
+  expect(document.documentElement).toHaveAttribute('data-vibrancy', 'on');
+
+  act(() => {
+    useAppearanceStore.getState().setPreset('obsidian');
+    useAppearanceStore.getState().setVibrancy(false);
+  });
+  expect(document.documentElement).toHaveAttribute('data-preset', 'obsidian');
+  expect(document.documentElement).toHaveAttribute('data-vibrancy', 'off');
+});
+
+it('leaves the window see-through only where the system draws a material behind it', () => {
+  renderHook(useApplyTheme).unmount();
+  expect(document.documentElement).not.toHaveAttribute('data-window-material');
+  window.__LATTICE_WINDOW_MATERIAL__ = true;
+  renderHook(useApplyTheme);
+  expect(document.documentElement).toHaveAttribute('data-window-material');
 });

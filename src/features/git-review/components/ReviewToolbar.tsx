@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 
 import { CheckCheck, EyeOff, MessagesSquare, PanelLeft, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react';
 
-import { SurfaceSwitch } from '@/components/SurfaceSwitch';
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { SurfaceSwitch } from '@/components/SurfaceSwitch/SurfaceSwitch';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
 import { EditToggle } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { ComparisonTrigger } from './ComparisonTrigger';
 import { FilterBar, type FilterEditRequest } from './FilterBar';

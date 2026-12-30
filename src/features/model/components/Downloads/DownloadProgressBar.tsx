@@ -1,4 +1,4 @@
-import type { DownloadState } from '@/types/downloads';
+import type { DownloadState } from '@/types/models/downloads';
 
 import { STATE_BAR_CLASS } from './downloadFormat';
 

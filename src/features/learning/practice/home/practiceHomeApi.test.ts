@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isConflict } from '@/lib/apiResult';
+import { isConflict } from '@/lib/contracts/apiResult';
 
 import { practiceHomeApi } from './practiceHomeApi';
 
 const call = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/studyActivity', () => ({ studyActivityCall: call }));
+vi.mock('@/lib/lifecycle/studyActivity', () => ({ studyActivityCall: call }));
 
 beforeEach(() => call.mockReset());
 

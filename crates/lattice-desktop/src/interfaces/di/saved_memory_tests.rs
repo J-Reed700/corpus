@@ -4,7 +4,7 @@ use super::Container;
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::memory::commands::memory_create_impl;
 use crate::features::memory::dto::MemoryCreateRequestDto;
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::tests::common::migrated_database;
 use lattice_core::application::ports::{EmbeddingPort, NoopHubSpokeTrigger};
 use lattice_core::shared::error::Result;
 use std::sync::Arc;
@@ -35,8 +35,7 @@ impl EmbeddingPort for OneMeaning {
 #[tokio::test]
 async fn a_memory_saved_on_the_memory_page_is_found_by_meaning() -> anyhow::Result<()> {
     let data = tempfile::tempdir()?;
-    let database = DatabaseConnection::new(data.path().join("app.db")).await?;
-    initialize_database(database.database()).await?;
+    let database = migrated_database(data.path().join("app.db")).await?;
     let db = database.database().clone();
     let container =
         Container::new(db.clone(), None, data.path().to_path_buf(), Arc::default()).await?;
@@ -95,8 +94,7 @@ async fn accepted_hub_proposals_are_indexed_for_semantic_recall() -> anyhow::Res
     };
 
     let data = tempfile::tempdir()?;
-    let database = DatabaseConnection::new(data.path().join("app.db")).await?;
-    initialize_database(database.database()).await?;
+    let database = migrated_database(data.path().join("app.db")).await?;
     let db = database.database().clone();
     let container =
         Container::new(db.clone(), None, data.path().to_path_buf(), Arc::default()).await?;

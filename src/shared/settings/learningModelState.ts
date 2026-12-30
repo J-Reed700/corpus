@@ -1,6 +1,6 @@
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import { modelRefLabel } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import { modelRefLabel } from '@/utils/chat/chatModelSelection';
 
 type LearningModelState =
   | { kind: 'unset' }

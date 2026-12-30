@@ -22,7 +22,7 @@ import type {
 } from '@/lib/bindings';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import type { DocumentMetadata, SearchResult } from '@/types';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 describe('sourceAdapter canonical mappings', () => {
   it('never takes an ID made up for the reader for a vault document', () => {

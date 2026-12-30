@@ -8,12 +8,13 @@ import { useApi } from '@/contexts/ApiContext';
 import { openDocumentFile, openFilePath } from '@/features/files';
 import { fromSearchResult, type ResolvedReaderTarget } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
+import { scaleFusedScores } from '@/features/search/fusedScores';
 import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
-import { useDebounce } from '@/hooks/useDebounce';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
+import { useDebounce } from '@/hooks/ui/useDebounce';
+import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { cn } from '@/lib/dom/utils';
 import type { SearchResult } from '@/types';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { SearchEmptyState } from './SearchEmptyState';
 import { extractSearchFacets, filterSearchResults } from './searchFacets';
@@ -208,15 +209,7 @@ function SearchInterfaceBody({
       }))
       .sort((a, b) => b.score - a.score);
 
-    const maxScore = deduplicated[0]?.score ?? 0;
-    if (maxScore > 0 && maxScore < 0.1) {
-      return deduplicated.map((result) => ({
-        ...result,
-        score: Math.min(1, result.score / maxScore),
-      }));
-    }
-
-    return deduplicated;
+    return scaleFusedScores(deduplicated);
   }, [results]);
 
   const facets = useMemo(() => extractSearchFacets(groupedResults), [groupedResults]);

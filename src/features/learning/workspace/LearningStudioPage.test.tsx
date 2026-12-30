@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,12 +11,12 @@ import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import { formItem, quizForm, quizOverview } from '@/features/learning/quizzes/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import type { ExportAllLearningPacksResultDto, LearningGenerationJob, LearningLessonDto, LearningModuleDto, LearningProgramDto, LearningProgramSummaryDto, LearningOutlineProgressDto } from '@/lib/bindings';
-import { queryClient as activityClient } from '@/lib/queryClient';
-import { STUDY_ACTIVITY_KEY, type StudyActivity } from '@/lib/studyActivity';
+import { STUDY_ACTIVITY_KEY, type StudyActivity } from '@/lib/lifecycle/studyActivity';
+import { queryClient as activityClient } from '@/lib/query/queryClient';
 import { readDraft } from '@/shared/drafts/drafts';
-import { deferred } from '@/tests/deferred';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import { deferred } from '@/tests/helpers/deferred';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 
 vi.mock('@/features/learning/practice/practical/PracticalWorkbenchPanel', () => ({ PracticalWorkbenchPanel: () => <label>Lab scratchpad<input aria-label="Lab scratchpad" /></label> }));
@@ -51,11 +51,11 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(), get: vi.fn(), generate: vi.fn(), repair: vi.fn(), cancel: vi.fn(), accept: vi.fn(), prepare: vi.fn(), prepareModule: vi.fn(), prepareAhead: vi.fn(), complete: vi.fn(), startQuiz: vi.fn(), form: vi.fn(),
   documents: vi.fn(), plan: vi.fn(), memory: vi.fn(), flush: vi.fn(), decks: vi.fn(), deck: vi.fn(), outlineEvidence: vi.fn(), exportAll: vi.fn(),
 }));
-vi.mock('@/lib/pendingSaves', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/pendingSaves')>(),
+vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>(),
   flushPendingSaves: mocks.flush,
 }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: mocks.documents().map((doc: { id: string; fileName: string }) => ({ documentId: doc.id, fileName: doc.fileName, category: null, modifiedAt: null })) }),
   listLearningPrograms: mocks.list,

@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { anchoredCardDetails, CitationCard, isWebSource } from '@/features/reading/citations';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 interface GroupedSourceChunk {
   key: string;

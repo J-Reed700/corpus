@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import DOMPurify from 'dompurify';
 import { FileQuestion } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { formatBytes } from '@/utils/formatters';
+import { svgImageUrl } from '@/lib/dom/svgImage';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { imageMimeType, type ExplorerBinaryPreviewKind, type ExplorerTextPreviewKind } from '../model/previewKind';
 
@@ -55,16 +55,7 @@ export type ExplorerDocumentPreviewProps =
     };
 
 function SvgPreview({ text, fileName }: { text: string; fileName: string }) {
-  const src = useMemo(() => {
-    const clean = DOMPurify.sanitize(text, {
-      USE_PROFILES: { svg: true, svgFilters: true },
-      ADD_TAGS: ['use'],
-      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'foreignObject'],
-      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
-    });
-    if (!clean.trim()) return null;
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(clean)}`;
-  }, [text]);
+  const src = useMemo(() => svgImageUrl(text), [text]);
 
   if (!src) {
     return (

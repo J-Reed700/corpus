@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SplitHandle } from '../SplitHandle';
+import { SplitHandle } from '../layout/SplitHandle';
 
 function renderHandle(side: 1 | -1 = 1, width = 300) {
   const onResize = vi.fn();

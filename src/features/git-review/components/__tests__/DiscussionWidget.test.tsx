@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import type * as Wire from '@/lib/bindings';
 import { readDraft, setDraft } from '@/shared/drafts/drafts';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { commentFixture, discussionFixture, draftFixture } from '../../__tests__/discussionFixtures';
 import { fileEdit, resetFileEdit } from '../../__tests__/fileEditMock';

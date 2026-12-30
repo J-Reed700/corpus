@@ -5,9 +5,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { InsightMessage } from '@/features/journal/components/InsightMessage';
 import { citationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import type { ReplyPieceDto, SupportDto } from '@/lib/bindings';
-import { reply } from '@/tests/replyFixtures';
+import { reply } from '@/tests/fixtures/replyFixtures';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
-import { withoutMarks } from '@/utils/replyPieces';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 vi.mock('@/features/reading/components/CitationHoverCard', async () => await vi.importActual('@/features/reading/components/CitationHoverCard'));
 

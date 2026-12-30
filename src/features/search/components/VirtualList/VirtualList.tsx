@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import type { SearchResult as SearchResultType } from '@/types';
-import { createObserveElementRect } from '@/utils/virtualizerRect';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 import { SearchResult } from '../SearchResult';
 

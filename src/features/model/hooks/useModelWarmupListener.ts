@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { TauriEventNames, EventSchemas, listenValidated } from '@/types/events';
+import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
 
 import { LEARNING_WINDOW_SHORTFALL_QUERY_KEY } from './useLearningWindowShortfall';
 import { LOADED_MODELS_QUERY_KEY } from './useLoadedModels';

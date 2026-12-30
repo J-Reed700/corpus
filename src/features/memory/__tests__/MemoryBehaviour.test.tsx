@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { catalogOf, memory, ok, refuse, renderWorkspace, rowLabels, targetsOf } from './support';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }));

@@ -8,7 +8,7 @@ import { TeachingFindings } from '@/features/learning/lessons/review/TeachingFin
 import type { TeachingFindingDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ settle: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { settleLearningTeachingFindings: api.settle } }));
+vi.mock('@/lib/api/api', () => ({ default: { settleLearningTeachingFindings: api.settle } }));
 
 const ok = <T,>(data: T) => ({ ok: true, data });
 

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 
 import { wasSent, type PendingHandoff } from '../model/handoff';
 

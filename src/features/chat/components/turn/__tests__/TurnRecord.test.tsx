@@ -8,7 +8,7 @@ import type {
   RetrievalTrace,
   TurnRecord as TurnRecordData,
   TurnStep,
-} from '@/types/conversation';
+} from '@/types/domain/conversation';
 
 
 const step = (overrides: Partial<TurnStep> & Pick<TurnStep, 'id' | 'kind'>): TurnStep => ({
@@ -71,6 +71,23 @@ describe('TurnRecord', () => {
     expect(line).toHaveTextContent('4 of 5 claims backed');
     expect(line).toHaveTextContent('qwen3-30b');
     expect(line).toHaveTextContent('12.4s');
+  });
+
+  it('shows average generation speed when completion tokens and generation time are recorded', () => {
+    render(
+      <TurnRecord
+        trace={null}
+        record={record({
+          timing: { totalMs: 2500, routerMs: 0, retrievalMs: 0, generationMs: 2000, verificationMs: 0, toolMs: 0 },
+          tokens: { completion: 150, contextUsed: 4200 },
+        })}
+        liveSteps={null}
+        isPending={false}
+        isWriting={false}
+        verification={null}
+      />
+    );
+    expect(screen.getByTitle('Average generation speed')).toHaveTextContent('75.0 t/s');
   });
 
   it.each([

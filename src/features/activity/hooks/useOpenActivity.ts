@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 
 import { useDownloadState } from '@/features/model/shell';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { ActivityEntryDto } from '@/lib/bindings';
-import { surfaceHref } from '@/shared/surfaces';
+import { surfaceHref } from '@/shared/navigation/surfaces';
 
 /** Whether an item has somewhere to open: its course, lesson, folder or chat, or the downloads drawer. */
 export function canOpenActivity(item: Pick<ActivityEntryDto, 'kind' | 'target'>): boolean {

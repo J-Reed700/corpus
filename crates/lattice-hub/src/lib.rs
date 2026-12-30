@@ -19,11 +19,10 @@
 
 #![deny(unsafe_code)]
 
+pub mod core;
 pub mod domain;
-pub mod hub;
-pub mod policy;
-pub mod ports;
-pub mod use_cases;
+
+pub use core::{hub, policy, ports, use_cases};
 
 pub use hub::{
     AvailableOperations, Hub, HubBuilder, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts,

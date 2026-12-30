@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MessageActions } from '@/features/chat/components/MessageActions';
 import { TangentSelectionContext } from '@/features/chat/components/tangents/TangentSelection';
-import { render } from '@/tests/renderWithQueryClient';
-import type { SourceWithMetadata } from '@/types/conversation';
+import { render } from '@/tests/helpers/renderWithQueryClient';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 vi.mock('@/features/model/hooks/useActiveModels', () => ({ useActiveModels: () => ({ activeModels: null }) }));

@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 
 import { requestWindowReload } from '@/shared/runtime/reloadGuard';
 
-import { getUserFriendlyMessage } from '../../utils/redact';
+import { getUserFriendlyMessage } from '../../utils/diagnostics/redact';
 
 export interface SectionErrorProps {
   error: Error;

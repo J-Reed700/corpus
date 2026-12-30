@@ -58,7 +58,7 @@ const WINDOW_SEPARATOR: &str = "\n[…]\n";
 
 /// Sorts the sentences of a tutor's reply that cite nothing. A sentence that
 /// does both goes with the claims, so a false one stays flagged whatever
-/// surrounds it. See evals/tutor/2026-11-02-FIRST-RUNS.md.
+/// surrounds it. See evals/tutor/reports/2026-11-02-FIRST-RUNS.md.
 const SESSION_TALK_INSTRUCTIONS: &str = "A tutor's reply is being checked against its course. Below are sentences from its replies, each with its name. Some state something about the subject being taught; those must be checked. Others only run the session: greeting, praising or correcting the learner's words in general terms, saying what comes next, what was saved or how many cards are left, asking the learner to do something. Mark the sentences that only run the session: write {\"marks\": [{\"at\": \"<name>\"}]} with one entry for each, naming the sentence in `at`, and an empty list when none does. Leave out every sentence that states something about the subject. When a sentence does both, leave it out.";
 
 struct SessionTalk;

@@ -7,8 +7,8 @@ import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 
 import { requestWindowReload } from '@/shared/runtime/reloadGuard';
 
-import { diagnostics } from '../../utils/diagnostics';
-import { sanitizeErrorMessage } from '../../utils/redact';
+import { diagnostics } from '../../utils/diagnostics/diagnostics';
+import { sanitizeErrorMessage } from '../../utils/diagnostics/redact';
 
 export interface ErrorBoundaryProps {
   children: ReactNode;

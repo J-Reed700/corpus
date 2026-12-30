@@ -16,8 +16,8 @@ import {
   Globe,
 } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
-import { type DocumentMetadata, getFileExtension } from '@/types/fileBrowser';
+import { cn } from '@/lib/dom/utils';
+import { type DocumentMetadata, getFileExtension } from '@/types/domain/fileBrowser';
 
 interface FileIconProps {
   file: DocumentMetadata;

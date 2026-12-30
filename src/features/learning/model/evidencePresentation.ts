@@ -1,6 +1,6 @@
 import type { AnchoredOccurrence } from '@/features/reading';
 import type { LearningCitationDto, LearningClaimEvidenceDto, LearningClaimPartDto, LearningEvidencePassageDto, LearningLessonEvidenceDto, LearningOutlineCitationDto, LearningOutlineCitationTarget, LearningOutlineEvidenceDto } from '@/lib/bindings';
-import type { ClaimVerdict } from '@/types/conversation';
+import type { ClaimVerdict } from '@/types/domain/conversation';
 
 export function passageKey(passage: LearningEvidencePassageDto): string {
   return `${passage.sourceVersionId}:${passage.startByte}:${passage.endByte}`;

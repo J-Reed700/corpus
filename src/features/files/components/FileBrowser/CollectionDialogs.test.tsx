@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CustomCollection, DocumentMetadata } from '@/types/fileBrowser';
+import type { CustomCollection, DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { AddToCollectionDialog, CollectionDocumentsDialog, RenameCollectionDialog } from './CollectionDialogs';
 

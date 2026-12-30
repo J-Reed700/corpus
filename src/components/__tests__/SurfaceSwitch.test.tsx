@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { surfaceHref } from '@/shared/surfaces';
+import { surfaceHref } from '@/shared/navigation/surfaces';
 
-import { SurfaceSwitch } from '../SurfaceSwitch';
+import { SurfaceSwitch } from '../SurfaceSwitch/SurfaceSwitch';
 
 function Where() {
   const location = useLocation();

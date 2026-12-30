@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { BookOpen, FileText, Globe, MessageSquare } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import type { SearchResult as SearchResultType } from '@/types';
 
 import {

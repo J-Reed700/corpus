@@ -1,5 +1,5 @@
-import { type DocumentMetadata } from '@/types/fileBrowser';
-import { isHttpUrl } from '@/utils/sourcePreview';
+import { type DocumentMetadata } from '@/types/domain/fileBrowser';
+import { isHttpUrl } from '@/utils/files/sourcePreview';
 
 export const isAbsolutePath = (path: string): boolean =>
   path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path);

@@ -312,9 +312,18 @@ impl HttpDownloadEngine {
     }
 
     fn check_disk_space(destination: &Path, required_bytes: u64) -> Result<(), DownloadError> {
-        let disks = Disks::new_with_refreshed_list();
-
         let dest_path = destination.parent().unwrap_or(destination);
+        let disks = match Disks::new_with_refreshed_list() {
+            Ok(disks) => disks,
+            Err(error) => {
+                warn!(
+                    path = %dest_path.display(),
+                    %error,
+                    "Could not list the disks, skipping space check"
+                );
+                return Ok(());
+            }
+        };
 
         // Several mount points can prefix one path (`/` and
         // `/Volumes/External` on macOS). The most specific/longest mount is

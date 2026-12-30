@@ -5,7 +5,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 
 import { useConversationsController } from '../useConversationsController';
 

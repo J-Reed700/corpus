@@ -13,9 +13,9 @@ import { type FC, useEffect, useMemo, useRef } from 'react';
 
 import { X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useApi } from '@/contexts/ApiContext';
 import {
@@ -33,7 +33,7 @@ import {
   useBatchUrlImportStore,
 } from '@/features/files/stores/batchUrlImportStore';
 import type { UrlPreview } from '@/types/api/web';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 interface BatchUrlImportProps {
   onImport?: (urls: string[]) => void;

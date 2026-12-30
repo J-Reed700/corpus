@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { mockIPC } from '@/tests/setup';
+import { mockIPC } from '@/tests/setup/setup';
 
 import { batchApi } from './client';
 

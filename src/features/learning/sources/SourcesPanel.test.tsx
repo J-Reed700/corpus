@@ -16,7 +16,7 @@ import { useCitationDisplayStore } from '@/features/reading/stores/citationDispl
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type { LearningSourceVersionDto, LearningSourceWorkspaceDto } from '@/lib/bindings';
 import { learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 // The docked reader's body asks the conversations store which chat it sits beside; none here.
 vi.mock('@/shared/conversations/conversationsStore', () => ({
@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(), adopt: vi.fn(), policy: vi.fn(), documents: vi.fn(), refreshFiles: vi.fn(),
 }));
 
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: mocks.documents().map((doc: { id: string; fileName: string }) => ({ documentId: doc.id, fileName: doc.fileName, category: null, modifiedAt: null })) }),
   getLearningSourceWorkspace: mocks.workspace,

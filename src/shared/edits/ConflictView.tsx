@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 
 import { joinPointer, readPointer, valuesEqual, type DraftState } from './diffDocument';
 import { formatFieldValue } from './formatValue';

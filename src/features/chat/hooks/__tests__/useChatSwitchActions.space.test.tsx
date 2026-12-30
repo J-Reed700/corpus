@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
-import { renderHook } from '@/tests/renderWithQueryClient';
+import { renderHook } from '@/tests/helpers/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
   state: {} as Record<string, any>,

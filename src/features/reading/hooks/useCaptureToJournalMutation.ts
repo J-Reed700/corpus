@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/queryClient';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
 import { unwrapApiResult } from '@/types/api/result';
 
 /**

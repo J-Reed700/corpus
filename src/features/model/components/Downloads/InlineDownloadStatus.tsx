@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useDownloadActions } from '@/features/model/hooks/useDownloads';
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
 import { toast } from '@/stores/toastStore';
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
 
 const LINK_BUTTON_CLASS =
   'text-xs text-text-secondary underline transition-colors duration-fast hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50';

@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   api: { attachMessageImages: vi.fn(), releaseMessageImages: vi.fn(), restageMessageImage: vi.fn() },
   toast: { error: vi.fn() },
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 
 const picture = (n: number) => ({

@@ -1,8 +1,8 @@
 import { Cpu, TriangleAlert } from 'lucide-react';
 
 import { useAdoptChatModel, useDownloadedModels } from '@/features/model';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { MODEL_SETTINGS_PATH } from '@/lib/settingsLinks';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { MODEL_SETTINGS_PATH } from '@/lib/dom/settingsLinks';
 import { learningModelState } from '@/shared/settings/learningModelState';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 

@@ -1,6 +1,6 @@
 import type { FormEvent, KeyboardEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useDraft } from '@/shared/drafts/drafts';
 
 import { useLinkedReview } from './ForgeReviewContext';

@@ -1,8 +1,8 @@
 import { LayoutGrid, List, ListTree, PanelRight, RefreshCw } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { type ViewMode } from '@/types/fileBrowser';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { type ViewMode } from '@/types/domain/fileBrowser';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 /** The Library header's view-mode toggles, the related-documents toggle and refresh. */
 export function LibraryViewActions({

@@ -5,13 +5,13 @@ import { useNavigate } from 'react-router';
 
 import { useApi } from '@/contexts/ApiContext';
 import { READ_ALOUD_SETTINGS, speechPlayer, useSpeaker } from '@/features/speech';
-import { describeFailure } from '@/lib/errorHandling';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState, GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
 import { toast } from '@/stores/toastStore';
-import type { ConversationMessage } from '@/types/conversation';
-import { plainTextOf } from '@/utils/replyPieces';
+import type { ConversationMessage } from '@/types/domain/conversation';
+import { plainTextOf } from '@/utils/chat/replyPieces';
 
 import { openMic } from '../model/micInput';
 import { encodePcm } from '../model/pcm';

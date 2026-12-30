@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { isConflict } from '@/lib/apiResult';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { isConflict } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 /** How long typing must pause before a change is saved. */
 export const AUTOSAVE_DELAY_MS = 650;

@@ -14,7 +14,7 @@ use crate::ports::EmbeddingReadiness;
 use crate::use_cases::IndexRuns;
 use lattice_core::domain::value_objects::FileFormat;
 use lattice_core::domain::watched_file::{FileStamp, ReadFile};
-use lattice_core::shared::error::{AppError, Result};
+use lattice_core::shared::error::{is_about_the_file, AppError, Result};
 use lattice_core::shared::fs::{resolved, resolved_or_ancestor};
 use lattice_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use lattice_store::watched_files::WatchedFileRepository;
@@ -330,18 +330,6 @@ pub(super) fn stamp(path: &Path) -> Option<FileStamp> {
         size_bytes: metadata.len(),
         modified_ms,
     })
-}
-
-/// Whether a file failed for what is in it, and would fail again until it
-/// changes. Any other failure, such as too little free memory, may pass.
-fn is_about_the_file(error: &AppError) -> bool {
-    matches!(
-        error,
-        AppError::InvalidInput(_)
-            | AppError::UnsupportedFileType { .. }
-            | AppError::ContentExtraction { .. }
-            | AppError::FileTooLarge { .. }
-    )
 }
 
 async fn blocking<T: Send + 'static>(

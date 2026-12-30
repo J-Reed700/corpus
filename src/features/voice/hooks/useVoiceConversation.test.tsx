@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import { speechPlayer } from '@/features/speech/model/speechPlayer';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 
 import { useVoiceConversation } from './useVoiceConversation';

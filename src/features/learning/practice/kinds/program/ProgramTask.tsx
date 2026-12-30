@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { newId } from '@/lib/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 
 import { ExamplesTable } from './ExamplesTable';
 import { ProblemPane } from './ProblemPane';

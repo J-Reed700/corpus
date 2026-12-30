@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import { modelApi } from '@/features/model/api/client';
-import { createTestApi } from '@/tests/apiClient';
-import type { ModelMetadata } from '@/types/modelCatalog';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { ModelMetadata } from '@/types/models/modelCatalog';
 
 import { ModelVariantPicker } from './ModelVariantPicker';
 import { modelQuantization } from './quantization';

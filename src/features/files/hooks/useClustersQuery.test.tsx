@@ -5,8 +5,8 @@ import { listen } from '@tauri-apps/api/event';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiClient } from '@/lib/api';
-import { deferred } from '@/tests/deferred';
+import type { ApiClient } from '@/lib/api/api';
+import { deferred } from '@/tests/helpers/deferred';
 import type { ClusterDto, ClusterProgressPayload, ClusterRunDto } from '@/types';
 
 import { THEMES_QUERY_KEY, useClustersQuery, useRebuildProgress, useRebuildThemes } from './useClustersQuery';
@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
-vi.mock('@/lib/api', () => ({ default: h.api, VaultAPI: h.api }));
+vi.mock('@/lib/api/api', () => ({ default: h.api, VaultAPI: h.api }));
 
 const api = h.api;
 let client: QueryClient;

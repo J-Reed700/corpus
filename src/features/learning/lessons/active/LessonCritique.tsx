@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useLessonAnswerCritique } from '@/features/learning/lessons/active/LessonAnswer';
 import { LessonCritiqueCard } from '@/features/learning/lessons/active/LessonCritiqueCard';
 

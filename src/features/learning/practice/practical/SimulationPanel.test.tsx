@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { ReaderPane } from '@/features/reading/components/ReaderPane';
 import { citationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
@@ -16,7 +16,7 @@ import { questionLabel } from './practicalWorkbenchHelpers';
 import { SimulationPanel } from './SimulationPanel';
 
 const api = vi.hoisted(() => ({ startLearningSimulation: vi.fn(), sendLearningSimulationTurn: vi.fn(), finishLearningSimulation: vi.fn(), getLearningSourceVersion: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: api }));
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: api }));
 // The docked reader's body asks the conversations store which chat it sits beside; none here.
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (selector: (_state: unknown) => unknown) =>

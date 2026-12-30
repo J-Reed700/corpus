@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { CirclePause, LoaderCircle, Play, RotateCcw, Search, Trash2, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from '@/components/ui/primitives/dialog';
 import { OtherCourseJobsList } from '@/features/learning/lessons/OtherCourseJobsList';
 import {
   buildPreparationControlModel,

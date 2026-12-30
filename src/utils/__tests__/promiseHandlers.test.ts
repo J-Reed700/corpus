@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { handleAsyncEvent, safeAsync, voidAsync } from '../promiseHandlers';
+import { handleAsyncEvent, safeAsync, voidAsync } from '../ui/promiseHandlers';
 
 describe('handleAsyncEvent', () => {
   it('contains synchronous failures before a promise is returned', () => {

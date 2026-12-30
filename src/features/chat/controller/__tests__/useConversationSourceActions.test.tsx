@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
     setDocumentSpaceMembership: vi.fn(),
   },
 }));
-vi.mock('@/lib/api', () => ({ VaultAPI: h.api, default: h.api }));
+vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
 
 let queryClient: QueryClient;
 const ok = <T,>(data: T) => ({ ok: true as const, data });

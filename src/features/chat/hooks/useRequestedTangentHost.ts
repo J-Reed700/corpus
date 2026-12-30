@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { conversationHref } from '@/shared/conversations/conversationHref';
 import { toast } from '@/stores/toastStore';
 

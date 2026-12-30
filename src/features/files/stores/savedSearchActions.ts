@@ -1,6 +1,6 @@
 import { type StoreApi } from 'zustand';
 
-import { type FileBrowserActions, type SavedSearchPreset } from '@/types/fileBrowser';
+import { type FileBrowserActions, type SavedSearchPreset } from '@/types/domain/fileBrowser';
 
 import { buildUniqueName, persistSavedSearches, sanitizeName } from './fileBrowserPersistence';
 import { type FileBrowserStore } from './fileBrowserStore.types';

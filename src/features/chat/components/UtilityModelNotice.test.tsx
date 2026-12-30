@@ -9,7 +9,7 @@ import type { ModelRef } from '@/lib/bindings';
 const mocks = vi.hoisted(() => ({ models: vi.fn(), downloaded: vi.fn(), settings: vi.fn() }));
 vi.mock('@/shared/settings/useSettingsQuery', () => ({ useSettingsQuery: mocks.settings }));
 vi.mock('@/features/model/hooks/useDownloadedModels', () => ({ useDownloadedModels: mocks.models }));
-vi.mock('@/lib/api', () => ({ default: { isModelDownloaded: mocks.downloaded } }));
+vi.mock('@/lib/api/api', () => ({ default: { isModelDownloaded: mocks.downloaded } }));
 
 function show() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

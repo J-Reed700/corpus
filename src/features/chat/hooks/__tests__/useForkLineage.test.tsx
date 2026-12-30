@@ -3,12 +3,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useForkLineage } from '@/features/chat/hooks/useForkLineage';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 
 const getConversation = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   VaultAPI: { getConversation },
   default: { getConversation },
 }));

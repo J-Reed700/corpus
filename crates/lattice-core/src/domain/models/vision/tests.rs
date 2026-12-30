@@ -1,5 +1,5 @@
 //! Fit and cost arithmetic for each geometry kind. The TypeScript port in
-//! `src/utils/visionGeometry.ts` must agree: both suites run every row of
+//! `src/utils/ui/visionGeometry.ts` must agree: both suites run every row of
 //! `plan_cases.json`, whose expected values are this module's results.
 
 use std::collections::BTreeMap;

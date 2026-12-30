@@ -1,5 +1,5 @@
 import { type TransferProgress, transferProgress } from '@/features/model/utils/downloadProgress';
-import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 /** One line of the drawer: a model with several files, or a download on its own. */
 export type DownloadEntry =

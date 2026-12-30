@@ -1,4 +1,4 @@
-import { SaveStatus } from '@/components/ui/SaveStatus';
+import { SaveStatus } from '@/components/ui/display/SaveStatus';
 import { StatusLine } from '@/features/learning/practice/shared/StatusLine';
 import { saveStatusOf, type UseAutosaveResult } from '@/features/learning/practice/shared/useAutosave';
 

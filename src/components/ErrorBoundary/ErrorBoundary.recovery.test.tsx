@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ErrorBoundary, withErrorBoundary } from './ErrorBoundary';
-import { diagnostics } from '../../utils/diagnostics';
+import { diagnostics } from '../../utils/diagnostics/diagnostics';
 
 
 let shouldThrow = true;

@@ -11,8 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, X } from 'lucide-react';
 
-import { EventSchemas, listenValidated, TauriEventNames } from '@/types/events';
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { EventSchemas, listenValidated, TauriEventNames } from '@/types/runtime/events';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { listWebPageSnapshots, type WebPageSnapshotDto } from './api';
 import { normalizeSnapshotUrl, splitUrl } from './snapshotFrameUrl';

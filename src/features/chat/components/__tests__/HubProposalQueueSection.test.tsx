@@ -12,7 +12,7 @@ const hubListProposals = vi.hoisted(() => vi.fn());
 const hubAcceptProposal = vi.hoisted(() => vi.fn());
 const hubRejectProposal = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = {
     hubListProposals,
     hubAcceptProposal,

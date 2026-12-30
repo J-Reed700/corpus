@@ -8,7 +8,7 @@ import {
   useUpdateSettingsMutation,
 } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { BackupSection } from './BackupSection';
 import { SWITCH_CLASS } from './settingsStyles';

@@ -4,13 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, type RenderHookOptions, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
-import { deferred } from '@/tests/deferred';
+import { VaultAPI } from '@/lib/api/api';
+import { deferred } from '@/tests/helpers/deferred';
 import type { ApiResult } from '@/types';
 
 import { useFileContent } from '../useFileContent';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { readFileContent: vi.fn(), corpusReadEntry: vi.fn() };
   return { default: api, VaultAPI: api };
 });

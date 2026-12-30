@@ -8,7 +8,7 @@ import {
   useRetryLearningGenerationJob,
 } from '@/features/learning/curriculum/useLearningPlan';
 import type { LearningGenerationJob, LearningGenerationJobKind } from '@/lib/bindings';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 export type PendingReset = {
   lessonIds: string[];

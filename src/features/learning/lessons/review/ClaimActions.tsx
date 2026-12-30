@@ -2,9 +2,9 @@ import { useEffect, useId, useState } from 'react';
 
 import { ChevronDown, LoaderCircle } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
-import { Menu, MenuItem } from '@/components/ui/Menu';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Menu, MenuItem } from '@/components/ui/controls/Menu';
+import { Button } from '@/components/ui/primitives/button';
 import { ClaimHistory } from '@/features/learning/lessons/review/ClaimHistory';
 import type { AnnouncedAction, FixAction } from '@/features/learning/lessons/review/claimReviewCopy';
 import { checkerColumns, confirmNeedsNote, type CheckerSide } from '@/features/learning/lessons/review/claimReviewPresentation';

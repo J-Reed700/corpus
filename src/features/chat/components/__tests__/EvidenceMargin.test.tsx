@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EvidenceMargin } from '@/features/chat/components/EvidenceMargin';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
 
 const source = (citationId: number, fileName: string, excerpt: string, pageNumber?: number) =>
   ({

@@ -24,7 +24,7 @@ import {
 } from '@/shared/queryKeys/learningQueryKeys';
 
 const api = vi.hoisted(() => ({ resolveLearningClaim: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { resolveLearningClaim: api.resolveLearningClaim } }));
+vi.mock('@/lib/api/api', () => ({ default: { resolveLearningClaim: api.resolveLearningClaim } }));
 
 const PROGRAM_ID = 'program-1';
 const LESSON_ID = 'lesson-1';

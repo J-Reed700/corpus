@@ -21,7 +21,7 @@ vi.mock('@/features/code-tangents', () => {
     CodeTangentCard: () => null,
   };
 });
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { explorerReadFile: mocks.read, explorerLocateFile: mocks.locate };
   return { VaultAPI: mockApi, default: mockApi };
 });

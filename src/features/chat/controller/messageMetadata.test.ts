@@ -5,7 +5,7 @@ import {
   normalizeSource,
   parseSources,
 } from '@/shared/conversations/sourceMetadata';
-import type { ConversationMessage } from '@/types/conversation';
+import type { ConversationMessage } from '@/types/domain/conversation';
 
 import {
   applyCapturedSources,

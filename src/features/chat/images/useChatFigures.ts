@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 
 import type { ChatFigure } from '@/components/TiptapEditor/extensions/chatImage';
 import { messageImages } from '@/features/chat/controller/messageMetadata';
-import type { DisplayMessage, SourceWithMetadata } from '@/types/conversation';
-import { getSourceExternalUrl } from '@/utils/sourcePreview';
+import type { DisplayMessage, SourceWithMetadata } from '@/types/domain/conversation';
+import { getSourceExternalUrl } from '@/utils/files/sourcePreview';
 
 import { chatImageUrl } from './chatImageUrl';
 

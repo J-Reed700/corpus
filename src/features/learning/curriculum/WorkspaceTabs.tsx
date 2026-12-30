@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { ChevronDown } from 'lucide-react';
 
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/controls/Menu';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import { visibleTabs, WORKSPACE_PANEL_ID, WORKSPACE_TAB_ID_PREFIX, type WorkspaceTab } from '@/features/learning/curriculum/workspaceTabModel';
 import { RetentionFrameworksModal, StudyHabitsBar, type FrameworkAction } from '@/features/learning/habits';
 import { ProgramTangentsTrigger } from '@/features/learning/tangents/ProgramTangents';

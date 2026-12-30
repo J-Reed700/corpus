@@ -4,8 +4,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Dialog, DialogContent, DialogTitle } from '../dialog';
-import { Menu, MenuItem, MenuSeparator } from '../Menu';
+import { Menu, MenuItem, MenuSeparator } from '../controls/Menu';
+import { Dialog, DialogContent, DialogTitle } from '../primitives/dialog';
 
 function RowMenu({ onSelect }: { onSelect: (action: string) => void }) {
   return (

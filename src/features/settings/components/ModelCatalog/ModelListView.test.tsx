@@ -5,9 +5,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import VaultAPI from '@/lib/api';
-import { deferred } from '@/tests/deferred';
-import type { ModelRecommendation } from '@/types/modelCatalog';
+import VaultAPI from '@/lib/api/api';
+import { deferred } from '@/tests/helpers/deferred';
+import type { ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { ModelListView } from './ModelListView';
 

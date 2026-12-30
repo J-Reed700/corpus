@@ -21,8 +21,9 @@
 
 pub mod adapter;
 pub mod archive;
-pub mod database_repository;
 pub mod dto;
-pub mod export_repository;
+pub mod repository;
 pub mod scheduler;
 pub mod use_cases;
+
+pub use repository::{database as database_repository, export as export_repository};

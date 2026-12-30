@@ -6,9 +6,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
-import { VaultAPI } from '@/lib/api';
-import type { DownloadStatus } from '@/types/downloads';
-import type { TauriEvents } from '@/types/events';
+import { VaultAPI } from '@/lib/api/api';
+import type { DownloadStatus } from '@/types/models/downloads';
+import type { TauriEvents } from '@/types/runtime/events';
 
 import {
   applyDownloadSnapshot,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { QuoteDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import { anchoredCardDetails, anchoredEntry, anchoredText, isAnchored } from '../source';
 

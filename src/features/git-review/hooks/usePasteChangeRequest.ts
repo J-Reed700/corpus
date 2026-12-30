@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { toast } from '@/stores/toastStore';
 
 import { useOpenChangeRequest } from '../api/forge';

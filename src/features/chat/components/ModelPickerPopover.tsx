@@ -18,7 +18,7 @@ import {
   type ChatModelOption,
   runningOnCpuSentence,
   sameModelRef,
-} from '@/utils/chatModelSelection';
+} from '@/utils/chat/chatModelSelection';
 
 /**
  * The model picker for one chat, used by the model button above the composer

@@ -9,10 +9,10 @@
 
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
-import { formatBytes } from '@/utils/formatters';
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { cn } from '@/lib/dom/utils';
+import { formatBytes } from '@/utils/formatting/formatters';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { LinkBar } from './LinkBar';
 import { snapshotFrameUrl, splitUrl } from './snapshotFrameUrl';

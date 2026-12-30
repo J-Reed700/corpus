@@ -1,4 +1,4 @@
-import type { AggregatedDownload, DownloadStatus } from '@/types/downloads';
+import type { AggregatedDownload, DownloadStatus } from '@/types/models/downloads';
 
 /** Why the last download failed, for a settings row that offers it again. Nothing when it did not fail. */
 export function DownloadFailure({ download }: { download: DownloadStatus | AggregatedDownload | null | undefined }) {

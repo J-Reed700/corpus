@@ -51,11 +51,11 @@ The tests run with `cargo test -p lattice-core --lib provenance`.
 
 After changing the pairs, the corpus or phrase-window sizing:
 
-1. `python3 -I evals/provenance/build_independence_pairs.py`
+1. `python3 -I evals/provenance/scripts/build_independence_pairs.py`
 2. `cargo test -p lattice-core --lib provenance::fixture_tests::record_independence_thresholds -- --ignored` rewrites `results/independence-thresholds.json`.
 3. Set `POLICY.copy_overlap_threshold` and `POLICY.contained_copy_threshold` (`domain/provenance/policy.rs`) to the recorded thresholds. Until they match, `the_copy_thresholds_are_the_sweeps_f1_optimum` fails.
 
-After changing a source row, run `python3 -I evals/provenance/build_sources.py`.
+After changing a source row, run `python3 -I evals/provenance/scripts/build_sources.py`.
 
 **Live judgement eval (not built yet).** `live_provenance_eval.rs` (§21, track P7) will score the three model judgements against `sources-v1` and `chain-cases-v1` on the local 9B sidecar and the remote 27B, and append the results to `results/`. The recipe for running the local sidecar is in the eval-runs note in the project memory.
 

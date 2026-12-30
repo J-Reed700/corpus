@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import { downloadedModelsQueryOptions } from '@/features/model/hooks/useDownloadedModels';
 import type { ActiveModels } from '@/lib/bindings';
-import { ACTIVE_MODELS_QUERY_KEY } from '@/lib/queryClient';
+import { ACTIVE_MODELS_QUERY_KEY } from '@/lib/query/queryClient';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 
 /**

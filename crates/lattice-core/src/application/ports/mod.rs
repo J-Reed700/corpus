@@ -4,78 +4,44 @@
 //! must satisfy. Ports follow the Hexagonal Architecture pattern, allowing
 //! the application core to remain independent of infrastructure details.
 
-pub mod active_models;
-pub mod activity;
-pub mod backup_port;
-pub mod backup_scheduler_port;
-pub mod chat_images;
-pub mod chunk_repository_port;
-pub mod claim_review;
-pub mod content_addressed_storage_port;
-pub mod content_extraction_port;
-pub mod conversation_context;
-pub mod conversation_copies;
-pub mod conversation_history_port;
-pub mod conversation_memory;
-pub mod conversation_names;
-pub mod conversation_repository;
-pub mod corpus;
-pub mod corpus_listeners;
-pub mod credentials_port;
-pub mod database_stats_port;
-pub mod document_repository_port;
-pub mod document_scope;
-pub mod download_manager;
-pub mod embedding_index_binding;
-pub mod embedding_port;
-pub mod embedding_readiness;
-pub mod embedding_repository_port;
-pub mod embedding_unavailable;
-pub mod favorites_port;
-pub mod file_library;
-pub mod file_storage_port;
-pub mod file_system_port;
-pub mod forge;
-pub mod git_repository;
-pub mod hub_spoke_trigger_port;
-pub mod hybrid_search;
-pub mod ingested_document_store;
-pub mod library_passages;
-pub mod llm_port;
-pub mod loaded_chat_model;
-pub mod loaded_embedding_model;
-pub mod mention_repository_port;
-pub mod metrics_port;
+pub mod ai;
+pub mod chat;
+pub mod review;
+pub mod search;
+pub mod storage;
+pub mod system;
+pub mod web;
+
+pub use ai::{
+    active_models, download_manager, embedding_index_binding, embedding_port, embedding_readiness,
+    embedding_unavailable, llm_port, loaded_chat_model, loaded_embedding_model, model_catalog,
+    model_file_inspector, model_storage, ocr_port, transcription_port,
+};
+pub use chat::{
+    chat_images, conversation_context, conversation_copies, conversation_history_port,
+    conversation_memory, conversation_names, conversation_repository, turn_source,
+};
+pub use review::{forge, git_repository, review_document, text_diff};
+pub use search::{
+    corpus, corpus_listeners, document_scope, hybrid_search, library_passages, query_interpreter,
+    search_engines, summary_search, text_search_port, vector_search_port,
+};
+pub use storage::{
+    backup_port, backup_scheduler_port, chunk_repository_port, content_addressed_storage_port,
+    content_extraction_port, database_stats_port, document_repository_port,
+    embedding_repository_port, favorites_port, file_library, file_storage_port, file_system_port,
+    ingested_document_store, mention_repository_port, note_index_sink, recent_documents_port,
+    repository_port, tag_service, workspace_notes,
+};
+pub use system::{
+    activity, credentials_port, hub_spoke_trigger_port, metrics_port, settings_port,
+    settings_reader, settings_side_effects_port, system_info, update_checker_port,
+};
 #[cfg(any(test, feature = "test-support"))]
-pub mod mock_web_service;
-pub mod model_catalog;
-pub mod model_file_inspector;
-pub mod model_storage;
-pub mod note_index_sink;
-pub mod ocr_port;
-pub mod query_interpreter;
-pub mod recent_documents_port;
-pub mod reference_snapshots;
-pub mod repository_port;
-pub mod review_document;
-pub mod search_engines;
-pub mod settings_port;
-pub mod settings_reader;
-pub mod settings_side_effects_port;
-pub mod source_finder;
-pub mod source_finding;
-pub mod source_trust;
-pub mod summary_search;
-pub mod system_info;
-pub mod tag_service;
-pub mod text_diff;
-pub mod text_search_port;
-pub mod transcription_port;
-pub mod turn_source;
-pub mod update_checker_port;
-pub mod vector_search_port;
-pub mod web_service;
-pub mod workspace_notes;
+pub use web::mock_web_service;
+pub use web::{
+    claim_review, reference_snapshots, source_finder, source_finding, source_trust, web_service,
+};
 
 pub use activity::{
     ActivityItem, ActivityProgress, ActivityResource, ActivitySource, ActivityState, ActivityTarget,

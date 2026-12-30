@@ -14,7 +14,7 @@ const quickCapture = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     compareDocuments: (...args: unknown[]) => compareDocuments(...args),
     quickCapture: (...args: unknown[]) => quickCapture(...args),

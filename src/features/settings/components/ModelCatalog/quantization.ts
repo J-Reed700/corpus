@@ -1,4 +1,4 @@
-import type { ModelMetadata } from '@/types/modelCatalog';
+import type { ModelMetadata } from '@/types/models/modelCatalog';
 
 /** Read the artifact, not a repository's list of advertised formats. */
 export function modelQuantization(model: Pick<ModelMetadata, 'default_filename' | 'supported_quantizations'>): string | null {

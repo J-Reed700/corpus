@@ -1,8 +1,8 @@
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { flushPendingSaves, registerPendingSave } from '@/lib/pendingSaves';
-import { heldForShutdown } from '@/lib/shutdownHolds';
+import { flushPendingSaves, registerPendingSave } from '@/lib/lifecycle/pendingSaves';
+import { heldForShutdown } from '@/lib/lifecycle/shutdownHolds';
 import { requestWindowReload } from '@/shared/runtime/reloadGuard';
 import { useToastStore } from '@/stores/toastStore';
 

@@ -3,7 +3,7 @@ import { Bookmark, ChevronDown, ChevronUp, MessageSquare, NotebookPen } from 'lu
 import { IconButton } from '@/components/ui';
 import { anchoredCardDetails } from '@/features/reading/citations';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 
 /**

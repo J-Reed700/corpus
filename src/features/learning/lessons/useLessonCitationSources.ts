@@ -6,7 +6,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { learningSourceVersionQuery } from '@/features/learning/sources/useLearningSources';
 import { fromLearningEvidencePassage, learningPassageUrl } from '@/features/reading';
 import type { LearningLessonEvidenceDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 /** The sources a lesson's citations open, numbered as its chips are, each web passage with the saved page it came from once that has loaded. */
 export function useLessonCitationSources(

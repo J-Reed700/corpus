@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 
 import { linkedFixture, renderLinked, summaryFixture } from './forgeFixtures';
 import { forgeLabels } from '../../../model/forgeLabels';

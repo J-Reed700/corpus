@@ -7,10 +7,10 @@ import { useJournalShortcuts } from '@/features/journal/hooks/useJournalCommands
 import { useJournalPageActions } from '@/features/journal/hooks/useJournalPageActions';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
 import { useEditMode } from '@/shared/edits/editMode';
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
-import { RootLayout } from '../RootLayout';
+import { RootLayout } from '../Layout/RootLayout';
 
 const mocks = vi.hoisted(() => ({
   syntheses: { data: [] as unknown[] },
@@ -26,7 +26,7 @@ vi.mock('@/features/journal/synthesis/synthesisPanel', () => ({
 vi.mock('@/features/journal/synthesis/SynthesisProgress', () => ({ SynthesisProgress: () => <p>Synthesis in progress</p> }));
 vi.mock('@/features/chat/hooks/useDeepResearchJobs', () => ({ useDeepResearchJobs: mocks.deepResearch }));
 vi.mock('@/features/palette/components/CommandPalette', () => ({ CommandPalette: () => null }));
-vi.mock('@/utils/clipboard', () => ({ readClipboardText: mocks.readClipboardText }));
+vi.mock('@/utils/ui/clipboard', () => ({ readClipboardText: mocks.readClipboardText }));
 vi.mock('@/features/journal/components/QuickCaptureDialog', () => ({
   QuickCaptureDialog: ({ open, clipboard, onClose, onOpenPage }: { open: boolean; clipboard: string | null; onClose: () => void; onOpenPage: (id: string) => void }) =>
     open ? (

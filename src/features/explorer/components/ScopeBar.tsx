@@ -1,7 +1,7 @@
 import { Folder, PanelLeft, SlidersHorizontal, X } from 'lucide-react';
 
-import { SurfaceSwitch } from '@/components/SurfaceSwitch';
-import { Button } from '@/components/ui/button';
+import { SurfaceSwitch } from '@/components/SurfaceSwitch/SurfaceSwitch';
+import { Button } from '@/components/ui/primitives/button';
 import { useExplorerStore, type ExplorerRoot, type FolderIndexStatus } from '@/features/explorer/stores/explorerStore';
 
 import { IndexStatusPill } from './IndexStatusPill';

@@ -6,6 +6,7 @@ import { useLocation, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
+import { ArtifactPane } from '@/features/chat/components/ArtifactPane';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { ConversationSidebar } from '@/features/chat/components/ConversationSidebar';
 import { ConversationSpotlight } from '@/features/chat/components/ConversationSpotlight';
@@ -18,15 +19,15 @@ import { useReaderRoom } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
 import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { useStopSpeechOnChange } from '@/features/speech';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import { toast } from '@/stores/toastStore';
-import type { Conversation } from '@/types/conversation';
-import { scrollToMessage } from '@/utils/chatMessageNavigation';
-import { createDefaultConversationTitle } from '@/utils/conversationTitles';
+import type { Conversation } from '@/types/domain/conversation';
+import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
+import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 
 const SIDEBAR_COLLAPSED_KEY = 'chat.sidebar.collapsed';
 
@@ -251,7 +252,11 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       state && typeof state === 'object' && 'quote' in state && typeof state.quote === 'string' && state.quote
         ? state.quote
         : null;
-    if (!startedNewConversation && !requestedDocumentId && !requestedQuote) return;
+    const requestedDraft =
+      state && typeof state === 'object' && 'draft' in state && typeof state.draft === 'string' && state.draft
+        ? state.draft
+        : null;
+    if (!startedNewConversation && !requestedDocumentId && !requestedQuote && !requestedDraft) return;
 
     const next = new URLSearchParams(searchParams);
     next.delete('new');
@@ -259,9 +264,13 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     // Both effects start from the same params, and the later write wins: left
     // in, this one would put back the space the effect above just took out.
     next.delete('spaceId');
-    setSearchParams(next, requestedQuote ? { replace: true, state: null } : { replace: true });
+    setSearchParams(next, (requestedQuote || requestedDraft) ? { replace: true, state: null } : { replace: true });
 
-    const formattedQuote = requestedQuote?.trim() ? formatQuotedDraft(requestedQuote) : null;
+    const formattedQuote = requestedQuote?.trim()
+      ? formatQuotedDraft(requestedQuote)
+      : requestedDraft?.trim()
+        ? requestedDraft.trim()
+        : null;
     const requestId = ++pendingRequestIdRef.current;
 
     if (!startedNewConversation) {
@@ -475,6 +484,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       )}
       <ChatPanel showErrorBanner={sidebarCollapsed} showHeaderTitle />
       <ReaderPane rowWidth={row.width} availableWidth={row.available} resetKey={activeConversationId} />
+      <ArtifactPane rowWidth={row.width} availableWidth={row.available} resetKey={activeConversationId} />
       <ConversationSpotlight isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />
     </div>
   );

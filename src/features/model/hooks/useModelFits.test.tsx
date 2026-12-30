@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
 import type { FitVerdictDto, ModelFileRefDto } from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { useModelFits } from './useModelFits';
 

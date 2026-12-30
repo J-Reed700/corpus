@@ -27,7 +27,7 @@
 //! reasoned edges allowed in `scripts/rust-architecture-check/feature-graph.txt`.
 //!
 //! Keep database access behind repositories and dependency direction enforced
-//! by `scripts/check-rust-layer-boundaries.sh`. See `CONTRIBUTING.md` for the
+//! by `scripts/checks/check-rust-layer-boundaries.sh`. See `CONTRIBUTING.md` for the
 //! module placement rules and verification commands.
 //!
 //! The desktop entry point is `main.rs`. Developer executables live in `bin/`;

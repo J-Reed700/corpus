@@ -100,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Before this repository (to 2026-04-27)
 
-Lattice was developed in a private repository for over a year before moving here on 2026-04-27. That initial import established the Tauri v2 + React/TypeScript desktop shell, local SQLite + FTS5 + vector hybrid search, markdown notes with wikilinks/backlinks/tags/daily notes, cited chat over local files, and local-first storage with no telemetry. See [README.md](README.md) and [docs/RUST_ARCHITECTURE.md](docs/RUST_ARCHITECTURE.md) for current architecture, platform support, and setup.
+Lattice was developed in a private repository for over a year before moving here on 2026-04-27. That initial import established the Tauri v2 + React/TypeScript desktop shell, local SQLite + FTS5 + vector hybrid search, markdown notes with wikilinks/backlinks/tags/daily notes, cited chat over local files, and local-first storage with no telemetry. See [README.md](README.md) and [docs/RUST_ARCHITECTURE.md](docs/architecture/RUST_ARCHITECTURE.md) for current architecture, platform support, and setup.
 
 ---
 

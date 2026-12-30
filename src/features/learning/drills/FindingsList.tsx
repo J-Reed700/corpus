@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/primitives/button';
+import { cn } from '@/lib/dom/utils';
 
 import { describeSpan, type DraftFinding } from './findings';
 import { severityLabel, severityTone } from './severity';

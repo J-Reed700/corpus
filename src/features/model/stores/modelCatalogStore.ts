@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { ModelRecommendation } from '@/types';
-import type { ModelSortBy, SearchFilters } from '@/types/modelCatalog';
+import type { ModelSortBy, SearchFilters } from '@/types/models/modelCatalog';
 
 /**
  * UI-only model catalog preferences.

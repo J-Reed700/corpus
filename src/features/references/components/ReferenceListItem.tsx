@@ -1,6 +1,6 @@
 import { ArrowUpRight, Bookmark, Check, Copy, Trash2 } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import { formatInboxTime, InboxRow } from '@/features/references/components/InboxRow';
 import { bookmarkOrigin, bookmarkPreview, bookmarkTitle } from '@/features/references/model/inboxItems';
 import type { ConversationMessageBookmarkDto } from '@/types';

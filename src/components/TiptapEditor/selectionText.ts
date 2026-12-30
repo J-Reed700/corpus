@@ -1,4 +1,4 @@
-import { withoutMarks } from '@/utils/replyPieces';
+import { withoutMarks } from '@/utils/chat/replyPieces';
 
 import { selectedTextWithFormulas } from './extensions/math';
 

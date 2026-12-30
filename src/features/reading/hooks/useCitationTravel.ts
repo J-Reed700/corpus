@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { isAnchored } from '@/features/reading/citations/source';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 /**
  * The citations `[` / `]` and the rail step over: all of them, until a source says how its chips use

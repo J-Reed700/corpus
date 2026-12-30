@@ -272,20 +272,59 @@ async fn a_memory_remembered_again_goes_to_the_hub_connected_now() {
 
 #[tokio::test]
 async fn automatic_sending_cannot_be_switched_on_for_a_restricted_space() {
-    let (db, pool, _jobs) = connected_device().await;
+    let (db, pool, jobs) = connected_device().await;
     insert_space(&pool, "secret", "restricted").await;
 
     assert!(matches!(
-        hub_set_uplink_space_impl(&db, "secret".into(), true).await,
+        hub_set_uplink_space_impl(&db, &jobs, "secret".into(), true).await,
         Err(AppError::InvalidInput(_))
     ));
-    hub_set_uplink_space_impl(&db, "secret".into(), false)
+    hub_set_uplink_space_impl(&db, &jobs, "secret".into(), false)
         .await
         .unwrap();
     set_level(&pool, "secret", "personal").await;
-    hub_set_uplink_space_impl(&db, "secret".into(), true)
+    hub_set_uplink_space_impl(&db, &jobs, "secret".into(), true)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn switching_automatic_sending_off_keeps_what_was_still_waiting() {
+    let (db, pool, jobs) = connected_device().await;
+    let service = HubUplinkService::new(db.clone(), Arc::clone(&jobs));
+    let switch = |space: &'static str, on| hub_set_uplink_space_impl(&db, &jobs, space.into(), on);
+    for space in ["work", "home"] {
+        insert_space(&pool, space, "personal").await;
+        switch(space, true).await.unwrap();
+    }
+    insert_document(&pool, "report", &["work", "home"]).await;
+    let send = |space: &'static str| {
+        let service = &service;
+        async move {
+            let spaces = [space.to_owned()];
+            let queued = service.enqueue_document_if_configured("report", &spaces);
+            queued.await.unwrap()
+        }
+    };
+    let status = |job: String| {
+        let store = jobs.store();
+        async move { store.get(&job).await.unwrap().status }
+    };
+    let from_work = send("work").await.unwrap();
+    let from_home = send("home").await.unwrap();
+    let by_hand = service.enqueue_document("report", None).await.unwrap();
+
+    switch("work", false).await.unwrap();
+
+    assert_eq!(status(from_work.clone()).await, JobStatus::Cancelled);
+    assert_eq!(status(from_home).await, JobStatus::Pending);
+    assert_eq!(status(by_hand).await, JobStatus::Pending);
+    assert_eq!(send("work").await, None);
+
+    switch("work", true).await.unwrap();
+    let again = send("work").await.unwrap();
+    assert_ne!(again, from_work);
+    assert_eq!(status(again).await, JobStatus::Pending);
 }
 
 #[tokio::test]

@@ -21,7 +21,7 @@ import type { GenerationOutcome } from '@/shared/conversations/conversationsStor
 import { conversationDraftKey, useDraft } from '@/shared/drafts/drafts';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { CustomToolSettings } from '@/types';
-import { voidAsync } from '@/utils/promiseHandlers';
+import { voidAsync } from '@/utils/ui/promiseHandlers';
 
 
 interface ComposerOptions {

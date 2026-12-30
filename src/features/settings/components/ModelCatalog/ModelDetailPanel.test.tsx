@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import VaultAPI from '@/lib/api';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
-import type { ModelMetadata, ModelRecommendation } from '@/types/modelCatalog';
+import VaultAPI from '@/lib/api/api';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
+import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
 
 import { ModelDetailPanel } from './ModelDetailPanel';
 

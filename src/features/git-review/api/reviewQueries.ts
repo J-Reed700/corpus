@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type * as Wire from '@/lib/bindings';
 import { unwrapApiResult, type ApiError } from '@/types/api/result';
 

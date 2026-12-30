@@ -18,7 +18,7 @@ import {
   presetGeometry,
   presetOf,
   type VisionGeometry,
-} from '../visionGeometry';
+} from '../ui/visionGeometry';
 
 const fitted = (width: number, height: number, tokens: number) => ({ width, height, tokens });
 const grid = (token_side: number, min_pixels: number, max_pixels: number): VisionGeometry =>

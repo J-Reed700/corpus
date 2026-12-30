@@ -8,7 +8,7 @@ import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { toast } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 import type { ConversationSpaceDto } from '@/types';
 
 import { useSpaceEditor } from './useSpaceEditor';
@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   updateConversationSpace: vi.fn(),
   archiveConversationSpace: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const space = (overrides: Partial<ConversationSpaceDto>): ConversationSpaceDto => ({
   id: 'botany', name: 'Botany', description: null, icon: null, accentColor: null, spacePrompt: null, toolPreferencesJson: null,

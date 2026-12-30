@@ -1,4 +1,4 @@
-import type { ConversationMessage, OptimisticMessage } from '@/types/conversation';
+import type { ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
 
 // Reserve space before sending so failures can always keep the unsaved prompt.
 // Once full, ask the reader to retry or dismiss; never silently evict their text.

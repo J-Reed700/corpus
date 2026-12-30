@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { failed, ok } from '../../__tests__/fixtures';
 import { ReviewChatPass } from '../ReviewChatPass';

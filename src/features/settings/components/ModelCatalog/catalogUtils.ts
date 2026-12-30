@@ -5,7 +5,7 @@
  */
 
 
-import type { ModelCategory, ModelMetadata, SearchFilters } from '@/types/modelCatalog';
+import type { ModelCategory, ModelMetadata, SearchFilters } from '@/types/models/modelCatalog';
 
 import { modelQuantization } from './quantization';
 

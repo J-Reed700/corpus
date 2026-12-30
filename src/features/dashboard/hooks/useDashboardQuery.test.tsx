@@ -10,7 +10,7 @@ const getIndexingStats = vi.fn();
 const listAllDocuments = vi.fn();
 const getCorpusShape = vi.fn();
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = {
     getIndexingStats: () => getIndexingStats(),
     listAllDocuments: (limit?: number) => listAllDocuments(limit),

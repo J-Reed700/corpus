@@ -2,10 +2,10 @@ import { useState } from 'react';
 
 import { PanelRight } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
 import { useNeighborhoodQuery } from '@/features/files/hooks/useNeighborhoodQuery';
 import { DocumentProvenanceNote } from '@/features/hub';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 const INITIAL_SECTION_ITEMS = 10;
 

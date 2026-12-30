@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import type { ActivityEntryDto } from '@/lib/bindings';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';

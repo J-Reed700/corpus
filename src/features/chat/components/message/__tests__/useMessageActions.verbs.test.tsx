@@ -2,8 +2,8 @@ import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMessageActions } from '@/features/chat/components/message/useMessageActions';
-import { renderHook } from '@/tests/renderWithQueryClient';
-import type { DisplayMessage } from '@/types/conversation';
+import { renderHook } from '@/tests/helpers/renderWithQueryClient';
+import type { DisplayMessage } from '@/types/domain/conversation';
 
 const h = vi.hoisted(() => ({
   state: {} as Record<string, any>,
@@ -17,7 +17,7 @@ vi.mock('@/shared/settings/useSettingsQuery', () => ({ useSettingsQuery: () => (
 vi.mock('@/features/model/hooks/useActiveModels', () => ({ useActiveModels: () => ({ activeModels: null }) }));
 vi.mock('@/features/model/hooks/useDownloadedModels', () => ({ useDownloadedModels: () => ({ downloadedModels: [] }) }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
-vi.mock('@/utils/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
+vi.mock('@/utils/chat/conversationTitles', () => ({ createDefaultConversationTitle: () => 'New chat' }));
 
 const answer = { id: 'm2', conversationId: 'c1', role: 'assistant', content: 'The   Silk Road\nlinked Chang’an and Rome.' } as DisplayMessage;
 

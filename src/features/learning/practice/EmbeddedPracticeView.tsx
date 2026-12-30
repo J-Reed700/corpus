@@ -1,5 +1,5 @@
 import { TiptapViewer } from '@/components/TiptapEditor';
-import { SaveStatus } from '@/components/ui/SaveStatus';
+import { SaveStatus } from '@/components/ui/display/SaveStatus';
 import {
   PreviousFeedback,
   RubricPanel,

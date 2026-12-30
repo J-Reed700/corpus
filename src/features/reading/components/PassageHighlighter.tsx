@@ -5,7 +5,7 @@ import {
   buildNeedles,
   normalizeForMatch,
 } from '@/shared/sources/passageLocator';
-import type { PassageLocator, PassageMatchTier } from '@/types/conversation';
+import type { PassageLocator, PassageMatchTier } from '@/types/domain/conversation';
 
 import './reading.css';
 

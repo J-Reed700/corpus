@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 
 import { useCustomCollectionActions } from './useCustomCollectionsQuery';
 
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   listCustomCollections: vi.fn(),
   createCustomCollection: vi.fn(),
   renameCustomCollection: vi.fn(),

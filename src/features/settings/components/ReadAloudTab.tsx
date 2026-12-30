@@ -31,9 +31,9 @@ import {
   useSpeechStatusQuery,
 } from '@/features/speech';
 import type { SpeechAccentDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { useToastStore } from '@/stores/toastStore';
-import { formatBytes } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatting/formatters';
 
 import { ListeningModelSection } from './ListeningModelSection';
 import { SettingsSelect } from './SettingControls';

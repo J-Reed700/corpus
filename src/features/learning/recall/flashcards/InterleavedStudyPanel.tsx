@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useApi } from '@/contexts/ApiContext';
 import { isCardActive, supportsQuiz } from '@/features/learning/recall/flashcards/cardForm';
 import {
@@ -16,7 +16,7 @@ import {
   type FlashcardMode,
 } from '@/features/learning/recall/flashcards/FlashcardSession';
 import type { StudyCardDto, StudyDeckDto, StudyDeckSummaryDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { studyDeckKey } from '@/shared/queryKeys/learningQueryKeys';
 
 export interface InterleavedStudyPanelProps {

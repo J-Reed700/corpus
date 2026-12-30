@@ -18,7 +18,7 @@ import {
   useElapsedSeconds,
 } from '@/features/chat/components/turn/StepRow';
 import { fromConversationWebSource, useReaderStore } from '@/features/reading';
-import type { TurnStep } from '@/types/conversation';
+import type { TurnStep } from '@/types/domain/conversation';
 
 import '@/features/chat/components/turn/research-deck.css';
 

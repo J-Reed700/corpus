@@ -1,16 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
-import { queryClient as activityClient } from '@/lib/queryClient';
-import { STUDY_ACTIVITY_KEY } from '@/lib/studyActivity';
+import { STUDY_ACTIVITY_KEY } from '@/lib/lifecycle/studyActivity';
+import { queryClient as activityClient } from '@/lib/query/queryClient';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { ok, program } from '@/tests/learningStudioFixtures';
-import { expectPlainError, findAlertWith, PLAIN_ERROR_CASES } from '@/tests/plainErrors';
+import { ok, program } from '@/tests/fixtures/learningStudioFixtures';
+import { expectPlainError, findAlertWith, PLAIN_ERROR_CASES } from '@/tests/helpers/plainErrors';
 
 /**
  * A failed outline and a failed lesson preparation reach the learner as a plain
@@ -29,11 +29,11 @@ vi.mock('@/features/learning/drills/CourseDrillsPanel', () => ({ CourseDrillsPan
 const mocks = vi.hoisted(() => ({
   list: vi.fn(), get: vi.fn(), generate: vi.fn(), prepare: vi.fn(), plan: vi.fn(), memory: vi.fn(), settings: vi.fn(),
 }));
-vi.mock('@/lib/pendingSaves', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/pendingSaves')>(),
+vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>(),
   flushPendingSaves: async () => true,
 }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: [] }),
   listLearningPrograms: mocks.list,

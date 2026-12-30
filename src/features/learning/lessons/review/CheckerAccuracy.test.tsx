@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accuracyLine, CheckerAccuracy } from '@/features/learning/lessons/review/CheckerAccuracy';
 
 const api = vi.hoisted(() => ({ accuracy: vi.fn(), exportExamples: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: { getLearningCheckerAccuracy: api.accuracy, exportLearningCheckerExamples: api.exportExamples } }));
+vi.mock('@/lib/api/api', () => ({ default: { getLearningCheckerAccuracy: api.accuracy, exportLearningCheckerExamples: api.exportExamples } }));
 
 const row = { checkerModel: 'qwen3.5-9b', labelled: 412, falseFlags: 38, trueFlags: 375, falseFlagRate: 0.092, falsePasses: 1, verifierLabelled: 38, falsePassRate: 0.011, retrievalMisses: 14 };
 

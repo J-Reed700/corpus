@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { reviewLensOf, reviewSourceKindOf, type DomainComparisonSpecDto, type ReviewSourceKindDto } from '../api/reviewTypes';
 import { baseName, describeComparison } from '../model/comparison';

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setFolderThreadHost } from '@/features/chat/model/folderThreadHost';
 import { setReviewThreadHost } from '@/features/chat/model/reviewThreadHost';
 import type { ExplorerFocusDto, GitReviewFocusDto } from '@/lib/bindings';
-import type { Conversation, ToolPreferences } from '@/types/conversation';
+import type { Conversation, ToolPreferences } from '@/types/domain/conversation';
 
 import { withSurfaceFocus } from '../turnFocus';
 

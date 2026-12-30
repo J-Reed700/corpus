@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Button } from '@/components/ui/primitives/button';
 import type { RewrittenSentence, TakenOutSentence } from '@/features/learning/lessons/review/claimReviewPresentation';
 import { ReviewCheckbox, SelectionBar } from '@/features/learning/lessons/review/SelectionBar';
 import { useReviewSelection } from '@/features/learning/lessons/review/useReviewSelection';

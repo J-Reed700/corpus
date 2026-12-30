@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import type * as Wire from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { ExplorerFileView } from '../ExplorerFileView';
 

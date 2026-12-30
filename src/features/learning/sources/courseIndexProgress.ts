@@ -4,7 +4,7 @@
  * counts and the rounding of time left follow Explorer's folder index.
  */
 import type { CourseIndexStatusDto } from '@/lib/bindings';
-import { formatTimeLeft, indexPercent } from '@/utils/formatters';
+import { formatTimeLeft, indexPercent } from '@/utils/formatting/formatters';
 
 export { formatTimeLeft, indexPercent };
 

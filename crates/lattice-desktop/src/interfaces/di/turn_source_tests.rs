@@ -4,7 +4,7 @@
 use super::Container;
 use crate::features::conversation::chat::ports::ChatStorage;
 use crate::features::conversation::repository::ConversationRepository;
-use crate::infrastructure::persistence::database::{initialize_database, DatabaseConnection};
+use crate::tests::common::migrated_database;
 use lattice_chat::conversation::code_tangent::{CodeAnchor, CodeAnchorParts, CodeSurface};
 use lattice_core::application::contracts::explorer::ExplorerFocusDto;
 use lattice_core::application::contracts::tools::FunctionCall;
@@ -17,8 +17,7 @@ use std::sync::Arc;
 /// A container over a migrated database, holding an accepted course, a plain
 /// chat, a tutor chat of the course and a folder's thread.
 async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Container, Database)> {
-    let database = DatabaseConnection::new(data.join("app.db")).await?;
-    initialize_database(database.database()).await?;
+    let database = migrated_database(data.join("app.db")).await?;
     let db = database.database().clone();
     let container = Container::new(db.clone(), None, data.to_path_buf(), Arc::default()).await?;
     let program = uuid::Uuid::new_v4().to_string();

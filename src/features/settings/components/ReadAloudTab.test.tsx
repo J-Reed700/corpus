@@ -8,8 +8,8 @@ import { ApiProvider } from '@/contexts/ApiContext';
 import { speechPlayer } from '@/features/speech/model/speechPlayer';
 import { useSpeechPrefsStore } from '@/features/speech/stores/speechPrefsStore';
 import type { SpeechStatusDto } from '@/lib/bindings';
-import { createTestApi } from '@/tests/apiClient';
-import type { DownloadStatus } from '@/types/downloads';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { chooseRadixOption } from './radixSelectTestUtils';
 import { ReadAloudTab } from './ReadAloudTab';

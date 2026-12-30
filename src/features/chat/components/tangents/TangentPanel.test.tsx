@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { setUiError } from '@/features/chat/controller/conversationActionHelpers';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';

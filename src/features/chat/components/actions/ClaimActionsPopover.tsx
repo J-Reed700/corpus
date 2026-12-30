@@ -5,17 +5,17 @@ import { createPortal } from 'react-dom';
 
 import { ACTION_HEADING_CLASS, ACTION_ROW_CLASS, ACTION_SURFACE_CLASS } from '@/features/chat/components/actions/actionSurface';
 import { useQuickCapture } from '@/features/journal/shell';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { conversationDraftKey, readDraft } from '@/shared/drafts/drafts';
 import { toast } from '@/stores/toastStore';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
 import {
   askWhyPrefill,
   claimToMarkdown,
   claimWithCitation,
   vaultDocumentIds,
-} from '@/utils/conversationExport';
+} from '@/utils/chat/conversationExport';
 
 
 /**

@@ -6,7 +6,7 @@ import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { MemoryStatusBadges } from '@/features/memory/shared/MemoryStatusBadges';
 import type { MemoryCatalogItemDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import {
   formatMemoryAudience,
   formatMemoryKind,

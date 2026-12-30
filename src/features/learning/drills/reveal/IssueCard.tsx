@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 import { Check, CircleDot, FileCode, Minus, X, type LucideIcon } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/primitives/badge';
 import type { ReviewKind } from '@/features/learning/drills/drillOptions';
 import { FixDiff } from '@/features/learning/drills/reveal/FixDiff';
 import { IssueOutcomes } from '@/features/learning/drills/reveal/IssueOutcomes';

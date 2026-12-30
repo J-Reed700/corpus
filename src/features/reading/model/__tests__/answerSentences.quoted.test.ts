@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { sentencesByOccurrence, sentencesCiting } from '@/features/reading/model/answerSentences';
-import { cites, said } from '@/tests/replyFixtures';
-import type { ReplyPiece } from '@/utils/replyPieces';
+import { cites, said } from '@/tests/fixtures/replyFixtures';
+import type { ReplyPiece } from '@/utils/chat/replyPieces';
 
 const ANSWER: ReplyPiece[] = [
   said('The guide says '),

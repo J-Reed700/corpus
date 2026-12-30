@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
 
 import { useCreateReview } from '../api/queries';

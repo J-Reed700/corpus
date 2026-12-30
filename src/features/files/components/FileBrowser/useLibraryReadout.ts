@@ -8,7 +8,7 @@ import {
   type DocumentMetadata,
   type LibraryScope,
   type SourceFilter,
-} from '@/types/fileBrowser';
+} from '@/types/domain/fileBrowser';
 
 import { plural } from './fileBrowserHelpers';
 

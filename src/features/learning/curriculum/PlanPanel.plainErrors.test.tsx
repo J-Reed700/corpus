@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { PlanPanel } from '@/features/learning/curriculum/PlanPanel';
-import { expectPlainError, findAlertWith, NO_LEARNING_MODEL_TEXT } from '@/tests/plainErrors';
+import { expectPlainError, findAlertWith, NO_LEARNING_MODEL_TEXT } from '@/tests/helpers/plainErrors';
 
 /**
  * A job that failed keeps its cause as text (`LearningGenerationJob.error`, the
@@ -15,7 +15,7 @@ import { expectPlainError, findAlertWith, NO_LEARNING_MODEL_TEXT } from '@/tests
  */
 
 const mocks = vi.hoisted(() => ({ getPlan: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   getLearningPlan: mocks.getPlan,
   getLearningProgramVerifierAudit: async (programId: string) => ({ ok: true, data: {
     programId, on: false, webSearch: false, consentAt: null, consentProvider: null, verifier: null,

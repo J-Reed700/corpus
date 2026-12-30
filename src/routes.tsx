@@ -14,7 +14,7 @@ import {
   StudioSectionErrorBoundary,
 } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
-import { RootLayout } from './components/RootLayout';
+import { RootLayout } from './components/Layout/RootLayout';
 
 const loadJournalWorkspace = () => import('@/features/journal').then((m) => ({ default: m.JournalWorkspace }));
 

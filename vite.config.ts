@@ -106,7 +106,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       treeshake: {
-        // A feature's entry files only pass names on (src/tests/featureEntryFiles.test.ts
+        // A feature's entry files only pass names on (src/tests/lint/featureEntryFiles.test.ts
         // holds them to it). Unless the bundler is told so, importing one name from
         // such a file at startup also loads every other module it names.
         moduleSideEffects: [

@@ -9,8 +9,8 @@ import { openDocumentFile } from '@/features/files';
 import { fromConversationLinkedDocument, fromConversationWebSource, useReaderStore } from '@/features/reading';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { getSourceExternalUrl } from '@/utils/sourcePreview';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { getSourceExternalUrl } from '@/utils/files/sourcePreview';
 
 interface ConversationLinkedDocumentsPanelProps {
   conversationId: string;

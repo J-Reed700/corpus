@@ -88,6 +88,14 @@ pub async fn prepare_structured(
             chunks.push(chunk);
         }
     }
+    // Its text was not blank, so this is a splitter that dropped all of it.
+    // Without a passage the document could never be found.
+    if chunks.is_empty() {
+        return Err(AppError::InvalidInput(format!(
+            "No text to index was found in {}",
+            document.file_name()
+        )));
+    }
     let tags = document.tags().to_vec();
     document.from_parts(chunks, tags)
 }

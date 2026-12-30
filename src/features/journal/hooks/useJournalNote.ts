@@ -8,7 +8,7 @@ import {
   WORKSPACE_NOTES_QUERY_KEY,
   workspaceNotesQueryOptions,
 } from '@/features/journal/api/queries';
-import { isConflict } from '@/lib/apiResult';
+import { isConflict } from '@/lib/contracts/apiResult';
 import { awaitPendingNoteFlushes, useNoteAutosave } from '@/shared/notes/useNoteAutosave';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 import { unwrapApiResult } from '@/types/api/result';

@@ -9,8 +9,8 @@ import { LessonCritiqueAction, LessonCritiqueResult } from '@/features/learning/
 import { LessonFromMemory } from '@/features/learning/lessons/active/LessonFromMemory';
 import { SectionFooter } from '@/features/learning/lessons/SectionFooter';
 import type { LessonResponseCritiqueDto } from '@/lib/bindings';
-import { apiFailure } from '@/tests/plainErrors';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { apiFailure } from '@/tests/helpers/plainErrors';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 vi.mock('@/features/reading/components/viewers/MarkdownViewer', () => ({
   MarkdownViewer: ({ content }: { content: string }) => <span>{content}</span>,

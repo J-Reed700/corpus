@@ -5,10 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import { PASSAGE_REFERENCES_QUERY_KEY } from '@/features/reading/hooks/usePassageReferencesQuery';
 import { resolveVaultDocumentId } from '@/features/reading/model/sourceAdapter';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
 import { toast } from '@/stores/toastStore';
-import type { PassageLocator, SourceWithMetadata } from '@/types/conversation';
+import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 
 interface PassageCaptureOptions {
   source: SourceWithMetadata;

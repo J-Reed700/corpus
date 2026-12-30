@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useBlocker } from 'react-router';
 
-import { flushPendingSaves } from '@/lib/pendingSaves';
+import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 
 /** Sidebar, history, and keyboard navigation must wait for acknowledged drafts. */
 export function useStudioNavigationGuard(enabled: boolean) {

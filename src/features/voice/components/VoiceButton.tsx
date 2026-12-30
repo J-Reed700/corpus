@@ -1,6 +1,6 @@
 import { Loader2, Mic } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import type { VoicePhase } from '../model/voiceSession';
 

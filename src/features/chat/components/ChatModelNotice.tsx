@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import { MODEL_SETTINGS_PATH } from '@/lib/settingsLinks';
+import { MODEL_SETTINGS_PATH } from '@/lib/dom/settingsLinks';
 
 /**
  * The one line above the composer that says what is wrong and what to do about

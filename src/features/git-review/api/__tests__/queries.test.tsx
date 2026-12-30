@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { deferred } from '@/tests/deferred';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { fileFixture, listFixture, ok, reviewFixture, settingsFixture } from '../../__tests__/fixtures';
 import { EMPTY_FILTER } from '../../model/filter';

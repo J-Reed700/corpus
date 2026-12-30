@@ -49,7 +49,7 @@ npm run test:e2e
 `webkit-smoke` projects. Playwright builds its own renderer into
 `e2e-results/renderer` and serves it on port 4173 with `--strictPort`, so keep
 that port free; it never reuses a running dev server. `npm run test:learning:e2e`
-runs only `e2e/learning-studio.spec.ts`.
+runs only `e2e/specs/learning-studio.spec.ts`.
 
 For an interactive inspector with time travel, DOM snapshots, locators, and manual
 step execution, run `npm run test:learning:e2e:ui`. Component-level interaction
@@ -71,7 +71,7 @@ re-import, recall-card versioning, scheduler switching, review, and duplicate
 confirmation. It asserts durable fixture state after the interactions and runs the
 same workflow at desktop and 390px widths in both browser engines.
 
-The app-shell suite (`e2e/app-shell.spec.ts`) covers the rest of the shell:
+The app-shell suite (`e2e/specs/app-shell.spec.ts`) covers the rest of the shell:
 navigation and Settings, PDF import and reopening, library collections, theme
 startup and contrast, native quit, chat sidebar and spaces, provider
 connections and errors, the model catalog, bulk import and deletion, and
@@ -81,7 +81,7 @@ in-progress quick-check answer across check types and workspace tabs, and
 exposes saved attempt history. This keeps route and shell integration coverage
 independent from the larger strict Studio fixture.
 
-The Explorer suite (`e2e/explorer.spec.ts`) covers keyboard tree navigation,
+The Explorer suite (`e2e/specs/explorer.spec.ts`) covers keyboard tree navigation,
 back/forward history, exact-line search results, empty and failed searches,
 empty/binary/oversized/missing files, cancelled folder pickers, permission-error
 recovery, folder and thread isolation, persisted tree visibility and reopening.
@@ -92,7 +92,7 @@ unimplemented commands and uncaught renderer exceptions.
 To retain full-page screenshots from a successful focused run:
 
 ```sh
-LATTICE_CAPTURE_E2E_SCREENSHOTS=1 npx playwright test e2e/learning-studio.spec.ts --project=web-smoke
+LATTICE_CAPTURE_E2E_SCREENSHOTS=1 npx playwright test e2e/specs/learning-studio.spec.ts --project=web-smoke
 ```
 
 Screenshots and traces are written beneath `e2e-results/artifacts/`, which is ignored by Git.

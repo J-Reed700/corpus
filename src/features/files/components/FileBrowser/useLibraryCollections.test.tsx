@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CustomCollection, DocumentMetadata, LibraryScope } from '@/types/fileBrowser';
+import type { CustomCollection, DocumentMetadata, LibraryScope } from '@/types/domain/fileBrowser';
 
 import { useLibraryCollections } from './useLibraryCollections';
 

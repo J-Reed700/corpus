@@ -2,8 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 
 import { ChevronDown, Layers } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { Button } from '@/components/ui/button';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { Button } from '@/components/ui/primitives/button';
 import { useSectionDeepDive } from '@/features/learning/lessons/LessonDeepDiveScope';
 import { SourceLine } from '@/features/learning/sources/SourceLine';
 import { MarkdownViewer } from '@/features/reading/viewers';

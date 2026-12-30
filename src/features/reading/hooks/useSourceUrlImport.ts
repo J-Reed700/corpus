@@ -7,7 +7,7 @@ import { fromDocumentMetadata, fromFilePath } from '@/features/reading/model/sou
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-import { whyExternalUrlDidNotOpen } from '@/utils/openExternalUrl';
+import { whyExternalUrlDidNotOpen } from '@/utils/ui/openExternalUrl';
 
 // Query key prefixes invalidated after importing a web URL into the library
 // (reading stays decoupled from other feature folders per eslint import zones).

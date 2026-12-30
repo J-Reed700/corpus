@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/primitives/badge';
 import { RATING } from '@/features/learning/drills/reveal/revealCopy';
 import type { RankedIssue } from '@/features/learning/drills/reveal/revealPresentation';
 import { sectionHeading } from '@/features/learning/drills/reveal/revealStyle';

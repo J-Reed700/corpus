@@ -4,8 +4,8 @@ import { Check, ExternalLink } from 'lucide-react';
 
 import { Button, Input } from '@/components/ui';
 import { fitLabel, useModelVariantsQuery, useShownFits } from '@/features/model';
-import { cn } from '@/lib/utils';
-import type { ModelMetadata } from '@/types/modelCatalog';
+import { cn } from '@/lib/dom/utils';
+import type { ModelMetadata } from '@/types/models/modelCatalog';
 
 import { formatSize } from './catalogUtils';
 import { modelQuantization, quantizationDescription } from './quantization';

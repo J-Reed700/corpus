@@ -8,9 +8,9 @@ import {
   useReaderStore,
 } from '@/features/reading';
 import type { ConversationMessageBookmarkDto } from '@/types';
-import type { SourceWithMetadata } from '@/types/conversation';
-import type { BookmarkPayload } from '@/utils/chatBookmarks';
-import { drawReply, replyOf } from '@/utils/replyPieces';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { BookmarkPayload } from '@/utils/chat/chatBookmarks';
+import { drawReply, replyOf } from '@/utils/chat/replyPieces';
 
 interface ReferenceBodyProps {
   bookmark: ConversationMessageBookmarkDto;

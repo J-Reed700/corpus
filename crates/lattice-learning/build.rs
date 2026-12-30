@@ -20,7 +20,7 @@ fn main() {
         Some(dir) => PathBuf::from(dir),
         None => fail("CARGO_MANIFEST_DIR is unset"),
     };
-    let lock_path = manifest_dir.join("../../scripts/learning-python.lock.json");
+    let lock_path = manifest_dir.join("../../scripts/learning-python/learning-python.lock.json");
     println!("cargo::rerun-if-changed={}", lock_path.display());
 
     let raw = match fs::read_to_string(&lock_path) {
@@ -34,7 +34,7 @@ fn main() {
 
     let version = match lock.pointer("/python/version").and_then(|v| v.as_str()) {
         Some(value) if !value.trim().is_empty() => value.trim(),
-        _ => fail("scripts/learning-python.lock.json is missing python.version"),
+        _ => fail("scripts/learning-python/learning-python.lock.json is missing python.version"),
     };
     let wasm_sha256 = match lock
         .pointer("/artifacts/wasmSha256")
@@ -42,7 +42,7 @@ fn main() {
     {
         Some(value) if is_sha256_hex(value) => value,
         _ => {
-            fail("scripts/learning-python.lock.json must pin lowercase 64-hex artifacts.wasmSha256")
+            fail("scripts/learning-python/learning-python.lock.json must pin lowercase 64-hex artifacts.wasmSha256")
         }
     };
     let stdlib_sha256 = match lock
@@ -51,7 +51,7 @@ fn main() {
     {
         Some(value) if is_sha256_hex(value) => value,
         _ => fail(
-            "scripts/learning-python.lock.json must pin lowercase 64-hex artifacts.stdlibSha256",
+            "scripts/learning-python/learning-python.lock.json must pin lowercase 64-hex artifacts.stdlibSha256",
         ),
     };
 

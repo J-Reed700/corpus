@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '@/contexts/ApiContext';
 import type { SpeechStatusDto } from '@/lib/bindings';
 import { useToastStore } from '@/stores/toastStore';
-import { createTestApi } from '@/tests/apiClient';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { ListenButton } from './ListenButton';
 import { SPEECH_STATUS_QUERY_KEY } from '../hooks/useSpeech';

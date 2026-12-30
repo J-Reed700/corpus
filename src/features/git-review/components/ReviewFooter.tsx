@@ -1,8 +1,8 @@
 import { Check, MessageSquarePlus } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useLinkedReview } from './forge/ForgeReviewContext';
 import { SubmitReviewButton } from './forge/SubmitReviewButton';

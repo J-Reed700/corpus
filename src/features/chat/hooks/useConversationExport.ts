@@ -4,12 +4,12 @@ import { ClipboardCopy, NotebookPen } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-import { conversationToMarkdown } from '@/utils/conversationExport';
+import { conversationToMarkdown } from '@/utils/chat/conversationExport';
 
 
 /**

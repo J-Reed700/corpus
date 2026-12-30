@@ -5,7 +5,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import { formatDisplayPath } from '@/features/files/model/documentMetadata';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
-import type { DocumentMetadata } from '@/types/fileBrowser';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { computeGridColumns, GridView } from './GridView';
 

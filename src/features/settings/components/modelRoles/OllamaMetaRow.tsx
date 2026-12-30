@@ -20,11 +20,11 @@ import { Network, SlidersHorizontal } from 'lucide-react';
 
 import { IconButton } from '@/components/ui';
 import type { ActiveModels, ModelRef } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { CONNECTION_ROLES, isLearningModel, isUtilityModel, roleDescriptor } from '@/shared/settings/roleConfig';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { LLMSettings } from '@/types/api/settings';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 import {
   CLOUD_PROVIDER_NAMES,
   isCloudProvider,
@@ -32,7 +32,7 @@ import {
   OLLAMA_SERVER_MODEL_ID,
   remoteOption,
   sameModelRef,
-} from '@/utils/chatModelSelection';
+} from '@/utils/chat/chatModelSelection';
 
 import { ConnectionRolesDialog } from './ConnectionRolesDialog';
 import { LearningWindowNotice } from './LearningWindowNotice';

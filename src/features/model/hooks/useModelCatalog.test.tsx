@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   refreshModelCatalog: vi.fn(),
   clearModelCatalogCache: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const rec = (id: string, category: string) => ({ model: { id, category } });

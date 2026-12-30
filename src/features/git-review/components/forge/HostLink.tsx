@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { openExternalUrl } from '@/utils/openExternalUrl';
+import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { webAddress } from '../../model/forge';
 

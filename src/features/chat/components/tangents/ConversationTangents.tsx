@@ -2,16 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 
 import { ArrowLeft, GitBranch, Loader2, Pencil, X } from 'lucide-react';
 
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
 import { useConversationTangentsQuery, useCreateTangentMutation } from '@/features/chat/hooks/useConversationTangents';
 import { useRenameConversation } from '@/features/chat/hooks/useRenameConversation';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { CitationVisibilityToggle } from '@/features/reading';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
-import { quotedLines } from '@/utils/codeRange';
+import { quotedLines } from '@/utils/formatting/codeRange';
 
 import { TangentDock, TangentExpandButton } from './TangentDock';
 import { TangentPanel } from './TangentPanel';

@@ -5,12 +5,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
 import { useDownloadStore } from '@/features/model/stores/downloadStore';
 import { useToastStore } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
-import type { DownloadState, DownloadStatus } from '@/types/downloads';
+import { deferred } from '@/tests/helpers/deferred';
+import type { DownloadState, DownloadStatus } from '@/types/models/downloads';
 
 import { DownloadsDrawer } from './DownloadsDrawer';
 import { HeaderDownloadsIndicator } from './HeaderDownloadsIndicator';
@@ -24,7 +24,7 @@ const actions = vi.hoisted(() => ({
   clearCompletedDownloads: vi.fn(),
 }));
 const api = vi.hoisted(() => ({ listDownloads: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: api, VaultAPI: api }));
+vi.mock('@/lib/api/api', () => ({ default: api, VaultAPI: api }));
 vi.mock('@/features/model/hooks/useDownloads', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/model/hooks/useDownloads')>()),
   useDownloadActions: () => actions,

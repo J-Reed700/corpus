@@ -22,7 +22,7 @@ import xml from 'react-syntax-highlighter/dist/esm/languages/hljs/xml';
 import yaml from 'react-syntax-highlighter/dist/esm/languages/hljs/yaml';
 import { atomOneDark, atomOneLight } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 
-import { useEffectiveTheme } from '@/hooks/useApplyTheme';
+import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
 
 // Register languages
 SyntaxHighlighter.registerLanguage('javascript', javascript);

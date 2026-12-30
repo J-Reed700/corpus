@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { NEW_ITEM_EVENT } from '@/shared/newItemEvent';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 import { useJournalPageActions } from '../useJournalPageActions';

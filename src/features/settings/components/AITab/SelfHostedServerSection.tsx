@@ -24,7 +24,7 @@ import {
 } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
 import { probeSelfHostedServer } from '@/features/settings/hooks/connectionProbes';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
 import { ServerAuthSection } from './ServerAuthSection';

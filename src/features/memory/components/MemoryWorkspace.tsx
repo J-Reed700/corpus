@@ -37,10 +37,10 @@ import {
   spaceScope,
 } from '@/features/memory/shared/memoryTargets';
 import { restoredUnusedNote } from '@/features/memory/shared/restoreNotice';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import type { MemoryCatalogItemDto, MemoryCatalogRequestDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { ALL_MEMORY_KINDS, isMemoryReplaced, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
 import { toast } from '@/stores/toastStore';
 

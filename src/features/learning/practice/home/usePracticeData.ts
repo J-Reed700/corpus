@@ -10,7 +10,7 @@ import {
 } from '@/features/learning/practice/kinds/program/codingBuildStore';
 import { usePracticalWorkspace } from '@/features/learning/practice/practical/usePracticalWorkspace';
 import { useLearningPracticeWorkspace } from '@/features/learning/practice/useLearningPractice';
-import { getErrorMessage } from '@/lib/errorUtils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { useJobStatus } from '@/shared/jobs/jobs';
 import { learningExerciseSessionsKey, learningPracticeBuildJobsKey, learningPracticeDueKey, learningPracticeFitKey } from '@/shared/queryKeys/learningQueryKeys';
 

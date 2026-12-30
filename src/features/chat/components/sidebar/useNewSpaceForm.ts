@@ -8,7 +8,7 @@ import {
 } from '@/features/chat/components/sidebar/sidebarUtils';
 import { useCreateJournalMutation, useJournalsQuery } from '@/features/chat/hooks/workspaceQueries';
 import { uniqueName, type useSpaceEditor } from '@/features/spaces';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
 

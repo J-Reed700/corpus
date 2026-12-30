@@ -7,7 +7,7 @@ import { invalidateCourseTurnEffects, invalidateLearningTangents } from '@/featu
 import type { LearningTangentDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { LEARNING_TANGENTS_ROOT, TUTOR_CHATS_ROOT } from '@/shared/queryKeys/learningQueryKeys';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 /** The tangent the conversation is, as a cached list of course tangents has it. */
 function tangentOf(client: QueryClient, conversationId: string): LearningTangentDto | undefined {

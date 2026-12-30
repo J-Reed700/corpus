@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import { useStagedFilesStore } from '@/features/chat/stores/stagedFilesStore';
 import { LOADED_MODELS_QUERY_KEY } from '@/features/model/hooks/useLoadedModels';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { ChatResponse, ChatStreamEventDto, MessageDto, SourceDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { conversationDraftKey, readDraft, setDraft, useDraftStore } from '@/shared/drafts/drafts';
-import type { Conversation, ConversationMessage, OptimisticMessage } from '@/types/conversation';
+import type { Conversation, ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
 
 import { createConversationLifecycleRegistry } from './lifecycleRegistry';
 import {

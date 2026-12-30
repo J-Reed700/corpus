@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { MediaLightbox } from '../MediaLightbox';
+import { MediaLightbox } from '../MediaLightbox/MediaLightbox';
 
 function Harness() {
   const [open, setOpen] = useState(false);

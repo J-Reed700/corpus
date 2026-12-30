@@ -3,8 +3,8 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ChevronDown, ChevronUp, CirclePause, ClipboardCheck, LoaderCircle, Save, X } from 'lucide-react';
 
-import { PlainError } from '@/components/PlainError';
-import { WaitingNotice } from '@/components/WaitingNotice';
+import { PlainError } from '@/components/PlainError/PlainError';
+import { WaitingNotice } from '@/components/WaitingNotice/WaitingNotice';
 import { useCancelLearningGenerationJob, useRetryLearningGenerationJob } from '@/features/learning/curriculum/useLearningPlan';
 import { PREPARATION_PHASES, callsLine, preparationDuration, preparationState, stageText, statementsLine } from '@/features/learning/lessons/lessonPreparationActivity';
 import { LessonPreparationCurrentStep } from '@/features/learning/lessons/LessonPreparationCurrentStep';
@@ -14,7 +14,7 @@ import { useLessonClaimReview } from '@/features/learning/lessons/review/useLess
 import { useEvidenceWaitsForIndex } from '@/features/learning/sources/useCourseIndexStatus';
 import { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/features/learning/workspace/useLearningStudio';
 import type { LearningGenerationJob } from '@/lib/bindings';
-import { jobErrorToError } from '@/lib/errorHandling';
+import { jobErrorToError } from '@/lib/errors/errorHandling';
 
 const workflow = ['References', 'Draft', 'Teaching review', 'Coverage & examples', 'Fact checks & repairs', 'Publish'];
 

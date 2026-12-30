@@ -4,10 +4,10 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { readingKeys, readSourceBytes } from '@/features/reading/hooks/readSourceFile';
-import { useEffectiveTheme } from '@/hooks/useApplyTheme';
-import type { ApiClient } from '@/lib/api';
+import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
+import type { ApiClient } from '@/lib/api/api';
 import type { ApiResult } from '@/types';
-import type { CorpusSourceRef } from '@/types/corpus';
+import type { CorpusSourceRef } from '@/types/domain/corpus';
 
 interface DocxViewerProps {
   filePath: string;

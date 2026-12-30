@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { formatDistanceToNow } from 'date-fns';
 
-import { Button } from '@/components/ui/button';
-import { SettingsSection } from '@/components/ui/SettingsSection';
+import { SettingsSection } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
 import {
   useIndexingActivitiesQuery,
   useIndexingControlMutation,

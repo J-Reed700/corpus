@@ -683,7 +683,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     check_core(&options.core, &mut failures)?;
     crate_boundaries::check(&crate_boundary_roots(&options), &mut failures)?;
     if let Some(api) = &options.api {
-        for part in ["sync", "error.rs"] {
+        for part in ["sync", "support/error.rs"] {
             scan(
                 &api.join(part),
                 &["http", "persistence"],

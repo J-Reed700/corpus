@@ -11,7 +11,7 @@ import type { ClaimReviewItemDto, LessonClaimReviewDto, TeachingFindingDto } fro
 const api = vi.hoisted(() => ({
   review: vi.fn(), resolve: vi.fn(), resolveMany: vi.fn(), removeSentences: vi.fn(), audit: vi.fn(), trust: vi.fn(), plan: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve, resolveLearningClaims: api.resolveMany,
   removeLearningTeachingSentences: api.removeSentences,
   getLearningLessonAudit: api.audit, getLearningSourceTrust: api.trust, getLearningPlan: api.plan,

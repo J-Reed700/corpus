@@ -2,8 +2,8 @@ import type { DragEvent, FC } from 'react';
 
 import { Upload } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
-import { handleAsyncEvent } from '@/utils/promiseHandlers';
+import { cn } from '@/lib/dom/utils';
+import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 export interface ImportDropZoneProps {
   isDragging: boolean;

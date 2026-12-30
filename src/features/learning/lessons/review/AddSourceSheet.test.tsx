@@ -13,7 +13,7 @@ import type { AttachFailureKindDto, AttachNextStepDto, ClaimAttachProgressDto, C
 const api = vi.hoisted(() => ({
   attach: vi.fn(), capture: vi.fn(), review: vi.fn(), audit: vi.fn(), plan: vi.fn(), importFiles: vi.fn(), batchStatus: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   attachLearningClaimEvidence: api.attach, captureLearningSourceSnapshot: api.capture,
   getLearningLessonClaimReview: api.review, getLearningLessonAudit: api.audit, getLearningPlan: api.plan,
   getLearningSourceTrust: async () => ({ ok: true, data: { sources: [], claim: null } }),

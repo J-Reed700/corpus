@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 
 import { ArrowRight, LoaderCircle, RotateCcw } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { drillMeta, kindOf } from '@/features/learning/drills/drillMaterial';
 import { CommentCard } from '@/features/learning/drills/reveal/CommentCard';
 import { eyebrow, panel, sectionHeading } from '@/features/learning/drills/reveal/revealStyle';

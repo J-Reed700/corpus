@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { BookOpen, ChevronDown, Maximize2, MessageSquarePlus, Minimize2, Pencil, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/IconButton';
-import { InlineTitleEditor } from '@/components/ui/InlineTitleEditor';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import {
   ChatPanel,
   conversationUiStore,
@@ -14,7 +14,7 @@ import {
   useRequestedThread,
 } from '@/features/chat';
 import type { LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 
 import { useTutorChats } from './useTutorChats';
 

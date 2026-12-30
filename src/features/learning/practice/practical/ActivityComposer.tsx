@@ -2,8 +2,7 @@ import { useRef, useState, type RefObject } from "react";
 
 import { LoaderCircle, Plus } from "lucide-react";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { newId } from '@/lib/apiResult';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/primitives/dialog";
 import type {
   GenerateLearningPracticalActivityRequestDto,
   LearningBuiltinRuntimeCapability,
@@ -15,7 +14,8 @@ import type {
   LearningPracticeMode,
   LearningProgramDto,
 } from "@/lib/bindings";
-import { getErrorMessage } from '@/lib/errorUtils';
+import { newId } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 export const INTERVIEW_ROUND_LABELS: Record<LearningInterviewRoundKind, string> = {
   full_loop: "Full interview loop",

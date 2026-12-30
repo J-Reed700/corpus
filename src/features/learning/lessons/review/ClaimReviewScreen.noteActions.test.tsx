@@ -12,7 +12,7 @@ import type { ClaimAttachReportDto, ClaimReviewItemDto, LessonClaimReviewDto, Te
 const api = vi.hoisted(() => ({
   review: vi.fn(), resolve: vi.fn(), attach: vi.fn(), settle: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn(),
 }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, resolveLearningClaim: api.resolve, attachLearningClaimEvidence: api.attach,
   settleLearningTeachingFindings: api.settle, getLearningLessonAudit: api.audit, getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),

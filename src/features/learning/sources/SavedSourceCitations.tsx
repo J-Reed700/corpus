@@ -8,7 +8,7 @@ import {
   useReaderClosesWithOwner,
   visibleText,
 } from '@/features/reading';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 function validCitationNumber(value?: number | null): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;

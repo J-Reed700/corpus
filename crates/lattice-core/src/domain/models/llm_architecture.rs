@@ -3,7 +3,7 @@
 /// `llama.cpp`'s `LLM_ARCH_NAMES` at the pinned engine tag: a comment line,
 /// the tag, then one architecture per line.
 pub const PINNED_ENGINE_ARCHITECTURES: &str =
-    include_str!("../../../../lattice-desktop/scripts/llama-architectures.txt");
+    include_str!("../../../../lattice-desktop/scripts/sidecar/llama-architectures.txt");
 
 /// Speculative-decoding sidecars and audio vocoders live in `LLM_ARCH_NAMES`
 /// because `llama.cpp` parses their headers, but `llama-server -m` cannot load

@@ -16,8 +16,9 @@
 
 pub mod download;
 pub mod embedding;
-pub mod file_cleanup;
 pub mod llama_server;
 pub mod llm;
 pub mod ml;
-pub mod model_paths;
+pub mod support;
+
+pub use support::{file_cleanup, model_paths};

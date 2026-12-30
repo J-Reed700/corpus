@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import '@/tests/interactionDom';
+import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import type { LearningLessonDto, LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
-import { cites, said } from '@/tests/replyFixtures';
+import { cites, said } from '@/tests/fixtures/replyFixtures';
 
 // Without layout the reader has no room beside the lesson, so it opens as the overlay it falls back to.
 vi.mock('@/features/reading/components/FilePreviewModal', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/features/learning/tangents/StudyTangentSelection', async (importOrigi
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), evidence: vi.fn(), review: vi.fn(), plan: vi.fn(), version: vi.fn() }));
-vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), default: {
+vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: {
   listConversationSpaces: async () => ({ ok: true, data: [] }),
   listSpaceDocuments: async () => ({ ok: true, data: [] }),
   listLearningPrograms: mocks.list,

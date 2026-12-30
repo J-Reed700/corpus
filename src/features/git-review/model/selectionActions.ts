@@ -8,7 +8,7 @@
 
 import type { CodeAnchor } from '@/features/code-tangents';
 import type * as Wire from '@/lib/bindings';
-import { surfaceHref } from '@/shared/surfaces';
+import { surfaceHref } from '@/shared/navigation/surfaces';
 
 import { anchorPath, lastLineOf, quoteLines, type Side } from './anchors';
 import { holdsSide, NOT_THIS_FILES_LINES } from './discussions';

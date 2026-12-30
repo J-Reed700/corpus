@@ -3,7 +3,7 @@
  * chat column's line and the folders list all say it the same way.
  */
 
-import { formatEta, indexPercent } from '@/utils/formatters';
+import { formatEta, indexPercent } from '@/utils/formatting/formatters';
 
 export { formatEta, indexPercent };
 

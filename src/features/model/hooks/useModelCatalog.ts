@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { useApi } from '@/contexts/ApiContext';
 import { useModelCatalogStore } from '@/features/model/stores/modelCatalogStore';
-import { useDebounce } from '@/hooks/useDebounce';
+import { useDebounce } from '@/hooks/ui/useDebounce';
 import { toast } from '@/stores/toastStore';
 import type {
   ModelCatalogCacheStats,
@@ -13,7 +13,7 @@ import type {
   ModelSearchResult,
   SystemCapabilities,
 } from '@/types';
-import type { ModelCategory, SearchModelCatalogRequest } from '@/types/modelCatalog';
+import type { ModelCategory, SearchModelCatalogRequest } from '@/types/models/modelCatalog';
 
 /**
  * Live-search dropdown page size. Typing refines the server-side catalog search

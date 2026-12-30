@@ -46,7 +46,7 @@ and callbacks when their identity affects subscribers or effect lifetimes.
 Avoid adding memoization where identity has no consumer.
 
 For isolated tests, use `ApiProvider` with `createTestApi` from
-`src/tests/apiClient.ts` and a fresh `QueryClientProvider`. Prefer replacing
+`src/tests/helpers/apiClient.ts` and a fresh `QueryClientProvider`. Prefer replacing
 dependencies through the provider over mocking a whole hook. Test observable
 behavior such as refetches after writes, competing async results, timer
 cleanup, and focus preservation. The lint configuration enforces Hooks

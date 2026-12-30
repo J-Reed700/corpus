@@ -2,9 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
+import { VaultAPI } from '@/lib/api/api';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import { render } from '@/tests/renderWithQueryClient';
+import { render } from '@/tests/helpers/renderWithQueryClient';
 
 import { ModelsTab } from './ModelsTab';
 

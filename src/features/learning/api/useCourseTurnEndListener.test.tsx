@@ -10,9 +10,9 @@ import { useCourseTurnEndListener } from '@/features/learning/api/useCourseTurnE
 import { useLearningMemory } from '@/features/learning/memory/useLearningMemory';
 import type { LearningMemoryDto, LearningTangentDto } from '@/lib/bindings';
 import { LEARNING_ALL_TANGENTS_KEY, learningCourseTangentsKey, learningMemoryKey, tutorChatsKey } from '@/shared/queryKeys/learningQueryKeys';
-import { createTestApi } from '@/tests/apiClient';
-import { ok } from '@/tests/learningStudioFixtures';
-import type { Conversation } from '@/types/conversation';
+import { ok } from '@/tests/fixtures/learningStudioFixtures';
+import { createTestApi } from '@/tests/helpers/apiClient';
+import type { Conversation } from '@/types/domain/conversation';
 
 /** A course's Notebook with `dueCount` cards due. */
 const notebook = (programId: string, dueCount: number) =>

@@ -8,7 +8,7 @@ import { entryOf, trustOf } from '@/features/learning/sources/trust/trustTestDat
 import type { LearningSourceTrustEntryDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ set: vi.fn(), clear: vi.fn(), get: vi.fn() }));
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/api', () => ({
   default: { setSourceTrustOverride: api.set, clearSourceTrustOverride: api.clear, getLearningSourceTrust: api.get },
 }));
 

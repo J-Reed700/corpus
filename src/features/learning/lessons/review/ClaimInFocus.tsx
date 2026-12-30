@@ -2,7 +2,7 @@ import { forwardRef, useId, useState, type ReactNode } from 'react';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { ClaimActions, type ActionForm, type ClaimActionRunner } from '@/features/learning/lessons/review/ClaimActions';
 import { ClaimEvidence } from '@/features/learning/lessons/review/ClaimEvidence';
 import { resolvedChip, triedLine, verifiedLabel, whyItWaits } from '@/features/learning/lessons/review/claimReviewCopy';

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, Download, FolderOpen, LockKeyhole, Save, ShieldCheck } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { useApi } from '@/contexts/ApiContext';
 import { CONFLICT_KINDS } from '@/features/learning/portability/conflictPolicies';
 import { ImportCourseFlow } from '@/features/learning/portability/ImportCourseFlow';

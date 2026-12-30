@@ -180,7 +180,7 @@ import { InlineError, CompactError } from '@/components/ErrorBoundary';
 
 ## Private text on error screens
 
-`src/utils/redact.ts` is the one place that decides what private text looks
+`src/utils/diagnostics/redact.ts` is the one place that decides what private text looks
 like. The fallbacks call `getUserFriendlyMessage(error)`, which returns the
 sanitized message, the sanitized text of a thrown string, or "Something
 unexpected happened." when there is none; it never throws.
@@ -205,13 +205,13 @@ raw message. `redact` adds the user-folder rules the diagnostics log uses.
 
 ## Error Logging
 
-`src/utils/diagnostics.ts` is a local, bounded store of what went wrong.
+`src/utils/diagnostics/diagnostics.ts` is a local, bounded store of what went wrong.
 Nothing leaves the machine. Error boundaries, the global error handlers in
-`src/utils/globalDiagnostics.ts`, and the API layer write to it; Settings →
+`src/utils/diagnostics/globalDiagnostics.ts`, and the API layer write to it; Settings →
 System → Logs reads it.
 
 ```tsx
-import { diagnostics } from '@/utils/diagnostics';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 diagnostics.record('error', error.message, 'SearchInterface', { filters });
 diagnostics.capture(error, 'Search');
@@ -219,7 +219,7 @@ diagnostics.capture(error, 'Search');
 
 - `record(level, message, source?, details?)` adds an entry. `capture(error, source, context?)` takes any thrown value, string or object, and records its message.
 - The store keeps the 300 most recent entries; an identical entry within five seconds bumps a count instead of adding a row.
-- Messages, sources and details are redacted by `redact` in `src/utils/redact.ts` before they are stored: secret fields, Bearer tokens, `api_key=` style values, secret query parameters, and the user folder in a path. Fields named like a secret, prompt, query, content or body are replaced whole.
+- Messages, sources and details are redacted by `redact` in `src/utils/diagnostics/redact.ts` before they are stored: secret fields, Bearer tokens, `api_key=` style values, secret query parameters, and the user folder in a path. Fields named like a secret, prompt, query, content or body are replaced whole.
 - `getSnapshot`, `subscribe`, `export`, `clear` and `flush` read, export, empty and persist the store.
 
 Log entries keep more detail than the screens do: paths, emails and IPs stay in

@@ -5,14 +5,14 @@ import { act, renderHook as renderBareHook, waitFor } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useVaultImportStore } from '@/features/vault/stores/vaultImportStore';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { toast } from '@/stores/toastStore';
-import { deferred } from '@/tests/deferred';
+import { deferred } from '@/tests/helpers/deferred';
 
 import { useJournalEntries } from './useJournalEntries';
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const api = { listJournalConversations: vi.fn(), getConversationMessages: vi.fn(), listJournalEntryPins: vi.fn(), setJournalEntryPinned: vi.fn() };
   return { default: api, VaultAPI: api };
 });

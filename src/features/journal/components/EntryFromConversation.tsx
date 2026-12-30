@@ -10,7 +10,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { useApi } from '@/contexts/ApiContext';
 import { fetchConversationSpaceId } from '@/features/journal/api/queries';
 import { InsightMessage } from '@/features/journal/components/InsightMessage';
@@ -22,11 +22,11 @@ import {
 } from '@/features/journal/hooks/useJournalSources';
 import { CitationVisibilityToggle, fromJournalSource, type ResolvedReaderTarget } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import type { SnapshotMessage } from '@/types/api/dailyNotes';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 
 interface EntryFromConversationProps {

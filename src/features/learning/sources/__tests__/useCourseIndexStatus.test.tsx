@@ -5,11 +5,11 @@ import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '@/contexts/ApiContext';
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 import type { CourseIndexStatusDto } from '@/lib/bindings';
 import { learningCourseIndexStatusKey } from '@/shared/queryKeys/learningQueryKeys';
 import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { useCourseIndexOpen, useCourseIndexStatus, useCourseIndexStatusEvents } from '../useCourseIndexStatus';
 

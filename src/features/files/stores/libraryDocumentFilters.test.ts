@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DocumentMetadata, LibraryScope } from '@/types/fileBrowser';
+import type { DocumentMetadata, LibraryScope } from '@/types/domain/fileBrowser';
 
 import { filterLibraryDocuments, sortLibraryDocuments, type LibraryFilterState } from './libraryDocumentFilters';
 

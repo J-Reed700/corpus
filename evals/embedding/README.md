@@ -8,7 +8,7 @@ Embeddings run on the bundled llama.cpp server (design: `docs/design/2026-10-20-
 
 | File | Contents |
 |---|---|
-| `passages.json` | 200 passages: `[{"text": …, "tokens": …}]`. Every n-th chunk that Candle's `split_text` cut from the documents of `evals/retrieval/synthetic-library-v3.json`. `tokens` is Candle's token count for the chunk. |
+| `passages.json` | 200 passages: `[{"text": …, "tokens": …}]`. Every n-th chunk that Candle's `split_text` cut from the documents of `evals/retrieval/datasets/synthetic-library-v3.json`. `tokens` is Candle's token count for the chunk. |
 | `queries.json` | 40 query texts: every n-th query of the same fixture, raw, without the query prefix. |
 | `candle-metal-f16.f32` | Candle on Metal, F16 weights. |
 

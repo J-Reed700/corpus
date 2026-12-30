@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { CodeExcerpt } from '../CodeExcerpt';
+import { CodeExcerpt } from '../CodeExcerpt/CodeExcerpt';
 
 const TEXT = ['fn main() {', '    run();', '}'].join('\n');
 

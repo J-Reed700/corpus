@@ -27,22 +27,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
 import { useInRouterContext } from 'react-router';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { HubProposalQueueSection } from '@/features/chat/components/HubProposalQueueSection';
 import { KnowledgePanel } from '@/features/chat/components/KnowledgePanel';
 import { useConversationMemoryQuery } from '@/features/chat/hooks/useConversationMemoryQuery';
-import { useAppNavigate } from '@/hooks/useAppNavigate';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type {
   ConversationMemoryDetailsDto,
   ConversationMemoryItemDto,
   MemoryEvidenceDto,
 } from '@/lib/bindings';
-import { focusReturnTarget } from '@/lib/focusReturn';
+import { focusReturnTarget } from '@/lib/dom/focusReturn';
 import {
   decodeValidatedSpan,
   findMessageElement,
   scrollToMessage,
-} from '@/utils/chatMessageNavigation';
+} from '@/utils/chat/chatMessageNavigation';
 
 
 function OpenMemoryWorkspaceLink({ onClose }: { onClose: () => void }) {

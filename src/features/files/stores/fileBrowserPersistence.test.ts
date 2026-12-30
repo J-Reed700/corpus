@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SavedSearchPreset } from '@/types/fileBrowser';
+import type { SavedSearchPreset } from '@/types/domain/fileBrowser';
 
 import {
   buildUniqueName,

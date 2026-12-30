@@ -4,8 +4,8 @@ import { Columns3 } from 'lucide-react';
 
 import { CitationCard, citationCardProps } from '@/features/reading';
 import { formatSourceLocation } from '@/shared/sources/passageLocator';
-import type { ClaimVerdict, SourceWithMetadata } from '@/types/conversation';
-import { vaultDocumentIds } from '@/utils/conversationExport';
+import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversation';
+import { vaultDocumentIds } from '@/utils/chat/conversationExport';
 
 
 

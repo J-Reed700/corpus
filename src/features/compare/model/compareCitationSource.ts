@@ -1,6 +1,6 @@
 import type { CompareCellDto, CompareRowDto } from '@/types/api/compare';
-import type { SourceWithMetadata } from '@/types/conversation';
-import { mimeTypeForPath } from '@/utils/mimeTypes';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { mimeTypeForPath } from '@/utils/files/mimeTypes';
 
 /** Map a cited compare cell to the shared citation card and reader metadata shape. */
 export function compareCitationSource(

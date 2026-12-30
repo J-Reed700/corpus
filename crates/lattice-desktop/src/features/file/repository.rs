@@ -1,8 +1,11 @@
-//! Read-only view of "which conversations cite this document".
+//! Read-only views over other slices' tables, for questions about files.
 //!
-//! `conversation_documents` is written by the conversation slice; this is a
-//! purpose-built read model over it, not a second `Conversation` entity, so
-//! the Library can answer "where has this come up?" in one round trip.
+//! - "Which conversations cite this document?": `conversation_documents` is
+//!   written by the conversation slice; this is a purpose-built read model over
+//!   it, not a second `Conversation` entity, so the Library can answer "where
+//!   has this come up?" in one round trip.
+//! - "Did Lattice save this file for the user?": `learning_pack_exports` is
+//!   written by the learning slice.
 
 use async_trait::async_trait;
 use sqlx::Row;
@@ -77,6 +80,39 @@ impl CitingConversationsRepositoryPort for SqliteCitingConversationsRepository {
                 passage_count: row.try_get("passage_count").unwrap_or(0),
             })
             .collect())
+    }
+}
+
+/// The files Lattice wrote where the user asked, in any folder.
+#[async_trait]
+pub trait SavedExportsRepositoryPort: Send + Sync {
+    /// Whether Lattice saved a file to exactly `path`.
+    async fn is_export(&self, path: &str) -> Result<bool>;
+}
+
+pub struct SqliteSavedExportsRepository {
+    db: Database,
+}
+
+impl SqliteSavedExportsRepository {
+    pub fn new(db: Database) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl SavedExportsRepositoryPort for SqliteSavedExportsRepository {
+    async fn is_export(&self, path: &str) -> Result<bool> {
+        let mut read = self.db.begin_read().await?;
+        let is_export = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM learning_pack_exports WHERE destination_path = ?)",
+        )
+        .bind(path)
+        .fetch_one(&mut *read)
+        .await
+        .map_err(|e| AppError::Database(format!("saved exports: {e}")))?;
+        read.commit().await?;
+        Ok(is_export)
     }
 }
 
@@ -229,5 +265,45 @@ mod tests {
         let use_case = use_case_over(3).await;
         let refused = use_case.execute("doc-a".into(), Some(0)).await;
         assert!(matches!(refused, Err(AppError::InvalidInput(_))));
+    }
+
+    #[tokio::test]
+    async fn an_exported_course_is_known_by_the_path_it_was_saved_to() {
+        use lattice_core::shared::testing::sqlite::migrated_in_memory;
+        use lattice_learning::pack_repository::LearningPackRepository;
+        use lattice_learning::portability_dto::{
+            ExportLearningPackRequestDto, LearningPackExportOptionsDto,
+        };
+        use lattice_learning::repository::LearningRepository;
+
+        let db = Database::new(migrated_in_memory().await.unwrap());
+        let data = tempfile::tempdir().unwrap();
+        let course = lattice_learning::test_support::fixture();
+        let repository = LearningRepository::new(db.clone());
+        repository.create(&course).await.unwrap();
+        let courses = LearningPackRepository::new(
+            db.clone(),
+            data.path().join("learning-packs"),
+            data.path().to_path_buf(),
+        );
+        let workspace = courses
+            .export(&ExportLearningPackRequestDto {
+                operation_id: uuid::Uuid::new_v4().to_string(),
+                program_id: course.summary.id,
+                options: LearningPackExportOptionsDto {
+                    include_evidence: false,
+                    include_practical_artifacts: false,
+                    include_source_bodies: false,
+                    source_body_redistribution_confirmed: false,
+                },
+            })
+            .await
+            .unwrap();
+        let saved_to = &workspace.exports[0].destination_path;
+
+        let exports = SqliteSavedExportsRepository::new(db);
+        assert!(exports.is_export(saved_to).await.unwrap());
+        let folder = data.path().join("learning-packs");
+        assert!(!exports.is_export(&folder.to_string_lossy()).await.unwrap());
     }
 }

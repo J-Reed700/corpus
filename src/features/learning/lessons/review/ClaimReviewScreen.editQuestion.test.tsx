@@ -10,7 +10,7 @@ import { closeEditor, useEditorStore } from '@/shared/edits/editorStore';
 
 // A statement or a teaching note on a question of a published lesson opens the shared editor at that question's address.
 const api = vi.hoisted(() => ({ review: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn(), program: vi.fn() }));
-vi.mock('@/lib/api', () => ({ default: {
+vi.mock('@/lib/api/api', () => ({ default: {
   getLearningLessonClaimReview: api.review, getLearningLessonAudit: api.audit, getLearningPlan: api.plan, getLearningSourceTrust: api.trust,
   getLearningProgram: api.program,
   courseIndexStatus: async () => ({ ok: true, data: { state: 'ready', mode: 'hybrid' } }),

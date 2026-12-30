@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerUnsavedWork, useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { FileEditDialogs, useFileBuffer } from '@/features/file-edit';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
-import VaultAPI from '@/lib/api';
+import VaultAPI from '@/lib/api/api';
 import { useToastStore } from '@/stores/toastStore';
 
 import { ExplorerPage } from '../ExplorerPage';

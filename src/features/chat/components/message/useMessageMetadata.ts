@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { messageImages } from '@/features/chat/controller/messageMetadata';
-import type { DisplayMessage } from '@/types/conversation';
+import type { DisplayMessage } from '@/types/domain/conversation';
 
 /**
  * What a message's metadata records: the files and pictures it brought in,

@@ -9,7 +9,7 @@ import type { SpaceDocument } from '@/types';
 
 const listSpaceDocuments = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/api', () => {
+vi.mock('@/lib/api/api', () => {
   const mockApi = { listSpaceDocuments };
   return { VaultAPI: mockApi, default: mockApi };
 });

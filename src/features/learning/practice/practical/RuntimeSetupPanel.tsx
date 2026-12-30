@@ -12,14 +12,14 @@ import {
 } from "lucide-react";
 
 import { useApi } from '@/contexts/ApiContext';
-import { newId, unwrap } from '@/lib/apiResult';
 import type {
   LearningContainerEngine,
   LearningBuiltinRuntimeCapability,
   LearningPracticalWorkspaceDto,
   LearningRuntimePresetDto,
 } from "@/lib/bindings";
-import { getErrorMessage } from '@/lib/errorUtils';
+import { newId, unwrap } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { LEARNING_RUNTIME_CATALOG_KEY, learningPracticalWorkspaceKey as workspaceKey } from "@/shared/queryKeys/learningQueryKeys";
 
 const presetOrder = ["csharp", "rust", "node", "python"] as const;

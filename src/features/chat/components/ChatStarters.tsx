@@ -33,17 +33,39 @@ export function ChatStarters({ onPick, spaceId = null }: ChatStartersProps) {
     ? 'Ask something about your document.'
     : `Ask something about your ${data.documentCount.toLocaleString()} documents.`;
 
+  const heading = (
+    <div className="flex flex-col items-start gap-2.5">
+      <span
+        aria-hidden="true"
+        className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-muted text-accent shadow-control ring-1 ring-inset ring-accent/20"
+      >
+        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+          <path d="M12 2.75 20.25 7.5 12 12.25 3.75 7.5 12 2.75Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M3.75 12 12 16.75 20.25 12" stroke="currentColor" strokeOpacity="0.6" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3.75 16.5 12 21.25 20.25 16.5" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="12" cy="7.5" r="1.45" fill="currentColor" />
+        </svg>
+      </span>
+      <p
+        className="font-serif text-[22px] font-medium leading-[1.25] tracking-[-0.018em] text-text-primary"
+        style={{ fontOpticalSizing: 'auto', fontVariationSettings: "'opsz' 36" }}
+      >
+        {lead}
+      </p>
+    </div>
+  );
+
   if (data.starters.length === 0) {
-    return <p className="text-sm text-[hsl(var(--text-muted))]">{lead}</p>;
+    return heading;
   }
 
   return (
     <div>
-      <p className="text-sm text-[hsl(var(--text-muted))]">{lead}</p>
+      {heading}
       <StarterList
         starters={data.starters.map((starter) => starter.question)}
         onPick={onPick}
-        className="mt-4"
+        className="mt-5"
       />
     </div>
   );

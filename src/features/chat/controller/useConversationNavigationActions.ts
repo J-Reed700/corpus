@@ -7,7 +7,7 @@ import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys, type ConversationListParams } from '@/shared/conversations/conversationKeys';
 import type { ConversationsState, LoadConversationsOverrides, LoadMessageBookmarksOverrides } from '@/shared/conversations/conversationsStore.types';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { isScopedConversation, setUiError, type ConversationActionsDependencies } from './conversationActionHelpers';
 import { fetchBookmarks, fetchConversationDetail, fetchConversationList, fetchLinkedDocuments, fetchMessages, fetchWebSources } from '../api/conversationQueryData';

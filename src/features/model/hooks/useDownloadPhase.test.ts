@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DownloadStatus } from '@/types/downloads';
+import type { DownloadStatus } from '@/types/models/downloads';
 
 import { useDownloadPhase } from './useDownloadPhase';
 

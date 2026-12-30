@@ -2,9 +2,9 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { vi } from 'vitest';
 
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import type * as Wire from '@/lib/bindings';
-import { renderWithApi } from '@/tests/renderWithApi';
+import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { commentFixture, discussionFixture } from '../../../__tests__/discussionFixtures';
 import { reviewFixture } from '../../../__tests__/fixtures';

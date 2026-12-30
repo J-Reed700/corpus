@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ApiClient } from '@/lib/api';
+import type { ApiClient } from '@/lib/api/api';
 
 import { fetchBookmarks, toConversationMessage } from './conversationQueryData';
 

@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VaultAPI } from '@/lib/api';
-import type { ModelMetadata } from '@/types/modelCatalog';
+import { VaultAPI } from '@/lib/api/api';
+import type { ModelMetadata } from '@/types/models/modelCatalog';
 
 import { startModelDownload } from './startModelDownload';
 

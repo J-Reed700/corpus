@@ -6,9 +6,9 @@
  */
 
 import type { ModelRef } from '@/lib/bindings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { ROLES, type RoleId } from '@/shared/settings/roleConfig';
-import { modelRefLabel, remoteOption } from '@/utils/chatModelSelection';
+import { modelRefLabel, remoteOption } from '@/utils/chat/chatModelSelection';
 
 import { useModelRoles } from './ModelRolesContext';
 

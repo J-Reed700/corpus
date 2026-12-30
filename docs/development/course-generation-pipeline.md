@@ -363,7 +363,7 @@ Design: [`2026-11-01-lesson-claim-classes.md`](../design/2026-11-01-lesson-claim
 
 ## 5. Labelling: statement classes
 
-**Status: built on `lesson/design` (claim classes design); not yet accepted live (§3.11's run is scored by `scripts/score_lesson_acceptance.py`).**
+**Status: built on `lesson/design` (claim classes design); not yet accepted live (§3.11's run is scored by `scripts/evals/runners/score_lesson_acceptance.py`).**
 
 - **No regex gate.** The old "keep an unsupported claim as general knowledge unless it has an absolute or a number" gate and the user's acceptance of a proposal are gone (design §3.7). A statement is Common because the knowledge judge, closed-book, three samples, unanimously calls it standard knowledge; a Sourced statement is never lightened by the model.
 - **Lesson-internal statements** (a remark about the lesson's own code, scenario or exercise answers) are sorted Internal: counted, never checked, never in the ledger. Any real-world fact such a statement relies on is still extracted. Examples still run; quiz keys still go through the answer-key check.
@@ -386,7 +386,7 @@ Why: a sample of 40 claims the failed final2-1 lesson left unsupported, judged a
 
 ## 6. Budgets
 
-**Principle.** Never discard content that a model call needs using arbitrary fixed truncation caps (such as a hard-coded 2,400-character prefix). Sizes derive from the model's context window. What does not fit is split across calls or paged. Fixed numbers are allowed only for the shape of model output, for termination, for batch sizes that split work without dropping any, and for display. `crates/lattice-learning/src/content_caps_tests.rs` holds the regression tests ("Content reaching a model is bounded by its window, never by a fixed count or a character prefix").
+**Principle.** Never discard content that a model call needs using arbitrary fixed truncation caps (such as a hard-coded 2,400-character prefix). Sizes derive from the model's context window. What does not fit is split across calls or paged. Fixed numbers are allowed only for the shape of model output, for termination, for batch sizes that split work without dropping any, and for display. `crates/lattice-learning/src/tests/content_caps.rs` holds the regression tests ("Content reaching a model is bounded by its window, never by a fixed count or a character prefix").
 
 **How the window is divided.** `model_call::fits(llm, request)` asks the grounded-generation service whether the system text, prompt and output reservation fit the model's window (`LLMPort::max_context_tokens`, counted with `count_tokens`). `model_call::source_room(llm, request, ceiling)` returns the room left for evidence once the prompt skeleton and the output reservation are paid for; every pipeline caller passes `usize::MAX`, so the window alone bounds it. A request that does not fit is never sent; `model_call::send` maps it to the caller's error text.
 
@@ -511,7 +511,7 @@ Change the string whenever the prompt, schema or meaning of the stored answer ch
 
 ## 10. Known gaps
 
-1. **The acceptance bar is not met yet.** No lesson has finished under the claim classes design on the real app: §3.11's run (lesson `f36400bc`, the 27B, nobody touching it) is scored by `scripts/score_lesson_acceptance.py`, and the admission gate's floors are provisional until its refused and short pages are read by eye.
+1. **The acceptance bar is not met yet.** No lesson has finished under the claim classes design on the real app: §3.11's run (lesson `f36400bc`, the 27B, nobody touching it) is scored by `scripts/evals/runners/score_lesson_acceptance.py`, and the admission gate's floors are provisional until its refused and short pages are read by eye.
 2. **The live test does not wait out outages.** Only the app's outline path uses `PatientModel`; a 503 during the live test's outline stage still fails the run.
 3. **Repair can drop evidence for one claim** when that claim's recorded passages alone exceed the window. It logs a warning and keeps the passages that fit.
 4. **A non-transient outline error is not resumed automatically.** The draft waits for the learner to press Repair.

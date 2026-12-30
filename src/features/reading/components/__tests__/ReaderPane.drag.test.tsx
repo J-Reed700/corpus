@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReaderPane } from '@/features/reading/components/ReaderPane';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { READER_DEFAULT_WIDTH, READER_MIN_WIDTH, useReaderStore } from '@/features/reading/stores/readerStore';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 const h = vi.hoisted(() => ({ rememberLocation: vi.fn() }));
 

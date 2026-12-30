@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
 }));
 
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
+vi.mock('@/lib/api/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/api')>()),
   default: {
     getLearningPracticeWorkspace: mocks.getWorkspace,
     getLearningPracticeSession: mocks.getSession,

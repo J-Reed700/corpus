@@ -11,7 +11,7 @@ import type {
   ConversationsState,
 } from '@/shared/conversations/conversationsStore.types';
 import { fetchMemberships } from '@/shared/conversations/memberships';
-import type { Conversation } from '@/types/conversation';
+import type { Conversation } from '@/types/domain/conversation';
 
 import { createConversationLifecycleRegistry } from './lifecycleRegistry';
 import { deriveMessageMetadata } from './messageMetadata';

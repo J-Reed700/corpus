@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ActiveModels, ModelRef } from '@/lib/bindings';
-import type { DownloadedModel } from '@/types/downloadedModels';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
 
 import { makeAppSettings } from '../../tests/fixtures/appSettings';
 import {
@@ -20,7 +20,7 @@ import {
   resolveDefaultChatOption,
   resolveEffectiveChatOption,
   tokensThatFit,
-} from '../chatModelSelection';
+} from '../chat/chatModelSelection';
 
 const makeModel = (overrides: Partial<DownloadedModel>): DownloadedModel => ({
   id: 'row-1',

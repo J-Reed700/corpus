@@ -199,22 +199,20 @@ impl Document {
     ///
     /// # Aggregate invariants
     ///
-    /// In Domain-Driven Design (DDD), the Aggregate Root must encapsulate all data
-    /// necessary to enforce its invariants. Since "must have chunks" is a core
-    /// invariant, the Document Entity must hold the chunks and tags directly.
+    /// An indexed document has chunks: they are what being indexed means. One
+    /// that is still waiting, or whose indexing failed, may have none. A
+    /// document received from a Hub is saved before it is read, for example.
     ///
     /// # Errors
     ///
-    /// Returns `AppError::InvalidState` if:
-    /// - The chunks vector is empty (violates invariant)
+    /// Returns `AppError::InvalidState` if the document is indexed and `chunks`
+    /// is empty.
     pub fn from_parts(mut self, chunks: Vec<Chunk>, tags: Vec<TagId>) -> Result<Self> {
         use crate::shared::error::AppError;
 
-        // INVARIANT: Document must have at least one chunk
-        // This is a core business rule - documents without chunks cannot exist
-        if chunks.is_empty() {
+        if chunks.is_empty() && self.status == DocumentStatus::Indexed {
             return Err(AppError::InvalidState(
-                "Document must have at least one chunk".into(),
+                "An indexed document must have at least one chunk".into(),
             ));
         }
 

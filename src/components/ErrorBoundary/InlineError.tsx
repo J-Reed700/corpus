@@ -7,7 +7,7 @@
 
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
-import { getUserFriendlyMessage } from '../../utils/redact';
+import { getUserFriendlyMessage } from '../../utils/diagnostics/redact';
 
 export interface InlineErrorProps {
   error: Error;

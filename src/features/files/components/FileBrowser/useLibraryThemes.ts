@@ -6,7 +6,7 @@ import {
   useRebuildProgress,
   useRebuildThemes,
 } from '@/features/files/hooks/useClustersQuery';
-import { type DocumentMetadata, type FileBrowserActions, type LibraryScope } from '@/types/fileBrowser';
+import { type DocumentMetadata, type FileBrowserActions, type LibraryScope } from '@/types/domain/fileBrowser';
 
 /** The latest themes run, the rebuild that refreshes it, and the scope fallback when a theme vanishes. */
 export function useLibraryThemes({

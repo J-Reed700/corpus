@@ -1,6 +1,6 @@
 import { Compartment, type Extension } from '@codemirror/state';
 
-import { logger } from '@/utils/logger';
+import { logger } from '@/utils/diagnostics/logger';
 
 import { loadedLanguage, loadLanguage, type CodeLanguage } from './languages';
 

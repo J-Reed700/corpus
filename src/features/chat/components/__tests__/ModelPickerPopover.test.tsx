@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelPickerPopover } from '@/features/chat/components/ModelPickerPopover';
 import type { ActiveModels, ChatModelChoice, LoadedModelDto } from '@/lib/bindings';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
-import type { DownloadedModel } from '@/types/downloadedModels';
-import type { CloudModelCatalogs, ChatModelOption } from '@/utils/chatModelSelection';
+import type { DownloadedModel } from '@/types/models/downloadedModels';
+import type { CloudModelCatalogs, ChatModelOption } from '@/utils/chat/chatModelSelection';
 
 const cloud = vi.hoisted(() => ({ catalogs: {} as CloudModelCatalogs, refresh: vi.fn() }));
 vi.mock('@/features/model/hooks/useCloudModels', () => ({

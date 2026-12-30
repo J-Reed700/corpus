@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/primitives/button';
 import { isMacOS } from '@/config/shortcuts';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/dom/utils';
 import { useDraft } from '@/shared/drafts/drafts';
 
 import { COMMENT_KINDS, type CommentKind } from '../model/discussions';

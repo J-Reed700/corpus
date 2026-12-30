@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { SettingsSection } from '@/components/ui/SettingsSection';
+import { SettingsSection } from '@/components/ui/layout/SettingsSection';
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 

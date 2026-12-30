@@ -1,5 +1,5 @@
 import type { SourceDto, WorkspaceNoteCitationDto } from '@/lib/bindings';
-import type { SourceWithMetadata } from '@/types/conversation';
+import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 /** Convert the nullable generated DTO fields and note citation metadata to the chat reader's runtime shape. */
 export function toJournalCitationSource(

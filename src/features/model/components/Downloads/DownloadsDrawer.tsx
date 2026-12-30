@@ -3,14 +3,14 @@ import { useCallback, useMemo, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Download, X } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/controls/IconButton';
+import { Button } from '@/components/ui/primitives/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useAggregatedDownloads } from '@/features/model/hooks/useAggregatedDownloads';
 import { useDownloadActions } from '@/features/model/hooks/useDownloads';
 import { useDownloadState } from '@/features/model/hooks/useDownloadState';
-import type { DownloadStatus } from '@/types/downloads';
-import { showErrorToast } from '@/utils/toast';
+import type { DownloadStatus } from '@/types/models/downloads';
+import { showErrorToast } from '@/utils/ui/toast';
 
 import { formatProgressBytes, formatTransfer } from './downloadFormat';
 import { DownloadGroup } from './DownloadGroup';

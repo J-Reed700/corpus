@@ -4,11 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { NavigationTabs } from '@/components/ui/NavigationTabs';
-import { PairingBoard } from '@/components/ui/PairingBoard';
-import { ResizableColumns } from '@/components/ui/ResizableColumns';
-import { SearchableSelect } from '@/components/ui/SearchableSelect';
-import '@/tests/interactionDom';
+import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
+import { SearchableSelect } from '@/components/ui/controls/SearchableSelect';
+import { PairingBoard } from '@/components/ui/layout/PairingBoard';
+import { ResizableColumns } from '@/components/ui/layout/ResizableColumns';
+import '@/tests/helpers/interactionDom';
 
 const options = [
   { value: 'a', label: 'Foundations', description: '2 of 3 lessons complete', keywords: ['observation'] },
