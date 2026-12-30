@@ -1,5 +1,5 @@
 /**
- * Clipboard helpers for quick capture.
+ * Clipboard helpers.
  *
  * Reading the clipboard needs a user gesture in some webviews, so the promise
  * is created inside the key handler and the result arrives later; every read
@@ -13,6 +13,16 @@ export async function readClipboardText(): Promise<string | null> {
     return text.trim() ? text.trim() : null;
   } catch {
     return null;
+  }
+}
+
+/** Copies text, and says whether it reached the clipboard. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
   }
 }
 

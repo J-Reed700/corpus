@@ -46,7 +46,7 @@ export function SearchPreviewPane({
   return (
     <aside
       aria-label="Quick preview"
-      className="sticky top-6 rounded-xl border border-border-subtle bg-surface p-5 shadow-sm"
+      className="sticky top-6 overflow-hidden rounded-2xl border border-border-subtle bg-surface p-5 shadow-md"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
@@ -71,7 +71,7 @@ export function SearchPreviewPane({
         />
       </div>
 
-      <h2 className="mt-3 font-sans text-lg font-semibold leading-snug tracking-[-0.02em] text-text-primary">
+      <h2 className="mt-3.5 font-serif text-[21px] font-medium leading-[1.22] tracking-[-0.02em] text-text-primary [font-optical-sizing:auto] [font-variation-settings:'opsz'_28]">
         {meta.displayTitle}
       </h2>
 
@@ -95,11 +95,11 @@ export function SearchPreviewPane({
         </div>
 
         {excerpts.length > 0 ? (
-          <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
             {excerpts.map((excerpt, index) => (
               <blockquote
                 key={`${result.id}-preview-${index}`}
-                className="border-l-2 border-accent/45 pl-3.5 font-serif text-sm leading-relaxed text-text-secondary"
+                className="rounded-r-lg border-l-2 border-accent/55 bg-surface-sunken/50 py-2.5 pl-3.5 pr-3 font-serif text-sm leading-relaxed text-text-secondary"
               >
                 {renderHighlightedExcerpt(excerpt, queryTerms)}
               </blockquote>
@@ -111,7 +111,7 @@ export function SearchPreviewPane({
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4">
-        <Button onClick={() => onOpen(result)} className="flex-1">
+        <Button onClick={() => onOpen(result)} className="pressable flex-1">
           <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           Open full reader
         </Button>
@@ -119,7 +119,7 @@ export function SearchPreviewPane({
           <Button
             variant="outline"
             onClick={() => onAskInChat?.(result)}
-            className="flex-1"
+            className="pressable flex-1"
           >
             <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Ask in Chat

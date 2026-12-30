@@ -35,7 +35,14 @@ interface ComposerProps {
   isSending: boolean;
   isCompacting: boolean;
   isChatUnavailable: boolean;
+  /** Context tokens consumed on the latest turn of this conversation, when recorded. */
+  contextUsed?: number | null;
   onCancel: () => void;
+}
+
+function formatCompactTokens(tokens: number): string {
+  if (tokens >= 1000) return `${(tokens / 1000).toFixed(1)}k`;
+  return String(tokens);
 }
 
 /** The composer pinned to the bottom of the chat: staged files, notices and the page you write on. */
@@ -50,6 +57,7 @@ export function Composer({
   isSending,
   isCompacting,
   isChatUnavailable,
+  contextUsed = null,
   onCancel,
 }: ComposerProps) {
   const {
@@ -94,7 +102,7 @@ export function Composer({
 
       <form onSubmit={handleAsyncEvent(composer.handleSubmit)} className="chat-column mx-auto w-full px-3 pb-3 pt-1 @md:px-6 @md:pb-5">
         {/* One object: the page you write on, with its tools along the bottom edge. */}
-        <div className="rounded-2xl border border-border-default bg-surface shadow-md transition-shadow duration-base focus-within:border-accent/45 focus-within:ring-2 focus-within:ring-ring/20">
+        <div className="rounded-[18px] border border-border-default bg-surface shadow-md transition-[border-color,box-shadow] duration-base focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_hsl(var(--accent)/0.10),var(--shadow-md)]">
           {chips}
           <FocusChips
             documents={focusDocuments}
@@ -235,6 +243,16 @@ export function Composer({
             )}
 
             <ChatModelButton {...model} />
+
+            {typeof contextUsed === 'number' && contextUsed > 0 && (
+              <span
+                title={`${contextUsed.toLocaleString()} context tokens used on the last turn`}
+                className="hidden h-6 items-center gap-1 rounded-md border border-border-subtle bg-surface-sunken/80 px-1.5 font-mono text-xxs tabular-nums text-text-muted @md:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-accent/70" aria-hidden="true" />
+                <span>{formatCompactTokens(contextUsed)} ctx</span>
+              </span>
+            )}
 
             <ModeChips
               turnMode={composer.turnMode}

@@ -21,4 +21,6 @@ interface LatticeBootGuard {
 
 interface Window {
   __LATTICE_BOOT__?: LatticeBootGuard
+  /** Set by the app where the system draws a material behind the window. */
+  __LATTICE_WINDOW_MATERIAL__?: boolean
 }
