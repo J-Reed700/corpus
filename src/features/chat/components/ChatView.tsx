@@ -251,7 +251,11 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       state && typeof state === 'object' && 'quote' in state && typeof state.quote === 'string' && state.quote
         ? state.quote
         : null;
-    if (!startedNewConversation && !requestedDocumentId && !requestedQuote) return;
+    const requestedDraft =
+      state && typeof state === 'object' && 'draft' in state && typeof state.draft === 'string' && state.draft
+        ? state.draft
+        : null;
+    if (!startedNewConversation && !requestedDocumentId && !requestedQuote && !requestedDraft) return;
 
     const next = new URLSearchParams(searchParams);
     next.delete('new');
@@ -259,9 +263,13 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     // Both effects start from the same params, and the later write wins: left
     // in, this one would put back the space the effect above just took out.
     next.delete('spaceId');
-    setSearchParams(next, requestedQuote ? { replace: true, state: null } : { replace: true });
+    setSearchParams(next, (requestedQuote || requestedDraft) ? { replace: true, state: null } : { replace: true });
 
-    const formattedQuote = requestedQuote?.trim() ? formatQuotedDraft(requestedQuote) : null;
+    const formattedQuote = requestedQuote?.trim()
+      ? formatQuotedDraft(requestedQuote)
+      : requestedDraft?.trim()
+        ? requestedDraft.trim()
+        : null;
     const requestId = ++pendingRequestIdRef.current;
 
     if (!startedNewConversation) {
