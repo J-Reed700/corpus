@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(paths.model_id(), "phi-3-mini");
 
         // Assert on path *structure*, not on one platform's spelling of it: the
-        // rendered string is `…\.cache\sourcework\models\phi-3-mini` on Windows, so
+        // rendered string is `…\.cache\lattice\models\phi-3-mini` on Windows, so
         // a `/`-separated substring search fails there even though the path is
         // exactly right. `Path::ends_with` matches whole components.
         let expected_tail = Path::new(".cache")

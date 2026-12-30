@@ -1064,8 +1064,8 @@ conversation, use **Copy conversation as Markdown** from its menu in Chat.
 | --- | --- | --- | --- |
 | Data folder: database (`lattice.db`), settings, backups, exports, Explorer folder indexes | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
 | Copies of imported files | `~/.lattice/files/` | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` |
-| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/lattice/models/` |
-| Logs (one file per day, about a week kept) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/lattice/logs/` |
+| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` |
+| Logs (one file per day, about a week kept) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
 | Markdown mirror of notes (if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
 
 Sourcework is pre-release and doesn't migrate data from earlier pre-release builds.

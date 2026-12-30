@@ -163,29 +163,53 @@ STAGING="$(mktemp -d "$BINARIES_DIR/.fetch-XXXXXX")"
 trap 'rm -rf "$STAGING"' EXIT
 
 echo "Fetching $RELEASE from $REPO"
+use_gh=0
 if command -v gh >/dev/null 2>&1 && { [[ -n "${GH_TOKEN:-}" ]] || gh auth status >/dev/null 2>&1; }; then
-  for file in "${FILES[@]}" SHA256SUMS.txt; do
-    attempt=1
-    until gh release download "$RELEASE" --repo "$REPO" --pattern "$file" --dir "$STAGING" --clobber; do
-      [[ $attempt -lt 8 ]] || die "downloading $file failed after $attempt attempts"
-      attempt=$((attempt + 1))
-      echo "Download of $file failed; attempt $attempt of 8 in 15 s"
-      sleep 15
-    done
-  done
+  use_gh=1
 else
   command -v curl >/dev/null 2>&1 || die "install gh or curl to download the binaries"
-  for file in "${FILES[@]}" SHA256SUMS.txt; do
+fi
+
+# Downloads one file of the release and saves it under the name given second.
+download() {
+  local asset="$1" output="$STAGING/$2" attempt=1
+  if [[ $use_gh -eq 1 ]]; then
+    until gh release download "$RELEASE" --repo "$REPO" --pattern "$asset" --output "$output" --clobber; do
+      [[ $attempt -lt 8 ]] || die "downloading $asset failed after $attempt attempts"
+      attempt=$((attempt + 1))
+      echo "Download of $asset failed; attempt $attempt of 8 in 15 s"
+      sleep 15
+    done
+  else
     curl --fail --location --silent --show-error \
       --retry 8 --retry-delay 15 --retry-max-time 300 --retry-connrefused \
-      --output "$STAGING/$file" \
-      "https://github.com/$REPO/releases/download/$RELEASE/$file"
-  done
-fi
+      --output "$output" \
+      "https://github.com/$REPO/releases/download/$RELEASE/$asset"
+  fi
+}
+
+# Prints the checksum the release's own list gives a file, or nothing.
+published_hash() {
+  awk -v file="$1" '$2 == file || $2 == "*" file { print $1 }' "$STAGING/SHA256SUMS.txt"
+}
+
+# Releases up to llama/v0.7.0-r3 were published as `lattice-llama-server-*`,
+# before the app was renamed, and a published release never changes. The lock
+# pins the same bytes under the name they are installed as.
+published_name() {
+  if [[ -n "$(published_hash "$1")" ]]; then
+    echo "$1"
+  else
+    echo "lattice-${1#sourcework-}"
+  fi
+}
+
+download SHA256SUMS.txt SHA256SUMS.txt
+for file in "${FILES[@]}"; do download "$(published_name "$file")" "$file"; done
 
 # The release's own checksum list catches a truncated or corrupted download.
 for file in "${FILES[@]}"; do
-  published="$(awk -v file="$file" '$2 == file || $2 == "*" file { print $1 }' "$STAGING/SHA256SUMS.txt")"
+  published="$(published_hash "$(published_name "$file")")"
   [[ -n "$published" ]] || die "$RELEASE's SHA256SUMS.txt does not list $file"
   [[ "$(file_hash "$STAGING/$file")" == "$published" ]] || die "$file does not match $RELEASE's SHA256SUMS.txt"
 done

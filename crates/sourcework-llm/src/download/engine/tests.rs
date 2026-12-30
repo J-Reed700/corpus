@@ -15,7 +15,7 @@ fn nested_mount_is_more_specific_than_root_mount() {
 fn a_canonicalized_windows_path_is_owned_by_its_drive() {
     assert_eq!(
         owning_mount(
-            Path::new(r"\\?\C:\Users\me\.cache\sourcework\models\m"),
+            Path::new(r"\\?\C:\Users\me\.cache\lattice\models\m"),
             [Path::new(r"C:\"), Path::new(r"D:\")]
         ),
         Some(Path::new(r"C:\"))

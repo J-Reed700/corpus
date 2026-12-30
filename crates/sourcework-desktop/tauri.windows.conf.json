@@ -1,8 +1,8 @@
 {
   "bundle": {
     "externalBin": [
-      "binaries/lattice-llama-server",
-      "binaries/lattice-llama-server-cpu"
+      "binaries/sourcework-llama-server",
+      "binaries/sourcework-llama-server-cpu"
     ]
   }
 }

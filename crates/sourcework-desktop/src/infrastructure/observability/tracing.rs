@@ -316,7 +316,7 @@ where
 /// platform-appropriate local data directory:
 /// - macOS: `~/Library/Application Support/lattice/logs`
 /// - Linux: `~/.local/share/lattice/logs`
-/// - Windows: `{FOLDERID_LocalAppData}\sourcework\logs`
+/// - Windows: `{FOLDERID_LocalAppData}\lattice\logs`
 pub(crate) fn log_directory() -> std::path::PathBuf {
     sourcework_core::shared::fs::roots::log_root()
 }

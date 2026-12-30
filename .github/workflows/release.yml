@@ -241,8 +241,8 @@ jobs:
           Write-Host "Installed $($exe.FullName)"
           foreach ($requiredFile in @(
             'sourcework-hub.exe',
-            'lattice-llama-server.exe',
-            'lattice-llama-server-cpu.exe',
+            'sourcework-llama-server.exe',
+            'sourcework-llama-server-cpu.exe',
             'resources\learning-python\runtime-manifest.json'
           )) {
             if (-not (Test-Path (Join-Path $installed $requiredFile))) {
@@ -292,7 +292,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           test -x "$app/Contents/MacOS/sourcework-desktop"
           test -x "$app/Contents/MacOS/sourcework-hub"
-          test -x "$app/Contents/MacOS/lattice-llama-server"
+          test -x "$app/Contents/MacOS/sourcework-llama-server"
           test -f "$app/Contents/Resources/resources/learning-python/runtime-manifest.json"
           node scripts/learning-python/verify-learning-python.mjs "$app/Contents/Resources/resources/learning-python"
       - name: Smoke check the installer (Linux)
@@ -305,8 +305,8 @@ jobs:
           dpkg-deb --contents "$INSTALLER" | tee contents.txt
           grep -E ' (\./)?usr/bin/sourcework-desktop$' contents.txt
           grep -E ' (\./)?usr/bin/sourcework-hub$' contents.txt
-          grep -E ' (\./)?usr/bin/lattice-llama-server$' contents.txt
-          grep -E ' (\./)?usr/bin/lattice-llama-server-cpu$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-llama-server$' contents.txt
+          grep -E ' (\./)?usr/bin/sourcework-llama-server-cpu$' contents.txt
           grep -E 'resources/learning-python/runtime-manifest\.json$' contents.txt
           # Debian's llama.cpp-tools owns /usr/bin/llama-server; dpkg refuses
           # two packages that install the same file.

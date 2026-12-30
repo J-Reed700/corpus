@@ -294,20 +294,20 @@ jobs:
           # upload-artifact zips without POSIX modes, so the executable bit the
           # build job set does not survive the round trip. Restore it before
           # verifying: what is published must be spawnable as it is.
-          chmod +x release/lattice-llama-server-*
+          chmod +x release/sourcework-llama-server-*
           grep -v '^sha256 ' "$LOCK" > "$RUNNER_TEMP/unhashed.lock"
           python "$VERIFY" --lock "$RUNNER_TEMP/unhashed.lock" --expect-all release
 
       - name: Checksums
         working-directory: release
         run: |
-          sha256sum lattice-llama-server-* > SHA256SUMS.txt
+          sha256sum sourcework-llama-server-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Attest sidecar build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'release/lattice-llama-server-*'
+          subject-path: 'release/sourcework-llama-server-*'
 
       - name: Publish (never overwrites)
         env:

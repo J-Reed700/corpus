@@ -536,7 +536,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   live in `runtime/guest/` behind the default-on `learning-labs` cargo feature;
   without it the built-in runtimes report themselves unavailable. The compiled
   interpreter is cached under the OS cache directory
-  (`sourcework/learning-python/`). Container presets (`runtime_catalog.rs`,
+  (`lattice/learning-python/`). Container presets (`runtime_catalog.rs`,
   `lab_runtime.rs`) run fixed argv templates under Docker or Podman.
   Portability packs are stored under `<data_dir>/learning-packs/`.
 - Flashcards are part of Learning's Recall (sourcework-learning's `recall/`); there is no

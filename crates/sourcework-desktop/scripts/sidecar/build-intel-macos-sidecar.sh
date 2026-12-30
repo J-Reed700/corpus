@@ -16,7 +16,7 @@ TAG="$(awk '$1 == "llama_cpp_tag" { print $2 }' "$LOCK")"
 EXPECTED_COMMIT="$(awk '$1 == "llama_cpp_commit" { print $2 }' "$LOCK")"
 [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "error: $LOCK must pin a lowercase 40-char llama_cpp_commit" >&2; exit 1; }
 MACOS_MIN="$(awk '$1 == "macos_min" { print $2 }' "$LOCK")"
-FILE=lattice-llama-server-x86_64-apple-darwin
+FILE=sourcework-llama-server-x86_64-apple-darwin
 BACKEND="$(python3 - "$SCRIPT_DIR" "$FILE" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])

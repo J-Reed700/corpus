@@ -118,7 +118,7 @@ A few other codes are defined but not used by this version: `ALREADY_EXISTS`, `G
 
 Some important messages are plain sentences:
 
-- **"The bundled lattice-llama-server can't run on this machine: …"** The local model engine couldn't start. The message ends with what to do. That might be "Update your graphics driver to get a Vulkan runtime", a note that Sourcework is using its compatibility build, or "Reinstall Sourcework." See [Chat doesn't answer](troubleshooting.md#chat-doesnt-answer-or-the-model-wont-load).
+- **"The bundled sourcework-llama-server can't run on this machine: …"** The local model engine couldn't start. The message ends with what to do. That might be "Update your graphics driver to get a Vulkan runtime", a note that Sourcework is using its compatibility build, or "Reinstall Sourcework." See [Chat doesn't answer](troubleshooting.md#chat-doesnt-answer-or-the-model-wont-load).
 - **"Failed to create database connection at …"** or **"Failed to initialize database schema."** These appear in the startup dialog. See [Sourcework won't start](troubleshooting.md#sourcework-wont-start).
 - **"No downloaded utility model is available for use."** Document search still works with basic query planning. Set a utility model in **Settings → Models & AI → Models & Roles** to turn on AI query planning.
 

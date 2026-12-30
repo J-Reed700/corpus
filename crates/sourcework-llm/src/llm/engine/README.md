@@ -72,7 +72,7 @@ that every quantization fits in memory or runs well on every machine.
 
 ## The llama-server binary
 
-`crates/sourcework-desktop/tauri.conf.json` bundles `binaries/lattice-llama-server`
+`crates/sourcework-desktop/tauri.conf.json` bundles `binaries/sourcework-llama-server`
 as an `externalBin`. The release is pinned by
 `crates/sourcework-desktop/scripts/sidecar/llama-server.lock`, fetched by
 `crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh` and checked by

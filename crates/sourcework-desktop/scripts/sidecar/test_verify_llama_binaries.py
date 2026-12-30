@@ -33,12 +33,12 @@ import verify_llama_binaries as vb  # noqa: E402
 
 SCRIPT = SCRIPT_DIR / "verify_llama_binaries.py"
 
-MAC = "lattice-llama-server-aarch64-apple-darwin"
-MAC_INTEL = "lattice-llama-server-x86_64-apple-darwin"
-WIN = "lattice-llama-server-x86_64-pc-windows-msvc.exe"
-WIN_CPU = "lattice-llama-server-cpu-x86_64-pc-windows-msvc.exe"
-LINUX = "lattice-llama-server-x86_64-unknown-linux-gnu"
-LINUX_CPU = "lattice-llama-server-cpu-x86_64-unknown-linux-gnu"
+MAC = "sourcework-llama-server-aarch64-apple-darwin"
+MAC_INTEL = "sourcework-llama-server-x86_64-apple-darwin"
+WIN = "sourcework-llama-server-x86_64-pc-windows-msvc.exe"
+WIN_CPU = "sourcework-llama-server-cpu-x86_64-pc-windows-msvc.exe"
+LINUX = "sourcework-llama-server-x86_64-unknown-linux-gnu"
+LINUX_CPU = "sourcework-llama-server-cpu-x86_64-unknown-linux-gnu"
 
 SAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
@@ -633,8 +633,8 @@ class HashAndNameTests(TempDirTestCase):
         self.assertFailsWith(report, "the lock pins no hashes")
 
     def test_unrecognized_name_fails(self):
-        for name in ("lattice-llama-server-cpu-aarch64-apple-darwin", "lattice-llama-server-x86_64-pc-windows-msvc",
-                     "lattice-llama-server-x86_64-unknown-linux-gnu.exe", "lattice-llama-server",
+        for name in ("sourcework-llama-server-cpu-aarch64-apple-darwin", "sourcework-llama-server-x86_64-pc-windows-msvc",
+                     "sourcework-llama-server-x86_64-unknown-linux-gnu.exe", "sourcework-llama-server",
                      "llama-server-aarch64-apple-darwin"):
             with self.subTest(name=name):
                 self.assertFailsWith(self.verify(name, build_elf()), "unrecognized file name")
@@ -1109,7 +1109,7 @@ class CliTests(TempDirTestCase):
     def test_empty_directory_fails(self):
         code, out = self.main("--lock", str(self.lock), str(self.bin))
         self.assertEqual(code, 1, out)
-        self.assertIn("no lattice-llama-server-* binaries found", out)
+        self.assertIn("no sourcework-llama-server-* binaries found", out)
 
     def test_usage_and_lock_errors_exit_2(self):
         self.populate()
@@ -1134,7 +1134,7 @@ class CliTests(TempDirTestCase):
         proc = subprocess.run([sys.executable, str(SCRIPT), str(self.bin)], cwd=elsewhere, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
         self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn(b"no lattice-llama-server-* binaries found", proc.stdout)
+        self.assertIn(b"no sourcework-llama-server-* binaries found", proc.stdout)
 
 
 @unittest.skipIf(os.name == "nt", "the fetch script needs bash")
@@ -1180,7 +1180,7 @@ class RealBinaryTests(unittest.TestCase):
     def test_real_binaries_parse(self):
         directories = [d for d in os.environ["VERIFY_LLAMA_REAL_BINARIES"].split(os.pathsep) if d]
         files = vb.collect_binaries(directories)
-        self.assertTrue(files, "no lattice-llama-server-* files found")
+        self.assertTrue(files, "no sourcework-llama-server-* files found")
         lock = vb.parse_lock(vb.DEFAULT_LOCK)
         for path in files:
             with self.subTest(file=str(path)):

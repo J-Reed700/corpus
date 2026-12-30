@@ -26,9 +26,9 @@ How to fix common problems with Sourcework. For what a specific error code means
 | What | macOS | Windows | Linux |
 |------|-------|---------|-------|
 | App data: the database (`lattice.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
-| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/lattice/models/` |
+| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` |
 | Copies of imported files | `~/.lattice/files/` | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` |
-| Log files (`lattice.log.<date>`, last 7 days) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/lattice/logs/` |
+| Log files (`lattice.log.<date>`, last 7 days) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
 | Notes mirrored as Markdown (only if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
 
 On macOS, `~/Library` is hidden in Finder. To get there, choose **Go > Go to Folder…** and paste the path.
@@ -95,7 +95,7 @@ Start with the notice Sourcework shows in the chat:
 - **Self-hosted server** uses a server you run yourself, with the **OpenAI-compatible** or **Ollama** API format. Check the server URL and authentication method, and test the connection.
 - **OpenAI**, **Anthropic**, or **Google** need an API key, which Sourcework stores in your system keychain.
 
-**"The bundled lattice-llama-server can't run on this machine."** Sourcework runs local models with a llama.cpp engine that ships with the app. The message ends with what to do:
+**"The bundled sourcework-llama-server can't run on this machine."** Sourcework runs local models with a llama.cpp engine that ships with the app. The message ends with what to do:
 
 - *"Update your graphics driver to get a Vulkan runtime"* (Windows and Linux). Until you do, Sourcework runs models on the CPU, which works but is slower.
 - *"…uses its compatibility build instead"*. Your CPU lacks an instruction set the faster build needs. Nothing to fix.

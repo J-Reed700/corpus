@@ -171,8 +171,8 @@ The [User Manual](user-manual.md) covers each of these in detail.
 | --- | --- | --- | --- |
 | Database, settings, backups, exports, Explorer folder indexes | `%APPDATA%\tech.lattice.app\` | `~/Library/Application Support/tech.lattice.app/` | `~/.local/share/tech.lattice.app/` |
 | Copies of imported files | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` | `~/.lattice/files/` |
-| Downloaded models | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/lattice/models/` | `~/.cache/lattice/models/` |
-| Logs | `%LOCALAPPDATA%\sourcework\logs\` | `~/Library/Application Support/lattice/logs/` | `~/.local/share/lattice/logs/` |
+| Downloaded models | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` | `~/.cache/lattice/models/` |
+| Logs | `%LOCALAPPDATA%\lattice\logs\` | `~/Library/Application Support/lattice/logs/` | `~/.local/share/lattice/logs/` |
 
 The database file is `lattice.db`. If you turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, your notes are also written as Markdown files to a folder you choose (`~/Lattice` by default).
 

@@ -28,9 +28,9 @@ use tokio::time::timeout;
 // Sidecar names are INSTALLED file names, not `externalBin` source paths.
 //
 // `tauri*.conf.json > bundle > externalBin` lists source paths
-// (`binaries/lattice-llama-server`, resolved to `binaries/lattice-llama-server-<triple>`).
+// (`binaries/sourcework-llama-server`, resolved to `binaries/sourcework-llama-server-<triple>`).
 // tauri-build (dev) and the bundler (release) copy each one next to the app
-// executable under its bare file stem, triple stripped: `<exe dir>/lattice-llama-server`.
+// executable under its bare file stem, triple stripped: `<exe dir>/sourcework-llama-server`.
 // `SidecarBinary::installed_path` looks for `<exe dir>/<name>` (plus `.exe`
 // on Windows), so the name must be that stem. A test below pins these to the
 // conf files. The names are Sourcework's own, not llama.cpp's `llama-server`: the
@@ -39,12 +39,12 @@ use tokio::time::timeout;
 
 /// The primary llama-server build (Metal on Apple Silicon, CPU on Intel Macs,
 /// Vulkan on Windows/Linux).
-pub const SIDECAR_BIN: &str = "lattice-llama-server";
+pub const SIDECAR_BIN: &str = "sourcework-llama-server";
 /// CPU-only llama-server build. Bundled on Windows and Linux only, where
 /// the primary build is Vulkan and cannot even start without a Vulkan
 /// loader (`vulkan-1.dll` / `libvulkan.so.1`). macOS ships one build per
 /// architecture. Always reached through [`SidecarBinary::Cpu`].
-pub const SIDECAR_CPU_BIN: &str = "lattice-llama-server-cpu";
+pub const SIDECAR_CPU_BIN: &str = "sourcework-llama-server-cpu";
 /// Shared part of the b-series `server is listening on` and semver
 /// `llama_server: listening on` logs. It only prompts a probe: `/health` decides
 /// readiness. `ready_needle_is_present` pins it to the bundled binaries.

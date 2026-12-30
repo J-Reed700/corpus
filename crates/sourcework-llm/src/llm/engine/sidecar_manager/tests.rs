@@ -201,7 +201,7 @@ fn dyld_library_not_loaded_is_binary_unusable() {
     assert_eq!(err.kind, BROKEN);
     assert!(
         err.message.starts_with(
-            "The bundled lattice-llama-server can't run on this machine: \
+            "The bundled sourcework-llama-server can't run on this machine: \
              dyld[1006]: Library not loaded: @rpath/libllama-common.0.dylib. \
              Reinstall Sourcework."
         ),
@@ -291,7 +291,7 @@ fn windows_loader_exit_codes_are_binary_unusable() {
         assert!(err.message.contains(expected), "{}", err.message);
         assert!(err
             .message
-            .starts_with("The bundled lattice-llama-server-cpu can't run on this machine: "));
+            .starts_with("The bundled sourcework-llama-server-cpu can't run on this machine: "));
     }
     // A missing DLL is the graphics driver's business on the GPU build and
     // our own on the CPU build, and each gets its own advice.
@@ -339,7 +339,7 @@ fn corrupt_model_is_a_startup_failure_not_a_binary_failure() {
     let err = classify(SidecarBinary::Primary, &exited(Some(1), None), &output);
     assert_eq!(err.kind, AttemptFailure::Startup);
     assert!(err.message.starts_with(
-        "lattice-llama-server exited during startup (exit code 1). The model file may be corrupt"
+        "sourcework-llama-server exited during startup (exit code 1). The model file may be corrupt"
     ));
     assert!(err.message.contains("invalid magic characters"));
     assert!(matches!(
@@ -480,7 +480,7 @@ fn a_context_window_that_does_not_fit_is_out_of_memory_not_a_gpu_init_failure() 
         assert_eq!(err.kind, AttemptFailure::OutOfMemory, "{end:?}");
         assert!(
             err.message.starts_with(
-                "lattice-llama-server ran out of memory loading the model at a context window of 262,144 tokens on the GPU."
+                "sourcework-llama-server ran out of memory loading the model at a context window of 262,144 tokens on the GPU."
             ),
             "{}",
             err.message
@@ -505,7 +505,7 @@ fn an_out_of_memory_failure_on_the_cpu_names_the_cpu_and_its_window() {
     assert_eq!(err.kind, AttemptFailure::OutOfMemory);
     assert!(
         err.message.starts_with(
-            "lattice-llama-server ran out of memory loading the model at a context window of 65,536 tokens on the CPU."
+            "sourcework-llama-server ran out of memory loading the model at a context window of 65,536 tokens on the CPU."
         ),
         "{}",
         err.message
@@ -565,7 +565,7 @@ fn spawn_failures_are_binary_unusable_and_name_the_path() {
     let expected = resolved_sidecar_path(SidecarBinary::Cpu);
     assert!(
         err.message.starts_with(&format!(
-            "The bundled lattice-llama-server-cpu can't run on this machine: {} does not exist. \
+            "The bundled sourcework-llama-server-cpu can't run on this machine: {} does not exist. \
              Reinstall Sourcework",
             expected.display()
         )),
@@ -611,11 +611,11 @@ fn resolved_sidecar_path_is_the_installed_name_next_to_the_executable() {
     for (binary, name) in [
         (
             SidecarBinary::Primary,
-            format!("lattice-llama-server{suffix}"),
+            format!("sourcework-llama-server{suffix}"),
         ),
         (
             SidecarBinary::Cpu,
-            format!("lattice-llama-server-cpu{suffix}"),
+            format!("sourcework-llama-server-cpu{suffix}"),
         ),
     ] {
         let path = resolved_sidecar_path(binary);
@@ -646,8 +646,10 @@ fn resolved_sidecar_path_is_the_installed_name_next_to_the_executable() {
 fn debug_sidecar_fallback_uses_staged_binary_only_when_installed_copy_is_missing_and_staged_is_non_empty(
 ) {
     let dir = tempfile::tempdir().expect("tempdir");
-    let beside = dir.path().join("lattice-llama-server");
-    let staged = dir.path().join("lattice-llama-server-aarch64-apple-darwin");
+    let beside = dir.path().join("sourcework-llama-server");
+    let staged = dir
+        .path()
+        .join("sourcework-llama-server-aarch64-apple-darwin");
 
     // Empty placeholder is ignored so error messages still name the expected installed path.
     std::fs::write(&staged, b"").expect("empty staged");
@@ -794,7 +796,7 @@ fn reported_error_prefers_binary_unusable_and_summarizes_the_rest() {
             CPU_BUILD,
             attempt_error(
                 AttemptFailure::BinaryUnusable(UnusableReason::UnsupportedCpu),
-                "The bundled lattice-llama-server-cpu can't run on this machine: AVX2",
+                "The bundled sourcework-llama-server-cpu can't run on this machine: AVX2",
             ),
         ),
     ]);
@@ -802,9 +804,9 @@ fn reported_error_prefers_binary_unusable_and_summarizes_the_rest() {
         LLMError::SidecarBinaryUnusable(message) => message,
         other => panic!("expected SidecarBinaryUnusable, got {other:?}"),
     };
-    assert!(message.starts_with("The bundled lattice-llama-server-cpu can't run"));
-    assert!(message.contains("\n- lattice-llama-server (gpu): llama-server crashed\n"));
-    assert!(message.ends_with("\n- lattice-llama-server (cpu): llama-server crashed again"));
+    assert!(message.starts_with("The bundled sourcework-llama-server-cpu can't run"));
+    assert!(message.contains("\n- sourcework-llama-server (gpu): llama-server crashed\n"));
+    assert!(message.ends_with("\n- sourcework-llama-server (cpu): llama-server crashed again"));
     assert!(
         !message.contains("output"),
         "only first lines are summarized"

@@ -283,10 +283,10 @@ Rows: `id, checker, label, difficulty, verdict, reason, latency_ms, batch, calls
 
 ### Granite Guardian: `scripts/evals/runners/claim_checker_granite.py`
 
-Granite Guardian 3.3 8B (Q8 GGUF at `~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf`) served by the bundled `crates/sourcework-desktop/binaries/lattice-llama-server-aarch64-apple-darwin`. A typical start (the exact flags used on 2026-10-14 were not recorded):
+Granite Guardian 3.3 8B (Q8 GGUF at `~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf`) served by the bundled `crates/sourcework-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin`. A typical start (the exact flags used on 2026-10-14 were not recorded):
 
 ```bash
-crates/sourcework-desktop/binaries/lattice-llama-server-aarch64-apple-darwin \
+crates/sourcework-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin \
   -m ~/.cache/lattice-eval-models/granite-guardian-3.3-8b-Q8_0.gguf --port 8094 -c 8192
 python3 scripts/evals/runners/claim_checker_granite.py --url http://127.0.0.1:8094 \
   --dataset evals/grounding/lesson-claims-w1/gold-w1.jsonl \

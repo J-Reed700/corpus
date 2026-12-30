@@ -22,7 +22,7 @@ Usage (Python >= 3.9, standard library only, any working directory):
     python3 crates/sourcework-desktop/scripts/sidecar/verify_llama_binaries.py --print-targets FORMAT
 
 PATH is a binary or a directory; a directory contributes every
-`lattice-llama-server-*` file inside it. Exit status: 0 when every binary passed (or
+`sourcework-llama-server-*` file inside it. Exit status: 0 when every binary passed (or
 was skipped only because this host lacks the Vulkan loader, unless --strict),
 1 when any check failed, 2 for usage or lock-file errors.
 
@@ -228,12 +228,12 @@ _MAC = "aarch64-apple-darwin"
 _WIN = "x86_64-pc-windows-msvc"
 _LINUX = "x86_64-unknown-linux-gnu"
 
-# Every release file is `lattice-llama-server[-cpu]-<triple>`. The name is
+# Every release file is `sourcework-llama-server[-cpu]-<triple>`. The name is
 # Sourcework's own because the installer puts sidecars beside the app executable,
 # which on Linux is /usr/bin, where Debian and Ubuntu's llama.cpp-tools package
 # already owns `llama-server`: dpkg refuses to install a file another package
 # owns.
-BINARY_PREFIX = "lattice-llama-server-"
+BINARY_PREFIX = "sourcework-llama-server-"
 
 # Every file a release must contain, by exact name. Tauri's externalBin wants
 # `<name>-<triple>`; the CPU fallbacks are spawned when the GPU build cannot
@@ -1271,7 +1271,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Verify that llama-server sidecar binaries are self-contained "
                     "and runnable on users' machines.")
     parser.add_argument("paths", nargs="*", metavar="PATH",
-                        help="binary files, or directories holding lattice-llama-server-* files")
+                        help="binary files, or directories holding sourcework-llama-server-* files")
     parser.add_argument("--lock", type=Path, default=DEFAULT_LOCK,
                         help=f"pin file (default: {DEFAULT_LOCK})")
     parser.add_argument("--require-hashes", action="store_true",
@@ -1361,7 +1361,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         _say(f"FAIL --require-run: no binary was executed (host is {host[1]} {host[0]})")
         failed = True
     if not files:
-        _say(f"FAIL no lattice-llama-server-* binaries found in: {', '.join(args.paths)}")
+        _say(f"FAIL no sourcework-llama-server-* binaries found in: {', '.join(args.paths)}")
         failed = True
     if args.expect_all:
         present = {path.name for path in files}
