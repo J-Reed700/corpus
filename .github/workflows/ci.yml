@@ -5,6 +5,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # The Rust tests on an Intel Mac, and nothing else: once a day on main, or by
+  # hand on any branch.
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,8 +21,9 @@ permissions:
 # A draft PR branch named *-reds (Linux) or *-reds-windows proves new tests
 # fail before their fix: each commit runs to the end, only the tests run, and
 # `reds-guard` fails deliberately so a bypass run can never look mergeable.
+# The Intel Mac run has a group of its own, or it would replace a waiting main run.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && github.sha || github.ref }}
+  group: ci-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'intel-mac-' || '' }}${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows')) && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'pull_request' && github.event.pull_request.draft == true && (endsWith(github.head_ref, '-reds') || endsWith(github.head_ref, '-reds-windows'))) }}
 
 env:
@@ -61,6 +67,11 @@ jobs:
             reds=true
           fi
           fail_safe() { echo rust=true >> "$GITHUB_OUTPUT"; echo web=true >> "$GITHUB_OUTPUT"; echo process=true >> "$GITHUB_OUTPUT"; echo all=true >> "$GITHUB_OUTPUT"; echo reds=false >> "$GITHUB_OUTPUT"; }
+          # Only rust-check runs, on the Intel Mac; it tests for these events itself.
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            for output in rust web process all reds; do echo "$output=false" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
           if [ "$EVENT" != "pull_request" ]; then fail_safe; exit 0; fi
           if ! gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[] | .filename, (.previous_filename // empty)' > files.txt; then
             fail_safe; exit 0
@@ -220,7 +231,7 @@ jobs:
   rust-check:
     name: cargo check (${{ matrix.os }})
     needs: changes
-    if: ${{ needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.all == 'true' }}
     runs-on: ${{ matrix.os }}
     env:
       # Backtraces keep file and line. Full debug info made the cache too big
@@ -233,12 +244,15 @@ jobs:
       # Macs run on pushes to main only. The account gets a few macOS runners at
       # a time, so a pull request that asked for them waited an hour or more.
       # A draft runs Ubuntu only; marking it ready runs Windows too.
+      # The Intel Mac runs once a day: it takes two to three and a half hours, and
+      # a main run holds up the next merge's until its last job ends.
       matrix:
         os: >-
-          ${{ fromJSON(needs.changes.outputs.reds == 'true'
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["macos-15-intel"]'
+          || needs.changes.outputs.reds == 'true'
           && (endsWith(github.head_ref, '-reds-windows') && '["windows-latest"]' || '["ubuntu-24.04"]')
           || (github.event.pull_request.draft && '["ubuntu-24.04"]'
-          || (github.event_name == 'push' && '["ubuntu-24.04", "windows-latest", "macos-latest", "macos-15-intel"]'
+          || (github.event_name == 'push' && '["ubuntu-24.04", "windows-latest", "macos-latest"]'
           || '["ubuntu-24.04", "windows-latest"]'))) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
