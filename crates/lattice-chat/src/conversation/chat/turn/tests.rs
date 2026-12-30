@@ -80,6 +80,7 @@ fn request(turn: &PreparedTurn) -> PlannedRequest {
         input_budget: turn.budget.input_budget,
         memory_usage: None,
         summary_refold: None,
+        first_read: None,
     }
 }
 

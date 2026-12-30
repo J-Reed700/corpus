@@ -10,6 +10,7 @@ use super::*;
 fn turn(time_budget: Duration) -> Turn<'static> {
     Turn {
         message: "When did the bridge open?",
+        first_read: None,
         sources: Vec::new(),
         time_budget,
         source: None,

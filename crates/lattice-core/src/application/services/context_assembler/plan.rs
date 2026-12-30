@@ -111,6 +111,9 @@ pub struct ContextPlan {
     /// end: memory is never promoted into system instructions by string
     /// parsing, and raw user bytes are never trimmed.
     pub messages: Vec<CompletionInput>,
+    /// The last of `messages` in its parts, for asking the same request with
+    /// fewer documents. `None` when the caller rendered evidence into it.
+    pub closing: Option<super::ClosingMessage>,
     /// Memory revision this plan was built from. Carried through every tool
     /// round so a round cannot silently mix two revisions.
     pub memory_revision: i64,

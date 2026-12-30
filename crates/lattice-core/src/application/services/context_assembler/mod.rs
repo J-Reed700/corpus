@@ -16,6 +16,7 @@
 
 mod anchor;
 pub mod budget;
+mod closing;
 mod opening;
 pub mod plan;
 pub mod render;
@@ -32,6 +33,7 @@ pub use budget::{
     EvidenceShare, HistoryCharge, ModelCapacity, PromptBudgetExceeded, TokenAccounting,
     MIN_USABLE_CAPACITY,
 };
+pub use closing::{ClosingMessage, ShorterMessage};
 pub use opening::CarriedRecent;
 pub use plan::{ContextAccounting, ContextPlan, RecallDiagnostics, SelectedPassage};
 pub use render::MEMORY_USE_POLICY;
@@ -293,8 +295,12 @@ impl ContextAssembler {
         // move its start too.
         let summary_refold = self.summary_refold(request, &layout.recent, anchored_after);
 
+        // Evidence the caller rendered itself cannot be asked for in part.
+        let closing = layout.inline.is_none().then(|| layout.closing());
+
         Ok(ContextPlan {
             messages: layout.into_messages(),
+            closing,
             memory_revision: request
                 .snapshot
                 .map(|snapshot| snapshot.state.memory_revision)
@@ -675,6 +681,7 @@ impl ContextAssembler {
 /// One ranked evidence block carried inside `FinalUserMessage::evidence`,
 /// retaining its source provenance so overflow eviction drops lowest-ranked
 /// items one by one and reports exactly what survived.
+#[derive(Debug, Clone)]
 struct KeptEvidenceBlock {
     label: String,
     block: String,
@@ -741,6 +748,10 @@ fn fixed_messages(
 }
 
 impl Layout<'_> {
+    fn closing(&self) -> ClosingMessage {
+        ClosingMessage::new(self.last.clone(), self.evidence_blocks.clone())
+    }
+
     fn into_messages(self) -> Vec<CompletionInput> {
         let mut messages = Vec::with_capacity(self.recent.len() + 2);
         messages.push(self.policy);
