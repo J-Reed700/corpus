@@ -77,7 +77,8 @@ tauri-plugin-single-instance = "2"
 specta = { workspace = true, features = ["function"] }
 # Only the export_bindings generator uses these (`bindings-export`).
 specta-typescript = { version = "0.0.7", optional = true }
-tauri-specta = { version = "2.0.0-rc.14", features = ["derive", "typescript"], optional = true }
+# Exact, because the generator calls `tauri_specta::internal`.
+tauri-specta = { version = "=2.0.0-rc.20", features = ["derive", "typescript"], optional = true }
 
 serde = { workspace = true }
 serde_json = { workspace = true }

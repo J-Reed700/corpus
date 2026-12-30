@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use lattice::features::embedding::llama_cpp::{
@@ -18,6 +18,7 @@ use lattice::features::embedding::llama_cpp::{
 use lattice::infrastructure::llama_server::RunningLlamaServer;
 use serde_json::{json, Value};
 
+use crate::chat::Log;
 use crate::Res;
 
 /// The width of the app's default embedding model's vectors
@@ -34,10 +35,13 @@ const FILE_TYPE_F16: u32 = 1;
 pub async fn serve() -> Res<String> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
+    let log = Log::default();
     let router = Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route("/tokenize", post(tokenize))
         .route("/v1/embeddings", post(embed))
+        .with_state(Arc::clone(&log))
+        .merge(crate::chat::routes(log))
         // Loopback only, and the app chooses the batch size.
         .layer(DefaultBodyLimit::disable());
     // raw-spawn: answers for as long as the program runs
@@ -54,7 +58,8 @@ async fn tokenize(Json(request): Json<Value>) -> Json<Value> {
     Json(json!({ "tokens": vec![1u32; words * 2] }))
 }
 
-async fn embed(Json(request): Json<Value>) -> Json<Value> {
+async fn embed(State(log): State<Log>, Json(request): Json<Value>) -> Json<Value> {
+    log.lock().embeddings += 1;
     let data: Vec<Value> = request
         .get("input")
         .and_then(Value::as_array)
