@@ -22,7 +22,7 @@ import unicodedata
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eval_common
 
-SCHEMA_ID = "sourcework-voice-eval/1"
+SCHEMA_ID = "lattice-voice-eval/1"
 DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "evals" / "voice" / "cases-v1.json"
 
 # Kokoro-82M's ALBERT encoder has a hard 512-position window (MAX_PHONEMES = 510

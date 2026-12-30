@@ -88,7 +88,7 @@ pass/fail + one-sentence reason), exactly `judge_request` in
 `scripts/shipped_path_eval.py`. The judge sees the request, the artifact
 rendered as markdown (section 6.3), and the criterion's rubric lines. The
 rubric texts are in Appendix A, verbatim; they are the contract and carry the
-id `sourcework-course-judge/1`.
+id `lattice-course-judge/1`.
 
 | Item id | Criterion |
 |---|---|
@@ -633,7 +633,7 @@ Builds `course_eval.py` with subcommands:
   `COURSE_JUDGE_SYSTEM` (Appendix A); writes `scored.jsonl`,
   `slots.scored.jsonl`, `claims.scored.jsonl`, and the manifest via
   `shipped_path_eval.manifest`-compatible fields with `rubric:
-  sourcework-course-judge/1`. Resumes by skipping ids already scored (append,
+  lattice-course-judge/1`. Resumes by skipping ids already scored (append,
   as `live_claim_pairs_eval` does). No time limit on a grade.
 - `summarize <results-dir>`: `summary.json` and `summary.md` (section 1.3),
   the per-criterion table, per-request table, cost, web hits/misses, and the
@@ -732,7 +732,7 @@ links it.
    are ~4M tokens per lesson. This design leaves them in `artifacts/` with a
    hash in the manifest.
 
-## Appendix A: rubric texts (`sourcework-course-judge/1`)
+## Appendix A: rubric texts (`lattice-course-judge/1`)
 
 System prompt for every course item (`COURSE_JUDGE_SYSTEM`):
 
@@ -864,7 +864,7 @@ Terse twin example, `2t-postgres-performance-terse.json`:
 }
 ```
 
-## Appendix C: rubric texts (`sourcework-course-judge/2`)
+## Appendix C: rubric texts (`lattice-course-judge/2`)
 
 Added 2026-10-23 for the quiz stage of
 [the quizzes design](2026-10-23-quizzes-and-tests.md) §7.1. Everything in

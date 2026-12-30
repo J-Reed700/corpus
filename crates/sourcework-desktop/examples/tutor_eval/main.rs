@@ -338,7 +338,7 @@ async fn run(args: &Args, real_home: &Path, workdir: &Path) -> Res<()> {
         *url = json!("(not kept)");
     }
     let run = json!({
-        "schema": "sourcework-tutor-eval/1",
+        "schema": "lattice-tutor-eval/1",
         "name": recipe.name,
         "model": served,
         "requested_model": server.model,

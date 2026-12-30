@@ -13,7 +13,7 @@ use crate::proxy::CallRecord;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
-pub const SCHEMA: &str = "sourcework-shipped-path-answers/2";
+pub const SCHEMA: &str = "lattice-shipped-path-answers/2";
 
 /// Everything one turn produced.
 pub struct TurnOutcome<'a> {

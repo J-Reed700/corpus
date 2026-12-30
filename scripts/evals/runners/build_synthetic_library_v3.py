@@ -34,10 +34,10 @@ from rag_eval import validate_dataset  # noqa: E402
 from eval_integrity import digest, unique_records  # noqa: E402
 import synthetic_library_v3_data as D  # noqa: E402
 
-SEED = "sourcework-synthetic-library-v3/2026-09-18"
+SEED = "lattice-synthetic-library-v3/2026-09-18"
 OUTPUT = Path(__file__).resolve().parents[3] / "evals/retrieval/datasets/synthetic-library-v3.json"
 
-NAME = "sourcework-synthetic-library-v3"
+NAME = "lattice-synthetic-library-v3"
 DESCRIPTION = (
     "Rowan Selke's vault at Quillon Grid: long handbooks, contracts and transcripts whose "
     "answer is one buried paragraph; weekly note series that differ by a single owner, date or "

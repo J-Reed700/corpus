@@ -946,7 +946,7 @@ near-duplicate rate, format mix vs the blueprint, bank size reached vs target,
 model calls and minutes per bank, share of items with a verbatim source quote
 or lesson-block anchor.
 
-Judged criteria (`sourcework-course-judge/2`, one call each, with the lesson text
+Judged criteria (`lattice-course-judge/2`, one call each, with the lesson text
 and the item). Q1 and Q2 are judged *without* the key (Q2 solves blind);
 Q3–Q5 need it and see it:
 
@@ -1054,7 +1054,7 @@ them to the PR.
 
 Owns `evals/courses/**`, `scripts/course_eval.py`,
 `lessons/live_course_eval*.rs`, `docs/development/course-generation-testing.md`,
-`docs/design/2026-10-20-course-eval.md` (appendix for `sourcework-course-judge/2`).
+`docs/design/2026-10-20-course-eval.md` (appendix for `lattice-course-judge/2`).
 Needs Track A's bank API (`prepare_learning_quiz_bank` and the repository
 read) by its second week; until then builds the scorer, rubrics and the
 grading set against fixtures.

@@ -106,7 +106,7 @@ New file `crates/sourcework-desktop/src/features/embedding/artifact_identity.rs`
 ```rust
 /// Stream the artifacts under `dir` through SHA-256. Byte-for-byte the same
 /// input as today's `candle_service::artifact_identity` (prefix
-/// `sourcework-embedding-input-v2`, same file list, same `absent` markers, pickle
+/// `lattice-embedding-input-v2`, same file list, same `absent` markers, pickle
 /// folded only when present), so existing tests and index filenames keep
 /// their values. Blocking; call through `compute_in_background` from async code.
 pub fn compute(dir: &Path) -> Result<ArtifactIdentity>;

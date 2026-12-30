@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eval_common
 
-SCHEMA_ID = "sourcework-sourcing-eval/1"
+SCHEMA_ID = "lattice-sourcing-eval/1"
 DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "evals" / "sourcing" / "cases-v1.json"
 
 VALID_CATEGORIES = frozenset(

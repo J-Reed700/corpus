@@ -468,7 +468,7 @@ def main():
         print(f'{doc_id}: {len(raw)} bytes, {len(bounds)} passages', file=sys.stderr)
 
     dataset = {
-        'name': 'sourcework-section-context-v1',
+        'name': 'lattice-section-context-v1',
         'description': (
             'Two long non-English, non-software documents, a German cell-biology course handbook '
             'and a Spanish parish chronicle, whose pointing needles name a topic in one passage '

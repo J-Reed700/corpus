@@ -44,8 +44,8 @@ from chat_rag_eval import ABSTENTION_RE, aggregate, evaluate_answer
 from eval_integrity import SCHEMA_VERSION, digest, unique_records, validate_expectations, wilson
 from rag_eval import validate_dataset
 
-ROW_SCHEMA = "sourcework-shipped-path-answers/2"
-JUDGE_RUBRIC = "sourcework-shipped-path-judge/1"
+ROW_SCHEMA = "lattice-shipped-path-answers/2"
+JUDGE_RUBRIC = "lattice-shipped-path-judge/1"
 MIN_QUOTE_WORDS = 5
 
 # Phrases a desktop answer uses to decline that the answer harness's pattern

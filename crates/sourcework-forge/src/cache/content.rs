@@ -107,7 +107,7 @@ pub(crate) fn unread_id(key: &ContentKey, size: u64) -> Result<BlobId> {
     );
     hash_to_id(
         key.commit.format(),
-        &[b"sourcework-forge unread file\0", place.as_bytes()],
+        &[b"lattice-forge unread file\0", place.as_bytes()],
     )
 }
 

@@ -126,7 +126,7 @@ class ScoreTests(unittest.TestCase):
 
     def test_rows_written_before_turns_kept_their_pieces_are_refused(self):
         old = row([turn(0, "A lease lasts 45 seconds.")])
-        old["schema"] = "sourcework-shipped-path-answers/1"
+        old["schema"] = "lattice-shipped-path-answers/1"
         with self.assertRaises(SystemExit):
             tutor_eval.summarize([old], load_course())
 
