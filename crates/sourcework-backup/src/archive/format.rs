@@ -108,7 +108,9 @@ pub const CIPHER_ID: &str = "chacha20poly1305-stream-be32";
 pub const COMPRESSION_ID: &str = "zstd";
 
 /// HKDF info strings. Never reuse one for a different purpose.
-pub const INFO_FILE_KEY: &[u8] = b"sourcework-backup-file-key-v1";
+/// Kept under the original Lattice labels so v1 archives written before the
+/// rename remain decryptable.
+pub const INFO_FILE_KEY: &[u8] = b"lattice-backup-file-key-v1";
 pub const INFO_RECOVERY_KEK: &[u8] = b"lattice-backup-recovery-kek-v1";
 pub const INFO_KCV: &[u8] = b"lattice-backup-kcv-v1";
 /// AEAD associated data for the two slot kinds.

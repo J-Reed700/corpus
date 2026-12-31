@@ -358,7 +358,7 @@ function Install-App {
     $bundle = Join-Path (Get-TargetDir) 'release\bundle\nsis'
     $installer = Get-ChildItem $bundle -Filter '*-setup.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $installer) { Stop-Setup "The build produced no installer in $bundle" }
-    Get-Process -Name 'sourcework-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'sourcework-desktop', 'lattice-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
     Write-Step "Installing $($installer.Name)"
     $process = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
     if ($process.ExitCode -ne 0) { Stop-Setup "The installer exited with code $($process.ExitCode)." }

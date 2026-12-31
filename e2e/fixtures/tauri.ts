@@ -138,6 +138,9 @@ export async function installTauriMock(page: Page) {
     unsupported.push(command);
   });
   await page.addInitScript(() => {
+    // A page with saved settings looks like a former Lattice user's, and the notice about the new name would cover it.
+    localStorage.setItem('sourcework.renameNotice.dismissed', '1');
+
     let nextId = 1;
     const callbacks = new Map<number, (payload: unknown) => unknown>();
     const listeners = new Map<number, { event: string; handler: number }>();

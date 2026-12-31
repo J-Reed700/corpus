@@ -1068,9 +1068,11 @@ conversation, use **Copy conversation as Markdown** from its menu in Chat.
 | Logs (one file per day, about a week kept) | `~/Library/Application Support/sourcework/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/sourcework/logs/` |
 | Markdown mirror of notes (if turned on) | `~/Sourcework/` | `%USERPROFILE%\Sourcework\` | `~/Sourcework/` |
 
-Sourcework is pre-release and doesn't migrate data from earlier pre-release builds.
-If a new build can't open your database, quit Sourcework, move `sourcework.db` aside,
-and start again; then restore what you need from an export or backup.
+Sourcework updates your library when a new version needs it to, and keeps a copy in
+`backups/` before the first update. It opens libraries made by Lattice, its former
+name, on or after 16 September 2026; see [Moving from Lattice](faq.md#moving-from-lattice).
+If it can't open yours, your data is still there: see
+[Troubleshooting](troubleshooting.md#sourcework-cant-open-or-update-your-library).
 
 ---
 

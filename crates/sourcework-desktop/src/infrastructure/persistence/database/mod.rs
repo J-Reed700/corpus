@@ -1,6 +1,8 @@
 pub mod connection;
 pub mod init;
 pub mod migrate;
+pub mod older_library;
+pub mod safety_copy;
 
 pub use connection::{open_to_change, open_to_read, DatabaseConnection};
 pub use init::initialize_database;

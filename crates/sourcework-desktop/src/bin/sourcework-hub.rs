@@ -9,7 +9,7 @@
 //! - `client list [--data-dir <dir>]`
 //! - `uplink --hub <url> --file <path> [--vault <id>] [--token-file <path>]`
 
-use sourcework::bootstrap::headless_hub::is_default_data_dir;
+use sourcework::bootstrap::headless_hub::{default_data_dir, is_default_data_dir};
 use sourcework::bootstrap::{
     acquire_instance_lock, former_names, load_or_create_instance_id, mount_headless_hub,
 };
@@ -160,7 +160,7 @@ fn command_data_dir(command: &Command) -> Option<&Path> {
 /// beside the database for a custom `--data-dir`, and with the desktop app
 /// (`~/.sourcework`, or `SOURCEWORK_HOME`) for the app's own data directory, which
 /// first gets its current name.
-fn choose_home(command: &Command) -> Result<(), String> {
+async fn choose_home(command: &Command) -> Result<(), String> {
     if matches!(command, Command::Help | Command::Uplink(_)) {
         return Ok(());
     }
@@ -179,7 +179,15 @@ fn choose_home(command: &Command) -> Result<(), String> {
         }
         _ => {
             roots::use_the_users_home();
-            former_names::move_id_folders().map_err(|err| err.to_string())
+            // Only commands that acquire the instance lock and open/settle the
+            // library may relocate OS app-id folders; read-only admin commands
+            // must never mutate OS folders before `open_admin_database`.
+            if matches!(command, Command::Serve(_) | Command::PullSync(_)) {
+                former_names::move_id_folders()
+                    .await
+                    .map_err(|err| err.to_string())?;
+            }
+            Ok(())
         }
     }
 }
@@ -192,10 +200,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    if let Err(err) = choose_home(&command) {
-        eprintln!("Error: {err}");
-        std::process::exit(1);
-    }
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -208,7 +212,11 @@ fn main() {
         }
     };
 
-    if let Err(err) = runtime.block_on(async_main(command)) {
+    let outcome = runtime.block_on(async {
+        choose_home(&command).await?;
+        async_main(command).await
+    });
+    if let Err(err) = outcome {
         eprintln!("Error: {err}");
         std::process::exit(1);
     }
@@ -637,9 +645,7 @@ fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = explicit {
         return Ok(path);
     }
-    dirs::data_local_dir()
-        .map(|base| base.join(roots::APP_ID))
-        .ok_or_else(|| "could not determine default data directory; pass --data-dir".to_owned())
+    default_data_dir().map_err(|err| err.to_string())
 }
 
 fn init_tracing() {

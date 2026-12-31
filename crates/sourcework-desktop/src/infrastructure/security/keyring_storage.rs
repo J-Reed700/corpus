@@ -10,7 +10,7 @@
 use keyring::Entry;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::runtime::lock_unpoisoned;
-use sourcework_core::shared::security::take_former_secret;
+use sourcework_core::shared::security::{delete_both_secrets, take_former_secret};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tracing::{error, info, warn};
@@ -195,6 +195,7 @@ fn delete_cached_with(
             Ok(())
         }
         Err(err) => {
+            // It may be gone from one of its two places: ask the keyring again.
             guard.entries.remove(key_name);
             Err(err)
         }
@@ -268,11 +269,23 @@ impl SecureStorage {
             }
             Backend::OsKeyring {
                 service,
+                former_service,
                 cache,
                 write_lock,
-                ..
             } => store_cached_with(cache, write_lock, key_name, api_key, |k, v| {
-                keyring_guarded(|| write_entry(service, k, v))
+                keyring_guarded(|| {
+                    write_entry(service, k, v)?;
+                    if let Some(former) = former_service {
+                        if let Err(error) = delete_entry(former, k) {
+                            warn!(
+                                %error,
+                                key = k,
+                                "Could not remove superseded Lattice keyring entry"
+                            );
+                        }
+                    }
+                    Ok(())
+                })
             }),
         }
     }
@@ -316,12 +329,12 @@ impl SecureStorage {
                 write_lock,
             } => delete_cached_with(cache, write_lock, key_name, |k| {
                 keyring_guarded(|| {
-                    // The former one first: left alone, the next read would
-                    // bring the key back.
-                    if let Some(former) = former_service {
-                        delete_entry(former, k)?;
-                    }
-                    delete_entry(service, k)
+                    // Always delete the active Sourcework entry even if deleting
+                    // the former Lattice entry is denied by the OS keychain ACL.
+                    delete_both_secrets(
+                        former_service.map(|former| move || delete_entry(former, k)),
+                        || delete_entry(service, k),
+                    )
                 })
             }),
         }

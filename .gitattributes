@@ -1,2 +1,3 @@
 # sqlx checksums the migration bytes a build embeds, so every checkout must embed LF.
 crates/sourcework-desktop/migrations/*.sql text eol=lf
+crates/sourcework-desktop/migrations/earlier/*.sql text eol=lf
