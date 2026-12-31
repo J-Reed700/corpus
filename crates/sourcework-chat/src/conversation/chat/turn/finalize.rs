@@ -456,7 +456,9 @@ pub(super) fn log_flow_timing(
 mod tests {
     use super::*;
     use crate::conversation::chat::test_runtime::FakeRuntime;
-    use crate::conversation::ConversationServiceTrait;
+    use crate::conversation::{
+        ConversationCreator, ConversationLifecycle, ConversationMessageStore,
+    };
     use crate::testing::MockLLMPort;
     use sourcework_core::application::ports::conversation_names::ConversationNames;
     use sourcework_core::application::services::model_contract::kept::KeptNames;

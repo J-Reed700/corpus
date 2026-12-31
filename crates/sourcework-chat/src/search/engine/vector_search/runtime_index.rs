@@ -11,8 +11,8 @@ use sourcework_core::application::contracts::settings::{
 };
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::{
-    EmbeddingIndexBinding, EmbeddingPort, SearchServiceTrait, SettingsRepositoryPort,
-    VectorSearchPort,
+    DenyFilteredVectorSearch, EmbeddingIndexBinding, EmbeddingPort, SearchServiceTrait,
+    SettingsRepositoryPort, VectorSearchPort,
 };
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_DIM;
 use sourcework_core::shared::error::{AppError, Result};
@@ -895,16 +895,6 @@ impl VectorSearchPort for RuntimeVectorIndex {
     ) -> Result<Vec<SearchResultRecord>> {
         self.current().search_scoped(query, k, threshold, allowed)
     }
-    fn search_excluded(
-        &self,
-        query: &[f32],
-        k: usize,
-        threshold: f32,
-        excluded: &HashSet<String>,
-    ) -> Result<Vec<SearchResultRecord>> {
-        self.current()
-            .search_excluded(query, k, threshold, excluded)
-    }
     fn add_embedding(&self, id: String, embedding: Vec<f32>) -> Result<()> {
         self.current().add_embedding(id, embedding)
     }
@@ -936,6 +926,19 @@ impl VectorSearchPort for RuntimeVectorIndex {
     }
     fn dimension(&self) -> usize {
         self.current().dimension()
+    }
+}
+
+impl DenyFilteredVectorSearch for RuntimeVectorIndex {
+    fn search_excluded(
+        &self,
+        query: &[f32],
+        k: usize,
+        threshold: f32,
+        excluded: &HashSet<String>,
+    ) -> Result<Vec<SearchResultRecord>> {
+        self.current()
+            .search_excluded(query, k, threshold, excluded)
     }
 }
 

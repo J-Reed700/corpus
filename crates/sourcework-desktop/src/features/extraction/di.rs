@@ -10,7 +10,7 @@ use crate::features::extraction::use_cases::{
     ResolveWikilinkUseCase,
 };
 use crate::interfaces::di::Container;
-use sourcework_core::application::ports::DocumentRepositoryPort;
+use sourcework_core::application::ports::DocumentMetadataCatalog;
 
 #[derive(Clone)]
 pub struct ExtractionDi {
@@ -20,7 +20,7 @@ pub struct ExtractionDi {
     pub extract_and_resolve_links_use_case: Arc<ExtractAndResolveLinksUseCase>,
 }
 
-pub fn build(document_repo: Arc<dyn DocumentRepositoryPort>) -> ExtractionDi {
+pub fn build(document_repo: Arc<dyn DocumentMetadataCatalog>) -> ExtractionDi {
     let parse_wikilinks_use_case = Arc::new(ParseWikilinksUseCase::new());
     let resolve_wikilink_use_case = Arc::new(ResolveWikilinkUseCase::new());
     let extract_and_resolve_links_use_case = Arc::new(ExtractAndResolveLinksUseCase::new(

@@ -7,7 +7,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 
@@ -15,80 +14,6 @@ use crate::features::summaries::entity::DocumentSummary;
 use sourcework_core::application::ports::summary_search::SummaryLevel;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;
-
-/// Port for persisting and reading document/section summaries.
-///
-/// Narrow on purpose: the summaries feature is the only writer, so the
-/// contract stays next to its implementation.
-#[async_trait]
-pub trait SummaryRepositoryPort: Send + Sync {
-    /// Replace every summary for one document under one identity.
-    ///
-    /// Returns the ids of the rows that were removed, so the caller can drop
-    /// their vectors from the summary index in the same pass.
-    async fn replace_for_document(
-        &self,
-        document_id: &str,
-        model_identity: &str,
-        summaries: &[DocumentSummary],
-    ) -> Result<Vec<String>>;
-
-    /// All summaries for the given documents under one identity.
-    async fn list_for_documents(
-        &self,
-        document_ids: &HashSet<String>,
-        model_identity: &str,
-    ) -> Result<Vec<DocumentSummary>>;
-
-    /// Summary ids and their rows, for resolving vector hits.
-    async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>>;
-
-    /// Delete every summary for a document, returning the removed ids.
-    async fn delete_for_document(
-        &self,
-        document_id: &str,
-        model_identity: &str,
-    ) -> Result<Vec<String>>;
-
-    /// Vector identifiers whose database rows were already removed but whose
-    /// derived-index cleanup has not been acknowledged.
-    async fn pending_vector_cleanup(&self, model_identity: &str, limit: u32)
-        -> Result<Vec<String>>;
-
-    /// Acknowledge only after the matching index removal succeeds.
-    async fn acknowledge_vector_cleanup(
-        &self,
-        model_identity: &str,
-        vector_ids: &[String],
-    ) -> Result<()>;
-
-    /// Drop rows written under any other embedding identity. Their vectors
-    /// live in a different index file and can never be searched again.
-    async fn prune_other_identities(&self, model_identity: &str) -> Result<usize>;
-
-    /// How many summaries exist under an identity. Zero means the tier is off.
-    async fn count_for_identity(&self, model_identity: &str) -> Result<i64>;
-
-    /// The summaries earlier runs over this revision of a document finished,
-    /// by call.
-    async fn load_progress(
-        &self,
-        document_id: &str,
-        revision: &str,
-    ) -> Result<HashMap<String, String>>;
-
-    /// Keep one finished call's summary until the document is published.
-    async fn save_progress(
-        &self,
-        document_id: &str,
-        revision: &str,
-        call_id: &str,
-        summary_text: &str,
-    ) -> Result<()>;
-
-    /// Forget a document's finished calls once its summaries are published.
-    async fn clear_progress(&self, document_id: &str) -> Result<()>;
-}
 
 /// Document-level summary text keyed by document id, for catalog augmentation.
 pub fn document_level_text(summaries: &[DocumentSummary]) -> HashMap<String, String> {
@@ -141,9 +66,12 @@ impl SqliteSummaryRepository {
     }
 }
 
-#[async_trait]
-impl SummaryRepositoryPort for SqliteSummaryRepository {
-    async fn replace_for_document(
+impl SqliteSummaryRepository {
+    /// Replace every summary for one document under one identity.
+    ///
+    /// Returns the ids of the rows that were removed, so the caller can drop
+    /// their vectors from the summary index in the same pass.
+    pub async fn replace_for_document(
         &self,
         document_id: &str,
         model_identity: &str,
@@ -201,7 +129,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(removed)
     }
 
-    async fn list_for_documents(
+    /// All summaries for the given documents under one identity.
+    pub async fn list_for_documents(
         &self,
         document_ids: &HashSet<String>,
         model_identity: &str,
@@ -227,7 +156,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         rows.iter().map(Self::row_to_summary).collect()
     }
 
-    async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>> {
+    /// Summary ids and their rows, for resolving vector hits.
+    pub async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>> {
         if summary_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -246,7 +176,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         rows.iter().map(Self::row_to_summary).collect()
     }
 
-    async fn delete_for_document(
+    /// Delete every summary for a document, returning the removed ids.
+    pub async fn delete_for_document(
         &self,
         document_id: &str,
         model_identity: &str,
@@ -286,7 +217,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(removed)
     }
 
-    async fn pending_vector_cleanup(
+    /// Vector identifiers whose database rows were already removed but whose
+    /// derived-index cleanup has not been acknowledged.
+    pub async fn pending_vector_cleanup(
         &self,
         model_identity: &str,
         limit: u32,
@@ -304,7 +237,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(pending)
     }
 
-    async fn acknowledge_vector_cleanup(
+    /// Acknowledge only after the matching index removal succeeds.
+    pub async fn acknowledge_vector_cleanup(
         &self,
         model_identity: &str,
         vector_ids: &[String],
@@ -327,7 +261,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(())
     }
 
-    async fn prune_other_identities(&self, model_identity: &str) -> Result<usize> {
+    /// Drop rows written under any other embedding identity. Their vectors
+    /// live in a different index file and can never be searched again.
+    pub async fn prune_other_identities(&self, model_identity: &str) -> Result<usize> {
         let mut tx = self.db.begin_write().await?;
         let result = sqlx::query("DELETE FROM document_summaries WHERE model_identity != ?")
             .bind(model_identity)
@@ -338,7 +274,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(result.rows_affected() as usize)
     }
 
-    async fn count_for_identity(&self, model_identity: &str) -> Result<i64> {
+    /// How many summaries exist under an identity. Zero means the tier is off.
+    pub async fn count_for_identity(&self, model_identity: &str) -> Result<i64> {
         let mut read = self.db.begin_read().await?;
         let count =
             sqlx::query_scalar("SELECT COUNT(*) FROM document_summaries WHERE model_identity = ?")
@@ -350,7 +287,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(count)
     }
 
-    async fn load_progress(
+    /// The summaries earlier runs over this revision of a document finished,
+    /// by call.
+    pub async fn load_progress(
         &self,
         document_id: &str,
         revision: &str,
@@ -369,7 +308,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(rows.into_iter().collect())
     }
 
-    async fn save_progress(
+    /// Keep one finished call's summary until the document is published.
+    pub async fn save_progress(
         &self,
         document_id: &str,
         revision: &str,
@@ -393,7 +333,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(())
     }
 
-    async fn clear_progress(&self, document_id: &str) -> Result<()> {
+    /// Forget a document's finished calls once its summaries are published.
+    pub async fn clear_progress(&self, document_id: &str) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         sqlx::query("DELETE FROM summary_work_progress WHERE document_id = ?")
             .bind(document_id)

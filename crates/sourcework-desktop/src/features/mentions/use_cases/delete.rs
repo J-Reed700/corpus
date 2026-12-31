@@ -3,23 +3,23 @@
 //! Deletes an existing mention and all its document associations.
 //!
 //! # Dependencies
-//! - `MentionRepositoryPort` - Mention persistence
+//! - `MentionDeleter` - Mention persistence
 //!
 //! # Security
 //! - Validates mention ID exists
 //! - Rate limited to prevent abuse
 //! - Cascades deletion to document_mentions (handled by repository)
 
-use sourcework_core::application::ports::MentionRepositoryPort;
+use sourcework_core::application::ports::MentionDeleter;
 use sourcework_core::shared::error::AppError;
 use std::sync::Arc;
 
 pub struct DeleteMentionUseCase {
-    mention_repository: Arc<dyn MentionRepositoryPort>,
+    mention_repository: Arc<dyn MentionDeleter>,
 }
 
 impl DeleteMentionUseCase {
-    pub fn new(mention_repository: Arc<dyn MentionRepositoryPort>) -> Self {
+    pub fn new(mention_repository: Arc<dyn MentionDeleter>) -> Self {
         Self { mention_repository }
     }
 
@@ -59,7 +59,6 @@ impl DeleteMentionUseCase {
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use sourcework_core::application::ports::{MentionData, MentionWithContextData};
     use std::collections::HashSet;
     use std::sync::Mutex;
 
@@ -90,66 +89,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl MentionRepositoryPort for MockMentionRepository {
-        async fn create_mention(
-            &self,
-            _name: &str,
-            _mention_type: &str,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
-        async fn find_mention_by_name(&self, _name: &str) -> Result<Option<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn search_mentions(
-            &self,
-            _query: &str,
-            _page: sourcework_core::shared::persistence::Page,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_by_type(
-            &self,
-            _mention_type: &str,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_for_document(
-            &self,
-            _document_id: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_documents_with_mention(
-            &self,
-            _mention_id: &str,
-        ) -> Result<Vec<String>, AppError> {
-            unimplemented!()
-        }
-
-        async fn extract_and_store_mentions(
-            &self,
-            _document_id: &str,
-            _text: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn update_mention(
-            &self,
-            _id: &str,
-            _mention_type: Option<&str>,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
+    impl MentionDeleter for MockMentionRepository {
         async fn delete_mention(&self, id: &str) -> Result<(), AppError> {
             let mut calls = self.delete_calls.lock().unwrap();
             calls.push(id.to_string());

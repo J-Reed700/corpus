@@ -5,7 +5,6 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::application::services::claim_verification::quote_in;
 use sourcework_core::domain::learning::claim_review::{
     ClaimLedgerEntry, ClaimState, Ledger, TrustAssessment,

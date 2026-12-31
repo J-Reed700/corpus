@@ -32,7 +32,7 @@ use sourcework_hub::domain::{
 use sourcework_hub::policy::{EffectiveScope, Policy, Recall};
 use sourcework_hub::ports::{AuditLog, PassageSearch, ProvenanceLookup};
 use sourcework_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use sqlx::SqlitePool;
 use std::sync::Arc;
 use std::time::Duration;
@@ -129,6 +129,7 @@ async fn register_client(database: &Database, name: &str, grant: &Grant) -> (Cli
 
 fn build_write_hub(database: Database, instance_id: InstanceId) -> (Hub, BatchedAuditLog) {
     let audit = BatchedAuditLog::start(database.clone());
+    let review_queue = Arc::new(SqlReviewQueue::new(database.clone()));
     let hub = Hub::builder(
         instance_id.clone(),
         ReadPorts {
@@ -144,12 +145,13 @@ fn build_write_hub(database: Database, instance_id: InstanceId) -> (Hub, Batched
     )
     .settings(HubSettings::default())
     .with_memory_writes(MemoryWritePorts {
-        queue: Arc::new(SqlReviewQueue::new(database.clone())),
+        queue: Arc::clone(&review_queue),
         provenance: Arc::new(SqlProvenanceLookup::new(
             database.clone(),
             Sensitivity::Personal,
         )),
         writer: Some(Arc::new(SqlMemoryWriter::new(database, instance_id))),
+        withdraw: Some(review_queue),
     })
     .build();
     (hub, audit)
@@ -638,7 +640,7 @@ async fn spoke_memory_forwarding_round_trips_through_proposal_queue_to_recall() 
     let (_spoke_client_id, spoke_token) = register_client(&hub_db, "mac-spoke", &spoke_grant).await;
 
     let (hub, audit) = build_write_hub(hub_db.clone(), InstanceId::new("hub-fwd").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db.clone()),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

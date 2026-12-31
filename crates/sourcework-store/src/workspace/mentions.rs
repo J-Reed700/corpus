@@ -11,7 +11,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use lazy_regex::regex;
 use sourcework_core::application::ports::mention_repository_port::{
-    MentionData, MentionRepositoryPort, MentionWithContextData,
+    DocumentMentionsReader, MentionBacklinkReader, MentionCreator, MentionData, MentionDeleter,
+    MentionExtractor, MentionSearchPort, MentionTypeReader, MentionUpdater, MentionWithContextData,
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::{Database, Page, WriteTx};
@@ -306,12 +307,12 @@ impl MentionRepository {
         document_id: &str,
         text: &str,
     ) -> Result<Vec<MentionWithContextData>, AppError> {
-        MentionRepositoryPort::extract_and_store_mentions(self, document_id, text).await
+        <Self as MentionExtractor>::extract_and_store_mentions(self, document_id, text).await
     }
 }
 
 #[async_trait]
-impl MentionRepositoryPort for MentionRepository {
+impl MentionCreator for MentionRepository {
     async fn create_mention(
         &self,
         name: &str,
@@ -329,7 +330,10 @@ impl MentionRepositoryPort for MentionRepository {
             .map_err(|e| AppError::Database(format!("Failed to create mention: {}", e)))?;
         Ok(mention)
     }
+}
 
+#[async_trait]
+impl MentionBacklinkReader for MentionRepository {
     async fn find_mention_by_name(&self, name: &str) -> Result<Option<MentionData>, AppError> {
         let mut read = self.db.begin_read().await?;
         let row = sqlx::query!(
@@ -362,6 +366,27 @@ impl MentionRepositoryPort for MentionRepository {
         }
     }
 
+    async fn get_documents_with_mention(&self, mention_id: &str) -> Result<Vec<String>, AppError> {
+        let mut read = self.db.begin_read().await?;
+        let rows = sqlx::query!(
+            r#"
+            SELECT DISTINCT document_id
+            FROM document_mentions
+            WHERE mention_id = ?
+            "#,
+            mention_id
+        )
+        .fetch_all(&mut *read)
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to get backlinks: {}", e)))?;
+        read.commit().await?;
+
+        Ok(rows.into_iter().map(|r| r.document_id).collect())
+    }
+}
+
+#[async_trait]
+impl MentionSearchPort for MentionRepository {
     async fn search_mentions(&self, query: &str, page: Page) -> Result<Vec<MentionData>, AppError> {
         let search_pattern =
             sourcework_core::shared::persistence::sql_like::contains_pattern(query);
@@ -410,7 +435,10 @@ impl MentionRepositoryPort for MentionRepository {
             })
             .collect()
     }
+}
 
+#[async_trait]
+impl MentionTypeReader for MentionRepository {
     async fn get_mentions_by_type(&self, mention_type: &str) -> Result<Vec<MentionData>, AppError> {
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query!(
@@ -442,7 +470,10 @@ impl MentionRepositoryPort for MentionRepository {
             })
             .collect()
     }
+}
 
+#[async_trait]
+impl DocumentMentionsReader for MentionRepository {
     async fn get_mentions_for_document(
         &self,
         document_id: &str,
@@ -481,25 +512,10 @@ impl MentionRepositoryPort for MentionRepository {
             })
             .collect())
     }
+}
 
-    async fn get_documents_with_mention(&self, mention_id: &str) -> Result<Vec<String>, AppError> {
-        let mut read = self.db.begin_read().await?;
-        let rows = sqlx::query!(
-            r#"
-            SELECT DISTINCT document_id
-            FROM document_mentions
-            WHERE mention_id = ?
-            "#,
-            mention_id
-        )
-        .fetch_all(&mut *read)
-        .await
-        .map_err(|e| AppError::Database(format!("Failed to get backlinks: {}", e)))?;
-        read.commit().await?;
-
-        Ok(rows.into_iter().map(|r| r.document_id).collect())
-    }
-
+#[async_trait]
+impl MentionExtractor for MentionRepository {
     async fn extract_and_store_mentions(
         &self,
         document_id: &str,
@@ -518,7 +534,10 @@ impl MentionRepositoryPort for MentionRepository {
 
         Ok(results)
     }
+}
 
+#[async_trait]
+impl MentionUpdater for MentionRepository {
     async fn update_mention(
         &self,
         id: &str,
@@ -577,7 +596,10 @@ impl MentionRepositoryPort for MentionRepository {
             created_at: row.created_at,
         })
     }
+}
 
+#[async_trait]
+impl MentionDeleter for MentionRepository {
     async fn delete_mention(&self, id: &str) -> Result<(), AppError> {
         let mut tx = self.db.begin_write().await?;
         sqlx::query!("DELETE FROM mentions WHERE id = ?", id)

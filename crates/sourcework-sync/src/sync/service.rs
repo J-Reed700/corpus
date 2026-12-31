@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
@@ -27,50 +26,16 @@ const MAX_PUSH_CHANGES: usize = 1000;
 /// response payloads and DB query buffers predictable.
 const MAX_PULL_PAGE_LIMIT: i64 = 1000;
 
-#[async_trait]
-pub trait SyncService: Send + Sync {
-    async fn register_device(
-        &self,
-        user_id: i64,
-        request: RegisterDeviceRequest,
-    ) -> AppResult<DeviceResponse>;
-
-    async fn push_changes(
-        &self,
-        user_id: i64,
-        request: PushChangesRequest,
-    ) -> AppResult<PushChangesResponse>;
-
-    async fn pull_changes(
-        &self,
-        user_id: i64,
-        request: PullChangesRequest,
-    ) -> AppResult<PullChangesResponse>;
-
-    async fn ack_checkpoint(&self, user_id: i64, request: AckRequest) -> AppResult<AckResponse>;
-
-    async fn resolve_conflict(
-        &self,
-        user_id: i64,
-        request: ResolveConflictRequest,
-    ) -> AppResult<()>;
-
-    async fn get_status(&self, user_id: i64, device_id: Uuid) -> AppResult<SyncStatusResponse>;
+pub struct SyncServiceImpl {
+    repository: Arc<dyn SyncRepository>,
 }
 
-pub struct SyncServiceImpl<R: SyncRepository> {
-    repository: Arc<R>,
-}
-
-impl<R: SyncRepository> SyncServiceImpl<R> {
-    pub fn new(repository: Arc<R>) -> Self {
+impl SyncServiceImpl {
+    pub fn new<R: SyncRepository + 'static>(repository: Arc<R>) -> Self {
         Self { repository }
     }
-}
 
-#[async_trait]
-impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
-    async fn register_device(
+    pub async fn register_device(
         &self,
         user_id: i64,
         request: RegisterDeviceRequest,
@@ -94,7 +59,7 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
         })
     }
 
-    async fn push_changes(
+    pub async fn push_changes(
         &self,
         user_id: i64,
         request: PushChangesRequest,
@@ -139,7 +104,7 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
         })
     }
 
-    async fn pull_changes(
+    pub async fn pull_changes(
         &self,
         user_id: i64,
         request: PullChangesRequest,
@@ -160,7 +125,11 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
         })
     }
 
-    async fn ack_checkpoint(&self, user_id: i64, request: AckRequest) -> AppResult<AckResponse> {
+    pub async fn ack_checkpoint(
+        &self,
+        user_id: i64,
+        request: AckRequest,
+    ) -> AppResult<AckResponse> {
         let ack_seq = request.ack_seq.max(0);
         let ack = self
             .repository
@@ -173,7 +142,7 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
         })
     }
 
-    async fn resolve_conflict(
+    pub async fn resolve_conflict(
         &self,
         user_id: i64,
         request: ResolveConflictRequest,
@@ -211,7 +180,7 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
             .await
     }
 
-    async fn get_status(&self, user_id: i64, device_id: Uuid) -> AppResult<SyncStatusResponse> {
+    pub async fn get_status(&self, user_id: i64, device_id: Uuid) -> AppResult<SyncStatusResponse> {
         self.repository.get_status(user_id, device_id).await
     }
 }
@@ -221,6 +190,7 @@ mod tests {
     use super::*;
     use crate::sync::repository::{AckResult, DeviceRecord, PullBatch, PushBatchResult};
     use crate::sync::types::{ConflictResolution, PushChange, SyncAction};
+    use async_trait::async_trait;
     use std::sync::Mutex;
 
     #[derive(Default)]

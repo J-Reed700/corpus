@@ -7,7 +7,7 @@ use crate::repository::ingest_repo::{self, AdoptDocumentParams};
 use crate::repository::{staging_store, waiting_documents};
 use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::persistence::Database;
 use sourcework_hub::domain::{
@@ -51,7 +51,7 @@ pub async fn resume_indexing(
 /// Adopts staged spoke uploads into Sourcework's content-addressed library.
 pub struct CasHubIngestor {
     database: Database,
-    content_storage: Arc<dyn ContentAddressedStoragePort>,
+    content_storage: Arc<dyn NamedBlobAdoption>,
     staging: FsBlobStaging,
     instance_id: InstanceId,
     indexer: Option<Arc<dyn AdoptedDocumentIndexer>>,
@@ -60,7 +60,7 @@ pub struct CasHubIngestor {
 impl CasHubIngestor {
     pub fn new(
         database: Database,
-        content_storage: Arc<dyn ContentAddressedStoragePort>,
+        content_storage: Arc<dyn NamedBlobAdoption>,
         staging: FsBlobStaging,
         instance_id: InstanceId,
     ) -> Self {

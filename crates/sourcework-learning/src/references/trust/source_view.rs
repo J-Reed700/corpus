@@ -15,7 +15,6 @@ use crate::dto::{
     LearningSourceTrustEntryDto, LearningSourceTrustViewDto, LearningTrackRecordDto,
     LearningTrustClaimRequestDto, LearningTrustLevel, LearningTrustReasonDto,
 };
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::application::services::source_trust::{
     claim_profile_key, standing_key, CLAIM_PROFILE_POLICY, OWNERSHIP_POLICY,
     PREVIOUS_OWNERSHIP_POLICY, STANDING_POLICY,

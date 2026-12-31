@@ -3,7 +3,7 @@
 //! Extracts document mentions from content and persists them for backlink tracking.
 //!
 //! # Dependencies
-//! - `MentionRepositoryPort` - Mention persistence
+//! - `MentionExtractor` - Mention persistence
 //! - `MentionMapper` - Domain to DTO mapping
 //!
 //! # Security
@@ -12,18 +12,18 @@
 
 use crate::features::mentions::dto::{ExtractMentionsResultDto, MentionWithContextDto};
 use crate::features::mentions::mapper::MentionMapper;
-use sourcework_core::application::ports::MentionRepositoryPort;
+use sourcework_core::application::ports::MentionExtractor;
 use sourcework_core::shared::error::AppError;
 use std::sync::Arc;
 
 pub struct ExtractMentionsUseCase {
-    mention_repository: Arc<dyn MentionRepositoryPort>,
+    mention_repository: Arc<dyn MentionExtractor>,
     mention_mapper: Arc<MentionMapper>,
 }
 
 impl ExtractMentionsUseCase {
     pub fn new(
-        mention_repository: Arc<dyn MentionRepositoryPort>,
+        mention_repository: Arc<dyn MentionExtractor>,
         mention_mapper: Arc<MentionMapper>,
     ) -> Self {
         Self {
@@ -91,68 +91,13 @@ mod tests {
     }
 
     #[async_trait]
-    impl MentionRepositoryPort for MockMentionRepository {
-        async fn create_mention(
-            &self,
-            _name: &str,
-            _mention_type: &str,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
-        async fn find_mention_by_name(&self, _name: &str) -> Result<Option<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn search_mentions(
-            &self,
-            _query: &str,
-            _page: sourcework_core::shared::persistence::Page,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_by_type(
-            &self,
-            _mention_type: &str,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_for_document(
-            &self,
-            _document_id: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_documents_with_mention(
-            &self,
-            _mention_id: &str,
-        ) -> Result<Vec<String>, AppError> {
-            unimplemented!()
-        }
-
-        async fn update_mention(
-            &self,
-            _id: &str,
-            _mention_type: Option<&str>,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
+    impl MentionExtractor for MockMentionRepository {
         async fn extract_and_store_mentions(
             &self,
             _document_id: &str,
             _text: &str,
         ) -> Result<Vec<MentionWithContextData>, AppError> {
             Ok(self.mentions.lock().unwrap().clone())
-        }
-
-        async fn delete_mention(&self, _id: &str) -> Result<(), AppError> {
-            unimplemented!()
         }
     }
 

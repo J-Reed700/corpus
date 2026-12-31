@@ -16,7 +16,10 @@ use crate::practice::kinds::program::shape::{
     result_of as case_result_of, run_detail_of, scope_of, verdict_of,
 };
 use crate::practice::session::policy::Cue;
-use crate::practice::session::ports::{At, CheckFinished, SessionStore};
+use crate::practice::session::ports::{
+    At, CheckFinished, SessionActivityReader, SessionCounterpartStore, SessionCueOffer,
+    SessionDraftStore, SessionFinisher, SessionLifecycleStore, SessionReader, SessionTurnStore,
+};
 use crate::practice::session::record::{
     Applied, CheckedCase, Finish, Help, NewHint, NewSession, Op, Session, SessionCheck,
     SessionDebrief, SessionLearnerCase, SessionRow, StageMove, TechniqueRating,
@@ -200,11 +203,14 @@ pub fn run_as_check(run: &StoredRun, compare: &CaseCompare) -> Result<SessionChe
 }
 
 #[async_trait]
-impl SessionStore for CodingStore<'_> {
+impl SessionReader for CodingStore<'_> {
     async fn session(&self, program_id: &str, session_id: &str) -> Result<Session> {
         session_of(&self.repo.coding_session(program_id, session_id).await?)
     }
+}
 
+#[async_trait]
+impl SessionActivityReader for CodingStore<'_> {
     async fn operation_seen(
         &self,
         program_id: &str,
@@ -216,6 +222,13 @@ impl SessionStore for CodingStore<'_> {
             .await
     }
 
+    async fn worked_since(&self, session_id: &str, since: i64) -> Result<bool> {
+        self.repo.coding_worked_since(session_id, since).await
+    }
+}
+
+#[async_trait]
+impl SessionLifecycleStore for CodingStore<'_> {
     async fn create(&self, op: &Op<'_>, new: &NewSession<'_>, now: i64) -> Result<(String, bool)> {
         let default_budget = |problem: &Problem| (new.default_budget)(&exercise_of(problem)?);
         self.repo
@@ -259,6 +272,39 @@ impl SessionStore for CodingStore<'_> {
         }))
     }
 
+    async fn change_setting(
+        &self,
+        at: &At<'_>,
+        op: &Op<'_>,
+        setting: Setting,
+        default_budget_seconds: Option<u32>,
+        expected_revision: i64,
+        now: i64,
+    ) -> Result<()> {
+        self.repo
+            .change_coding_setting(
+                at.program_id,
+                at.session_id,
+                &coding_op(op),
+                setting,
+                default_budget_seconds,
+                expected_revision,
+                now,
+            )
+            .await
+            .map(|_| ())
+    }
+
+    async fn reveal_solution(&self, at: &At<'_>, op: &Op<'_>, now: i64) -> Result<()> {
+        self.repo
+            .reveal_coding_solution(at.program_id, at.session_id, &coding_op(op), now)
+            .await
+            .map(|_| ())
+    }
+}
+
+#[async_trait]
+impl SessionDraftStore for CodingStore<'_> {
     async fn save_draft(&self, at: &At<'_>, draft: &Piece) -> Result<()> {
         self.repo
             .save_coding_draft(at.program_id, at.session_id, &files_of(draft)?)
@@ -281,70 +327,6 @@ impl SessionStore for CodingStore<'_> {
                 now,
             )
             .await
-    }
-
-    async fn offer_cue(&self, at: &At<'_>, cue: &Cue) -> Result<()> {
-        self.repo
-            .offer_coding_cue(at.program_id, at.session_id, cue)
-            .await
-            .map(|_| ())
-    }
-
-    async fn take_cue(&self, at: &At<'_>) -> Result<Option<Cue>> {
-        Ok(self
-            .repo
-            .take_coding_cue(at.program_id, at.session_id)
-            .await?)
-    }
-
-    async fn restore_cue(&self, at: &At<'_>, cue: &Cue) -> Result<()> {
-        self.repo
-            .restore_coding_cue(at.program_id, at.session_id, cue)
-            .await
-    }
-
-    async fn record_reply(
-        &self,
-        at: &At<'_>,
-        content: Option<&str>,
-        model: &str,
-        draft: &Piece,
-        now: i64,
-    ) -> Result<()> {
-        self.repo
-            .record_coding_reply(
-                at.program_id,
-                at.session_id,
-                content,
-                model,
-                &files_of(draft)?,
-                now,
-            )
-            .await
-    }
-
-    async fn append_turn(
-        &self,
-        at: &At<'_>,
-        op: &Op<'_>,
-        content: &str,
-        draft: &Piece,
-        expected_revision: i64,
-        now: i64,
-    ) -> Result<Applied<()>> {
-        let written = self
-            .repo
-            .append_coding_turn(
-                at.program_id,
-                at.session_id,
-                &coding_op(op),
-                content,
-                &files_of(draft)?,
-                expected_revision,
-                now,
-            )
-            .await?;
-        Ok(applied(written, |()| ()))
     }
 
     async fn record_hint(
@@ -384,41 +366,83 @@ impl SessionStore for CodingStore<'_> {
             .await
             .map(|_| ())
     }
+}
 
-    async fn change_setting(
+#[async_trait]
+impl SessionCueOffer for CodingStore<'_> {
+    async fn offer_cue(&self, at: &At<'_>, cue: &Cue) -> Result<()> {
+        self.repo
+            .offer_coding_cue(at.program_id, at.session_id, cue)
+            .await
+            .map(|_| ())
+    }
+}
+
+#[async_trait]
+impl SessionCounterpartStore for CodingStore<'_> {
+    async fn take_cue(&self, at: &At<'_>) -> Result<Option<Cue>> {
+        Ok(self
+            .repo
+            .take_coding_cue(at.program_id, at.session_id)
+            .await?)
+    }
+
+    async fn restore_cue(&self, at: &At<'_>, cue: &Cue) -> Result<()> {
+        self.repo
+            .restore_coding_cue(at.program_id, at.session_id, cue)
+            .await
+    }
+
+    async fn record_reply(
         &self,
         at: &At<'_>,
-        op: &Op<'_>,
-        setting: Setting,
-        default_budget_seconds: Option<u32>,
-        expected_revision: i64,
+        content: Option<&str>,
+        model: &str,
+        draft: &Piece,
         now: i64,
     ) -> Result<()> {
         self.repo
-            .change_coding_setting(
+            .record_coding_reply(
                 at.program_id,
                 at.session_id,
-                &coding_op(op),
-                setting,
-                default_budget_seconds,
-                expected_revision,
+                content,
+                model,
+                &files_of(draft)?,
                 now,
             )
             .await
-            .map(|_| ())
     }
+}
 
-    async fn reveal_solution(&self, at: &At<'_>, op: &Op<'_>, now: i64) -> Result<()> {
-        self.repo
-            .reveal_coding_solution(at.program_id, at.session_id, &coding_op(op), now)
-            .await
-            .map(|_| ())
+#[async_trait]
+impl SessionTurnStore for CodingStore<'_> {
+    async fn append_turn(
+        &self,
+        at: &At<'_>,
+        op: &Op<'_>,
+        content: &str,
+        draft: &Piece,
+        expected_revision: i64,
+        now: i64,
+    ) -> Result<Applied<()>> {
+        let written = self
+            .repo
+            .append_coding_turn(
+                at.program_id,
+                at.session_id,
+                &coding_op(op),
+                content,
+                &files_of(draft)?,
+                expected_revision,
+                now,
+            )
+            .await?;
+        Ok(applied(written, |()| ()))
     }
+}
 
-    async fn worked_since(&self, session_id: &str, since: i64) -> Result<bool> {
-        self.repo.coding_worked_since(session_id, since).await
-    }
-
+#[async_trait]
+impl SessionFinisher for CodingStore<'_> {
     async fn finish(&self, at: &At<'_>, op: &Op<'_>, finish: &Finish<'_>, now: i64) -> Result<()> {
         let bundle = self
             .repo

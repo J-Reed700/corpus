@@ -136,6 +136,7 @@ impl TestContext {
         );
 
         let hybrid_search = HybridSearchUseCase::new(embedder, vector_port, text_search)
+            .with_deny_filtered_vector_search(Arc::clone(&vector_index))
             .with_chunk_repository(chunk_repo);
 
         Ok(Self {

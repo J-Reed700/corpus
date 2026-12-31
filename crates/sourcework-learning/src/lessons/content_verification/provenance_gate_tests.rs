@@ -4,7 +4,6 @@
 //! ledger, and that verification makes no model call beyond the check.
 use super::*;
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     ClaimKind, ClaimSubject, NextStep, StaticBars, SubjectKey, SubjectKind, TemporalValidity,
     POLICY,

@@ -18,7 +18,7 @@ use sourcework_store::cas::ContentAddressedStorage;
 use async_trait::async_trait;
 use chrono::{Duration as ChronoDuration, Utc};
 use sha2::{Digest, Sha256};
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus};
 use sourcework_core::shared::testing::sqlite::migrated_in_memory;
@@ -30,7 +30,7 @@ use sourcework_hub::domain::{
 use sourcework_hub::policy::{EffectiveScope, Import, ImportTarget, Policy, Stage};
 use sourcework_hub::ports::{AuditLog, BlobStaging, GrantStore, Ingestor, PassageSearch};
 use sourcework_hub::{Hub, HubSettings, ReadPorts, UplinkPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use sqlx::{Row, SqlitePool};
 use std::io::Cursor as StdCursor;
 use std::path::Path;
@@ -148,10 +148,10 @@ fn build_hub(
     Hub,
     FsBlobStaging,
     BatchedAuditLog,
-    Arc<dyn ContentAddressedStoragePort>,
+    Arc<dyn NamedBlobAdoption>,
 ) {
     let cas = Arc::new(ContentAddressedStorage::with_root(cas_root.to_path_buf()))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let staging = FsBlobStaging::new(database.clone(), staging_config);
     let instance_id = InstanceId::new("hub-test").unwrap();
     let mut ingestor = CasHubIngestor::new(
@@ -421,7 +421,7 @@ async fn end_to_end_spoke_uplink_over_loopback_deduplicates_and_adopts_into_cas(
 
     let grant_store: Arc<dyn GrantStore> =
         Arc::new(grant_store::SqlGrantStore::new(database.clone()));
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(grant_store));
+    let auth = Arc::new(BearerTokens::new(grant_store));
     let router = sourcework_mcp::router(hub, auth, OriginHostPolicy::loopback());
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -525,7 +525,7 @@ async fn durable_hub_uplink_job_runs_on_job_runtime() {
         BlobStagingConfig::for_data_dir(temp.path()),
         None,
     );
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -638,7 +638,7 @@ async fn scoped_spoke_cannot_import_unfiled_or_hijack_restricted_document() {
 
     let temp = tempfile::tempdir().unwrap();
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let staging = FsBlobStaging::new(
         database.clone(),
         BlobStagingConfig::for_data_dir(temp.path()),
@@ -728,7 +728,7 @@ async fn concurrent_clients_stage_and_consume_same_digest_independently() {
 
     let temp = tempfile::tempdir().unwrap();
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let staging = FsBlobStaging::new(
         database.clone(),
         BlobStagingConfig::for_data_dir(temp.path()),

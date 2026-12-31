@@ -29,7 +29,7 @@ use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::jobs::{
@@ -67,7 +67,7 @@ pub struct PullSyncJobPayload {
 #[derive(Clone)]
 pub struct HubPullSyncService {
     database: Database,
-    content_storage: Arc<dyn ContentAddressedStoragePort>,
+    content_storage: Arc<dyn NamedBlobAdoption>,
     pull_tmp_dir: PathBuf,
     max_blob_bytes: u64,
     allow_insecure_http: bool,
@@ -77,7 +77,7 @@ pub struct HubPullSyncService {
 impl HubPullSyncService {
     pub fn new(
         database: Database,
-        content_storage: Arc<dyn ContentAddressedStoragePort>,
+        content_storage: Arc<dyn NamedBlobAdoption>,
         data_dir: &Path,
     ) -> Self {
         Self {
@@ -553,7 +553,7 @@ pub struct HubPullSyncJobHandler {
 impl HubPullSyncJobHandler {
     pub fn new(
         database: Database,
-        content_storage: Arc<dyn ContentAddressedStoragePort>,
+        content_storage: Arc<dyn NamedBlobAdoption>,
         data_dir: PathBuf,
         tokens: Arc<dyn SpokeTokenProvider>,
     ) -> Self {

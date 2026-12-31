@@ -112,7 +112,7 @@ async fn create_test_service() -> (ConversationService, SqlitePool) {
 
 #[tokio::test]
 async fn complete_turn_is_atomic_and_rejects_replays() {
-    use crate::conversation::ConversationServiceTrait;
+    use crate::conversation::ConversationTurnStore;
     let (service, pool) = create_test_service().await;
     let conversation = service
         .create_conversation("Chat".into(), None)
@@ -374,7 +374,7 @@ async fn test_add_assistant_message() {
 
 #[tokio::test]
 async fn setting_metadata_fields_keeps_the_other_keys() {
-    use crate::conversation::ConversationServiceTrait;
+    use crate::conversation::ConversationMessageStore;
     let (service, _pool) = create_test_service().await;
     let conversation = service
         .create_conversation("Test".to_string(), None)
@@ -390,7 +390,7 @@ async fn setting_metadata_fields_keeps_the_other_keys() {
         .await
         .expect("add should succeed");
 
-    ConversationServiceTrait::set_message_metadata_fields(
+    ConversationMessageStore::set_message_metadata_fields(
         &service,
         &message.id,
         vec![(
@@ -419,7 +419,7 @@ async fn setting_metadata_fields_keeps_the_other_keys() {
         serde_json::json!({"enabled": true, "claimsEvaluated": 2})
     );
 
-    let missing = ConversationServiceTrait::set_message_metadata_fields(
+    let missing = ConversationMessageStore::set_message_metadata_fields(
         &service,
         "no-such-message",
         vec![("verification".to_string(), serde_json::json!({}))],

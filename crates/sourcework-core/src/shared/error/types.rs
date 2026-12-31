@@ -296,31 +296,18 @@ impl AppError {
 
     /// Get a user-friendly error message
     pub fn to_user_friendly_message(&self) -> String {
-        match self {
-            AppError::Context { context, source } => {
-                format!("{}: {}", context, source.to_user_friendly_message())
-            }
-            AppError::FileTooLarge { .. } => {
-                "This file is too large to process. Try a smaller file.".to_string()
-            }
-            AppError::UnsupportedFileType { .. } => "This file type is not supported.".to_string(),
-            AppError::PermissionDenied(_) => {
-                "Access denied. Please check file permissions.".to_string()
-            }
-            AppError::Network(_) => {
-                "Network connection issue. Please check your internet connection.".to_string()
-            }
-            _ => self.to_string(),
+        if let AppError::Context { context, source } = self {
+            return format!("{}: {}", context, source.to_user_friendly_message());
         }
+        self.describe()
+            .user_friendly_override
+            .map(str::to_owned)
+            .unwrap_or_else(|| self.to_string())
     }
 
     /// Check if the error is fatal (requires restart or intervention)
     pub fn is_fatal(&self) -> bool {
-        match self {
-            AppError::Context { source, .. } => source.is_fatal(),
-            AppError::Database(_) | AppError::Migration(_) | AppError::BackupCorrupted(_) => true,
-            _ => false,
-        }
+        self.describe().fatal
     }
 }
 

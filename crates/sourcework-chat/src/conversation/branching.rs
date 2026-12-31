@@ -639,7 +639,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_truncate_hands_back_an_answer_saved_before_references_with_its_references() {
-        use crate::conversation::chat::ports::ChatStorage;
+        use crate::conversation::chat::ports::ChatConversationStores;
         use crate::conversation::chat::test_runtime::FakeRuntime;
         use sourcework_core::application::contracts::replies::ReplyPieceDto;
         use sourcework_core::domain::conversation::MessageRole;

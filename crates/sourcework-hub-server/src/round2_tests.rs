@@ -34,7 +34,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::{
-    ContentAddressedStoragePort, HubSpokeTriggerPort, MemoryRevisionForwardKind,
+    HubSpokeTriggerPort, MemoryRevisionForwardKind, NamedBlobAdoption,
 };
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus, NewJob};
@@ -51,7 +51,7 @@ use sourcework_hub::ports::{
     AuditLog, BlobReader, DocumentManifest, Ingestor, MemorySyncFeed, PassageSearch,
 };
 use sourcework_hub::{Hub, ReadPorts, SyncPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -267,7 +267,7 @@ async fn bug1_local_forget_and_correct_survive_incremental_and_disconnect_rescan
             as Arc<dyn BlobReader>,
     })
     .build();
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -283,7 +283,7 @@ async fn bug1_local_forget_and_correct_survive_incremental_and_disconnect_rescan
 
     let (spoke_db, spoke_pool) = db().await;
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let svc = HubPullSyncService::new(spoke_db.clone(), cas, temp.path());
     svc.run_pull_sync(
         hub_url.clone(),
@@ -882,7 +882,7 @@ async fn bug5_twenty_kb_hub_memory_syncs_cleanly_over_http() {
             as Arc<dyn BlobReader>,
     })
     .build();
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -897,7 +897,7 @@ async fn bug5_twenty_kb_hub_memory_syncs_cleanly_over_http() {
 
     let (spoke_db, spoke_pool) = db().await;
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let svc = HubPullSyncService::new(spoke_db, cas, temp.path());
     let state = svc
         .run_pull_sync(
@@ -1220,7 +1220,7 @@ async fn resolved_status_updated_at_bumps_unindexed_reimport_and_client_evidence
     let indexer = Arc::new(RecordingIndexer(AtomicBool::new(false)));
     let ingestor = CasHubIngestor::new(
         database.clone(),
-        cas.clone() as Arc<dyn ContentAddressedStoragePort>,
+        cas.clone() as Arc<dyn NamedBlobAdoption>,
         staging,
         InstanceId::new("hub-ing").unwrap(),
     )
@@ -1312,6 +1312,7 @@ async fn resolved_status_updated_at_bumps_unindexed_reimport_and_client_evidence
             database.clone(),
             InstanceId::new("hub-ing").unwrap(),
         ))),
+        withdraw: Some(Arc::new(SqlReviewQueue::new(database.clone()))),
     })
     .build();
     let grant = Grant::builder()

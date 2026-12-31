@@ -10,7 +10,7 @@ use crate::conversation::chat::router::RouterAction;
 use crate::conversation::chat::scope::ScopeSnapshot;
 use crate::conversation::chat::test_runtime::{FakeEmbedding, FakeRuntime, Scripted};
 use crate::conversation::chat::turn_record::{TurnStepKind, TurnStepState};
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::ConversationCreator;
 use async_trait::async_trait;
 use sourcework_core::application::ports::document_repository_port::DocumentRepositoryPort;
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
@@ -295,7 +295,7 @@ impl RepositoryPort<Document> for SingleDocRepo {
 }
 
 #[async_trait]
-impl DocumentRepositoryPort for SingleDocRepo {
+impl sourcework_core::application::ports::DocumentLookup for SingleDocRepo {
     async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
         Ok(self.0.file_path().to_string_lossy().into_owned())
     }
@@ -305,6 +305,17 @@ impl DocumentRepositoryPort for SingleDocRepo {
     async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
         Ok(None)
     }
+}
+
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for SingleDocRepo {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        self.find_all().await
+    }
+}
+
+#[async_trait]
+impl DocumentRepositoryPort for SingleDocRepo {
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }

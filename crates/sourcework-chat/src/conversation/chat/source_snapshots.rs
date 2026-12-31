@@ -6,7 +6,9 @@
 //! wins — and later reads of the same URL in the same conversation are served
 //! from the archive instead of the network.
 
-use crate::conversation::chat::ports::{ChatRecords, ChatRuntime, ChatStorage};
+use crate::conversation::chat::ports::{
+    ChatConversationStores, ChatRuntime, ChatStorage, ChatWebSourceStore,
+};
 use crate::conversation::chat::reply_text::ReplyText;
 use crate::conversation::chat::saved_sources;
 use sourcework_core::application::contracts::sources::{SourceDto, WebSnapshotDto};
@@ -20,7 +22,7 @@ pub(super) use self::capture::{pending_capture, CitationCapture, UncapturedPage,
 
 /// The page as the conversation archived it, or `None` when it never read it.
 pub(super) async fn archived_page(
-    container: &dyn ChatStorage,
+    container: &dyn ChatConversationStores,
     conversation_id: &str,
     url: &str,
 ) -> Option<FetchUrlContentOutput> {
@@ -52,7 +54,7 @@ pub(super) async fn archived_page(
 
 /// Read a snapshot in the citation DTO shape without changing source excerpts.
 pub(super) async fn web_snapshot(
-    container: &dyn ChatStorage,
+    container: &dyn ChatConversationStores,
     conversation_id: &str,
     url: &str,
 ) -> Option<WebSnapshotDto> {
@@ -121,7 +123,7 @@ pub(super) async fn archive_page_for_url(
 /// since its citation carries only the search snippet. The persisted sources
 /// are left as they were.
 pub(super) async fn with_archived_page_text(
-    repository: &dyn ChatRecords,
+    repository: &dyn ChatWebSourceStore,
     conversation_id: &str,
     sources: &[SourceDto],
 ) -> Vec<SourceDto> {

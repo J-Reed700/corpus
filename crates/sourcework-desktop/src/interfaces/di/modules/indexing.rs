@@ -189,6 +189,12 @@ impl IndexingModule {
         &self.indexing.content_storage
     }
 
+    pub fn named_blob_adoption(
+        &self,
+    ) -> &Arc<dyn sourcework_core::application::ports::NamedBlobAdoption> {
+        &self.indexing.named_blob_adoption
+    }
+
     pub fn file_storage(&self) -> &Arc<dyn FileStoragePort> {
         &self.indexing.file_storage
     }

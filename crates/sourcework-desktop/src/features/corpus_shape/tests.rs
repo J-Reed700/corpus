@@ -24,7 +24,7 @@ use sqlx::SqlitePool;
 use crate::features::corpus_shape::clustering::ClusteringParams;
 use crate::features::corpus_shape::entity::LabelSource;
 use crate::features::corpus_shape::labeling::RepresentativeDoc;
-use crate::features::corpus_shape::repository::{ClusterRepositoryPort, SqliteClusterRepository};
+use crate::features::corpus_shape::repository::SqliteClusterRepository;
 use crate::features::corpus_shape::use_cases::run_clustering::DocumentContentPreviewPort;
 use crate::features::corpus_shape::use_cases::RunClusteringUseCase;
 use crate::features::embedding::mock_repository::MockEmbeddingRepository;
@@ -227,7 +227,7 @@ fn build_use_case(
 ) -> RunClusteringUseCase {
     let doc_port: Arc<dyn DocumentRepositoryPort> = doc_repo;
     let emb_port: Arc<dyn sourcework_core::application::ports::EmbeddingRepositoryPort> = emb_repo;
-    let cluster_repo: Arc<dyn ClusterRepositoryPort> = Arc::new(SqliteClusterRepository::new(db));
+    let cluster_repo = Arc::new(SqliteClusterRepository::new(db));
     let preview: Arc<dyn DocumentContentPreviewPort> = Arc::new(StubPreview);
 
     RunClusteringUseCase::new(doc_port, emb_port, cluster_repo, preview, Some(llm)).with_params(

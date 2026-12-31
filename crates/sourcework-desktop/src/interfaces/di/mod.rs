@@ -367,7 +367,7 @@ mod tests_basic {
         let tag = container
             .tags()
             .as_ref()
-            .create_tag("important", Some("#ff0000"))
+            .get_or_create("important", Some("#ff0000"))
             .await
             .unwrap();
 
@@ -464,7 +464,7 @@ mod tests_basic {
         container
             .tags()
             .as_ref()
-            .create_tag("test-tag", None)
+            .get_or_create("test-tag", None)
             .await
             .unwrap();
 
@@ -474,7 +474,7 @@ mod tests_basic {
         let docs = container.documents().find_all().await.unwrap();
         assert_eq!(docs.len(), 0);
 
-        let tags = container.tags().get_all().await.unwrap();
+        let tags = container.tags().find_all().await.unwrap();
         assert_eq!(tags.len(), 0);
     }
 

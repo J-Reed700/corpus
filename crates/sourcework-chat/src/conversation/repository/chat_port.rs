@@ -1,6 +1,9 @@
 //! The chat turn's records port over this repository.
 use super::ConversationRepository;
-use crate::conversation::chat::ports::{ChatRecords, MemoryVector, TangentFocus};
+use crate::conversation::chat::ports::{
+    ChatMemoryVectorStore, ChatModelChoiceStore, ChatRecords, ChatRetrievalCatalog,
+    ChatRetrievalScopeReader, ChatTangentReader, ChatWebSourceStore, MemoryVector, TangentFocus,
+};
 use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
 use async_trait::async_trait;
 use sourcework_core::application::contracts::search::{
@@ -13,7 +16,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 #[async_trait]
-impl ChatRecords for ConversationRepository {
+impl ChatModelChoiceStore for ConversationRepository {
     async fn model_choice(&self, conversation_id: &str) -> Result<ChatModelChoice> {
         ConversationRepository::model_choice(self, conversation_id).await
     }
@@ -25,14 +28,20 @@ impl ChatRecords for ConversationRepository {
     ) -> Result<()> {
         ConversationRepository::set_model_choice(self, conversation_id, choice).await
     }
+}
 
+#[async_trait]
+impl ChatRetrievalScopeReader for ConversationRepository {
     async fn retrieval_document_scope(
         &self,
         conversation_id: &str,
     ) -> Result<Option<(String, HashSet<String>)>> {
         ConversationRepository::retrieval_document_scope(self, conversation_id).await
     }
+}
 
+#[async_trait]
+impl ChatRetrievalCatalog for ConversationRepository {
     async fn retrieval_catalog(
         &self,
         allowed_ids: &HashSet<String>,
@@ -84,7 +93,10 @@ impl ChatRecords for ConversationRepository {
     ) -> Result<Vec<CorpusPassage>> {
         ConversationRepository::retrieval_neighbors(self, chunk_ids, allowed).await
     }
+}
 
+#[async_trait]
+impl ChatWebSourceStore for ConversationRepository {
     async fn web_source_snapshot(
         &self,
         conversation_id: &str,
@@ -125,7 +137,10 @@ impl ChatRecords for ConversationRepository {
             .await
             .map(|_| ())
     }
+}
 
+#[async_trait]
+impl ChatMemoryVectorStore for ConversationRepository {
     async fn persist_memory_vector(&self, vector: MemoryVector<'_>) -> Result<u64> {
         ConversationRepository::persist_memory_vector_record(
             self,
@@ -143,11 +158,17 @@ impl ChatRecords for ConversationRepository {
         )
         .await
     }
+}
 
+#[async_trait]
+impl ChatTangentReader for ConversationRepository {
     async fn tangent_focus(&self, conversation_id: &str) -> Result<Option<TangentFocus>> {
         ConversationRepository::tangent_focus(self, conversation_id).await
     }
+}
 
+#[async_trait]
+impl ChatRecords for ConversationRepository {
     fn with_recall_embedding(
         &self,
         embedding: Option<Arc<dyn EmbeddingPort>>,

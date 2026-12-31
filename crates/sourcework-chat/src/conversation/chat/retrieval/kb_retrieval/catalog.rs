@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use tokio::sync::OnceCell;
 use tracing::warn;
 
-use crate::conversation::chat::ports::ChatRecords;
+use crate::conversation::chat::ports::ChatRetrievalCatalog;
 use sourcework_core::application::contracts::search::CorpusDocument;
 
 /// The catalog of a turn's documents, read when something first asks for it.
@@ -14,13 +14,16 @@ use sourcework_core::application::contracts::search::CorpusDocument;
 /// searched without it: only a request to read from the beginning, a question
 /// about documents as wholes and the planner need to know every document.
 pub(super) struct Catalog<'a> {
-    repository: &'a dyn ChatRecords,
+    repository: &'a dyn ChatRetrievalCatalog,
     allowed: &'a HashSet<String>,
     documents: OnceCell<Vec<CorpusDocument>>,
 }
 
 impl<'a> Catalog<'a> {
-    pub(super) fn new(repository: &'a dyn ChatRecords, allowed: &'a HashSet<String>) -> Self {
+    pub(super) fn new(
+        repository: &'a dyn ChatRetrievalCatalog,
+        allowed: &'a HashSet<String>,
+    ) -> Self {
         Self {
             repository,
             allowed,

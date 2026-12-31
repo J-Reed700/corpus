@@ -5,6 +5,7 @@
 //! reads the board, then follows the events; each record carries a revision
 //! from one counter, so the newer of two statuses is always known.
 
+use sourcework_core::application::ports::llm_port::ModelRole;
 use sourcework_core::shared::error::AppError;
 use std::sync::Arc;
 
@@ -26,13 +27,22 @@ impl WarmupRole {
         WarmupRole::Learning,
     ];
 
-    /// The role's name as it appears on the wire and in logs.
-    pub fn as_str(self) -> &'static str {
+    /// The corresponding LLM [`ModelRole`], or `None` for the embedding model.
+    pub const fn model_role(self) -> Option<ModelRole> {
         match self {
-            WarmupRole::Chat => "chat",
-            WarmupRole::Utility => "utility",
-            WarmupRole::Embedding => "embedding",
-            WarmupRole::Learning => "learning",
+            WarmupRole::Chat => Some(ModelRole::Chat),
+            WarmupRole::Utility => Some(ModelRole::Utility),
+            WarmupRole::Embedding => None,
+            WarmupRole::Learning => Some(ModelRole::Learning),
+        }
+    }
+
+    /// The role's name as it appears on the wire and in logs, derived from
+    /// [`ModelRole::as_str`] for LLM roles.
+    pub const fn as_str(self) -> &'static str {
+        match self.model_role() {
+            Some(role) => role.as_str(),
+            None => "embedding",
         }
     }
 }

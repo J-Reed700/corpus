@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::features::summaries::repository::SummaryRepositoryPort;
+use crate::features::summaries::repository::SqliteSummaryRepository;
 use sourcework_core::application::ports::summary_search::SummaryHit;
 use sourcework_core::application::ports::summary_search::SummarySearchPort;
 use sourcework_core::application::ports::vector_search_port::VectorSearchPort;
@@ -25,14 +25,14 @@ const CANDIDATE_FACTOR: usize = 6;
 
 pub struct SummarySearch {
     index: Arc<dyn VectorSearchPort>,
-    repository: Arc<dyn SummaryRepositoryPort>,
+    repository: Arc<SqliteSummaryRepository>,
     embedder: Arc<dyn EmbeddingPort>,
 }
 
 impl SummarySearch {
     pub fn new(
         index: Arc<dyn VectorSearchPort>,
-        repository: Arc<dyn SummaryRepositoryPort>,
+        repository: Arc<SqliteSummaryRepository>,
         embedder: Arc<dyn EmbeddingPort>,
     ) -> Self {
         Self {

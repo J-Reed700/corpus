@@ -35,4 +35,7 @@ pub mod workspace_dto;
 #[cfg(any(test, feature = "test-support"))]
 pub mod mocks;
 
-pub use trait_def::ConversationServiceTrait;
+pub use trait_def::{
+    ConversationCreator, ConversationLifecycle, ConversationMessageStore,
+    ConversationReferenceStore, ConversationServiceTrait, ConversationTurnStore,
+};

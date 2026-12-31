@@ -32,7 +32,7 @@ use crate::features::corpus_shape::labeling::{
 /// Members marked as representative in the cluster map: the few nearest the
 /// centroid, for display. Labeling reads as many as its call has room for.
 const MARKED_REPRESENTATIVES: usize = 5;
-use crate::features::corpus_shape::repository::ClusterRepositoryPort;
+use crate::features::corpus_shape::repository::SqliteClusterRepository;
 use sourcework_core::application::ports::{
     DocumentRepositoryPort, EmbeddingRepositoryPort, LLMPort,
 };
@@ -77,7 +77,7 @@ pub struct RunClusteringOutcome {
 pub struct RunClusteringUseCase {
     document_repo: Arc<dyn DocumentRepositoryPort>,
     embedding_repo: Arc<dyn EmbeddingRepositoryPort>,
-    cluster_repo: Arc<dyn ClusterRepositoryPort>,
+    cluster_repo: Arc<SqliteClusterRepository>,
     content_preview: Arc<dyn DocumentContentPreviewPort>,
     llm: Option<Arc<dyn LLMPort>>,
     params: ClusteringParams,
@@ -89,7 +89,7 @@ impl RunClusteringUseCase {
     pub fn new(
         document_repo: Arc<dyn DocumentRepositoryPort>,
         embedding_repo: Arc<dyn EmbeddingRepositoryPort>,
-        cluster_repo: Arc<dyn ClusterRepositoryPort>,
+        cluster_repo: Arc<SqliteClusterRepository>,
         content_preview: Arc<dyn DocumentContentPreviewPort>,
         llm: Option<Arc<dyn LLMPort>>,
     ) -> Self {

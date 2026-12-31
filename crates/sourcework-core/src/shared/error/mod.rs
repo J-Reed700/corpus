@@ -23,6 +23,8 @@ pub use class::{is_about_the_file, smaller_parts_may_succeed, ErrorClass};
 pub use domain::DomainError;
 
 // Main error definitions
+mod descriptor;
+pub use descriptor::{AppErrorDescriptor, SanitizeLog};
 mod types;
 pub use types::{server_cannot_start, AppError, Result};
 mod context;

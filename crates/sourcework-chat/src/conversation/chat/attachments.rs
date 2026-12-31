@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use tracing::{info, warn};
 
-use crate::conversation::chat::ports::ChatStorage;
+use crate::conversation::chat::ports::ChatDocumentStores;
 use crate::conversation::ConversationServiceTrait;
 use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::application::ports::turn_source::ContextBlock;
@@ -202,7 +202,7 @@ extracted, or no room was left in the context window): {}.\n",
 /// allows, in attach order, each taking an even share of what is left so the
 /// first cannot starve the last.
 pub(super) async fn build_turn_attachments(
-    container: &dyn ChatStorage,
+    container: &dyn ChatDocumentStores,
     conv_service: &Arc<dyn ConversationServiceTrait>,
     conversation_id: &str,
     document_ids: &[String],

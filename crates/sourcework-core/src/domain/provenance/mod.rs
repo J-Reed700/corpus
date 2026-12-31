@@ -13,7 +13,7 @@
 //!
 //! Pure: no I/O, no clock, no global state. The model judgements that feed
 //! this module live in `application::services::source_trust`; storage is
-//! `application::ports::source_trust::SourceTrustStore`.
+//! implemented by `SqliteSourceTrustStore` in `sourcework-learning`.
 //!
 //! Storage forms: enums that are table columns spell their serde name
 //! ([`TrustLevel::as_str`] and friends); structured values are stored as

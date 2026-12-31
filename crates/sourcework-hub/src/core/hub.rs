@@ -21,6 +21,7 @@ use crate::ports::{
     AuditLog, BlobDownload, BlobReader, BlobStaging, BlobStream, Clock, DocumentManifest,
     IdGenerator, Ingestor, MemoryRecall, MemorySyncFeed, MemoryWriter, PassageSearch,
     ProvenanceLookup, ReviewQueue, SourceReader, SystemClock, UuidGenerator,
+    WithdrawableReviewQueue,
 };
 use crate::use_cases::{
     DownloadBlob, ImportDocument, ListManifest, ListMemorySync, ProposeMemory, ReadSource,
@@ -60,11 +61,12 @@ pub struct UplinkPorts {
     pub ingestor: Arc<dyn Ingestor>,
 }
 
-/// Optional memory write ports (`remember` + `revise` + optional auto-apply writer).
+/// Optional memory write ports (`remember` + `revise` + optional auto-apply writer & withdrawal).
 pub struct MemoryWritePorts {
     pub queue: Arc<dyn ReviewQueue>,
     pub provenance: Arc<dyn ProvenanceLookup>,
     pub writer: Option<Arc<dyn MemoryWriter>>,
+    pub withdraw: Option<Arc<dyn WithdrawableReviewQueue>>,
 }
 
 /// Optional hub → local pull-sync ports (`GET /v1/sync/{documents,memories}` + `GET /v1/blobs`).
@@ -82,7 +84,7 @@ struct UplinkWiring {
 struct MemoryWriteWiring {
     propose: Arc<ProposeMemory>,
     revise: Arc<ReviseMemory>,
-    withdraw: Arc<WithdrawProposal>,
+    withdraw: Option<Arc<WithdrawProposal>>,
 }
 
 struct SyncWiring {
@@ -165,7 +167,7 @@ impl HubBuilder {
                 Arc::clone(&clock),
                 id_gen,
             ));
-            let withdraw = Arc::new(WithdrawProposal::new(ports.queue));
+            let withdraw = ports.withdraw.map(|q| Arc::new(WithdrawProposal::new(q)));
             Arc::new(MemoryWriteWiring {
                 propose,
                 revise,
@@ -452,7 +454,8 @@ impl Hub {
             self.settings.request_timeout,
             move |permit| async move {
                 let wiring = wiring.ok_or(HubError::FeatureDisabled)?;
-                wiring.withdraw.run(permit, &proposal_id).await
+                let withdraw = wiring.withdraw.as_ref().ok_or(HubError::FeatureDisabled)?;
+                withdraw.run(permit, &proposal_id).await
             },
         )
         .await

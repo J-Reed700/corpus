@@ -250,6 +250,7 @@ impl VaultHarness {
             vector_port,
             text_search,
         )
+        .with_deny_filtered_vector_search(Arc::clone(&vector_index))
         .with_chunk_repository(chunk_repo);
 
         let mut settings_dto = SettingsDto::default();

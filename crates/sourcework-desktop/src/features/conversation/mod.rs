@@ -7,7 +7,8 @@
 pub use sourcework_chat::conversation::{
     branching_dto, compaction, dto, handoff, knowledge_dto, memory, memory_dto,
     message_bookmark_dto, repository, service, space_dto, synthesis, tangent_dto, use_cases,
-    workspace_dto, ConversationServiceTrait,
+    workspace_dto, ConversationCreator, ConversationLifecycle, ConversationMessageStore,
+    ConversationReferenceStore, ConversationServiceTrait, ConversationTurnStore,
 };
 
 pub mod branching;

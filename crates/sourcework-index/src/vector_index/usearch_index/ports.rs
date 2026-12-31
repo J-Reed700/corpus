@@ -6,7 +6,7 @@ use sourcework_core::application::contracts::search::engine::SearchResult;
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::SearchServiceTrait;
-use sourcework_core::application::ports::VectorSearchPort;
+use sourcework_core::application::ports::{DenyFilteredVectorSearch, VectorSearchPort};
 use sourcework_core::shared::error::{AppError, Result};
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
@@ -287,24 +287,6 @@ impl VectorSearchPort for USearchVectorIndex {
         )
     }
 
-    fn search_excluded(
-        &self,
-        query_embedding: &[f32],
-        top_k: usize,
-        threshold: f32,
-        excluded_document_ids: &HashSet<String>,
-    ) -> Result<Vec<SearchResultRecord>> {
-        // Always route through `DocumentScope::Deny` even when empty so
-        // unattributed keys (missing from `key_to_document`) fail closed
-        // consistently.
-        self.search_filtered(
-            query_embedding,
-            top_k,
-            threshold,
-            Some(DocumentScope::Deny(excluded_document_ids)),
-        )
-    }
-
     fn add_embedding(&self, id: String, embedding: Vec<f32>) -> Result<()> {
         self.add_internal(id, embedding, None, None, None)?;
         self.note_mutation()
@@ -464,6 +446,26 @@ impl VectorSearchPort for USearchVectorIndex {
 
     fn dimension(&self) -> usize {
         self.dimension
+    }
+}
+
+impl DenyFilteredVectorSearch for USearchVectorIndex {
+    fn search_excluded(
+        &self,
+        query_embedding: &[f32],
+        top_k: usize,
+        threshold: f32,
+        excluded_document_ids: &HashSet<String>,
+    ) -> Result<Vec<SearchResultRecord>> {
+        // Always route through `DocumentScope::Deny` even when empty so
+        // unattributed keys (missing from `key_to_document`) fail closed
+        // consistently.
+        self.search_filtered(
+            query_embedding,
+            top_k,
+            threshold,
+            Some(DocumentScope::Deny(excluded_document_ids)),
+        )
     }
 }
 

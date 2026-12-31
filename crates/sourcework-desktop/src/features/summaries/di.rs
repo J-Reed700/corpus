@@ -12,7 +12,7 @@ use std::sync::{Arc, Weak};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 
-use crate::features::summaries::repository::{SqliteSummaryRepository, SummaryRepositoryPort};
+use crate::features::summaries::repository::SqliteSummaryRepository;
 use crate::features::summaries::runtime::SummaryRuntimePort;
 use crate::features::summaries::search::SummarySearch;
 use crate::features::summaries::source::SqliteSummarySource;
@@ -169,8 +169,7 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
         tracing::info!("Summary tier idle: no active embedding model to key its index by");
         return Ok(());
     };
-    let repository: Arc<dyn SummaryRepositoryPort> =
-        Arc::new(SqliteSummaryRepository::new(container.database().clone()));
+    let repository = Arc::new(SqliteSummaryRepository::new(container.database().clone()));
     // Rows under a superseded identity point into a vector index that no longer
     // exists. Dropping them is the same "rebuild rather than mix vector spaces"
     // rule the chunk index follows.
@@ -251,7 +250,7 @@ async fn is_summary_index_enabled(settings_repo: &dyn SettingsRepositoryPort) ->
 /// `search.summary_index_enabled` to be on and at least one stored summary row.
 async fn summary_retrieval_ready(
     settings_repo: &dyn SettingsRepositoryPort,
-    repository: &dyn SummaryRepositoryPort,
+    repository: &SqliteSummaryRepository,
     identity: &str,
 ) -> bool {
     if !is_summary_index_enabled(settings_repo).await {
@@ -272,7 +271,7 @@ async fn summary_retrieval_ready(
 /// identity and dimension (never a stale pre-load identity).
 async fn build_summary_search<F, Fut>(
     settings_repo: &dyn SettingsRepositoryPort,
-    repository: Arc<dyn SummaryRepositoryPort>,
+    repository: Arc<SqliteSummaryRepository>,
     tier: &SummaryTier,
     data_dir: &Path,
     load_embedder: F,
@@ -346,8 +345,7 @@ impl Container {
     pub async fn summary_search(&self) -> Option<Arc<SummarySearch>> {
         // Fast gate: skip loading the embedder when no embedding model is bound.
         self.search.embedding_identity()?;
-        let repository: Arc<dyn SummaryRepositoryPort> =
-            Arc::new(SqliteSummaryRepository::new(self.database().clone()));
+        let repository = Arc::new(SqliteSummaryRepository::new(self.database().clone()));
         build_summary_search(
             self.settings_repository().as_ref(),
             repository,
@@ -488,7 +486,7 @@ mod tests {
         .unwrap();
 
         let db = Database::new(pool);
-        let repository: Arc<dyn SummaryRepositoryPort> = Arc::new(SqliteSummaryRepository::new(db));
+        let repository = Arc::new(SqliteSummaryRepository::new(db));
         let model_b_identity = "embedder-b:v2";
         let row = DocumentSummary::new(
             "doc-1",

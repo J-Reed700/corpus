@@ -4,12 +4,12 @@ use axum::http::HeaderValue;
 
 use super::auth::AuthConfig;
 use crate::persistence::db::Database;
-use crate::sync::service::SyncService;
+use crate::sync::service::SyncServiceImpl;
 
 #[derive(Clone)]
 pub struct AppState {
     pub database: Database,
-    pub sync_service: Arc<dyn SyncService>,
+    pub sync_service: Arc<SyncServiceImpl>,
     pub auth: AuthConfig,
     pub cors_allowed_origins: Vec<HeaderValue>,
     pub enforce_loopback_host: bool,
@@ -18,7 +18,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(
         database: Database,
-        sync_service: Arc<dyn SyncService>,
+        sync_service: Arc<SyncServiceImpl>,
         auth: AuthConfig,
         cors_allowed_origins: Vec<HeaderValue>,
     ) -> Self {

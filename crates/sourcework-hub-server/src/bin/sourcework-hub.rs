@@ -9,7 +9,7 @@
 //! - `client list [--data-dir <dir>]`
 //! - `uplink --hub <url> --file <path> [--vault <id>] [--token-file <path>]`
 
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::fs::roots;
 use sourcework_hub::domain::{
     Grant, GrantableSensitivity, ImportFilename, ImportMeta, Sensitivity, VaultId, VaultSelector,
@@ -304,7 +304,7 @@ async fn run_pull_sync(args: PullSyncArgs) -> Result<(), String> {
         .map_err(|err| err.to_string())?;
 
     let cas = Arc::new(ContentAddressedStorage::new().map_err(|err| err.to_string())?)
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(conn.database().clone(), cas, &data_dir)
         .with_allow_insecure_http(args.allow_insecure_http);
     let state = service

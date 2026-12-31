@@ -6,7 +6,7 @@ use super::test_support::{add_page, article, course, course_on, id, page_signals
 use crate::lessons::claim_reviews::repository::ClaimReviewRepository;
 use serde_json::json;
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-use sourcework_core::application::ports::source_trust::{SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::source_trust::StoredJudgement;
 use sourcework_core::application::ports::ClaimReviewStore;
 use sourcework_core::domain::learning::claim_review::{
     Actor, ClaimEvent, ClaimId, ClaimLocation, EventProvenance, LessonReview, LessonReviewState,

@@ -2,18 +2,18 @@
 
 use crate::conversation::dto::{CreateConversationRequestDto, CreateConversationResponseDto};
 use crate::conversation::mapper::ConversationDtoMapper;
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::ConversationCreator;
 use sourcework_core::shared::error::Result;
 use std::sync::Arc;
 
 /// Use case for creating a new conversation
 pub struct CreateConversationUseCase {
-    conversation_service: Arc<dyn ConversationServiceTrait>,
+    conversation_service: Arc<dyn ConversationCreator>,
 }
 
 impl CreateConversationUseCase {
     /// Create a new use case instance
-    pub fn new(conversation_service: Arc<dyn ConversationServiceTrait>) -> Self {
+    pub fn new(conversation_service: Arc<dyn ConversationCreator>) -> Self {
         Self {
             conversation_service,
         }
@@ -46,7 +46,7 @@ impl CreateConversationUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::ConversationServiceTrait;
+    use crate::conversation::ConversationCreator;
     use async_trait::async_trait;
     use chrono::Utc;
     use sourcework_core::domain::conversation::ChatModelChoice;
@@ -69,20 +69,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl ConversationServiceTrait for MockConversationService {
-        async fn fail_pending_turn(&self, _: &str) -> Result<()> {
-            panic!("Turn failure is not part of create-conversation tests")
-        }
-        async fn complete_turn(
-            &self,
-            _: &str,
-            _: &str,
-            _: String,
-            _: i64,
-            _: Option<String>,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            panic!("Turn finalization is not part of create-conversation tests")
-        }
+    impl ConversationCreator for MockConversationService {
         async fn create_conversation(
             &self,
             title: String,
@@ -102,130 +89,6 @@ mod tests {
                 message_count: 0,
                 total_tokens: 0,
             })
-        }
-
-        async fn list_conversations(
-            &self,
-            _limit: Option<i64>,
-            _offset: Option<i64>,
-        ) -> Result<Vec<Conversation>> {
-            unimplemented!()
-        }
-
-        async fn get_conversation(
-            &self,
-            _conversation_id: &str,
-        ) -> Result<Option<sourcework_core::domain::ConversationAggregate>> {
-            unimplemented!()
-        }
-
-        async fn rename_conversation(
-            &self,
-            _conversation_id: &str,
-            _new_title: String,
-        ) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn delete_conversation(&self, _conversation_id: &str) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn update_system_prompt(
-            &self,
-            _id: &str,
-            _system_prompt: Option<String>,
-        ) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn add_user_message(
-            &self,
-            _conversation_id: &str,
-            _content: String,
-            _tokens: i64,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            unimplemented!()
-        }
-
-        async fn add_assistant_message(
-            &self,
-            _conversation_id: &str,
-            _content: String,
-            _tokens: i64,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            unimplemented!()
-        }
-
-        async fn prune_conversation_to_limit(
-            &self,
-            _conversation_id: &str,
-            _max_tokens: i64,
-        ) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn add_document_reference(
-            &self,
-            _conversation_id: &str,
-            _document_id: String,
-            _chunk_id: Option<String>,
-            _relevance_score: Option<f32>,
-        ) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn add_document_references(
-            &self,
-            _conversation_id: &str,
-            _references: &[sourcework_core::domain::conversation::DocumentReference],
-        ) -> Result<u64> {
-            unimplemented!()
-        }
-
-        async fn add_assistant_message_with_metadata(
-            &self,
-            _conversation_id: &str,
-            _content: String,
-            _tokens: i64,
-            _metadata: Option<String>,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            unimplemented!()
-        }
-
-        async fn add_message_with_status(
-            &self,
-            _conversation_id: &str,
-            _role: sourcework_core::domain::conversation::MessageRole,
-            _content: String,
-            _tokens: i64,
-            _status: String,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            unimplemented!()
-        }
-
-        async fn add_message_with_metadata(
-            &self,
-            _conversation_id: &str,
-            _role: sourcework_core::domain::conversation::MessageRole,
-            _content: String,
-            _tokens: i64,
-            _status: String,
-            _metadata: Option<String>,
-        ) -> Result<sourcework_core::domain::conversation::ConversationMessage> {
-            unimplemented!()
-        }
-
-        async fn update_message_status(&self, _message_id: &str, _status: String) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn set_message_metadata_fields(
-            &self,
-            _message_id: &str,
-            _fields: Vec<(String, serde_json::Value)>,
-        ) -> Result<()> {
-            unimplemented!()
         }
     }
 

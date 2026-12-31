@@ -1,7 +1,7 @@
 //! A copy of a course chat, made through the branching port the container hands
 //! the chat, is the same kind of course chat as its source: Learning's copies
 //! are wired into the conversation feature's forks, continuations and tangents.
-use crate::features::conversation::chat::ports::{ChatStorage, ConversationBranches};
+use crate::features::conversation::chat::ports::{ChatConversationStores, ConversationBranches};
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::space_dto::ListConversationsExplorerQueryDto;
 use crate::features::conversation::tangent_dto::CreateTangentRequestDto;

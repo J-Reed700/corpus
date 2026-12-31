@@ -31,7 +31,7 @@ use axum::routing::put;
 use axum::Router;
 use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::{
-    ContentAddressedStoragePort, HubSpokeTriggerPort, MemoryRevisionForwardKind,
+    HubSpokeTriggerPort, MemoryRevisionForwardKind, NamedBlobAdoption,
 };
 use sourcework_core::shared::fs::PortableFileName;
 use sourcework_core::shared::persistence::Database;
@@ -45,10 +45,10 @@ use sourcework_hub::domain::{
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::{
     AuditLog, BlobReader, DocumentManifest, MemorySyncFeed, MemoryWriter, PassageSearch,
-    ProvenanceLookup, ReviewQueue,
+    ProvenanceLookup, ReviewQueue, WithdrawableReviewQueue,
 };
 use sourcework_hub::{Hub, MemoryWritePorts, ReadPorts, SyncPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use sqlx::SqlitePool;
 use std::sync::Arc;
 use std::time::Duration;
@@ -256,6 +256,9 @@ pub(super) async fn spawn_full_hub(
         writer: Some(
             Arc::new(SqlMemoryWriter::new(hub_db.clone(), inst.clone())) as Arc<dyn MemoryWriter>
         ),
+        withdraw: Some(
+            Arc::new(SqlReviewQueue::new(hub_db.clone())) as Arc<dyn WithdrawableReviewQueue>
+        ),
     })
     .with_sync(SyncPorts {
         manifest: Arc::new(SqlDocumentManifest::new(
@@ -270,7 +273,7 @@ pub(super) async fn spawn_full_hub(
     .build();
 
     let grant_store_impl = Arc::new(grant_store::SqlGrantStore::new(hub_db));
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(grant_store_impl));
+    let auth = Arc::new(BearerTokens::new(grant_store_impl));
     let app = sourcework_mcp::router(hub, auth, OriginHostPolicy::loopback());
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -423,7 +426,7 @@ async fn scope_change_and_new_doc_link_pull_older_items_and_revoke_regrant_recov
     let (hub_url, server, audit) = spawn_full_hub(hub_db.clone(), "hub-scope").await;
     let spoke_cas = Arc::new(ContentAddressedStorage::with_root(
         spoke_cas_dir.path().to_path_buf(),
-    )) as Arc<dyn ContentAddressedStoragePort>;
+    )) as Arc<dyn NamedBlobAdoption>;
     let sync = HubPullSyncService::new(spoke_db.clone(), spoke_cas, spoke_tmp_dir.path());
 
     // Sync 1: pulls `doc_a` + `mem_a`, advances cursors to 2026-12-05.
@@ -1222,7 +1225,7 @@ async fn sync_seq_handles_mixed_timestamp_formats_restricted_removal_and_ungrant
     let (hub_url, server, audit) = spawn_full_hub(hub_db.clone(), "hub-seq").await;
     let spoke_cas = Arc::new(ContentAddressedStorage::with_root(
         spoke_cas_dir.path().to_path_buf(),
-    )) as Arc<dyn ContentAddressedStoragePort>;
+    )) as Arc<dyn NamedBlobAdoption>;
     let sync = HubPullSyncService::new(spoke_db.clone(), spoke_cas, spoke_tmp_dir.path());
 
     // Sync 1: only `doc_init` is visible.
@@ -1705,7 +1708,7 @@ async fn conversation_move_and_ungranted_space_sensitivity_raise_tombstone_hidde
     let (hub_url, server, audit) = spawn_full_hub(hub_db.clone(), "hub-privacy").await;
     let spoke_cas = Arc::new(ContentAddressedStorage::with_root(
         spoke_cas_dir.path().to_path_buf(),
-    )) as Arc<dyn ContentAddressedStoragePort>;
+    )) as Arc<dyn NamedBlobAdoption>;
     let sync = HubPullSyncService::new(spoke_db.clone(), spoke_cas, spoke_tmp_dir.path());
 
     // Sync 1: spoke pulls the 3 visible memories (not `mem_never_visible`).
@@ -1943,7 +1946,7 @@ async fn deleting_item_or_conv_after_sensitivity_raise_preserves_tombstone_for_p
     let (hub_url, server, audit) = spawn_full_hub(hub_db.clone(), "hub-tombstone-sens").await;
     let spoke_cas = Arc::new(ContentAddressedStorage::with_root(
         spoke_cas_dir.path().to_path_buf(),
-    )) as Arc<dyn ContentAddressedStoragePort>;
+    )) as Arc<dyn NamedBlobAdoption>;
     let sync = HubPullSyncService::new(spoke_db.clone(), spoke_cas, spoke_tmp_dir.path());
 
     // Sync 1: spoke with `personal` ceiling pulls the two personal memories.

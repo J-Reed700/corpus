@@ -65,6 +65,13 @@ impl SectionRows for ProgramRows {
             &curriculum(scope.program),
         )?])
     }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
     fn claims(
         &self,
         _pack: &DecodedLearningPack,

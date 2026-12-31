@@ -20,7 +20,9 @@ use parking_lot::Mutex;
 use sourcework_core::application::contracts::search::{BranchKind, SearchResultRecord};
 use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
-use sourcework_core::application::ports::{EmbeddingPort, TextSearchPort, VectorSearchPort};
+use sourcework_core::application::ports::{
+    DenyFilteredVectorSearch, EmbeddingPort, TextSearchPort, VectorSearchPort,
+};
 use sourcework_core::shared::constants::{
     DEFAULT_KEYWORD_FUSION_WEIGHT, DEFAULT_VECTOR_FUSION_WEIGHT,
 };
@@ -86,7 +88,7 @@ impl ScopeVectorCache {
 /// tables to `sourcework_hub::ports::PassageSearch`.
 pub struct HubPassageSearch {
     database: Database,
-    vector_search: Arc<dyn VectorSearchPort>,
+    vector_search: Arc<dyn DenyFilteredVectorSearch>,
     embedder: Arc<dyn EmbeddingPort>,
     hybrid_factory: Arc<dyn HybridSearchFactory>,
     default_sensitivity: Sensitivity,
@@ -97,7 +99,7 @@ pub struct HubPassageSearch {
 impl HubPassageSearch {
     pub fn new(
         database: Database,
-        vector_search: Arc<dyn VectorSearchPort>,
+        vector_search: Arc<dyn DenyFilteredVectorSearch>,
         embedder: Arc<dyn EmbeddingPort>,
         hybrid_factory: Arc<dyn HybridSearchFactory>,
         default_sensitivity: Sensitivity,
@@ -264,7 +266,7 @@ impl PassageSearch for HubPassageSearch {
 /// Intercepts `HybridSearchUseCase`'s vector branch to enforce an `Arc<HashSet>`
 /// allow-set or compact deny-set inside USearch before ranking.
 struct HubScopedVectorSearch {
-    inner: Arc<dyn VectorSearchPort>,
+    inner: Arc<dyn DenyFilteredVectorSearch>,
     filter: VectorFilter,
 }
 
@@ -298,16 +300,6 @@ impl VectorSearchPort for HubScopedVectorSearch {
                     .search_scoped(query_embedding, top_k, threshold, Some(allowed.as_ref()))
             }
         }
-    }
-
-    fn search_excluded(
-        &self,
-        query_embedding: &[f32],
-        top_k: usize,
-        threshold: f32,
-        _excluded_document_ids: &HashSet<String>,
-    ) -> Result<Vec<SearchResultRecord>> {
-        self.search_scoped(query_embedding, top_k, threshold, None)
     }
 
     fn add_embedding(&self, _id: String, _embedding: Vec<f32>) -> Result<()> {

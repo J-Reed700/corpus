@@ -7,7 +7,7 @@ use sourcework_hub::domain::{
     ClientId, HubResult, OperationId, Proposal, ProposalId, ProposalPayload, QueueReceipt,
     WithdrawReceipt,
 };
-use sourcework_hub::ports::ReviewQueue;
+use sourcework_hub::ports::{ReviewQueue, WithdrawableReviewQueue};
 
 /// Persists memory proposals idempotently keyed on `(client_id, operation_id)`.
 pub struct SqlReviewQueue {
@@ -33,7 +33,10 @@ impl ReviewQueue for SqlReviewQueue {
     ) -> HubResult<Option<(QueueReceipt, ProposalPayload)>> {
         proposal_store::lookup_proposal_by_operation(&self.database, client, operation_id).await
     }
+}
 
+#[async_trait]
+impl WithdrawableReviewQueue for SqlReviewQueue {
     async fn withdraw(
         &self,
         client: &ClientId,

@@ -10,7 +10,9 @@ use crate::features::indexing::use_cases::ReindexDocumentUseCase;
 use crate::features::search::engine::vector_search::runtime_index::RuntimeVectorIndex;
 use crate::infrastructure::security::FileAccessConfig;
 use async_trait::async_trait;
-use sourcework_core::application::ports::{EmbeddingPort, VectorSearchPort};
+use sourcework_core::application::ports::{
+    DenyFilteredVectorSearch, EmbeddingPort, VectorSearchPort,
+};
 use sourcework_core::shared::error::{is_about_the_file, Result};
 use sourcework_core::shared::persistence::Database;
 use sourcework_hub_server::blob_reader::AllowedPathPolicy;
@@ -129,6 +131,11 @@ impl Container {
             reindex_document: self.reindex_document_use_case(),
             database: self.database().clone(),
         })
+    }
+
+    /// Narrow [`DenyFilteredVectorSearch`] backed by the live runtime vector index.
+    pub fn hub_vector_search(&self) -> Arc<dyn DenyFilteredVectorSearch> {
+        self.search.runtime_index()
     }
 
     /// Narrow [`AllowedPathPolicy`] delegating to desktop's live

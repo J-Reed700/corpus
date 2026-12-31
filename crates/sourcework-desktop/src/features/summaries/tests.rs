@@ -18,9 +18,7 @@ use sourcework_core::application::ports::llm_port::{
 use sourcework_core::shared::persistence::Database;
 
 use crate::features::summaries::entity::DocumentSummary;
-use crate::features::summaries::repository::{
-    document_level_text, SqliteSummaryRepository, SummaryRepositoryPort,
-};
+use crate::features::summaries::repository::{document_level_text, SqliteSummaryRepository};
 use crate::features::summaries::runtime::SummaryRuntimePort;
 use crate::features::summaries::source::{SummarySection, SummarySource, SummarySourcePort};
 use crate::features::summaries::use_cases::GenerateDocumentSummariesUseCase;

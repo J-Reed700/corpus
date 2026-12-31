@@ -25,8 +25,8 @@ use sourcework_core::application::contracts::search::{
 use sourcework_core::application::ports::hybrid_search::{HybridSearchFactory, HybridSearchTrait};
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::{
-    ContentAddressedStoragePort, EmbeddingPort, TextSearchPort, UnavailableEmbedding,
-    VectorSearchPort,
+    DenyFilteredVectorSearch, EmbeddingPort, NamedBlobAdoption, TextSearchPort,
+    UnavailableEmbedding, VectorSearchPort,
 };
 use sourcework_core::shared::constants::DEFAULT_RRF_K;
 use sourcework_core::shared::error::{AppError, Result};
@@ -66,7 +66,7 @@ pub fn is_default_data_dir(data_dir: &Path) -> bool {
 pub struct HubSpokeJobDeps {
     pub database: Database,
     pub data_dir: PathBuf,
-    pub content_storage: Arc<dyn ContentAddressedStoragePort>,
+    pub content_storage: Arc<dyn NamedBlobAdoption>,
     pub jobs: Arc<JobRuntime>,
 }
 
@@ -155,7 +155,7 @@ pub async fn mount_headless_hub(
         ContentAddressedStorage::new()
             .map_err(|err| format!("failed to initialize content-addressed storage: {err}"))?,
     );
-    let content_storage: Arc<dyn ContentAddressedStoragePort> = Arc::clone(&cas);
+    let content_storage: Arc<dyn NamedBlobAdoption> = Arc::clone(&cas);
 
     let library_root = ContentAddressedStorage::default_library_root()
         .map_err(|err| format!("failed to resolve library root: {err}"))?;
@@ -251,16 +251,6 @@ impl VectorSearchPort for HeadlessEmptyVectorSearch {
         Ok(Vec::new())
     }
 
-    fn search_excluded(
-        &self,
-        _query_embedding: &[f32],
-        _top_k: usize,
-        _threshold: f32,
-        _excluded_document_ids: &HashSet<String>,
-    ) -> Result<Vec<SearchResultRecord>> {
-        Ok(Vec::new())
-    }
-
     fn add_embedding(&self, _id: String, _embedding: Vec<f32>) -> Result<()> {
         Err(AppError::InternalError(
             "HeadlessEmptyVectorSearch is read-only".into(),
@@ -291,6 +281,18 @@ impl VectorSearchPort for HeadlessEmptyVectorSearch {
 
     fn dimension(&self) -> usize {
         0
+    }
+}
+
+impl DenyFilteredVectorSearch for HeadlessEmptyVectorSearch {
+    fn search_excluded(
+        &self,
+        _query_embedding: &[f32],
+        _top_k: usize,
+        _threshold: f32,
+        _excluded_document_ids: &HashSet<String>,
+    ) -> Result<Vec<SearchResultRecord>> {
+        Ok(Vec::new())
     }
 }
 
@@ -659,7 +661,7 @@ mod tests {
             }
         }
 
-        let cas: Arc<dyn ContentAddressedStoragePort> =
+        let cas: Arc<dyn NamedBlobAdoption> =
             Arc::new(ContentAddressedStorage::with_root(data.path().join("cas")));
         let jobs = JobRuntime::new(db.clone());
         let indexer = Arc::new(RecordingIndexer::new());

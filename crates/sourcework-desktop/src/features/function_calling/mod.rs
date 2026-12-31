@@ -4,7 +4,7 @@
 //! handlers (`commands`, `plugin`) and DI wiring (`di`).
 
 pub use sourcework_chat::function_calling::{
-    executor, registry, FunctionExecutorTrait, FunctionRegistryTrait,
+    executor, registry, FunctionExecutorTrait, FunctionRegistryTrait, ToolHandler,
 };
 
 pub mod commands;

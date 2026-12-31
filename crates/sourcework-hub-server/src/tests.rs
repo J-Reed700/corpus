@@ -13,7 +13,9 @@ use sourcework_core::application::contracts::search::{
 };
 use sourcework_core::application::ports::hybrid_search::{HybridSearchFactory, HybridSearchTrait};
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
-use sourcework_core::application::ports::{EmbeddingPort, TextSearchPort, VectorSearchPort};
+use sourcework_core::application::ports::{
+    DenyFilteredVectorSearch, EmbeddingPort, TextSearchPort, VectorSearchPort,
+};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::testing::sqlite::migrated_in_memory;
@@ -204,15 +206,6 @@ impl VectorSearchPort for EmptyVectorIndex {
     ) -> Result<Vec<sourcework_core::application::contracts::search::SearchResultRecord>> {
         Ok(Vec::new())
     }
-    fn search_excluded(
-        &self,
-        _query_embedding: &[f32],
-        _top_k: usize,
-        _threshold: f32,
-        _excluded_document_ids: &HashSet<String>,
-    ) -> Result<Vec<sourcework_core::application::contracts::search::SearchResultRecord>> {
-        Ok(Vec::new())
-    }
     fn add_embedding(&self, _id: String, _embedding: Vec<f32>) -> Result<()> {
         Ok(())
     }
@@ -230,6 +223,18 @@ impl VectorSearchPort for EmptyVectorIndex {
     }
     fn dimension(&self) -> usize {
         4
+    }
+}
+
+impl DenyFilteredVectorSearch for EmptyVectorIndex {
+    fn search_excluded(
+        &self,
+        _query_embedding: &[f32],
+        _top_k: usize,
+        _threshold: f32,
+        _excluded_document_ids: &HashSet<String>,
+    ) -> Result<Vec<sourcework_core::application::contracts::search::SearchResultRecord>> {
+        Ok(Vec::new())
     }
 }
 

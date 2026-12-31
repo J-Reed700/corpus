@@ -4,18 +4,9 @@ use async_trait::async_trait;
 use sourcework_core::domain::conversation::DocumentReference;
 use sourcework_core::shared::error::Result;
 
+/// Creates new conversations.
 #[async_trait]
-pub trait ConversationServiceTrait: Send + Sync {
-    async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()>;
-    /// Persist both sides of a successfully completed turn as one operation.
-    async fn complete_turn(
-        &self,
-        conversation_id: &str,
-        user_message_id: &str,
-        content: String,
-        tokens: i64,
-        metadata: Option<String>,
-    ) -> Result<sourcework_core::domain::conversation::ConversationMessage>;
+pub trait ConversationCreator: Send + Sync {
     /// Creates a conversation; it follows the Settings default model.
     ///
     /// # Errors
@@ -26,7 +17,12 @@ pub trait ConversationServiceTrait: Send + Sync {
         title: String,
         system_prompt: Option<String>,
     ) -> Result<sourcework_core::domain::conversation::Conversation>;
+}
 
+/// Conversation lifecycle queries and mutations (read, list, rename, prompt,
+/// prune, delete).
+#[async_trait]
+pub trait ConversationLifecycle: Send + Sync {
     /// A conversation with all its messages and document references, or `None`.
     ///
     /// # Errors
@@ -68,6 +64,23 @@ pub trait ConversationServiceTrait: Send + Sync {
     /// - `AppError::Database` if update fails
     async fn update_system_prompt(&self, id: &str, system_prompt: Option<String>) -> Result<()>;
 
+    /// Removes the oldest messages until the total is within `max_tokens`, always
+    /// keeping the last message.
+    ///
+    /// # Errors
+    /// - `AppError::NotFound` if conversation doesn't exist
+    /// - `AppError::InvalidInput` if max_tokens is <= 0
+    /// - `AppError::Database` if deletion or update fails
+    async fn prune_conversation_to_limit(
+        &self,
+        conversation_id: &str,
+        max_tokens: i64,
+    ) -> Result<()>;
+}
+
+/// Message append, status transitions, and metadata patching.
+#[async_trait]
+pub trait ConversationMessageStore: Send + Sync {
     /// Adds a user message.
     ///
     /// # Errors
@@ -109,44 +122,6 @@ pub trait ConversationServiceTrait: Send + Sync {
         metadata: Option<String>,
     ) -> Result<sourcework_core::domain::conversation::ConversationMessage>;
 
-    /// Removes the oldest messages until the total is within `max_tokens`, always
-    /// keeping the last message.
-    ///
-    /// # Errors
-    /// - `AppError::NotFound` if conversation doesn't exist
-    /// - `AppError::InvalidInput` if max_tokens is <= 0
-    /// - `AppError::Database` if deletion or update fails
-    async fn prune_conversation_to_limit(
-        &self,
-        conversation_id: &str,
-        max_tokens: i64,
-    ) -> Result<()>;
-
-    /// Adds a document reference to the conversation's context. A passage already
-    /// there moves to now.
-    ///
-    /// # Errors
-    /// - `AppError::NotFound` if the document is not in the library
-    /// - `AppError::Database` if insert fails
-    async fn add_document_reference(
-        &self,
-        conversation_id: &str,
-        document_id: String,
-        chunk_id: Option<String>,
-        relevance_score: Option<f32>,
-    ) -> Result<()>;
-
-    /// Adds the references a turn found, all at once. Returns how many were
-    /// added: a document no longer in the library is left out.
-    ///
-    /// # Errors
-    /// - `AppError::Database` if the insert fails; then none is added
-    async fn add_document_references(
-        &self,
-        conversation_id: &str,
-        references: &[DocumentReference],
-    ) -> Result<u64>;
-
     /// Adds a message with a status (`pending`, `completed` or `failed`), for
     /// two-phase commit.
     ///
@@ -187,4 +162,69 @@ pub trait ConversationServiceTrait: Send + Sync {
         message_id: &str,
         fields: Vec<(String, serde_json::Value)>,
     ) -> Result<()>;
+}
+
+/// Atomic two-phase turn commit and failure transitions.
+#[async_trait]
+pub trait ConversationTurnStore: Send + Sync {
+    async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()>;
+
+    /// Persist both sides of a successfully completed turn as one operation.
+    async fn complete_turn(
+        &self,
+        conversation_id: &str,
+        user_message_id: &str,
+        content: String,
+        tokens: i64,
+        metadata: Option<String>,
+    ) -> Result<sourcework_core::domain::conversation::ConversationMessage>;
+}
+
+/// Document-reference attachment to a conversation's context.
+#[async_trait]
+pub trait ConversationReferenceStore: Send + Sync {
+    /// Adds a document reference to the conversation's context. A passage already
+    /// there moves to now.
+    ///
+    /// # Errors
+    /// - `AppError::NotFound` if the document is not in the library
+    /// - `AppError::Database` if insert fails
+    async fn add_document_reference(
+        &self,
+        conversation_id: &str,
+        document_id: String,
+        chunk_id: Option<String>,
+        relevance_score: Option<f32>,
+    ) -> Result<()>;
+
+    /// Adds the references a turn found, all at once. Returns how many were
+    /// added: a document no longer in the library is left out.
+    ///
+    /// # Errors
+    /// - `AppError::Database` if the insert fails; then none is added
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[DocumentReference],
+    ) -> Result<u64>;
+}
+
+/// Composite conversation service supertrait for workflows needing full
+/// conversation CRUD, messaging, turn commit, and document references.
+pub trait ConversationServiceTrait:
+    ConversationCreator
+    + ConversationLifecycle
+    + ConversationMessageStore
+    + ConversationTurnStore
+    + ConversationReferenceStore
+{
+}
+
+impl<T> ConversationServiceTrait for T where
+    T: ConversationCreator
+        + ConversationLifecycle
+        + ConversationMessageStore
+        + ConversationTurnStore
+        + ConversationReferenceStore
+{
 }

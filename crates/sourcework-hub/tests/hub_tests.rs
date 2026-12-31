@@ -29,7 +29,7 @@ use sourcework_hub::policy::{EffectiveScope, WriteScope};
 use sourcework_hub::ports::{
     AuditLog, BlobDownload, BlobReader, BlobStaging, BlobStream, Clock, DocumentManifest,
     IdGenerator, Ingestor, MemoryRecall, MemorySyncFeed, MemoryWriter, PassageSearch,
-    ProvenanceLookup, ReviewQueue, SourceReader,
+    ProvenanceLookup, ReviewQueue, SourceReader, WithdrawableReviewQueue,
 };
 use sourcework_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts, UplinkPorts};
 use tokio::sync::Notify;
@@ -972,7 +972,10 @@ impl ReviewQueue for FakeReviewQueue {
             already_existed: false,
         })
     }
+}
 
+#[async_trait]
+impl WithdrawableReviewQueue for FakeReviewQueue {
     async fn withdraw(
         &self,
         client: &ClientId,
@@ -1212,6 +1215,7 @@ async fn hub_propose_enforces_scope_trust_idempotency_and_auto_apply() {
         queue: queue.clone(),
         provenance: provenance.clone(),
         writer: Some(writer.clone()),
+        withdraw: Some(queue.clone()),
     })
     .build();
 
@@ -1377,6 +1381,7 @@ async fn hub_revise_prevents_id_oracles_and_always_queues() {
         queue: queue.clone(),
         provenance,
         writer: None,
+        withdraw: Some(queue.clone()),
     })
     .build();
 
@@ -1884,6 +1889,7 @@ async fn withdraw_proposal_allows_revise_only_client_and_blocks_read_only() {
             calls: AtomicUsize::new(0),
         }),
         writer: None,
+        withdraw: Some(Arc::clone(&queue) as Arc<dyn WithdrawableReviewQueue>),
     })
     .build();
 

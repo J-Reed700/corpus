@@ -25,7 +25,11 @@ use std::sync::Arc;
 use crate::features::function_calling::registry::init_function_registry;
 use crate::features::function_calling::FunctionRegistryTrait;
 use crate::features::llm::warmup::WarmupBoard;
-use crate::interfaces::settings_side_effects::ContainerSettingsSideEffects;
+use crate::interfaces::settings_side_effects::{
+    BackupScheduleObserver, ContainerSettingsSideEffects, FileAccessAndWatchObserver,
+    LlmAndCustomToolsObserver, SearchAndSummaryObserver, VaultBackfillObserver,
+    VaultWatcherObserver, WebSourcesObserver,
+};
 use sourcework_core::application::ports::SettingsSideEffectsPort;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::persistence::Database;
@@ -257,26 +261,39 @@ impl Container {
             modules.core.app_owned_roots().to_vec(),
             Arc::clone(modules.core.file_access_config()),
         ));
-        let settings_side_effects: Arc<dyn SettingsSideEffectsPort> =
-            Arc::new(ContainerSettingsSideEffects {
-                apply_lock: tokio::sync::Mutex::new(()),
-                allowed_roots: Arc::clone(&allowed_roots),
-                llm_instances: boot.llm_instances.clone(),
-                function_executor: function_executor.clone(),
-                settings_repository: modules.system.settings_repo().clone(),
-                database: modules.core.database().clone(),
-                vault_writer: vault.vault_writer.clone(),
-                vault_watcher: vault.vault_watcher.clone(),
-                watched_folders: Arc::clone(&vault.watched_folders),
-                web_service: Arc::clone(&web_service),
-                credentials: Arc::clone(modules.core.credentials()),
-                runtime_index: modules.search.runtime_index(),
-                query_cache: Arc::clone(&boot.query_cache),
-                summary_tier: Arc::clone(&boot.summary_tier),
-                app_handle: app_handle.clone(),
-                backup_scheduler: Arc::clone(modules.system.backup_scheduler())
-                    as Arc<dyn sourcework_core::application::ports::BackupSchedulerPort>,
-            });
+        let settings_side_effects: Arc<dyn SettingsSideEffectsPort> = Arc::new(
+            ContainerSettingsSideEffects::new(modules.system.settings_repo().clone())
+                .with_observer(Arc::new(VaultBackfillObserver {
+                    database: modules.core.database().clone(),
+                    vault_writer: vault.vault_writer.clone(),
+                }))
+                .with_observer(Arc::new(FileAccessAndWatchObserver {
+                    allowed_roots: Arc::clone(&allowed_roots),
+                    watched_folders: Arc::clone(&vault.watched_folders),
+                }))
+                .with_observer(Arc::new(VaultWatcherObserver {
+                    vault_watcher: vault.vault_watcher.clone(),
+                }))
+                .with_observer(Arc::new(WebSourcesObserver {
+                    web_service: Arc::clone(&web_service),
+                    settings_repository: modules.system.settings_repo().clone(),
+                    credentials: Arc::clone(modules.core.credentials()),
+                }))
+                .with_observer(Arc::new(SearchAndSummaryObserver {
+                    runtime_index: modules.search.runtime_index(),
+                    query_cache: Arc::clone(&boot.query_cache),
+                    summary_tier: Arc::clone(&boot.summary_tier),
+                    app_handle: app_handle.clone(),
+                }))
+                .with_observer(Arc::new(BackupScheduleObserver {
+                    backup_scheduler: Arc::clone(modules.system.backup_scheduler())
+                        as Arc<dyn sourcework_core::application::ports::BackupSchedulerPort>,
+                }))
+                .with_observer(Arc::new(LlmAndCustomToolsObserver {
+                    llm_instances: boot.llm_instances.clone(),
+                    function_executor: function_executor.clone(),
+                })),
+        );
 
         let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(
             modules.core.database().clone(),

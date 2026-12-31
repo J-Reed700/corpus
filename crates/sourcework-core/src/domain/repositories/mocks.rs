@@ -12,7 +12,8 @@ use async_trait::async_trait;
 use crate::shared::error::Result;
 
 use crate::application::ports::{
-    ChunkRepositoryPort, DocumentRepositoryPort, EmbeddingRepositoryPort,
+    ChunkRepositoryPort, DocumentLookup, DocumentMetadataCatalog, DocumentRepositoryPort,
+    EmbeddingRepositoryPort,
 };
 
 use crate::domain::repositories::model_repository::ModelRepository;
@@ -168,7 +169,7 @@ impl crate::application::ports::repository_port::RepositoryPort<Document>
 }
 
 #[async_trait]
-impl DocumentRepositoryPort for DddMockDocumentRepository {
+impl DocumentLookup for DddMockDocumentRepository {
     async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
         Ok("/mock/path".to_string())
     }
@@ -180,7 +181,17 @@ impl DocumentRepositoryPort for DddMockDocumentRepository {
     async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
         Ok(None)
     }
+}
 
+#[async_trait]
+impl DocumentMetadataCatalog for DddMockDocumentRepository {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        self.find_all().await
+    }
+}
+
+#[async_trait]
+impl DocumentRepositoryPort for DddMockDocumentRepository {
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }

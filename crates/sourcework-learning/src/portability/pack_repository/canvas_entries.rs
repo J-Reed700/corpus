@@ -139,6 +139,13 @@ impl SectionRows for CanvasRows {
         }
         encode_canvases(&read_canvases(connection, &scope.program.summary.id).await?)
     }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
     fn claims(
         &self,
         pack: &DecodedLearningPack,

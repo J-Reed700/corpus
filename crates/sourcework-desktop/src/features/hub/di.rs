@@ -35,10 +35,10 @@ pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle {
     let deps = HubMountDeps {
         database: container.database().clone(),
         data_dir: container.core.data_dir().clone(),
-        vector_search: Arc::clone(container.search.vector_search()),
+        vector_search: container.hub_vector_search(),
         embedder: container.hub_embedder(),
         hybrid_factory: container.search.hybrid_search_factory(),
-        content_storage: Arc::clone(container.indexing.content_storage()),
+        content_storage: Arc::clone(container.indexing.named_blob_adoption()),
         file_access: container.hub_path_policy(),
         default_reindex: Some((
             container.hub_reindex_runner(),
@@ -74,7 +74,7 @@ pub async fn register_desktop_hub_jobs(
         HubSpokeJobDeps {
             database: container.database().clone(),
             data_dir: container.core.data_dir().clone(),
-            content_storage: Arc::clone(container.indexing.content_storage()),
+            content_storage: Arc::clone(container.indexing.named_blob_adoption()),
             jobs: Arc::clone(container.jobs()),
         },
         instance_id,

@@ -217,17 +217,21 @@ impl Container {
         .await
     }
 
+    /// Unified role-based model entry point: resolves and pins the configured
+    /// model for `role` with `requirements`.
+    pub async fn llm_for_role(
+        &self,
+        role: ModelRole,
+        requirements: ModelRequirements,
+    ) -> Result<PinnedModel> {
+        self.llm_for(&ModelRequest::for_role(role, requirements))
+            .await
+    }
+
     /// The Learning model, pinned for one job. Never a chat's choice or the
     /// chat default: unset, learning work refuses.
     pub async fn learning_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
-        self.llm_for(&ModelRequest {
-            role: ModelRole::Learning,
-            selection: ModelSelection::Learning,
-            requirements,
-            work: String::new(),
-            conversation_id: None,
-        })
-        .await
+        self.llm_for_role(ModelRole::Learning, requirements).await
     }
 
     /// The Verifier model, pinned for one lesson audit (lesson claim review
@@ -235,14 +239,7 @@ impl Container {
     /// saved, and the audit refuses. Never prewarmed; a cloud Verifier is a
     /// client, not a sidecar.
     pub async fn verifier_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
-        self.llm_for(&ModelRequest {
-            role: ModelRole::Verifier,
-            selection: ModelSelection::Verifier,
-            requirements,
-            work: String::new(),
-            conversation_id: None,
-        })
-        .await
+        self.llm_for_role(ModelRole::Verifier, requirements).await
     }
 
     /// The Verifier model named in Settings, unloaded: what an audit's

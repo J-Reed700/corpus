@@ -53,7 +53,7 @@ pub use chunk_repository_port::ChunkRepositoryPort;
 pub use claim_review::ClaimReviewStore;
 pub use content_addressed_storage_port::{
     is_blob_hash, BlobLease, BlobLeases, BlobReferenceCheck, BlobRemoval,
-    ContentAddressedStoragePort, ImportedBlob, RetainReason,
+    ContentAddressedStoragePort, ImportedBlob, NamedBlobAdoption, RetainReason,
 };
 pub use content_extraction_port::{ContentExtractionPort, ExtractedContentData};
 pub use conversation_copies::ConversationCopies;
@@ -68,7 +68,8 @@ pub use corpus_listeners::{DocumentIndexObserver, SearchResultCachePort};
 pub use credentials_port::CredentialsPort;
 pub use database_stats_port::DatabaseStatsPort;
 pub use document_repository_port::{
-    DocumentMetadataMutationPort, DocumentMetadataRepository, DocumentRepositoryPort,
+    DocumentLookup, DocumentMetadataCatalog, DocumentMetadataMutationPort,
+    DocumentMetadataRepository, DocumentRepositoryPort,
 };
 pub use embedding_index_binding::EmbeddingIndexBinding;
 pub use embedding_port::EmbeddingPort;
@@ -91,7 +92,11 @@ pub use llm_port::{
 };
 pub use loaded_chat_model::LoadedChatModelPort;
 pub use loaded_embedding_model::{EmbeddingModelLoadPort, LoadedEmbeddingModelPort};
-pub use mention_repository_port::{MentionData, MentionRepositoryPort, MentionWithContextData};
+pub use mention_repository_port::{
+    DocumentMentionsReader, MentionBacklinkReader, MentionCreator, MentionData, MentionDeleter,
+    MentionExtractor, MentionRepositoryPort, MentionSearchPort, MentionTypeReader, MentionUpdater,
+    MentionWithContextData,
+};
 pub use metrics_port::{MetricsPort, MetricsSnapshotData};
 #[cfg(any(test, feature = "test-support"))]
 pub use mock_web_service::MockWebService;
@@ -115,7 +120,7 @@ pub use settings_reader::SettingsReaderPort;
 pub use settings_side_effects_port::{NoopSettingsSideEffects, SettingsSideEffectsPort};
 pub use source_finder::{Budget, SourceFinder};
 pub use source_finding::SourceFinding;
-pub use source_trust::{SourceTrustStore, StoredJudgement};
+pub use source_trust::StoredJudgement;
 pub use system_info::{
     AcceleratorProbe, ComputeType, GpuInfo, NoAcceleratorProbe, SystemInfo, SystemInfoPort,
 };
@@ -125,7 +130,7 @@ pub use transcription_port::{
     ActiveTranscriptionModel, Transcript, TranscriptSegment, TranscriptionPort,
 };
 pub use update_checker_port::{UpdateCheckerPort, UpdateInfoData};
-pub use vector_search_port::VectorSearchPort;
+pub use vector_search_port::{DenyFilteredVectorSearch, VectorSearchPort};
 pub use web_service::WebServiceTrait;
 pub use workspace_notes::WorkspaceNotesPort;
 

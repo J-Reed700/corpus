@@ -18,7 +18,7 @@ use crate::source_reader::HubSourceReader;
 use axum::Router;
 use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
 use sourcework_core::application::ports::{
-    ContentAddressedStoragePort, EmbeddingPort, VectorSearchPort,
+    ContentAddressedStoragePort, DenyFilteredVectorSearch, EmbeddingPort, NamedBlobAdoption,
 };
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
@@ -27,9 +27,10 @@ use sourcework_hub::domain::{InstanceId, Sensitivity};
 use sourcework_hub::ports::{
     AuditLog, BlobReader, BlobStaging, DocumentManifest, GrantStore, Ingestor, MemoryRecall,
     MemorySyncFeed, MemoryWriter, PassageSearch, ProvenanceLookup, ReviewQueue, SourceReader,
+    WithdrawableReviewQueue,
 };
 use sourcework_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts, UplinkPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::task::JoinHandle;
@@ -84,10 +85,10 @@ impl Default for HubConfig {
 pub struct HubMountDeps {
     pub database: Database,
     pub data_dir: PathBuf,
-    pub vector_search: Arc<dyn VectorSearchPort>,
+    pub vector_search: Arc<dyn DenyFilteredVectorSearch>,
     pub embedder: Arc<dyn EmbeddingPort>,
     pub hybrid_factory: Arc<dyn HybridSearchFactory>,
-    pub content_storage: Arc<dyn ContentAddressedStoragePort>,
+    pub content_storage: Arc<dyn NamedBlobAdoption>,
     pub file_access: Arc<dyn AllowedPathPolicy>,
     /// Fallback reindex runner + background scope used when `HubConfig::indexer`
     /// is `None`. Headless servers without a local embedding sidecar leave this
@@ -235,7 +236,7 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
         ingestor_impl = ingestor_impl.with_indexer(indexer);
     }
 
-    let review_queue: Arc<dyn ReviewQueue> = Arc::new(SqlReviewQueue::new(database.clone()));
+    let review_queue = Arc::new(SqlReviewQueue::new(database.clone()));
     let provenance_lookup: Arc<dyn ProvenanceLookup> = Arc::new(SqlProvenanceLookup::new(
         database.clone(),
         config.default_vault_sensitivity,
@@ -250,10 +251,11 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
         config.instance_id.clone(),
     ));
     let memory_feed: Arc<dyn MemorySyncFeed> = Arc::new(SqlMemorySyncFeed::new(database.clone()));
+    let content_storage_port: Arc<dyn ContentAddressedStoragePort> = deps.content_storage;
     let blob_reader: Arc<dyn BlobReader> = Arc::new(
         CasBlobReader::new(database.clone(), config.default_vault_sensitivity)
             .with_data_dir(deps.data_dir)
-            .with_content_storage(deps.content_storage)
+            .with_content_storage(content_storage_port)
             .with_file_access(deps.file_access),
     );
 
@@ -274,9 +276,10 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
         ingestor: Arc::new(ingestor_impl) as Arc<dyn Ingestor>,
     })
     .with_memory_writes(MemoryWritePorts {
-        queue: review_queue,
+        queue: Arc::clone(&review_queue) as Arc<dyn ReviewQueue>,
         provenance: provenance_lookup,
         writer: Some(memory_writer),
+        withdraw: Some(review_queue as Arc<dyn WithdrawableReviewQueue>),
     })
     .with_sync(SyncPorts {
         manifest,
@@ -288,7 +291,7 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
     let sweep_task = staging_store.spawn_sweep_loop(shutdown_token.clone());
 
     let grant_store: Arc<dyn GrantStore> = Arc::new(SqlGrantStore::new(database));
-    let authenticator: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(grant_store));
+    let authenticator = Arc::new(BearerTokens::new(grant_store));
     let router = sourcework_mcp::router(hub.clone(), authenticator, config.security);
 
     HubHandle {

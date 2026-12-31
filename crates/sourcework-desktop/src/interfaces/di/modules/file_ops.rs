@@ -21,7 +21,7 @@ use crate::features::extraction::use_cases::{
 
 // Application Ports
 use sourcework_core::application::ports::{
-    DocumentRepository, DocumentRepositoryPort, FileStoragePort, FileSystemPort,
+    DocumentMetadataCatalog, DocumentRepository, FileStoragePort, FileSystemPort,
     SettingsRepositoryPort,
 };
 
@@ -103,7 +103,7 @@ impl FileOpsModule {
             web_archive,
         );
         let extraction = crate::features::extraction::di::build(
-            document_repo as Arc<dyn DocumentRepositoryPort>,
+            document_repo as Arc<dyn DocumentMetadataCatalog>,
         );
 
         Ok(Self {

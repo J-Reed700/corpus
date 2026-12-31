@@ -24,7 +24,7 @@ use crate::uplink::SpokeTokenProvider;
 use sourcework_store::cas::ContentAddressedStorage;
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus, NewJob};
 use sourcework_core::shared::testing::sqlite::migrated_in_memory;
@@ -37,7 +37,7 @@ use sourcework_hub::ports::{
     AuditLog, BlobReader, DocumentManifest, MemorySyncFeed, PassageSearch,
 };
 use sourcework_hub::{Hub, HubSettings, ReadPorts, SyncPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_mcp::{BearerTokens, OriginHostPolicy};
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::Arc;
@@ -375,7 +375,7 @@ async fn pull_sync_is_scoped_deduplicated_idempotent_and_safe_to_disconnect() {
     let (_wo_id, wo_token) = register_client(&hub_db, "write-only", &write_only_grant).await;
 
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-main").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -419,7 +419,7 @@ async fn pull_sync_is_scoped_deduplicated_idempotent_and_safe_to_disconnect() {
 
     let cas = Arc::new(ContentAddressedStorage::with_root(
         spoke_dir.path().join("cas"),
-    )) as Arc<dyn ContentAddressedStoragePort>;
+    )) as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(spoke_db.clone(), cas, spoke_dir.path());
 
     // 1. Write-only spoke fails with 403 and leaves role = 'spoke'.
@@ -576,7 +576,7 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
     let (_cid, token) = register_client(&hub_db, "job-pull", &grant).await;
 
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-job").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -606,7 +606,7 @@ async fn durable_pull_sync_job_runs_on_job_runtime_and_disconnects() {
     .unwrap();
 
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let jobs = JobRuntime::with_poll_interval(spoke_db.clone(), Duration::from_millis(50));
     let handler = Arc::new(HubPullSyncJobHandler::new(
         spoke_db.clone(),
@@ -719,7 +719,7 @@ async fn resumed_disconnect_repulls_documents_and_memories_added_after_failure()
     );
     let (_cid, token) = register_client(&hub_db, "resume-disconnect", &grant).await;
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-resume").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -788,7 +788,7 @@ async fn resumed_disconnect_repulls_documents_and_memories_added_after_failure()
     .await;
 
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(spoke_db.clone(), cas, temp.path());
     let final_state = service
         .run_pull_sync(hub_url, Zeroizing::new(token), true)
@@ -878,7 +878,7 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
     );
     let (_cid, token) = register_client(&hub_db, "damaged-rows", &grant).await;
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-damaged").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -906,7 +906,7 @@ async fn a_damaged_hub_row_is_left_behind_without_failing_the_pull_or_disconnect
     .await
     .unwrap();
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(spoke_db.clone(), cas, temp.path());
 
     let refused = service
@@ -963,7 +963,7 @@ async fn sync_capability_is_distinct_from_read_grant() {
     let read_only = Grant::read_only(VaultSelector::all(), GrantableSensitivity::PERSONAL);
     let (_cid, ro_token) = register_client(&hub_db, "ro-no-sync", &read_only).await;
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-sync-cap").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -979,7 +979,7 @@ async fn sync_capability_is_distinct_from_read_grant() {
 
     let (spoke_db, _) = db().await;
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(spoke_db, cas, temp.path());
     let err = service
         .run_pull_sync(hub_url, Zeroizing::new(ro_token), true)
@@ -1051,7 +1051,7 @@ async fn pull_sync_correlates_by_origin_op_preserves_verified_at_and_applies_tom
     .await;
 
     let (hub, audit) = build_pull_hub(hub_db.clone(), InstanceId::new("hub-4b").unwrap());
-    let auth: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(Arc::new(
+    let auth = Arc::new(BearerTokens::new(Arc::new(
         grant_store::SqlGrantStore::new(hub_db),
     )));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1092,7 +1092,7 @@ async fn pull_sync_correlates_by_origin_op_preserves_verified_at_and_applies_tom
         .unwrap();
 
     let cas = Arc::new(ContentAddressedStorage::with_root(temp.path().join("cas")))
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(spoke_db.clone(), cas, temp.path());
 
     // Run 1: `remote_fwd` correlates to `local_orig` (deduped) and preserves `verified_at`;

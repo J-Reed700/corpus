@@ -4,7 +4,6 @@
 use super::eval_export::lines;
 use super::test_support::{add_page, article, course, id, page_signals};
 use serde_json::{json, Value};
-use sourcework_core::application::ports::source_trust::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     SiteStanding, SubjectClass, SubjectKey, TrustLevel, TrustOverride,
 };
