@@ -3,7 +3,7 @@ import type { CompareDocumentsRequestDto, CompareRowDto, CompareTableDto } from 
 import { installShell, STAMP, type ShellBackend } from './shell';
 import { serveCommands } from './tauri';
 
-const FILES = '/home/test/.lattice/files';
+const FILES = '/home/test/.sourcework/files';
 
 /** Three recipes in the Library; Compare reads two of them. */
 export const RECIPES = [

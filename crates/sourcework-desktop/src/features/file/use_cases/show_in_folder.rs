@@ -236,7 +236,10 @@ mod tests {
     async fn a_saved_export_can_be_shown_in_any_folder_and_nothing_beside_it() {
         let desktop = tempfile::tempdir().unwrap();
         let path = |name: &str| desktop.path().join(name).to_string_lossy().into_owned();
-        let (course, deleted) = (path("Rust.lattice-learning"), path("Go.lattice-learning"));
+        let (course, deleted) = (
+            path("Rust.sourcework-learning"),
+            path("Go.sourcework-learning"),
+        );
         let beside = path("diary.txt");
         let file_system = Arc::new(MockFileSystem::new());
         let use_case = ShowInFolderUseCase::new(
@@ -267,7 +270,7 @@ mod tests {
         let root = data_dir.path().canonicalize().unwrap();
         let backups = root.join("backups");
         std::fs::create_dir(&backups).unwrap();
-        let backup = backups.join("lattice.db");
+        let backup = backups.join("sourcework.db");
         let key = root.join("credentials.json");
         std::fs::write(&backup, "backup").unwrap();
         std::fs::write(&key, "key").unwrap();

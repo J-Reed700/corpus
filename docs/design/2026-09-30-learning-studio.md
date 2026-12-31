@@ -1173,7 +1173,7 @@ explicit decision, and the review log remains authoritative. The FSRS 6 adapter 
 selected and versioned per program; legacy scheduling and all prior reviews remain
 available so scheduler changes are reversible.
 
-Portable `.lattice-learning` packs contain a versioned manifest, privacy choices,
+Portable `.sourcework-learning` packs contain a versioned manifest, privacy choices,
 per-file checksums, and selected program history. Import validates paths, checksums,
 schema versions, ownership, and conflicts before writing. Apply supports cancel,
 replace with a recovery backup, or create-copy with consistent identifier remapping.

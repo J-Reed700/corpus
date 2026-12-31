@@ -644,7 +644,7 @@ jobs:
           reports=e2e-results/desktop/reports
           "$performance" build "$RUNNER_TEMP/library" | tee "$reports/performance-import.json"
           "$performance" measure "$RUNNER_TEMP/library" | tee "$reports/performance.json"
-          sqlite3 -header -column "$RUNNER_TEMP/library/app-data/lattice.db" \
+          sqlite3 -header -column "$RUNNER_TEMP/library/app-data/sourcework.db" \
             "SELECT name, SUM(pgsize) / 1048576.0 AS mib, SUM(ncell) AS cells FROM dbstat GROUP BY name ORDER BY mib DESC LIMIT 20" \
             | tee "$reports/performance-tables.txt"
       - name: Upload results, screenshots and native logs

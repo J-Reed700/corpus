@@ -4,7 +4,7 @@
 //! token is pasted once, goes to the keychain under the host's own name and
 //! is never read back by this feature: a request reads it through the
 //! adapter, and the page learns only whether one is saved. It is not kept in
-//! `lattice.db`, put in a prompt, a log line or an error message, and
+//! `sourcework.db`, put in a prompt, a log line or an error message, and
 //! removing the host deletes it.
 
 use super::hub::settings_of;

@@ -22,7 +22,7 @@ export type OnboardingSettings = import('../../lib/bindings').OnboardingSettings
  * Mirrors notes to plain markdown files on disk so users can manage
  * them with their own tools (Obsidian, ripgrep, git, iCloud).
  *
- * - `vaultPath` empty string means "use the default" (~/Lattice).
+ * - `vaultPath` empty string means "use the default" (~/Sourcework).
  * - `enabled` is off by default; flipping false → true triggers a
  *   one-shot backfill of every existing note into the vault folder.
  * - `watchExternalChanges` is the reverse-direction toggle (filesystem

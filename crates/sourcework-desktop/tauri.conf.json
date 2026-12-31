@@ -40,8 +40,8 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$HOME/.lattice/files/**",
-          "$HOME/.lattice/web-archive/**"
+          "$HOME/.sourcework/files/**",
+          "$HOME/.sourcework/web-archive/**"
         ]
       }
     }

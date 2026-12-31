@@ -6,7 +6,7 @@ import type { ClaimVerdict, SourceWithMetadata } from '@/types/domain/conversati
 
 const h = vi.hoisted(() => ({
   reader: { open: vi.fn(), session: null as null | Record<string, unknown> },
-  settings: { vault: { vaultPath: '/Users/ada/Lattice' } } as unknown,
+  settings: { vault: { vaultPath: '/Users/ada/Sourcework' } } as unknown,
   references: [] as Array<{ documentId: string; chunkId?: string }>,
   latest: null as null | ReturnType<typeof useMessageEvidence>,
 }));
@@ -21,7 +21,7 @@ const source = (n: number, filePath = `/library/source-${n}.pdf`) => ({
   documentId: `d${n}`, chunkId: `d${n}#c`, fileName: `Source ${n}`, filePath, citationId: n,
 }) as unknown as SourceWithMetadata;
 
-const sources = [source(1), source(2, '/Users/ada/Lattice/notes/2026-05-01.md'), source(3)];
+const sources = [source(1), source(2, '/Users/ada/Sourcework/notes/2026-05-01.md'), source(3)];
 const verdicts = [{ citationIds: [1, 3] }, { citationIds: [] }] as unknown as ClaimVerdict[];
 
 type Options = Partial<Parameters<typeof useMessageEvidence>[0]>;
@@ -90,7 +90,7 @@ describe('useMessageEvidence', () => {
     h.settings = undefined;
     render(<Harness isAssistantWithSources={false} />);
     expect(ev().citationNumbers).toEqual([]);
-    h.settings = { vault: { vaultPath: '/Users/ada/Lattice' } };
+    h.settings = { vault: { vaultPath: '/Users/ada/Sourcework' } };
   });
 
   it('opens the reader on a citation, at the mark that was clicked', () => {

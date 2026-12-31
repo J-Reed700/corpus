@@ -204,7 +204,7 @@ WCAG 2.2 requirements used by the product:
 - Slice 8 ships a subject-neutral practical-work contract, engineering activities,
   and an optional Docker/Podman runner with explicit containment and honest
   `runtime_unavailable` results.
-- Slice 9 ships checksummed `.lattice-learning` packs with preview, privacy and
+- Slice 9 ships checksummed `.sourcework-learning` packs with preview, privacy and
   conflict policies, source tombstones and selectors, typed versioned recall cards,
   duplicate decisions, and reversible FSRS 6 scheduling.
 - Slice 10 ships strict browser journeys, a packaged-desktop native journey,

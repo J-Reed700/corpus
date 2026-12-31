@@ -167,7 +167,7 @@ fn availability_from_metadata(path: &Path, meta: &std::fs::Metadata) -> FileAvai
     // allocated blocks. `stat()`'s size lies; the block count does not.
     //
     // Known false positive: a fully sparse file — every block a hole — looks
-    // identical through `lstat`. We accept that. A `.lattice-backup` archive is
+    // identical through `lstat`. We accept that. A `.sourcework-backup` archive is
     // written sequentially and is never sparse, and the cost of guessing wrong
     // is one "download this first" prompt, never a multi-minute stall inside a
     // blocking `read()`.

@@ -148,7 +148,7 @@ describe('fileNameWithinModel', () => {
   // Keyed by the bare file name, one row replaced the other and a five-file
   // model showed as four.
   it('tells apart two files that share a name inside one model', () => {
-    const base = '/Users/me/.cache/lattice/models/qwen3-embedding-0.6b';
+    const base = '/Users/me/.cache/sourcework/models/qwen3-embedding-0.6b';
     const names = ['config.json', '1_Pooling/config.json'].map((file) =>
       fileNameWithinModel({ destination: `${base}/${file}`, model_id: 'qwen3-embedding-0.6b' })
     );

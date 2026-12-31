@@ -159,7 +159,7 @@ async fn save_answer_citing_an_unread_page(
 /// One migrated database per test, shared by the service and the archive.
 async fn migrated_pool() -> (tempfile::TempDir, sqlx::SqlitePool) {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("lattice.db");
+    let path = directory.path().join("sourcework.db");
     sourcework_core::shared::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();

@@ -775,7 +775,7 @@ pub fn find_local_model() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("APPDATA"))
         .map(PathBuf::from)
     {
-        search_paths.push(data_dir.join("lattice/models"));
+        search_paths.push(data_dir.join("sourcework/models"));
     }
 
     for search_path in search_paths {

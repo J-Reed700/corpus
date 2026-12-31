@@ -36,20 +36,20 @@ fn names(dir: &Path) -> Result<Vec<String>> {
 fn pack_file_names_drop_separators_and_cap_their_length() {
     assert_eq!(
         pack_file_name("Rust: ownership/borrowing"),
-        "Rust ownershipborrowing.lattice-learning"
+        "Rust ownershipborrowing.sourcework-learning"
     );
-    assert_eq!(pack_file_name("  a\\b\u{7}c\n "), "abc.lattice-learning");
+    assert_eq!(pack_file_name("  a\\b\u{7}c\n "), "abc.sourcework-learning");
     assert_eq!(
         pack_file_name("What is C++? <intro>"),
-        "What is C++ intro.lattice-learning"
+        "What is C++ intro.sourcework-learning"
     );
-    assert_eq!(pack_file_name(" /:\\ "), "course.lattice-learning");
-    assert_eq!(pack_file_name(""), "course.lattice-learning");
-    assert_eq!(pack_file_name(".."), "course.lattice-learning");
+    assert_eq!(pack_file_name(" /:\\ "), "course.sourcework-learning");
+    assert_eq!(pack_file_name(""), "course.sourcework-learning");
+    assert_eq!(pack_file_name(".."), "course.sourcework-learning");
     // A leading dot would make a hidden file.
-    assert_eq!(pack_file_name(".hidden"), "hidden.lattice-learning");
-    assert_eq!(pack_file_name(" ... dots"), "dots.lattice-learning");
-    assert_eq!(pack_file_name(". "), "course.lattice-learning");
+    assert_eq!(pack_file_name(".hidden"), "hidden.sourcework-learning");
+    assert_eq!(pack_file_name(" ... dots"), "dots.sourcework-learning");
+    assert_eq!(pack_file_name(". "), "course.sourcework-learning");
     // Windows device names, in any case, with or without an extension.
     for reserved in [
         "CON",
@@ -66,7 +66,7 @@ fn pack_file_names_drop_separators_and_cap_their_length() {
     ] {
         assert_eq!(
             pack_file_name(reserved),
-            "course.lattice-learning",
+            "course.sourcework-learning",
             "{reserved}"
         );
     }
@@ -80,17 +80,19 @@ fn pack_file_names_drop_separators_and_cap_their_length() {
     ] {
         assert_eq!(
             pack_file_name(ordinary),
-            format!("{ordinary}.lattice-learning")
+            format!("{ordinary}.sourcework-learning")
         );
     }
     let long = pack_file_name(&"é".repeat(100));
-    let stem = long.strip_suffix(".lattice-learning").expect("extension");
+    let stem = long
+        .strip_suffix(".sourcework-learning")
+        .expect("extension");
     // 'é' is two bytes: the cut lands on the char boundary at or below 80.
     assert_eq!(stem.len(), 80);
     assert!(stem.chars().all(|c| c == 'é'));
     let long = pack_file_name(&format!("a{}", "é".repeat(100)));
     assert_eq!(
-        long.strip_suffix(".lattice-learning").map(str::len),
+        long.strip_suffix(".sourcework-learning").map(str::len),
         Some(79)
     );
 }
@@ -108,9 +110,9 @@ async fn managed_exports_are_named_after_the_course_and_take_the_next_free_suffi
     assert_eq!(
         names(&app_data.path().join("learning-packs"))?,
         [
-            "Shared name (2).lattice-learning",
-            "Shared name (3).lattice-learning",
-            "Shared name.lattice-learning",
+            "Shared name (2).sourcework-learning",
+            "Shared name (3).sourcework-learning",
+            "Shared name.sourcework-learning",
         ]
     );
     let workspace = packs.workspace(&program_id).await?;
@@ -126,10 +128,10 @@ async fn save_as_writes_and_records_the_chosen_file_and_a_retry_asks_nothing() -
     let app_data = tempfile::tempdir()?;
     let elsewhere = tempfile::tempdir()?;
     let packs = packs(&db, app_data.path());
-    let target = elsewhere.path().join("course.lattice-learning");
+    let target = elsewhere.path().join("course.sourcework-learning");
     let request = move_request(&program_id);
     let export = saved(packs.save_as(&request, &picks(&target)).await?)?;
-    let written = std::fs::canonicalize(elsewhere.path())?.join("course.lattice-learning");
+    let written = std::fs::canonicalize(elsewhere.path())?.join("course.sourcework-learning");
     assert_eq!(export.destination_path, written.to_string_lossy());
     let decoded = decode_learning_pack(&tokio::fs::read(&target).await?)?;
     assert_eq!(decoded.manifest.root_sha256, export.manifest.root_sha256);
@@ -137,7 +139,7 @@ async fn save_as_writes_and_records_the_chosen_file_and_a_retry_asks_nothing() -
     // The same request replays without a dialog: same record, no second file.
     let replay = saved(packs.save_as(&request, &Picks(None)).await?)?;
     assert_eq!(replay.id, export.id);
-    assert_eq!(names(elsewhere.path())?, ["course.lattice-learning"]);
+    assert_eq!(names(elsewhere.path())?, ["course.sourcework-learning"]);
     Ok(())
 }
 
@@ -166,7 +168,7 @@ async fn a_replayed_export_whose_file_was_deleted_is_written_again() -> Result<(
     let packs = packs(&db, app_data.path());
 
     let request = move_request(&program_id);
-    let target = elsewhere.path().join("course.lattice-learning");
+    let target = elsewhere.path().join("course.sourcework-learning");
     let first = saved(packs.save_as(&request, &picks(&target)).await?)?;
     tokio::fs::remove_file(&target).await?;
     let again = saved(packs.save_as(&request, &picks(&target)).await?)?;
@@ -206,11 +208,11 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
     let packs = packs(&db, app_data.path());
 
     for inside in [
-        app_data.path().join("course.lattice-learning"),
+        app_data.path().join("course.sourcework-learning"),
         app_data
             .path()
             .join("learning-packs")
-            .join("course.lattice-learning"),
+            .join("course.sourcework-learning"),
     ] {
         if let Some(parent) = inside.parent() {
             tokio::fs::create_dir_all(parent).await?;
@@ -229,7 +231,7 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
 
     let real = elsewhere.path().join("real.txt");
     tokio::fs::write(&real, b"keep me").await?;
-    let link = elsewhere.path().join("link.lattice-learning");
+    let link = elsewhere.path().join("link.sourcework-learning");
     if links::link_file(&real, &link)? {
         let error = packs
             .save_as(&move_request(&program_id), &picks(&link))
@@ -242,7 +244,7 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
             .is_symlink());
     }
 
-    let folder = elsewhere.path().join("folder.lattice-learning");
+    let folder = elsewhere.path().join("folder.sourcework-learning");
     tokio::fs::create_dir(&folder).await?;
     assert!(packs
         .save_as(&move_request(&program_id), &picks(&folder))
@@ -254,7 +256,9 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
         .await
         .expect_err("an existing non-pack file");
     assert!(
-        error.to_string().contains("not a .lattice-learning file"),
+        error
+            .to_string()
+            .contains("not a .sourcework-learning file"),
         "{error}"
     );
     assert_eq!(tokio::fs::read(&real).await?, b"keep me");
@@ -262,7 +266,7 @@ async fn save_as_refuses_app_data_links_and_non_pack_files() -> Result<()> {
     let missing = elsewhere
         .path()
         .join("no-such-folder")
-        .join("course.lattice-learning");
+        .join("course.sourcework-learning");
     assert!(packs
         .save_as(&move_request(&program_id), &picks(&missing))
         .await
@@ -289,12 +293,12 @@ async fn save_as_adds_the_extension_and_replaces_an_existing_pack_atomically() -
     )?;
     assert!(first
         .destination_path
-        .ends_with("My course.lattice-learning"));
+        .ends_with("My course.sourcework-learning"));
     let second = saved(
         packs
             .save_as(
                 &move_request(&program_id),
-                &picks(&elsewhere.path().join("My course.lattice-learning")),
+                &picks(&elsewhere.path().join("My course.sourcework-learning")),
             )
             .await?,
     )?;
@@ -303,7 +307,7 @@ async fn save_as_adds_the_extension_and_replaces_an_existing_pack_atomically() -
     let decoded = decode_learning_pack(&tokio::fs::read(&second.destination_path).await?)?;
     assert_eq!(decoded.manifest.pack_id, second.manifest.pack_id);
     // No temporary file is left beside the replaced pack.
-    assert_eq!(names(elsewhere.path())?, ["My course.lattice-learning"]);
+    assert_eq!(names(elsewhere.path())?, ["My course.sourcework-learning"]);
     Ok(())
 }
 
@@ -319,7 +323,7 @@ async fn save_as_never_replaces_a_pack_the_dialog_did_not_name() -> Result<()> {
         packs
             .save_as(
                 &move_request(&program_id),
-                &picks(&elsewhere.path().join("My course.lattice-learning")),
+                &picks(&elsewhere.path().join("My course.sourcework-learning")),
             )
             .await?,
     )?;
@@ -334,12 +338,12 @@ async fn save_as_never_replaces_a_pack_the_dialog_did_not_name() -> Result<()> {
         .expect_err("the existing pack was never confirmed");
     assert!(
         matches!(&error, AppError::InvalidInput(message)
-            if message.contains("My course.lattice-learning already exists")),
+            if message.contains("My course.sourcework-learning already exists")),
         "{error}"
     );
     let kept = decode_learning_pack(&tokio::fs::read(&existing.destination_path).await?)?;
     assert_eq!(kept.manifest.pack_id, existing.manifest.pack_id);
-    assert_eq!(names(elsewhere.path())?, ["My course.lattice-learning"]);
+    assert_eq!(names(elsewhere.path())?, ["My course.sourcework-learning"]);
     assert_eq!(packs.workspace(&program_id).await?.exports.len(), 1);
     Ok(())
 }

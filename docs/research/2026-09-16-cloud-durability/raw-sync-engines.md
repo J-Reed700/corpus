@@ -21,7 +21,7 @@ Before the market survey, three facts about Sourcework that materially affect th
 | Existing server scaffold is a **document-only** op-log, not a general row-sync | `crates/sourcework-sync/migrations/0001_sync_init.sql` — tables `devices`, `document_heads`, `document_ops` (`seq BIGSERIAL`, `client_op_id`, `base_version`, `path/title/content/content_hash`), `device_checkpoints` | The shape is right (monotonic server seq + per-device checkpoint + client op id for idempotency) but it only models documents. Generalizing it to ~15 tables is the actual work, not a rewrite. |
 | sqlx `0.8` (sqlite, no `load-extension` feature), Tauri `=2.9.5` | `crates/sourcework-desktop/Cargo.toml:44,65` | sqlx 0.8 *does* support runtime-loadable extensions behind the `load-extension` feature (`unsafe fn extension()`), so cr-sqlite/Graft-style extensions are technically loadable. |
 
-One architectural recommendation that applies **regardless of which engine you pick**: split the SQLite file in two — a small `lattice.db` with the ~15 syncable tables, and a separate `derived.db` (or several) for the embedding tables, attached via `ATTACH` where joins are needed. Several of the candidate engines (Turso especially) replicate whole database files and have no per-table filter. Doing this split first de-risks every option and is useful on its own (backup size, vacuum, corruption blast radius).
+One architectural recommendation that applies **regardless of which engine you pick**: split the SQLite file in two — a small `sourcework.db` with the ~15 syncable tables, and a separate `derived.db` (or several) for the embedding tables, attached via `ATTACH` where joins are needed. Several of the candidate engines (Turso especially) replicate whole database files and have no per-table filter. Doing this split first de-risks every option and is useful on its own (backup size, vacuum, corruption blast radius).
 
 ---
 
@@ -322,7 +322,7 @@ Since this is my #1 recommendation, here's the concrete checklist, grounded in t
 
 ## Recommended next step
 
-A one-week spike that costs little and de-risks everything: **split the SQLite file** into `lattice.db` (15 syncable tables) and `derived.db` (embeddings, FTS, caches), with `ATTACH` for cross-joins. This is required by option #3, makes option #2 cleaner, is pure upside for #1, and independently improves backup size and corruption blast radius. Do it before choosing an engine, not after.
+A one-week spike that costs little and de-risks everything: **split the SQLite file** into `sourcework.db` (15 syncable tables) and `derived.db` (embeddings, FTS, caches), with `ATTACH` for cross-joins. This is required by option #3, makes option #2 cleaner, is pure upside for #1, and independently improves backup size and corruption blast radius. Do it before choosing an engine, not after.
 
 ---
 

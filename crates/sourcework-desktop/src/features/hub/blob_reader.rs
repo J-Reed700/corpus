@@ -120,7 +120,7 @@ impl BlobReader for CasBlobReader {
             if cas_owned {
                 // CAS blobs may sit under `<data_dir>/files` in headless `--data-dir`
                 // mode, so `cas.owns(&canonical)` already confines them away from
-                // `lattice.db` / `settings.json` / `master.key`; still enforce
+                // `sourcework.db` / `settings.json` / `master.key`; still enforce
                 // OS/credential blocks.
                 if reject_sensitive_path(&canonical, None).is_err() {
                     return Err(HubError::NotFound);
@@ -255,8 +255,8 @@ mod tests {
             .with_file_access(file_access);
         let scope = sync_scope();
 
-        // 1. Sensitive `data_dir` file (`lattice.db`) must be rejected.
-        let secret_db = data_dir.join("lattice.db");
+        // 1. Sensitive `data_dir` file (`sourcework.db`) must be rejected.
+        let secret_db = data_dir.join("sourcework.db");
         std::fs::write(&secret_db, b"sqlite-secret-bytes").unwrap();
         let d_db = seed_doc(&pool, "doc_db", &secret_db, b"sqlite-secret-bytes").await;
         assert!(matches!(
@@ -291,7 +291,7 @@ mod tests {
             let d_cas_escape_db = seed_doc(
                 &pool,
                 "doc_cas_escape_db",
-                &cas_link_data.join("lattice.db"),
+                &cas_link_data.join("sourcework.db"),
                 b"cas-escape-db",
             )
             .await;
@@ -319,7 +319,7 @@ mod tests {
             let d_allowed_escape = seed_doc(
                 &pool,
                 "doc_allowed_escape",
-                &allowed_link_data.join("lattice.db"),
+                &allowed_link_data.join("sourcework.db"),
                 b"allowed-escape-db",
             )
             .await;

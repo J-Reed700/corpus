@@ -60,7 +60,7 @@ app's runtime libraries from the package's own `Depends`.
 
 1. Starts the installed app and waits for its window.
 2. Waits for the "Set up AI" dialog and clicks **Install**.
-3. Reads the `models` table in `~/.local/share/tech.lattice.app/lattice.db`
+3. Reads the `models` table in `~/.local/share/tech.lattice.app/sourcework.db`
    until one chat model and one embedding model are downloaded and active.
    Nothing else is clicked: the download saga activates them itself.
 4. Opens Chat, starts a conversation with Ctrl+N, types a question, presses

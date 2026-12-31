@@ -1,7 +1,7 @@
 //! "Your folders": every folder picked in the Explorer, with its threads and
 //! what its index holds.
 //!
-//! The rows are `explorer_folders` in `lattice.db`; the indexes are the
+//! The rows are `explorer_folders` in `sourcework.db`; the indexes are the
 //! directories under `<data_dir>/folder-index/`, read without opening them.
 //! An index directory with no row (one made before the list existed) is
 //! adopted the next time the list is read, under the root its meta records.

@@ -278,6 +278,14 @@ pub struct BackupAdapter {
 }
 
 impl BackupAdapter {
+    /// Prepares the copy of a backup that is about to become the library.
+    async fn settle_restored(&self, copy: &Path) -> Result<(), AppError> {
+        sourcework_store::file_intents::forget_all_in(copy).await?;
+        let settings_file = self.db_path.with_file_name("settings.json");
+        sourcework_store::moved_folders::update_paths_in_backup(copy, Some(&settings_file)).await?;
+        Ok(())
+    }
+
     /// `VACUUM INTO` the live database at `destination`, replacing an older
     /// safety copy. `VACUUM INTO` refuses an existing file, and a stale copy
     /// from an earlier restore is worth less than a current one.
@@ -531,13 +539,9 @@ impl BackupPort for BackupAdapter {
         let temp_path = self.db_path.with_extension("db.restoring");
 
         let copied = match tokio::fs::copy(&path, &temp_path).await {
-            Ok(_) => sourcework_store::file_intents::forget_all_in(&temp_path)
-                .await
-                .map_err(|e| {
-                    std::io::Error::other(format!(
-                        "could not clear the restored database's file records: {e}"
-                    ))
-                }),
+            Ok(_) => self.settle_restored(&temp_path).await.map_err(|e| {
+                std::io::Error::other(format!("could not prepare the restored database: {e}"))
+            }),
             Err(e) => Err(e),
         };
         match copied {

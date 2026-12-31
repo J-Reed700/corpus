@@ -115,7 +115,7 @@ impl Logger {
 
     fn get_current_log_path(&self) -> PathBuf {
         let date = Local::now().format("%Y-%m-%d");
-        self.log_dir.join(format!("lattice-{}.log", date))
+        self.log_dir.join(format!("sourcework-{}.log", date))
     }
 
     fn open_log_file(&self, path: &PathBuf) -> std::io::Result<File> {
@@ -157,7 +157,7 @@ impl Logger {
         let current_path = self.get_current_log_path();
         if current_path.exists() {
             let timestamp = Local::now().format("%Y-%m-%d-%H%M%S");
-            let rotated_path = self.log_dir.join(format!("lattice-{}.log", timestamp));
+            let rotated_path = self.log_dir.join(format!("sourcework-{}.log", timestamp));
             fs::rename(&current_path, &rotated_path)?;
         }
 

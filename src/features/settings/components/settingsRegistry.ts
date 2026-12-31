@@ -646,7 +646,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'vault',
     section: 'Folder & Sync',
     label: 'Vault folder & markdown mirror',
-    description: 'Choose the ~/Lattice mirror path, backfill notes, and watch external edits.',
+    description: 'Choose the ~/Sourcework mirror path, backfill notes, and watch external edits.',
     keywords: ['vault', 'folder', 'markdown', 'mirror', 'sync', 'obsidian', 'external edits'],
   },
   // Storage & Backups — Memory Hub

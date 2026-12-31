@@ -88,11 +88,21 @@ Only these things, and only when you use them:
 
 In Sourcework's app data folder: `~/Library/Application Support/tech.lattice.app/` on macOS, `%APPDATA%\tech.lattice.app\` on Windows, and `~/.local/share/tech.lattice.app/` on Linux. A few things live elsewhere:
 
-- Downloaded models are in `~/.cache/lattice/models/`.
-- Sourcework's copies of imported files are in `~/.lattice/files/`.
-- Log files are in a separate `lattice/logs` folder.
+- Downloaded models are in `~/.cache/sourcework/models/`.
+- Sourcework's copies of imported files are in `~/.sourcework/files/`.
+- Log files are in a separate `sourcework/logs` folder.
 
 The full table is in [Troubleshooting](troubleshooting.md#where-sourcework-keeps-things).
+
+### What happened to my Lattice files?
+
+Sourcework used to be called Lattice. The first time it starts, it renames what Lattice kept, once:
+
+- `~/.lattice` becomes `~/.sourcework`, and the downloaded models move with their folder to `~/.cache/sourcework`.
+- Your notes folder `~/Lattice` becomes `~/Sourcework`. If you chose a notes folder yourself, or already have a folder called `Sourcework`, your notes stay where they are. If another app, such as Obsidian, opens `~/Lattice`, point it at the new folder.
+- The database `lattice.db` becomes `sourcework.db`. A copy from before the change is kept in `backups/before-sourcework-names.db` in the app data folder; delete it when you no longer want it.
+
+Nothing is deleted, and if the change is interrupted, the next start finishes it. Quit Lattice first if it is still running. Backups and course files made with Lattice still open.
 
 ### Is the database encrypted?
 
@@ -177,7 +187,7 @@ Without the model, and on Windows and Linux, pages that are only images are skip
 
 ### Can I get my notes as plain files?
 
-Yes. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, and Sourcework writes your notes as Markdown files in `~/Lattice` (or a folder you choose). **Watch for external edits** brings changes you make in other editors back into Sourcework.
+Yes. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Vault**, and Sourcework writes your notes as Markdown files in `~/Sourcework` (or a folder you choose). **Watch for external edits** brings changes you make in other editors back into Sourcework.
 
 ### Does it support languages other than English?
 
@@ -202,7 +212,7 @@ Turn on off-device backup in **Settings → Storage & Backups → Vault**:
 3. Optionally set a passphrase.
 4. Choose a folder: one your cloud storage app syncs, a NAS, or a USB drive.
 
-Sourcework then writes one encrypted `.lattice-backup` file about once a day while it's running, into a `Lattice Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
+Sourcework then writes one encrypted `.sourcework-backup` file about once a day while it's running, into a `Sourcework Backups` folder inside the folder you chose. **Back up now** writes one immediately. It keeps the newest five archives, and you can change that with **Archives to keep**.
 
 Each archive contains:
 
@@ -260,7 +270,7 @@ Explorer is different: while a folder is open there, its index is updated as its
 
 ### What's it built with?
 
-Tauri 2, with a Rust backend and a React and TypeScript interface. Data is stored in SQLite (`lattice.db`), with SQLite full-text search for keywords and a USearch vector index for meaning.
+Tauri 2, with a Rust backend and a React and TypeScript interface. Data is stored in SQLite (`sourcework.db`), with SQLite full-text search for keywords and a USearch vector index for meaning.
 
 ### Which AI components does it use?
 

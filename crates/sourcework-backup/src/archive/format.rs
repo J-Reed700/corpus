@@ -1,4 +1,4 @@
-//! On-disk format of a `.lattice-backup` archive (format version 1).
+//! On-disk format of a `.sourcework-backup` archive (format version 1).
 //!
 //! This file is the shared contract between the crypto, payload, and
 //! orchestration halves of the archive feature. Change it only with the
@@ -41,12 +41,17 @@ pub const MAX_ARGON2_T_COST: u32 = 16;
 pub const MIN_ARGON2_P_COST: u32 = 1;
 pub const MAX_ARGON2_P_COST: u32 = 8;
 /// Archive file extension (no leading dot).
-pub const ARCHIVE_EXTENSION: &str = "lattice-backup";
+pub const ARCHIVE_EXTENSION: &str = "sourcework-backup";
 /// Subfolder created inside the user's chosen destination.
-pub const ARCHIVE_SUBDIR: &str = "Lattice Backups";
+pub const ARCHIVE_SUBDIR: &str = "Sourcework Backups";
 /// Archive filename prefix; full name is
-/// `lattice-backup-<YYYYMMDDTHHMMSSZ>.lattice-backup`.
-pub const ARCHIVE_PREFIX: &str = "lattice-backup-";
+/// `sourcework-backup-<YYYYMMDDTHHMMSSZ>.sourcework-backup`.
+pub const ARCHIVE_PREFIX: &str = "sourcework-backup-";
+/// The folder, prefix and extension of archives written while the app was
+/// called Lattice. A user's old backups keep their file names and stay readable.
+pub const FORMER_ARCHIVE_SUBDIR: &str = "Lattice Backups";
+const FORMER_ARCHIVE_PREFIX: &str = "lattice-backup-";
+pub const FORMER_ARCHIVE_EXTENSION: &str = "lattice-backup";
 /// Suffix used while the file is being written; renamed away on success.
 pub const PART_SUFFIX: &str = ".part";
 /// Name of the first tar entry.
@@ -57,22 +62,22 @@ pub const DB_ENTRY: &str = "db/lattice.db";
 pub const FILES_ENTRY_PREFIX: &str = "files/";
 /// Tar directory prefix of the vault markdown folder.
 pub const VAULT_ENTRY_PREFIX: &str = "vault/";
-/// Tar directory prefix of the saved web articles (`~/.lattice/web-archive`),
+/// Tar directory prefix of the saved web articles (`~/.sourcework/web-archive`),
 /// which web documents' `file_path` points into.
 pub const WEB_ARCHIVE_ENTRY_PREFIX: &str = "web-archive/";
 /// Tar directory prefix of the frozen web page copies
-/// (`~/.lattice/web-snapshots`), whose rows ride in the database.
+/// (`~/.sourcework/web-snapshots`), whose rows ride in the database.
 pub const WEB_SNAPSHOTS_ENTRY_PREFIX: &str = "web-snapshots/";
 
 /// The frozen web page copies live beside the saved web articles; both roots
-/// are children of `~/.lattice`, so the backup derives one from the other.
+/// are children of `~/.sourcework`, so the backup derives one from the other.
 pub fn web_snapshots_root_beside(web_archive_root: &std::path::Path) -> Option<std::path::PathBuf> {
     web_archive_root
         .parent()
         .map(|sourcework| sourcework.join(WEB_SNAPSHOTS_ENTRY_PREFIX.trim_end_matches('/')))
 }
 /// Tar directory prefix of the pictures chat answers show
-/// (`~/.lattice/chat-images`), whose rows ride in the database.
+/// (`~/.sourcework/chat-images`), whose rows ride in the database.
 pub const CHAT_IMAGES_ENTRY_PREFIX: &str = "chat-images/";
 
 /// The chat pictures live beside the saved web articles too, so the backup
@@ -84,7 +89,7 @@ pub fn chat_images_root_beside(web_archive_root: &std::path::Path) -> Option<std
 }
 
 /// Where `library_owner` looks for the post-restore adoption marker: in
-/// `~/.lattice` beside `files/` or `web-archive/`, not inside `app_data_dir`.
+/// `~/.sourcework` beside `files/` or `web-archive/`, not inside `app_data_dir`.
 pub fn owner_restore_marker_beside(
     files_root: Option<&std::path::Path>,
     web_archive_root: Option<&std::path::Path>,
@@ -103,7 +108,7 @@ pub const CIPHER_ID: &str = "chacha20poly1305-stream-be32";
 pub const COMPRESSION_ID: &str = "zstd";
 
 /// HKDF info strings. Never reuse one for a different purpose.
-pub const INFO_FILE_KEY: &[u8] = b"lattice-backup-file-key-v1";
+pub const INFO_FILE_KEY: &[u8] = b"sourcework-backup-file-key-v1";
 pub const INFO_RECOVERY_KEK: &[u8] = b"lattice-backup-recovery-kek-v1";
 pub const INFO_KCV: &[u8] = b"lattice-backup-kcv-v1";
 /// AEAD associated data for the two slot kinds.
@@ -362,9 +367,22 @@ pub fn archive_file_name(now: chrono::DateTime<chrono::Utc>) -> String {
 /// True when `name` looks like a file this app wrote (used by retention so we
 /// only ever delete our own files in the destination folder).
 pub fn is_archive_file_name(name: &str) -> bool {
-    name.starts_with(ARCHIVE_PREFIX)
-        && name.ends_with(&format!(".{ARCHIVE_EXTENSION}"))
-        && !name.ends_with(PART_SUFFIX)
+    archive_stamp(name).is_some()
+}
+
+/// The `<YYYYMMDDTHHMMSSZ>` of an archive's file name, which orders archives
+/// by age whatever the app was called when it wrote them.
+pub fn archive_stamp(name: &str) -> Option<&str> {
+    [
+        (ARCHIVE_PREFIX, ARCHIVE_EXTENSION),
+        (FORMER_ARCHIVE_PREFIX, FORMER_ARCHIVE_EXTENSION),
+    ]
+    .into_iter()
+    .find_map(|(prefix, extension)| {
+        name.strip_prefix(prefix)?
+            .strip_suffix(extension)?
+            .strip_suffix('.')
+    })
 }
 
 #[cfg(test)]
@@ -424,10 +442,16 @@ mod tests {
             .map(|d| d.with_timezone(&chrono::Utc))
             .unwrap_or_default();
         let name = archive_file_name(ts);
-        assert_eq!(name, "lattice-backup-20260916T123456Z.lattice-backup");
+        assert_eq!(name, "sourcework-backup-20260916T123456Z.sourcework-backup");
         assert!(is_archive_file_name(&name));
         assert!(!is_archive_file_name(&format!("{name}{PART_SUFFIX}")));
         assert!(!is_archive_file_name("notes.md"));
+        assert_eq!(archive_stamp(&name), Some("20260916T123456Z"));
+        assert_eq!(
+            archive_stamp("lattice-backup-20250916T123456Z.lattice-backup"),
+            Some("20250916T123456Z")
+        );
+        assert!(!is_archive_file_name("notes.lattice-backup"));
     }
 
     #[test]

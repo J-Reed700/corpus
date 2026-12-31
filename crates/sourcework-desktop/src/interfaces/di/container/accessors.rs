@@ -133,7 +133,7 @@ impl Container {
         std::sync::Arc<crate::features::model_management::header_source::HuggingFaceHeaderSource>,
     > {
         let cache = dirs::cache_dir()
-            .map(|path| path.join("lattice"))
+            .map(|path| path.join("sourcework"))
             .unwrap_or_else(|| self.core.data_dir().join("cache"))
             .join("gguf-headers");
         crate::features::model_management::header_source::HuggingFaceHeaderSource::new(cache)

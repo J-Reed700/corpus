@@ -147,8 +147,8 @@ mod tests {
     #[tokio::test]
     async fn renames_a_file_over_another_and_reports_one_that_is_missing() {
         let temp = tempfile::tempdir().unwrap();
-        let restored = temp.path().join("lattice.db.restoring");
-        let live = temp.path().join("lattice.db");
+        let restored = temp.path().join("sourcework.db.restoring");
+        let live = temp.path().join("sourcework.db");
         std::fs::write(&restored, b"restored").unwrap();
         std::fs::write(&live, b"live").unwrap();
 
@@ -177,8 +177,8 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
 
         let temp = tempfile::tempdir().unwrap();
-        let restored = temp.path().join("lattice.db.restoring");
-        let live = temp.path().join("lattice.db");
+        let restored = temp.path().join("sourcework.db.restoring");
+        let live = temp.path().join("sourcework.db");
         std::fs::write(&restored, b"restored").unwrap();
         std::fs::write(&live, b"live").unwrap();
         let still_open = std::fs::OpenOptions::new()

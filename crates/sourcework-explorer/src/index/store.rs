@@ -2,7 +2,7 @@
 //!
 //! Each indexed folder gets a directory under `<data_dir>/folder-index/`,
 //! named for its root, holding a passage index
-//! (`sourcework_index::passage_index`). Nothing goes into `lattice.db`:
+//! (`sourcework_index::passage_index`). Nothing goes into `sourcework.db`:
 //! backups copy that file whole and would carry every indexed repository,
 //! and a separate store cannot leak into library search.
 //!
@@ -10,7 +10,7 @@
 //! root and stamped `size:mtime`; its passages are spans of lines. Each store
 //! records its root, when it was last opened, and when its last full run
 //! finished, so a closed folder can be described and a parent's index found by
-//! reading a handful of small databases. The folders list in `lattice.db` names
+//! reading a handful of small databases. The folders list in `sourcework.db` names
 //! the folders; these directories hold what each index is.
 
 use sha2::{Digest, Sha256};

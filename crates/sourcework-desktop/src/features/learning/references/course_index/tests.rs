@@ -479,8 +479,8 @@ async fn without_an_embedding_model_startup_queues_nothing() -> Result<()> {
 /// that has never been indexed: the text-only step from an empty index
 /// directory, then the same step again. It runs against a copy of the app's
 /// database, never the live one:
-/// `sqlite3 "$HOME/Library/Application Support/tech.lattice.app/lattice.db" ".backup '<dir>/lattice.db'"`,
-/// then `SOURCEWORK_DB_COPY=<dir>/lattice.db SOURCEWORK_COURSE=<program id>`.
+/// `sqlite3 "$HOME/Library/Application Support/tech.lattice.app/sourcework.db" ".backup '<dir>/sourcework.db'"`,
+/// then `SOURCEWORK_DB_COPY=<dir>/sourcework.db SOURCEWORK_COURSE=<program id>`.
 #[tokio::test]
 #[ignore = "requires SOURCEWORK_DB_COPY (a copy of the app's database) and SOURCEWORK_COURSE"]
 async fn a_first_command_on_a_real_unindexed_course_is_timed() -> Result<()> {

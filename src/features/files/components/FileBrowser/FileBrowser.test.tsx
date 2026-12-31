@@ -339,9 +339,9 @@ describe('FileBrowser', () => {
 
     it('previews a saved web article from its own path, without asking to open it', async () => {
       render(<FileBrowser />);
-      await open(doc('bread', { filePath: '/data/.lattice/web-archive/example.org/bread/article.md', category: 'web', fileType: 'html', web: true, typeBucket: 'Web' }));
+      await open(doc('bread', { filePath: '/data/.sourcework/web-archive/example.org/bread/article.md', category: 'web', fileType: 'html', web: true, typeBucket: 'Web' }));
       expect(h.openDocumentFile).not.toHaveBeenCalled();
-      await waitFor(() => expect(preview().source?.filePath).toBe('/data/.lattice/web-archive/example.org/bread/article.md'));
+      await waitFor(() => expect(preview().source?.filePath).toBe('/data/.sourcework/web-archive/example.org/bread/article.md'));
     });
 
     it('resolves a relative path before previewing', async () => {

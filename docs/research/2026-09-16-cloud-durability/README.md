@@ -10,9 +10,9 @@ What a full backup has to cover, from the codebase:
 
 | Data | Where it lives | Backup? |
 |---|---|---|
-| Notes, tags, favorites, decks, reviews, conversations, daily notes, settings | SQLite (`lattice.db`) | Yes |
+| Notes, tags, favorites, decks, reviews, conversations, daily notes, settings | SQLite (`sourcework.db`) | Yes |
 | Text/image embeddings, cluster runs, model catalog cache | SQLite, same file | **No.** Re-derivable, and likely most of the file size |
-| Imported source documents (PDF/DOCX) | `~/.lattice/files/{sha256}/name.ext` (content-addressed library) | Yes |
+| Imported source documents (PDF/DOCX) | `~/.sourcework/files/{sha256}/name.ext` (content-addressed library) | Yes |
 | Vault markdown | User's vault folder on disk | Yes (users may already sync it themselves) |
 | Downloaded models | Model dir | No |
 
@@ -24,7 +24,7 @@ Ship an **encrypted snapshot archive written to a user-chosen folder** first. It
 
 ## Phase 1: encrypted backup archive to a folder (do this now)
 
-**What it is.** A scheduled job produces one timestamped `.lattice-backup` file: a consistent SQLite snapshot with embedding tables excluded, plus the files library and the vault, tarred, zstd-compressed, encrypted client-side, with a manifest. The user picks the destination with the native folder picker. If they pick their iCloud Drive or Dropbox folder, that cloud provider does the off-site part.
+**What it is.** A scheduled job produces one timestamped `.sourcework-backup` file: a consistent SQLite snapshot with embedding tables excluded, plus the files library and the vault, tarred, zstd-compressed, encrypted client-side, with a manifest. The user picks the destination with the native folder picker. If they pick their iCloud Drive or Dropbox folder, that cloud provider does the off-site part.
 
 **Why first.** Zero servers, zero storage cost, zero data processing agreements, zero OAuth review queues, and it is the market norm (Bear, Joplin filesystem target, Anki `.colpkg`, Cryptomator). It directly answers "my drive died".
 
@@ -43,7 +43,7 @@ Ship an **encrypted snapshot archive written to a user-chosen folder** first. It
 
 **The restore hazard.** Cloud sync clients evict files. On macOS an evicted iCloud file reports its full size in `stat()` but `st_blocks == 0` and carries the `SF_DATALESS` flag; reading it blocks for the whole download with no progress and fails offline. Measured in the research: 5.6 seconds to read one byte of a 4 KB dataless file. OneDrive Files On-Demand and Dropbox online-only placeholders behave the same way. Before opening a backup for restore, probe for dataless or placeholder state and show a real "downloading" state rather than a hung spinner.
 
-**The one hard rule.** The live `lattice.db`, `-wal`, and `-shm` must never sit inside a synced folder. SQLite's own docs tell app authors to block that. Anki and Obsidian document corruption from it. The current FAQ workaround ("store the database on Dropbox") should be retired once Phase 1 ships, and the app should warn if it detects its data directory inside a cloud folder.
+**The one hard rule.** The live `sourcework.db`, `-wal`, and `-shm` must never sit inside a synced folder. SQLite's own docs tell app authors to block that. Anki and Obsidian document corruption from it. The current FAQ workaround ("store the database on Dropbox") should be retired once Phase 1 ships, and the app should warn if it detects its data directory inside a cloud folder.
 
 **Effort.** About one focused week for one person: snapshot + exclusion, archive + crypto envelope, scheduler wiring, restore with placeholder detection, recovery-code UX. The crypto, archive, and detection pieces are mechanical and split cleanly across parallel agents.
 

@@ -10,7 +10,7 @@
 //! store, the line chunker, the embedding loop and the live directories are
 //! shared there; what a folder is (its walk, ignore rules, file bound,
 //! sub-folder reuse, watcher and status) is here. The index itself is not
-//! written to `lattice.db`; its builds are jobs
+//! written to `sourcework.db`; its builds are jobs
 //! there, which the renderer follows on `jobs://status`. A build starts when
 //! a folder is picked, resumes incrementally when it is opened again or the
 //! app restarts, and the open folder follows edits through a watcher.

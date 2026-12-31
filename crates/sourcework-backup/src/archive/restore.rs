@@ -1,4 +1,4 @@
-//! Reading a `.lattice-backup` back onto a machine.
+//! Reading a `.sourcework-backup` back onto a machine.
 //!
 //! Restore is the dangerous half of the feature: it replaces the live
 //! database wholesale. The order below is the design document's, and each
@@ -85,9 +85,9 @@ pub struct ArchiveRestorer {
     settings_repo: Arc<dyn SettingsRepositoryPort>,
     key_store: Arc<MasterKeyStore>,
     /// Where restored blobs land. Injected for the same reason the writer
-    /// injects it: a test must never write into `~/.lattice/files`.
+    /// injects it: a test must never write into `~/.sourcework/files`.
     files_root: Option<PathBuf>,
-    /// Where restored web articles land (`~/.lattice/web-archive`).
+    /// Where restored web articles land (`~/.sourcework/web-archive`).
     web_archive_root: Option<PathBuf>,
 }
 
@@ -259,6 +259,23 @@ impl ArchiveRestorer {
                     "could not clear the restored database's file records: {e}"
                 ))
             })?;
+        let settings_file = self.app_data_dir.join("settings.json");
+        // repository-barrier-allow: settings.json is the file resource itself.
+        let settings_file = if settings_file.exists() {
+            Some(settings_file)
+        } else {
+            extracted.settings_file.clone()
+        };
+        sourcework_store::moved_folders::update_paths_in_backup(
+            &extracted.db_path,
+            settings_file.as_deref(),
+        )
+        .await
+        .map_err(|e| {
+            ArchiveError::Database(format!(
+                "could not update the restored database's paths: {e}"
+            ))
+        })?;
 
         let files_restored = self
             .merge_files_library(extracted.files_dir.as_deref())

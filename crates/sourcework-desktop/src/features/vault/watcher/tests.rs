@@ -90,7 +90,7 @@ async fn suppression_marks_and_clears_by_filename() {
 #[tokio::test]
 async fn suppression_keys_by_filename_across_path_shapes() {
     let reg = WriteSuppressionRegistry::new();
-    let written = PathBuf::from("/Users/me/Lattice/notes/abc-123.md");
+    let written = PathBuf::from("/Users/me/Sourcework/notes/abc-123.md");
     let observed = PathBuf::from("/Users/Me/sourcework/notes/abc-123.md");
     reg.mark_written(written).await;
     assert!(reg.was_just_written(&observed).await);

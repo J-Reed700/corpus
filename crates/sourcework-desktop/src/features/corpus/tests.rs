@@ -716,7 +716,7 @@ async fn composite_service_isolates_failing_catalog_provider() {
     ));
     let failing = Arc::new(FailingCatalog {
         provider: "library",
-        raw_error: "SQLITE_CORRUPT: /secret/path/lattice.db",
+        raw_error: "SQLITE_CORRUPT: /secret/path/sourcework.db",
     });
 
     let mut mixed = CompositeCorpusService::new();

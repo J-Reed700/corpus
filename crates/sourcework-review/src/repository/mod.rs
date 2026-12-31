@@ -1,4 +1,4 @@
-//! What Review keeps in `lattice.db`: reviews and their rounds (snapshots) with
+//! What Review keeps in `sourcework.db`: reviews and their rounds (snapshots) with
 //! the files each showed, discussions and their comments, "viewed" marks,
 //! saved filters, per-repository settings, and the text of versions of files
 //! that git does not keep.

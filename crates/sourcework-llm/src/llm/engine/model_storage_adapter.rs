@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 /// Filesystem-based model storage.
 ///
-/// Stores models in `~/.cache/lattice/models/` directory (unified location).
+/// Stores models in `~/.cache/sourcework/models/` directory (unified location).
 /// Each model is stored in its own subdirectory.
 pub struct FilesystemModelStorage {
     models_dir: PathBuf,
@@ -26,7 +26,7 @@ pub struct FilesystemModelStorage {
 impl FilesystemModelStorage {
     /// Create a new filesystem model storage.
     ///
-    /// Uses unified path: `~/.cache/lattice/models/`
+    /// Uses unified path: `~/.cache/sourcework/models/`
     /// Creates the directory if it doesn't exist.
     pub fn new(
         checksum_service: Arc<dyn ChecksumService>,
@@ -38,7 +38,7 @@ impl FilesystemModelStorage {
 
         let mut models_dir = PathBuf::from(home);
         models_dir.push(".cache");
-        models_dir.push("lattice");
+        models_dir.push("sourcework");
         models_dir.push("models");
 
         std::fs::create_dir_all(&models_dir)?;

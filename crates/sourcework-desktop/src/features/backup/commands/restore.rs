@@ -6,7 +6,7 @@ use sourcework_core::shared::fs::confinement::confine_to_root;
 use sourcework_core::shared::types::ValidatedFilePath;
 use std::path::PathBuf;
 
-/// Restores the database from a `.lattice-backup` file (format 1.0),
+/// Restores the database from a `.sourcework-backup` file (format 1.0),
 /// replacing all current documents, tags, conversations and settings. It is
 /// destructive and cannot be undone. The path is validated against traversal
 /// (CWE-22).

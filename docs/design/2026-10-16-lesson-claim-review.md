@@ -40,7 +40,7 @@ The loop is a feedback loop in the narrow sense (rejected variants are fed back)
 
 ### 1.3 Today's 180-second 500 loop: cause, confirmed as far as the client can see
 
-Log `~/Library/Application Support/lattice/logs/lattice.log.2026-10-16`, lines 17548-17620:
+Log `~/Library/Application Support/sourcework/logs/sourcework.log.2026-10-16`, lines 17548-17620:
 
 1. 22:03:21 section 1 of 2 repaired: `evaluated_prompt_tokens=64532 prompt_ms=121055` (533 tok/s), `slot=1`, cache pinned (`pins_slots=true`, scheduler sized `slots=2 window=Some(196608)` at line 5286).
 2. 22:03:21.497 section 2 of 2: `Capped the llama.cpp output reservation … requested=8192 allowed=1024 prompt_tokens=178491 window=131072` (`llm/llama_cpp/request.rs:42-56`). That figure is chars/4 × 1.5 (`request.rs:23-37`), so the raw estimate was ≈119k tokens. `measured_body` then re-counted with the server tokenizer and logged no second cap line (`request.rs:66-91`), which bounds the exact count at ≤ 122,880 (131,072 − 8,192): the request went out with a prompt of 98k–123k tokens and `max_tokens=8192`.

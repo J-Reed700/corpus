@@ -224,7 +224,7 @@ mod tests {
         for name in [
             "Qwen/Qwen3-Embedding-0.6B",
             "qwen3-embedding-0.6b",
-            "/home/me/.cache/lattice/models/qwen3-embedding-0.6b",
+            "/home/me/.cache/sourcework/models/qwen3-embedding-0.6b",
         ] {
             assert_eq!(prefixes_for(name), Some(&QWEN3_INSTRUCT), "{name}");
         }

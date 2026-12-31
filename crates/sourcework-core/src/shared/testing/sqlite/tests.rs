@@ -80,7 +80,7 @@ async fn each_migrated_database_is_its_own() {
 #[tokio::test]
 async fn a_written_database_opens_as_production_opens_it_with_nothing_left_to_migrate() {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("lattice.db");
+    let path = directory.path().join("sourcework.db");
     write_migrated(&path).await.unwrap();
 
     let pool = SqlitePoolOptions::new()

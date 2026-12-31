@@ -188,7 +188,7 @@ fn session_preserves_manifest_relative_file_name() {
     let session = DownloadSession::new(
         "download-id".to_string(),
         "https://example.test/onnx/model.onnx".to_string(),
-        std::path::PathBuf::from("/home/u/.cache/lattice/models/all-mpnet-base-v2/model.onnx"),
+        std::path::PathBuf::from("/home/u/.cache/sourcework/models/all-mpnet-base-v2/model.onnx"),
         Some(42),
         None,
     )

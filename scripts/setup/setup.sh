@@ -323,7 +323,9 @@ ensure_rust() {
 }
 
 # Node.js installed by this script lives here, outside any system path.
-TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/lattice/toolchain"
+TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/sourcework/toolchain"
+# Where it was while the app was called Lattice; ensure_node moves it once.
+FORMER_TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/lattice/toolchain"
 
 # package.json "engines.node" when present, otherwise what Vite 8 accepts
 # (the README's "Node.js 20.19+ or 22.12+").
@@ -350,6 +352,11 @@ node_satisfies() {
 }
 
 ensure_node() {
+  if [[ "$MODE" != check && -d "$FORMER_TOOLCHAIN_DIR" && ! -e "$TOOLCHAIN_DIR" ]]; then
+    mkdir -p "$(dirname "$TOOLCHAIN_DIR")"
+    mv "$FORMER_TOOLCHAIN_DIR" "$TOOLCHAIN_DIR"
+    rmdir "$(dirname "$FORMER_TOOLCHAIN_DIR")" 2>/dev/null || true
+  fi
   local own
   own="$(ls -d "$TOOLCHAIN_DIR"/node-v"$NODE_MAJOR".*/bin 2>/dev/null | sort -V | tail -n1 || true)"
   [[ -n "$own" ]] && export PATH="$own:$PATH"

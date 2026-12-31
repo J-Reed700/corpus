@@ -15,7 +15,7 @@ pub async fn setup_database(db_path: PathBuf) -> Result<db::DatabaseConnection> 
                               Suggested actions:\n\
                               - Close other instances of the application\n\
                               - Check folder permissions\n\
-                              - Delete lattice.db if corrupted (WARNING: loses data)\n\n\
+                              - Delete sourcework.db if corrupted (WARNING: loses data)\n\n\
                               Error: {}",
                 db_path, e
             ))
@@ -32,7 +32,7 @@ pub async fn setup_database(db_path: PathBuf) -> Result<db::DatabaseConnection> 
                               - Database version mismatch\n\n\
                               Suggested actions:\n\
                               - Free up disk space\n\
-                              - Delete lattice.db to recreate (WARNING: loses data)\n\
+                              - Delete sourcework.db to recreate (WARNING: loses data)\n\
                               - Reinstall the application\n\n\
                               Error: {}",
                 e
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn test_database_error_messages() {
-        let db_path = PathBuf::from("/test/lattice.db");
+        let db_path = PathBuf::from("/test/sourcework.db");
         let err = format!(
             "Failed to create database connection at {:?}.\n\n\
                           Possible causes:\n\
@@ -116,13 +116,13 @@ mod tests {
                           Suggested actions:\n\
                           - Close other instances of the application\n\
                           - Check folder permissions\n\
-                          - Delete lattice.db if corrupted (WARNING: loses data)\n\n\
+                          - Delete sourcework.db if corrupted (WARNING: loses data)\n\n\
                           Error: test error",
             db_path
         );
 
         assert!(err.contains("Database file is locked"));
         assert!(err.contains("Close other instances"));
-        assert!(err.contains("/test/lattice.db"));
+        assert!(err.contains("/test/sourcework.db"));
     }
 }

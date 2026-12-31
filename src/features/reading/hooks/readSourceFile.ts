@@ -5,7 +5,7 @@ import { isInternalFilesPath } from '@/shared/sources/libraryPaths';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
 import { assetUrl } from '@/utils/files/assetUrl';
 
-/** Paths inside `~/.lattice/files` match `assetProtocol.scope` in `tauri.conf.json`. */
+/** Paths inside `~/.sourcework/files` match `assetProtocol.scope` in `tauri.conf.json`. */
 export function isScopedAssetPath(path: string): boolean {
   return isInternalFilesPath(path);
 }

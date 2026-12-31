@@ -14976,7 +14976,7 @@ export type UserActionDto = { action: "confirm"; boundSourceVersionIds: string[]
 export type VaultConflictDto = { kind: "keptCopy"; id: string; noteId: string; noteTitle: string; copyId: string; copyTitle: string } | { kind: "setAside"; id: string; noteId: string; noteTitle: string; setAsidePath: string }
 export type VaultSettingsDto = {
 /**
- * Empty string = `~/Lattice`.
+ * Empty string = `~/Sourcework`.
  */
 vaultPath: string; enabled: boolean;
 /**

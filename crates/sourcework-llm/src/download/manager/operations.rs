@@ -455,7 +455,7 @@ impl DownloadManagerService {
             DownloadError::InvalidDestination(format!("Destination path {reason}"))
         })?;
 
-        let cache_root = dirs::cache_dir().map(|p| p.join("lattice"));
+        let cache_root = dirs::cache_dir().map(|p| p.join("sourcework"));
         let dot_cache_root = ModelPaths::cache_root().ok();
         // Model files arrive confined, so canonicalized (on Windows with the
         // `\\?\` prefix), while the roots are plain paths: each root is matched

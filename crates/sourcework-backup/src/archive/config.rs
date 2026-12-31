@@ -47,7 +47,7 @@ pub struct ArchiveConfig {
     #[serde(default = "default_version")]
     pub version: u8,
     /// The folder the user picked. Archives land in
-    /// `<destination>/Lattice Backups/`. `None` means "set up but turned off".
+    /// `<destination>/Sourcework Backups/`. `None` means "set up but turned off".
     #[serde(default)]
     pub destination: Option<PathBuf>,
     #[serde(default = "default_keep_count")]
@@ -241,7 +241,7 @@ mod tests {
             recovery_confirmed_at: Some("2026-09-16T12:00:00Z".to_string()),
             created_at: "2026-09-16T11:00:00Z".to_string(),
             last_success: Some(ArchiveRunRecord {
-                path: "/Users/x/CloudDocs/Lattice Backups/a.lattice-backup".to_string(),
+                path: "/Users/x/CloudDocs/Sourcework Backups/a.sourcework-backup".to_string(),
                 created_at: "2026-09-16T12:00:00Z".to_string(),
                 size: 123,
                 duration_ms: 4500,
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn destination_inside_app_data_dir_is_rejected() {
-        let app = Path::new("/Users/x/Library/Application Support/Lattice");
+        let app = Path::new("/Users/x/Library/Application Support/Sourcework");
         assert!(validate_destination(app, app).is_err());
         assert!(validate_destination(&app.join("backups"), app).is_err());
         assert!(validate_destination(Path::new("/Users/x/Dropbox"), app).is_ok());

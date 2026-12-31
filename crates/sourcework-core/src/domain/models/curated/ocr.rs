@@ -8,7 +8,7 @@ use crate::domain::models::selection::{ModelCategory, ModelMetadata, Performance
 /// downloaded under these two fixed names, whatever the remote files are
 /// called, so the OCR engine loads one layout:
 ///
-///     ~/.cache/lattice/models/<id>/{model.gguf, mmproj.gguf}
+///     ~/.cache/sourcework/models/<id>/{model.gguf, mmproj.gguf}
 pub const OCR_MODEL_FILE: &str = "model.gguf";
 
 /// Local name of an OCR entry's vision projector, passed as `--mmproj`.

@@ -695,7 +695,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
     assert_eq!(mapped_id.as_deref(), Some(stored_id.as_str()));
 
     // Remove must delete the mapped document completely (0 rows left), even
-    // though documents.file_path points into CAS (~/.lattice/files/<sha256>/...).
+    // though documents.file_path points into CAS (~/.sourcework/files/<sha256>/...).
     sink.remove(&note_path_str).await.unwrap();
     let doc_count_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents")
         .fetch_one(&pool)

@@ -19,7 +19,7 @@ pub const VOICE_TRANSCRIPTION_MODEL_ID: &str = "whisper-tiny-q8";
 /// Each file is downloaded under a **fixed local name** even though the remote
 /// name may be size-qualified, so the engine loads one stable layout:
 ///
-///     ~/.cache/lattice/models/<id>/{model.gguf, config.json, tokenizer.json}
+///     ~/.cache/sourcework/models/<id>/{model.gguf, config.json, tokenizer.json}
 ///
 /// `melfilters.bytes` is deliberately **not** downloaded: the 80-bin mel
 /// filterbank is a constant of the architecture, identical for every 80-mel

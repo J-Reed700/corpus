@@ -1,9 +1,9 @@
 //! # Passage index
 //!
-//! An index of passages on disk, kept apart from `lattice.db`: one directory
+//! An index of passages on disk, kept apart from `sourcework.db`: one directory
 //! per index, holding `passages.db` (documents, passages and an FTS5 index
 //! over them) and `vectors-<identity>.usearch`, keyed by the identity of the
-//! embedding model that made it. Backups copy `lattice.db` whole and would
+//! embedding model that made it. Backups copy `sourcework.db` whole and would
 //! carry every index; a directory of its own cannot leak into library search,
 //! and deleting an index is removing its directory.
 //!

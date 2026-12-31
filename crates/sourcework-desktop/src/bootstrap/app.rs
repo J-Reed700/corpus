@@ -130,7 +130,7 @@ struct AppDirectories {
 }
 
 /// Create the app's directories and take the library's cross-process lock. The
-/// lock comes before anything opens or migrates `lattice.db`, so a running
+/// lock comes before anything opens or migrates `sourcework.db`, so a running
 /// `sourcework-hub` or another desktop process cannot share the file.
 fn claim_directories(app_handle: &AppHandle) -> Result<AppDirectories, AppError> {
     let data = setup_app_directories(app_handle)?;
@@ -147,7 +147,7 @@ async fn open_container(
     data_dir: PathBuf,
     background: &Arc<BackgroundTasks>,
 ) -> Result<Container, AppError> {
-    let connection = setup_database(data_dir.join("lattice.db")).await?;
+    let connection = setup_database(super::former_names::settle(&data_dir).await?).await?;
     let container = Container::new(
         connection.database().clone(),
         Some(app_handle.clone()),

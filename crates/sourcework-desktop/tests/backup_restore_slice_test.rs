@@ -3,7 +3,7 @@
 //! Populates a real migrated app data directory (indexed documents + content-
 //! addressed blobs + FTS5 chunks, a journal/daily note, a conversation with
 //! user/assistant messages, and custom settings), seals an encrypted
-//! `.lattice-backup` archive (Argon2id + ChaCha20-Poly1305 STREAM), verifies
+//! `.sourcework-backup` archive (Argon2id + ChaCha20-Poly1305 STREAM), verifies
 //! wrong-passphrase, ciphertext-tamper, and header-AAD-tamper rejection without
 //! corrupting the target database, and proves 100% data fidelity after restoring
 //! into a fresh target directory.
@@ -252,7 +252,7 @@ async fn index_source_file(
 async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_state() -> TestResult {
     // --- 1. Populate a real migrated source app data directory ---
     let source_dir = tempfile::Builder::new()
-        .prefix("lattice-backup-source-")
+        .prefix("sourcework-backup-source-")
         .tempdir()?;
     let source_root = source_dir.path().canonicalize()?;
     let source_app_data = source_root.join("app-data");
@@ -269,7 +269,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     let source_settings_repo = Arc::new(SettingsRepository::new(source_app_data.clone()).await?);
     source_settings_repo.save_all(&custom_settings).await?;
 
-    let source_db_path = source_app_data.join("lattice.db");
+    let source_db_path = source_app_data.join("sourcework.db");
     let source_conn = setup_database(source_db_path.clone()).await?;
     let source_db = source_conn.database().clone();
 
@@ -495,7 +495,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     let target_web_archive_root = target_root.join("web-archive");
     std::fs::create_dir_all(&target_app_data)?;
 
-    let target_db_path = target_app_data.join("lattice.db");
+    let target_db_path = target_app_data.join("sourcework.db");
     let target_conn = setup_database(target_db_path.clone()).await?;
     let target_db = target_conn.database().clone();
 
@@ -565,7 +565,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     );
 
     // 3c. Flipping a byte in the ciphertext fails ChaCha20-Poly1305 AEAD authentication.
-    let tampered_ct_path = target_root.join("tampered-ciphertext.lattice-backup");
+    let tampered_ct_path = target_root.join("tampered-ciphertext.sourcework-backup");
     let mut ct_bytes = archive_bytes.clone();
     let last_byte = ct_bytes
         .last_mut()
@@ -582,7 +582,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     );
 
     // 3d. Modifying a valid JSON byte in the plaintext header fails AEAD associated-data check.
-    let tampered_hdr_path = target_root.join("tampered-header.lattice-backup");
+    let tampered_hdr_path = target_root.join("tampered-header.sourcework-backup");
     let mut hdr_bytes = archive_bytes.clone();
     let needle = b"\"created_at\":\"";
     let header_slice = hdr_bytes

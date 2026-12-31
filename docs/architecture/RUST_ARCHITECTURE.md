@@ -16,7 +16,7 @@ Sixteen Tauri-free library, engine, adapter, and transport crates sit alongside
 | `sourcework-index` | Per-directory passage indexes and USearch vector indexes | `sourcework-core` |
 | `sourcework-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `sourcework-core` |
 | `sourcework-audio` | On-device Whisper and Kokoro speech engines on Candle | `sourcework-core` |
-| `sourcework-backup` | Local SQLite backups, encrypted `.lattice-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
+| `sourcework-backup` | Local SQLite backups, encrypted `.sourcework-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
 | `sourcework-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `sourcework-core`, `sourcework-index`, `sourcework-store` |
 | `sourcework-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `sourcework-core`, `sourcework-index`, `sourcework-store` |
 | `sourcework-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `sourcework-core`, `sourcework-store` |
@@ -432,7 +432,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 ## Backup archives
 
 - `crates/sourcework-backup` (`archive/`, re-exported at `features/backup/archive`)
-  writes encrypted `.lattice-backup` files to a user-chosen folder, with the
+  writes encrypted `.sourcework-backup` files to a user-chosen folder, with the
   Tauri plugin, native file/folder pickers, commands, and DI wiring kept in
   `crates/sourcework-desktop/src/features/backup/`. Design and as-built notes:
   `docs/design/2026-09-16-encrypted-backup-archive.md`.
@@ -447,10 +447,10 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 ## Library blobs
 
 - Imported files are copied into a content-addressed library,
-  `~/.lattice/files/{sha256}/{filename}`, and `documents.checksum` is that same
+  `~/.sourcework/files/{sha256}/{filename}`, and `documents.checksum` is that same
   digest. Design: `docs/design/2026-09-16-library-blob-lifecycle.md`.
 - `shared/fs/roots.rs` resolves the two roots kept outside the app data
-  directory, `~/.lattice/files` and `~/.lattice/web-archive`; both hold user
+  directory, `~/.sourcework/files` and `~/.sourcework/web-archive`; both hold user
   content a backup must carry.
 - Ownership rule: Sourcework deletes a file from disk only when it owns the file.
   Library blobs are removed by hash through `ContentAddressedStoragePort`,
@@ -485,7 +485,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - `explorer/index` keeps a semantic index per folder under
   `<data_dir>/folder-index/`: a passage index
   (sourcework-index's `passage_index`), which is a `passages.db` and a vectors file
-  keyed by the embedding identity. The index lives outside `lattice.db`, so
+  keyed by the embedding identity. The index lives outside `sourcework.db`, so
   backups do not carry it; it is rebuilt from the folder. Its search is the
   library's hybrid search (`HybridSearchTrait`), built over the folder's own
   stores by the `HybridSearchFactory` port the composition root wires. A watcher follows edits while the
@@ -497,7 +497,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   folder uses its own index when it has one, else the deepest enclosing
   index, limited to its sub-tree. Nothing evicts an index; only the user
   deletes one. Design: `docs/design/2026-10-02-folder-index.md`.
-- The folder list is the `explorer_folders` table in `lattice.db`
+- The folder list is the `explorer_folders` table in `sourcework.db`
   (migration `20261002110000_explorer_folders.sql`, SQL in
   `explorer/repository.rs`, assembly in `explorer/folders.rs`). Opening an
   index upserts the folder's row, and listing adopts index directories that
@@ -536,7 +536,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   live in `runtime/guest/` behind the default-on `learning-labs` cargo feature;
   without it the built-in runtimes report themselves unavailable. The compiled
   interpreter is cached under the OS cache directory
-  (`lattice/learning-python/`). Container presets (`runtime_catalog.rs`,
+  (`sourcework/learning-python/`). Container presets (`runtime_catalog.rs`,
   `lab_runtime.rs`) run fixed argv templates under Docker or Podman.
   Portability packs are stored under `<data_dir>/learning-packs/`.
 - Flashcards are part of Learning's Recall (sourcework-learning's `recall/`); there is no

@@ -227,7 +227,7 @@ describe('ContextMenu', () => {
   });
 
   it('treats an archived web copy as a web page', () => {
-    renderMenu({ doc: { ...herbal, filePath: '/data/.lattice/web-archive/x.html', category: 'web', web: true, typeBucket: 'Web' } });
+    renderMenu({ doc: { ...herbal, filePath: '/data/.sourcework/web-archive/x.html', category: 'web', web: true, typeBucket: 'Web' } });
     expect(item('Reindex')).toBeDisabled();
   });
 

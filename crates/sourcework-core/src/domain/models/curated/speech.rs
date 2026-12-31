@@ -16,7 +16,7 @@
 //! files stored outside LFS). They download under fixed local names, one
 //! directory per entry, which the speech engine reads:
 //!
-//!     ~/.cache/lattice/models/<id>/{kokoro-v1_0.json, kokoro-v1_0.pth,
+//!     ~/.cache/sourcework/models/<id>/{kokoro-v1_0.json, kokoro-v1_0.pth,
 //!         misaki-*.json, misaki-g2p-*.*, voice-<voice>.bin}
 //!
 //! The voices are the onnx-community float32 packs, byte-identical to the

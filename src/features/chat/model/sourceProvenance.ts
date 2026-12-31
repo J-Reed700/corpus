@@ -21,7 +21,7 @@ const NOTE_BASENAME =
 /**
  * True when a cited file is one of the user's own workspace notes.
  *
- * `vaultPath` may be an empty string, which means the default `~/Lattice` —
+ * `vaultPath` may be an empty string, which means the default `~/Sourcework` —
  * a path the frontend cannot expand. Hence the second, path-independent test:
  * a `/notes/` segment plus a UUID basename, which is exactly the shape
  * `features/vault/writeback.rs` writes and nothing else produces.

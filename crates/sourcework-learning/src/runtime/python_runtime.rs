@@ -85,7 +85,7 @@ impl PythonRuntime {
 
 #[cfg(not(test))]
 fn module_cache_dir() -> Option<PathBuf> {
-    dirs::cache_dir().map(|directory| directory.join("lattice").join("learning-python"))
+    dirs::cache_dir().map(|directory| directory.join("sourcework").join("learning-python"))
 }
 
 #[cfg(test)]
@@ -95,7 +95,7 @@ fn module_cache_dir() -> Option<PathBuf> {
 
 #[cfg(any(test, feature = "test-support"))]
 fn test_module_cache() -> Option<PathBuf> {
-    Some(std::env::temp_dir().join("lattice-learning-python-test-modules"))
+    Some(std::env::temp_dir().join("sourcework-learning-python-test-modules"))
 }
 
 #[cfg(any(test, feature = "test-support"))]
