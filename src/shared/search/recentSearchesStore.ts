@@ -14,14 +14,15 @@ interface StoredRecentState {
   recentDocuments: RecentPaletteItem[];
 }
 
-function isRecentItem(value: unknown): value is RecentPaletteItem {
-  if (!value || typeof value !== 'object') return false;
+function parseRecentItem(value: unknown): RecentPaletteItem | null {
+  if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
-  return (
-    typeof record.id === 'string' &&
-    typeof record.label === 'string' &&
-    typeof record.timestamp === 'number'
-  );
+  if (typeof record.id !== 'string' || typeof record.label !== 'string') return null;
+  const timestamp =
+    typeof record.timestamp === 'number' && Number.isFinite(record.timestamp)
+      ? record.timestamp
+      : 0;
+  return { id: record.id, label: record.label, timestamp };
 }
 
 function loadStoredRecents(): StoredRecentState {
@@ -35,10 +36,16 @@ function loadStoredRecents(): StoredRecentState {
     const record = parsed as { recentSearches?: unknown; recentDocuments?: unknown };
     return {
       recentSearches: Array.isArray(record.recentSearches)
-        ? record.recentSearches.filter(isRecentItem).slice(0, MAX_RECENT_ITEMS)
+        ? record.recentSearches
+            .map(parseRecentItem)
+            .filter((item): item is RecentPaletteItem => item !== null)
+            .slice(0, MAX_RECENT_ITEMS)
         : [],
       recentDocuments: Array.isArray(record.recentDocuments)
-        ? record.recentDocuments.filter(isRecentItem).slice(0, MAX_RECENT_ITEMS)
+        ? record.recentDocuments
+            .map(parseRecentItem)
+            .filter((item): item is RecentPaletteItem => item !== null)
+            .slice(0, MAX_RECENT_ITEMS)
         : [],
     };
   } catch (error) {

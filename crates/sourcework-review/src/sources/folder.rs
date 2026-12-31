@@ -649,6 +649,13 @@ async fn canonical_dir(raw: &str, role: &str, app_data_dir: Option<&Path>) -> Re
             canonical.display()
         )));
     }
+    // The shared guard refuses it too, but in the words of a watched folder.
+    if canonical.parent().is_none() {
+        return Err(AppError::InvalidInput(format!(
+            "Cannot review the filesystem root ({}). Choose a project or document folder instead.",
+            canonical.display()
+        )));
+    }
     sourcework_core::shared::fs::confinement::reject_sensitive_root(&canonical, app_data_dir)?;
     Ok(canonical)
 }

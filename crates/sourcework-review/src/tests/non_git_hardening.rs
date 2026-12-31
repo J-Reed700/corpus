@@ -641,6 +641,7 @@ async fn unchanged_refresh_and_conflict_past_batch_buffer_write_zero_orphaned_bl
         Arc::new(LcsDiff) as Arc<dyn TextDiffPort>,
         None,
         sources::BlobSink::new(80),
+        None,
     )
     .await
     .unwrap();

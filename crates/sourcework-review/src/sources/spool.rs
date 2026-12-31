@@ -18,7 +18,7 @@ use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
-/// Accumulated blobs returned by [`super::capture_non_git_with_data_dir`].
+/// Accumulated blobs returned by [`super::capture_non_git`].
 pub struct CapturedBlobs {
     /// Blobs still held in memory (at most one batch; for small reviews, every
     /// blob lives here with no temp file ever created).

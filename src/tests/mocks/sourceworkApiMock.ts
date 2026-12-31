@@ -22,7 +22,6 @@ export function createVaultAPIMock() {
 
   const api = {
     // Background jobs and the review's folder watch, which pages start as they mount.
-    listJobs: vi.fn<VaultClients['listJobs']>().mockResolvedValue({ ok: true, data: [] }),
     gitReviewWatch: vi.fn<VaultClients['gitReviewWatch']>().mockResolvedValue({ ok: true, data: null }),
     gitReviewUnwatch: vi.fn<VaultClients['gitReviewUnwatch']>().mockResolvedValue({ ok: true, data: null }),
 
@@ -526,6 +525,18 @@ export function createVaultAPIMock() {
         memoryId: null,
       },
     }),
+    listJobs: vi.fn<VaultClients['listJobs']>().mockResolvedValue({ ok: true, data: [] }),
+    getActivitySnapshot: vi.fn<VaultClients['getActivitySnapshot']>().mockResolvedValue({
+      ok: true,
+      data: { items: [], running: 0 },
+    }),
+    explorerPickFolder: vi.fn<VaultClients['explorerPickFolder']>().mockResolvedValue({ ok: true, data: null }),
+    getWebPageSnapshot: vi.fn<VaultClients['getWebPageSnapshot']>().mockResolvedValue({ ok: true, data: null }),
+    captureWebPageSnapshot: vi.fn<VaultClients['captureWebPageSnapshot']>().mockResolvedValue({
+      ok: false,
+      error: 'Web page snapshot capture is not configured in this test',
+    }),
+    listWebPageSnapshots: vi.fn<VaultClients['listWebPageSnapshots']>().mockResolvedValue({ ok: true, data: [] }),
     ...createHubMemoryAPIMock(),
 
     __reset: vi.fn(() => {
