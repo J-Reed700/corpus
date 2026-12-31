@@ -16,12 +16,10 @@ use sourcework_core::shared::hash::sha256_hex;
 use sourcework_core::shared::protocol::Protocol;
 use sourcework_core::{
     application::ports::llm_port::PinnedModel,
-    shared::{
-        error::{AppError, Result},
-        persistence::Database,
-        runtime::jobs::{JobContext, JobFailure, JobHandler, JobOutcome, JobRecord},
-    },
+    shared::error::{AppError, Result},
 };
+use sourcework_runtime::jobs::{JobContext, JobFailure, JobHandler, JobOutcome, JobRecord};
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tracing::Instrument;
 

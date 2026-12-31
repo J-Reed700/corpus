@@ -6,6 +6,7 @@ use crate::persistence::Database;
 use serde_json::json;
 use sourcework_core::shared::error::Result;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::mpsc;
 
 const KIND: &str = "test.work";

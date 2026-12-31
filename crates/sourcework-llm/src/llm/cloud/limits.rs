@@ -9,11 +9,9 @@ use reqwest::Url;
 use sourcework_core::{
     application::contracts::settings::ModelWindowDto,
     domain::models::model_ref::CloudProvider,
-    shared::{
-        error::{AppError, Result},
-        http::reqwest_client_builder,
-    },
+    shared::error::{AppError, Result},
 };
+use sourcework_http::reqwest_client_builder;
 
 use super::protocol::{protocols, LimitsProtocol};
 use sourcework_core::shared::error::WithCauses;

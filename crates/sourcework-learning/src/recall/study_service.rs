@@ -2,11 +2,9 @@
 use super::{study_dto::*, study_repository::StudyRepository};
 use sourcework_core::{
     application::ports::{LLMPort, LibraryPassagesPort},
-    shared::{
-        error::{AppError, Result},
-        persistence::Database,
-    },
+    shared::error::{AppError, Result},
 };
+use sourcework_runtime::persistence::Database;
 
 fn not_blank(value: &str, label: &str) -> Result<()> {
     if value.trim().is_empty() {

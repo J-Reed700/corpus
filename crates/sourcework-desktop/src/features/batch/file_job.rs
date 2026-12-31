@@ -12,10 +12,8 @@ use crate::features::indexing::use_cases::{
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use sourcework_core::application::ports::{document_scope::DocumentScopePort, EmbeddingPort};
-use sourcework_core::shared::{
-    error::{AppError, Result},
-    runtime::jobs::JobContext,
-};
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::jobs::JobContext;
 use std::sync::Arc;
 
 pub(super) type EmbeddingLoader =

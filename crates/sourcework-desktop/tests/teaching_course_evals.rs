@@ -24,11 +24,9 @@ use sourcework_core::{
         llm_port::{CompletionInput, CompletionRequest, CompletionResponse},
         LLMPort,
     },
-    shared::{
-        error::{AppError, Result},
-        persistence::Database,
-    },
+    shared::error::{AppError, Result},
 };
+use sourcework_runtime::persistence::Database;
 use std::{
     path::PathBuf,
     sync::{

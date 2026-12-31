@@ -8,8 +8,8 @@ use crate::{
 use sourcework_core::shared::{
     error::{AppError, Result},
     hash::sha256_hex,
-    persistence::WriteTx,
 };
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashSet;
 

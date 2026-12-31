@@ -2,10 +2,8 @@
 use super::{format_name, json, parse_format};
 use crate::portability_dto::{LearningRecallCardFormat, LearningRecallContentDto};
 use crate::recall::study_dto::StudyCardFormat;
-use sourcework_core::shared::{
-    error::{AppError, Result},
-    persistence::WriteTx,
-};
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 
 pub(crate) const CORRECTED: &str = "Corrected in place.";

@@ -12,10 +12,10 @@ use self::scheduler::LastFailure;
 use super::arrivals::Arrivals;
 use super::repository::STOPPED_THE_APP;
 use super::{JobDto, JobKindConfig, JobRecord, JobStatus, JobStore, NewJob, RecoveryPolicy};
+use crate::persistence::Database;
 use futures::FutureExt;
 use sourcework_core::shared::{
     error::{AppError, Result},
-    persistence::Database,
     runtime::{background::BackgroundTasks, lock_unpoisoned, until_cancelled},
 };
 use std::{

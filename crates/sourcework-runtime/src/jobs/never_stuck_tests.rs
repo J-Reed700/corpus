@@ -8,6 +8,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
 };
+use std::time::Duration;
 
 const KIND: &str = "test.work";
 /// Only ends a test that would otherwise hang. Some handlers here panic, and

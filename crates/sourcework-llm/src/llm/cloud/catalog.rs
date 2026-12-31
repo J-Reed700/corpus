@@ -9,11 +9,9 @@ use sourcework_core::{
         services::chat_model_resolution::cloud_provider_id,
     },
     domain::models::model_ref::CloudProvider,
-    shared::{
-        error::{AppError, Result},
-        http::reqwest_client_builder,
-    },
+    shared::error::{AppError, Result},
 };
+use sourcework_http::reqwest_client_builder;
 
 use super::protocol::protocols;
 use sourcework_core::shared::error::WithCauses;

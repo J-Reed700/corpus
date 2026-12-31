@@ -12,9 +12,9 @@ use sourcework_core::application::ports::document_scope::DocumentScopePort;
 use sourcework_core::shared::hash::sha256_hex;
 use sourcework_core::shared::{
     error::{AppError, Result},
-    runtime::jobs::{JobRecord, JobRuntime, JobStore, NewJob},
     types::ValidatedFilePath,
 };
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStore, NewJob};
 use sourcework_runtime::persistence::{Database, Page, WriteTx};
 use std::{path::PathBuf, sync::Arc};
 

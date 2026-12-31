@@ -288,6 +288,7 @@ impl MemoryWriteHarness {
                 queue: Arc::new(FakeQueue::default()),
                 provenance: Arc::new(FakeProvenance { trust }),
                 writer: Some(Arc::new(FakeWriter)),
+                withdraw: None,
             });
         }
         let hub = builder.build();
