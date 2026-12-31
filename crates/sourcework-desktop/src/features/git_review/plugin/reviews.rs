@@ -150,10 +150,10 @@ async fn require_authorized_comparison(
     comparison: &ComparisonSpec,
 ) -> Result<(), ApiError> {
     match comparison {
-        ComparisonSpec::Document { head } => {
-            if let DocumentSource::File { path } = head {
-                let _ = require_authorized_review_file(container, path).await?;
-            }
+        ComparisonSpec::Document {
+            head: DocumentSource::File { path },
+        } => {
+            let _ = require_authorized_review_file(container, path).await?;
         }
         ComparisonSpec::DocumentComparison { base, head } => {
             if let DocumentSource::File { path } = base {
