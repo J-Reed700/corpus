@@ -203,9 +203,11 @@ describe('WebPageSnapshotView states', () => {
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const view = render(
-      <QueryClientProvider client={client}>
-        <WebPageSnapshotView conversationId={CONVERSATION} url={urlA} />
-      </QueryClientProvider>,
+      <ApiProvider client={testApi}>
+        <QueryClientProvider client={client}>
+          <WebPageSnapshotView conversationId={CONVERSATION} url={urlA} />
+        </QueryClientProvider>
+      </ApiProvider>,
     );
 
     expect(await screen.findByText('No frozen copy of this page yet.')).toBeTruthy();
@@ -213,9 +215,11 @@ describe('WebPageSnapshotView states', () => {
     await waitFor(() => expect(mocks.captureWebPageSnapshot).toHaveBeenCalledWith(CONVERSATION, urlA));
 
     view.rerender(
-      <QueryClientProvider client={client}>
-        <WebPageSnapshotView conversationId={CONVERSATION} url={urlB} />
-      </QueryClientProvider>,
+      <ApiProvider client={testApi}>
+        <QueryClientProvider client={client}>
+          <WebPageSnapshotView conversationId={CONVERSATION} url={urlB} />
+        </QueryClientProvider>
+      </ApiProvider>,
     );
     expect(await screen.findByText('No frozen copy of this page yet.')).toBeTruthy();
 
@@ -350,9 +354,11 @@ describe('WebPageSnapshotView link bar', () => {
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const view = render(
-      <QueryClientProvider client={client}>
-        <WebPageSnapshotView conversationId={CONVERSATION} url={URL_CITED} />
-      </QueryClientProvider>,
+      <ApiProvider client={testApi}>
+        <QueryClientProvider client={client}>
+          <WebPageSnapshotView conversationId={CONVERSATION} url={URL_CITED} />
+        </QueryClientProvider>
+      </ApiProvider>,
     );
     await frame();
 
@@ -360,9 +366,11 @@ describe('WebPageSnapshotView link bar', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
 
     view.rerender(
-      <QueryClientProvider client={client}>
-        <WebPageSnapshotView conversationId={CONVERSATION} url={urlTwo} />
-      </QueryClientProvider>,
+      <ApiProvider client={testApi}>
+        <QueryClientProvider client={client}>
+          <WebPageSnapshotView conversationId={CONVERSATION} url={urlTwo} />
+        </QueryClientProvider>
+      </ApiProvider>,
     );
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
