@@ -9,6 +9,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { remote } from 'webdriverio';
+import { recordPickedFolder } from './folders.mjs';
 import { waitForPage } from './ready.mjs';
 import { listProcesses, sameProcess, sampleProcessTree, scanNativeLeaks } from './resources.mjs';
 
@@ -372,6 +373,17 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       await writeFile(path.join(root, 'binary.bin'), Buffer.from([0, 255, 0, 128]));
       const outside = path.join(userFolders, 'outside-explorer.txt');
       await writeFile(outside, 'Must not be exposed by a scoped read');
+      // Until the user picks it, a folder is closed to every path the page sends.
+      for (const [command, args] of [
+        ['explorer_resolve_root', { path: root }],
+        ['explorer_list_dir', { root, path: '' }],
+        ['explorer_read_file', { root, path: 'empty.txt' }],
+        ['explorer_index_open', { root }],
+      ]) {
+        await assert.rejects(() => invoke(`plugin:explorer|${command}`, args), /PERMISSION_DENIED/,
+          `${command} must refuse a folder the user never picked`);
+      }
+      await recordPickedFolder(dataDir, root);
       const resolved = await invoke('plugin:explorer|explorer_resolve_root', { path: root });
       const listing = await invoke('plugin:explorer|explorer_list_dir', { root: resolved.root, path: '' });
       assert.ok(listing.entries.some(entry => entry.name === 'notes 日本語.txt'));
@@ -419,6 +431,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       assert.equal(cachedSearch.fromCache, true);
 
       // Explorer text search scans real files on disk without an embedding model.
+      await recordPickedFolder(dataDir, searchRoot);
       const resolved = await invoke('plugin:explorer|explorer_resolve_root', { path: searchRoot });
       const found = await invoke('plugin:explorer|explorer_search', {
         root: resolved.root, query: 'QUARTZ-4821', regex: false, pathPrefix: null, maxResults: 20,
@@ -457,12 +470,16 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
         withDiscussionsOnly: false,
         withUnresolvedOnly: false,
       };
-      const created = await invoke('plugin:git-review|git_review_create', {
+      const request = {
         root: null,
         comparison: { mode: 'folder_baseline', root: reviewRoot },
         title: 'Compatibility folder review',
         lens: null,
-      });
+      };
+      await assert.rejects(() => invoke('plugin:git-review|git_review_create', request), /PERMISSION_DENIED/,
+        'Review must refuse a folder the user never picked');
+      await recordPickedFolder(dataDir, reviewRoot);
+      const created = await invoke('plugin:git-review|git_review_create', request);
       assert.equal(created.sourceKind, 'folder_baseline');
       assert.equal(created.state, 'open');
       assert.equal(created.latestSequence, 1);
