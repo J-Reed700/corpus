@@ -229,7 +229,7 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
         "reranking server",
     ));
     let evictable_embedding: Arc<dyn crate::features::llm::instances::IdleServer> =
-        Arc::clone(&embedding_runtime);
+        Arc::<EmbeddingRuntime>::clone(&embedding_runtime);
     let llm_instances = Arc::new(LlmInstances::new().with_evictable(evictable_embedding));
     tracing::info!("Building DI container modules");
 
