@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '@/contexts/ApiContext';
 import { useCourseDrills } from '@/features/learning/drills/useCourseDrills';
 import {
-  codingBuildJobEventsKey,
   isCodingBuildSubject,
   listActivePracticeBuildJob,
   PRACTICE_BUILD_JOB_KIND,
@@ -82,10 +81,6 @@ export function usePracticeBuildJob(programId: string) {
   });
   useJobStatus((job) => {
     if (programId && job.kind === PRACTICE_BUILD_JOB_KIND && isCodingBuildSubject(job.subjectId, programId)) {
-      client.setQueryData<Record<string, typeof job>>(codingBuildJobEventsKey(programId), (prev) => ({
-        ...(prev ?? {}),
-        [job.id]: job,
-      }));
       void client.invalidateQueries({ queryKey: learningPracticeBuildJobsKey(programId) });
     }
   });

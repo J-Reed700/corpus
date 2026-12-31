@@ -7,6 +7,7 @@ import {
   clearSettledMutations,
   createClientUiState,
   hasPendingMutation,
+  KEPT_FOR_SESSION,
 } from '@/features/learning/api/mutationCache';
 import {
   MOVE_EXPORT_DEFAULTS,
@@ -111,6 +112,7 @@ export function useExportAllCourses() {
     RetryEntry<ExportAllLearningPacksRequestDto>
   >({
     mutationKey: EXPORT_ALL_MUTATION_KEY,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async (entry) => {
       try {
@@ -170,8 +172,14 @@ export function useExportAllCourses() {
           { options: packOptionsRequest(options) },
           (id) => ({ operationId: id() }),
         );
-      for (const m of client.getMutationCache().findAll({ mutationKey: EXPORT_ALL_MUTATION_KEY, exact: true })) {
-        if (m.state.status === 'error') client.getMutationCache().remove(m);
+      // The last finished export stays on screen until another one finishes.
+      const cache = client.getMutationCache();
+      const settled = cache.findAll({ mutationKey: EXPORT_ALL_MUTATION_KEY, exact: true });
+      const lastExport = settled
+        .filter((m) => (m.state.data as ExportAllLearningPacksResultDto | undefined)?.outcome === 'exported')
+        .at(-1);
+      for (const m of settled) {
+        if (m !== lastExport) cache.remove(m);
       }
       exportAllUi.set(client, (cur) => ({ ...cur, manualError: '', finishedWhileAway: false }));
       try {
@@ -239,6 +247,7 @@ export function useProgramPortabilityExport(programId: string) {
 
   const mutation = useMutation<ProgramExportResult, unknown, ProgramExportVariables>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async ({ action, entry }) => {
       if (action === 'export') {

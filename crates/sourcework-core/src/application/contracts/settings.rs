@@ -283,6 +283,24 @@ impl ValidationResult {
         !self.errors.is_empty()
     }
 
+    /// The errors here that `previous` did not already have: what a change
+    /// introduced, as opposed to what an older version left in the file.
+    pub fn introduced_since(&self, previous: &Self) -> Vec<String> {
+        let mut introduced: Vec<String> = self
+            .errors
+            .iter()
+            .flat_map(|(category, errors)| {
+                let known = previous.errors.get(category);
+                errors
+                    .iter()
+                    .filter(move |error| !known.is_some_and(|known| known.contains(error)))
+                    .map(move |error| format!("{category}: {error}"))
+            })
+            .collect();
+        introduced.sort();
+        introduced
+    }
+
     /// Check if there are any warnings.
     pub fn has_warnings(&self) -> bool {
         !self.warnings.is_empty()

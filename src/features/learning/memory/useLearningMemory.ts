@@ -5,7 +5,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useApi } from '@/contexts/ApiContext';
 import { JOURNALS_QUERY_KEY, WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/shell';
 import { invalidateRecallChanged } from '@/features/learning/api/learningInvalidation';
-import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import { clearSettledMutations, hasPendingMutation, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import type {
   EnsureLearningLessonNoteRequestDto,
   GenerateLearningCardDraftsRequestDto,
@@ -109,6 +109,7 @@ export function useGenerateLearningCardDrafts(programId: string, lessonId?: stri
 
   const mutation = useMutation<LearningMemoryDto, Error, GenerateLearningCardDraftsRequestDto>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async (request) => {
       const memory = unwrap(await api.generateLearningCardDrafts(request));

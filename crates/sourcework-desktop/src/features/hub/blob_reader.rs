@@ -4,8 +4,8 @@
 //! - Rejects symlinks (on all platforms via `symlink_metadata` plus `O_NOFOLLOW |
 //!   O_NONBLOCK` on Unix via [`open_regular_file_nofollow`]).
 //! - Verifies paths are either CAS-owned (`ContentAddressedStoragePort::owns`) or
-//!   inside an allowed root (`FileAccessConfig::validate_path`), and enforces
-//!   [`reject_sensitive_path`] against system/credential dirs and `data_dir`.
+//!   inside an allowed root (`FileAccessConfig::validate_path`) and clear of
+//!   system/credential dirs and `data_dir` ([`reject_sensitive_path`]).
 
 use crate::features::hub::repository::manifest_repo;
 use crate::infrastructure::security::FileAccessConfig;
@@ -117,15 +117,12 @@ impl BlobReader for CasBlobReader {
             let cas_owned = content_storage
                 .as_ref()
                 .is_some_and(|cas| cas.owns(&canonical));
-            if cas_owned {
-                // CAS blobs may sit under `<data_dir>/files` in headless `--data-dir`
-                // mode, so `cas.owns(&canonical)` already confines them away from
-                // `sourcework.db` / `settings.json` / `master.key`; still enforce
-                // OS/credential blocks.
-                if reject_sensitive_path(&canonical, None).is_err() {
-                    return Err(HubError::NotFound);
-                }
-            } else {
+            // The library's own store is the one place a blob may always come
+            // from: `owns` confines it away from `sourcework.db`,
+            // `settings.json` and `master.key`, and with `--data-dir` it sits
+            // where the checks below refuse files (`~/Library/Application
+            // Support`).
+            if !cas_owned {
                 if reject_sensitive_path(&canonical, data_dir.as_deref()).is_err() {
                     return Err(HubError::NotFound);
                 }

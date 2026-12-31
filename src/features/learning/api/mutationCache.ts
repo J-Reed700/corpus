@@ -3,6 +3,16 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { MutationKey, QueryClient } from '@tanstack/react-query';
 
 /**
+ * Spread into the options of every mutation whose outcome a screen reads back
+ * with `useMutationState`. `useMutationState` does not observe a mutation, so
+ * by default one that settled while its screen was closed is collected after
+ * five minutes, taking its error, retry and result with it. These stay until
+ * the next run of the same action clears them (`clearSettledMutations`), so at
+ * most a handful are kept per key.
+ */
+export const KEPT_FOR_SESSION = { gcTime: Infinity } as const;
+
+/**
  * Removes settled (non-pending) mutations matching `mutationKey` from TanStack
  * Query's `MutationCache` so observers using `useMutationState` clear dismissed
  * errors or completed results.
@@ -44,8 +54,9 @@ export interface ClientUiState<T> {
 }
 
 /**
- * Ephemeral UI-only state scoped to a `QueryClient` instance (never server DTOs
- * or mutation runners). Automatically garbage-collected per `QueryClient`, so
+ * State of a flow in progress, scoped to a `QueryClient` instance: what the
+ * learner has open, not a second copy of what a query already caches.
+ * Automatically garbage-collected per `QueryClient`, so
  * tab switches within one app session keep UI flags while tests stay isolated.
  */
 export function createClientUiState<T>(initial: () => T): ClientUiState<T> {

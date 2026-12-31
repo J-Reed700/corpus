@@ -471,12 +471,13 @@ mod tests {
         // from 0 -> 1), and exits without publishing.
         let holder = {
             let cache = Arc::clone(&cache);
+            let invalidated = Arc::clone(&cache);
             tokio::spawn(async move {
                 cache
                     .get_or_load((), old_gen, || async move {
                         let _ = entered_tx.send(());
                         let _ = release_rx.await;
-                        cache.invalidate();
+                        invalidated.invalidate();
                         Ok::<_, ()>(Some(1))
                     })
                     .await

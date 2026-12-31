@@ -57,7 +57,9 @@ pub(super) async fn body_text(
     match kind {
         BodyKind::Pdf => {
             let extractor = pdf_extractor.ok_or_else(|| {
-                AppError::Other("Could not read the PDF's text: no PDF extractor configured".into())
+                AppError::ForUser(
+                    "Could not read the PDF's text: no PDF extractor configured".into(),
+                )
             })?;
             extractor.extract_pdf_text(body).await
         }

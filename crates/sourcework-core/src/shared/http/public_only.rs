@@ -205,6 +205,31 @@ pub fn validate_instance_endpoint_url(url: &url::Url) -> Result<()> {
 /// `fe80::/10`, `0.0.0.0/8`).
 pub struct NoMetadataResolver;
 
+/// The addresses of `host` a user-configured endpoint may be reached at.
+///
+/// Drops the blocked ones instead of refusing the name: a machine on the
+/// person's network usually answers mDNS with its `fe80::` address beside its
+/// LAN one. The connector is handed exactly what is returned here, so it can
+/// never be steered to an address that was dropped.
+fn without_metadata_addresses(
+    host: &str,
+    resolved: Vec<SocketAddr>,
+) -> std::result::Result<Vec<SocketAddr>, String> {
+    if resolved.is_empty() {
+        return Err(format!("No IP addresses resolved for hostname: {host}"));
+    }
+    let reachable: Vec<SocketAddr> = resolved
+        .into_iter()
+        .filter(|addr| !is_metadata_or_link_local_ip(addr.ip()))
+        .collect();
+    if reachable.is_empty() {
+        return Err(format!(
+            "Hostname {host} resolves only to link-local, unspecified, or metadata addresses, which are blocked."
+        ));
+    }
+    Ok(reachable)
+}
+
 impl reqwest::dns::Resolve for NoMetadataResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let host = name.as_str().trim_end_matches('.').to_ascii_lowercase();
@@ -216,19 +241,8 @@ impl reqwest::dns::Resolve for NoMetadataResolver {
                 .await
                 .map_err(|e| format!("Failed to resolve hostname {host}: {e}"))?
                 .collect();
-            if resolved.is_empty() {
-                return Err(format!("No IP addresses resolved for hostname: {host}").into());
-            }
-            if resolved
-                .iter()
-                .any(|addr| is_metadata_or_link_local_ip(addr.ip()))
-            {
-                return Err(format!(
-                    "Hostname {host} resolves to a blocked link-local, unspecified, or metadata IP."
-                )
-                .into());
-            }
-            Ok(Box::new(resolved.into_iter()) as reqwest::dns::Addrs)
+            let reachable = without_metadata_addresses(&host, resolved)?;
+            Ok(Box::new(reachable.into_iter()) as reqwest::dns::Addrs)
         })
     }
 }
@@ -294,6 +308,21 @@ mod tests {
                 "{allowed} must remain allowed for user-configured local/public endpoints"
             );
         }
+    }
+
+    #[test]
+    fn a_lan_host_that_also_answers_link_local_is_reached_at_its_lan_address() {
+        let address = |ip: &str| SocketAddr::new(ip.parse().unwrap(), 0);
+        let reached = without_metadata_addresses(
+            "nas.local",
+            vec![address("fe80::1"), address("192.168.1.20")],
+        );
+        assert_eq!(reached, Ok(vec![address("192.168.1.20")]));
+
+        for blocked in ["169.254.169.254", "fd00:ec2::254", "fe80::1", "0.0.0.0"] {
+            assert!(without_metadata_addresses("evil.test", vec![address(blocked)]).is_err());
+        }
+        assert!(without_metadata_addresses("nowhere.test", Vec::new()).is_err());
     }
 
     #[test]

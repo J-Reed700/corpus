@@ -217,9 +217,8 @@ impl ApiClient {
                 // Redirects are followed by hand (see `redirect_target`).
                 .redirect(reqwest::redirect::Policy::none())
         };
-        let unbuilt = |_| {
-            AppError::InternalError(format!("Sourcework couldn't set up a connection to {host}"))
-        };
+        let unbuilt =
+            |_| AppError::ForUser(format!("Sourcework couldn't set up a connection to {host}"));
         let http = builder().build().map_err(unbuilt)?;
         // A self-hosted forge may be on the person's own network, but a
         // picture's host is a stranger's choice, even when the forge is on

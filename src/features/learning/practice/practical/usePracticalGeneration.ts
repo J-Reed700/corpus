@@ -4,7 +4,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 
 import { useApi } from '@/contexts/ApiContext';
 import { invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
-import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import { clearSettledMutations, hasPendingMutation, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import type {
   GenerateLearningPracticalActivityRequestDto,
   LearningPracticalActivityKind,
@@ -48,6 +48,7 @@ export function usePracticalGeneration(programId: string, lessonId: string | nul
     GenerateLearningPracticalActivityRequestDto
   >({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async (request) => {
       try {

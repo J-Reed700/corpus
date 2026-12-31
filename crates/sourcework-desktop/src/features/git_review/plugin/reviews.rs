@@ -150,10 +150,10 @@ async fn require_authorized_comparison(
     comparison: &ComparisonSpec,
 ) -> Result<(), ApiError> {
     match comparison {
-        ComparisonSpec::Document { head } => {
-            if let DocumentSource::File { path } = head {
-                let _ = require_authorized_review_file(container, path).await?;
-            }
+        ComparisonSpec::Document {
+            head: DocumentSource::File { path },
+        } => {
+            let _ = require_authorized_review_file(container, path).await?;
         }
         ComparisonSpec::DocumentComparison { base, head } => {
             if let DocumentSource::File { path } = base {
@@ -260,11 +260,27 @@ pub async fn git_review_open_repository(
     path: String,
     container: State<'_, Container>,
 ) -> Result<GitRepositoryDto, ApiError> {
-    let canonical = require_authorized_review_folder(container.inner(), &path).await?;
-    Ok(container
+    open_authorized_repository(container.inner(), &path).await
+}
+
+async fn open_authorized_repository(
+    container: &Container,
+    path: &str,
+) -> Result<GitRepositoryDto, ApiError> {
+    let canonical = require_authorized_review_folder(container, path).await?;
+    let repository = container
         .git_review()
         .open_repository(&canonical.to_string_lossy())
-        .await?)
+        .await?;
+    // A folder inside a repository opens the whole of it, and the page asks for
+    // the top folder from then on: choosing the one is choosing the other.
+    // Unless the top is a folder Sourcework never opens.
+    if let Ok(root) =
+        canonicalize_safe_folder(&repository.root, container.core.data_dir().to_path_buf()).await
+    {
+        container.git_review().authorize_picked_folder(root);
+    }
+    Ok(repository)
 }
 
 /// Branches, remote branches and tags matching `query`, each counted against
@@ -480,6 +496,36 @@ mod tests {
                 .await
                 .unwrap(),
             canonical_folder
+        );
+    }
+
+    #[tokio::test]
+    async fn opening_a_folder_inside_a_repository_authorizes_the_whole_of_it() {
+        let container = setup_test_container().await.expect("test container");
+        let repository = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repository.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let inside = repository.path().join("src");
+        std::fs::create_dir(&inside).unwrap();
+        let inside = std::fs::canonicalize(&inside).unwrap();
+        container
+            .git_review()
+            .authorize_picked_folder(inside.clone());
+
+        let opened = open_authorized_repository(&container, inside.to_str().unwrap())
+            .await
+            .unwrap();
+
+        // What the page asks with from now on.
+        assert_eq!(
+            require_authorized_review_folder(&container, &opened.root)
+                .await
+                .unwrap(),
+            std::fs::canonicalize(repository.path()).unwrap()
         );
     }
 }

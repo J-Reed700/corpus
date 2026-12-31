@@ -90,9 +90,10 @@ impl From<&AppError> for ErrorCode {
             AppError::BackupCorrupted(_) => ErrorCode::BackupCorrupted,
             AppError::Json { .. } => ErrorCode::ParsingError,
             AppError::Security(_) | AppError::KeyringError(_) => ErrorCode::SecurityViolation,
-            AppError::Storage(_) | AppError::InternalError(_) | AppError::Other(_) => {
-                ErrorCode::InternalError
-            }
+            AppError::Storage(_)
+            | AppError::InternalError(_)
+            | AppError::ForUser(_)
+            | AppError::Other(_) => ErrorCode::InternalError,
             AppError::LessonHeld(_) => ErrorCode::LessonHeld,
         }
     }
@@ -263,7 +264,9 @@ impl From<AppError> for ApiError {
                 message: msg.clone(),
                 details: None,
             },
-            AppError::InvalidState(ref msg) | AppError::Cancelled(ref msg) => ApiError {
+            AppError::InvalidState(ref msg)
+            | AppError::Cancelled(ref msg)
+            | AppError::ForUser(ref msg) => ApiError {
                 code,
                 message: msg.clone(),
                 details: None,

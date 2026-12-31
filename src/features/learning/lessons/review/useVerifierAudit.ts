@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import { clearSettledMutations, hasPendingMutation, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import type {
   LearningLessonAuditDto,
   LearningLessonAuditResultDto,
@@ -104,6 +104,7 @@ export function useAuditLessonNow(programId: string, lessonId: string) {
 
   const mutation = useMutation<LearningLessonAuditResultDto, Error, void>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async () => {
       try {

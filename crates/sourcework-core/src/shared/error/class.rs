@@ -98,6 +98,7 @@ impl ErrorClass {
             | AppError::Conflict(_)
             | AppError::Cancelled(_)
             | AppError::LessonHeld(_)
+            | AppError::ForUser(_)
             | AppError::Domain(_)
             | AppError::Application(_)
             | AppError::Other(_) => Self::Fault,

@@ -308,7 +308,7 @@ async fn ask_model(llm: &dyn LLMPort, request: GroundedRequest) -> Result<String
     }
     let text = output.text.trim();
     if text.is_empty() {
-        return Err(ApiError::from(AppError::Other(
+        return Err(ApiError::from(AppError::ForUser(
             "The model returned an empty summary.".to_string(),
         )));
     }

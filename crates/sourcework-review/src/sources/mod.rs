@@ -84,7 +84,7 @@ pub struct FolderBaselineInput<'a> {
 /// RAM and per-transaction SQLite WAL growth stay bounded regardless of total
 /// folder size, while every file under [`MAX_FOLDER_FILE_BYTES`] still receives
 /// deterministic extraction and retained baseline text.
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub async fn capture_non_git(
     spec: &ComparisonSpec,
     documents: &dyn ReviewDocumentPort,

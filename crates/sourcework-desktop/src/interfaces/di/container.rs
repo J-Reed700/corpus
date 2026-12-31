@@ -273,8 +273,9 @@ impl Container {
                 query_cache: Arc::clone(&boot.query_cache),
                 summary_tier: Arc::clone(&boot.summary_tier),
                 app_handle: app_handle.clone(),
-                backup_scheduler: Arc::clone(modules.system.backup_scheduler())
-                    as Arc<dyn sourcework_core::application::ports::BackupSchedulerPort>,
+                backup_schedule: Arc::clone(modules.system.startup_auto_backup_use_case()),
+                background: Arc::clone(modules.core.background()),
+                compression_turn: Arc::default(),
             });
 
         let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(

@@ -28,22 +28,6 @@ const MIN_TERM_CHARS: usize = 3;
 /// pathological multi-thousand-word prompts cannot stall FTS5 planning.
 const MAX_TERMS: usize = 16;
 
-/// Maximum distinct terms emitted into a prefix-`AND` conversation/workspace
-/// FTS5 `MATCH` expression.
-///
-/// Resource & query-latency guard: SQLite FTS5 (`fts5ExprNew`) opens one
-/// inverted posting-list cursor per term in a `MATCH` expression. Bounding
-/// interactive prefix queries to 32 terms prevents pasted multi-kilobyte
-/// strings from stalling FTS5 planning or inflating parser memory.
-pub const MAX_AND_PREFIX_TERMS: usize = 32;
-
-/// UTF-8 byte ceiling on serialized FTS5 `MATCH` expressions built by
-/// [`and_prefix_query`].
-///
-/// Resource guard: prevents a single multi-kilobyte token from expanding the
-/// SQLite FTS5 expression buffer (`fts5ExprNew`) without bound.
-pub const MAX_QUERY_BYTES: usize = 1024;
-
 /// The trigram tokenizer emits no token for a shorter string, so a shorter term
 /// cannot use the trigram index and would only widen the query for nothing.
 const TRIGRAM_MIN_CHARS: usize = 3;
@@ -134,33 +118,18 @@ pub fn quote_prefix_term(term: &str) -> String {
     format!("{}*", quote_term(term))
 }
 
-/// Builds a bounded `AND`-joined prefix FTS5 `MATCH` expression (e.g.
-/// `"alpha"* AND "beta"*`) for interactive conversation/bookmark search.
-///
-/// Deduplicates terms case-insensitively and stops once [`MAX_AND_PREFIX_TERMS`]
-/// or [`MAX_QUERY_BYTES`] would be exceeded so multi-kilobyte pasted queries
-/// cannot stall SQLite FTS5 query planning.
+/// Builds an `AND`-joined prefix FTS5 `MATCH` expression (e.g.
+/// `"alpha"* AND "beta"*`) for interactive conversation/bookmark search, with
+/// repeated terms dropped. Every distinct term counts: leaving one out would
+/// list conversations that do not match what was typed.
 pub fn and_prefix_query(raw: &str) -> Option<String> {
     let mut seen = HashSet::new();
-    let mut terms: Vec<String> = Vec::new();
-    let mut bytes = 0usize;
-    for raw_term in raw.split_whitespace() {
-        let term = raw_term.trim_matches(|c: char| !c.is_alphanumeric());
-        if term.is_empty() {
-            continue;
-        }
-        if !seen.insert(term.to_lowercase()) {
-            continue;
-        }
-        let quoted = quote_prefix_term(term);
-        // `" AND "` between terms, counted so the cap bounds the actual payload.
-        let added = quoted.len() + if terms.is_empty() { 0 } else { 5 };
-        if bytes + added > MAX_QUERY_BYTES || terms.len() >= MAX_AND_PREFIX_TERMS {
-            break;
-        }
-        bytes += added;
-        terms.push(quoted);
-    }
+    let terms: Vec<String> = raw
+        .split_whitespace()
+        .map(|term| term.trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|term| !term.is_empty() && seen.insert(term.to_lowercase()))
+        .map(quote_prefix_term)
+        .collect();
     (!terms.is_empty()).then(|| terms.join(" AND "))
 }
 
@@ -449,23 +418,24 @@ mod tests {
     }
 
     #[test]
-    fn and_prefix_query_escapes_deduplicates_and_bounds_terms_and_bytes() {
+    fn and_prefix_query_escapes_deduplicates_and_keeps_every_term() {
         assert_eq!(
             and_prefix_query("Alpha alpha a\"b NEAR*").as_deref(),
             Some("\"Alpha\"* AND \"a\"\"b\"* AND \"NEAR\"*")
         );
         assert_eq!(and_prefix_query("  -- ,, "), None);
 
-        let many = (0..(MAX_AND_PREFIX_TERMS + 20))
+        let many = (0..100)
             .map(|i| format!("tok{i:03}"))
             .collect::<Vec<_>>()
             .join(" ");
-        let built = and_prefix_query(&many).expect("bounded query");
-        assert_eq!(built.matches(" AND ").count(), MAX_AND_PREFIX_TERMS - 1);
-        assert!(built.len() <= MAX_QUERY_BYTES);
+        let built = and_prefix_query(&many).unwrap();
+        assert_eq!(built.matches(" AND ").count(), 99);
 
-        let huge = "x".repeat(MAX_QUERY_BYTES * 2);
-        assert_eq!(and_prefix_query(&huge), None);
+        // A pasted address or unspaced text is a filter like any other: with
+        // no query at all, the listing would show everything.
+        let long = "x".repeat(4096);
+        assert_eq!(and_prefix_query(&long), Some(format!("\"{long}\"*")));
     }
 
     #[test]

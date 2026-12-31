@@ -621,7 +621,7 @@ async fn start_with_saved_settings_locked(
         .await
         .map_err(|err| {
             tracing::warn!(%err, "Memory Hub instance ID task failed");
-            AppError::InternalError(
+            AppError::ForUser(
                 "Could not load the local Memory Hub identity. Check permissions on the Sourcework \
                  data folder."
                     .into(),
@@ -629,7 +629,7 @@ async fn start_with_saved_settings_locked(
         })?
         .map_err(|err| {
             tracing::warn!(%err, "Failed to load or create Memory Hub instance ID");
-            AppError::InternalError(
+            AppError::ForUser(
                 "Could not load the local Memory Hub identity. Check permissions on the Sourcework \
                  data folder."
                     .into(),

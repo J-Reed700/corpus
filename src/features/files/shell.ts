@@ -13,3 +13,4 @@ export {
   fetchLibraryDocuments,
   LIBRARY_DOCUMENTS_QUERY_KEY,
 } from './hooks/useLibraryDocumentsQuery';
+export { useLibraryRefreshDuringImports } from './hooks/useLibraryRefreshDuringImports';

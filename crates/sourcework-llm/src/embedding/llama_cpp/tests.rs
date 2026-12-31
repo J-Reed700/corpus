@@ -813,3 +813,26 @@ async fn embedding_request_has_generous_bounded_timeout_and_aborts_wedged_server
     .unwrap_err();
     assert!(matches!(err, AppError::EmbeddingFailed { .. }), "{err:?}");
 }
+
+/// A restart holds the gate while its admission asks every idle server to make
+/// room, this one included: waiting for the gate there never ended.
+#[tokio::test]
+async fn an_idle_stop_during_a_restart_gives_up_instead_of_waiting_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let starter = FakeStarter::new(vec![running(&refusing_uri(), true)]);
+    let service = LlamaEmbeddingService::start(starter, &local_model(dir.path()), identity())
+        .await
+        .unwrap();
+
+    let gate = service.restart.as_ref().unwrap().gate.lock().await;
+    let stopped = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        service.try_stop_if_idle(),
+    )
+    .await
+    .expect("the stop waited for the restart");
+    assert_eq!(stopped, None);
+    drop(gate);
+
+    assert!(service.try_stop_if_idle().await.is_some());
+}

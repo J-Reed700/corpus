@@ -239,7 +239,7 @@ mod tests {
                 rubric_json,source_version_ids_json,authored_by,author_model,content_sha256,\
                 created_at,review_status,origin,lesson_id\
              ) VALUES('c1','p1','o1','single_choice',2,'Q?','{not valid json',NULL,\
-                '[]','[]','person',NULL,'hash-1',0,'approved','lesson','l1')",
+                '[]','[]','person',NULL,'hash-1',0,'agreed','lesson','l1')",
         )
         .execute(&pool)
         .await

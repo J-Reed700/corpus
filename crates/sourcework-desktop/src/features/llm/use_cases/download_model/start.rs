@@ -45,10 +45,10 @@ impl DownloadModelUseCase {
             Err(_) if !meta.requires_auth => Ok(None),
             Err(e) => {
                 warn!(error = ?e, model_id = %model_id, "Failed to retrieve HuggingFace token from secure storage");
-                Err(AppError::Other(format!(
-                    "Failed to retrieve HuggingFace token: {}. Please check your keychain settings.",
-                    e
-                )))
+                Err(AppError::ForUser(
+                    "Could not read your HuggingFace token. Please check your keychain settings."
+                        .to_owned(),
+                ))
             }
         }
     }

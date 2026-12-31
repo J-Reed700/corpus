@@ -16,6 +16,24 @@ import {
   type SettingsTab,
 } from '../components/settingsRegistry';
 
+function highlightSetting(target: HTMLElement): void {
+  const row = target.closest('.settings-row') ?? target;
+  if (!(row instanceof HTMLElement)) return;
+  let parentDetails = row.closest('details');
+  while (parentDetails) {
+    parentDetails.open = true;
+    parentDetails = parentDetails.parentElement?.closest('details') ?? null;
+  }
+  if (typeof row.scrollIntoView === 'function') {
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  row.classList.remove('settings-search-highlight');
+  void row.offsetWidth;
+  row.classList.add('settings-search-highlight');
+  // Outlives the effect that asked for it, or the highlight would never fade.
+  window.setTimeout(() => row.classList.remove('settings-search-highlight'), 1900);
+}
+
 export function useSettingsNavigation(onNavigate?: () => void) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
@@ -87,34 +105,29 @@ export function useSettingsNavigation(onNavigate?: () => void) {
     return () => window.removeEventListener('settings:navigate-tab', handleNavigate);
   }, [selectTab]);
 
-  // Scroll to and softly highlight the jumped-to setting once the target tab mounts.
+  // Scroll to and softly highlight the jumped-to setting once it is on screen.
+  // Tabs load on first use, so that can be well after the tab was selected.
   useEffect(() => {
     if (!pendingHighlightId) return;
-    let highlightTimer: number | undefined;
-    const frame = window.requestAnimationFrame(() => {
+    const showTarget = (): boolean => {
       const target = document.getElementById(pendingHighlightId);
-      const row = target?.closest('.settings-row') ?? target;
-      if (row instanceof HTMLElement) {
-        let parentDetails = row.closest('details');
-        while (parentDetails) {
-          parentDetails.open = true;
-          parentDetails = parentDetails.parentElement?.closest('details') ?? null;
-        }
-        if (typeof row.scrollIntoView === 'function') {
-          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        row.classList.remove('settings-search-highlight');
-        void row.offsetWidth;
-        row.classList.add('settings-search-highlight');
-        highlightTimer = window.setTimeout(() => {
-          row.classList.remove('settings-search-highlight');
-        }, 1900);
-      }
+      if (!target) return false;
+      highlightSetting(target);
       setPendingHighlightId(null);
+      return true;
+    };
+    let observer: MutationObserver | undefined;
+    // A frame first: the tab being left may hold an element with the same id.
+    const frame = window.requestAnimationFrame(() => {
+      if (showTarget()) return;
+      observer = new MutationObserver(() => {
+        if (showTarget()) observer?.disconnect();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
     });
     return () => {
       window.cancelAnimationFrame(frame);
-      if (highlightTimer !== undefined) window.clearTimeout(highlightTimer);
+      observer?.disconnect();
     };
   }, [pendingHighlightId, activeTab]);
 

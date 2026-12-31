@@ -201,7 +201,17 @@ pub(crate) fn parse_json<T: for<'de> Deserialize<'de>>(raw: &str) -> Result<T> {
                 "The model returned incomplete learning material. Try again.",
             ));
         }
-        sourcework_core::shared::text::strip_code_fence(trimmed)
+        // Models also open the object on the fence's own line, where the
+        // shared helper expects only a language tag.
+        let after_tag = trimmed
+            .trim_start_matches('`')
+            .trim_start_matches("json")
+            .trim_start();
+        if after_tag.starts_with(['{', '[']) {
+            after_tag.strip_suffix("```").unwrap_or(after_tag)
+        } else {
+            sourcework_core::shared::text::strip_code_fence(trimmed)
+        }
     } else {
         trimmed
     };

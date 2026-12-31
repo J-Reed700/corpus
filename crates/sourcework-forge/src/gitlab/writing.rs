@@ -190,7 +190,7 @@ impl GitlabForge {
             return Ok(());
         }
         let verb = if resolved { "resolve" } else { "reopen" };
-        Err(AppError::Other(format!(
+        Err(AppError::ForUser(format!(
             "GitLab didn't change the thread. You may not be allowed to {verb} it."
         )))
     }

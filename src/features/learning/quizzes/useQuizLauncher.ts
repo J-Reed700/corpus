@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { type QueryClient, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import { clearSettledMutations, hasPendingMutation, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import { useCancelLearningGenerationJob } from '@/features/learning/curriculum/useLearningPlan';
 import { learningQuizOverviewKey } from '@/features/learning/quizzes/quizKeys';
 import { usePrepareQuizBank, useStartQuiz } from '@/features/learning/quizzes/useQuizzes';
@@ -73,6 +73,7 @@ async function executeScopeMutation(
     client,
     {
       mutationKey,
+      ...KEPT_FOR_SESSION,
       retry: false,
       mutationFn: async (vars) => work({ operationId: vars.operationId, formId: vars.formId }),
     },
@@ -139,6 +140,7 @@ export function useQuizLauncher(programId: string, onOpen: (formId: string) => v
 
   const prepareAllMutation = useMutation<void, unknown, LearningQuizStatusDto[]>({
     mutationKey: prepareAllKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async (statuses) => {
       for (const status of statuses) {

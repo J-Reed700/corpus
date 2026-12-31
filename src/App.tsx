@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from 'react';
 
 import { RouterProvider } from 'react-router/dom';
 
-import { useIndexingProgressListener } from '@/features/files/shell';
+import { useIndexingProgressListener, useLibraryRefreshDuringImports } from '@/features/files/shell';
 import { useCourseTurnEndListener } from '@/features/learning/shell';
 import {
   FirstRunGate,
@@ -45,6 +45,7 @@ function AppEventListeners() {
   useDownloadedModelsListener();
   useCourseTurnEndListener();
   useIndexingProgressListener();
+  useLibraryRefreshDuringImports();
   return null;
 }
 

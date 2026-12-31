@@ -28,6 +28,11 @@ vi.mock('@/shared/jobs/jobs', () => ({
   useJobStatus: (subscriber: (job: JobDto) => void) => {
     subscribers.add(subscriber);
   },
+  onJobStatus: (subscriber: (job: JobDto) => void) => {
+    subscribers.add(subscriber);
+    return () => subscribers.delete(subscriber);
+  },
+  newerJob: (existing: JobDto, incoming: JobDto) => (incoming.revision >= existing.revision ? incoming : existing),
 }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });

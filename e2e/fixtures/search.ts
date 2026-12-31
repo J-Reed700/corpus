@@ -40,8 +40,6 @@ export async function installSearchFixture(page: Page) {
       const { query, search_mode } = args.args as HybridSearchArgs;
       return query.toLowerCase().includes('photosynthesis') ? PASSAGES[search_mode] ?? [] : [];
     },
-    // The renderer asks the unified search path again when hybrid search comes back empty.
-    search_documents: () => ({ results: [], fromCache: false, executionTimeMs: 4 }),
     open_file_by_id: (args) => {
       if (args.fileId === 'doc-history') throw new Error('History of botany.pdf is no longer in your library folder.');
       // A local note opens in the system viewer; nothing renders in the app.

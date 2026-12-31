@@ -60,6 +60,10 @@ pub struct VectorSpace {
     pub identity: Option<String>,
     /// Opens the active model for the backfill. Present whenever `identity` is.
     pub backfill_model: Option<BackfillModelLoader>,
+    /// The active model's id, which decides how its vectors may be compressed.
+    pub model_id: Option<String>,
+    /// The width in the active model's header. `None` when it can't be read.
+    pub dimension: Option<usize>,
 }
 
 /// Open the vector index for `vector_space` with an explicit storage
@@ -75,8 +79,6 @@ pub async fn build_with_compression(
     usearch_index_path: std::path::PathBuf,
     models_path: std::path::PathBuf,
     embedding: Arc<dyn EmbeddingPort>,
-    active_model_id: Option<String>,
-    active_embedding_dimension: Option<usize>,
     compression: VectorIndexCompression,
     settings_repo: Arc<dyn SettingsRepositoryPort>,
     vector_space: VectorSpace,
@@ -86,6 +88,8 @@ pub async fn build_with_compression(
     let VectorSpace {
         identity,
         backfill_model,
+        model_id,
+        dimension,
     } = vector_space;
     // Every vector space has its own index files. A model switch cannot wipe its
     // predecessor — and neither can a compression switch, which reshapes the
@@ -109,7 +113,7 @@ pub async fn build_with_compression(
     // point. If the active model is unset (or its header can't be read), fall
     // back to the persisted index dimension — that way we keep an existing
     // index intact until a model load actually proves its dimension.
-    let dimension = active_embedding_dimension
+    let dimension = dimension
         .or_else(|| crate::infrastructure::vector_index::read_dimension(&usearch_index_path))
         .unwrap_or(DEFAULT_EMBEDDING_DIM);
 
@@ -136,7 +140,7 @@ pub async fn build_with_compression(
             Arc::clone(&background),
         )
         .with_settings_repo(settings_repo)
-        .with_model_id(active_model_id),
+        .with_model_id(model_id),
     );
 
     if let Some(startup_identity) = identity {

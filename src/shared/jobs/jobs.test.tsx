@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   handlers: new Set<(event: { payload: unknown }) => void>(),
   unlisten: vi.fn(),
 }));
+// The real client over a mocked transport, so these tests see the command each call sends.
+vi.unmock('@/lib/api/api');
 vi.mock('@/shared/ipc/transport', () => ({ apiCall: mocks.apiCall }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
 

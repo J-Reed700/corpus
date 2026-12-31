@@ -535,3 +535,81 @@ async fn sweep_backup_scratch_removes_stale_crash_dirs() {
 
 #[path = "restore_order_tests.rs"]
 mod restore_order;
+
+/// Records what the backup settings ask of the one ticker.
+#[derive(Default)]
+struct RecordingScheduler(std::sync::Mutex<Vec<&'static str>>);
+
+#[async_trait::async_trait]
+impl sourcework_core::application::ports::BackupSchedulerPort for RecordingScheduler {
+    async fn start(&self, _: std::time::Duration) -> sourcework_core::shared::error::Result<()> {
+        self.0.lock().unwrap().push("start");
+        Ok(())
+    }
+    async fn stop(&self) -> sourcework_core::shared::error::Result<()> {
+        self.0.lock().unwrap().push("stop");
+        Ok(())
+    }
+}
+
+/// Turning the local backup off used to stop the off-device archive with it.
+#[tokio::test]
+async fn the_ticker_stops_only_when_the_local_backup_and_the_archive_are_both_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let app_data = dir.path().to_path_buf();
+    let db_path = app_data.join("sourcework.db");
+    let db = Database::new(seeded_pool(&db_path, 0).await);
+    let key_store = isolated_key_store(&app_data);
+    let mut off = sourcework_core::application::contracts::settings::SettingsDto::default();
+    off.backup.auto_backup_enabled = false;
+    let settings: Arc<dyn SettingsRepositoryPort> =
+        Arc::new(MockSettingsRepository::with_settings(off));
+    let archive = Arc::new(ArchiveService::new(
+        Arc::new(ArchiveWriter::new(
+            db.clone(),
+            app_data.clone(),
+            settings.clone(),
+            key_store.clone(),
+            None,
+            None,
+        )),
+        Arc::new(ArchiveRestorer::new(
+            db,
+            db_path,
+            app_data.clone(),
+            settings.clone(),
+            key_store.clone(),
+            None,
+            None,
+        )),
+        key_store,
+        app_data.clone(),
+        app_data.clone(),
+    ));
+    let scheduler = Arc::new(RecordingScheduler::default());
+    let apply = crate::use_cases::startup_auto::StartupAutoBackupUseCase::new(
+        settings,
+        scheduler.clone(),
+        archive.clone(),
+    );
+
+    apply.execute().await.unwrap();
+    assert_eq!(*scheduler.0.lock().unwrap(), ["stop"]);
+
+    let setup = archive.begin_setup().await.unwrap();
+    let confirmations = setup
+        .confirm_indices
+        .iter()
+        .map(|index| WordConfirmationDto {
+            index: *index,
+            word: setup.recovery_words[*index as usize].clone(),
+        })
+        .collect();
+    archive.confirm_setup(confirmations, None).await.unwrap();
+    let mut config = ArchiveConfig::load(&app_data).await.unwrap().unwrap();
+    config.destination = Some(app_data.join("elsewhere"));
+    config.save(&app_data).await.unwrap();
+
+    apply.execute().await.unwrap();
+    assert_eq!(*scheduler.0.lock().unwrap(), ["stop", "start"]);
+}

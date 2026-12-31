@@ -413,6 +413,31 @@ describe('Importing a course onto this computer', () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
+  it('does not bring a cancelled preview back when the file picker is closed', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel preview' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Field biology' })).not.toBeInTheDocument());
+
+    mocks.open.mockResolvedValueOnce(null);
+    await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Choose a course file…' })).toBeEnabled());
+    expect(mocks.open).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('heading', { level: 3, name: 'Field biology' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the open preview when the file picker is closed', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
+    await screen.findByRole('heading', { level: 3, name: 'Field biology' });
+    mocks.open.mockResolvedValueOnce(null);
+    await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
+    await waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('heading', { level: 3, name: 'Field biology' })).toBeVisible();
+  });
+
   it('keeps pendingAction locked across cancel and re-preview inside chooseImportPolicy', async () => {
     const user = userEvent.setup();
     respondByPolicy({ merge_safe: { conflicts: [conflict('program')], canApply: false } });

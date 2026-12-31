@@ -188,12 +188,6 @@ impl SettingsRepository {
 
     /// Validate and atomically replace the file. The caller holds `write_lock`.
     async fn persist(&self, settings: &SettingsDto) -> Result<()> {
-        self.persist_with(settings, true).await
-    }
-
-    /// As [`Self::persist`]; `carry_legacy` keeps a plaintext header value a
-    /// failed migration left in the file (see `write_settings_file`).
-    async fn persist_with(&self, settings: &SettingsDto, carry_legacy: bool) -> Result<()> {
         let validation = settings.validate();
         if validation.has_errors() {
             return Err(AppError::ValidationFailed(format!(
@@ -201,7 +195,13 @@ impl SettingsRepository {
                 validation.errors
             )));
         }
+        self.write_document(settings, true).await
+    }
 
+    /// Atomically replace the file with `settings`, which the caller checked.
+    /// `carry_legacy` keeps a plaintext header value a failed migration left in
+    /// the file (see `write_settings_file`).
+    async fn write_document(&self, settings: &SettingsDto, carry_legacy: bool) -> Result<()> {
         let settings_file = SettingsFile {
             version: SETTINGS_VERSION,
             settings: settings.clone(),
@@ -424,6 +424,20 @@ impl SettingsRepository {
     }
 }
 
+/// Refuses a change that makes the settings invalid. A problem the file already
+/// had is no reason: one bad value left by an older version would otherwise
+/// block saving every other setting.
+fn refuse_new_problems(previous: &SettingsDto, next: &SettingsDto) -> Result<()> {
+    let introduced = next.validate().introduced_since(&previous.validate());
+    if introduced.is_empty() {
+        return Ok(());
+    }
+    Err(AppError::InvalidInput(format!(
+        "Settings validation failed: {}",
+        introduced.join("; ")
+    )))
+}
+
 #[async_trait]
 impl SettingsRepositoryPort for SettingsRepository {
     async fn get_all(&self) -> Result<SettingsDto> {
@@ -586,16 +600,8 @@ impl SettingsRepositoryPort for SettingsRepository {
             }
         }
 
-        // Validate the merged candidate strictly before persisting to disk.
-        let validation = settings.validate();
-        if !validation.valid || validation.has_errors() {
-            return Err(AppError::InvalidInput(format!(
-                "Settings validation failed: {:?}",
-                validation.errors
-            )));
-        }
-
-        self.persist(&settings).await?;
+        refuse_new_problems(&previous, &settings)?;
+        self.write_document(&settings, true).await?;
         // Only once the save has succeeded: a refused one must not cost a key.
         if connections_saved {
             self.settle_header_values(&previous.llm, &settings.llm)
@@ -609,7 +615,8 @@ impl SettingsRepositoryPort for SettingsRepository {
         // Same read-modify-write cycle as `update`, same lock.
         let _guard = self.write_lock.lock().await;
 
-        let mut settings = self.read_settings_file_locked().await?.settings;
+        let previous = self.read_settings_file_locked().await?.settings;
+        let mut settings = previous.clone();
         let deletes_secrets = matches!(category, None | Some(SettingsCategory::Llm));
 
         match category {
@@ -632,7 +639,8 @@ impl SettingsRepositoryPort for SettingsRepository {
 
         // Persist BEFORE deleting OS keyring auth headers so a failed disk
         // write never destroys user credentials while keeping the old config.
-        self.persist_with(&settings, !deletes_secrets).await?;
+        refuse_new_problems(&previous, &settings)?;
+        self.write_document(&settings, !deletes_secrets).await?;
         if deletes_secrets {
             self.forget_header_secrets().await;
         }

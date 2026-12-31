@@ -8,7 +8,7 @@ import type { ClaimAttachReportDto } from '@/lib/bindings';
 import { AddSourceSheet } from './AddSourceSheet';
 
 const mocks = vi.hoisted(() => ({
-  add: { mutateAsync: vi.fn(), isPending: false, progress: null as unknown, cancel: vi.fn() },
+  add: { mutateAsync: vi.fn(), isPending: false, progress: null as unknown, cancel: vi.fn(), clearBanner: vi.fn() },
   workspace: { data: undefined as unknown, isPending: false },
   version: { data: undefined as unknown },
   versionRequest: vi.fn(),
@@ -58,7 +58,7 @@ const mode = (name: string) => fireEvent.click(screen.getByRole('button', { name
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Add and check' }));
 
 beforeEach(() => {
-  mocks.add = { mutateAsync: vi.fn().mockResolvedValue(report()), isPending: false, progress: null, cancel: vi.fn() };
+  mocks.add = { mutateAsync: vi.fn().mockResolvedValue(report()), isPending: false, progress: null, cancel: vi.fn(), clearBanner: vi.fn() };
   mocks.workspace = { data: { sources: [] }, isPending: false };
   mocks.version = { data: undefined };
   mocks.versionRequest.mockReset();

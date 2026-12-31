@@ -46,7 +46,7 @@ test('searching finds passages across documents, groups them per document, switc
 
 test('a search with no matches says so, and a recent search can be picked again', async ({ page, backend }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('lattice-command-palette', JSON.stringify({ recentSearches: [{ id: 'recent-1', label: 'sourdough hydration' }] }));
+    localStorage.setItem('lattice-command-palette', JSON.stringify({ recentSearches: [{ id: 'recent-1', label: 'sourdough hydration', timestamp: 1 }] }));
   });
   await page.goto('/search');
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
@@ -56,7 +56,6 @@ test('a search with no matches says so, and a recent search can be picked again'
   await expect(page.getByText('No results for “sourdough hydration”.')).toBeVisible();
   await expect(page.getByText('Try a broader term or a different search mode.')).toBeVisible();
   expect(argsOf(backend, 'hybrid_search')).toEqual([{ args: { query: 'sourdough hydration', limit: 10, search_mode: 'hybrid' } }]);
-  expect(argsOf(backend, 'search_documents')).toEqual([{ options: { query: 'sourdough hydration', limit: 10, searchMode: 'hybrid', filter: null } }]);
 
   // Clearing the box returns to the start screen.
   await page.getByRole('textbox', { name: 'Search your documents' }).fill('');

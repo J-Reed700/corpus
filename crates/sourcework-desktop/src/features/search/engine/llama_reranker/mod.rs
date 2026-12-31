@@ -128,9 +128,13 @@ impl LlamaReranker {
     /// Atomically stop the reranking server if it is running on the GPU with
     /// zero in-flight requests, clearing the cached handle under `self.server`
     /// before awaiting process exit.
+    ///
+    /// Never waits for `self.server`: a start holds it while its own admission
+    /// asks every idle server to make room, this one included, so waiting here
+    /// would be waiting for ourselves. A server being started is not idle.
     pub async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
         let (name, bytes, server) = {
-            let mut guard = self.server.lock().await;
+            let mut guard = self.server.try_lock().ok()?;
             let bytes = guard.as_ref()?.try_begin_stop()?;
             let server = guard.take()?;
             let name = self.serving.read().gguf.file_name().map_or_else(

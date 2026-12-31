@@ -1082,3 +1082,29 @@ async fn a_key_entered_with_a_new_address_is_kept() {
     save_llama_url(&repo, "http://newer:8080").await;
     assert_eq!(llama_value(&keyring), None, "it was for the server before");
 }
+
+/// One bad value from an older version used to refuse every later save.
+#[tokio::test]
+async fn an_old_invalid_value_does_not_block_saving_something_else() {
+    let (repo, _dir) = create_test_repository().await;
+    let mut stored = SettingsDto::default();
+    stored.search.max_results = 0;
+    repo.write_document(&stored, true).await.unwrap();
+
+    let saved = repo
+        .update(
+            Some(SettingsCategory::Llm),
+            HashMap::from([("temperature".into(), serde_json::json!(0.5))]),
+        )
+        .await
+        .expect("the change itself is fine");
+    assert!((saved.llm.temperature - 0.5).abs() < f32::EPSILON);
+
+    let refused = repo
+        .update(
+            Some(SettingsCategory::Indexing),
+            HashMap::from([("chunkSize".into(), serde_json::json!(0))]),
+        )
+        .await;
+    assert!(matches!(refused, Err(AppError::InvalidInput(_))));
+}

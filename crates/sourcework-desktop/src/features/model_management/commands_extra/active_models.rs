@@ -1,5 +1,6 @@
 //! Setting, clearing and reading the active chat, utility and embedding models.
 use super::*;
+use sourcework_core::application::ports::EmbeddingPort;
 
 /// Set the active chat model
 ///
@@ -239,18 +240,38 @@ pub async fn set_active_embedding_model_impl(
             info!(model_id = %validated_model_id, "Active embedding model set");
 
             container.invalidate_embedding_cache();
-            container
-                .search
-                .runtime_index()
-                .bind_first(model.as_ref())
-                .await?;
             container.query_cache().invalidate_corpus();
-            container.refresh_summary_tier().await;
-            info!("Embedding cache invalidated, vector index rebound, and caches refreshed");
+            bind_index_in_background(container, model);
+            info!("Embedding cache invalidated; the vector index follows");
             Ok(())
         }
         Err(e) => Err(embedding_activation_failed(&validated_model_id, e)),
     }
+}
+
+/// Bind the vector index to the model just made active, then refresh what was
+/// built on the old one.
+///
+/// The switch is saved, so it neither waits for this nor fails with it: a bind
+/// waits for running imports to pause. The first use of the model binds it too,
+/// before any search asks the index.
+fn bind_index_in_background(container: &Container, model: Box<dyn EmbeddingPort>) {
+    let runtime_index = container.search.runtime_index();
+    let query_cache = Arc::clone(container.query_cache());
+    let app = container.runtime().app_handle.clone();
+    container.core.background().spawn(async move {
+        if let Err(error) = runtime_index.bind_first(model.as_ref()).await {
+            tracing::warn!(%error, "Could not bind the vector index to the new embedding model yet");
+            return;
+        }
+        query_cache.invalidate_corpus();
+        if let Some(container) = app
+            .as_ref()
+            .and_then(tauri::Manager::try_state::<Container>)
+        {
+            container.refresh_summary_tier().await;
+        }
+    });
 }
 
 /// Log a rejected embedding activation; returns the command error.

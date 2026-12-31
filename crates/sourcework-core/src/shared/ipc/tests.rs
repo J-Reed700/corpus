@@ -494,6 +494,10 @@ fn sensitive_error_variants_are_sanitized_and_window_too_small_has_accurate_mess
     assert_eq!(internal.message, "Internal error");
     assert_eq!(internal.details, None);
 
+    let for_user = ApiError::from(AppError::ForUser("Document saved. Try again.".into()));
+    assert_eq!(for_user.code, ErrorCode::InternalError);
+    assert_eq!(for_user.message, "Document saved. Try again.");
+
     let anyhow_err = ApiError::from(anyhow::anyhow!(
         "secret internal stack path /private/var/db"
     ));

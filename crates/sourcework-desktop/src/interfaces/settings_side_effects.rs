@@ -7,8 +7,8 @@
 //! reverse order.
 
 use std::sync::Arc;
-use std::time::Duration;
 
+use crate::features::backup::use_cases::StartupAutoBackupUseCase;
 use crate::features::function_calling::FunctionExecutorTrait;
 use crate::features::indexing::watched_folders::WatchedFolders;
 use crate::features::llm::instances::LlmInstances;
@@ -21,10 +21,11 @@ use crate::features::web::services::web::WebService;
 use crate::interfaces::di::allowed_roots::AllowedRoots;
 use sourcework_core::application::ports::llm_port::InvalidationCause;
 use sourcework_core::application::ports::{
-    BackupSchedulerPort, CredentialsPort, SettingsRepositoryPort, SettingsSideEffectsPort,
+    CredentialsPort, SettingsRepositoryPort, SettingsSideEffectsPort,
 };
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::persistence::Database;
+use sourcework_core::shared::runtime::background::BackgroundTasks;
 
 /// Container-bound implementation of `SettingsSideEffectsPort`, so a
 /// settings update, reset or import through any code path (Tauri command,
@@ -83,17 +84,52 @@ pub(crate) struct ContainerSettingsSideEffects {
     /// App handle for re-registering the summary tier hook when enabled.
     pub(crate) app_handle: Option<tauri::AppHandle>,
 
-    /// Backup scheduler started/stopped when backup settings change.
-    pub(crate) backup_scheduler: Arc<dyn BackupSchedulerPort>,
+    /// Runs the backup ticker as the settings ask.
+    pub(crate) backup_schedule: Arc<StartupAutoBackupUseCase>,
+
+    /// Where a compression change rebuilds the index.
+    pub(crate) background: Arc<BackgroundTasks>,
+
+    /// Held by the compression change being applied.
+    pub(crate) compression_turn: Arc<tokio::sync::Mutex<()>>,
 }
 
-fn parse_backup_schedule_interval(schedule: &str) -> Option<Duration> {
-    match schedule.to_lowercase().as_str() {
-        "hourly" => Some(Duration::from_secs(60 * 60)),
-        "daily" => Some(Duration::from_secs(60 * 60 * 24)),
-        "weekly" => Some(Duration::from_secs(60 * 60 * 24 * 7)),
-        "monthly" => Some(Duration::from_secs(60 * 60 * 24 * 30)),
-        _ => None,
+impl ContainerSettingsSideEffects {
+    /// Rebuild the vector index in the compression the settings ask for.
+    ///
+    /// In the background: a rebuild reads every stored vector and waits for
+    /// running imports to pause, which saving a setting must not. One runs at
+    /// a time and reads the settings when its turn comes, so the last change
+    /// wins.
+    fn reconfigure_compression(&self) {
+        let turn = Arc::clone(&self.compression_turn);
+        let settings_repository = Arc::clone(&self.settings_repository);
+        let runtime_index = Arc::clone(&self.runtime_index);
+        let query_cache = Arc::clone(&self.query_cache);
+        self.background.spawn(async move {
+            let _turn = turn.lock().await;
+            let rebuilt = match settings_repository.get_all().await {
+                Ok(settings) => {
+                    runtime_index
+                        .reconfigure_compression(&settings.search)
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            match rebuilt {
+                Ok(true) => {
+                    query_cache.invalidate_corpus();
+                    tracing::info!(
+                        "Reconfigured vector index compression and invalidated query cache"
+                    );
+                }
+                Ok(false) => {}
+                Err(error) => tracing::warn!(
+                    %error,
+                    "Failed to reconfigure vector index compression after search settings update"
+                ),
+            }
+        });
     }
 }
 
@@ -175,27 +211,9 @@ impl SettingsSideEffectsPort for ContainerSettingsSideEffects {
         // Search settings (`summary_index_enabled`, `vector_index_compression`):
         // update the live summary tier and vector index layout without restart.
         if matches!(category, Some(SettingsCategory::Search) | None) {
+            self.reconfigure_compression();
             match self.settings_repository.get_all().await {
                 Ok(settings) => {
-                    match self
-                        .runtime_index
-                        .reconfigure_compression(&settings.search)
-                        .await
-                    {
-                        Ok(true) => {
-                            self.query_cache.invalidate_corpus();
-                            tracing::info!(
-                                "Reconfigured vector index compression and invalidated query cache"
-                            );
-                        }
-                        Ok(false) => {}
-                        Err(error) => {
-                            tracing::warn!(
-                                %error,
-                                "Failed to reconfigure vector index compression after search settings update"
-                            );
-                        }
-                    }
                     let summary_enabled = settings.search.summary_index_enabled;
                     if let Some(app) = self.app_handle.clone() {
                         if let Err(error) =
@@ -226,41 +244,13 @@ impl SettingsSideEffectsPort for ContainerSettingsSideEffects {
             }
         }
 
-        // Backup schedule settings (`auto_backup`, `backup_frequency`):
-        // start, reschedule, or stop the live backup scheduler.
+        // Backup settings: start, reschedule or stop the live ticker.
         if matches!(category, Some(SettingsCategory::Backup) | None) {
-            match self.settings_repository.get_all().await {
-                Ok(settings) => {
-                    if settings.backup.auto_backup {
-                        if let Some(interval) =
-                            parse_backup_schedule_interval(&settings.backup.backup_frequency)
-                        {
-                            if let Err(error) = self.backup_scheduler.start(interval).await {
-                                tracing::warn!(
-                                    %error,
-                                    frequency = %settings.backup.backup_frequency,
-                                    "Failed to update backup scheduler after backup settings change"
-                                );
-                            }
-                        } else {
-                            tracing::warn!(
-                                frequency = %settings.backup.backup_frequency,
-                                "Ignoring unrecognized backup frequency during side-effect update"
-                            );
-                        }
-                    } else if let Err(error) = self.backup_scheduler.stop().await {
-                        tracing::warn!(
-                            %error,
-                            "Failed to stop backup scheduler after disabling auto-backup"
-                        );
-                    }
-                }
-                Err(error) => {
-                    tracing::warn!(
-                        %error,
-                        "Failed to re-read backup settings for scheduler update"
-                    );
-                }
+            if let Err(error) = self.backup_schedule.execute().await {
+                tracing::warn!(
+                    %error,
+                    "Failed to update the backup schedule after a backup settings change"
+                );
             }
         }
 
