@@ -111,7 +111,7 @@ interface EditorOverrides {
 function buildContext(
   sources = [source],
   overrides: EditorOverrides = {},
-  citations = defaultCitations(sources),
+  citations: WorkspaceNote['citations'] = defaultCitations(sources),
 ): JournalEditorContextValue {
   return {
     note: {

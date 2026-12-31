@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   removeBookmark: vi.fn(),
 }));
 vi.mock('@/lib/api/api', () => ({ VaultAPI: h.api, default: h.api }));
-vi.mock('@/features/references', () => ({ saveBookmark: h.saveBookmark, removeBookmark: h.removeBookmark }));
+vi.mock('@/features/references/shell', () => ({ saveBookmark: h.saveBookmark, removeBookmark: h.removeBookmark }));
 
 const message = (id: string, content: string) => ({ id, conversationId: 'c1', role: 'user', content, status: 'completed', createdAt: '' });
 

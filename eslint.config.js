@@ -71,6 +71,7 @@ const BARREL_ENFORCED_FEATURES = [
   'model',
   'palette',
   'reading',
+  'references',
   'search',
   'spaces',
   'speech',
@@ -84,12 +85,13 @@ const EXTRA_PUBLIC_ENTRIES = {
   journal: ['./shell.ts', './components/QuickCaptureDialog.tsx', './synthesis/SynthesisProgress.tsx'],
   learning: ['./shell.ts'],
   model: ['./shell.ts'],
-  palette: ['./components/KeyboardShortcutsModal.tsx'],
+  palette: ['./shortcuts.ts'],
   reading: [
     './viewers.ts',
     './components/viewers/DocxViewer.tsx',
     './components/viewers/PDFViewer.tsx',
   ],
+  references: ['./shell.ts'],
   search: ['./shell.ts'],
 };
 

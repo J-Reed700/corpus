@@ -18,10 +18,12 @@ export function sanitizeSvg(markup: string): string {
 
 /** Sanitize untrusted SVG markup into a DOM fragment using the strict SVG policy. */
 export function sanitizeSvgFragment(markup: string): DocumentFragment {
-  return DOMPurify.sanitize(markup, {
-    ...STRICT_SVG_SANITIZE_CONFIG,
-    RETURN_DOM_FRAGMENT: true,
-  });
+  return (
+    DOMPurify.sanitize(markup, {
+      ...STRICT_SVG_SANITIZE_CONFIG,
+      RETURN_DOM_FRAGMENT: true,
+    }) ?? document.createDocumentFragment()
+  );
 }
 
 /** Sanitize HTML for sandboxed reading previews (DOCX / archived pages). */

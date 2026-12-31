@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
-import { removeBookmark, saveBookmark } from '@/features/references';
+import { removeBookmark, saveBookmark } from '@/features/references/shell';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { ConversationMessage } from '@/types/domain/conversation';
 

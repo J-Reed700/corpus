@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
-import { type Mutation, type QueryClient, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type Mutation, type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import {
@@ -111,6 +111,19 @@ const DEFAULT_COORD: ProgramBuildCoordination = {
 };
 
 const codingBuildCoord = createClientUiState<Record<string, ProgramBuildCoordination>>(() => ({}));
+const EMPTY_JOB_EVENTS: Record<string, Wire.JobDto> = {};
+const codingBuildJobEvents = createClientUiState<Record<string, Record<string, Wire.JobDto>>>(() => ({}));
+
+function jobEventsOf(client: QueryClient, programId: string): Record<string, Wire.JobDto> {
+  return codingBuildJobEvents.get(client)[programId] ?? EMPTY_JOB_EVENTS;
+}
+
+function recordJobEvent(client: QueryClient, programId: string, job: Wire.JobDto): void {
+  codingBuildJobEvents.set(client, (all) => ({
+    ...all,
+    [programId]: { ...(all[programId] ?? {}), [job.id]: job },
+  }));
+}
 
 function coordOf(client: QueryClient, programId: string): ProgramBuildCoordination {
   return codingBuildCoord.get(client)[programId] ?? DEFAULT_COORD;
@@ -195,25 +208,29 @@ function deriveCodingBuildHandle(
   sessionStates: readonly Mutation['state'][],
   jobEvents: Record<string, Wire.JobDto>,
   activeToken: number,
+  ignoredJobIds: Record<string, true> = {},
 ): CodingBuildHandle | undefined {
   const validStarts = startStates.filter((state) => {
     const vars = state.variables as StartBuildVariables | undefined;
-    return vars !== undefined && vars.token === activeToken;
+    return vars?.token === activeToken;
   });
   const latestStart = latestState(validStarts);
   if (!latestStart || latestStart.status === 'idle') return undefined;
 
   const vars = latestStart.variables as StartBuildVariables;
   if (latestStart.status === 'pending') {
+    const earlyJob = Object.values(jobEvents).find(
+      (candidate) => isCodingBuildSubject(candidate.subjectId, programId) && !ignoredJobIds[candidate.id],
+    );
     return {
       programId,
       choice: vars.choice,
       operationId: vars.operationId,
       startOperationId: vars.startOperationId,
-      jobId: null,
-      step: 0,
+      jobId: earlyJob?.id ?? null,
+      step: earlyJob?.progressCurrent ?? 0,
       phase: { kind: 'building' },
-      activityId: null,
+      activityId: earlyJob?.status === 'completed' ? earlyJob.resultRef : null,
     };
   }
   if (latestStart.status === 'error') {
@@ -302,10 +319,9 @@ export function getCodingBuildHandle(
     .getMutationCache()
     .findAll({ mutationKey: codingBuildSessionMutationKey(programId), exact: true })
     .map((m) => m.state);
-  const jobEvents =
-    client.getQueryData<Record<string, Wire.JobDto>>(codingBuildJobEventsKey(programId)) ?? {};
-  const token = coordOf(client, programId).token;
-  return deriveCodingBuildHandle(programId, startStates, sessionStates, jobEvents, token);
+  const jobEvents = jobEventsOf(client, programId);
+  const coord = coordOf(client, programId);
+  return deriveCodingBuildHandle(programId, startStates, sessionStates, jobEvents, coord.token, coord.ignoredJobIds);
 }
 
 /** Attaches an already-running backend job to `QueryClient` without spawning a new build. */
@@ -317,10 +333,7 @@ export function attachCodingBuildJob(
 ): void {
   const existing = getCodingBuildHandle(client, programId);
   if (existing?.jobId === job.id) return;
-  client.setQueryData<Record<string, Wire.JobDto>>(codingBuildJobEventsKey(programId), (prev) => ({
-    ...(prev ?? {}),
-    [job.id]: job,
-  }));
+  recordJobEvent(client, programId, job);
   const token = coordOf(client, programId).token;
   const startKey = codingBuildStartMutationKey(programId);
   removeAllMutations(client, startKey);
@@ -445,10 +458,7 @@ export async function ensureCodingBuild(
               return { jobId: '' };
             }
             if (runningJob) {
-              client.setQueryData<Record<string, Wire.JobDto>>(
-                codingBuildJobEventsKey(programId),
-                (prev) => ({ ...(prev ?? {}), [runningJob.id]: runningJob }),
-              );
+              recordJobEvent(client, programId, runningJob);
               return { jobId: runningJob.id, attachedJob: runningJob };
             }
           }
@@ -503,22 +513,17 @@ export function useCodingBuild(programId: string) {
   const client = useQueryClient();
   const startKey = useMemo(() => codingBuildStartMutationKey(programId), [programId]);
   const sessionKey = useMemo(() => codingBuildSessionMutationKey(programId), [programId]);
-  const eventsKey = useMemo(() => codingBuildJobEventsKey(programId), [programId]);
 
   useJobStatus((job) => {
     if (job.kind !== PRACTICE_BUILD_JOB_KIND) return;
     if (!isCodingBuildSubject(job.subjectId, programId)) return;
-    client.setQueryData<Record<string, Wire.JobDto>>(eventsKey, (prev) => ({
-      ...(prev ?? {}),
-      [job.id]: job,
-    }));
+    recordJobEvent(client, programId, job);
   });
 
-  const eventsQuery = useQuery<Record<string, Wire.JobDto>>({
-    queryKey: eventsKey,
-    queryFn: () => client.getQueryData<Record<string, Wire.JobDto>>(eventsKey) ?? {},
-    staleTime: Infinity,
-  });
+  const jobEvents = codingBuildJobEvents.useSelector(
+    client,
+    useCallback((all) => all[programId] ?? EMPTY_JOB_EVENTS, [programId]),
+  );
 
   const coord = codingBuildCoord.useSelector(
     client,
@@ -536,8 +541,8 @@ export function useCodingBuild(programId: string) {
   });
 
   const handle = useMemo(
-    () => deriveCodingBuildHandle(programId, startStates, sessionStates, eventsQuery.data ?? {}, coord.token),
-    [coord.token, eventsQuery.data, programId, sessionStates, startStates],
+    () => deriveCodingBuildHandle(programId, startStates, sessionStates, jobEvents, coord.token, coord.ignoredJobIds),
+    [coord.ignoredJobIds, coord.token, jobEvents, programId, sessionStates, startStates],
   );
 
   const ensureBuild = useCallback(

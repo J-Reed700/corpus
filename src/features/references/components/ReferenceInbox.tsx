@@ -98,7 +98,7 @@ export function ReferenceInbox() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setSidebarCollapsed]);
 
   const openBookmarkInChat = useCallback(
     (bookmark: ConversationMessageBookmarkDto) => {

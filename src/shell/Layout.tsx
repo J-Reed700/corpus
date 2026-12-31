@@ -35,7 +35,7 @@ import { RailSpacesSection } from './RailSpacesSection';
 import { useRailHighlight } from './useRailHighlight';
 
 const KeyboardShortcutsModal = lazy(async () => ({
-  default: (await import('@/features/palette/components/KeyboardShortcutsModal')).KeyboardShortcutsModal,
+  default: (await import('@/features/palette/shortcuts')).KeyboardShortcutsModal,
 }));
 
 /**

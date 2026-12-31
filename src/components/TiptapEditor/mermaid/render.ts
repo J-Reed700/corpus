@@ -8,10 +8,10 @@
  * never shows a diagram never downloads them.
  */
 
-import type { MermaidConfig } from 'mermaid';
-
 import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { MERMAID_SVG_SANITIZE_CONFIG } from '@/shared/sanitize/config';
+
+import type { MermaidConfig } from 'mermaid';
 
 /** `width` is the drawing's natural width in CSS pixels, when the SVG states one. */
 export type RenderResult = { kind: 'svg'; svg: string; width?: number } | { kind: 'error'; message: string };

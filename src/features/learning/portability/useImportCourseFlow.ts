@@ -49,6 +49,7 @@ interface ImportFlowUiState {
   mountedCount: number;
   finishedWhileAway: boolean;
   phase: 'choosing' | 'preview' | null;
+  retryCancel: RetryEntry<CancelLearningPackImportPreviewRequestDto> | null;
 }
 
 const importFlowUi = createClientUiState<ImportFlowUiState>(() => ({
@@ -57,6 +58,7 @@ const importFlowUi = createClientUiState<ImportFlowUiState>(() => ({
   mountedCount: 0,
   finishedWhileAway: false,
   phase: null,
+  retryCancel: null,
 }));
 
 interface ImportPreviewVariables {
@@ -130,38 +132,24 @@ export async function applyLearningPackImportWorkflow(
       mutationKey: IMPORT_APPLY_MUTATION_KEY,
       retry: false,
       mutationFn: async (vars) => {
-        try {
-          if (!(await flushPendingSaves())) {
-            throw new Error(
-              'Your work could not be saved before importing. Resolve the save error and retry the import.',
-            );
-          }
-          const updated = unwrap(await api.applyLearningPackImport(vars.entry.request));
-          client.setQueryData(learningPortabilityKey(updated.programId), updated);
-          await refreshLearningProgramAfterImport(client, updated.programId);
-          const appliedPreview =
-            updated.importPreviews.find((item) => item.id === targetPreview.id) ??
-            ({ ...targetPreview, status: 'applied' } as LearningPackImportPreviewDto);
-          importFlowUi.set(client, (cur) => ({
-            ...cur,
-            applyConfirm: false,
-            finishedWhileAway: cur.mountedCount === 0,
-          }));
-          return {
-            scope: vars.scope,
-            programId: updated.programId,
-            title: vars.incomingTitle,
-            preview: appliedPreview,
-            notice: `“${vars.incomingTitle}” is ready on this computer.`,
-          };
-        } catch (cause) {
-          importFlowUi.set(client, (cur) => ({
-            ...cur,
-            applyConfirm: false,
-            finishedWhileAway: cur.mountedCount === 0,
-          }));
-          throw cause;
+        if (!(await flushPendingSaves())) {
+          throw new Error(
+            'Your work could not be saved before importing. Resolve the save error and retry the import.',
+          );
         }
+        const updated = unwrap(await api.applyLearningPackImport(vars.entry.request));
+        client.setQueryData(learningPortabilityKey(updated.programId), updated);
+        await refreshLearningProgramAfterImport(client, updated.programId);
+        const appliedPreview =
+          updated.importPreviews.find((item) => item.id === targetPreview.id) ??
+          ({ ...targetPreview, status: 'applied' } as LearningPackImportPreviewDto);
+        return {
+          scope: vars.scope,
+          programId: updated.programId,
+          title: vars.incomingTitle,
+          preview: appliedPreview,
+          notice: `“${vars.incomingTitle}” is ready on this computer.`,
+        };
       },
     },
   );
@@ -175,6 +163,15 @@ export async function applyLearningPackImportWorkflow(
     return { programId: result.programId, title: result.title };
   } catch {
     return null;
+  } finally {
+    // Update UI only after MutationCache has transitioned to success/error so
+    // the confirmation dialog never closes before the completion notice or error is ready.
+    importFlowUi.set(client, (cur) => ({
+      ...cur,
+      applyConfirm: false,
+      retryCancel: null,
+      finishedWhileAway: cur.mountedCount === 0,
+    }));
   }
 }
 
@@ -364,6 +361,17 @@ export function useImportCourseFlow() {
             }
           },
         },
+        {
+          context: undefined,
+          data: undefined,
+          error: null,
+          failureCount: 0,
+          failureReason: null,
+          isPaused: false,
+          status: 'pending',
+          submittedAt: Date.now(),
+          variables: vars,
+        },
       );
       try {
         await built.execute(vars);
@@ -394,6 +402,7 @@ export function useImportCourseFlow() {
         scope,
         applyConfirm: false,
         phase: 'choosing',
+        retryCancel: null,
       }));
 
       await runPreviewMutation(scope, async (setRetryEntry) => {
@@ -450,7 +459,7 @@ export function useImportCourseFlow() {
         let current = targetPreview;
         if (current.status === 'pending') {
           const cancelEntry = nextRetryEntry(
-            null,
+            importFlowUi.get(client).retryCancel,
             { previewId: current.id },
             (id) => ({ operationId: id() }),
           );
@@ -458,6 +467,7 @@ export function useImportCourseFlow() {
             const cancelledWorkspace = unwrap(
               await api.cancelLearningPackImportPreview(cancelEntry.request),
             );
+            importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: null }));
             client.setQueryData(learningPortabilityKey(cancelledWorkspace.programId), cancelledWorkspace);
             current =
               cancelledWorkspace.importPreviews.find((item) => item.id === current.id) ?? {
@@ -465,6 +475,7 @@ export function useImportCourseFlow() {
                 status: 'cancelled',
               };
           } catch (cause) {
+            importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: cancelEntry }));
             throw new Error(failureMessage(cause, 'The preview could not be cancelled.'));
           }
         }
@@ -492,7 +503,7 @@ export function useImportCourseFlow() {
     const scope = importFlowUi.get(client).scope ?? 'standalone';
     importFlowUi.set(client, (cur) => ({ ...cur, applyConfirm: false }));
     const entry = nextRetryEntry(
-      null,
+      importFlowUi.get(client).retryCancel,
       { previewId: targetPreview.id },
       (id) => ({ operationId: id() }),
     );
@@ -502,9 +513,15 @@ export function useImportCourseFlow() {
         mutationKey: IMPORT_CANCEL_MUTATION_KEY,
         retry: false,
         mutationFn: async (vars) => {
-          const updated = unwrap(await api.cancelLearningPackImportPreview(vars.entry.request));
-          client.setQueryData(learningPortabilityKey(updated.programId), updated);
-          return { scope: vars.scope, notice: 'Preview cancelled. Nothing was imported.' };
+          try {
+            const updated = unwrap(await api.cancelLearningPackImportPreview(vars.entry.request));
+            importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: null }));
+            client.setQueryData(learningPortabilityKey(updated.programId), updated);
+            return { scope: vars.scope, notice: 'Preview cancelled. Nothing was imported.' };
+          } catch (cause) {
+            importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: vars.entry }));
+            throw cause;
+          }
         },
       },
     );

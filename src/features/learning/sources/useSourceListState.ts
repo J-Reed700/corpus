@@ -50,16 +50,31 @@ export function useSourceListState({
   sources: LearningSourceLibraryItemDto[];
   trustBySource: Map<string, LearningSourceTrustEntryDto>;
 }) {
-  const [filter, setFilter] = useState<SourceFilter>('all');
-  const [levelFilter, setLevelFilter] = useState<LearningTrustLevel | 'any'>('any');
+  const [filter, setFilterState] = useState<SourceFilter>('all');
+  const [levelFilter, setLevelFilterState] = useState<LearningTrustLevel | 'any'>('any');
   const [query, setQuery] = useState('');
   const [searchText, setSearchText] = useState('');
   const [pageSize, setPageSize] = useState(readPageSize);
-  // The page belongs to one filter and search; changing either starts again at page 1.
-  const [listPage, setListPage] = useState(() => ({ key: `${filter}\n${levelFilter}\n${query}`, page: 1 }));
+  const [rawPage, setRawPage] = useState(1);
+
+  const setFilter = useCallback((next: SourceFilter) => {
+    setFilterState(next);
+    setRawPage(1);
+  }, []);
+
+  const setLevelFilter = useCallback((next: LearningTrustLevel | 'any') => {
+    setLevelFilterState(next);
+    setRawPage(1);
+  }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(searchText.trim()), 220);
+    const timer = window.setTimeout(() => {
+      const trimmed = searchText.trim();
+      setQuery((prev) => {
+        if (prev !== trimmed) setRawPage(1);
+        return trimmed;
+      });
+    }, 220);
     return () => window.clearTimeout(timer);
   }, [searchText]);
 
@@ -90,18 +105,16 @@ export function useSourceListState({
     });
   }, [filter, levelFilter, query, search.data, sources, trustBySource]);
 
-  const listKey = `${filter}\n${levelFilter}\n${query}`;
   const pageCount = Math.max(1, Math.ceil(visibleSources.length / pageSize));
-  const rawPage = listPage.key === listKey ? listPage.page : 1;
   const page = Math.min(rawPage, pageCount);
   const pageStart = (page - 1) * pageSize;
   const pageSources = visibleSources.slice(pageStart, pageStart + pageSize);
 
   const goToPage = useCallback(
     (next: number) => {
-      setListPage({ key: listKey, page: Math.min(Math.max(1, next), pageCount) });
+      setRawPage(Math.min(Math.max(1, next), pageCount));
     },
-    [listKey, pageCount],
+    [pageCount],
   );
 
   const changePageSize = useCallback(
@@ -109,9 +122,9 @@ export function useSourceListState({
       writePageSize(size);
       setPageSize(size);
       // Keep the first source on screen in view rather than jumping back to the start.
-      setListPage({ key: listKey, page: Math.floor(pageStart / size) + 1 });
+      setRawPage(Math.floor(pageStart / size) + 1);
     },
-    [listKey, pageStart],
+    [pageStart],
   );
 
   const counts = useMemo(

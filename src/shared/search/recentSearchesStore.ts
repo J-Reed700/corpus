@@ -41,7 +41,8 @@ function loadStoredRecents(): StoredRecentState {
         ? record.recentDocuments.filter(isRecentItem).slice(0, MAX_RECENT_ITEMS)
         : [],
     };
-  } catch {
+  } catch (error) {
+    console.error('Failed to load command palette state:', error);
     return { recentSearches: [], recentDocuments: [] };
   }
 }

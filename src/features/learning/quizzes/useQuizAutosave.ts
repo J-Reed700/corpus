@@ -245,7 +245,7 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
     const fresh = await reload();
     if (!fresh) return;
     const session = sessionRef.current;
-    if (!session || session.form.id !== fresh.id) return;
+    if (session?.form.id !== fresh.id) return;
     session.form = fresh;
     session.revision = fresh.revision;
     session.status = fresh.status;

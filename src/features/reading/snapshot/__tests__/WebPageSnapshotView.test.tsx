@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '@/contexts/ApiContext';
+import VaultAPI from '@/lib/api/api';
 import type { WebPageSnapshotDto } from '@/lib/bindings';
 
 import { useWebPageSnapshotStore } from '../webPageSnapshotStore';
@@ -30,21 +32,16 @@ vi.mock('@tauri-apps/api/event', () => ({
     return () => set.delete(handler);
   }),
 }));
-vi.mock('@/shared/ipc/transport', () => ({
-  apiCall: vi.fn((command: string, args: Record<string, unknown>) => {
-    if (command === 'get_web_page_snapshot') {
-      return mocks.getWebPageSnapshot(args.conversationId, args.url);
-    }
-    if (command === 'capture_web_page_snapshot') {
-      return mocks.captureWebPageSnapshot(args.conversationId, args.url);
-    }
-    if (command === 'list_web_page_snapshots') {
-      return mocks.listWebPageSnapshots(args.conversationId);
-    }
-    return Promise.resolve({ ok: false, error: `Unexpected command: ${command}` });
-  }),
-}));
 vi.mock('@/utils/ui/openExternalUrl', () => ({ openExternalUrl: mocks.openExternalUrl }));
+
+const testApi = new Proxy(VaultAPI, {
+  get(target, prop, receiver) {
+    if (prop === 'getWebPageSnapshot') return mocks.getWebPageSnapshot;
+    if (prop === 'captureWebPageSnapshot') return mocks.captureWebPageSnapshot;
+    if (prop === 'listWebPageSnapshots') return mocks.listWebPageSnapshots;
+    return Reflect.get(target, prop, receiver);
+  },
+});
 
 const CONVERSATION = 'conv-1';
 const URL_CITED = 'https://www.example.com/2026/10/story';
@@ -87,9 +84,11 @@ function fire(name: string, payload: unknown) {
 function renderView(props: Partial<Parameters<typeof WebPageSnapshotView>[0]> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={client}>
-      <WebPageSnapshotView conversationId={CONVERSATION} url={URL_CITED} {...props} />
-    </QueryClientProvider>,
+    <ApiProvider client={testApi}>
+      <QueryClientProvider client={client}>
+        <WebPageSnapshotView conversationId={CONVERSATION} url={URL_CITED} {...props} />
+      </QueryClientProvider>
+    </ApiProvider>,
   );
 }
 

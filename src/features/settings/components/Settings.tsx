@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { cn } from '@/lib/dom/utils';
 
-import { LlmSettingsProvider } from './AITab';
+import { LlmSettingsProvider } from './AITab/LlmSettingsProvider';
 import {
   searchSettings,
   SETTINGS_DOMAINS,

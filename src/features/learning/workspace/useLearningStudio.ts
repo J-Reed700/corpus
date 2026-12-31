@@ -379,7 +379,7 @@ function useOutlineOperation<T>(
       builderFocusState.set(client, () => false);
     }
     client.setQueryData<OutlineOperationState>(key, (current) => {
-      if (!current || current.finishedProgramId === null) return current;
+      if (current?.finishedProgramId == null) return current;
       return { ...current, finishedProgramId: null };
     });
   }, [client, key, kind]);
