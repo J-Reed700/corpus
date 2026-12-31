@@ -18,6 +18,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { remote } from 'webdriverio';
+import { recordPickedFolder } from './folders.mjs';
 import { waitForPage } from './ready.mjs';
 import { listProcesses, sampleProcessTree, scanNativeLeaks } from './resources.mjs';
 
@@ -166,6 +167,7 @@ test(`desktop memory soak (${minutes} min)`, { timeout: (minutes + 20) * 60_000 
         } else if (files.length < sampleFiles) files.push(entry.path);
       }
     };
+    await recordPickedFolder(path.join(dataRoot, manifest.identifier), explorerRoot);
     await walk('', 0);
     assert.ok(files.length > 0, 'The Explorer corpus listed no files');
 
