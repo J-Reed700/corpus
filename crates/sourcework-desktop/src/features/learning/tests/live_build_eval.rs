@@ -49,7 +49,8 @@ use crate::features::learning::drills::spec::DrillSpec;
 use crate::features::learning::embedded_runtime::BuiltinRuntimes;
 use crate::features::learning::persistence::now;
 use crate::features::learning::tests::grading::live_grading_eval::model;
-use crate::infrastructure::persistence::database::migrate::reconcile_line_endings;
+use crate::infrastructure::persistence::database::migrate::{refusal, Refusal};
+use crate::infrastructure::persistence::database::run_migrations;
 
 /// What a drill's build planted, proved and dropped, and what its blind review added to the key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -1022,15 +1023,10 @@ async fn copied_database(path: &str) -> Result<Database> {
         .connect_with(options)
         .await?;
     let database = Database::new(pool);
-    let mut migrator = sqlx::migrate!("./migrations");
-    migrator.set_ignore_missing(true);
-    let mut tx = database.begin_write().await?;
-    reconcile_line_endings(&mut tx, &migrator).await?;
-    migrator
-        .run_direct(None, &mut *tx, false)
-        .await
-        .map_err(|error| AppError::Database(error.to_string()))?;
-    tx.commit().await?;
+    // A copy that a newer build has changed is used as it is.
+    if refusal(&database).await? != Some(Refusal::MadeByANewerBuild) {
+        run_migrations(&database).await?;
+    }
     Ok(database)
 }
 
@@ -1049,7 +1045,7 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
         .connect_with(options)
         .await?;
     let database = Database::new(pool);
-    crate::infrastructure::persistence::database::run_migrations(&database).await?;
+    run_migrations(&database).await?;
     database.close().await;
 
     let migrator = sqlx::migrate!("./migrations");

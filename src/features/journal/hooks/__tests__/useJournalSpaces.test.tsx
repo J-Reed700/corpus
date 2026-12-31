@@ -27,7 +27,7 @@ function setup(overrides: Partial<Options> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const options: Options = {
     requestedJournalSpaceId: null, journalSpace: null, activeNote: null, updateNote: vi.fn(),
-    searchParams: new URLSearchParams(), navigationKey: 'first', navigate: vi.fn(), notify: vi.fn(), ...overrides,
+    routePathname: '/journals', searchParams: new URLSearchParams(), navigationKey: 'first', navigate: vi.fn(), notify: vi.fn(), ...overrides,
   };
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const view = renderHook((props: Options) => useJournalSpaces(props), { wrapper, initialProps: options });
@@ -258,17 +258,46 @@ describe('going to another page while the journal page is still working', () => 
   it('does not rewrite the address of the next page when a linked note is found', async () => {
     const notes = heldReply();
     api.listWorkspaceNotes.mockReturnValue(notes.promise);
-    const options = { requestedNoteIdParam: 'n1', searchParams: new URLSearchParams('noteId=n1'), setSearchParams: vi.fn(), setRequestedNoteId: vi.fn() };
+    const options = { requestedNoteIdParam: 'n1', routePathname: '/journals', searchParams: new URLSearchParams('noteId=n1'), setSearchParams: vi.fn(), setRequestedNoteId: vi.fn() };
     renderHook(() => useFollowNoteIdParam(options));
     goToChat();
     await act(async () => { notes.reply(ok({ notes: [{ id: 'n1', journalId: 'history' }] })); });
     expect(options.setSearchParams).not.toHaveBeenCalled();
   });
+
+  it('does not redirect when an effect or handler starts after the address already changed', async () => {
+    goToChat();
+    const s = setup({ requestedJournalSpaceId: 'garden', journalSpace: journal('garden', 'Garden') });
+    await act(() => s.result.current.handleCreateJournal());
+    await act(() => s.result.current.handleDeleteJournal());
+    expect(s.navigate).not.toHaveBeenCalled();
+
+    const followOptions = {
+      requestedNoteIdParam: 'n1',
+      routePathname: '/journals',
+      searchParams: new URLSearchParams('noteId=n1&snapshotId=s1'),
+      setSearchParams: vi.fn(),
+      setRequestedNoteId: vi.fn(),
+    };
+    renderHook(() => useFollowNoteIdParam(followOptions));
+    expect(api.listWorkspaceNotes).not.toHaveBeenCalled();
+    expect(followOptions.setSearchParams).not.toHaveBeenCalled();
+
+    const snapshotOptions = {
+      requestedNoteIdParam: null,
+      routePathname: '/journals',
+      searchParams: new URLSearchParams('snapshotId=s1'),
+      setSearchParams: vi.fn(),
+      setRequestedNoteId: vi.fn(),
+    };
+    renderHook(() => useFollowNoteIdParam(snapshotOptions));
+    expect(snapshotOptions.setSearchParams).not.toHaveBeenCalled();
+  });
 });
 
 describe('useFollowNoteIdParam', () => {
   function follow(noteId: string | null, search: string) {
-    const options = { requestedNoteIdParam: noteId, searchParams: new URLSearchParams(search), setSearchParams: vi.fn(), setRequestedNoteId: vi.fn() };
+    const options = { requestedNoteIdParam: noteId, routePathname: '/journals', searchParams: new URLSearchParams(search), setSearchParams: vi.fn(), setRequestedNoteId: vi.fn() };
     const view = renderHook(() => useFollowNoteIdParam(options));
     return { ...options, ...view };
   }

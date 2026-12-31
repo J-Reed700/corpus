@@ -120,13 +120,20 @@ fn resolve(vis: &Visibility, base: &[String]) -> Vec<String> {
     }
 }
 
-fn data_scope(scope: &[String]) -> bool {
-    scope.iter().any(|segment| {
-        DATA_NAMES.contains(&segment.as_str())
-            || DATA_SUFFIXES
-                .iter()
-                .any(|suffix| segment.ends_with(*suffix))
-    })
+fn is_application_ports_scope(scope: &[String]) -> bool {
+    scope
+        .windows(2)
+        .any(|pair| pair[0] == "application" && pair[1] == "ports")
+}
+
+pub(super) fn data_scope(scope: &[String]) -> bool {
+    !is_application_ports_scope(scope)
+        && scope.iter().any(|segment| {
+            DATA_NAMES.contains(&segment.as_str())
+                || DATA_SUFFIXES
+                    .iter()
+                    .any(|suffix| segment.ends_with(*suffix))
+        })
 }
 
 fn exempted(entry: &Exemption, owner: &str, item: &str) -> bool {

@@ -13,6 +13,9 @@ use crate::shared::error::{AppError, Result};
 
 pub mod former;
 
+/// The app's id, as in `tauri.conf.json`: the operating system names the app
+/// data directory after it.
+pub const APP_ID: &str = "tech.sourcework.desktop";
 /// The library database's file name in the app data directory.
 const DATABASE_FILE: &str = "sourcework.db";
 /// The parent of every root below, in the user's home.

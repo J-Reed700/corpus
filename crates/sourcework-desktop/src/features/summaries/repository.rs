@@ -568,9 +568,12 @@ mod work_queue_tests {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927010000_summary_work_queue.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260927010000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -608,9 +611,12 @@ mod work_queue_tests {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927010000_summary_work_queue.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260927010000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -654,9 +660,12 @@ mod work_queue_tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927010000_summary_work_queue.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260927010000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -704,9 +713,12 @@ mod work_queue_tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927030000_summary_vector_cleanup.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260927030000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -765,9 +777,12 @@ mod work_queue_tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927030000_summary_vector_cleanup.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+                20260927030000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();

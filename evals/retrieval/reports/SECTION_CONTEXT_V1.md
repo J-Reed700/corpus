@@ -42,7 +42,7 @@ sentence (control).
 
 ## How it is built
 
-`scripts/build_section_context_v1.py` generates the file from a fixed seed. It
+`scripts/evals/runners/build_section_context_v1.py` generates the file from a fixed seed. It
 re-implements the indexer's `SemanticChunker` (800 tokens, 120 overlap, sentence
 boundaries; byte offsets as the Rust tokenizer reports them) and places each
 pointing needle by growing the filler before and after the clause until the clause
@@ -54,10 +54,10 @@ editing it:
 
 ```sh
 python3 -m venv /tmp/tok && /tmp/tok/bin/pip install tokenizers
-/tmp/tok/bin/python scripts/build_section_context_v1.py \
+/tmp/tok/bin/python scripts/evals/runners/build_section_context_v1.py \
   ~/.cache/lattice/models/qwen3-embedding-0.6b/tokenizer.json \
-  evals/retrieval/section-context-v1.json
-python3 scripts/validate_rag_evals.py
+  evals/retrieval/datasets/section-context-v1.json
+python3 scripts/evals/runners/validate_rag_evals.py
 ```
 
 The placement is a property of the tokenizer. Under another embedding model's
@@ -74,10 +74,10 @@ Production mode only: embedding mode has no passages to carry. Each row lists th
 cd crates/lattice-desktop
 LATTICE_EMBED_GGUF=~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf \
 SQLX_OFFLINE=true cargo run --release --example retrieval_eval -- --mode production \
-  --top-k 10 ../../evals/retrieval/section-context-v1.json > /tmp/sc-prod.jsonl
+  --top-k 10 ../../evals/retrieval/datasets/section-context-v1.json > /tmp/sc-prod.jsonl
 cd ../..
-python3 scripts/rag_eval.py evals/retrieval/section-context-v1.json /tmp/sc-prod.jsonl --k 10
-python3 scripts/rag_eval.py evals/retrieval/section-context-v1.json /tmp/sc-prod.jsonl --k 20
+python3 scripts/evals/runners/rag_eval.py evals/retrieval/datasets/section-context-v1.json /tmp/sc-prod.jsonl --k 10
+python3 scripts/evals/runners/rag_eval.py evals/retrieval/datasets/section-context-v1.json /tmp/sc-prod.jsonl --k 20
 ```
 
 Read `passage_recall_at_k` per dimension. On `answer in the following passage`, the

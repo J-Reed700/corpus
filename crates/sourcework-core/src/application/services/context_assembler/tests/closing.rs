@@ -24,7 +24,7 @@ fn a_shorter_message_keeps_the_best_documents_and_opens_as_the_whole_one_does() 
     let closing = plan.closing.as_ref().unwrap();
     assert_eq!(closing.documents(), 4);
 
-    let shorter = closing.with_best_documents(2, |kept| format!("Asked of {kept:?}"));
+    let shorter = closing.with_best_documents(2, &[], |kept| format!("Asked of {kept:?}"));
     assert_eq!(shorter.documents, [1, 3]);
     let text = shorter.message.text().into_owned();
     assert!(text.ends_with("Asked of [1, 3]"), "{text}");
@@ -40,6 +40,16 @@ fn a_shorter_message_keeps_the_best_documents_and_opens_as_the_whole_one_does() 
         shared + 1 >= end_of_kept,
         "the shared start ends at {shared}, before the kept documents do ({end_of_kept})"
     );
+}
+
+/// Kept beside the best, not in place of one of them.
+#[test]
+fn a_shorter_message_keeps_the_documents_it_is_told_to_whatever_their_rank() {
+    let plan = planned();
+    let closing = plan.closing.as_ref().unwrap();
+    // Document 0 ranks last of the four.
+    let shorter = closing.with_best_documents(2, &[0], |_| QUESTION.to_owned());
+    assert_eq!(shorter.documents, [0, 1, 3]);
 }
 
 #[test]
@@ -58,7 +68,7 @@ fn a_shorter_message_keeps_every_saved_memory() {
             block("remembered", None, Some("m1")),
         ],
     );
-    let shorter = closing.with_best_documents(1, |_| QUESTION.to_owned());
+    let shorter = closing.with_best_documents(1, &[], |_| QUESTION.to_owned());
     let text = shorter.message.text().into_owned();
     assert!(text.contains("- first") && text.contains("- remembered"));
     assert!(!text.contains("- second"));

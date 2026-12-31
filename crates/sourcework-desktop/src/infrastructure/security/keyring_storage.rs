@@ -10,13 +10,16 @@
 use keyring::Entry;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::runtime::lock_unpoisoned;
+use sourcework_core::shared::security::take_former_secret;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tracing::{error, info, warn};
 use zeroize::Zeroizing;
 
 /// Service name for keyring entries
-const SERVICE_NAME: &str = "com.lattice.lattice";
+const SERVICE_NAME: &str = "tech.sourcework.desktop.credentials";
+/// What the service was called while the app was Lattice.
+const FORMER_SERVICE_NAME: &str = "com.lattice.lattice";
 
 /// Returns `true` when running inside a Cargo test binary so tests never
 /// touch or prompt the user's real OS keyring unless `SOURCEWORK_USE_OS_KEYRING`
@@ -29,6 +32,7 @@ enum Backend {
     InMemory(Mutex<HashMap<String, Zeroizing<String>>>),
     OsKeyring {
         service: String,
+        former_service: Option<&'static str>,
         cache: Mutex<HashMap<String, Option<Zeroizing<String>>>>,
     },
 }
@@ -48,6 +52,55 @@ fn keyring_guarded<T>(op: impl FnOnce() -> Result<T> + std::panic::UnwindSafe) -
     match std::panic::catch_unwind(op) {
         Ok(result) => result,
         Err(_) => Err(AppError::KeyringError("Keyring unavailable".to_string())),
+    }
+}
+
+fn entry(service: &str, key_name: &str) -> Result<Entry> {
+    Entry::new(service, key_name)
+        .map_err(|e| AppError::KeyringError(format!("Failed to create keyring entry: {}", e)))
+}
+
+fn read_entry(service: &str, key_name: &str) -> Result<Option<String>> {
+    match entry(service, key_name)?.get_password() {
+        Ok(password) => {
+            info!("API key '{}' retrieved successfully", key_name);
+            Ok(Some(password))
+        }
+        // Not an error - key just doesn't exist
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring::Error::Ambiguous(_)) => {
+            warn!("Multiple entries found for key '{}'", key_name);
+            Err(AppError::Other("Ambiguous keyring entry".to_string()))
+        }
+        Err(e) => {
+            error!("Failed to retrieve API key '{}': {}", key_name, e);
+            Err(AppError::KeyringError(e.to_string()))
+        }
+    }
+}
+
+fn write_entry(service: &str, key_name: &str, api_key: &str) -> Result<()> {
+    entry(service, key_name)?
+        .set_password(api_key)
+        .map_err(|e| {
+            AppError::KeyringError(format!("Failed to store API key '{}': {}", key_name, e))
+        })?;
+    info!("API key '{}' stored securely", key_name);
+    Ok(())
+}
+
+fn delete_entry(service: &str, key_name: &str) -> Result<()> {
+    match entry(service, key_name)?.delete_credential() {
+        Ok(()) => {
+            info!("API key '{}' deleted", key_name);
+            Ok(())
+        }
+        // Not an error - key already doesn't exist
+        Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => {
+            error!("Failed to delete API key '{}': {}", key_name, e);
+            Err(AppError::KeyringError(e.to_string()))
+        }
     }
 }
 
@@ -108,7 +161,7 @@ impl SecureStorage {
     /// Create a new secure storage instance.
     ///
     /// Uses an isolated in-memory store in test binaries (`should_isolate_os_keyring()`),
-    /// or the OS keyring with default service `"com.lattice.lattice"` in app binaries.
+    /// or the OS keyring with default service [`SERVICE_NAME`] in app binaries.
     pub fn new() -> Self {
         if should_isolate_os_keyring() {
             Self::in_memory()
@@ -124,18 +177,23 @@ impl SecureStorage {
         }
     }
 
-    /// Create a storage instance backed by the real OS keyring (`"com.lattice.lattice"`).
+    /// Create a storage instance backed by the real OS keyring ([`SERVICE_NAME`]).
     pub fn os_keyring() -> Self {
-        Self::with_service(SERVICE_NAME.to_string())
+        Self::over(SERVICE_NAME.to_string(), Some(FORMER_SERVICE_NAME))
     }
 
     /// Create with a custom service name backed by the OS keyring.
     ///
     /// Useful for testing or isolating credentials
     pub fn with_service(service: String) -> Self {
+        Self::over(service, None)
+    }
+
+    fn over(service: String, former_service: Option<&'static str>) -> Self {
         Self {
             backend: Backend::OsKeyring {
                 service,
+                former_service,
                 cache: Mutex::new(HashMap::new()),
             },
         }
@@ -163,23 +221,9 @@ impl SecureStorage {
                 info!("API key '{}' stored securely", key_name);
                 Ok(())
             }
-            Backend::OsKeyring { service, cache } => {
+            Backend::OsKeyring { service, cache, .. } => {
                 store_cached_with(cache, key_name, api_key, |k, v| {
-                    keyring_guarded(|| {
-                        let entry = Entry::new(service, k).map_err(|e| {
-                            AppError::KeyringError(format!("Failed to create keyring entry: {}", e))
-                        })?;
-
-                        entry.set_password(v).map_err(|e| {
-                            AppError::KeyringError(format!(
-                                "Failed to store API key '{}': {}",
-                                k, e
-                            ))
-                        })?;
-
-                        info!("API key '{}' stored securely", k);
-                        Ok(())
-                    })
+                    keyring_guarded(|| write_entry(service, k, v))
                 })
             }
         }
@@ -191,30 +235,18 @@ impl SecureStorage {
             Backend::InMemory(store) => Ok(lock_unpoisoned(store)
                 .get(key_name)
                 .map(|secret| (**secret).clone())),
-            Backend::OsKeyring { service, cache } => get_cached_with(cache, key_name, |k| {
-                keyring_guarded(|| {
-                    let entry = Entry::new(service, k).map_err(|e| {
-                        AppError::KeyringError(format!("Failed to create keyring entry: {}", e))
-                    })?;
-
-                    match entry.get_password() {
-                        Ok(password) => {
-                            info!("API key '{}' retrieved successfully", k);
-                            Ok(Some(password))
-                        }
-                        Err(keyring::Error::NoEntry) => {
-                            // Not an error - key just doesn't exist
-                            Ok(None)
-                        }
-                        Err(keyring::Error::Ambiguous(_)) => {
-                            warn!("Multiple entries found for key '{}'", k);
-                            Err(AppError::Other("Ambiguous keyring entry".to_string()))
-                        }
-                        Err(e) => {
-                            error!("Failed to retrieve API key '{}': {}", k, e);
-                            Err(AppError::KeyringError(e.to_string()))
-                        }
-                    }
+            Backend::OsKeyring {
+                service,
+                former_service,
+                cache,
+            } => get_cached_with(cache, key_name, |k| {
+                keyring_guarded(|| match (read_entry(service, k)?, former_service) {
+                    (None, Some(former)) => take_former_secret(
+                        || read_entry(former, k),
+                        |secret| write_entry(service, k, secret),
+                        || delete_entry(former, k),
+                    ),
+                    (found, _) => Ok(found),
                 })
             }),
         }
@@ -228,26 +260,18 @@ impl SecureStorage {
                 info!("API key '{}' deleted", key_name);
                 Ok(())
             }
-            Backend::OsKeyring { service, cache } => delete_cached_with(cache, key_name, |k| {
+            Backend::OsKeyring {
+                service,
+                former_service,
+                cache,
+            } => delete_cached_with(cache, key_name, |k| {
                 keyring_guarded(|| {
-                    let entry = Entry::new(service, k).map_err(|e| {
-                        AppError::KeyringError(format!("Failed to create keyring entry: {}", e))
-                    })?;
-
-                    match entry.delete_credential() {
-                        Ok(()) => {
-                            info!("API key '{}' deleted", k);
-                            Ok(())
-                        }
-                        Err(keyring::Error::NoEntry) => {
-                            // Not an error - key already doesn't exist
-                            Ok(())
-                        }
-                        Err(e) => {
-                            error!("Failed to delete API key '{}': {}", k, e);
-                            Err(AppError::KeyringError(e.to_string()))
-                        }
+                    // The former one first: left alone, the next read would
+                    // bring the key back.
+                    if let Some(former) = former_service {
+                        delete_entry(former, k)?;
                     }
+                    delete_entry(service, k)
                 })
             }),
         }

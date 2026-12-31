@@ -144,7 +144,7 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
         .max_connections(1)
         .connect_with(options)
         .await?;
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = sourcework_core::shared::testing::sqlite::every_migration();
     assert!(
         migrator
             .iter()

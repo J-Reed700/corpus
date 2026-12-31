@@ -5,6 +5,7 @@ the transaction that applies it, so a migration can read when an earlier one ran
 """
 import hashlib
 from pathlib import Path
+from typing import NamedTuple
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "crates/sourcework-desktop/migrations"
 
@@ -16,17 +17,30 @@ BOOKKEEPING = (
 )
 
 
+class Migration(NamedTuple):
+    name: str
+    sql: bytes
+
+
 def all_migrations():
-    return sorted(MIGRATIONS.glob("*.sql"))
+    """The migrations a new library runs."""
+    return [Migration(path.stem, path.read_bytes()) for path in sorted(MIGRATIONS.glob("*.sql"))]
+
+
+def every_migration():
+    """The migrations a library from the first builds goes through: the earlier ones, then
+    those added since they were flattened into the first file."""
+    earlier = (MIGRATIONS / "earlier/2026.sql").read_bytes().split(b"\n-- migration: ")[1:]
+    parts = (part.split(b"\n", 1) for part in earlier)
+    return [Migration(name.decode("utf-8"), sql) for name, sql in parts] + all_migrations()[1:]
 
 
 def apply(db, migration):
-    """Apply one migration file in its own transaction and record it, as sqlx does."""
-    version, _, description = migration.stem.partition("_")
-    sql = migration.read_bytes()
+    """Apply one migration in its own transaction and record it, as sqlx does."""
+    version, _, description = migration.name.partition("_")
     db.executescript(
-        f"{BOOKKEEPING};\nBEGIN;\n{sql.decode('utf-8')}\n"
+        f"{BOOKKEEPING};\nBEGIN;\n{migration.sql.decode('utf-8')}\n"
         "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) "
-        f"VALUES ({int(version)}, '{description.replace('_', ' ')}', 1, X'{hashlib.sha384(sql).hexdigest()}', 0);\n"
+        f"VALUES ({int(version)}, '{description.replace('_', ' ')}', 1, X'{hashlib.sha384(migration.sql).hexdigest()}', 0);\n"
         "COMMIT;"
     )

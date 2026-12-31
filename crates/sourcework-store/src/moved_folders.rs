@@ -14,6 +14,10 @@ use sourcework_core::shared::fs::roots::former::{self, FolderMove};
 use sourcework_core::shared::persistence::{open_to_change, Database};
 use sqlx::{AssertSqlSafe, SqliteConnection};
 
+/// Rows held in memory at once while paths inside JSON are rewritten: a
+/// library can have more JSON than fits.
+const JSON_ROWS_PER_READ: i64 = 500;
+
 /// Columns that hold prose, never a path.
 const PROSE_COLUMN: &str = "content";
 
@@ -37,27 +41,27 @@ pub async fn update_paths_in(path: &Path, moves: &[FolderMove]) -> Result<u64> {
 /// `settings_file` is the one that will be in use with it, for whether the
 /// notes are in the default folder.
 pub async fn update_paths_in_backup(path: &Path, settings_file: Option<&Path>) -> Result<u64> {
-    let mut moves = former::app_folders();
     let settings = match settings_file {
         Some(file) => tokio::fs::read(file).await.ok(),
         None => None,
     }
     .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-    moves.extend(vault_to_follow(former::default_vault(), settings.as_ref()));
-    if moves.is_empty() {
-        return Ok(0);
-    }
-    update_paths_in(path, &moves).await
+    update_paths_in(path, &moves_since_backup(settings.as_ref())).await
 }
 
 /// Rewrites former Lattice folder paths inside an archived `settings.json`
 /// before restoring it onto a machine that has no local settings file yet.
 pub fn update_paths_in_backup_settings(settings: &mut serde_json::Value) {
+    let moves = moves_since_backup(Some(settings));
+    update_paths_in_json(settings, &moves);
+}
+
+/// Every folder that may have moved since a backup with these settings.
+fn moves_since_backup(settings: Option<&serde_json::Value>) -> Vec<FolderMove> {
     let mut moves = former::app_folders();
-    moves.extend(vault_to_follow(former::default_vault(), Some(settings)));
-    if !moves.is_empty() {
-        update_paths_in_json(settings, &moves);
-    }
+    moves.extend(former::id_folders());
+    moves.extend(vault_to_follow(former::default_vault(), settings));
+    moves
 }
 
 /// The default notes folder's move, if the notes really are where it leads: not
@@ -98,22 +102,25 @@ async fn update_paths(db: &Database, moves: &[FolderMove]) -> Result<u64> {
     }
     let mut tx = db.begin_write().await?;
     let mut changed = 0;
-    for (table, column) in text_columns(&mut tx).await? {
+    for (table, column, has_rowid) in text_columns(&mut tx).await? {
         if !mentions_any(&mut tx, &table, &column, moves).await? {
             continue;
         }
         for folder in moves {
             changed += update_plain_column(&mut tx, &table, &column, folder).await?;
         }
-        changed += update_json_column(&mut tx, &table, &column, moves).await?;
+        if has_rowid {
+            changed += update_json_column(&mut tx, &table, &column, moves).await?;
+        }
     }
     tx.commit().await?;
     Ok(changed)
 }
 
-async fn text_columns(tx: &mut SqliteConnection) -> Result<Vec<(String, String)>> {
+/// Each text column with its table, and whether that table has a `rowid`.
+async fn text_columns(tx: &mut SqliteConnection) -> Result<Vec<(String, String, bool)>> {
     Ok(sqlx::query_as(
-        "SELECT t.name, c.name \
+        "SELECT t.name, c.name, t.wr = 0 \
          FROM pragma_table_list AS t, pragma_table_info(t.name) AS c \
          WHERE t.schema = 'main' AND t.type = 'table' \
            AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND t.name <> '_sqlx_migrations' \
@@ -237,10 +244,9 @@ async fn update_plain_column(
     Ok(changed)
 }
 
-/// Rewrites moved folder paths stored as JSON strings inside JSON object/array
-/// columns. Non-JSON text columns (prose, code, markdown) are never touched,
-/// and escaped quotes inside JSON prose strings are never misinterpreted as
-/// standalone path values.
+/// Rewrites the paths inside a column's JSON documents, in tables with a
+/// `rowid`: `watched_files`, the one table without, holds none. Other text
+/// (prose, code) is left alone, and so is a path quoted within a JSON string.
 async fn update_json_column(
     tx: &mut SqliteConnection,
     table: &str,
@@ -253,54 +259,50 @@ async fn update_json_column(
     }
     let (q_table, q_column) = (quoted(table), quoted(column));
     let any = mentions_clause(&q_column, names.len());
-    let mut select = sqlx::query_scalar::<_, String>(AssertSqlSafe(format!(
-        "SELECT DISTINCT {q_column} FROM {q_table} \
-         WHERE json_valid({q_column}) \
-           AND substr(ltrim({q_column}), 1, 1) IN ('{{', '[') \
-           AND ({any})"
-    )));
-    for name in names {
-        select = select.bind(name);
-    }
-    let rows = select.fetch_all(&mut *tx).await?;
+    let select = format!(
+        "SELECT rowid, {q_column} FROM {q_table} \
+         WHERE rowid > ? AND ({any}) AND json_valid({q_column}) \
+           AND substr(ltrim({q_column}), 1, 1) IN ('{{', '[', '\"') \
+         ORDER BY rowid LIMIT {JSON_ROWS_PER_READ}"
+    );
+    let update = format!("UPDATE {q_table} SET {q_column} = ? WHERE rowid = ?");
     let mut changed = 0;
-    for raw in rows {
-        let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&raw) else {
-            continue;
-        };
-        if !rewrite_json_value(&mut value, moves) {
-            continue;
+    let mut after = i64::MIN;
+    loop {
+        let mut query = sqlx::query_as(AssertSqlSafe(select.clone())).bind(after);
+        for name in &names {
+            query = query.bind(*name);
         }
-        let updated = serde_json::to_string(&value).map_err(|error| {
-            AppError::InternalError(format!("Could not write a path as JSON: {error}"))
-        })?;
-        let sql = format!("UPDATE {q_table} SET {q_column} = ?2 WHERE {q_column} = ?1");
-        match sqlx::query(AssertSqlSafe(sql))
-            .bind(&raw)
-            .bind(&updated)
-            .execute(&mut *tx)
-            .await
-        {
-            Ok(done) => changed += done.rows_affected(),
-            Err(err) if is_unique_violation(&err) => {
-                tracing::warn!(
-                    table,
-                    column,
-                    "Skipped duplicate moved JSON path during library rename"
-                );
-                let fallback =
-                    format!("UPDATE OR IGNORE {q_table} SET {q_column} = ?2 WHERE {q_column} = ?1");
-                changed += sqlx::query(AssertSqlSafe(fallback))
-                    .bind(&raw)
-                    .bind(&updated)
-                    .execute(&mut *tx)
-                    .await?
-                    .rows_affected();
+        let rows: Vec<(i64, String)> = query.fetch_all(&mut *tx).await?;
+        let Some((last, _)) = rows.last() else {
+            return Ok(changed);
+        };
+        after = *last;
+        for (rowid, raw) in rows {
+            let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+                continue;
+            };
+            if !rewrite_json_value(&mut value, moves) {
+                continue;
             }
-            Err(err) => return Err(err.into()),
+            let updated = sqlx::query(AssertSqlSafe(update.clone()))
+                .bind(value.to_string())
+                .bind(rowid)
+                .execute(&mut *tx)
+                .await;
+            match updated {
+                Ok(done) => changed += done.rows_affected(),
+                Err(error) if is_unique_violation(&error) => {
+                    tracing::warn!(
+                        table,
+                        column,
+                        "Left a path as it was: its new form is taken"
+                    );
+                }
+                Err(error) => return Err(error.into()),
+            }
         }
     }
-    Ok(changed)
 }
 
 /// `value`, a JSON document, with every path in a moved folder pointing at
@@ -326,14 +328,21 @@ fn rewrite_json_value(value: &mut serde_json::Value, moves: &[FolderMove]) -> bo
                 false
             }
         }
-        serde_json::Value::Array(items) => items.iter_mut().fold(false, |changed, item| {
-            rewrite_json_value(item, moves) || changed
-        }),
-        serde_json::Value::Object(fields) => fields.values_mut().fold(false, |changed, field| {
-            rewrite_json_value(field, moves) || changed
-        }),
+        serde_json::Value::Array(items) => rewrite_each(items.iter_mut(), moves),
+        serde_json::Value::Object(fields) => rewrite_each(fields.values_mut(), moves),
         _ => false,
     }
+}
+
+fn rewrite_each<'a>(
+    values: impl Iterator<Item = &'a mut serde_json::Value>,
+    moves: &[FolderMove],
+) -> bool {
+    let mut changed = false;
+    for value in values {
+        changed |= rewrite_json_value(value, moves);
+    }
+    changed
 }
 
 fn rewrite_path_string(raw: &str, folder: &FolderMove) -> Option<String> {
@@ -412,7 +421,8 @@ mod tests {
     #[tokio::test]
     async fn paths_in_a_moved_folder_change_and_nothing_else_does() {
         let (_dir, pool, again) = updated(
-            r#"CREATE TABLE files (path TEXT PRIMARY KEY, meta TEXT) WITHOUT ROWID;
+            r#"CREATE TABLE files (path TEXT PRIMARY KEY, meta TEXT);
+               CREATE TABLE watched_files (path TEXT PRIMARY KEY) WITHOUT ROWID;
                CREATE TABLE uses (path TEXT REFERENCES files(path));
                CREATE TABLE messages (content TEXT, note TEXT, size INTEGER);
                INSERT INTO files VALUES
@@ -421,6 +431,7 @@ mod tests {
                  ('/Users/o''neil/.lattice-old/a.pdf', '{"p":"/Users/o''neil/.lattice-old/a"}'),
                  ('/mnt/Users/o''neil/.lattice/a.pdf', '');
                INSERT INTO uses VALUES ('/Users/o''neil/.lattice/files/a.pdf');
+               INSERT INTO watched_files VALUES ('/Users/o''neil/.lattice/files/a.pdf');
                INSERT INTO messages VALUES ('/Users/o''neil/.lattice/files/a.pdf', 'see /Users/o''neil/.lattice/files', 1);"#,
         )
         .await;
@@ -448,11 +459,14 @@ mod tests {
             ]
             .map(|(path, meta)| (path.to_string(), meta.map(str::to_string)))
         );
-        let used: String = sqlx::query_scalar("SELECT path FROM uses")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(used, "/Users/o'neil/.sourcework/files/a.pdf");
+        for table in ["uses", "watched_files"] {
+            let used: String =
+                sqlx::query_scalar(AssertSqlSafe(format!("SELECT path FROM {table}")))
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(used, "/Users/o'neil/.sourcework/files/a.pdf", "{table}");
+        }
         let message: (String, String) = sqlx::query_as("SELECT content, note FROM messages")
             .fetch_one(&pool)
             .await
@@ -508,13 +522,34 @@ mod tests {
             ("conversation_messages", "metadata"),
         ] {
             assert!(
-                columns.contains(&(table.to_string(), column.to_string())),
+                columns.contains(&(table.to_string(), column.to_string(), true)),
                 "{table}.{column}"
             );
         }
         assert!(!columns
             .iter()
-            .any(|(table, column)| table == "conversation_messages" && column == "content"));
+            .any(|(table, column, _)| table == "conversation_messages" && column == "content"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn json_paths_change_in_every_batch_of_rows() {
+        let rows = JSON_ROWS_PER_READ * 2 + 1;
+        let (_dir, pool, again) = updated(&format!(
+            "CREATE TABLE notes (meta TEXT);
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {rows})
+             INSERT INTO notes SELECT json_object('i', i, 'p', '/Users/o''neil/.lattice/f') FROM n;
+             INSERT INTO notes VALUES ('\"/Users/o''neil/.lattice/f\"');"
+        ))
+        .await;
+        assert_eq!(again, 0);
+        let moved: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM notes WHERE instr(meta, '\"/Users/o''neil/.sourcework/f\"') > 0",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(moved, rows + 1);
     }
 
     #[test]

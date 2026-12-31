@@ -20,6 +20,8 @@ Screenshots from the desktop app (dark and light Copper themes; 4 color presets 
 | **Search workbench (light theme)** | **Command Palette ⌘K (light theme)** |
 | [![Search workbench in light theme with hybrid results, highlighted excerpts, and side-by-side preview pane](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Two-pane Command Palette HUD in light theme with live document preview and Ask in Chat action](docs/screenshots/palette.png)](docs/screenshots/palette.png) |
 
+> **Used Lattice before?** Sourcework is the same app with a new name, and it opens the library you already have. See [Moving from Lattice](docs/user/faq.md#moving-from-lattice) before you remove the old app.
+
 ## Quickstart
 
 Works on **Windows 10/11 (x64)**, **macOS 13.3+ (Apple Silicon)**, and **Ubuntu 24.04 (x64)**.

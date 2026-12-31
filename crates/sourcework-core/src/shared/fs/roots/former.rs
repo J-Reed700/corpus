@@ -4,8 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{moved_home, uses_the_users_home, HOME_FOLDER, VAULT_FOLDER};
+use super::{moved_home, uses_the_users_home, APP_ID, HOME_FOLDER, VAULT_FOLDER};
 
+const FORMER_APP_ID: &str = "tech.lattice.app";
 const FORMER_HOME_FOLDER: &str = ".lattice";
 const FORMER_VAULT_FOLDER: &str = "Lattice";
 const FORMER_SHARED_FOLDER: &str = "lattice";
@@ -59,6 +60,47 @@ pub fn app_folders() -> Vec<FolderMove> {
         let shared = FolderMove::within(&cache, FORMER_SHARED_FOLDER, SHARED_FOLDER);
         if !moves.contains(&shared) {
             moves.push(shared);
+        }
+    }
+    moves
+}
+
+/// The folders the system names after the app's id: the app data directory, the
+/// web view's storage and caches. None for a process that is not the app or was
+/// told where to keep its data; `SOURCEWORK_HOME` moves none of them.
+pub fn id_folders() -> Vec<FolderMove> {
+    if !uses_the_users_home() {
+        return Vec::new();
+    }
+    all_id_folders()
+}
+
+/// Where the app data directory at `dir` is now, if `dir` is its former place.
+pub fn id_folder_now(dir: &Path) -> Option<PathBuf> {
+    all_id_folders()
+        .into_iter()
+        .find(|folder| folder.from == dir)
+        .map(|folder| folder.to)
+}
+
+fn all_id_folders() -> Vec<FolderMove> {
+    let web_view = cfg!(target_os = "macos")
+        .then(dirs::home_dir)
+        .flatten()
+        .map(|home| home.join("Library").join("WebKit"));
+    let mut moves = Vec::new();
+    for parent in [
+        dirs::data_dir(),
+        dirs::data_local_dir(),
+        web_view,
+        dirs::cache_dir(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let folder = FolderMove::within(&parent, FORMER_APP_ID, APP_ID);
+        if !moves.contains(&folder) {
+            moves.push(folder);
         }
     }
     moves

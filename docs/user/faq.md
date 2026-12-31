@@ -7,6 +7,7 @@ Short answers about Sourcework. For step-by-step fixes, see [Troubleshooting](tr
 - [General](#general)
 - [Privacy and security](#privacy-and-security)
 - [Features](#features)
+- [Moving from Lattice](#moving-from-lattice)
 - [Backups, export and sync](#backups-export-and-sync)
 - [Limits and performance](#limits-and-performance)
 - [Technical](#technical)
@@ -86,7 +87,7 @@ Only these things, and only when you use them:
 
 ### Where is my data stored?
 
-In Sourcework's app data folder: `~/Library/Application Support/tech.lattice.app/` on macOS, `%APPDATA%\tech.lattice.app\` on Windows, and `~/.local/share/tech.lattice.app/` on Linux. A few things live elsewhere:
+In Sourcework's app data folder: `~/Library/Application Support/tech.sourcework.desktop/` on macOS, `%APPDATA%\tech.sourcework.desktop\` on Windows, and `~/.local/share/tech.sourcework.desktop/` on Linux. A few things live elsewhere:
 
 - Downloaded models are in `~/.cache/sourcework/models/`.
 - Sourcework's copies of imported files are in `~/.sourcework/files/`.
@@ -100,6 +101,8 @@ Sourcework used to be called Lattice. The first time it starts, it renames what 
 
 - `~/.lattice` becomes `~/.sourcework`, and the downloaded models move with their folder to `~/.cache/sourcework`.
 - Your notes folder `~/Lattice` becomes `~/Sourcework`. If you chose a notes folder yourself, or already have a folder called `Sourcework`, your notes stay where they are. If another app, such as Obsidian, opens `~/Lattice`, point it at the new folder.
+- The app data folder `tech.lattice.app` becomes `tech.sourcework.desktop`.
+- Keys and tokens saved in your system keychain get a new name when Sourcework first needs each one. Your system may ask whether Sourcework may read it, and macOS may ask about the microphone again.
 - The database `lattice.db` becomes `sourcework.db`. A copy from before the change is kept in `backups/before-sourcework-names.db` in the app data folder; delete it when you no longer want it.
 
 Nothing is deleted, and if the change is interrupted, the next start finishes it. Quit Lattice first if it is still running. Backups and course files made with Lattice still open.
@@ -194,6 +197,38 @@ Yes. Turn on **Mirror notes to disk** in **Settings → Storage & Backups → Va
 Sourcework stores and displays any Unicode text. Searching by meaning uses **Qwen3 Embedding 0.6B** by default on every machine, which is multilingual.
 
 Keyword search handles English word forms (for example "running" matches "run"). Other languages are matched on the words as written.
+
+---
+
+## Moving from Lattice
+
+### Is Sourcework the same app as Lattice?
+
+Yes, Sourcework is Lattice's new name. Your library, chats, settings and downloaded models come with you; there is nothing to export or import.
+
+1. Quit Lattice.
+2. Install Sourcework and open it. The first start can take a little longer while it updates your library.
+3. Check that your documents, notes and chats are there.
+4. Remove Lattice (below), and don't open it again: it can't see the updated library and would start with an empty one.
+
+### How do I remove the old Lattice app?
+
+Remove only the app, never its data folders.
+
+- **Windows:** open **Settings → Apps → Installed apps**, find **Lattice**, and click **Uninstall**. **Leave "Delete the application data" unticked**, or you could erase your library.
+- **macOS:** drag **Lattice** from **Applications** to the Trash. If you installed it with Homebrew, `brew upgrade` replaces it with Sourcework for you. Don't use `--zap`: it deletes your library.
+- **Ubuntu:** run `sudo apt remove lattice`.
+
+### Will Sourcework open a library from an old version of Lattice?
+
+Yes, if it was made on or after 16 September 2026. Sourcework copies the library to `backups/` in its data folder before it changes anything:
+
+- `before-first-update.db` or `before-sourcework-names.db` is your library as it was before the update.
+- `before-conversion.db` is a library from 16 to 20 September 2026. Those need converting to a newer format, which Sourcework does at the first start.
+
+You can delete these copies once you're happy that everything is there.
+
+Sourcework can't open libraries from before 16 September 2026 yet. It says so and leaves the library alone. Please [open an issue](https://github.com/J-Reed700/sourcework/issues) if you have one.
 
 ---
 

@@ -298,6 +298,7 @@ describe('ActiveRecallBrainDump', () => {
     act(() => {
       vi.advanceTimersByTime(2600);
     });
+    expect(screen.queryByText(/Added to cards/i)).not.toBeInTheDocument();
     vi.useRealTimers();
   });
 

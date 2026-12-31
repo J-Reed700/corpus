@@ -14,6 +14,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { AppProviders } from './AppProviders'
 import { RootErrorBoundary } from './components/ErrorBoundary'
+import { recordFirstStart } from './components/Layout/renamedFromLattice'
 import { installGlobalDiagnostics } from './utils/diagnostics/globalDiagnostics'
 import '@fontsource-variable/inter/opsz.css'
 import '@fontsource-variable/inter/opsz-italic.css'
@@ -40,6 +41,8 @@ function bootstrapLocalStorage() {
 const disposeDiagnostics = installGlobalDiagnostics()
 if (import.meta.hot) import.meta.hot.dispose(disposeDiagnostics)
 
+// Before the cleanup below, which could leave a former Lattice user's storage empty.
+recordFirstStart()
 bootstrapLocalStorage()
 
 // The stylesheet reserves room for the macOS traffic lights; tell it where it is.
