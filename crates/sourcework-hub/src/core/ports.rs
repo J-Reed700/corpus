@@ -188,7 +188,16 @@ pub trait ReviewQueue: Send + Sync {
     ) -> HubResult<Option<(QueueReceipt, ProposalPayload)>> {
         Ok(None)
     }
+}
 
+/// Optional capability extension for [`ReviewQueue`] implementations that
+/// support atomic caller-owned proposal withdrawal (`DELETE /v1/proposals/{id}`).
+///
+/// Separate from [`ReviewQueue`] (LSP/ISP): deployments that do not support
+/// proposal withdrawal wire no [`WithdrawableReviewQueue`] instead of
+/// inheriting a fail-closed default error.
+#[async_trait]
+pub trait WithdrawableReviewQueue: ReviewQueue {
     /// Atomically withdraws a caller-owned `pending` proposal (`WHERE id = ?
     /// AND client_id = ?`).
     ///
@@ -196,11 +205,9 @@ pub trait ReviewQueue: Send + Sync {
     /// proposals and proposals owned by other clients (zero existence oracle).
     async fn withdraw(
         &self,
-        _client: &ClientId,
-        _proposal_id: &ProposalId,
-    ) -> HubResult<crate::domain::WithdrawReceipt> {
-        Err(crate::domain::HubError::FeatureDisabled)
-    }
+        client: &ClientId,
+        proposal_id: &ProposalId,
+    ) -> HubResult<crate::domain::WithdrawReceipt>;
 }
 
 /// Applies auto-accepted space-scoped memory additions directly to the ledger.

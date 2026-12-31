@@ -291,6 +291,7 @@ pub async fn build_with_compression(
     );
     let hybrid_search_use_case = Arc::new(
         HybridSearchUseCase::new(dynamic_embedding, vector_search.clone(), text_search)
+            .with_deny_filtered_vector_search(runtime_index.clone())
             .with_chunk_repository(chunk_repository)
             // Chat calls the stage; direct search and the tool executor never do.
             .with_reranker(reranker.clone()),

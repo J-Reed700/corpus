@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use sourcework_core::application::ports::content_addressed_storage_port::{
     is_blob_hash, BlobLease, BlobLeases, BlobReferenceCheck, BlobRemoval,
-    ContentAddressedStoragePort, ImportedBlob, RetainReason,
+    ContentAddressedStoragePort, ImportedBlob, NamedBlobAdoption, RetainReason,
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::owned_folder::OwnedFolder;
@@ -381,44 +381,6 @@ impl ContentAddressedStoragePort for ContentAddressedStorage {
         })
     }
 
-    async fn import_file_named(
-        &self,
-        source_path: &Path,
-        expected_hash: &str,
-        filename: &str,
-    ) -> Result<ImportedBlob> {
-        if !is_blob_hash(expected_hash) {
-            return Err(AppError::InvalidInput(format!(
-                "Invalid SHA-256 blob hash: {expected_hash}"
-            )));
-        }
-        let filename = PortableFileName::parse(filename).ok_or_else(|| {
-            AppError::InvalidInput(format!(
-                "Invalid single-segment filename for CAS adoption: {filename:?}"
-            ))
-        })?;
-        let actual_hash = self.compute_file_hash(source_path).await?;
-        if actual_hash != expected_hash {
-            return Err(AppError::InvalidInput(format!(
-                "Staged blob digest mismatch: expected {expected_hash}, got {actual_hash}"
-            )));
-        }
-
-        let lock = self.hash_lock(expected_hash);
-        let _guard = lock.lock().await;
-        let lease = self.leases.acquire(expected_hash);
-        let (path, created) = self
-            .place_in_library_named(source_path, expected_hash, &filename)
-            .await?;
-
-        Ok(ImportedBlob {
-            path,
-            hash: expected_hash.to_owned(),
-            lease,
-            created,
-        })
-    }
-
     async fn exists_by_hash(&self, hash: &str) -> Result<bool> {
         if !is_blob_hash(hash) {
             return Ok(false);
@@ -544,6 +506,47 @@ impl ContentAddressedStoragePort for ContentAddressedStorage {
 
     async fn sweep_stale_tmp_files(&self, max_age: std::time::Duration) -> Result<usize> {
         ContentAddressedStorage::sweep_stale_tmp_files(self, max_age).await
+    }
+}
+
+#[async_trait]
+impl NamedBlobAdoption for ContentAddressedStorage {
+    async fn import_file_named(
+        &self,
+        source_path: &Path,
+        expected_hash: &str,
+        filename: &str,
+    ) -> Result<ImportedBlob> {
+        if !is_blob_hash(expected_hash) {
+            return Err(AppError::InvalidInput(format!(
+                "Invalid SHA-256 blob hash: {expected_hash}"
+            )));
+        }
+        let filename = PortableFileName::parse(filename).ok_or_else(|| {
+            AppError::InvalidInput(format!(
+                "Invalid single-segment filename for CAS adoption: {filename:?}"
+            ))
+        })?;
+        let actual_hash = self.compute_file_hash(source_path).await?;
+        if actual_hash != expected_hash {
+            return Err(AppError::InvalidInput(format!(
+                "Staged blob digest mismatch: expected {expected_hash}, got {actual_hash}"
+            )));
+        }
+
+        let lock = self.hash_lock(expected_hash);
+        let _guard = lock.lock().await;
+        let lease = self.leases.acquire(expected_hash);
+        let (path, created) = self
+            .place_in_library_named(source_path, expected_hash, &filename)
+            .await?;
+
+        Ok(ImportedBlob {
+            path,
+            hash: expected_hash.to_owned(),
+            lease,
+            created,
+        })
     }
 }
 

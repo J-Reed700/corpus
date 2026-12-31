@@ -1095,9 +1095,12 @@ fn search_excluded_skips_denied_documents_and_preserves_recall_for_allowed_docs(
         )
         .unwrap();
 
+    use sourcework_core::application::ports::DenyFilteredVectorSearch;
+
     let denied = HashSet::from(["doc_denied".to_owned()]);
     let hits =
-        VectorSearchPort::search_excluded(&index, &[1.0, 0.0, 0.0], 2, 0.0, &denied).unwrap();
+        DenyFilteredVectorSearch::search_excluded(&index, &[1.0, 0.0, 0.0], 2, 0.0, &denied)
+            .unwrap();
     let doc_ids: Vec<&str> = hits.iter().map(|h| h.doc_id.as_str()).collect();
     assert_eq!(doc_ids, vec!["doc_ok_1", "doc_ok_2"]);
     assert!(!doc_ids.contains(&"doc_denied"));
@@ -1107,11 +1110,15 @@ fn search_excluded_skips_denied_documents_and_preserves_recall_for_allowed_docs(
         "doc_ok_1".to_owned(),
         "doc_ok_2".to_owned(),
     ]);
-    assert!(
-        VectorSearchPort::search_excluded(&index, &[1.0, 0.0, 0.0], 2, 0.0, &deny_all)
-            .unwrap()
-            .is_empty()
-    );
+    assert!(DenyFilteredVectorSearch::search_excluded(
+        &index,
+        &[1.0, 0.0, 0.0],
+        2,
+        0.0,
+        &deny_all
+    )
+    .unwrap()
+    .is_empty());
 
     // An unattributed vector (missing document_id) must fail closed
     // for both empty and non-empty deny-sets.
@@ -1125,14 +1132,15 @@ fn search_excluded_skips_denied_documents_and_preserves_recall_for_allowed_docs(
     }
     let empty_denied = HashSet::new();
     let with_empty =
-        VectorSearchPort::search_excluded(&index, &[1.0, 0.0, 0.0], 10, 0.0, &empty_denied)
+        DenyFilteredVectorSearch::search_excluded(&index, &[1.0, 0.0, 0.0], 10, 0.0, &empty_denied)
             .unwrap();
     assert!(
         !with_empty.iter().any(|h| h.chunk_id == "e_unattributed"),
         "empty deny-set leaked unattributed vector: {with_empty:?}"
     );
     let with_non_empty =
-        VectorSearchPort::search_excluded(&index, &[1.0, 0.0, 0.0], 10, 0.0, &denied).unwrap();
+        DenyFilteredVectorSearch::search_excluded(&index, &[1.0, 0.0, 0.0], 10, 0.0, &denied)
+            .unwrap();
     assert!(
         !with_non_empty
             .iter()

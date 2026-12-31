@@ -35,7 +35,7 @@ use sourcework_core::application::contracts::search::{
     SearchResultRecord,
 };
 use sourcework_core::application::ports::{
-    ChunkRepositoryPort, EmbeddingPort, TextSearchPort, VectorSearchPort,
+    ChunkRepositoryPort, DenyFilteredVectorSearch, EmbeddingPort, TextSearchPort, VectorSearchPort,
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::text::{identity_form, safe_truncate};
@@ -62,6 +62,7 @@ const HYBRID_VECTOR_FLOOR: f32 = 0.15;
 pub struct HybridSearchUseCase {
     embedding_service: Arc<dyn EmbeddingPort>,
     vector_search: Arc<dyn VectorSearchPort>,
+    deny_filtered_vector_search: Option<Arc<dyn DenyFilteredVectorSearch>>,
     text_search: Arc<dyn TextSearchPort>,
     chunk_repository: Option<Arc<dyn ChunkRepositoryPort>>,
     reranker: Option<Arc<dyn Reranker>>,
@@ -79,12 +80,24 @@ impl HybridSearchUseCase {
         Self {
             embedding_service,
             vector_search,
+            deny_filtered_vector_search: None,
             text_search,
             chunk_repository: None,
             reranker: None,
             rrf_k: sourcework_core::shared::constants::DEFAULT_RRF_K,
             fusion_strategy: FusionStrategy::default(),
         }
+    }
+
+    /// Attach a deny-filtering vector index so vault-wide searches can exclude
+    /// chat attachments inside ANN traversal via [`DenyFilteredVectorSearch`].
+    #[must_use]
+    pub fn with_deny_filtered_vector_search(
+        mut self,
+        vector_search: Arc<dyn DenyFilteredVectorSearch>,
+    ) -> Self {
+        self.deny_filtered_vector_search = Some(vector_search);
+        self
     }
 
     /// Read chunk bodies from the repository rather than the index, and leave
@@ -164,9 +177,17 @@ impl HybridSearchUseCase {
                 _ => None,
             };
         let vector_search = Arc::clone(&self.vector_search);
+        let deny_filtered = self.deny_filtered_vector_search.clone();
         let mut results = tokio::task::spawn_blocking(move || {
             if let Some(excluded) = excluded_doc_ids.as_ref() {
-                vector_search.search_excluded(&query_embedding, top_k, threshold, excluded)
+                match deny_filtered {
+                    Some(index) => {
+                        index.search_excluded(&query_embedding, top_k, threshold, excluded)
+                    }
+                    None => Err(AppError::InternalError(
+                        "Vector search backend does not support deny-set filtering".into(),
+                    )),
+                }
             } else {
                 vector_search.search_scoped(
                     &query_embedding,

@@ -3,7 +3,9 @@ use async_trait::async_trait;
 use sourcework_core::application::contracts::search::{
     SearchModeDto, SearchRequestDto, SearchResultDto, SearchResultRecord,
 };
-use sourcework_core::application::ports::{EmbeddingPort, TextSearchPort, VectorSearchPort};
+use sourcework_core::application::ports::{
+    DenyFilteredVectorSearch, EmbeddingPort, TextSearchPort, VectorSearchPort,
+};
 use sourcework_core::shared::error::Result;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -58,18 +60,6 @@ impl VectorSearchPort for StubVector {
         hits.truncate(top_k);
         Ok(hits)
     }
-    fn search_excluded(
-        &self,
-        embedding: &[f32],
-        top_k: usize,
-        threshold: f32,
-        excluded_document_ids: &HashSet<String>,
-    ) -> Result<Vec<SearchResultRecord>> {
-        let mut hits = self.search(embedding, usize::MAX, threshold)?;
-        hits.retain(|h| !excluded_document_ids.contains(&h.doc_id));
-        hits.truncate(top_k);
-        Ok(hits)
-    }
     fn add_embedding(&self, _id: String, _embedding: Vec<f32>) -> Result<()> {
         Ok(())
     }
@@ -84,6 +74,21 @@ impl VectorSearchPort for StubVector {
     }
     fn dimension(&self) -> usize {
         2
+    }
+}
+
+impl DenyFilteredVectorSearch for StubVector {
+    fn search_excluded(
+        &self,
+        embedding: &[f32],
+        top_k: usize,
+        threshold: f32,
+        excluded_document_ids: &HashSet<String>,
+    ) -> Result<Vec<SearchResultRecord>> {
+        let mut hits = self.search(embedding, usize::MAX, threshold)?;
+        hits.retain(|h| !excluded_document_ids.contains(&h.doc_id));
+        hits.truncate(top_k);
+        Ok(hits)
     }
 }
 
@@ -123,11 +128,13 @@ fn use_case(
     vector_hits: Vec<SearchResultRecord>,
     text_hits: Vec<SearchResultRecord>,
 ) -> HybridSearchUseCase {
+    let vector = Arc::new(StubVector(vector_hits));
     HybridSearchUseCase::new(
         Arc::new(StubEmbedding),
-        Arc::new(StubVector(vector_hits)),
+        Arc::clone(&vector) as Arc<dyn VectorSearchPort>,
         Arc::new(StubText(text_hits)),
     )
+    .with_deny_filtered_vector_search(vector)
 }
 
 fn ids(results: &[SearchResultDto]) -> Vec<&str> {

@@ -53,7 +53,7 @@ pub use chunk_repository_port::ChunkRepositoryPort;
 pub use claim_review::ClaimReviewStore;
 pub use content_addressed_storage_port::{
     is_blob_hash, BlobLease, BlobLeases, BlobReferenceCheck, BlobRemoval,
-    ContentAddressedStoragePort, ImportedBlob, RetainReason,
+    ContentAddressedStoragePort, ImportedBlob, NamedBlobAdoption, RetainReason,
 };
 pub use content_extraction_port::{ContentExtractionPort, ExtractedContentData};
 pub use conversation_copies::ConversationCopies;
@@ -130,7 +130,7 @@ pub use transcription_port::{
     ActiveTranscriptionModel, Transcript, TranscriptSegment, TranscriptionPort,
 };
 pub use update_checker_port::{UpdateCheckerPort, UpdateInfoData};
-pub use vector_search_port::VectorSearchPort;
+pub use vector_search_port::{DenyFilteredVectorSearch, VectorSearchPort};
 pub use web_service::WebServiceTrait;
 pub use workspace_notes::WorkspaceNotesPort;
 
