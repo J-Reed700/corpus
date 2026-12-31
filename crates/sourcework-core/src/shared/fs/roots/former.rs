@@ -54,6 +54,7 @@ pub fn app_folders() -> Vec<FolderMove> {
     let model_caches = ["HOME", "USERPROFILE"]
         .into_iter()
         .filter_map(std::env::var_os)
+        .filter(|home| !home.is_empty())
         .map(|home| PathBuf::from(home).join(".cache"));
     for cache in model_caches.chain(dirs::cache_dir()) {
         let shared = FolderMove::within(&cache, FORMER_SHARED_FOLDER, SHARED_FOLDER);

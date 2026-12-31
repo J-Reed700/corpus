@@ -643,3 +643,26 @@ fn end_to_end_envelope_and_stream() {
         .unwrap_or_else(|e| panic!("decrypt: {e}"));
     assert_eq!(decrypted, plain);
 }
+
+#[test]
+fn v1_wire_and_hkdf_labels_remain_compatible_with_lattice_archives() {
+    use crate::archive::format::{
+        AAD_SLOT_PASSPHRASE, AAD_SLOT_RECOVERY, DB_ENTRY, INFO_FILE_KEY, INFO_KCV,
+        INFO_RECOVERY_KEK, MAGIC,
+    };
+    assert_eq!(&MAGIC, b"LATTBKP\x01");
+    assert_eq!(DB_ENTRY, "db/lattice.db");
+    assert_eq!(INFO_FILE_KEY, b"lattice-backup-file-key-v1");
+    assert_eq!(INFO_RECOVERY_KEK, b"lattice-backup-recovery-kek-v1");
+    assert_eq!(INFO_KCV, b"lattice-backup-kcv-v1");
+    assert_eq!(AAD_SLOT_PASSPHRASE, b"lattice-backup-slot-passphrase-v1");
+    assert_eq!(AAD_SLOT_RECOVERY, b"lattice-backup-slot-recovery-v1");
+
+    // Derive a file key from fixed inputs and compare against direct HKDF
+    // with the original v1 label so a rename can never silently break restore.
+    let master = MasterKey::from_bytes([0x42; 32]);
+    let salt = [0x11; 16];
+    let actual = derive_file_key(&master, &salt).unwrap();
+    let expected = hkdf::<32>(&[0x42; 32], Some(&salt), b"lattice-backup-file-key-v1").unwrap();
+    assert_eq!(actual.as_ref(), expected.as_ref());
+}
