@@ -17,11 +17,9 @@ use crate::{
     tests,
 };
 use serde_json::json;
-use sourcework_core::shared::edits::{
-    ContentEditRequest, EditOp, EditSource, RevertContentEditRequest,
-};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::edits::{ContentEditRequest, EditOp, EditSource, RevertContentEditRequest};
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 fn id() -> String {
@@ -154,7 +152,8 @@ async fn a_card_edit_reaches_the_recall_profile_and_adds_a_version() -> Result<(
     let row = sqlx::query("SELECT question, answer FROM study_cards WHERE id=?")
         .bind(&card_id)
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(row.get::<String, _>("question"), "Updated prompt?");
     assert_eq!(row.get::<String, _>("answer"), "Updated answer.");
 
@@ -199,7 +198,7 @@ async fn a_card_edit_leaves_its_schedule() -> Result<()> {
     )
     .bind(&card_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let edits = content_edits(&db)?;
     let opened = edits.open(&card_ref(&card_id)).await;
@@ -228,7 +227,7 @@ async fn a_card_edit_leaves_its_schedule() -> Result<()> {
     )
     .bind(&card_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         after_study.get::<Option<f64>, _>("stability"),
         before_study.get::<Option<f64>, _>("stability")
@@ -302,7 +301,8 @@ async fn a_multiple_choice_card_keeps_its_answer_on_the_right_choice() -> Result
     let row = sqlx::query("SELECT answer, options_json, correct_index FROM study_cards WHERE id=?")
         .bind(&card_id)
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(row.get::<String, _>("answer"), "Right B");
     assert_eq!(row.get::<i64, _>("correct_index"), 0);
     let stored_options: Vec<String> = serde_json::from_str(row.get("options_json")).unwrap();
@@ -387,7 +387,8 @@ async fn a_card_without_a_profile_is_edited_in_study_cards_alone() -> Result<()>
     let row = sqlx::query("SELECT question, answer FROM study_cards WHERE id=?")
         .bind(&card_id)
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         row.get::<String, _>("question"),
         "Edited standalone prompt?"
@@ -398,13 +399,15 @@ async fn a_card_without_a_profile_is_edited_in_study_cards_alone() -> Result<()>
         sqlx::query_scalar("SELECT count(*) FROM learning_recall_card_profiles WHERE card_id=?")
             .bind(&card_id)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(profile_count, 0);
     let version_count: i64 =
         sqlx::query_scalar("SELECT count(*) FROM learning_recall_card_versions WHERE card_id=?")
             .bind(&card_id)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(version_count, 0);
     Ok(())
 }
@@ -465,7 +468,8 @@ async fn undoing_a_card_edit_restores_both_stores_and_says_so() -> Result<()> {
     let row = sqlx::query("SELECT question, answer FROM study_cards WHERE id=?")
         .bind(&card_id)
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(row.get::<String, _>("question"), "Original prompt?");
     assert_eq!(row.get::<String, _>("answer"), "Original answer.");
 
@@ -791,7 +795,8 @@ async fn deck_metadata_and_card_topic_edit_and_revert_through_content_edits() ->
     )
     .bind(&card_id)
     .fetch_one(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(remaining_edits, 0);
     Ok(())
 }
@@ -799,7 +804,7 @@ async fn deck_metadata_and_card_topic_edit_and_revert_through_content_edits() ->
 #[tokio::test]
 async fn pre_upgrade_card_edits_without_topic_remain_undoable_and_chain_across_new_edits(
 ) -> Result<()> {
-    use sourcework_core::shared::edits::{revision_of, EditOrigin};
+    use sourcework_runtime::edits::{revision_of, EditOrigin};
 
     let pool = tests::pool().await?;
     let db = Database::new(pool.clone());
@@ -877,7 +882,7 @@ async fn pre_upgrade_card_edits_without_topic_remain_undoable_and_chain_across_n
     .bind(revision_of(&pre_before))
     .bind(revision_of(&pre_after))
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let edits = content_edits(&db)?;
     let opened = edits.open(&card_ref(&card_id)).await?;

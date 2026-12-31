@@ -170,7 +170,7 @@ impl EmbeddingPort for MockEmbedder {
 }
 
 async fn pool_with(document: Option<&Document>) -> (SqlitePool, Database) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -316,9 +316,7 @@ async fn reindex_evicts_stale_vectors_and_adds_new_ones() {
         .chunks()
         .iter()
         .map(|c| {
-            sourcework_core::shared::persistence::embedding_encoding::vector_key(
-                &c.id().to_string(),
-            )
+            sourcework_runtime::persistence::embedding_encoding::vector_key(&c.id().to_string())
         })
         .collect();
     assert!(!stale_keys.is_empty(), "fixture must start with chunks");
@@ -522,7 +520,7 @@ async fn reindex_does_not_resurrect_a_document_deleted_meanwhile() {
 
 #[tokio::test]
 async fn reindex_refuses_when_estimated_footprint_exceeds_available_memory() {
-    use sourcework_core::shared::memory_admission::FixedMemoryProbe;
+    use sourcework_runtime::memory_admission::FixedMemoryProbe;
 
     let repo = Arc::new(MockDocumentRepo::new());
     let (aggregate, _temp_dir) = create_test_aggregate();

@@ -5,8 +5,8 @@ use super::{
 };
 use sourcework_core::domain::conversation::memory::SHARED_POOL_MEMORY_KINDS;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sqlx::SqlitePool;
 
 #[test]

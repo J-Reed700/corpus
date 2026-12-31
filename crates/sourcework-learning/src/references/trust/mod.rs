@@ -2,7 +2,7 @@
 //! tables, the capture hook source-saving paths call in their own transaction,
 //! override changes, the outcomes and calibrated bars verdicts make, the rows
 //! a pack carries, and the commands' reads. The rules are sourcework-core's
-//! `domain::provenance`; storage is its `SourceTrustStore` port.
+//! `domain::provenance`; storage is [`SqliteSourceTrustStore`].
 //! Design: docs/design/2026-10-18-source-provenance-and-trust.md §16-§18.
 
 pub mod calibration;

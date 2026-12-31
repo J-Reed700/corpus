@@ -4,7 +4,7 @@
 use super::knowledge::{request, setup};
 use super::*;
 use crate::conversation::repository::ConversationRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn hub_inbox_memories_can_be_verified_rescoped_and_dated_from_readable_pool_chat() {

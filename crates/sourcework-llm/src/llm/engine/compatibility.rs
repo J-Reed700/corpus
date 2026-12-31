@@ -10,7 +10,7 @@ use sourcework_core::domain::models::llm_architecture::{
     classify_llm_architecture, is_accompanying_file_architecture, LlmArchitectureSupport,
 };
 use sourcework_core::shared::error::{AppError, Result, WithCauses};
-use sourcework_core::shared::http::may_forward_authorization;
+use sourcework_http::may_forward_authorization;
 use std::io::Cursor;
 use std::time::Duration;
 
@@ -497,7 +497,7 @@ pub async fn check_download_for_file(url: &str, filename: &str, token: Option<&s
 }
 
 async fn check_download_with_role(url: &str, role: GgufRole, token: Option<&str>) -> Result<()> {
-    let client = sourcework_core::shared::http::reqwest_client_builder()
+    let client = sourcework_http::reqwest_client_builder()
         .connect_timeout(STALL_TIMEOUT)
         .read_timeout(STALL_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())

@@ -1064,7 +1064,7 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
     // Never run this option while its original worker is still alive.
     if std::env::var("SOURCEWORK_LESSON_RECOVER_ORPHAN").as_deref() == Ok("1") {
         assert_eq!(old.status, LearningGenerationJobStatus::Running);
-        sourcework_core::shared::runtime::jobs::JobStore::new(db.clone())
+        sourcework_runtime::jobs::JobStore::new(db.clone())
             .interrupt(&old.id)
             .await?;
     }
@@ -1112,7 +1112,7 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
                 db.clone(),
                 Arc::new(GivenModel(Some(Arc::new(model)))),
                 Arc::new(crate::features::search::trait_def::HybridSearchUseCaseFactory),
-                sourcework_core::shared::runtime::jobs::JobRuntime::new(db.clone()),
+                sourcework_runtime::jobs::JobRuntime::new(db.clone()),
                 Arc::new(sourcework_core::shared::runtime::background::BackgroundTasks::default()),
                 Arc::default(),
             ),
@@ -1211,7 +1211,8 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
             sqlx::query_scalar("SELECT retry_not_before FROM jobs WHERE id=?")
                 .bind(&job.id)
                 .fetch_one(&mut *read)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let wait = not_before
             .map(|at| at - chrono::Utc::now().timestamp_millis())
@@ -1234,7 +1235,8 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
     )
     .bind(&job.id)
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     for lesson in &held {
         let review =

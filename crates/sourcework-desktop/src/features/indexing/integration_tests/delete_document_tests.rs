@@ -5,7 +5,7 @@ use crate::features::indexing::LibraryGc;
 use sourcework_core::application::ports::{ContentAddressedStoragePort, VectorSearchPort};
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::document;
 use std::path::Path;
 use std::sync::Arc;
@@ -97,7 +97,7 @@ mod tests {
         async fn new() -> Self {
             let temp = TempDir::new().unwrap();
             let library_root = temp.path().join("files");
-            let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+            let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
                 .await
                 .unwrap();
             let database = Database::new(pool.clone());

@@ -11,7 +11,7 @@ use super::imports::{BatchImports, FileImport};
 use super::repository::BatchItems;
 use super::url_job::UrlImporter;
 use crate::infrastructure::persistence::repositories::document_scope::SqliteDocumentScope;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BatchState;
 use sourcework_core::shared::{error::AppError, ipc::ApiError};
 use std::sync::Arc;
 use tauri::{
@@ -19,22 +19,20 @@ use tauri::{
     Manager, Runtime, State,
 };
 
-fn imports(container: &Container) -> BatchImports {
+fn imports(state: &BatchState) -> BatchImports {
     BatchImports::new(
-        container.jobs().clone(),
-        container.database().clone(),
-        BatchItems::new(container.database().clone()),
-        Arc::new(SqliteDocumentScope::new(container.database().clone())),
+        state.jobs.clone(),
+        state.database.clone(),
+        BatchItems::new(state.database.clone()),
+        Arc::new(SqliteDocumentScope::new(state.database.clone())),
     )
 }
 
 /// An import waits for the embedding model, so starting one without a model
 /// that can load is refused up front.
-async fn require_embedding(container: &Container) -> Result<(), AppError> {
-    sourcework_core::application::ports::require_loaded_ready(
-        container.get_or_load_embedding().await,
-    )
-    .await?;
+async fn require_embedding(state: &BatchState) -> Result<(), AppError> {
+    sourcework_core::application::ports::require_loaded_ready(state.get_or_load_embedding().await)
+        .await?;
     Ok(())
 }
 
@@ -42,18 +40,18 @@ async fn require_embedding(container: &Container) -> Result<(), AppError> {
 #[specta::specta]
 pub async fn batch_import_files(
     request: StartBatchFileImportRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<StartBatchFileImportResponseDto, ApiError> {
     for path in &request.file_paths {
         sourcework_core::shared::fs::confinement::reject_sensitive_path(
             std::path::Path::new(path),
-            Some(container.core.data_dir()),
+            Some(state.data_dir.as_path()),
         )
         .map_err(ApiError::from)?;
     }
-    let started = match require_embedding(&container).await {
+    let started = match require_embedding(&state).await {
         Ok(()) => {
-            imports(&container)
+            imports(&state)
                 .start_files(FileImport {
                     file_paths: request.file_paths,
                     space_id: request.space_id,
@@ -71,11 +69,11 @@ pub async fn batch_import_files(
 #[specta::specta]
 pub async fn batch_import_urls(
     request: StartBatchUrlImportRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<StartBatchUrlImportResponseDto, ApiError> {
     let started = async {
-        require_embedding(&container).await?;
-        imports(&container)
+        require_embedding(&state).await?;
+        imports(&state)
             .start_urls(&request.urls, request.options)
             .await
     }
@@ -87,18 +85,18 @@ pub async fn batch_import_urls(
 #[specta::specta]
 pub async fn get_batch_status(
     request: GetBatchJobStatusRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<BatchJobStatusDto, ApiError> {
-    Ok(imports(&container).status(&request.job_id).await?)
+    Ok(imports(&state).status(&request.job_id).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_batch(
     request: CancelBatchJobRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<CancelBatchJobResponseDto, ApiError> {
-    let cancelled = imports(&container).cancel(&request.job_id).await;
+    let cancelled = imports(&state).cancel(&request.job_id).await;
     Ok(CancelBatchJobResponseDto {
         cancelled_count: cancelled?,
     })
@@ -108,12 +106,10 @@ pub async fn cancel_batch(
 #[specta::specta]
 pub async fn get_batch_history(
     request: ListBatchJobsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<ListBatchJobsResponseDto, ApiError> {
     Ok(ListBatchJobsResponseDto {
-        jobs: imports(&container)
-            .list(request.limit, request.offset)
-            .await?,
+        jobs: imports(&state).list(request.limit, request.offset).await?,
     })
 }
 
@@ -121,9 +117,9 @@ pub async fn get_batch_history(
 #[specta::specta]
 pub async fn delete_batch_job(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<DeleteBatchJobResponseDto, ApiError> {
-    imports(&container).delete(&job_id).await?;
+    imports(&state).delete(&job_id).await?;
     Ok(DeleteBatchJobResponseDto { success: true })
 }
 
@@ -135,16 +131,16 @@ pub async fn retry_failed_items(
     job_id: String,
     item_id: Option<String>,
     replacement_path: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, BatchState>,
 ) -> Result<RetryFailedItemsResponseDto, ApiError> {
     if let Some(ref path) = replacement_path {
         sourcework_core::shared::fs::confinement::reject_sensitive_path(
             std::path::Path::new(path),
-            Some(container.core.data_dir()),
+            Some(state.data_dir.as_path()),
         )
         .map_err(ApiError::from)?;
     }
-    let (new_job_id, retried_count) = imports(&container)
+    let (new_job_id, retried_count) = imports(&state)
         .retry(&job_id, item_id.as_deref(), replacement_path.as_deref())
         .await?;
     Ok(RetryFailedItemsResponseDto {
@@ -153,36 +149,34 @@ pub async fn retry_failed_items(
     })
 }
 
-fn embedding_loader(container: &Container) -> EmbeddingLoader {
-    let container = container.clone();
+fn embedding_loader(state: &BatchState) -> EmbeddingLoader {
+    let state = state.clone();
     Arc::new(move || {
-        let container = container.clone();
-        Box::pin(async move { container.get_or_load_embedding().await })
+        let state = state.clone();
+        Box::pin(async move { state.get_or_load_embedding().await })
     })
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("batch")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
+            let state = app.state::<BatchState>().inner().clone();
             let files = FileImporter {
-                index_file: Arc::clone(container.indexing.index_file_use_case()),
-                document_scope: Arc::new(SqliteDocumentScope::new(container.database().clone())),
-                load_embedding: embedding_loader(&container),
+                index_file: Arc::clone(&state.index_file_use_case),
+                document_scope: Arc::new(SqliteDocumentScope::new(state.database.clone())),
+                load_embedding: embedding_loader(&state),
             };
             let urls = UrlImporter {
-                ingest: Arc::clone(container.indexing.ingest_web_url_use_case()),
-                load_embedding: embedding_loader(&container),
+                ingest: Arc::clone(&state.ingest_web_url_use_case),
+                load_embedding: embedding_loader(&state),
             };
             // Registration settles imports the last process left running,
             // then resumes them from their pending items.
-            tauri::async_runtime::block_on(container.jobs().register_all(
-                super::worker::job_kinds(
-                    &BatchItems::new(container.database().clone()),
-                    files,
-                    urls,
-                ),
-            ));
+            tauri::async_runtime::block_on(state.jobs.register_all(super::worker::job_kinds(
+                &BatchItems::new(state.database.clone()),
+                files,
+                urls,
+            )));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

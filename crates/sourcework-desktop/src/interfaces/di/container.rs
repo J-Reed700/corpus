@@ -8,12 +8,9 @@
 //! - [`WorkspaceServices`] (web, vault sync, settings side-effects, review, corpus, passage indexes)
 //! - [`RuntimeHandles`] (jobs, sweep gate, allowed roots, in-flight run registries, `AppHandle`)
 //!
-//! Feature accessors do **not** live here. Each feature registers its own
-//! surface on `Container` from an `impl Container` block in
-//! `features::<feature>::di`, so a feature's wiring and the getters that
-//! expose it sit in one file. Rust allows inherent impls anywhere in the
-//! crate, so `State<'_, Container>` call sites in commands and plugins see
-//! exactly the same API either way.
+//! Feature wiring helpers live in `features::<feature>::di`, while Tauri
+//! commands and plugins receive narrow per-feature state structs from
+//! `interfaces::di::states` rather than `State<'_, Container>`.
 //!
 //! What stays in this module: the root structs, composition, and top-level
 //! harness overrides (`with_embedding_starter`, `with_reranker`,
@@ -25,14 +22,19 @@ use std::sync::Arc;
 use crate::features::function_calling::registry::init_function_registry;
 use crate::features::function_calling::FunctionRegistryTrait;
 use crate::features::llm::warmup::WarmupBoard;
-use crate::interfaces::settings_side_effects::ContainerSettingsSideEffects;
+use crate::interfaces::settings_side_effects::{
+    BackupScheduleObserver, ContainerSettingsSideEffects, FileAccessAndWatchObserver,
+    LlmAndCustomToolsObserver, SearchAndSummaryObserver, VaultBackfillObserver,
+    VaultWatcherObserver, WebSourcesObserver,
+};
 use sourcework_core::application::ports::SettingsSideEffectsPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod accessors;
 mod activity;
-mod port_bindings;
+mod hub_adapters;
+pub(crate) mod port_bindings;
 mod subsystems;
 mod swappable;
 
@@ -49,10 +51,8 @@ pub(crate) use subsystems::{EngineModules, RuntimeHandles, WorkspaceServices};
 /// cohesive subsystem structs, so `Container::clone()` is a single atomic
 /// refcount increment.
 ///
-/// Commands can use either:
-/// - `State<'_, Container>` (the common case; feature registrars supply the
-///   getters, see the module docs above)
-/// - `State<'_, SearchModule>` for direct module access
+/// Commands use narrow per-feature state structs registered via `app.manage(...)`
+/// at bootstrap rather than `State<'_, Container>`.
 #[derive(Clone)]
 pub struct Container {
     inner: Arc<ContainerInner>,
@@ -147,7 +147,7 @@ impl Container {
         tracing::debug!("SystemModule initialized");
 
         let search = Arc::new(
-            super::modules::SearchModule::new(
+            super::modules::build_search_di(
                 database.clone(),
                 core.clone(),
                 Arc::clone(system.settings_repo()),
@@ -158,9 +158,9 @@ impl Container {
             .await?,
         );
         boot.llm_instances.register_evictable(Arc::new(
-            super::modules::reranking::RerankerIdleServer(Arc::clone(search.reranker())),
+            super::modules::reranking::RerankerIdleServer(Arc::clone(&search.reranker)),
         ));
-        tracing::debug!("SearchModule initialized");
+        tracing::debug!("SearchDi initialized");
 
         let tag_service = crate::features::tags::di::build_service(database.clone());
         let library = Arc::new(
@@ -200,7 +200,7 @@ impl Container {
                 database,
                 core.clone(),
                 Arc::clone(&boot.embedding_service),
-                search.vector_search().clone(),
+                search.vector_search.clone(),
                 web_archive,
                 crate::features::indexing::di::IndexingShared {
                     query_cache: boot.query_cache.clone(),
@@ -256,31 +256,43 @@ impl Container {
             modules.core.app_owned_roots().to_vec(),
             Arc::clone(modules.core.file_access_config()),
         ));
-        let settings_side_effects: Arc<dyn SettingsSideEffectsPort> =
-            Arc::new(ContainerSettingsSideEffects {
-                apply_lock: tokio::sync::Mutex::new(()),
-                allowed_roots: Arc::clone(&allowed_roots),
-                llm_instances: boot.llm_instances.clone(),
-                function_executor: function_executor.clone(),
-                settings_repository: modules.system.settings_repo().clone(),
-                database: modules.core.database().clone(),
-                vault_writer: vault.vault_writer.clone(),
-                vault_watcher: vault.vault_watcher.clone(),
-                watched_folders: Arc::clone(&vault.watched_folders),
-                web_service: Arc::clone(&web_service),
-                credentials: Arc::clone(modules.core.credentials()),
-                runtime_index: modules.search.runtime_index(),
-                query_cache: Arc::clone(&boot.query_cache),
-                summary_tier: Arc::clone(&boot.summary_tier),
-                app_handle: app_handle.clone(),
-                backup_schedule: Arc::clone(modules.system.startup_auto_backup_use_case()),
-                background: Arc::clone(modules.core.background()),
-                compression_turn: Arc::default(),
-            });
-
-        let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(
-            modules.core.database().clone(),
+        let settings_side_effects: Arc<dyn SettingsSideEffectsPort> = Arc::new(
+            ContainerSettingsSideEffects::new(modules.system.settings_repo().clone())
+                .with_observer(Arc::new(VaultBackfillObserver {
+                    database: modules.core.database().clone(),
+                    vault_writer: vault.vault_writer.clone(),
+                }))
+                .with_observer(Arc::new(FileAccessAndWatchObserver {
+                    allowed_roots: Arc::clone(&allowed_roots),
+                    watched_folders: Arc::clone(&vault.watched_folders),
+                }))
+                .with_observer(Arc::new(VaultWatcherObserver {
+                    vault_watcher: vault.vault_watcher.clone(),
+                }))
+                .with_observer(Arc::new(WebSourcesObserver {
+                    web_service: Arc::clone(&web_service),
+                    settings_repository: modules.system.settings_repo().clone(),
+                    credentials: Arc::clone(modules.core.credentials()),
+                }))
+                .with_observer(Arc::new(SearchAndSummaryObserver {
+                    settings_repository: modules.system.settings_repo().clone(),
+                    runtime_index: modules.search.runtime_index(),
+                    query_cache: Arc::clone(&boot.query_cache),
+                    summary_tier: Arc::clone(&boot.summary_tier),
+                    app_handle: app_handle.clone(),
+                    background: Arc::clone(modules.core.background()),
+                    compression_turn: Arc::default(),
+                }))
+                .with_observer(Arc::new(BackupScheduleObserver {
+                    backup_schedule: Arc::clone(modules.system.startup_auto_backup_use_case()),
+                }))
+                .with_observer(Arc::new(LlmAndCustomToolsObserver {
+                    llm_instances: boot.llm_instances.clone(),
+                    function_executor: function_executor.clone(),
+                })),
         );
+
+        let jobs = sourcework_runtime::jobs::JobRuntime::new(modules.core.database().clone());
         let content_edits = sourcework_learning::edits::content_edits(modules.core.database())?;
         let web_snapshot_events = Arc::new(crate::features::web::snapshots::AppEvents::default());
         let web_page_snapshots = crate::features::web::di::build_page_snapshots(
@@ -365,7 +377,7 @@ impl Container {
     /// Tools that build a container without the app (the shipped-path eval)
     /// pass a [`StandaloneServers`](super::modules::standalone::StandaloneServers).
     /// Replaces the shared inner starter cell so every module (including
-    /// `SearchModule`) uses `starter` from here on.
+    /// `SearchDi`) uses `starter` from here on.
     pub fn with_embedding_starter(
         self,
         starter: Arc<dyn crate::features::embedding::llama_cpp::EmbeddingServerStarter>,
@@ -386,7 +398,7 @@ impl Container {
         gguf: impl Into<PathBuf>,
         starter: Arc<dyn crate::features::search::engine::llama_reranker::RerankServerStarter>,
     ) -> Self {
-        self.search.reranker().serve_from(gguf, starter).await;
+        self.search.reranker.serve_from(gguf, starter).await;
         self
     }
 

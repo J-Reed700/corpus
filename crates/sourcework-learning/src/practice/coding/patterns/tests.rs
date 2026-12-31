@@ -3,7 +3,7 @@ use crate::practice::session::dto::{DueKind, PracticeDueDto};
 use crate::repository::LearningRepository;
 use sourcework_core::domain::learning::drills::PatternRating;
 use sourcework_core::domain::learning::practice::{problem_pattern, PROBLEM_PATTERNS};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 const DAY_MS: i64 = 86_400_000;

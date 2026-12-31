@@ -97,7 +97,7 @@ impl LlamaEmbeddingService {
         facts: EmbeddingModelFacts,
         prefixes: &'static EmbeddingPrefixes,
     ) -> Result<Self> {
-        let http = sourcework_core::shared::http::loopback_client_builder()
+        let http = sourcework_http::loopback_client_builder()
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()
             .map_err(|e| {

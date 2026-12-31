@@ -3,7 +3,7 @@
 use super::prepare::pin_model;
 use super::*;
 use crate::conversation::chat::test_runtime::{default_model, FakeRuntime, Scripted};
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::ConversationCreator;
 use sourcework_core::application::ports::llm_port::{ModelOrigin, ModelRequirements};
 use sourcework_core::application::ports::{LLMPort, ModelCapabilities as _};
 use sourcework_core::domain::conversation::ChatModelChoice;

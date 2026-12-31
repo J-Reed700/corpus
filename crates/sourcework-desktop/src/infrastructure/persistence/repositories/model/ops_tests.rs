@@ -5,10 +5,10 @@ use sourcework_core::domain::entities::model::Model;
 use sourcework_core::domain::entities::model_file::ModelFile;
 use sourcework_core::domain::value_objects::model_status::{FileStatus, ModelStatus};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn connection() -> Database {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("migrations");
     let mut conn = pool.acquire().await.expect("connection");

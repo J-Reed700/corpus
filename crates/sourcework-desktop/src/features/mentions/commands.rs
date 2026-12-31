@@ -4,7 +4,7 @@ use crate::features::mentions::dto::{
     BacklinksResultDto, ExtractMentionsResultDto, GetMentionsForDocumentResultDto, MentionDto,
     SearchMentionsResultDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::MentionsState;
 use sourcework_core::shared::error::Result;
 use tauri::State;
 
@@ -32,10 +32,12 @@ use tauri::State;
 pub async fn extract_mentions(
     document_id: String,
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<ExtractMentionsResultDto> {
-    let use_case = container.extract_mentions_use_case();
-    use_case.execute(document_id, content).await
+    state
+        .extract_mentions_use_case
+        .execute(document_id, content)
+        .await
 }
 
 /// Search mentions by query text with optional result limit
@@ -49,10 +51,9 @@ pub async fn extract_mentions(
 pub async fn search_mentions(
     query: String,
     limit: Option<i64>,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<SearchMentionsResultDto> {
-    let use_case = container.search_mentions_use_case();
-    use_case.execute(query, limit).await
+    state.search_mentions_use_case.execute(query, limit).await
 }
 
 /// Get all mentions within a specific document
@@ -65,10 +66,12 @@ pub async fn search_mentions(
 /// Delegates to GetMentionsForDocumentUseCase
 pub async fn get_mentions_for_document(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<GetMentionsForDocumentResultDto> {
-    let use_case = container.get_mentions_for_document_use_case();
-    use_case.execute(document_id).await
+    state
+        .get_mentions_for_document_use_case
+        .execute(document_id)
+        .await
 }
 
 /// Find all documents that mention a specific entity (backlinks)
@@ -87,10 +90,9 @@ pub async fn get_mentions_for_document(
 /// Delegates to GetBacklinksUseCase
 pub async fn get_backlinks_for_mention(
     mention_name: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<BacklinksResultDto> {
-    let use_case = container.get_backlinks_use_case();
-    use_case.execute(mention_name).await
+    state.get_backlinks_use_case.execute(mention_name).await
 }
 
 /// Get all mentions of a specific type
@@ -103,10 +105,12 @@ pub async fn get_backlinks_for_mention(
 /// Delegates to GetMentionsByTypeUseCase
 pub async fn get_mentions_by_type(
     mention_type: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<Vec<MentionDto>> {
-    let use_case = container.get_mentions_by_type_use_case();
-    use_case.execute(mention_type).await
+    state
+        .get_mentions_by_type_use_case
+        .execute(mention_type)
+        .await
 }
 
 /// Create a new mention entity manually
@@ -121,10 +125,12 @@ pub async fn create_mention(
     name: String,
     mention_type: String,
     metadata: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<MentionDto> {
-    let use_case = container.create_mention_use_case();
-    use_case.execute(name, mention_type, metadata).await
+    state
+        .create_mention_use_case
+        .execute(name, mention_type, metadata)
+        .await
 }
 
 /// Delete a mention entity by ID
@@ -140,7 +146,6 @@ pub async fn create_mention(
 /// # Architecture
 ///
 /// Delegates to DeleteMentionUseCase
-pub async fn delete_mention(mention_id: String, container: State<'_, Container>) -> Result<()> {
-    let use_case = container.delete_mention_use_case();
-    use_case.execute(mention_id).await
+pub async fn delete_mention(mention_id: String, state: State<'_, MentionsState>) -> Result<()> {
+    state.delete_mention_use_case.execute(mention_id).await
 }

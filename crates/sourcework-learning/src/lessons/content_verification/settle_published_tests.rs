@@ -201,19 +201,22 @@ async fn stored(course: &Course) -> Result<Stored> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let report = sqlx::query_scalar::<_, String>(
         "SELECT report_json FROM learning_lesson_verifications WHERE program_id=? AND lesson_id=?",
     )
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_optional(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let content_revision =
         sqlx::query_scalar::<_, i64>("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(&course.program_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let ledger = ledger(course).await?;
     let program = LearningRepository::new(course.db.clone())
         .get(&course.program_id)
@@ -234,7 +237,8 @@ async fn set_body(course: &Course, ordinal: i64, body: &str) -> Result<()> {
         .bind(&course.lesson_id)
         .bind(ordinal)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -306,7 +310,8 @@ async fn a_stored_report_without_claim_ids_reads_as_it_was_stored_whatever_its_l
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut report: Value = serde_json::from_str(&stored_report)?;
     for finding in report["findings"].as_array_mut().unwrap() {
         finding.as_object_mut().unwrap().remove("claim_id");
@@ -318,7 +323,8 @@ async fn a_stored_report_without_claim_ids_reads_as_it_was_stored_whatever_its_l
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .execute(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let before = serde_json::to_value(&read(&course).await?.view)?;
     assert_eq!(before["teachingClaims"][0]["resolution"], json!("verified"));
     let claim = entry_for(&ledger(&course).await?, GOOD).claim_id().clone();
@@ -1565,7 +1571,8 @@ async fn a_note_in_a_draft_lesson_names_no_claims_and_shows_removed_for_nothing(
     sqlx::query("UPDATE learning_lesson_reviews SET state='needs_review' WHERE lesson_id=?")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(claim_ids_of_notes(&course).await?, [(Some(0), vec![])]);
 
     let revision = ledger(&course).await?.revision;
@@ -1633,7 +1640,8 @@ async fn a_note_shows_removed_while_the_users_removal_of_its_sentence_stands() -
     )
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_state, ("waiting".to_owned(), None));
 
     let store = TeachingFindingsRepository::new(course.db.clone());
@@ -2061,7 +2069,8 @@ async fn a_draft_lessons_notes_cannot_have_their_sentences_removed() -> Result<(
     sqlx::query("UPDATE learning_lesson_reviews SET state='needs_review' WHERE lesson_id=?")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let revision = ledger(&course).await?.revision.0;
 
     let error = note_removal_refused(&course, &["rule/quotation/section-0"], revision).await;
@@ -2205,7 +2214,7 @@ async fn refuse_examples(course: &Course) -> Result<()> {
         "CREATE TRIGGER refuse_for_test BEFORE INSERT ON learning_checker_examples BEGIN SELECT RAISE(ABORT, 'refused for the test'); END",
     )
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

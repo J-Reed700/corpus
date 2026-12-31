@@ -22,10 +22,10 @@ use sourcework_core::domain::entities::Embedding;
 use sourcework_core::domain::value_objects::chunking_strategy::ChunkingStrategy;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::memory_admission::{
+use sourcework_runtime::memory_admission::{
     check_indexing_admission, MemoryOperation, MemoryProbe, SysinfoMemoryProbe,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::{document, embedding};
 
 /// Reindex document use case.
@@ -261,7 +261,7 @@ impl ReindexDocumentUseCase {
         // SQLite has committed; report publication failures instead of claiming success.
         let stale_keys: Vec<_> = stale_chunk_ids
             .iter()
-            .map(|id| sourcework_core::shared::persistence::embedding_encoding::vector_key(id))
+            .map(|id| sourcework_runtime::persistence::embedding_encoding::vector_key(id))
             .collect();
         let entries = document
             .chunks()
@@ -269,7 +269,7 @@ impl ReindexDocumentUseCase {
             .zip(embeddings)
             .map(|(chunk, embedding)| {
                 sourcework_core::application::ports::vector_search_port::VectorIndexEntry {
-                    id: sourcework_core::shared::persistence::embedding_encoding::vector_key(
+                    id: sourcework_runtime::persistence::embedding_encoding::vector_key(
                         chunk.id().as_str(),
                     ),
                     embedding,

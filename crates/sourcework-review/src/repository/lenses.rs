@@ -7,8 +7,8 @@ use super::records::lens_to_json;
 use super::{count, db_error, integer, text};
 use crate::errors::{lens_not_found, review_not_found, unreadable};
 use sourcework_core::domain::git_review::{ReviewId, ReviewLens, ReviewLensId, ReviewLensKind};
-use sourcework_core::shared::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::sqlite::SqliteRow;
 use sqlx::SqliteConnection;
 

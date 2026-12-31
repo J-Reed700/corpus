@@ -12,7 +12,6 @@ use opentelemetry::{global, trace::TracerProvider, KeyValue};
 use opentelemetry_otlp::{SpanExporter, WithExportConfig};
 #[cfg(feature = "otel")]
 use opentelemetry_sdk::{trace::SdkTracerProvider, Resource};
-use sourcework_core::shared::fs::roots;
 use std::sync::{Mutex, OnceLock};
 use tracing_appender::non_blocking::{NonBlocking, NonBlockingBuilder, WorkerGuard};
 use tracing_appender::rolling;
@@ -180,7 +179,6 @@ const MAX_LOG_FILES: usize = 7;
 
 /// The daily log's file name; the appender adds `.<YYYY-MM-DD>`.
 const LOG_FILE_PREFIX: &str = "sourcework.log";
-const FORMER_LOG_FILE_PREFIX: &str = "lattice.log";
 
 /// The filter used when `RUST_LOG` is unset: debug for our crates in a debug
 /// build, info in a release build, whose logs are the user's to keep.
@@ -280,46 +278,8 @@ fn file_writer() -> NonBlocking {
     }
 }
 
-/// Moves the log files kept under the app's former name, so the week they
-/// cover can still be read and then ages out. Called from the one-time
-/// migration after the instance and former-app locks are held, so a running
-/// Lattice process never has its open log directory moved out from under it.
-pub(crate) fn move_former_logs(logs: &roots::former::FolderMove) -> std::io::Result<()> {
-    let entries = match std::fs::read_dir(&logs.from) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error),
-    };
-    std::fs::create_dir_all(&logs.to)?;
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name();
-        let Some(rest) = name
-            .to_str()
-            .and_then(|name| name.strip_prefix(FORMER_LOG_FILE_PREFIX))
-        else {
-            continue;
-        };
-        let to = logs.to.join(format!("{LOG_FILE_PREFIX}{rest}"));
-        if !to.exists() {
-            std::fs::rename(entry.path(), to)?;
-        } else {
-            // Today's log file may already have been opened by this launch;
-            // keep the earlier Lattice lines beside it instead of clobbering.
-            let beside = logs.to.join(format!("{LOG_FILE_PREFIX}{rest}.lattice"));
-            if !beside.exists() {
-                std::fs::rename(entry.path(), beside)?;
-            }
-        }
-    }
-    // Only empty folders go: on Linux other files may share the outer one.
-    if std::fs::remove_dir(&logs.from).is_ok() {
-        if let Some(outer) = logs.from.parent() {
-            let _ = std::fs::remove_dir(outer);
-        }
-    }
-    Ok(())
-}
+#[cfg(test)]
+use sourcework_store::former_names::move_former_logs;
 
 /// `sourcework.log.<date>` in `log_dir`, rotated daily, keeping the newest
 /// [`MAX_LOG_FILES`].
@@ -384,6 +344,7 @@ pub(crate) fn daily_log_files(log_dir: &std::path::Path) -> Vec<std::path::PathB
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sourcework_core::shared::fs::roots;
 
     const LOG_PROBE: &str = "SOURCEWORK_LOG_DIRECTORY_PROBE";
 

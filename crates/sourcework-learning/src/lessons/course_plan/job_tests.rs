@@ -3,7 +3,7 @@
 use super::topics_support::*;
 use super::*;
 use crate::repository::LearningRepository;
-use sourcework_core::shared::runtime::jobs::{JobStatus, JobStore};
+use sourcework_runtime::jobs::{JobStatus, JobStore};
 use sqlx::SqlitePool;
 use std::sync::Arc;
 

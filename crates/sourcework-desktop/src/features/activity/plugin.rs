@@ -3,7 +3,7 @@
 
 use super::assemble::assemble;
 use super::dto::{ActivitySnapshotDto, CHANGED_EVENT};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ActivityState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -19,9 +19,9 @@ use tokio_util::sync::CancellationToken;
 #[tauri::command]
 #[specta::specta]
 pub async fn activity_snapshot(
-    container: State<'_, Container>,
+    state: State<'_, ActivityState>,
 ) -> Result<ActivitySnapshotDto, ApiError> {
-    let sources = container.activity_sources();
+    let sources = state.sources();
     let reads = futures::future::join_all(sources.iter().map(|source| source.activity())).await;
     let mut items = Vec::new();
     for read in reads {
@@ -30,7 +30,7 @@ pub async fn activity_snapshot(
             Err(error) => tracing::warn!(%error, "Could not read part of the app's activity"),
         }
     }
-    let standing = container
+    let standing = state
         .index_turns()
         .map(|turns| turns.standing())
         .unwrap_or_default();
@@ -69,9 +69,9 @@ async fn tell_changes<R: Runtime>(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("activity")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
-            let changes = container.activity_changes();
-            let background = std::sync::Arc::clone(container.core.background());
+            let state = app.state::<ActivityState>().inner().clone();
+            let changes = state.changes();
+            let background = std::sync::Arc::clone(state.background());
             let stop = background.token();
             let app = app.clone();
             // Spawned from inside the runtime, so it runs on after setup

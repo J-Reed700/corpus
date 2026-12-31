@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::conversation::chat::ports::{ChatStorage, TangentFocus};
+use crate::conversation::chat::ports::{ChatConversationStores, TangentFocus};
 use crate::conversation::chat::reply_text::ReplyText;
 use crate::conversation::chat::retrieval::source_names::{label, name_sources};
 use sourcework_core::application::contracts::sources::{SourceDto, COURSE_SOURCE_PREFIX};
@@ -40,7 +40,7 @@ pub(super) struct Recalled {
 /// best first, stopping at the first the budget cannot give a useful share;
 /// the rest are counted in the prompt.
 pub(super) async fn recall(
-    container: &dyn ChatStorage,
+    container: &dyn ChatConversationStores,
     conversation_id: &str,
     question: &str,
     tangent_focus: Option<&TangentFocus>,

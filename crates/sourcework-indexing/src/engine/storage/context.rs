@@ -8,8 +8,8 @@ use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
 use sourcework_core::shared::fs::path::path_to_string;
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_store::mentions::{ExtractedMention, MentionRepository};
 use std::path::Path;
 use uuid::Uuid;
@@ -96,7 +96,8 @@ async fn insert_chunks_embeddings_and_mentions(
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
         .bind(doc_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     if !chunks.is_empty() {
         if embeddings.len() != chunks.len() {
@@ -128,7 +129,10 @@ async fn insert_chunks_embeddings_and_mentions(
                     .push_bind(chunk.start_idx as i32)
                     .push_bind(chunk.end_idx as i32);
             });
-            qb.build().execute(&mut **tx).await?;
+            qb.build()
+                .execute(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
 
         insert_embeddings_in_tx(tx, &chunk_ids, embeddings, model_name, created_at).await?;

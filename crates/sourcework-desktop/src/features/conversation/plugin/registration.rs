@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::features::conversation::{chat, synthesis};
-use sourcework_core::shared::runtime::jobs::JobKindRegistration;
+use sourcework_runtime::jobs::JobKindRegistration;
 use std::sync::Arc;
 use tauri::plugin::{Builder, TauriPlugin};
 
@@ -10,22 +10,22 @@ pub fn init() -> TauriPlugin<tauri::Wry> {
     Builder::new("conversation")
         .setup(|app, _api| {
             use tauri::Manager;
-            let container = app.state::<Container>().inner().clone();
-            let jobs = Arc::clone(container.jobs());
+            let state = app.state::<ConversationState>().inner().clone();
+            let jobs = Arc::clone(&state.jobs);
             // Registration settles research turns and syntheses the last
             // process left running, then resumes them from their checkpoints.
             tauri::async_runtime::block_on(jobs.register_all(vec![
                 JobKindRegistration {
                     kind: chat::DEEP_RESEARCH.into(),
                     handler: Arc::new(chat::DeepResearchJob::new(
-                        container.share(),
+                        state.share_runtime(),
                         chat::app_event_sink(app.clone()),
                     )),
                     config: chat::research_job_config(),
                 },
                 JobKindRegistration {
                     kind: synthesis::JOURNAL_SYNTHESIS.into(),
-                    handler: Arc::new(synthesis::JournalSynthesisJob::new(container.share())),
+                    handler: Arc::new(synthesis::JournalSynthesisJob::new(state.share_runtime())),
                     config: synthesis::synthesis_job_config(),
                 },
             ]));

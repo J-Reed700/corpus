@@ -20,7 +20,7 @@ async fn events_on(
     sqlx::query("SELECT ordinal,kind,payload_json,at FROM learning_exercise_session_events WHERE session_id=? ORDER BY ordinal")
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(|row| {
             Ok(StoredEvent {
@@ -40,7 +40,8 @@ async fn examples_on(
     sqlx::query("SELECT * FROM learning_coding_examples WHERE session_id=? ORDER BY ordinal")
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(|row| {
             Ok(StoredExample {
@@ -65,12 +66,12 @@ async fn runs_on(
         .bind(session_id)
         .bind(only)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if rows.is_empty() {
         return Ok(Vec::new());
     }
     let run_ids: Vec<String> = rows.iter().map(|row| row.get("id")).collect();
-    let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+    let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 0);
     let mut details_by_run: std::collections::HashMap<String, Vec<Option<String>>> =
         std::collections::HashMap::with_capacity(run_ids.len());
     for batch in run_ids.chunks(batch_size) {
@@ -82,7 +83,12 @@ async fn runs_on(
             separated.push_bind(run_id);
         }
         qb.push(") ORDER BY run_id, ordinal");
-        for check_row in qb.build().fetch_all(&mut *connection).await? {
+        for check_row in qb
+            .build()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        {
             let run_id: String = check_row.get("run_id");
             let detail: Option<String> = check_row.get("detail_json");
             details_by_run.entry(run_id).or_default().push(detail);
@@ -128,7 +134,8 @@ async fn scorecard_on(
     let rows = sqlx::query("SELECT * FROM learning_scorecards WHERE session_id=? ORDER BY ordinal")
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if rows.is_empty() {
         return Ok(None);
     }
@@ -160,7 +167,7 @@ async fn debrief_on(
     sqlx::query("SELECT approach,complexity,ratings_json,model FROM learning_exercise_debriefs WHERE session_id=?")
         .bind(session_id)
         .fetch_optional(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .map(|row| {
             Ok(StoredDebrief {
                 approach: row.get("approach"),
@@ -187,7 +194,8 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let activity: InternalActivitySnapshot = decode(&snapshot)?;
         let bundle = SessionBundle {
             problem: problem_of(&activity)?,
@@ -255,11 +263,14 @@ impl LearningPracticalRepository {
         .bind(program_id)
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut summaries = Vec::with_capacity(rows.len());
         for row in rows {
             let session = parse_row(&row)?;
-            let last_submit: Option<String> = row.try_get("last_submit_payload_json")?;
+            let last_submit: Option<String> = row
+                .try_get("last_submit_payload_json")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let counts = last_submit
                 .as_deref()
                 .map(decode::<serde_json::Value>)
@@ -300,7 +311,7 @@ impl LearningPracticalRepository {
         .bind(session_id)
         .bind(since)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(worked == 1)
     }

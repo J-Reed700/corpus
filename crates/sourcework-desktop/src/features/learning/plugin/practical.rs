@@ -1,19 +1,19 @@
 use super::*;
 
 pub(super) fn practical_repo(
-    container: &Container,
+    state: &LearningState,
 ) -> crate::features::learning::practical_repository::LearningPracticalRepository {
     crate::features::learning::practical_repository::LearningPracticalRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
 }
 
 pub(super) async fn practical_source_versions(
-    container: &Container,
+    state: &LearningState,
     program_id: &str,
     version_ids: &[String],
 ) -> sourcework_core::shared::error::Result<Vec<LearningSourceVersionDto>> {
-    let library = source_library(container);
+    let library = source_library(state);
     let workspace = library.workspace(program_id).await?;
     let mut sources = Vec::with_capacity(version_ids.len());
     for version_id in version_ids {
@@ -48,10 +48,10 @@ pub(super) async fn practical_source_versions(
 #[specta::specta]
 pub async fn get_learning_practical_workspace(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     runtimes: State<'_, BuiltinRuntimes>,
 ) -> Result<LearningPracticalWorkspaceDto, ApiError> {
-    let workspace = practical_repo(&container)
+    let workspace = practical_repo(&state)
         .workspace(&program_id)
         .await
         .map_err(ApiError::from)?;
@@ -62,9 +62,9 @@ pub async fn get_learning_practical_workspace(
 #[specta::specta]
 pub async fn get_learning_practical_draft(
     request: GetLearningPracticalDraftRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticalDraftDto, ApiError> {
-    practical_repo(&container)
+    practical_repo(&state)
         .get_draft(&request)
         .await
         .map_err(ApiError::from)
@@ -74,10 +74,10 @@ pub async fn get_learning_practical_draft(
 #[specta::specta]
 pub async fn save_learning_practical_draft(
     request: SaveLearningPracticalDraftRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticalDraftDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    practical_repo(&container)
+    practical_repo(&state)
         .save_draft(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -94,12 +94,12 @@ pub fn get_learning_runtime_catalog(
 #[specta::specta]
 pub async fn prepare_learning_runtime_preset(
     request: PrepareLearningRuntimePresetRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     runtimes: State<'_, BuiltinRuntimes>,
 ) -> Result<LearningPracticalWorkspaceDto, ApiError> {
     let hash =
         source_request_hash(&("prepare_runtime_preset", &request)).map_err(ApiError::from)?;
-    let repo = practical_repo(&container);
+    let repo = practical_repo(&state);
     if let Some(workspace) = repo
         .preflight_runtime_setup(&request, &hash)
         .await
@@ -137,11 +137,11 @@ pub async fn prepare_learning_runtime_preset(
 #[specta::specta]
 pub async fn save_learning_runtime_profile(
     request: SaveLearningRuntimeProfileRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     runtimes: State<'_, BuiltinRuntimes>,
 ) -> Result<LearningPracticalWorkspaceDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    let workspace = practical_repo(&container)
+    let workspace = practical_repo(&state)
         .save_runtime_profile(&request, &hash)
         .await
         .map_err(ApiError::from)?;
@@ -152,11 +152,11 @@ pub async fn save_learning_runtime_profile(
 #[specta::specta]
 pub async fn generate_learning_practical_activity(
     request: GenerateLearningPracticalActivityRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     runtimes: State<'_, BuiltinRuntimes>,
 ) -> Result<LearningPracticalWorkspaceDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    let repo = practical_repo(&container);
+    let repo = practical_repo(&state);
     if let Some(replayed) = repo
         .replay_activity_operation(
             &request.program_id,
@@ -215,7 +215,7 @@ pub async fn generate_learning_practical_activity(
         }
         None
     };
-    let program = LearningRepository::new(container.database().clone())
+    let program = LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -239,12 +239,12 @@ pub async fn generate_learning_practical_activity(
                 "Learning lesson not found".into(),
             ))
         })?;
-    let _generation_guard = container
+    let _generation_guard = state
         .practical_run_registry()
         .acquire_generation_guard(&request.program_id, &request.lesson_id)
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Writing this practical activity",
     )
@@ -252,8 +252,8 @@ pub async fn generate_learning_practical_activity(
     let llm = &pin.llm;
     let mut researched_source_ids = Vec::new();
     if let Some(target) = interview_target.as_ref() {
-        let web = container.web_service();
-        let library = source_library(&container);
+        let web = state.web_service();
+        let library = source_library(&state);
         let research =
             crate::features::learning::practice::interview_research::research_interview_target(
                 llm.as_ref(),
@@ -266,12 +266,12 @@ pub async fn generate_learning_practical_activity(
                 target,
             )
             .await;
-        if let Some(courses) = container.course_indexes() {
+        if let Some(courses) = state.course_indexes() {
             courses.refresh(&request.program_id).await;
         }
         researched_source_ids = research.map_err(ApiError::from)?;
     }
-    let source_workspace = source_library(&container)
+    let source_workspace = source_library(&state)
         .workspace(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -281,7 +281,7 @@ pub async fn generate_learning_practical_activity(
         .filter_map(|source| source.active_version_id.clone())
         .collect::<Vec<_>>();
     if source_ids.is_empty()
-        && LearningRepository::new(container.database().clone())
+        && LearningRepository::new(state.database().clone())
             .has_source_history(&request.program_id)
             .await
             .map_err(ApiError::from)?
@@ -292,7 +292,7 @@ pub async fn generate_learning_practical_activity(
             ),
         ));
     }
-    let mut sources = practical_source_versions(&container, &request.program_id, &source_ids)
+    let mut sources = practical_source_versions(&state, &request.program_id, &source_ids)
         .await
         .map_err(ApiError::from)?;
     let prepared_plan = if let Some(target) = interview_target.as_ref() {
@@ -306,8 +306,8 @@ pub async fn generate_learning_practical_activity(
         )
         .await
         .map_err(ApiError::from)?;
-        let library = source_library(&container);
-        let web = container.web_service();
+        let library = source_library(&state);
+        let web = state.web_service();
         let research = crate::features::learning::interview_research::research_interview_answers(
             llm.as_ref(),
             web.as_ref(),
@@ -322,11 +322,11 @@ pub async fn generate_learning_practical_activity(
             ],
         )
         .await;
-        if let Some(courses) = container.course_indexes() {
+        if let Some(courses) = state.course_indexes() {
             courses.refresh(&request.program_id).await;
         }
         let answer_source_ids = research.map_err(ApiError::from)?;
-        for source in practical_source_versions(&container, &request.program_id, &answer_source_ids)
+        for source in practical_source_versions(&state, &request.program_id, &answer_source_ids)
             .await
             .map_err(ApiError::from)?
         {
@@ -373,14 +373,14 @@ pub async fn generate_learning_practical_activity(
 #[specta::specta]
 pub async fn start_learning_practical_run(
     request: StartLearningPracticalRunRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     runtimes: State<'_, BuiltinRuntimes>,
 ) -> Result<LearningPracticalRunDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
     crate::features::learning::practical_runs::start_run(
-        &practical_repo(&container),
-        &container.practical_run_registry(),
-        container.core.background(),
+        &practical_repo(&state),
+        &state.practical_run_registry(),
+        state.background(),
         &runtimes,
         &request,
         &hash,
@@ -393,12 +393,12 @@ pub async fn start_learning_practical_run(
 #[specta::specta]
 pub async fn cancel_learning_practical_run(
     request: CancelLearningPracticalRunRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticalRunDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
     crate::features::learning::practical_runs::cancel_run(
-        &practical_repo(&container),
-        &container.practical_run_registry(),
+        &practical_repo(&state),
+        &state.practical_run_registry(),
         &request,
         &hash,
     )
@@ -410,10 +410,10 @@ pub async fn cancel_learning_practical_run(
 #[specta::specta]
 pub async fn start_learning_simulation(
     request: StartLearningSimulationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSimulationSessionDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    practical_repo(&container)
+    practical_repo(&state)
         .start_simulation(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -423,10 +423,10 @@ pub async fn start_learning_simulation(
 #[specta::specta]
 pub async fn send_learning_simulation_turn(
     request: SendLearningSimulationTurnRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSimulationSessionDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    let repo = practical_repo(&container);
+    let repo = practical_repo(&state);
     if let Some(replayed) = repo
         .replay_simulation_operation(
             &request.program_id,
@@ -473,11 +473,11 @@ pub async fn send_learning_simulation_turn(
         model_name: None,
         created_at: chrono::Utc::now().timestamp_millis(),
     });
-    let sources = practical_source_versions(&container, &request.program_id, &source_ids)
+    let sources = practical_source_versions(&state, &request.program_id, &source_ids)
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Running this simulation",
     )
@@ -509,10 +509,10 @@ pub async fn send_learning_simulation_turn(
 #[specta::specta]
 pub async fn finish_learning_simulation(
     request: FinishLearningSimulationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSimulationSessionDto, ApiError> {
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
-    let repo = practical_repo(&container);
+    let repo = practical_repo(&state);
     if let Some(replayed) = repo
         .replay_simulation_operation(
             &request.program_id,
@@ -553,11 +553,11 @@ pub async fn finish_learning_simulation(
         .simulation_session_generation_context(&request.program_id, &session.id)
         .await
         .map_err(ApiError::from)?;
-    let sources = practical_source_versions(&container, &request.program_id, &source_ids)
+    let sources = practical_source_versions(&state, &request.program_id, &source_ids)
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Giving simulation feedback",
     )

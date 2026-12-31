@@ -9,8 +9,8 @@ use crate::references::sources::MAX_EXCERPT_CHARS;
 use sourcework_core::{
     application::ports::LLMPort,
     shared::error::{AppError, Result},
-    shared::persistence::Database,
 };
+use sourcework_runtime::persistence::Database;
 
 fn bounded(value: &str, name: &str, max: usize, required: bool) -> Result<()> {
     let n = value.trim().chars().count();

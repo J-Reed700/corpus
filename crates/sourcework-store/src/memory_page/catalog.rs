@@ -11,8 +11,8 @@ use sourcework_core::domain::memory_catalog::{
     MemoryScopeFilter, MAX_MEMORY_CATALOG_PAGE_SIZE,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::stored_references::text_without_references;
+use sourcework_runtime::persistence::Database;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -349,7 +349,8 @@ async fn space_targets_on(conn: &mut SqliteConnection) -> Result<Vec<MemorySpace
          WHERE is_archived = 0 ORDER BY sort_order ASC, name ASC",
     )
     .fetch_all(conn)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn course_targets_on(conn: &mut SqliteConnection) -> Result<Vec<MemoryCourseTargetRecord>> {
@@ -357,7 +358,8 @@ async fn course_targets_on(conn: &mut SqliteConnection) -> Result<Vec<MemoryCour
         "SELECT id AS program_id, title FROM learning_programs ORDER BY title COLLATE NOCASE, id",
     )
     .fetch_all(conn)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// The order projects are listed in: by name, then by path.
@@ -426,7 +428,8 @@ pub async fn get_summary_counts(db: &Database) -> Result<MemorySummaryCountsReco
     let rows: Vec<CountRow> = sqlx::query_as(sqlx::AssertSqlSafe(counts_sql))
         .bind(format!("+{EXPIRING_SOON_DAYS} days"))
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let spaces = space_targets_on(&mut read).await?;
     let courses = course_targets_on(&mut read).await?;
     let folders = MemoryFolders::load(&mut read).await?;
@@ -506,7 +509,8 @@ pub async fn get_detail(db: &Database, memory_id: &str) -> Result<MemoryDetailRe
     let row = qb
         .build_query_as::<CatalogRow>()
         .fetch_optional(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let Some(row) = row else {
         read.commit().await?;
@@ -553,7 +557,8 @@ async fn load_source_on(
         )
         .bind(&id)
         .fetch_optional(&mut *conn)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if let Some(mut source) = found {
             if let Some(root) = &source.folder_root {
                 source.folder_name = Some(MemoryFolders::load(&mut *conn).await?.name_of(root));
@@ -566,7 +571,8 @@ async fn load_source_on(
         )
         .bind(&id)
         .fetch_all(&mut *conn)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         to_visit.extend(earlier);
     }
     Ok(None)
@@ -586,7 +592,8 @@ async fn load_revision_chain_on(
             sqlx::query_scalar("SELECT superseded_by FROM conversation_memory_items WHERE id = ?")
                 .bind(&head_id)
                 .fetch_optional(&mut *conn)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .flatten();
         match next {
             Some(next_id) if !visited.contains(&next_id) && next_id != head_id => {
@@ -611,7 +618,8 @@ async fn load_revision_chain_on(
         )
         .bind(&id)
         .fetch_optional(&mut *conn)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some(row) = row else { continue };
         chain.push(MemoryRevisionRecord {
             id: row.get("id"),
@@ -626,7 +634,8 @@ async fn load_revision_chain_on(
         )
         .bind(&id)
         .fetch_all(&mut *conn)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         to_visit.extend(earlier);
     }
 
@@ -763,7 +772,8 @@ async fn fetch_catalog_rows_on(
     let rows = qb
         .build_query_as::<CatalogRow>()
         .fetch_all(&mut *conn)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows)
 }
 
@@ -797,7 +807,7 @@ async fn hydrate_rows_on(
     )
     .bind(serde_json::to_string(&item_ids)?)
     .fetch_all(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let message_ids: HashSet<&str> = evidence_rows
         .iter()
@@ -812,7 +822,8 @@ async fn hydrate_rows_on(
         )
         .bind(serde_json::to_string(&message_ids)?)
         .fetch_all(&mut *conn)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     };
 
     let message_map: HashMap<String, (String, String)> = messages

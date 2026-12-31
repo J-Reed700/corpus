@@ -8,7 +8,7 @@
 use http::Uri;
 use hyper_util::client::proxy::matcher::Matcher;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use sourcework_core::shared::http::{public_only::PublicOnlyResolver, should_disable_system_proxy};
+use sourcework_http::{public_only::PublicOnlyResolver, should_disable_system_proxy};
 use std::net::SocketAddr;
 
 pub(super) struct ProxyAwarePublicResolver {
@@ -65,7 +65,7 @@ impl Resolve for ProxyAwarePublicResolver {
 mod tests {
     use super::*;
     use sourcework_core::shared::error::WithCauses;
-    use sourcework_core::shared::http::reqwest_client_builder;
+    use sourcework_http::reqwest_client_builder;
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;

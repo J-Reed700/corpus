@@ -8,11 +8,11 @@ use crate::curriculum_repository::lesson_rank_in;
 use crate::edits::keys;
 use crate::persistence::derived_uuid;
 use serde_json::json;
-use sourcework_core::shared::edits::{ContentEdits, ContentRef, ReadMark};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::{Database, WriteTx};
-use sourcework_core::shared::runtime::jobs::{JobStore, NewJob};
+use sourcework_runtime::edits::{ContentEdits, ContentRef, ReadMark};
+use sourcework_runtime::jobs::{JobStore, NewJob};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::SqliteConnection;
 
 /// What a lesson's bank stage reads of the lesson.
@@ -44,7 +44,8 @@ pub(super) async fn lesson_inputs(
     )
     .bind(lesson_id)
     .fetch_all(&mut *tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let refs: Vec<ContentRef> = ordinals
         .into_iter()
         .filter_map(|ord| usize::try_from(ord).ok())
@@ -189,7 +190,7 @@ pub(super) async fn program_revision_in(
         .bind(program_id)
         .fetch_one(&mut *connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Records that a job belongs to the course at `base_revision`.
@@ -206,7 +207,7 @@ pub(super) async fn insert_learning_job_in(
         .execute(&mut **tx)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// How many items of the form wait for their grade.
@@ -218,7 +219,7 @@ pub(super) async fn pending_item_count_in(
         .bind(form_id)
         .fetch_one(&mut *connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The lesson's title and objective, when it is one of the course's.
@@ -232,5 +233,5 @@ pub(super) async fn lesson_title_objective_in(
         .bind(program_id)
         .fetch_optional(&mut *connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }

@@ -3,7 +3,7 @@
 use super::*;
 use crate::features::learning::references::course_index::CourseIndexes;
 use sourcework_core::domain::learning::claim_review::{Actor, ClaimLedgerEntry, ClaimState, Class};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The §1.1 outline keys the program and its saved draft decide.
 pub(super) fn outline_metrics(
@@ -276,7 +276,8 @@ async fn outline_stage(
     let mut read = database.begin_read().await?;
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM learning_programs")
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     if ids.len() > 1 {
         return Err(refuse("the run database holds more than one course"));
@@ -482,7 +483,7 @@ async fn lesson_stage(
     selector: &str,
 ) -> Result<String> {
     use crate::features::learning::curriculum_repository::LESSON_PREPARATION;
-    use sourcework_core::shared::runtime::jobs::{JobStore, RecoveryPolicy};
+    use sourcework_runtime::jobs::{JobStore, RecoveryPolicy};
     use std::io::Write;
     let lesson_file = run.dir.join(format!("lesson-{selector}.json"));
     let job_dir = run.dir.join("jobs").join(selector);
@@ -585,7 +586,7 @@ async fn lesson_stage(
             };
             // As the app wires it: one runtime runs the lesson and the course
             // index builds, and the worker searches the course's index.
-            let runtime = sourcework_core::shared::runtime::jobs::JobRuntime::new(database.clone());
+            let runtime = sourcework_runtime::jobs::JobRuntime::new(database.clone());
             let courses = CourseIndexes::new(
                 run.dir.join("course-index"),
                 database.clone(),
@@ -628,7 +629,8 @@ async fn lesson_stage(
     .bind(program_id)
     .bind(&lesson.id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let report: Option<Value> = report.as_deref().map(serde_json::from_str).transpose()?;
     // The lesson's questions are bank items now; the quiz stage records them with their keys.

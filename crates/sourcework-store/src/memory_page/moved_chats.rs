@@ -8,7 +8,7 @@
 use super::ensure_manual_anchor_tx;
 use crate::memory_ledger::{move_memory_tx, update_scope_tx, MemoryAudit, MoveParams};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 /// What the ledger records of such a move.
 const CHAT_MOVED: &str = "chat_moved";
@@ -92,7 +92,8 @@ pub async fn corrections_follow_chats_tx(
     .bind(chats)
     .bind(space_id)
     .fetch_all(&mut **tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if left_behind.is_empty() {
         return Ok(());
     }
@@ -114,7 +115,8 @@ pub async fn corrections_follow_chats_tx(
             )
             .bind(&memory.id)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         } else if had_the_chats_audience {
             update_scope_tx(
                 tx,

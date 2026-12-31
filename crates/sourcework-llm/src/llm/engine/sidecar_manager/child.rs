@@ -6,7 +6,7 @@
 //! dropped (runtime shutdown) the `Child` drops and `kill_on_drop` ends the
 //! process.
 
-use sourcework_core::shared::process::{terminate_gracefully, BoundCommand};
+use sourcework_runtime::process::{terminate_gracefully, BoundCommand};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;

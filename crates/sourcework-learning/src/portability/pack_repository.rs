@@ -40,7 +40,7 @@ use files::{chosen_file, managed_path, next_free_path, read_untrusted};
 use records::{pack_operation, replay, PendingPreview};
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqliteConnection};
 use std::{collections::HashMap, path::Path};
 use validation::validate_program;
@@ -254,13 +254,14 @@ impl LearningPackRepository {
             sqlx::query("SELECT program_id,status FROM learning_pack_import_previews WHERE id=?")
                 .bind(&req.preview_id)
                 .fetch_optional(&mut *tx)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Pack preview not found".into()))?;
         if row.get::<String, _>("status") != "pending" {
             return Err(invalid("Only a pending pack preview can be cancelled."));
         }
         let program_id: String = row.get("program_id");
-        sqlx::query("UPDATE learning_pack_import_previews SET status='cancelled',decided_at=? WHERE id=? AND status='pending'").bind(now).bind(&req.preview_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE learning_pack_import_previews SET status='cancelled',decided_at=? WHERE id=? AND status='pending'").bind(now).bind(&req.preview_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         pack_operation(&req.operation_id, "cancel_import", &payload)
             .record(&mut tx, &req.preview_id)
             .await?;
@@ -365,7 +366,8 @@ impl LearningPackRepository {
             sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
                 .bind(&preview.target_id)
                 .fetch_optional(&mut *connection)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if preview.policy.on_existing() == ExistingAction::Block && existing.is_some() {
             return Err(invalid(
                 "Merge-safe import is blocked because the incoming program ID already exists.",

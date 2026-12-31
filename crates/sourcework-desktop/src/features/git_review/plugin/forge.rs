@@ -5,7 +5,7 @@
 //! nowhere but the keychain.
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     ChangeRequestDto, ChangeRequestQueryDto, ChangeRequestRefDto, ChangeRequestSummaryDto,
     ForgeHostDto, ForgeKindDto, ForgeProjectDto, ForgeUserDto, GitReviewDto, SyncOutcomeDto,
@@ -22,9 +22,9 @@ use tauri::State;
 #[tauri::command]
 #[specta::specta]
 pub async fn git_review_forge_hosts(
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<ForgeHostDto>, ApiError> {
-    Ok(container.git_review().forge().hosts().await?)
+    Ok(state.git_review.forge().hosts().await?)
 }
 
 /// Saves a host and, when one is given, its token, which goes to the
@@ -39,10 +39,10 @@ pub async fn git_review_save_forge_host(
     aliases: Vec<String>,
     token: Option<String>,
     read_only: Option<bool>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<ForgeHostDto, ApiError> {
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .save_host(
             &host,
@@ -60,9 +60,9 @@ pub async fn git_review_save_forge_host(
 #[specta::specta]
 pub async fn git_review_remove_forge_host(
     host: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
-    Ok(container.git_review().forge().remove_host(&host).await?)
+    Ok(state.git_review.forge().remove_host(&host).await?)
 }
 
 /// Asks the host who its token belongs to.
@@ -70,9 +70,9 @@ pub async fn git_review_remove_forge_host(
 #[specta::specta]
 pub async fn git_review_test_forge_host(
     host: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<ForgeUserDto, ApiError> {
-    Ok(container.git_review().forge().test_host(&host).await?)
+    Ok(state.git_review.forge().test_host(&host).await?)
 }
 
 /// The projects the repository at `root`'s remotes name on hosts the person
@@ -81,9 +81,9 @@ pub async fn git_review_test_forge_host(
 #[specta::specta]
 pub async fn git_review_forge_projects(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<ForgeProjectDto>, ApiError> {
-    Ok(container.git_review().forge().projects(&root).await?)
+    Ok(state.git_review.forge().projects(&root).await?)
 }
 
 /// A project's change requests that satisfy `query`.
@@ -92,10 +92,10 @@ pub async fn git_review_forge_projects(
 pub async fn git_review_list_change_requests(
     project: ForgeProjectDto,
     query: ChangeRequestQueryDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<ChangeRequestSummaryDto>, ApiError> {
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .list_change_requests(&project, query)
         .await?)
@@ -111,7 +111,7 @@ pub async fn git_review_open_change_request(
     url: Option<String>,
     change_request: Option<ChangeRequestRefDto>,
     root: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<GitReviewDto, ApiError> {
     let target = match (url, change_request) {
         (_, Some(request)) => OpenTarget::Ref(ChangeRequestRef::try_from(&request)?),
@@ -124,8 +124,8 @@ pub async fn git_review_open_change_request(
         }
     };
     let root = root.filter(|root| !root.trim().is_empty());
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .open_change_request(target, root.as_deref())
         .await?)
@@ -136,10 +136,10 @@ pub async fn git_review_open_change_request(
 #[specta::specta]
 pub async fn git_review_change_request(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<ChangeRequestDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().forge().change_request(&id).await?)
+    Ok(state.git_review.forge().change_request(&id).await?)
 }
 
 /// The change request's conversation, oldest first.
@@ -147,10 +147,10 @@ pub async fn git_review_change_request(
 #[specta::specta]
 pub async fn git_review_timeline(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<TimelineDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().forge().timeline(&id).await?)
+    Ok(state.git_review.forge().timeline(&id).await?)
 }
 
 /// Asks the host what is new and writes it down: threads, replies, the
@@ -159,10 +159,10 @@ pub async fn git_review_timeline(
 #[specta::specta]
 pub async fn git_review_sync_forge(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<SyncOutcomeDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().forge().sync(&id).await?)
+    Ok(state.git_review.forge().sync(&id).await?)
 }
 
 /// A picture a description points at, fetched by the backend, as a data URL.
@@ -171,11 +171,11 @@ pub async fn git_review_sync_forge(
 pub async fn git_review_load_remote_image(
     review_id: String,
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<String, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .load_remote_image(&id, &url)
         .await?)

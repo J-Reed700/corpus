@@ -1,6 +1,6 @@
 //! Shared content-kind names, reactor names, frontend invalidation names, and key helpers.
 
-use sourcework_core::shared::edits::{ContentRef, EditScope};
+use sourcework_runtime::edits::{ContentRef, EditScope};
 
 pub const SECTION: &str = "learning.section";
 pub const QUESTION: &str = "learning.question";

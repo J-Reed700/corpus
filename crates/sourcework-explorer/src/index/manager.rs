@@ -35,15 +35,10 @@ use super::build::{self, BuildRequest};
 use super::run::{Limits, StatusCell, StatusSink};
 use super::store::{self, IndexEntry, OpenStamps};
 use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
-use sourcework_core::shared::{
-    runtime::{
-        background::BackgroundTasks,
-        jobs::{JobKindRegistration, JobRecord, JobRuntime, JobStatus, NewJob},
-    },
-    Result,
-};
+use sourcework_core::shared::{runtime::background::BackgroundTasks, Result};
 use sourcework_index::passage_index::job::build_job_config;
 use sourcework_index::passage_index::{Claim, EmbedTurns, EmbedderSource, LiveIndex, LiveIndexes};
+use sourcework_runtime::jobs::{JobKindRegistration, JobRecord, JobRuntime, JobStatus, NewJob};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::Duration;

@@ -6,7 +6,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use parking_lot::RwLock;
 
-use sourcework_core::application::ports::{DocumentRepositoryPort, RepositoryPort};
+use sourcework_core::application::ports::{
+    DocumentLookup, DocumentMetadataCatalog, DocumentRepositoryPort, RepositoryPort,
+};
 use sourcework_core::domain::entities::Document;
 use sourcework_core::shared::error::{AppError, Result};
 
@@ -111,7 +113,7 @@ impl RepositoryPort<Document> for MockDocumentRepository {
 }
 
 #[async_trait]
-impl DocumentRepositoryPort for MockDocumentRepository {
+impl DocumentLookup for MockDocumentRepository {
     async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
         self.documents
             .read()
@@ -127,7 +129,17 @@ impl DocumentRepositoryPort for MockDocumentRepository {
     async fn find_id_by_path(&self, file_path: &str) -> Result<Option<String>> {
         Ok(self.paths.read().get(file_path).cloned())
     }
+}
 
+#[async_trait]
+impl DocumentMetadataCatalog for MockDocumentRepository {
+    async fn list_metadata(&self) -> Result<Vec<sourcework_core::domain::entities::Document>> {
+        self.find_all().await
+    }
+}
+
+#[async_trait]
+impl DocumentRepositoryPort for MockDocumentRepository {
     async fn delete(&self, document_id: &str) -> Result<()> {
         RepositoryPort::delete(self, document_id).await
     }
@@ -161,7 +173,7 @@ impl DocumentRepositoryPort for MockDocumentRepository {
 
     async fn find_all_paginated(
         &self,
-        page: sourcework_core::shared::persistence::Page,
+        page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         let mut docs: Vec<_> = self.documents.read().values().cloned().collect();
         docs.sort_by(|a, b| a.file_path().cmp(b.file_path()));

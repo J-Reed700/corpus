@@ -10,10 +10,9 @@
 use super::repository::eval_export::{all_overrides, site_versions, source_versions, CoveredRow};
 use super::repository::SqliteSourceTrustStore;
 use serde_json::{json, Value};
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::provenance::{ProvenanceRecord, TrustOverride};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 
 /// The file the save dialog suggests.

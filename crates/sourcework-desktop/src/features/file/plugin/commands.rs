@@ -4,7 +4,7 @@
 
 use crate::features::file::commands as file_commands;
 use crate::interfaces::commands::document_list;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::{DocumentListState, FileState};
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::recent_documents::RecentDocument;
 use sourcework_core::shared::ipc::ApiError;
@@ -14,9 +14,9 @@ use tauri::State;
 #[specta::specta]
 pub async fn list_all_documents(
     limit: Option<usize>,
-    container: State<'_, Container>,
+    state: State<'_, DocumentListState>,
 ) -> Result<Vec<document_list::DocumentMetadataDto>, ApiError> {
-    document_list::list_all_documents(container, limit)
+    document_list::list_all_documents(state, limit)
         .await
         .map_err(ApiError::from)
 }
@@ -42,10 +42,10 @@ pub struct CorpusShapeDto {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_corpus_shape(container: State<'_, Container>) -> Result<CorpusShapeDto, ApiError> {
-    let shape = container
-        .get_corpus_shape_use_case()
-        .execute(container.web_archive().as_ref())
+pub async fn get_corpus_shape(state: State<'_, FileState>) -> Result<CorpusShapeDto, ApiError> {
+    let shape = state
+        .get_corpus_shape_use_case
+        .execute(state.web_archive.as_ref())
         .await
         .map_err(ApiError::from)?;
 
@@ -80,10 +80,10 @@ pub struct CitingConversationDto {
 pub async fn list_conversations_citing_document(
     document_id: String,
     limit: Option<i64>,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<CitingConversationDto>, ApiError> {
-    let rows = container
-        .list_citing_conversations_use_case()
+    let rows = state
+        .list_citing_conversations_use_case
         .execute(document_id, limit)
         .await
         .map_err(ApiError::from)?;
@@ -103,9 +103,9 @@ pub async fn list_conversations_citing_document(
 #[specta::specta]
 pub async fn get_file_path_by_id(
     file_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<String, ApiError> {
-    file_commands::get_file_path_by_id(file_id, container)
+    file_commands::get_file_path_by_id(file_id, state)
         .await
         .map_err(ApiError::from)
 }
@@ -113,9 +113,9 @@ pub async fn get_file_path_by_id(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_indexed_folders(
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<sourcework_core::application::contracts::file_library::IndexedFolder>, ApiError> {
-    file_commands::get_indexed_folders(container)
+    file_commands::get_indexed_folders(state)
         .await
         .map_err(ApiError::from)
 }
@@ -124,9 +124,9 @@ pub async fn get_indexed_folders(
 #[specta::specta]
 pub async fn get_folder_documents(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<String>, ApiError> {
-    file_commands::get_folder_documents(container, path)
+    file_commands::get_folder_documents(state, path)
         .await
         .map_err(ApiError::from)
 }
@@ -135,10 +135,10 @@ pub async fn get_folder_documents(
 #[specta::specta]
 pub async fn get_indexing_activities(
     limit: usize,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<sourcework_core::application::contracts::file_library::IndexingActivity>, ApiError>
 {
-    file_commands::get_indexing_activities(container, limit)
+    file_commands::get_indexing_activities(state, limit)
         .await
         .map_err(ApiError::from)
 }
@@ -147,10 +147,10 @@ pub async fn get_indexing_activities(
 #[specta::specta]
 pub async fn get_recent_documents(
     limit: usize,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<RecentDocument>, ApiError> {
-    let records = container
-        .recent_documents_repository()
+    let records = state
+        .recent_documents_repository
         .get_recent_documents(limit)
         .await
         .map_err(ApiError::from)?;

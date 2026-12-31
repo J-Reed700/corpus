@@ -1,19 +1,12 @@
 //! # Corpus-shape feature
 //!
-//! Clusters a library's documents over their mean-pooled chunk embeddings
-//! using HDBSCAN, assigns each cluster an LLM-generated 3-5 word label,
-//! and caches labels across re-runs via a stability fingerprint so small
-//! membership churn doesn't reshuffle the whole label set.
+//! Tauri shell for corpus-shape clustering. The Tauri-free engine (HDBSCAN
+//! clustering, fingerprinting, LLM labeling, SQLite persistence, and
+//! orchestration) lives in `sourcework_index::corpus_shape`.
 //!
 //! ## Public surface
 //!
-//! - `entity` — `Cluster`, `ClusterRun`, `ClusterMember`, `LabelSource`
-//! - `clustering` — pure HDBSCAN stage + mean-pool helper
-//! - `fingerprint` — stability fingerprint + member-overlap matching
-//! - `labeling` — LLM labeling prompt + response parsing
-//! - `repository` — `ClusterRepositoryPort` + `SqliteClusterRepository`
-//! - `use_cases::RunClusteringUseCase` — orchestrates the whole pipeline
-//! - `commands` — Tauri commands (`cluster_vault_run`, `list_clusters`)
+//! - `commands` — Tauri commands (`cluster_vault_run`, `list_clusters`) and `CorpusShapeState`
 //! - `plugin::init()` — Tauri plugin registration
 //!
 //! ## Non-goals
@@ -23,14 +16,8 @@
 //! - UI surfaces.
 //! - User-facing tuning controls.
 
-pub mod clustering;
 pub mod commands;
-pub mod entity;
-pub mod fingerprint;
-pub mod labeling;
 pub mod plugin;
-pub mod repository;
-pub mod use_cases;
 
 #[cfg(test)]
 mod tests;

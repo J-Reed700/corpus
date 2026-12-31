@@ -10,7 +10,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::entities::{Document, Embedding};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::Arc;
@@ -270,6 +270,28 @@ impl EmbeddingRepositoryPort for MockEmbeddingRepo {
 struct MockDocumentRepo;
 
 #[async_trait]
+impl sourcework_core::application::ports::DocumentLookup for MockDocumentRepo {
+    async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
+        Ok(String::new())
+    }
+
+    async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    async fn document_exists(&self, _document_id: &str) -> Result<bool> {
+        Ok(false)
+    }
+}
+
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for MockDocumentRepo {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        Ok(vec![])
+    }
+}
+
+#[async_trait]
 impl DocumentRepositoryPort for MockDocumentRepo {
     async fn find_by_checksum(
         &self,
@@ -286,18 +308,6 @@ impl DocumentRepositoryPort for MockDocumentRepo {
         Ok(0)
     }
 
-    async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
-        Ok(String::new())
-    }
-
-    async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
-        Ok(None)
-    }
-
-    async fn document_exists(&self, _document_id: &str) -> Result<bool> {
-        Ok(false)
-    }
-
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }
@@ -308,7 +318,7 @@ impl DocumentRepositoryPort for MockDocumentRepo {
 
     async fn find_all_paginated(
         &self,
-        _page: sourcework_core::shared::persistence::Page,
+        _page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         Ok(vec![])
     }
@@ -350,7 +360,7 @@ impl sourcework_core::application::ports::RepositoryPort<Document> for MockDocum
 }
 
 pub(super) async fn test_pool() -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }

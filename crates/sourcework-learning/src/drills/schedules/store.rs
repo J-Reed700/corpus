@@ -12,7 +12,7 @@ use sourcework_core::domain::learning::drills::{
     per_pattern, IssueRating, LessonStanding, Material, PatternDue, PatternRating,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::SqliteConnection;
 use std::collections::BTreeSet;
 
@@ -265,7 +265,9 @@ pub(crate) async fn record_fit(
 ) -> Result<()> {
     let mut tx = database.begin_write().await?;
     record_fit_in(&mut tx, program_id, lesson_id, material, fits, basis, now).await?;
-    tx.commit().await.map_err(AppError::from)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Records whether the lesson fits `material`, and the basis the decision rests on, replacing an earlier record;

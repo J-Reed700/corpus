@@ -7,7 +7,7 @@
 //! offline `.sqlx` cache stays valid (see `features/corpus_shape/repository.rs`).
 
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct ExportConversationRow {
@@ -159,7 +159,7 @@ mod tests {
 
     #[tokio::test]
     async fn list_conversations_excludes_internal_library_snapshots_and_hub_inboxes() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query(

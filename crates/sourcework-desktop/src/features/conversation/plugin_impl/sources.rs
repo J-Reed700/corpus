@@ -5,7 +5,7 @@ use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::workspace_dto::{
     ConversationLinkedDocumentDto, ConversationWebSourceDto, SpaceDocumentDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::shared::ipc::ApiError;
 
 /// File a chat's attachments in the library, where they become ordinary
@@ -19,11 +19,11 @@ use sourcework_core::shared::ipc::ApiError;
 /// twice is harmless.
 pub async fn add_documents_to_library_impl(
     document_ids: Vec<String>,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     let filed = document_ids.len();
-    container
-        .document_scope()
+    state
+        .document_scope
         .set_conversation_owner(&document_ids, None)
         .await
         .map_err(ApiError::from)?;
@@ -44,14 +44,14 @@ pub async fn list_space_documents_impl(
     conversation_id: Option<String>,
     query: Option<String>,
     limit: Option<u32>,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<Vec<SpaceDocumentDto>, ApiError> {
     const DEFAULT_SPACE_DOCUMENT_LIMIT: usize = 100;
     let limit = match limit {
         Some(limit) => (limit as usize).max(1),
         None => DEFAULT_SPACE_DOCUMENT_LIMIT,
     };
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .space_documents(
             space_id.as_deref(),
             conversation_id.as_deref(),
@@ -64,9 +64,9 @@ pub async fn list_space_documents_impl(
 
 pub async fn list_conversation_linked_documents_impl(
     conversation_id: String,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<Vec<ConversationLinkedDocumentDto>, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .list_conversation_linked_documents(conversation_id)
         .await
         .map_err(ApiError::from)
@@ -82,10 +82,10 @@ pub async fn list_conversation_linked_documents_impl(
 pub async fn remove_conversation_linked_document_impl(
     conversation_id: String,
     document_id: String,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    let owned = container
-        .document_scope()
+    let owned = state
+        .document_scope
         .documents_owned_by_conversation(&conversation_id)
         .await
         .map_err(ApiError::from)?
@@ -98,8 +98,8 @@ pub async fn remove_conversation_linked_document_impl(
         // missed by the startup sweep, which only collects the ones whose
         // conversation is gone. A failure here surfaces to the user with both
         // the file and its link still in place, so they can try again.
-        container
-            .delete_document_use_case()
+        state
+            .delete_document_use_case
             .execute(document_id.clone())
             .await
             .map_err(ApiError::from)?;
@@ -109,7 +109,7 @@ pub async fn remove_conversation_linked_document_impl(
         });
     }
 
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .remove_conversation_linked_document(conversation_id, document_id)
         .await
         .map_err(ApiError::from)
@@ -121,9 +121,9 @@ pub async fn add_conversation_web_source_impl(
     title: Option<String>,
     excerpt: Option<String>,
     relevance_score: Option<f32>,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .add_conversation_web_source(conversation_id, url, title, excerpt, relevance_score)
         .await
         .map_err(ApiError::from)
@@ -131,9 +131,9 @@ pub async fn add_conversation_web_source_impl(
 
 pub async fn list_conversation_web_sources_impl(
     conversation_id: String,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<Vec<ConversationWebSourceDto>, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .list_conversation_web_sources(conversation_id)
         .await
         .map_err(ApiError::from)
@@ -142,9 +142,9 @@ pub async fn list_conversation_web_sources_impl(
 pub async fn remove_conversation_web_source_impl(
     conversation_id: String,
     source_id: String,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .remove_conversation_web_source(conversation_id, source_id)
         .await
         .map_err(ApiError::from)

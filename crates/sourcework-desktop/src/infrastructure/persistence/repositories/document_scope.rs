@@ -2,7 +2,7 @@
 
 use sourcework_core::application::ports::document_scope::DocumentScopePort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 // Bound JSON encoding and SQLite's per-statement work without one worker
 // round trip per document. All batches still share a single transaction.
@@ -26,7 +26,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(exists)
     }
@@ -37,7 +38,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(exists)
     }
@@ -92,7 +94,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(document_id)
         .fetch_optional(&mut *read)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .flatten();
         read.commit().await?;
         Ok(owner)
@@ -105,7 +108,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(owned)
     }
@@ -121,7 +125,8 @@ impl DocumentScopePort for SqliteDocumentScope {
              ORDER BY d.rowid",
         )
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(orphaned)
     }
@@ -143,7 +148,8 @@ async fn assign_documents_in(
         .bind(&now)
         .bind(scope)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -162,7 +168,8 @@ async fn set_conversation_owner_in(
         .bind(conversation_id)
         .bind(scope)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -173,7 +180,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     async fn bulk_repository() -> (SqliteDocumentScope, SqlitePool, Vec<String>) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool.clone());
@@ -324,7 +331,7 @@ mod tests {
     /// conversation the user deleted: its attachments stay.
     #[tokio::test]
     async fn a_conversation_row_gone_with_no_record_of_its_delete_orphans_nothing() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query(

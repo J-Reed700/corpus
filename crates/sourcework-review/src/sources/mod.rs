@@ -22,8 +22,8 @@ use sourcework_core::application::ports::text_diff::TextDiffPort;
 use sourcework_core::domain::git_review::{
     BlobId, ComparisonSpec, DiffOptions, FileChange, HeadKind, LineStats, RepoPath, ReviewId,
 };
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;

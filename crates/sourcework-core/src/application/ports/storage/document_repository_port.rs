@@ -10,32 +10,10 @@ use crate::shared::error::Result;
 use crate::shared::persistence::Page;
 use async_trait::async_trait;
 
-/// Port for document-specific repository operations.
-///
-/// Extends the generic RepositoryPort with document-specific operations.
-/// Provides operations for working with document-file relationships
-/// and document metadata lookups.
+/// Narrow document path and existence lookups that do not require loading
+/// full document aggregates or chunks.
 #[async_trait]
-pub trait DocumentRepositoryPort: RepositoryPort<Document> {
-    /// List document metadata without requiring indexed chunks or loading document bodies.
-    /// Pending and failed documents remain visible in the inventory.
-    async fn list_metadata(&self) -> Result<Vec<Document>> {
-        self.find_all().await
-    }
-
-    /// Metadata for just these documents, in no particular order; unknown ids
-    /// are left out. For callers holding a handful of search hits, which
-    /// should not read the whole library to label them.
-    async fn find_metadata_by_ids(&self, ids: &[String]) -> Result<Vec<Document>> {
-        let wanted: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
-        Ok(self
-            .list_metadata()
-            .await?
-            .into_iter()
-            .filter(|doc| wanted.contains(doc.id().as_str()))
-            .collect())
-    }
-
+pub trait DocumentLookup: Send + Sync {
     /// Find the file path for a document by its ID.
     ///
     /// # Errors
@@ -60,7 +38,39 @@ pub trait DocumentRepositoryPort: RepositoryPort<Document> {
     ///
     /// - `AppError::Database` if query fails
     async fn find_id_by_path(&self, file_path: &str) -> Result<Option<String>>;
+}
 
+/// Narrow document metadata catalog queries without loading document bodies
+/// or indexed chunks.
+#[async_trait]
+pub trait DocumentMetadataCatalog: Send + Sync {
+    /// List document metadata without requiring indexed chunks or loading document bodies.
+    /// Pending and failed documents remain visible in the inventory.
+    async fn list_metadata(&self) -> Result<Vec<Document>>;
+
+    /// Metadata for just these documents, in no particular order; unknown ids
+    /// are left out. For callers holding a handful of search hits, which
+    /// should not read the whole library to label them.
+    async fn find_metadata_by_ids(&self, ids: &[String]) -> Result<Vec<Document>> {
+        let wanted: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
+        Ok(self
+            .list_metadata()
+            .await?
+            .into_iter()
+            .filter(|doc| wanted.contains(doc.id().as_str()))
+            .collect())
+    }
+}
+
+/// Port for document-specific repository operations.
+///
+/// Extends [`RepositoryPort<Document>`], [`DocumentLookup`], and
+/// [`DocumentMetadataCatalog`] with document lifecycle, checksum, and
+/// pagination operations.
+#[async_trait]
+pub trait DocumentRepositoryPort:
+    RepositoryPort<Document> + DocumentLookup + DocumentMetadataCatalog
+{
     /// Delete a document by ID.
     ///
     /// # Errors

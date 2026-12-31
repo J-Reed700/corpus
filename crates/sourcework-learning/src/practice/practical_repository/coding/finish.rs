@@ -54,7 +54,8 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_one(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let activity: InternalActivitySnapshot = decode(&snapshot)?;
         let mut active_ms = row.active_ms;
         if let Some(opened) = row.opened_at {
@@ -67,14 +68,15 @@ impl LearningPracticalRepository {
                 .bind(&each.title).bind(name_of(&each.status)?)
                 .bind(each.points.map(i64::from)).bind(i64::from(each.max_points))
                 .bind(json(&each.evidence)?).bind(&each.feedback).bind(&each.next_step)
-                .execute(&mut *tx).await?;
+                .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let target: Option<i64> = sqlx::query_scalar(
             "SELECT interview_at FROM learning_practice_profiles WHERE program_id=?",
         )
         .bind(program_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .flatten();
         let ratings = patterns::record_ratings_in(
             &mut tx,
@@ -89,7 +91,7 @@ impl LearningPracticalRepository {
         sqlx::query("INSERT INTO learning_exercise_debriefs(session_id,approach,complexity,ratings_json,model,written_at) VALUES(?,?,?,?,?,?)")
             .bind(session_id).bind(write.approach).bind(write.complexity)
             .bind(json(&ratings)?).bind(write.model).bind(at)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let observed = write
             .scorecard
             .rows
@@ -105,7 +107,7 @@ impl LearningPracticalRepository {
                 .bind(uuid::Uuid::new_v4().to_string()).bind(program_id).bind(outcome_id)
                 .bind(session_id).bind(if observed { "observed" } else { "uncertain" })
                 .bind(score_of(write)).bind(&observation).bind(json(&assistance)?).bind(at)
-                .execute(&mut *tx).await?;
+                .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         sqlx::query("UPDATE learning_exercise_sessions SET draft_json=?,active_ms=?,opened_at=NULL,pending_cue_json=NULL,finished_at=?,revision=revision+1 WHERE id=?")
             .bind(json(write.files)?)
@@ -113,13 +115,13 @@ impl LearningPracticalRepository {
             .bind(at)
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("UPDATE learning_simulation_sessions SET status='submitted',submitted_at=?,updated_at=?,revision=revision+1 WHERE id=?")
             .bind(at)
             .bind(at)
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &()).await?;
         tx.commit().await?;
         Ok(Applied::Done(()))
@@ -133,7 +135,8 @@ impl LearningPracticalRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_evidence_events WHERE source_id=?")
                 .bind(session_id)
                 .fetch_one(&mut *read)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count)
     }

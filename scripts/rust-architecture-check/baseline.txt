@@ -47,6 +47,10 @@
 #                                                         callers should import from the source
 #   container-import <file> interfaces::di                the DI Container outside plugin, command,
 #                                                         DI, desktop, bootstrap and interfaces files
+#   state-container <file> State<Container>               `State<'_, Container>` (or qualified/aliased
+#                                                         equivalents) in production code; inject a
+#                                                         narrow feature state slice instead; held at
+#                                                         zero, so never listed here
 #   composition-root-import <file> bootstrap              the composition root named outside itself
 #                                                         and the entry points main.rs, lib.rs, bin/*
 #   raw-spawn <file> <spawn fn>                           detached spawns outside shared/runtime

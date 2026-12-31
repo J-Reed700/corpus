@@ -1,6 +1,6 @@
 use super::manifest::SourceStamp;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Read the stamp for one generation.
 ///
@@ -43,7 +43,7 @@ pub(super) async fn source_stamp_counts(
     .bind(identity)
     .bind(dimension)
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(counts)
 }

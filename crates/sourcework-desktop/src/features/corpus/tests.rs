@@ -24,9 +24,9 @@ use sourcework_core::domain::corpus::{
     CorpusCapabilities, CorpusEntryKind, CorpusIndexState, CorpusListMode, CorpusSearchMatchKind,
     CorpusSourceId,
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -471,7 +471,7 @@ async fn explorer_adapter_enforces_registry_trust_boundary_pagination_fts_and_sy
     )
     .unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -752,7 +752,7 @@ async fn explorer_adapter_search_keeps_stable_scores_and_paginates_path_hits_wit
     let base_index_dir = canonical_temp.join("data").join("folder-index");
     std::fs::create_dir_all(&repo_dir).unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -952,7 +952,7 @@ async fn explorer_adapter_search_continues_into_deduplicated_fts_past_max_search
     std::fs::write(repo_dir.join("two.rs"), "pub fn alpha_token() {}\n").unwrap();
     std::fs::write(repo_dir.join("three.rs"), "pub fn alpha_token() {}\n").unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -1108,7 +1108,7 @@ async fn explorer_adapter_open_folder_search_paginates_stably_with_exact_cross_p
     )
     .unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -1468,7 +1468,7 @@ async fn explorer_adapter_rejects_unknown_or_evicted_hybrid_cursor_on_closed_fol
     std::fs::write(repo_dir.join("two.rs"), "pub fn delta_token() {}\n").unwrap();
     std::fs::write(repo_dir.join("three.rs"), "pub fn delta_token() {}\n").unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -1605,7 +1605,7 @@ async fn explorer_adapter_search_matches_basename_by_default_and_never_hides_con
     let base_index_dir = canonical_temp.join("data").join("folder-index");
     std::fs::create_dir_all(repo_dir.join("src/auth")).unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -1746,7 +1746,7 @@ async fn explorer_adapter_keeps_fts_cursor_isolated_when_folder_opens_and_reject
     .unwrap();
     std::fs::write(repo_dir.join("three.rs"), "pub fn isolate_token() {}\n").unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);

@@ -3,7 +3,7 @@
 
 use super::Container;
 use crate::infrastructure::security::{FileAccessConfig, SecurityContext};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -18,20 +18,22 @@ impl Container {
         self.system.settings_repo()
     }
 
-    pub fn jobs(&self) -> &Arc<sourcework_core::shared::runtime::jobs::JobRuntime> {
+    pub fn jobs(&self) -> &Arc<sourcework_runtime::jobs::JobRuntime> {
         &self.runtime().jobs
     }
 
-    pub fn content_edits(&self) -> &Arc<sourcework_core::shared::edits::ContentEdits> {
+    pub fn content_edits(&self) -> &Arc<sourcework_runtime::edits::ContentEdits> {
         &self.services().content_edits
     }
 
     /// Trigger notifying the Memory Hub spoke uplink and memory-forwarding
-    /// jobs. Defaults to a no-op until startup registers the hub job handlers.
+    /// jobs. Returns the live swappable cell so consumers built before startup
+    /// registers the hub job handlers still observe the installed trigger.
     pub fn hub_spoke_trigger(
         &self,
     ) -> Arc<dyn sourcework_core::application::ports::HubSpokeTriggerPort> {
-        self.runtime().hub_spoke_trigger.current()
+        Arc::clone(&self.runtime().hub_spoke_trigger)
+            as Arc<dyn sourcework_core::application::ports::HubSpokeTriggerPort>
     }
 
     /// Installs the live [`HubSpokeTriggerPort`] implementation during startup.
@@ -79,16 +81,6 @@ impl Container {
         self.services().folder_index.as_ref()
     }
 
-    /// Whether `canonical_root` is recorded in `explorer_folders`. Exposed on
-    /// `Container` so sibling features (such as `git_review`) can check folder
-    /// authorization without creating a direct feature-to-feature import edge.
-    pub async fn is_known_explorer_folder(
-        &self,
-        canonical_root: &str,
-    ) -> sourcework_core::shared::Result<bool> {
-        crate::features::explorer::folders::is_known(self.database(), canonical_root).await
-    }
-
     /// Every course's evidence index; `None` in test fixtures.
     pub fn course_indexes(
         &self,
@@ -110,7 +102,7 @@ impl Container {
 
     /// The search reranker, shared with hybrid search.
     pub fn reranker(&self) -> Arc<crate::features::search::engine::llama_reranker::LlamaReranker> {
-        Arc::clone(self.search.reranker())
+        Arc::clone(&self.search.reranker)
     }
 
     /// Get the models directory path
@@ -133,28 +125,6 @@ impl Container {
                 self.models_path(),
             ),
         )
-    }
-
-    /// Reads and keeps the GGUF headers of Hugging Face files, so a catalog row's fit is judged from
-    /// the file itself.
-    pub fn gguf_header_source(
-        &self,
-    ) -> sourcework_core::shared::error::Result<
-        std::sync::Arc<crate::features::model_management::header_source::HuggingFaceHeaderSource>,
-    > {
-        let cache = dirs::cache_dir()
-            .map(|path| path.join("sourcework"))
-            .unwrap_or_else(|| self.core.data_dir().join("cache"))
-            .join("gguf-headers");
-        crate::features::model_management::header_source::HuggingFaceHeaderSource::new(cache)
-            .map(std::sync::Arc::new)
-    }
-
-    /// Reads what a local model file records about itself in its header.
-    pub fn model_file_inspector(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ModelFileInspector> {
-        Arc::new(crate::features::llm::engine::gguf_metadata::GgufFileInspector)
     }
 
     /// Get the backups directory path.

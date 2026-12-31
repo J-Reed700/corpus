@@ -168,14 +168,14 @@ pub struct CaptureLearningSourceSnapshotRequestDto {
 }
 
 /// The lesson claim ledger.
-fn claim_ledger(container: &Container) -> Arc<dyn ClaimReviewStore> {
-    Arc::new(ClaimReviewRepository::new(container.database().clone()))
+fn claim_ledger(state: &LearningState) -> Arc<dyn ClaimReviewStore> {
+    Arc::new(ClaimReviewRepository::new(state.database().clone()))
 }
 
-async fn claim_reviews(container: &Container) -> Result<ClaimReviewService, ApiError> {
-    Ok(ClaimReviewService::new(container.database().clone())
-        .with_edits(Arc::clone(container.content_edits()))
-        .with_checker_model(container.learning_checker_name().await?))
+async fn claim_reviews(state: &LearningState) -> Result<ClaimReviewService, ApiError> {
+    Ok(ClaimReviewService::new(state.database().clone())
+        .with_edits(Arc::clone(state.content_edits()))
+        .with_checker_model(state.learning_checker_name().await?))
 }
 
 #[tauri::command]
@@ -183,9 +183,9 @@ async fn claim_reviews(container: &Container) -> Result<ClaimReviewService, ApiE
 pub async fn get_learning_lesson_claim_review(
     program_id: String,
     lesson_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<LessonClaimReviewDto>, ApiError> {
-    Ok(claim_reviews(&container)
+    Ok(claim_reviews(&state)
         .await?
         .review(&program_id, &lesson_id)
         .await?)
@@ -195,13 +195,13 @@ pub async fn get_learning_lesson_claim_review(
 #[specta::specta]
 pub async fn resolve_learning_claim(
     request: ResolveLearningClaimRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ResolveLearningClaimResultDto, ApiError> {
     in_course(
-        &claim_ledger(&container).load(&request.lesson_id).await?,
+        &claim_ledger(&state).load(&request.lesson_id).await?,
         &request.program_id,
     )?;
-    let outcome = claim_reviews(&container)
+    let outcome = claim_reviews(&state)
         .await?
         .resolve_outcome(
             &request.lesson_id,
@@ -221,13 +221,13 @@ pub async fn resolve_learning_claim(
 #[specta::specta]
 pub async fn resolve_learning_claims(
     request: ResolveLearningClaimsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ResolveLearningClaimResultDto, ApiError> {
     in_course(
-        &claim_ledger(&container).load(&request.lesson_id).await?,
+        &claim_ledger(&state).load(&request.lesson_id).await?,
         &request.program_id,
     )?;
-    let outcome = claim_reviews(&container)
+    let outcome = claim_reviews(&state)
         .await?
         .resolve_many_outcome(
             &request.lesson_id,
@@ -248,13 +248,13 @@ pub async fn resolve_learning_claims(
 #[specta::specta]
 pub async fn remove_learning_teaching_sentences(
     request: RemoveLearningTeachingSentencesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<RemoveLearningTeachingSentencesResultDto, ApiError> {
     in_course(
-        &claim_ledger(&container).load(&request.lesson_id).await?,
+        &claim_ledger(&state).load(&request.lesson_id).await?,
         &request.program_id,
     )?;
-    let removed = claim_reviews(&container)
+    let removed = claim_reviews(&state)
         .await?
         .remove_note_sentences(
             &request.lesson_id,
@@ -291,21 +291,21 @@ fn in_course(ledger: &Ledger, program_id: &str) -> Result<(), ApiError> {
 pub async fn attach_learning_claim_evidence(
     request: AttachLearningClaimEvidenceRequestDto,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ClaimAttachReportDto, ApiError> {
-    let store = claim_ledger(&container);
+    let store = claim_ledger(&state);
     let ledger = store.load(&request.lesson_id).await?;
     in_course(&ledger, &request.program_id)?;
-    let job_id = running_job(container.database(), &ledger).await;
+    let job_id = running_job(state.database(), &ledger).await;
     let pin = learning_model(
-        &container,
+        &state,
         ModelRequirements::default(),
         "Checking a statement against the evidence you added",
     )
     .await?;
-    let web = container.web_service();
-    let snapshots = container.reference_snapshots();
-    let library = container.library_passages();
+    let web = state.web_service();
+    let snapshots = state.reference_snapshots();
+    let library = state.library_passages();
     let claim_id = ClaimId(request.claim_id.clone());
     let scoped: Vec<ClaimId> = match &request.scope {
         AttachScopeDto::Claim => Vec::new(),
@@ -316,12 +316,12 @@ pub async fn attach_learning_claim_evidence(
     };
     let report = attach::attach_to_with_edits(
         &AttachDeps {
-            database: container.database(),
+            database: state.database(),
             store: store.as_ref(),
             web: web.as_ref(),
             snapshots: snapshots.as_ref(),
             documents: library.as_ref(),
-            courses: container.course_indexes(),
+            courses: state.course_indexes(),
             llm: pin.llm.as_ref(),
             job_id,
         },
@@ -333,7 +333,7 @@ pub async fn attach_learning_claim_evidence(
             evidence: request.evidence.into(),
         },
         Others::Only(&scoped),
-        Arc::clone(container.content_edits()),
+        Arc::clone(state.content_edits()),
         &progress,
     )
     .await?;
@@ -348,32 +348,32 @@ pub async fn attach_learning_claim_evidence(
 pub async fn attach_learning_lesson_source(
     request: AttachLearningLessonSourceRequestDto,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ClaimAttachReportDto, ApiError> {
-    let store = claim_ledger(&container);
+    let store = claim_ledger(&state);
     let ledger = store.load(&request.lesson_id).await?;
     in_course(&ledger, &request.program_id)?;
-    let job_id = running_job(container.database(), &ledger).await;
+    let job_id = running_job(state.database(), &ledger).await;
     let pin = learning_model(
-        &container,
+        &state,
         ModelRequirements::default(),
         "Checking a lesson's statements against the source you added",
     )
     .await?;
-    let web = container.web_service();
-    let snapshots = container.reference_snapshots();
-    let library = container.library_passages();
+    let web = state.web_service();
+    let snapshots = state.reference_snapshots();
+    let library = state.library_passages();
     let progress = move |stage: ClaimAttachProgressDto| {
         let _ = on_progress.send(stage);
     };
     let report = attach::attach_to_lesson(
         &AttachDeps {
-            database: container.database(),
+            database: state.database(),
             store: store.as_ref(),
             web: web.as_ref(),
             snapshots: snapshots.as_ref(),
             documents: library.as_ref(),
-            courses: container.course_indexes(),
+            courses: state.course_indexes(),
             llm: pin.llm.as_ref(),
             job_id,
         },
@@ -397,18 +397,16 @@ pub async fn attach_learning_lesson_source(
 #[specta::specta]
 pub async fn settle_learning_teaching_findings(
     request: SettleLearningTeachingFindingsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<(), ApiError> {
-    Ok(
-        TeachingFindingsRepository::new(container.database().clone())
-            .settle(
-                &request.program_id,
-                &request.lesson_id,
-                &request.finding_keys,
-                request.settle,
-            )
-            .await?,
-    )
+    Ok(TeachingFindingsRepository::new(state.database().clone())
+        .settle(
+            &request.program_id,
+            &request.lesson_id,
+            &request.finding_keys,
+            request.settle,
+        )
+        .await?)
 }
 
 /// Resume verification (§6.2): a lesson waiting for review continues its
@@ -417,9 +415,9 @@ pub async fn settle_learning_teaching_findings(
 #[specta::specta]
 pub async fn resume_learning_lesson_review(
     request: ResumeLearningLessonReviewRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
-    let job = claim_reviews(&container)
+    let job = claim_reviews(&state)
         .await?
         .resume(
             &request.program_id,
@@ -428,7 +426,7 @@ pub async fn resume_learning_lesson_review(
             request.operation_id,
         )
         .await?;
-    container.jobs().submitted(&job.id).await;
+    state.jobs().submitted(&job.id).await;
     Ok(job)
 }
 
@@ -437,9 +435,9 @@ pub async fn resume_learning_lesson_review(
 #[specta::specta]
 pub async fn capture_learning_source_snapshot(
     request: CaptureLearningSourceSnapshotRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<SnapshotNoteDto, ApiError> {
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     let version = repo
         .get_version(&GetLearningSourceVersionRequestDto {
             program_id: request.program_id.clone(),
@@ -451,7 +449,7 @@ pub async fn capture_learning_source_snapshot(
         return Ok(SnapshotNoteDto::NotApplicable);
     };
     Ok(
-        match container.reference_snapshots().request(&url, true).await? {
+        match state.reference_snapshots().request(&url, true).await? {
             ReferenceSnapshot::Ready { sha256 } => {
                 repo.link_snapshot(&request.program_id, &request.version_id, &sha256)
                     .await?;
@@ -468,9 +466,9 @@ pub async fn capture_learning_source_snapshot(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_learning_checker_accuracy(
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<CheckerAccuracyDto>, ApiError> {
-    Ok(CheckerExamples::new(container.database().clone())
+    Ok(CheckerExamples::new(state.database().clone())
         .accuracy()
         .await?)
 }
@@ -483,7 +481,7 @@ pub async fn get_learning_checker_accuracy(
 pub async fn export_learning_checker_examples<R: Runtime>(
     app: AppHandle<R>,
     request: ExportLearningCheckerExamplesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<ExportedLearningCheckerExamplesDto>, ApiError> {
     let suggested = export_file_name(&chrono::Local::now().format("%Y-%m-%d").to_string());
     let picked = tokio::task::spawn_blocking(move || {
@@ -502,7 +500,7 @@ pub async fn export_learning_checker_examples<R: Runtime>(
     let Some(path) = picked else {
         return Ok(None);
     };
-    let pairs = CheckerExamples::new(container.database().clone())
+    let pairs = CheckerExamples::new(state.database().clone())
         .export(request.program_id.as_deref(), &path)
         .await?;
     Ok(Some(ExportedLearningCheckerExamplesDto {

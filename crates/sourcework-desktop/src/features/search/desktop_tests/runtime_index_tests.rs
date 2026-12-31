@@ -1,8 +1,8 @@
 use crate::features::search::engine::vector_search::runtime_index::*;
 use sourcework_core::application::ports::{EmbeddingPort, SearchServiceTrait, VectorSearchPort};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
 use sourcework_index::vector_index::{USearchVectorIndex, VectorIndexCompression};
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 struct Model(&'static str, usize);
@@ -99,7 +99,7 @@ async fn first_download_binds_existing_consumers_and_survives_restart() {
 #[tokio::test]
 async fn switching_models_hot_rebinds_existing_consumers_and_flushes_previous_generation() {
     use sourcework_core::shared::hash::sha256_hex;
-    use sourcework_core::shared::persistence::embedding_encoding;
+    use sourcework_runtime::persistence::embedding_encoding;
 
     let pool = database().await;
     let dir = tempfile::tempdir().unwrap();
@@ -169,7 +169,7 @@ async fn switching_models_hot_rebinds_existing_consumers_and_flushes_previous_ge
 #[tokio::test]
 async fn a_backfill_refresh_adds_to_the_live_index_without_clearing_it() {
     use sourcework_core::shared::hash::sha256_hex;
-    use sourcework_core::shared::persistence::embedding_encoding;
+    use sourcework_runtime::persistence::embedding_encoding;
 
     let pool = database().await;
     let dir = tempfile::tempdir().unwrap();
@@ -360,7 +360,7 @@ async fn hot_rebind_drops_startup_index_without_leaking_arc() {
 #[tokio::test]
 async fn deferred_startup_boots_immediately_and_promotes_on_load() {
     use sourcework_core::shared::hash::sha256_hex;
-    use sourcework_core::shared::persistence::embedding_encoding;
+    use sourcework_runtime::persistence::embedding_encoding;
 
     let pool = database().await;
     let dir = tempfile::tempdir().unwrap();
@@ -446,7 +446,7 @@ fn gc_superseded_vector_indexes_removes_old_generations_and_preserves_active() {
 #[tokio::test]
 async fn same_identity_dimension_change_hot_rebind_does_not_overwrite_rebuilt_index() {
     use sourcework_core::shared::hash::sha256_hex;
-    use sourcework_core::shared::persistence::embedding_encoding;
+    use sourcework_runtime::persistence::embedding_encoding;
 
     let pool = database().await;
     let dir = tempfile::tempdir().unwrap();

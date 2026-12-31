@@ -4,7 +4,7 @@
 
 use super::*;
 use sourcework_core::domain::learning::claim_review::StopCode;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The prefix of a job's result reference when lessons wait for review.
 const NEEDS_REVIEW_REF: &str = "needs_review:";

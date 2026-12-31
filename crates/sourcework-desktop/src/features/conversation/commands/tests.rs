@@ -1,5 +1,5 @@
 use super::list_conversations_impl;
-use crate::features::conversation::chat::ports::ChatStorage;
+use crate::features::conversation::chat::ports::ChatConversationStores;
 use crate::features::conversation::chat::test_runtime::FakeRuntime;
 
 async fn runtime_with(count: usize) -> FakeRuntime {

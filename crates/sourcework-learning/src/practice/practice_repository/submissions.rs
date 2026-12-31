@@ -32,14 +32,15 @@ impl LearningPracticeRepository {
         if s.revision != req.expected_revision {
             return Err(conflict("Practice session changed; reload and retry."));
         }
-        let artifact=sqlx::query("SELECT text FROM learning_practice_artifact_revisions WHERE session_id=? AND revision=?").bind(&req.session_id).bind(ar).fetch_one(&mut *tx).await?;
+        let artifact=sqlx::query("SELECT text FROM learning_practice_artifact_revisions WHERE session_id=? AND revision=?").bind(&req.session_id).bind(ar).fetch_one(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let artifact_text: String = artifact.get("text");
         let assistance_rows = sqlx::query(
             "SELECT * FROM learning_practice_assistance WHERE session_id=? ORDER BY created_at,id",
         )
         .bind(&req.session_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let assistance = assistance_rows
             .into_iter()
             .map(|r| {
@@ -58,11 +59,11 @@ impl LearningPracticeRepository {
         let criteria_json = json(&write.criteria)?;
         let evidence_json = json(&write.evidence)?;
         let assistance_json = json(&assistance)?;
-        sqlx::query("INSERT INTO learning_practice_submissions(session_id,program_id,operation_id,payload_hash,grade_status,artifact_revision,artifact_text,rubric_json,criteria_json,evidence_json,assistance_json,mode,grader_model,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&req.session_id).bind(&req.program_id).bind(&req.operation_id).bind(&write.payload_hash).bind(grade_status(&write.grade_status)).bind(ar).bind(&artifact_text).bind(rubric_json).bind(criteria_json).bind(evidence_json).bind(assistance_json).bind(mode_name(&s.mode)).bind(&write.grader_model).bind(t).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO learning_practice_submissions(session_id,program_id,operation_id,payload_hash,grade_status,artifact_revision,artifact_text,rubric_json,criteria_json,evidence_json,assistance_json,mode,grader_model,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&req.session_id).bind(&req.program_id).bind(&req.operation_id).bind(&write.payload_hash).bind(grade_status(&write.grade_status)).bind(ar).bind(&artifact_text).bind(rubric_json).bind(criteria_json).bind(evidence_json).bind(assistance_json).bind(mode_name(&s.mode)).bind(&write.grader_model).bind(t).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for event in &write.evidence {
-            sqlx::query("INSERT INTO learning_practice_evidence_events(id,program_id,session_id,dimension,observed,observation,evidence_quote,assistance_kinds_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(uuid::Uuid::new_v4().to_string()).bind(&req.program_id).bind(&req.session_id).bind(dimension(&event.dimension)).bind(event.observed as i64).bind(&event.observation).bind(&event.evidence_quote).bind(json(&event.assistance_kinds)?).bind(t).execute(&mut *tx).await?;
+            sqlx::query("INSERT INTO learning_practice_evidence_events(id,program_id,session_id,dimension,observed,observation,evidence_quote,assistance_kinds_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(uuid::Uuid::new_v4().to_string()).bind(&req.program_id).bind(&req.session_id).bind(dimension(&event.dimension)).bind(event.observed as i64).bind(&event.observation).bind(&event.evidence_quote).bind(json(&event.assistance_kinds)?).bind(t).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        let upd=sqlx::query("UPDATE learning_practice_sessions SET status='submitted',revision=revision+1,submitted_at=?,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await?;
+        let upd=sqlx::query("UPDATE learning_practice_sessions SET status='submitted',revision=revision+1,submitted_at=?,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if upd.rows_affected() != 1 {
             return Err(conflict("Practice session changed; reload and retry."));
         }
@@ -117,11 +118,11 @@ impl LearningPracticeRepository {
         }
         let t = now();
         let status = if accept { "accepted" } else { "rejected" };
-        let res=sqlx::query("UPDATE learning_practice_proposals SET status=?,decided_at=? WHERE id=? AND session_id=? AND status='pending'").bind(status).bind(t).bind(&req.proposal_id).bind(&req.session_id).execute(&mut *tx).await?;
+        let res=sqlx::query("UPDATE learning_practice_proposals SET status=?,decided_at=? WHERE id=? AND session_id=? AND status='pending'").bind(status).bind(t).bind(&req.proposal_id).bind(&req.session_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if res.rows_affected() != 1 {
             return Err(invalid("Pending proposal not found."));
         }
-        let upd=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE id=? AND program_id=? AND revision=? AND status='active'").bind(t).bind(&req.session_id).bind(&req.program_id).bind(req.expected_revision).execute(&mut *tx).await?;
+        let upd=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE id=? AND program_id=? AND revision=? AND status='active'").bind(t).bind(&req.session_id).bind(&req.program_id).bind(req.expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if upd.rows_affected() != 1 {
             return Err(conflict("Practice session changed; reload and retry."));
         }

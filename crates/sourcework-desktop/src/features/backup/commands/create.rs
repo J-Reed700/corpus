@@ -1,6 +1,6 @@
 //! `create_backup`: writes a full database snapshot for disaster recovery.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::types::ValidatedFilePath;
 use std::path::PathBuf;
@@ -54,7 +54,7 @@ use std::path::PathBuf;
 /// 2. Backup creation (database snapshot)
 pub async fn create_backup_impl(
     backup_path: Option<String>,
-    container: &Container,
+    state: &BackupState,
 ) -> Result<String, AppError> {
     let validated_path = if let Some(path_str) = backup_path {
         let validated = ValidatedFilePath::new(PathBuf::from(&path_str))
@@ -64,8 +64,8 @@ pub async fn create_backup_impl(
         None
     };
 
-    let use_case = container.system.create_backup_use_case();
-    let result = use_case
+    let result = state
+        .create_backup_use_case
         .execute(validated_path.map(|v| v.into_inner()))
         .await;
 

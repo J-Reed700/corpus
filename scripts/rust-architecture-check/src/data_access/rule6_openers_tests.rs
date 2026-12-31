@@ -2,8 +2,8 @@ use super::*;
 
 const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
 const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
-const CORE: &str = "crates/sourcework-core/src/shared/persistence/database.rs";
-const CORE_OTHER: &str = "crates/sourcework-core/src/shared/jobs.rs";
+const CORE: &str = "crates/sourcework-runtime/src/persistence/database.rs";
+const CORE_OTHER: &str = "crates/sourcework-runtime/src/jobs.rs";
 const LIVE: &str = "crates/sourcework-desktop/src/infrastructure/persistence/database/open.rs";
 const INDEX: &str = "crates/sourcework-index/src/passage_index/store.rs";
 const INDEX_OTHER: &str = "crates/sourcework-index/src/passage_index/search.rs";
@@ -155,7 +155,7 @@ fn the_openers_may_name_and_call_everything() {
     }
     assert_eq!(
         found(
-            "crates/sourcework-core/src/shared/persistence/nested/more.rs",
+            "crates/sourcework-runtime/src/persistence/nested/more.rs",
             EVERYTHING
         ),
         none()

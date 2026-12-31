@@ -7,7 +7,7 @@ use crate::{
 };
 use serde::Serialize;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;
 
@@ -119,7 +119,8 @@ impl LearningCanvasRepository {
         let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_one(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Learning program not found.".into()));
         }
@@ -128,7 +129,8 @@ impl LearningCanvasRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if rows.is_empty() {
             tx.commit().await?;
             return Ok(LearningCanvasWorkspaceDto {
@@ -137,7 +139,7 @@ impl LearningCanvasRepository {
             });
         }
         let snapshot_rows = sqlx::query("SELECT * FROM learning_canvas_snapshots WHERE program_id=? ORDER BY canvas_id,created_at,id")
-            .bind(program_id).fetch_all(&mut *tx).await?;
+            .bind(program_id).fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         let mut snapshots_by_canvas: HashMap<String, Vec<LearningCanvasSnapshotDto>> =
             HashMap::new();
@@ -192,7 +194,8 @@ impl LearningCanvasRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_canvases WHERE id=?")
                 .bind(&request.canvas_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if canvas_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Canvas ID is already in use.".into(),
@@ -201,7 +204,7 @@ impl LearningCanvasRepository {
         let created_at = now();
         sqlx::query("INSERT INTO learning_canvases(id,program_id,lesson_id,title,description,scene_json,element_count,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,0,?,?)")
             .bind(&request.canvas_id).bind(&request.program_id).bind(&request.lesson_id).bind(request.title.trim()).bind(request.description.trim()).bind(&scene.json).bind(scene.element_count as i64).bind(created_at).bind(created_at)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation(
             &request.operation_id,
             &request.program_id,
@@ -217,7 +220,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn save(
@@ -257,7 +262,7 @@ impl LearningCanvasRepository {
             .ok_or_else(|| AppError::InvalidInput("Canvas revision is out of range.".into()))?;
         let result = sqlx::query("UPDATE learning_canvases SET title=?,description=?,scene_json=?,element_count=?,revision=?,updated_at=? WHERE program_id=? AND id=? AND revision=?")
             .bind(request.title.trim()).bind(request.description.trim()).bind(&scene.json).bind(scene.element_count as i64).bind(next).bind(now()).bind(&request.program_id).bind(&request.canvas_id).bind(request.expected_revision)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if result.rows_affected() != 1 {
             return Err(AppError::Conflict(
                 "Canvas changed; reload and retry.".into(),
@@ -278,7 +283,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn create_snapshot(
@@ -323,7 +330,8 @@ impl LearningCanvasRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_canvas_snapshots WHERE id=?")
                 .bind(&request.snapshot_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if snapshot_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Snapshot ID is already in use.".into(),
@@ -353,7 +361,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn restore(&self, request: &RestoreLearningCanvasSnapshotRequestDto) -> Result<()> {
@@ -403,13 +413,15 @@ impl LearningCanvasRepository {
         .bind(&request.canvas_id)
         .bind(&request.snapshot_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Canvas snapshot not found.".into()))?;
         let pre_snapshot_exists: i64 =
             sqlx::query_scalar("SELECT count(*) FROM learning_canvas_snapshots WHERE id=?")
                 .bind(&request.pre_restore_snapshot_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if pre_snapshot_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Pre-restore snapshot ID is already in use.".into(),
@@ -431,7 +443,7 @@ impl LearningCanvasRepository {
             .ok_or_else(|| AppError::InvalidInput("Canvas revision is out of range.".into()))?;
         let updated = sqlx::query("UPDATE learning_canvases SET title=?,description=?,scene_json=?,element_count=?,revision=?,updated_at=? WHERE program_id=? AND id=? AND revision=?")
             .bind(snapshot.get::<String,_>("title")).bind(snapshot.get::<String,_>("description")).bind(snapshot.get::<String,_>("scene_json")).bind(snapshot.get::<i64,_>("element_count")).bind(next).bind(now()).bind(&request.program_id).bind(&request.canvas_id).bind(revision)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if updated.rows_affected() != 1 {
             return Err(AppError::Conflict(
                 "Canvas changed; reload and retry.".into(),
@@ -452,7 +464,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 
@@ -465,7 +479,8 @@ async fn validate_active_program(
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match status.as_deref() {
         None => return Err(AppError::NotFound("Learning program not found.".into())),
         Some("active") => {}
@@ -481,7 +496,8 @@ async fn validate_active_program(
                 .bind(program_id)
                 .bind(lesson_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound(
                 "Lesson does not belong to this learning program.".into(),
@@ -498,7 +514,8 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() == 1 {
         return Ok(());
     }
@@ -506,7 +523,8 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match status.as_deref() {
         None => Err(AppError::NotFound("Learning program not found.".into())),
         Some(_) => Err(AppError::InvalidInput(
@@ -551,7 +569,8 @@ async fn canvas_for_update(
         .bind(program_id)
         .bind(canvas_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Canvas not found in this program.".into()))
 }
 
@@ -564,7 +583,7 @@ async fn insert_snapshot(
     canvas: &sqlx::sqlite::SqliteRow,
 ) -> Result<()> {
     sqlx::query("INSERT INTO learning_canvas_snapshots(id,program_id,canvas_id,name,title,description,scene_json,element_count,canvas_revision,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
-        .bind(snapshot_id).bind(program_id).bind(canvas_id).bind(name).bind(canvas.get::<String,_>("title")).bind(canvas.get::<String,_>("description")).bind(canvas.get::<String,_>("scene_json")).bind(canvas.get::<i64,_>("element_count")).bind(canvas.get::<i64,_>("revision")).bind(now()).execute(&mut **tx).await?;
+        .bind(snapshot_id).bind(program_id).bind(canvas_id).bind(name).bind(canvas.get::<String,_>("title")).bind(canvas.get::<String,_>("description")).bind(canvas.get::<String,_>("scene_json")).bind(canvas.get::<i64,_>("element_count")).bind(canvas.get::<i64,_>("revision")).bind(now()).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! `restore_backup`: replaces the live database with a stored snapshot.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::fs::confinement::confine_to_root;
 use sourcework_core::shared::types::ValidatedFilePath;
@@ -17,10 +17,7 @@ use std::path::PathBuf;
 /// * `AppError::Other` - Backup file not found at specified path
 /// * `AppError::Other` - Failed to access backup file (permissions, corruption)
 /// * `AppError::Other` - Restore operation failed (incompatible format, I/O error)
-pub async fn restore_backup_impl(
-    backup_path: String,
-    container: &Container,
-) -> Result<(), AppError> {
+pub async fn restore_backup_impl(backup_path: String, state: &BackupState) -> Result<(), AppError> {
     let validated_path = ValidatedFilePath::new(PathBuf::from(&backup_path))
         .map_err(|e| AppError::InvalidInput(format!("Invalid backup path: {}", e)))?;
 
@@ -30,7 +27,7 @@ pub async fn restore_backup_impl(
     // planted SQLite file in ~/Downloads and every document, setting and
     // model row comes from the attacker. Creating a backup is already
     // confined to this directory; restoring must be symmetric.
-    let backups_root = container.backups_path();
+    let backups_root = state.backups_path.clone();
     let confined_path = confine_to_root(&backups_root, validated_path.as_path()).map_err(|e| {
         AppError::InvalidInput(format!(
             "Backups can only be restored from {}: {}",
@@ -39,8 +36,7 @@ pub async fn restore_backup_impl(
         ))
     })?;
 
-    let use_case = container.system.restore_backup_use_case();
-    let result = use_case.execute(confined_path).await;
+    let result = state.restore_backup_use_case.execute(confined_path).await;
 
     result.map(|_| ())
 }

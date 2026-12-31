@@ -12,10 +12,10 @@ use crate::features::transcription::use_cases::GetTranscriptionStatusUseCase;
 use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
 use sourcework_core::application::ports::TranscriptionPort;
 use sourcework_core::domain::models::curated::VOICE_TRANSCRIPTION_MODEL_ID;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn empty_pool() -> sqlx::SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }

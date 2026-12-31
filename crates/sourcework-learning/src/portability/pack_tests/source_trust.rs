@@ -7,12 +7,11 @@ use crate::references::trust::{capture::web_capture, SqliteSourceTrustStore};
 use crate::source_library::NewLearningSource;
 use serde_json::json;
 use sourcework_core::application::contracts::web::{FetchUrlContentOutput, ReferencePage};
-use sourcework_core::application::ports::source_trust::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     Origin, RelationKind, RelationTarget, SiteStanding, TrustLevel, TrustOverride,
     PAGE_SIGNALS_VERSION,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn page(url: &str, text: &str) -> ReferencePage {
     let signals = serde_json::from_value(json!({

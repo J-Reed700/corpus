@@ -26,7 +26,7 @@ use sourcework_core::domain::learning::claim_review::{
     ClaimLocation, ClaimState, EvidenceFingerprint, EvidenceSeen, LessonReviewState, ReopenCause,
     RepairOutcome, StopCode, UnitKind, UnverifiedReason, VerdictKind,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::VecDeque;
 
 const SENTENCE: &str = "The reader hands over one row at a time.";

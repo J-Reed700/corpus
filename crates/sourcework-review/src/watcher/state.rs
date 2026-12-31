@@ -5,7 +5,7 @@ use super::RoundKey;
 use parking_lot::Mutex;
 use sourcework_core::application::contracts::git_review::StalenessDto;
 use sourcework_core::domain::git_review::{HeadKind, ReviewId};
-use sourcework_core::shared::fs_watch::FsWatcher;
+use sourcework_runtime::fs_watch::FsWatcher;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;

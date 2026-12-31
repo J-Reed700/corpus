@@ -139,7 +139,8 @@ impl LearningAssessmentRepository {
         .bind(&req.form_id)
         .bind(&req.program_id)
         .fetch_optional(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if status.as_deref() != Some("submitted") {
             return Err(invalid("Add questions to Recall from a submitted quiz."));
         }
@@ -151,7 +152,8 @@ impl LearningAssessmentRepository {
             .bind(&req.form_id)
             .bind(item_id)
             .fetch_optional(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if in_form.is_none() {
                 return Err(invalid("That question is not part of this quiz."));
             }
@@ -164,7 +166,8 @@ impl LearningAssessmentRepository {
             sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
                 .bind(&req.program_id)
                 .fetch_optional(&mut *read)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("This course has no recall deck yet.".into()))?;
         read.commit().await?;
         let recall = LearningRecallRepository::new(self.db.clone());

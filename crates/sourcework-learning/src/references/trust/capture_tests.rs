@@ -17,7 +17,6 @@ use crate::source_library::{CapturedLearningSource, NewLearningSource};
 use crate::sources::InitialReference;
 use crate::tests::fixture;
 use serde_json::json;
-use sourcework_core::application::ports::source_trust::SourceTrustStore;
 use sourcework_core::application::ports::{LibraryChunk, LibraryDocumentText};
 use sourcework_core::domain::learning::claim_review::SourceAddedBy;
 use sourcework_core::domain::provenance::{

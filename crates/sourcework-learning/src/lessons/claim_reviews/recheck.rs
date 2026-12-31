@@ -7,7 +7,7 @@
 use sourcework_core::application::ports::ClaimReviewStore;
 use sourcework_core::domain::learning::claim_review::Ledger;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::attach::report::ClaimAttachProgressDto;
 use super::attach::{check_others, course_material, AttachDeps, Checking, OtherClaims, Others};

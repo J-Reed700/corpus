@@ -3,7 +3,7 @@
 //! Question answering itself lives in the conversation chat; the standalone
 //! `ask_question` commands were removed with the use case behind them.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::QaState;
 use sourcework_core::shared::error::Result;
 use tauri::State;
 
@@ -13,10 +13,8 @@ use tauri::State;
 /// detailed information about the model's capabilities and current status. Useful
 /// for displaying service health in UI, debugging connectivity issues, and gracefully
 /// handling LLM unavailability.
-pub async fn check_llm_health(
-    container: State<'_, Container>,
-) -> Result<super::dto::LLMHealthStatusDto> {
-    let pinned = container.pinned_default_chat_llm().await?;
+pub async fn check_llm_health(state: State<'_, QaState>) -> Result<super::dto::LLMHealthStatusDto> {
+    let pinned = state.pinned_default_chat_llm().await?;
     let llm = &pinned.llm;
     let is_ready = llm.is_ready().await?;
 

@@ -1,7 +1,7 @@
 //! Web-facing tool handlers: `web_search`, `fetch_url_content`, `wiki_search`
 //! and `wiki_summary`.
 
-use super::{FunctionExecutor, WIKIPEDIA_USER_AGENT};
+use super::{ExecutorBackend, WIKIPEDIA_USER_AGENT};
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, USER_AGENT};
 use sourcework_core::application::contracts::tools::FunctionResult;
 use sourcework_core::application::contracts::tools::*;
@@ -11,7 +11,7 @@ use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::extraction::html_text::html_to_text;
 use tracing::{debug, info};
 
-impl FunctionExecutor {
+impl ExecutorBackend {
     /// Execute the web search function.
     ///
     /// Boxed to prevent stack overflow in execute() match dispatch.
@@ -233,9 +233,9 @@ impl FunctionExecutor {
                 });
             }
 
-            let payload: serde_json::Value = sourcework_core::shared::http::read_json_bounded(
+            let payload: serde_json::Value = sourcework_http::read_json_bounded(
                 response,
-                sourcework_core::shared::http::MAX_UNTRUSTED_BODY_BYTES,
+                sourcework_http::MAX_UNTRUSTED_BODY_BYTES,
             )
             .await
             .map_err(|e| AppError::Network(format!("Invalid Wikipedia API response: {e}")))?;
@@ -327,9 +327,9 @@ impl FunctionExecutor {
                 });
             }
 
-            let payload: serde_json::Value = sourcework_core::shared::http::read_json_bounded(
+            let payload: serde_json::Value = sourcework_http::read_json_bounded(
                 response,
-                sourcework_core::shared::http::MAX_UNTRUSTED_BODY_BYTES,
+                sourcework_http::MAX_UNTRUSTED_BODY_BYTES,
             )
             .await
             .map_err(|e| AppError::Network(format!("Invalid Wikipedia API response: {e}")))?;
@@ -383,7 +383,7 @@ mod tests {
     #[test]
     fn a_search_match_stays_inside_its_sentence() {
         assert_eq!(
-            FunctionExecutor::wiki_snippet_text(
+            ExecutorBackend::wiki_snippet_text(
                 "<span class=\"searchmatch\">Rust</span> is a general-purpose <span class=\"searchmatch\">programming</span> language"
             ),
             "Rust is a general-purpose programming language"
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn a_snippet_is_decoded_once() {
         assert_eq!(
-            FunctionExecutor::wiki_snippet_text("AT&amp;amp;T &amp;lt;b&amp;gt;"),
+            ExecutorBackend::wiki_snippet_text("AT&amp;amp;T &amp;lt;b&amp;gt;"),
             "AT&amp;T &lt;b&gt;"
         );
     }

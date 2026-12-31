@@ -12,7 +12,7 @@ use sourcework_core::domain::models::metadata::ModelFileMetadata;
 use sourcework_core::domain::models::selection::{
     ModelCategory, ModelFormat, ModelMetadata, PerformanceTier,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use tokio::sync::{mpsc, RwLock};
 
@@ -104,7 +104,7 @@ impl CredentialsPort for EmptyKeychain {
 }
 
 async fn use_case() -> (DownloadModelUseCase, SqlitePool) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -271,7 +271,7 @@ async fn huggingface_token_is_loaded_for_hf_urls_even_when_requires_auth_is_fals
         memory::InMemoryCredentials, CredentialKey,
     };
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -395,7 +395,7 @@ async fn download_planned_forwards_planned_expected_size_to_download_requests() 
         }
     }
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);

@@ -17,7 +17,7 @@ use crate::{
     repository::LearningRepository,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::BTreeSet;
 
@@ -663,7 +663,8 @@ pub(crate) async fn fill_bank(
             sqlx::query_scalar("SELECT lesson_id FROM learning_outcome_definitions WHERE id=?")
                 .bind(&requirement.outcome_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for _ in 0..requirement.count {
             let n = ITEMS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             items.push(BankItem {
@@ -1101,7 +1102,8 @@ async fn a_long_grade_summary_is_kept_whole_in_the_evidence_ledger() -> Result<(
         sqlx::query_scalar("SELECT observation FROM learning_evidence_events WHERE source_id=?")
             .bind(&form_id)
             .fetch_all(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         observations.contains(&summary),
         "the grader's summary reaches the ledger whole"
@@ -1399,7 +1401,8 @@ async fn a_changed_right_answer_does_not_regrade_an_open_quiz() -> Result<()> {
         .bind(r#"{"kind":"choice","value":1}"#)
         .bind(&quiz.keyed)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let result = answer_and_submit(&repo, &quiz, quiz.position("Alpha")).await?;
     assert_eq!(result.correct, Some(true), "{}", result.detail);
     assert_eq!(result.score, 1.0);
@@ -1417,7 +1420,8 @@ async fn a_removed_choice_does_not_break_or_regrade_an_open_quiz() -> Result<()>
         .bind(r#"["Alpha","Bravo","Charlie"]"#)
         .bind(&quiz.keyed)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let result = answer_and_submit(&repo, &quiz, quiz.position("Delta")).await?;
     assert_eq!(result.correct, Some(false));
     assert!(
@@ -1439,12 +1443,14 @@ async fn a_quiz_drawn_after_a_change_uses_the_changed_question() -> Result<()> {
         .bind(r#"["Alpha","Bravo","Charlie"]"#)
         .bind(&first.keyed)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_assessment_answer_keys SET key_json=? WHERE candidate_id=?")
         .bind(r#"{"kind":"choice","value":1}"#)
         .bind(&first.keyed)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repo.submit(
         &MutateLearningAssessmentFormRequestDto {
             operation_id: id(),
@@ -1488,7 +1494,8 @@ async fn a_submitted_quiz_reveals_the_explanation_it_was_drawn_with() -> Result<
     .bind("Bravo is right because the edited lesson says so.")
     .bind(&quiz.keyed)
     .execute(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let form = submit_with_answer(&repo, &quiz, quiz.position("Alpha")).await?;
     let reveal = reveal_of(&form, &quiz.keyed);
     assert_eq!(reveal.explanation, "Because the lesson says so.");
@@ -1513,7 +1520,7 @@ async fn a_submitted_quiz_reveals_the_wrong_choice_reasons_it_was_drawn_with() -
     )
     .bind(&program_id)
     .fetch_all(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for candidate in &candidates {
         sqlx::query(
             "UPDATE learning_assessment_answer_keys SET distractor_rationales_json=? WHERE candidate_id=?",
@@ -1521,7 +1528,7 @@ async fn a_submitted_quiz_reveals_the_wrong_choice_reasons_it_was_drawn_with() -
         .bind(serde_json::to_string(&reasons).unwrap())
         .bind(candidate)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let quiz = start_lesson_quiz(&repo, &program_id, &scope).await?;
     sqlx::query(
@@ -1529,7 +1536,7 @@ async fn a_submitted_quiz_reveals_the_wrong_choice_reasons_it_was_drawn_with() -
     )
     .bind(&quiz.keyed)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let form = submit_with_answer(&repo, &quiz, quiz.position("Bravo")).await?;
     let reveal = reveal_of(&form, &quiz.keyed);
     assert_eq!(reveal.distractor_rationales.len(), 4);
@@ -1608,7 +1615,7 @@ async fn a_lesson_question_the_bank_rejects_keeps_its_place_as_dropped() -> Resu
     )
     .bind(&lesson_id)
     .fetch_all(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let expected: Vec<(String, String)> = PLACED_PROMPTS
         .iter()
         .zip(["agreed", "dropped", "agreed"])
@@ -1628,7 +1635,7 @@ async fn a_quiz_never_draws_the_dropped_lesson_question() -> Result<()> {
     )
     .bind(&lesson_id)
     .fetch_optional(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let dropped = dropped.unwrap_or_default();
     assert!(
         !dropped.is_empty(),
@@ -1671,7 +1678,7 @@ async fn three_own_questions(
     sqlx::query("UPDATE learning_assessment_candidates SET review_status='agreed' WHERE lesson_id=? AND origin='lesson'")
         .bind(&lesson_id)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let scope = LearningQuizScopeDto {
         kind: LearningQuizScopeKind::Lesson,
         id: Some(lesson_id.clone()),
@@ -1682,7 +1689,7 @@ async fn three_own_questions(
     )
     .bind(&lesson_id)
     .fetch_all(pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(own.len(), 3);
     Ok((program_id, lesson_id, own))
 }
@@ -1705,12 +1712,15 @@ async fn add_finding(
         .bind(kept_at)
         .bind(part_changed_at)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
 async fn drawn_ids(pool: &SqlitePool, program_id: &str) -> Result<Vec<String>> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let bank = LearningAssessmentRepository::bank_in(&mut connection, program_id).await?;
     Ok(bank.into_iter().map(|c| c.candidate.id).collect())
 }
@@ -1729,7 +1739,8 @@ async fn a_lesson_question_with_a_waiting_finding_is_not_drawn() -> Result<()> {
     )
     .bind(&program_id)
     .fetch_all(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!banked.is_empty() && banked.iter().all(|b| drawn.contains(b)));
     Ok(())
 }
@@ -1772,7 +1783,8 @@ async fn the_finding_index_counts_a_dropped_question() -> Result<()> {
     sqlx::query("UPDATE learning_assessment_candidates SET review_status='dropped' WHERE id=?")
         .bind(&own[0])
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     add_finding(&pool, &lesson_id, "question", 1, "waiting", None).await?;
     let drawn = drawn_ids(&pool, &program_id).await?;
     assert!(!drawn.contains(&own[1]));
@@ -1819,7 +1831,7 @@ async fn lesson_rows(pool: &SqlitePool, lesson_id: &str) -> Result<Vec<(String, 
     .bind(lesson_id)
     .fetch_all(pool)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 fn rows_of(prompts: &[&str], statuses: &[&str]) -> Vec<(String, String)> {
@@ -1879,7 +1891,8 @@ async fn bank_items_sharing_most_of_their_words_are_both_stored() -> Result<()> 
     setup.commit().await?;
     let outcome: String = sqlx::query_scalar("SELECT id FROM learning_outcome_definitions LIMIT 1")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let prompts = [
         "Which command shows the permissions of every file in the current directory?",
         "Which command shows the owner of every file in the current directory?",
@@ -1909,7 +1922,7 @@ async fn bank_items_sharing_most_of_their_words_are_both_stored() -> Result<()> 
     )
     .bind(&program.summary.id)
     .fetch_all(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(rows, prompts);
     Ok(())
 }
@@ -2118,7 +2131,8 @@ async fn form_in_populates_item_source_citations_and_hydrates_criterion_rational
         .bind(&full_text)
         .bind(&version_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut second_source = program.sources[0].clone();
     second_source.id = id();
@@ -2126,18 +2140,19 @@ async fn form_in_populates_item_source_citations_and_hydrates_criterion_rational
         .bind("logical-source-2")
         .bind(&program_id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at) VALUES(?1,?2,'logical-source-2',1,'Second source','Other text.','Other text.','sha-2',2,0,'test',1)")
         .bind(&second_source.id)
         .bind(&program_id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "UPDATE learning_source_library SET active_version_id=?1 WHERE id='logical-source-2'",
     )
     .bind(&second_source.id)
     .execute(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let scope = LearningQuizScopeDto {
         kind: LearningQuizScopeKind::Lesson,
@@ -2158,7 +2173,8 @@ async fn form_in_populates_item_source_citations_and_hydrates_criterion_rational
             sqlx::query_scalar("SELECT lesson_id FROM learning_outcome_definitions WHERE id=?")
                 .bind(&requirement.outcome_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for _ in 0..requirement.count {
             let n = ITEMS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let mut stored = item(
@@ -2319,7 +2335,8 @@ async fn form_in_populates_item_source_citations_and_hydrates_criterion_rational
     sqlx::query("DELETE FROM learning_source_versions WHERE id=?")
         .bind(&version_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let after_delete = repo.get_form(&form_id).await?;
     let deleted_result = after_delete
         .submission
@@ -2358,29 +2375,29 @@ async fn an_edited_question_leaves_drawn_quizzes_and_their_grades_as_they_were()
     let opened = opened?;
 
     let applied = edits
-        .apply(&sourcework_core::shared::edits::ContentEditRequest {
+        .apply(&sourcework_runtime::edits::ContentEditRequest {
             edit_id: id(),
             content,
             expected_revision: opened.revision,
             ops: vec![
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/prompt".into(),
                     value: serde_json::json!("Revised prompt after submission."),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/choices/0/correct".into(),
                     value: serde_json::json!(false),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/choices/1/correct".into(),
                     value: serde_json::json!(true),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/explanation".into(),
                     value: serde_json::json!("Bravo is now right after the edit."),
                 },
             ],
-            source: sourcework_core::shared::edits::EditSource::Learner,
+            source: sourcework_runtime::edits::EditSource::Learner,
             target: None,
         })
         .await?;
@@ -2425,7 +2442,7 @@ async fn an_edited_question_leaves_drawn_quizzes_and_their_grades_as_they_were()
 async fn steady_state_overview_does_not_take_a_write_lock() -> Result<()> {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("overview.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options =
         crate::test_support::file_options(path).busy_timeout(std::time::Duration::from_secs(5));
     let pool = sqlx::sqlite::SqlitePoolOptions::new()

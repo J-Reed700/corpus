@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # The app's features, and the learning feature split out of them into its own crate.
-SOURCES=("$ROOT/crates/sourcework-desktop/src/features" "$ROOT/crates/sourcework-audio/src" "$ROOT/crates/sourcework-backup/src" "$ROOT/crates/sourcework-chat/src" "$ROOT/crates/sourcework-explorer/src" "$ROOT/crates/sourcework-indexing/src" "$ROOT/crates/sourcework-learning/src" "$ROOT/crates/sourcework-llm/src" "$ROOT/crates/sourcework-review/src" "$ROOT/crates/sourcework-web/src")
+SOURCES=("$ROOT/crates/sourcework-desktop/src/features" "$ROOT/crates/sourcework-audio/src" "$ROOT/crates/sourcework-backup/src" "$ROOT/crates/sourcework-chat/src" "$ROOT/crates/sourcework-explorer/src" "$ROOT/crates/sourcework-hub-server/src" "$ROOT/crates/sourcework-indexing/src" "$ROOT/crates/sourcework-learning/src" "$ROOT/crates/sourcework-llm/src" "$ROOT/crates/sourcework-review/src" "$ROOT/crates/sourcework-web/src")
 
 for src in "${SOURCES[@]}"; do
   if [[ ! -d "$src" ]]; then

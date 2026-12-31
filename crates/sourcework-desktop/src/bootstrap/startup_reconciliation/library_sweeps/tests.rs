@@ -2,7 +2,7 @@
 //! database: which files they leave alone and which they collect, at start and
 //! after a chat is deleted, and the model cleanup that reads the same decision.
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,7 +32,7 @@ use sourcework_core::application::ports::ChatImagesPort;
 use sourcework_core::shared::constants::RERANKER_MODEL_DIR;
 use sourcework_core::shared::fs::SweepGate;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 
 const A: &str = "6f1c0d1e-3b5a-4c52-9d0b-0a1b2c3d4e5f";
 const B: &str = "b7e2f4a9-8c61-4d3e-a5f0-9e8d7c6b5a40";
@@ -54,7 +54,7 @@ impl ImageNetwork for NoNetwork {
 }
 
 async fn migrated_database() -> Database {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     Database::new(pool)

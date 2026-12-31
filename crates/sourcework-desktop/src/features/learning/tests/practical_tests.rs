@@ -5,7 +5,7 @@ use sourcework_learning::practice::test_support::{fixture, id};
 #[path = "../practice/interview_research_live_tests.rs"]
 mod interview_research_live_tests;
 
-/// The commands take a `State<Container>`, which no test here builds, so the
+/// The commands take a `State<LearningState>`, which no test here builds, so the
 /// boundary's own numbers are read from its source.
 #[test]
 fn the_command_boundary_carries_no_cap_of_its_own_on_a_learners_text(

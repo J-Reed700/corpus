@@ -14,7 +14,7 @@ use sourcework_core::application::ports::LLMPort;
 use sourcework_core::application::services::model_contract::ask::{self, ask, Settled};
 use sourcework_core::application::services::model_contract::shown::Scope;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub(crate) const CRITIQUE_OUTPUT_TOKENS: usize = 1_000;
 /// Completes "Accept this course before {}." and "Prepare the lesson before {}.".

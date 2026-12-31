@@ -5,9 +5,9 @@ use super::*;
 use crate::conversation::repository::BranchRepository;
 use crate::conversation::tangent_dto::CreateTangentRequestDto;
 use async_trait::async_trait;
-use sourcework_core::application::ports::ConversationCopies;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::conversation_copies::ConversationCopies;
+use sourcework_runtime::persistence::{Database, WriteTx};
 use std::sync::{Arc, Mutex};
 
 /// What one copy asked its owner of state to keep: the source, the copy, and
@@ -50,7 +50,8 @@ impl ConversationCopies for Recorder {
         sqlx::query("UPDATE conversations SET title = 'kept' WHERE id = ?")
             .bind(copy_id)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if self.fails {
             return Err(AppError::InvalidState("keep failed".into()));
         }

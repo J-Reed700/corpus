@@ -1,4 +1,5 @@
-//! Validates tool-call arguments against their JSON Schema and dispatches them to handlers.
+//! Validates tool-call arguments against their JSON Schema and dispatches
+//! them to registered [`ToolHandler`] plugins (OCP).
 
 mod custom_tools;
 mod dispatch;
@@ -6,13 +7,15 @@ mod document_tools;
 mod search_tools;
 mod web_tools;
 
-use crate::function_calling::{FunctionExecutorTrait, FunctionRegistryTrait};
+use crate::function_calling::{FunctionExecutorTrait, FunctionRegistryTrait, ToolHandler};
 use async_trait::async_trait;
 use jsonschema::JSONSchema;
 use reqwest::Client;
 use sourcework_core::application::contracts::settings::CustomToolSettingsDto;
 use sourcework_core::application::contracts::tools::builtin;
-use sourcework_core::application::contracts::tools::{FunctionCall, FunctionResult};
+use sourcework_core::application::contracts::tools::{
+    DocumentEvidence, DocumentResult, FunctionCall, FunctionResult, ToolDefinition,
+};
 use sourcework_core::application::ports::hybrid_search::HybridSearchTrait;
 use sourcework_core::application::ports::{
     BM25SearchTrait, ChunkRepositoryPort, DocumentRepository, EmbeddingPort,
@@ -27,54 +30,207 @@ use tracing::{error, info};
 
 const WIKIPEDIA_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 
-/// Function executor implementation
-///
-/// Routes function calls to appropriate handlers with security controls.
-pub struct FunctionExecutor {
-    /// Function registry for validation
-    registry: Arc<dyn FunctionRegistryTrait>,
-
+/// Shared backend services consumed by built-in [`ToolHandler`] plugins and
+/// custom query tools.
+pub(super) struct ExecutorBackend {
     /// Embedding service for semantic search
-    embedding_service: Arc<dyn EmbeddingPort>,
+    pub(super) embedding_service: Arc<dyn EmbeddingPort>,
 
     /// Search service for semantic/vector search
-    search_service: Arc<dyn SearchServiceTrait>,
+    pub(super) search_service: Arc<dyn SearchServiceTrait>,
 
     /// BM25 search service for keyword search
-    bm25_service: Arc<dyn BM25SearchTrait>,
+    pub(super) bm25_service: Arc<dyn BM25SearchTrait>,
 
     /// The library search orchestrator chat runs, for hybrid searches
-    hybrid_search: Arc<dyn HybridSearchTrait>,
+    pub(super) hybrid_search: Arc<dyn HybridSearchTrait>,
 
     /// Document repository for document operations (DDD ports)
-    document_repository: Arc<dyn DocumentRepository>,
+    pub(super) document_repository: Arc<dyn DocumentRepository>,
 
     /// Chunk repository for chunk counts
-    chunk_repository: Arc<dyn ChunkRepositoryPort>,
+    pub(super) chunk_repository: Arc<dyn ChunkRepositoryPort>,
 
     /// Tag service for document tags
-    tag_service: Arc<dyn TagServiceTrait>,
+    pub(super) tag_service: Arc<dyn TagServiceTrait>,
 
     /// Favorites repository for favorite status
-    favorites_repository: Arc<dyn FavoritesRepositoryPort>,
+    pub(super) favorites_repository: Arc<dyn FavoritesRepositoryPort>,
 
     /// Recent documents repository for recent filters
-    recent_documents_repository: Arc<dyn RecentDocumentsRepositoryPort>,
+    pub(super) recent_documents_repository: Arc<dyn RecentDocumentsRepositoryPort>,
 
     /// File storage for document content and metadata
-    file_storage: Arc<dyn FileStoragePort>,
+    pub(super) file_storage: Arc<dyn FileStoragePort>,
 
     /// Web service for search and URL fetching.
-    web_service: Arc<dyn WebServiceTrait>,
-
-    /// Custom tools loaded from user settings.
-    custom_tools: RwLock<HashMap<String, CustomToolSettingsDto>>,
+    pub(super) web_service: Arc<dyn WebServiceTrait>,
 
     /// The public-web client the Wikipedia tools read with.
-    http_client: Client,
+    pub(super) http_client: Client,
 
     /// The client a custom tool's endpoint is called with.
-    custom_tool_client: Client,
+    pub(super) custom_tool_client: Client,
+}
+
+macro_rules! define_builtin_tool_handler {
+    ($struct_name:ident, $tool_const:expr, $method:ident) => {
+        struct $struct_name {
+            definition: ToolDefinition,
+            backend: Arc<ExecutorBackend>,
+        }
+
+        #[async_trait]
+        impl ToolHandler for $struct_name {
+            fn definition(&self) -> ToolDefinition {
+                self.definition.clone()
+            }
+
+            fn normalize_arguments(&self, arguments: &serde_json::Value) -> serde_json::Value {
+                FunctionExecutor::normalize_tool_arguments($tool_const, arguments)
+            }
+
+            async fn execute(&self, arguments: &serde_json::Value) -> Result<FunctionResult> {
+                self.backend.$method(arguments).await
+            }
+        }
+    };
+}
+
+define_builtin_tool_handler!(
+    SemanticSearchTool,
+    builtin::SEMANTIC_SEARCH,
+    handle_semantic_search
+);
+define_builtin_tool_handler!(GetDocumentTool, builtin::GET_DOCUMENT, handle_get_document);
+define_builtin_tool_handler!(
+    ListDocumentsTool,
+    builtin::LIST_DOCUMENTS,
+    handle_list_documents
+);
+define_builtin_tool_handler!(WebSearchTool, builtin::WEB_SEARCH, handle_web_search);
+define_builtin_tool_handler!(FetchUrlTool, builtin::FETCH_URL_CONTENT, handle_fetch_url);
+define_builtin_tool_handler!(FindSourcesTool, builtin::FIND_SOURCES, handle_find_sources);
+define_builtin_tool_handler!(FollowLinksTool, builtin::FOLLOW_LINKS, handle_follow_links);
+define_builtin_tool_handler!(WikiSearchTool, builtin::WIKI_SEARCH, handle_wiki_search);
+define_builtin_tool_handler!(WikiSummaryTool, builtin::WIKI_SUMMARY, handle_wiki_summary);
+
+fn builtin_handlers(backend: &Arc<ExecutorBackend>) -> HashMap<String, Arc<dyn ToolHandler>> {
+    let mut handlers: HashMap<String, Arc<dyn ToolHandler>> = HashMap::new();
+    let definitions: HashMap<String, ToolDefinition> =
+        match crate::function_calling::registry::executor_tool_definitions() {
+            Ok(defs) => defs.into_iter().map(|d| (d.name.clone(), d)).collect(),
+            Err(error) => {
+                error!(%error, "Failed to build built-in executor tool definitions");
+                return handlers;
+            }
+        };
+
+    let mut insert = |name: &str, handler: Arc<dyn ToolHandler>| {
+        handlers.insert(name.to_string(), handler);
+    };
+
+    if let Some(definition) = definitions.get(builtin::SEMANTIC_SEARCH).cloned() {
+        insert(
+            builtin::SEMANTIC_SEARCH,
+            Arc::new(SemanticSearchTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::GET_DOCUMENT).cloned() {
+        insert(
+            builtin::GET_DOCUMENT,
+            Arc::new(GetDocumentTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::LIST_DOCUMENTS).cloned() {
+        insert(
+            builtin::LIST_DOCUMENTS,
+            Arc::new(ListDocumentsTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::WEB_SEARCH).cloned() {
+        insert(
+            builtin::WEB_SEARCH,
+            Arc::new(WebSearchTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::FETCH_URL_CONTENT).cloned() {
+        insert(
+            builtin::FETCH_URL_CONTENT,
+            Arc::new(FetchUrlTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::FIND_SOURCES).cloned() {
+        insert(
+            builtin::FIND_SOURCES,
+            Arc::new(FindSourcesTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::FOLLOW_LINKS).cloned() {
+        insert(
+            builtin::FOLLOW_LINKS,
+            Arc::new(FollowLinksTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::WIKI_SEARCH).cloned() {
+        insert(
+            builtin::WIKI_SEARCH,
+            Arc::new(WikiSearchTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+    if let Some(definition) = definitions.get(builtin::WIKI_SUMMARY).cloned() {
+        insert(
+            builtin::WIKI_SUMMARY,
+            Arc::new(WikiSummaryTool {
+                definition,
+                backend: Arc::clone(backend),
+            }),
+        );
+    }
+
+    handlers
+}
+
+/// Function executor implementation.
+///
+/// Routes function calls to registered [`ToolHandler`] plugins and user-defined
+/// custom query tools with JSON Schema validation and security controls.
+pub struct FunctionExecutor {
+    /// Function registry for schema lookup and call-count telemetry
+    registry: Arc<dyn FunctionRegistryTrait>,
+
+    /// Shared backend services for built-in and custom tool execution
+    backend: Arc<ExecutorBackend>,
+
+    /// Registered executor-level tool handlers keyed by tool name
+    handlers: HashMap<String, Arc<dyn ToolHandler>>,
+
+    /// Custom tools loaded from user settings
+    custom_tools: RwLock<HashMap<String, CustomToolSettingsDto>>,
 }
 
 /// The registry, services and repositories the built-in tools run against.
@@ -119,7 +275,7 @@ impl FunctionExecutor {
     /// The client the Wikipedia tools read with, for tests of its address guard.
     #[cfg(any(test, feature = "test-support"))]
     pub fn http_client(&self) -> &Client {
-        &self.http_client
+        &self.backend.http_client
     }
 
     /// The custom tools a call would reach, for tests of what may be one.
@@ -131,7 +287,38 @@ impl FunctionExecutor {
             .unwrap_or_default()
     }
 
-    /// Create a new function executor with no custom tools
+    /// Validate custom query tool arguments.
+    pub fn validate_custom_query_arguments(arguments: &serde_json::Value) -> Result<()> {
+        ExecutorBackend::validate_custom_query_arguments(arguments)
+    }
+
+    /// Group raw document search hits into per-document evidence summaries.
+    pub fn build_document_evidence(results: &[DocumentResult]) -> Vec<DocumentEvidence> {
+        ExecutorBackend::build_document_evidence(results)
+    }
+
+    /// Execute the built-in web search handler directly.
+    pub fn handle_web_search<'a>(
+        &'a self,
+        args: &'a serde_json::Value,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<FunctionResult>> + Send + 'a>>
+    {
+        self.backend.handle_web_search(args)
+    }
+
+    /// Register an additional [`ToolHandler`] plugin, syncing its definition
+    /// into the registry if not already present.
+    pub fn register_handler(&mut self, handler: Arc<dyn ToolHandler>) -> Result<()> {
+        let definition = handler.definition();
+        let name = definition.name.clone();
+        if self.registry.get_tool(&name).is_none() {
+            self.registry.register(definition)?;
+        }
+        self.handlers.insert(name, handler);
+        Ok(())
+    }
+
+    /// Create a new function executor with no custom tools.
     pub fn new(services: FunctionExecutorServices) -> Self {
         Self::new_with_custom_tools(services, HashMap::new())
     }
@@ -157,8 +344,7 @@ impl FunctionExecutor {
             http_client,
             custom_tool_client,
         } = services;
-        Self {
-            registry,
+        let backend = Arc::new(ExecutorBackend {
             embedding_service,
             search_service,
             bm25_service,
@@ -170,9 +356,15 @@ impl FunctionExecutor {
             recent_documents_repository,
             file_storage,
             web_service,
-            custom_tools: RwLock::new(runnable(custom_tools)),
             http_client,
             custom_tool_client,
+        });
+        let handlers = builtin_handlers(&backend);
+        Self {
+            registry,
+            backend,
+            handlers,
+            custom_tools: RwLock::new(runnable(custom_tools)),
         }
     }
 }
@@ -200,7 +392,11 @@ impl FunctionExecutorTrait for FunctionExecutor {
             ));
         }
 
-        let normalized_arguments = Self::normalize_tool_arguments(&call.name, &call.arguments);
+        let handler = self.handlers.get(call.name.as_str()).cloned();
+        let normalized_arguments = match handler.as_ref() {
+            Some(handler) => handler.normalize_arguments(&call.arguments),
+            None => Self::normalize_tool_arguments(&call.name, &call.arguments),
+        };
         let normalized_arguments = match self.registry.get_tool(&call.name) {
             Some(tool) => Self::clamp_to_declared_ranges(&tool.input_schema, normalized_arguments),
             None => normalized_arguments,
@@ -213,41 +409,23 @@ impl FunctionExecutorTrait for FunctionExecutor {
 
         self.registry.record_call(&call.name);
 
-        // Route to appropriate handler
-        let result = match call.name.as_str() {
-            builtin::SEMANTIC_SEARCH => self.handle_semantic_search(&normalized_arguments).await,
-            builtin::GET_DOCUMENT => self.handle_get_document(&normalized_arguments).await,
-            builtin::LIST_DOCUMENTS => self.handle_list_documents(&normalized_arguments).await,
-            builtin::WEB_SEARCH => self.handle_web_search(&normalized_arguments).await,
-            builtin::FETCH_URL_CONTENT => self.handle_fetch_url(&normalized_arguments).await,
-            builtin::FIND_SOURCES => self.handle_find_sources(&normalized_arguments).await,
-            builtin::FOLLOW_LINKS => self.handle_follow_links(&normalized_arguments).await,
-            builtin::WIKI_SEARCH => self.handle_wiki_search(&normalized_arguments).await,
-            builtin::WIKI_SUMMARY => self.handle_wiki_summary(&normalized_arguments).await,
-            // Listed and validated here, but a chat turn answers these itself
-            // (`tool_loop`): there is nothing to run outside one.
-            builtin::FIND_IMAGE | builtin::LIST_ATTACHMENTS => Ok(FunctionResult::error(
-                "chat_only",
-                format!("{} runs inside a chat turn", call.name),
-            )),
-            _ => match self
-                .custom_tools
-                .read()
-                .ok()
-                .and_then(|tools| tools.get(call.name.as_str()).cloned())
-            {
-                Some(custom_tool) => {
-                    self.handle_custom_query_tool(&custom_tool, &normalized_arguments)
-                        .await
-                }
-                None => {
-                    error!("No handler for function '{}'", call.name);
-                    return Ok(FunctionResult::error(
-                        "NO_HANDLER",
-                        format!("No handler implemented for function '{}'", call.name),
-                    ));
-                }
-            },
+        let result = if let Some(handler) = handler {
+            handler.execute(&normalized_arguments).await
+        } else if let Some(custom_tool) = self
+            .custom_tools
+            .read()
+            .ok()
+            .and_then(|tools| tools.get(call.name.as_str()).cloned())
+        {
+            self.backend
+                .handle_custom_query_tool(&custom_tool, &normalized_arguments)
+                .await
+        } else {
+            error!("No handler for function '{}'", call.name);
+            return Ok(FunctionResult::error(
+                "NO_HANDLER",
+                format!("No handler implemented for function '{}'", call.name),
+            ));
         };
 
         match result {
@@ -322,7 +500,7 @@ impl FunctionExecutorTrait for FunctionExecutor {
             .ok()
             .is_some_and(|tools| tools.contains_key(function_name))
         {
-            return Self::validate_custom_query_arguments(arguments);
+            return ExecutorBackend::validate_custom_query_arguments(arguments);
         }
 
         Err(AppError::InvalidData(format!(

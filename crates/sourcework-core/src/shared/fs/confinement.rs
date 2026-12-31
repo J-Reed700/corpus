@@ -133,47 +133,6 @@ fn resolve_for_policy(path: &Path) -> Result<PathBuf, AppError> {
     }
 }
 
-/// Opens `path` read-only without following a final symlink and without
-/// blocking on FIFOs or device nodes (`O_NOFOLLOW | O_NONBLOCK` on Unix), and
-/// verifies on the opened descriptor that it refers to a regular file. Anything
-/// else is `InvalidInput`.
-///
-/// Windows checks for the link before it opens the file, not in one step: the
-/// flag that opens a link itself also opens a cloud or deduplicated file
-/// without its contents.
-pub fn open_regular_file_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        // Without it Windows cannot open a folder at all, and a folder would be
-        // "Access is denied" instead of not a file.
-        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
-        if std::fs::symlink_metadata(path)?.is_symlink() {
-            return Err(not_a_regular_file());
-        }
-    }
-    let file = options.open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(not_a_regular_file());
-    }
-    Ok(file)
-}
-
-fn not_a_regular_file() -> std::io::Error {
-    std::io::Error::new(
-        std::io::ErrorKind::InvalidInput,
-        "path is not a regular file",
-    )
-}
-
 /// macOS shows its writable volume twice: `/Users/me` is also
 /// `/System/Volumes/Data/Users/me`, and resolving a path keeps whichever was
 /// given. Windows canonicalization adds `\\?\` to drive paths while
@@ -644,32 +603,6 @@ mod tests {
             assert!(
                 reject_sensitive_root(&home.join(".SSH"), None).is_err(),
                 "uppercase ~/.SSH root must be refused"
-            );
-        }
-    }
-
-    #[test]
-    fn open_regular_file_nofollow_accepts_regular_and_rejects_dir_and_symlink() {
-        let dir = tempdir().unwrap();
-        let file = dir.path().join("doc.txt");
-        let subdir = dir.path().join("sub");
-        std::fs::write(&file, b"ok").unwrap();
-        std::fs::create_dir(&subdir).unwrap();
-
-        assert!(open_regular_file_nofollow(&file).is_ok());
-        assert_eq!(
-            open_regular_file_nofollow(&subdir).unwrap_err().kind(),
-            std::io::ErrorKind::InvalidInput,
-            "a folder is not a file on every platform, not an access error"
-        );
-
-        #[cfg(unix)]
-        {
-            let link = dir.path().join("sym.txt");
-            std::os::unix::fs::symlink(&file, &link).unwrap();
-            assert!(
-                open_regular_file_nofollow(&link).is_err(),
-                "O_NOFOLLOW must reject symlink target"
             );
         }
     }

@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use super::super::allowed_roots::AllowedRoots;
 use super::super::modules::{
-    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SearchModule, SystemModule,
+    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SystemModule,
 };
 use super::port_bindings::{ActiveModelReadiness, DeferredEmbeddingLoad};
 use super::swappable::{
@@ -59,7 +59,7 @@ pub struct FeatureModules {
     pub indexing: Arc<IndexingModule>,
 
     /// Search operations (semantic, hybrid, file, recency)
-    pub search: Arc<SearchModule>,
+    pub search: Arc<crate::features::search::di::SearchDi>,
 }
 
 /// Process-wide AI, embedding, function-calling, search-cache, and summary engines.
@@ -130,7 +130,7 @@ pub(crate) struct WorkspaceServices {
     /// invalidate stale models just like the Tauri command path.
     pub(crate) settings_side_effects: Arc<dyn SettingsSideEffectsPort>,
     /// Shared content-edit pipeline for `edits` commands.
-    pub(crate) content_edits: Arc<sourcework_core::shared::edits::ContentEdits>,
+    pub(crate) content_edits: Arc<sourcework_runtime::edits::ContentEdits>,
     /// Review: the opened repositories, rounds and filters behind the
     /// `git_review_*` commands. Built from the git adapters the composition
     /// root alone constructs.
@@ -158,7 +158,7 @@ pub(crate) struct WorkspaceServices {
 pub(crate) struct RuntimeHandles {
     /// Durable background jobs. Features register a handler per kind during
     /// plugin setup; shutdown closes and drains it before the database closes.
-    pub(crate) jobs: Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    pub(crate) jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
     /// Whether the sweeps that delete files no row names may run. Shut until
     /// startup finds that this database owns the files; the snapshot and
     /// picture services hold the same gate.
@@ -228,7 +228,9 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
     let current_reranker = Arc::new(super::super::modules::current_server::CurrentServer::new(
         "reranking server",
     ));
-    let llm_instances = Arc::new(LlmInstances::new().with_evictable(embedding_runtime.clone()));
+    let evictable_embedding: Arc<dyn crate::features::llm::instances::IdleServer> =
+        Arc::<EmbeddingRuntime>::clone(&embedding_runtime);
+    let llm_instances = Arc::new(LlmInstances::new().with_evictable(evictable_embedding));
     tracing::info!("Building DI container modules");
 
     // State more than one feature reaches. Each is built once, here, and
@@ -294,7 +296,7 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
 }
 
 pub(super) fn build_runtime_handles(
-    jobs: Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
     sweep_gate: Arc<sourcework_core::shared::fs::SweepGate>,
     allowed_roots: Arc<AllowedRoots>,
     app_handle: Option<tauri::AppHandle>,
@@ -355,10 +357,10 @@ pub(super) fn build_function_executor(
         FunctionExecutorServices {
             registry: function_registry.clone(),
             embedding_service,
-            search_service: modules.search.search_service().clone(),
-            bm25_service: modules.search.bm25_search_service().clone(),
-            hybrid_search: modules.search.hybrid_search_use_case().clone(),
-            document_repository: modules.search.document_repo().clone(),
+            search_service: modules.search.search_service.clone(),
+            bm25_service: modules.search.bm25_search.clone(),
+            hybrid_search: modules.search.hybrid_search_use_case.clone(),
+            document_repository: modules.search.document_repo.clone(),
             chunk_repository: modules.indexing.chunk_repository().clone(),
             tag_service: modules.library.tag_service().clone(),
             favorites_repository: modules.library.favorites_repo().clone(),
@@ -420,7 +422,7 @@ pub(super) fn build_vault_sync(modules: &FeatureModules) -> VaultSyncHandles {
 
 pub(super) fn build_passage_indexes(
     core: &Arc<CoreModule>,
-    jobs: &Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    jobs: &Arc<sourcework_runtime::jobs::JobRuntime>,
     embedders: Arc<dyn crate::infrastructure::passage_index::EmbedderSource>,
 ) -> (
     Arc<crate::features::explorer::index::manager::FolderIndexManager>,
@@ -465,7 +467,7 @@ pub(super) struct CorpusAndIndexes {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn attach_app_handle_and_build_corpus(
     modules: &FeatureModules,
-    jobs: &Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    jobs: &Arc<sourcework_runtime::jobs::JobRuntime>,
     vault: &VaultSyncHandles,
     allowed_roots: &Arc<AllowedRoots>,
     web_snapshot_events: &Arc<crate::features::web::snapshots::AppEvents>,
@@ -489,9 +491,7 @@ pub(super) fn attach_app_handle_and_build_corpus(
         let events = handle.clone();
         jobs.observe(move |job| {
             use tauri::Emitter;
-            if let Err(error) =
-                events.emit(sourcework_core::shared::runtime::jobs::STATUS_EVENT, job)
-            {
+            if let Err(error) = events.emit(sourcework_runtime::jobs::STATUS_EVENT, job) {
                 tracing::debug!(%error, "Could not publish a job status to the window");
             }
         });

@@ -2,7 +2,7 @@ use super::readings_tests::paged;
 use super::*;
 use crate::curriculum_repository::LESSON_PREPARATION;
 use crate::{curriculum_repository::LearningCurriculumRepository, lesson_drafts};
-use sourcework_core::shared::runtime::jobs::{JobStore, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobStore, RecoveryPolicy};
 
 #[derive(Default)]
 struct IncrementalModel {
@@ -242,12 +242,13 @@ async fn research_reopens_one_of_170_checks_and_resume_reuses_all_completed_deci
 {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("incremental.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job, lesson) = batch_scheduler_tests::setup(&db).await?;
     let mut sources = references(170);
@@ -270,7 +271,8 @@ async fn research_reopens_one_of_170_checks_and_resume_reuses_all_completed_deci
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())

@@ -10,7 +10,7 @@ use super::repository::{unix_seconds, SqliteSourceTrustStore};
 use crate::dto::LearningClaimProfileDto;
 use crate::lessons::review_findings::FindingSite;
 use crate::source_library::LearningSourceLibraryRepository;
-use sourcework_core::application::ports::{LLMPort, SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::{LLMPort, StoredJudgement};
 use sourcework_core::application::services::source_trust::{
     claim_profile_key, judge_standing, profile_claims, standing_key, ClaimToProfile, ProfileRequest,
 };
@@ -18,7 +18,7 @@ use sourcework_core::domain::provenance::{
     known_classes, AddedBy, Chosen, ContentEvidence, Judged, JudgementKey, ProvenanceRecord,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn stored<T>(key: JudgementKey, judged: Judged<T>) -> StoredJudgement<T> {
     StoredJudgement {

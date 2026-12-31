@@ -14,8 +14,8 @@ use sourcework_core::domain::git_review::{
     FileChange, FileMode, GeneratedReason, HeadKind, LineSpan, LineStats, RepoPath, ReviewId,
     ReviewState, Side, SnapshotId,
 };
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::AppError;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 fn review_id(text: &str) -> ReviewId {
@@ -104,7 +104,7 @@ fn renamed() -> FileChange {
 }
 
 async fn database() -> (Database, SqlitePool) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     (Database::new(pool.clone()), pool)

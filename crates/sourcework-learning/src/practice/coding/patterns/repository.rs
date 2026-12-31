@@ -9,7 +9,7 @@ use sourcework_core::domain::learning::practice::{
     problem_pattern, ProblemPattern, PROBLEM_PATTERNS,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 
 /// Moves the schedule of each of `pattern_ids` on by one review rated `rating` at `now`, landing before `target`
@@ -58,7 +58,8 @@ pub async fn targets_in(
     )
     .bind(problem_material(language))
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut ranked: Vec<(Standing, Option<i64>, usize, &'static ProblemPattern)> = PROBLEM_PATTERNS
         .iter()
         .enumerate()
@@ -119,7 +120,7 @@ pub async fn practice_due_in(
     )
     .bind(now)
     .fetch_one(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let (true, Ok(count @ 1..), Some(due_at)) =
         (code_fits, u32::try_from(problem_due), problem_first)
     {
@@ -147,7 +148,8 @@ pub async fn practice_due_in(
                 .bind(program_id)
                 .bind(&standing.lesson_id)
                 .fetch_optional(&mut *connection)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some(title) = title else {
             continue;
         };
@@ -165,7 +167,7 @@ pub async fn practice_due_in(
         "SELECT DISTINCT material FROM learning_drill_pattern_schedules WHERE material NOT LIKE 'problem:%' ORDER BY material",
     )
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for name in names {
         let Some(material) = material_of(&name) else {
             continue;

@@ -24,8 +24,8 @@ use sourcework_core::domain::learning::drills::{
     PatternDue, PatternRating,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobOutcome, JobStore};
+use sourcework_runtime::jobs::{JobOutcome, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqliteRow, Row, SqlitePool};
 
 const OFF_BY_ONE: &str = "correctness.off_by_one";
@@ -85,7 +85,8 @@ async fn pattern_schedule(
     .bind(material)
     .bind(pattern)
     .fetch_optional(pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.as_ref().map(schedule_of))
 }
 
@@ -100,7 +101,8 @@ async fn lesson_schedule(
     .bind(program)
     .bind(lesson)
     .fetch_optional(pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.as_ref().map(schedule_of))
 }
 
@@ -108,7 +110,7 @@ async fn count(pool: &SqlitePool, sql: &str) -> Result<i64> {
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// A course of two modules of two lessons, the first lesson current.
@@ -295,7 +297,10 @@ async fn hand_out(database: &Database, drill: &str, state: State) -> Result<()> 
 }
 
 async fn stored(pool: &SqlitePool, id: &str) -> Result<StoredDrill> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repository::find_in(&mut connection, id)
         .await?
         .ok_or_else(|| AppError::InternalError(format!("No drill {id}.")))
@@ -327,7 +332,10 @@ async fn pattern_states(
     taking: &[&str],
 ) -> Result<Vec<PatternDue>> {
     let taking: Vec<String> = taking.iter().map(|id| (*id).to_owned()).collect();
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::pattern_states_in(&mut connection, material, &taking).await
 }
 
@@ -337,7 +345,10 @@ async fn standings(
     material: &Material,
     taking: Option<&str>,
 ) -> Result<Vec<LessonStanding>> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::lesson_states_in(&mut connection, program, material, taking).await
 }
 
@@ -356,7 +367,10 @@ fn pending_of(all: &[LessonStanding]) -> Vec<bool> {
 }
 
 async fn basis(pool: &SqlitePool, program: &str, lesson: &str) -> Result<String> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::fit_basis_in(&mut connection, program, lesson).await
 }
 
@@ -701,7 +715,10 @@ async fn a_code_drill_with_no_lesson_issue_rates_its_lesson_by_every_rated_issue
 }
 
 async fn drilled_by(pool: &SqlitePool, program_id: &str, lesson_id: &str) -> Result<bool> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::repository::drills_lesson_in(&mut connection, program_id, lesson_id).await
 }
 
@@ -930,7 +947,8 @@ async fn lessons_come_in_course_order_without_replaced_or_skipped_ones() -> Resu
             .bind(state)
             .bind(lesson)
             .execute(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let left = standings(&pool, &course, &code, None).await?;
     assert_eq!(ids(&left), [all[0].as_str(), all[3].as_str()]);
@@ -938,12 +956,14 @@ async fn lessons_come_in_course_order_without_replaced_or_skipped_ones() -> Resu
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&all[3])
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_programs SET current_lesson_id=? WHERE id=?")
         .bind(&all[3])
         .bind(&course)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let marked = standings(&pool, &course, &code, None).await?;
     let (first, last) = (standing(&marked, &all[0]), standing(&marked, &all[3]));
     assert_eq!((first.current, first.completed), (false, false));
@@ -1068,7 +1088,10 @@ async fn a_lesson_recorded_as_not_fitting_passages_on_the_current_basis_does_not
 }
 
 async fn fits_code(pool: &SqlitePool, course: &str, lesson: &str, language: &str) -> Result<bool> {
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::lesson_fits_in(&mut connection, course, lesson, &Material::code(language)).await
 }
 
@@ -1120,11 +1143,13 @@ async fn a_code_check_made_on_another_basis_or_that_said_the_lesson_teaches_does
         sqlx::query_as("SELECT basis FROM learning_drill_code_checks WHERE lesson_id=?")
             .bind(&first)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     sqlx::query("UPDATE learning_drill_code_checks SET basis='another basis'")
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         fits_code(&pool, &course, &first, "python").await?,
         "a verdict on another basis no longer stands"
@@ -1133,16 +1158,19 @@ async fn a_code_check_made_on_another_basis_or_that_said_the_lesson_teaches_does
     sqlx::query("UPDATE learning_drill_code_checks SET basis=?")
         .bind(&current)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!fits_code(&pool, &course, &first, "python").await?);
     let objective: String = sqlx::query_scalar("SELECT objective FROM learning_lessons WHERE id=?")
         .bind(&first)
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_lessons SET objective='Another objective' WHERE id=?")
         .bind(&first)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         fits_code(&pool, &course, &first, "python").await?,
         "the lesson's objective changed, so the question is asked again"
@@ -1152,10 +1180,12 @@ async fn a_code_check_made_on_another_basis_or_that_said_the_lesson_teaches_does
         .bind(&objective)
         .bind(&first)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_drill_code_checks SET teaches=1")
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(fits_code(&pool, &course, &first, "python").await?);
     Ok(())
 }
@@ -1192,7 +1222,8 @@ async fn changing_a_source_of_the_course_ends_a_record_made_before() -> Result<(
     sqlx::query("UPDATE learning_source_library SET deleted_at=5 WHERE program_id=?")
         .bind(&course)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let all = standings(&pool, &course, &passage, None).await?;
     assert!(
         standing(&all, &lesson).fits,
@@ -1215,26 +1246,36 @@ async fn the_basis_of_a_fit_changes_with_the_lessons_blocks_and_the_courses_sour
     assert_eq!(basis(&pool, &course, &lesson).await?, start);
 
     let block = "INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json) VALUES(?,0,'recap','Title','Body','[]')";
-    sqlx::query(block).bind(&neighbour).execute(&pool).await?;
+    sqlx::query(block)
+        .bind(&neighbour)
+        .execute(&pool)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         basis(&pool, &course, &lesson).await?,
         start,
         "another lesson's blocks are not this lesson's"
     );
-    sqlx::query(block).bind(&lesson).execute(&pool).await?;
+    sqlx::query(block)
+        .bind(&lesson)
+        .execute(&pool)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let with_block = basis(&pool, &course, &lesson).await?;
     assert_ne!(with_block, start);
     sqlx::query("UPDATE learning_blocks SET body='Another body' WHERE lesson_id=?")
         .bind(&lesson)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let edited = basis(&pool, &course, &lesson).await?;
     assert_ne!(edited, with_block);
 
     sqlx::query("UPDATE learning_source_library SET deleted_at=5 WHERE program_id=?")
         .bind(&other.summary.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         basis(&pool, &course, &lesson).await?,
         edited,
@@ -1243,7 +1284,8 @@ async fn the_basis_of_a_fit_changes_with_the_lessons_blocks_and_the_courses_sour
     sqlx::query("UPDATE learning_source_library SET deleted_at=5 WHERE program_id=?")
         .bind(&course)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_ne!(basis(&pool, &course, &lesson).await?, edited);
     Ok(())
 }
@@ -1296,12 +1338,12 @@ async fn deleting_a_course_removes_its_schedules_and_fits_and_keeps_its_drills_w
             .bind(&course)
             .bind(lesson)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("INSERT INTO learning_drill_lesson_fits(program_id,lesson_id,material,fits,basis,decided_at) VALUES(?,?,'passage',0,'b',1)")
             .bind(&course)
             .bind(lesson)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     assert_eq!(
         stored(&pool, "first").await?.lesson_id.as_deref(),
@@ -1311,7 +1353,8 @@ async fn deleting_a_course_removes_its_schedules_and_fits_and_keeps_its_drills_w
     sqlx::query("DELETE FROM learning_lessons WHERE id=?")
         .bind(&second)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let orphaned = stored(&pool, "second").await?;
     assert_eq!(orphaned.lesson_id, None);
     assert_eq!(orphaned.program_id.as_deref(), Some(course.as_str()));
@@ -1331,7 +1374,8 @@ async fn deleting_a_course_removes_its_schedules_and_fits_and_keeps_its_drills_w
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&course)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         count(
             &pool,
@@ -1396,7 +1440,7 @@ async fn versions_of(pool: &SqlitePool, program_id: &str) -> Result<Vec<String>>
         .bind(program_id)
         .fetch_all(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Stores a verdict of the passage check on the bytes `start..end` of the version `version`.
@@ -1431,18 +1475,22 @@ async fn deleting_a_lesson_removes_its_passage_checks() -> Result<()> {
     let lessons = lessons_of(&pool, &program).await?;
     let versions = versions_of(&pool, &program).await?;
     for lesson in lessons.iter().take(2) {
-        insert_check(&pool, &program, lesson, &versions[0], (0, 10), 1).await?;
+        insert_check(&pool, &program, lesson, &versions[0], (0, 10), 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
     sqlx::query("DELETE FROM learning_lessons WHERE id=?")
         .bind(&lessons[1])
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count(&pool, CHECKS).await?, 1);
     let kept: String = sqlx::query_scalar("SELECT lesson_id FROM learning_drill_passage_checks")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, lessons[0]);
     Ok(())
 }
@@ -1456,18 +1504,22 @@ async fn deleting_a_course_removes_its_passage_checks() -> Result<()> {
     for owner in [&program, &other] {
         let lesson = lessons_of(&pool, owner).await?[0].clone();
         let version = versions_of(&pool, owner).await?[0].clone();
-        insert_check(&pool, owner, &lesson, &version, (0, 10), 0).await?;
+        insert_check(&pool, owner, &lesson, &version, (0, 10), 0)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&program)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count(&pool, CHECKS).await?, 1);
     let kept: String = sqlx::query_scalar("SELECT program_id FROM learning_drill_passage_checks")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, other);
     Ok(())
 }
@@ -1481,18 +1533,22 @@ async fn deleting_a_source_version_removes_its_passage_checks() -> Result<()> {
     let versions = versions_of(&pool, &program).await?;
     assert!(versions.len() >= 2, "{versions:?}");
     for version in versions.iter().take(2) {
-        insert_check(&pool, &program, &lesson, version, (0, 10), 1).await?;
+        insert_check(&pool, &program, &lesson, version, (0, 10), 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
     sqlx::query("DELETE FROM learning_source_versions WHERE id=?")
         .bind(&versions[0])
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count(&pool, CHECKS).await?, 1);
     let kept: String = sqlx::query_scalar("SELECT version_id FROM learning_drill_passage_checks")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, versions[1]);
     Ok(())
 }
@@ -1574,18 +1630,22 @@ async fn deleting_a_lesson_removes_its_code_check() -> Result<()> {
     let program = course(&database).await?;
     let lessons = lessons_of(&pool, &program).await?;
     for lesson in lessons.iter().take(2) {
-        insert_code_check(&pool, &program, lesson, 1).await?;
+        insert_code_check(&pool, &program, lesson, 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CODE_CHECKS).await?, 2);
 
     sqlx::query("DELETE FROM learning_lessons WHERE id=?")
         .bind(&lessons[1])
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count(&pool, CODE_CHECKS).await?, 1);
     let kept: String = sqlx::query_scalar("SELECT lesson_id FROM learning_drill_code_checks")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, lessons[0]);
     Ok(())
 }
@@ -1598,18 +1658,22 @@ async fn deleting_a_course_removes_its_code_checks() -> Result<()> {
     let other = course(&database).await?;
     for owner in [&program, &other] {
         let lesson = lessons_of(&pool, owner).await?[0].clone();
-        insert_code_check(&pool, owner, &lesson, 0).await?;
+        insert_code_check(&pool, owner, &lesson, 0)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CODE_CHECKS).await?, 2);
 
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&program)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count(&pool, CODE_CHECKS).await?, 1);
     let kept: String = sqlx::query_scalar("SELECT program_id FROM learning_drill_code_checks")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, other);
     Ok(())
 }

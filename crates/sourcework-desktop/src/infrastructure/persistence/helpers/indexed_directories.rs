@@ -4,7 +4,7 @@
 //! FileAccessConfig allowed_roots at application startup.
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 
 /// Query unique top-level indexed directories from documents table

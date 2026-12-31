@@ -478,14 +478,11 @@ fn find_image_rides_the_web_search_toggle() {
 
 #[test]
 fn every_registered_builtin_tool_is_classified_for_chat_turns() {
-    use crate::function_calling::trait_def::FunctionRegistryTrait;
-
-    let registry = crate::function_calling::registry::init_function_registry().unwrap();
-    for tool in registry.list_tools() {
+    for tool in crate::function_calling::registry::all_builtin_tool_definitions().unwrap() {
         let name = tool.name.as_str();
         assert!(
             CORE_TOOL_NAMES.contains(&name) || OPTIONAL_BUILTIN_TOOL_NAMES.contains(&name),
-            "built-in tool '{name}' is registered in init_function_registry() but missing from \
+            "built-in tool '{name}' is defined in all_builtin_tool_definitions() but missing from \
              CORE_TOOL_NAMES and OPTIONAL_BUILTIN_TOOL_NAMES, so build_llm_tool_definitions would drop it"
         );
     }

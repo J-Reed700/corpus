@@ -8,7 +8,8 @@ use crate::practice::session::observe::{
 };
 use crate::practice::session::policy::{policy_for, Cue, Event};
 use crate::practice::session::ports::{
-    Aids, At, CheckFinished, CheckStart, Checks, Clock, Debriefer, SessionStore,
+    Aids, At, CheckFinished, CheckStart, Checks, Clock, Debriefer, SessionCueOffer,
+    SessionFinisher, SessionReader, SessionStore, SessionTurnStore,
 };
 use crate::practice::session::rating::rating;
 use crate::practice::session::record::{Applied, Finish, Help, NewHint, NewSession, Op, Session};
@@ -52,8 +53,8 @@ pub struct CheckAsk<'a> {
 }
 
 /// The services a session's commands use.
-pub struct PracticeSessions<'a> {
-    pub store: &'a dyn SessionStore,
+pub struct PracticeSessions<'a, S: ?Sized = dyn SessionStore + 'a> {
+    pub store: &'a S,
     pub kinds: &'a Kinds,
     pub aids: &'a dyn Aids,
     pub checks: &'a dyn Checks,
@@ -65,7 +66,7 @@ fn count(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
 
-impl PracticeSessions<'_> {
+impl<S: SessionReader + ?Sized> PracticeSessions<'_, S> {
     fn kind_of(&self, session: &Session) -> Result<&Kind> {
         self.kinds.get(&session.exercise.kind)
     }
@@ -73,7 +74,9 @@ impl PracticeSessions<'_> {
     async fn read(&self, at: &At<'_>) -> Result<Session> {
         self.store.session(at.program_id, at.session_id).await
     }
+}
 
+impl<S: SessionReader + SessionCueOffer + ?Sized> PracticeSessions<'_, S> {
     /// Reports something that happened in a session, so the setting's policy may offer the counterpart a cue.
     pub async fn happened(&self, at: &At<'_>, event: Event) -> Result<()> {
         let session = self.read(at).await?;
@@ -88,7 +91,70 @@ impl PracticeSessions<'_> {
         }
         Ok(())
     }
+}
 
+impl<S: SessionReader + SessionCueOffer + SessionTurnStore + ?Sized> PracticeSessions<'_, S> {
+    pub async fn send_turn(
+        &self,
+        at: &At<'_>,
+        op: &Op<'_>,
+        content: &str,
+        piece: &Piece,
+        spoken: bool,
+        expected_revision: i64,
+    ) -> Result<()> {
+        validate_learner_turn(content)?;
+        let content = content.trim();
+        let applied = self
+            .store
+            .append_turn(at, op, content, piece, expected_revision, self.clock.now())
+            .await?;
+        if matches!(applied, Applied::Done(())) {
+            self.happened(at, Event::LearnerMessage { spoken }).await?;
+        }
+        Ok(())
+    }
+}
+
+impl<S: SessionReader + SessionFinisher + ?Sized> PracticeSessions<'_, S> {
+    /// Debriefs the session and writes what it leaves behind once; a session already finished is left as it is.
+    pub async fn finish(&self, at: &At<'_>, op: &Op<'_>, piece: &Piece) -> Result<()> {
+        let session = self.read(at).await?;
+        if session.row.finished_at.is_some() {
+            return Ok(());
+        }
+        let kind = self.kind_of(&session)?;
+        let debrief = self
+            .debriefer
+            .debrief(kind, &session.debrief(piece.clone()))
+            .await?;
+        let (passed, total) = submit_counts(&session);
+        let help = if session.settings.contains(&Setting::Coached) {
+            Help::Full
+        } else {
+            Help::HintsOnly
+        };
+        self.store
+            .finish(
+                at,
+                op,
+                &Finish {
+                    debrief: &debrief,
+                    model: self.aids.model_name(),
+                    rating: rating(&outcome(&session)),
+                    draft: piece,
+                    passed,
+                    total,
+                    help,
+                    hints: count(session.hints.len()),
+                },
+                self.clock.now(),
+            )
+            .await
+    }
+}
+
+impl<S: SessionStore + ?Sized> PracticeSessions<'_, S> {
     /// Starts a session and returns its id.
     pub async fn start(&self, op: &Op<'_>, start: &Start<'_>) -> Result<String> {
         let kinds = self.kinds;
@@ -244,27 +310,6 @@ impl PracticeSessions<'_> {
             .await
     }
 
-    pub async fn send_turn(
-        &self,
-        at: &At<'_>,
-        op: &Op<'_>,
-        content: &str,
-        piece: &Piece,
-        spoken: bool,
-        expected_revision: i64,
-    ) -> Result<()> {
-        validate_learner_turn(content)?;
-        let content = content.trim();
-        let applied = self
-            .store
-            .append_turn(at, op, content, piece, expected_revision, self.clock.now())
-            .await?;
-        if matches!(applied, Applied::Done(())) {
-            self.happened(at, Event::LearnerMessage { spoken }).await?;
-        }
-        Ok(())
-    }
-
     /// Answers the pending cue, if there is one. On failure the cue goes back unless a newer one arrived.
     pub async fn respond(&self, at: &At<'_>) -> Result<()> {
         let Some(cue) = self.store.take_cue(at).await? else {
@@ -357,41 +402,5 @@ impl PracticeSessions<'_> {
 
     pub async fn reveal_solution(&self, at: &At<'_>, op: &Op<'_>) -> Result<()> {
         self.store.reveal_solution(at, op, self.clock.now()).await
-    }
-
-    /// Debriefs the session and writes what it leaves behind once; a session already finished is left as it is.
-    pub async fn finish(&self, at: &At<'_>, op: &Op<'_>, piece: &Piece) -> Result<()> {
-        let session = self.read(at).await?;
-        if session.row.finished_at.is_some() {
-            return Ok(());
-        }
-        let kind = self.kind_of(&session)?;
-        let debrief = self
-            .debriefer
-            .debrief(kind, &session.debrief(piece.clone()))
-            .await?;
-        let (passed, total) = submit_counts(&session);
-        let help = if session.settings.contains(&Setting::Coached) {
-            Help::Full
-        } else {
-            Help::HintsOnly
-        };
-        self.store
-            .finish(
-                at,
-                op,
-                &Finish {
-                    debrief: &debrief,
-                    model: self.aids.model_name(),
-                    rating: rating(&outcome(&session)),
-                    draft: piece,
-                    passed,
-                    total,
-                    help,
-                    hints: count(session.hints.len()),
-                },
-                self.clock.now(),
-            )
-            .await
     }
 }

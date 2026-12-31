@@ -3,7 +3,7 @@
 //! service or connection outage.
 use super::*;
 use sourcework_core::shared::error::ErrorClass;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     Backoff, Deferral, JobFailure, JobKindConfig, JobRecord, RecoveryPolicy,
 };
 

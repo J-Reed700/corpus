@@ -4,13 +4,13 @@ use super::*;
 #[specta::specta]
 pub async fn start_learning_generation_job(
     request: StartLearningGenerationJobRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     let job = repo.start_job(&request).await.map_err(ApiError::from)?;
-    container.jobs().submitted(&job.id).await;
+    state.jobs().submitted(&job.id).await;
     Ok(job)
 }
 
@@ -18,14 +18,14 @@ pub async fn start_learning_generation_job(
 #[specta::specta]
 pub async fn cancel_learning_generation_job(
     request: LearningGenerationJobActionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
-    cancel_generation_job(container.database(), container.jobs(), &request).await
+    cancel_generation_job(state.database(), state.jobs(), &request).await
 }
 
 pub(crate) async fn cancel_generation_job(
-    db: &sourcework_core::shared::persistence::Database,
-    jobs: &sourcework_core::shared::runtime::jobs::JobRuntime,
+    db: &sourcework_runtime::persistence::Database,
+    jobs: &sourcework_runtime::jobs::JobRuntime,
     request: &LearningGenerationJobActionRequestDto,
 ) -> Result<LearningGenerationJob, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
@@ -60,13 +60,13 @@ pub(crate) async fn cancel_generation_job(
 #[specta::specta]
 pub async fn retry_learning_generation_job(
     request: LearningGenerationJobActionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     let job = repo.retry_job(&request).await.map_err(ApiError::from)?;
-    container.jobs().submitted(&job.id).await;
+    state.jobs().submitted(&job.id).await;
     Ok(job)
 }
 
@@ -74,16 +74,16 @@ pub async fn retry_learning_generation_job(
 #[specta::specta]
 pub async fn prioritize_learning_generation_job(
     request: LearningGenerationJobActionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     let job = repo
         .prioritize_job(&request)
         .await
         .map_err(ApiError::from)?;
-    container.jobs().submitted(&job.id).await;
+    state.jobs().submitted(&job.id).await;
     Ok(job)
 }
 
@@ -91,17 +91,17 @@ pub async fn prioritize_learning_generation_job(
 #[specta::specta]
 pub async fn reset_learning_lesson_preparation(
     request: ResetLearningLessonPreparationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ResetLearningLessonPreparationResultDto, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     let result = repo
         .reset_lesson_preparation(&request)
         .await
         .map_err(ApiError::from)?;
     for job_id in &result.cancelled_job_ids {
-        container.jobs().cancelled(job_id).await;
+        state.jobs().cancelled(job_id).await;
     }
     Ok(result)
 }
@@ -110,10 +110,10 @@ pub async fn reset_learning_lesson_preparation(
 #[specta::specta]
 pub async fn get_learning_generation_job(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningGenerationJob, ApiError> {
     crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .job(&id)
     .await
@@ -121,23 +121,23 @@ pub async fn get_learning_generation_job(
 }
 
 pub(super) fn generation_worker(
-    container: &Container,
+    state: &LearningState,
     runtimes: BuiltinRuntimes,
     course_setups: crate::features::learning::course_setup::CourseSetups,
 ) -> crate::features::learning::generation_jobs::LessonGenerationWorker {
-    let model_container = container.clone();
-    let source_deps = source_deps(container);
+    let model_state = state.clone();
+    let source_deps = source_deps(state);
     crate::features::learning::generation_jobs::LessonGenerationWorker {
         course_setups,
         runtimes,
-        research_web: Some(container.web_service()),
-        verifier: Some(super::audit::container_verifier(container)),
-        database: container.database().clone(),
-        courses: container.course_indexes().cloned(),
+        research_web: Some(state.web_service()),
+        verifier: Some(super::audit::learning_state_verifier(state)),
+        database: state.database().clone(),
+        courses: state.course_indexes().cloned(),
         load_llm: std::sync::Arc::new(move || {
-            let container = model_container.clone();
+            let state = model_state.clone();
             Box::pin(async move {
-                container
+                state
                     .learning_llm(
                         crate::features::learning::model_requirements::lesson_preparation(),
                     )
@@ -158,10 +158,6 @@ pub(super) fn generation_worker(
 mod tests {
     use super::cancel_generation_job;
     use sourcework_core::shared::error::Result;
-    use sourcework_core::shared::persistence::Database;
-    use sourcework_core::shared::runtime::jobs::{
-        JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
-    };
     use sourcework_learning::curriculum::{LearningGenerationJobKind, LearningGenerationJobStatus};
     use sourcework_learning::curriculum_repository::{
         LearningCurriculumRepository, LESSON_PREPARATION,
@@ -171,6 +167,10 @@ mod tests {
         LearningGenerationJobActionRequestDto, StartLearningGenerationJobRequestDto,
     };
     use sourcework_learning::repository::LearningRepository;
+    use sourcework_runtime::jobs::{
+        JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
+    };
+    use sourcework_runtime::persistence::Database;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::{mpsc, Notify};
@@ -196,7 +196,7 @@ mod tests {
             }
         }
 
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory().await?;
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory().await?;
         let db = Database::new(pool.clone());
         let mut program = sourcework_learning::test_support::fixture();
         program.summary.status = LearningProgramStatus::Active;
@@ -206,7 +206,8 @@ mod tests {
         )
         .bind(&program.summary.id)
         .fetch_all(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(lesson_ids.len(), 2);
 
         let repo = LearningCurriculumRepository::new(db.clone());

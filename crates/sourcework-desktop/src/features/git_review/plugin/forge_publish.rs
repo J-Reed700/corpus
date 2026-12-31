@@ -3,7 +3,7 @@
 //! reaches any of them.
 
 use super::{args, parse_comment, parse_comments};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     CommentDto, DiscussionDto, PublishModeDto, ReviewVerdictDto, SubmitOutcomeDto, TimelineItemDto,
 };
@@ -19,11 +19,11 @@ use tauri::State;
 pub async fn git_review_set_publish_mode(
     comment_ids: Vec<String>,
     mode: PublishModeDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .publish()
         .set_publish_mode(&comments, PublishState::from(mode))
@@ -37,11 +37,11 @@ pub async fn git_review_set_publish_mode(
 pub async fn git_review_comment_now(
     comment_id: String,
     as_file: Option<bool>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<CommentDto, ApiError> {
     let comment = parse_comment(&comment_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .publish()
         .comment_now(&comment, as_file.unwrap_or(false))
@@ -58,12 +58,12 @@ pub async fn git_review_submit_forge_review(
     body: String,
     verdict: ReviewVerdictDto,
     file_comment_ids: Option<Vec<String>>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<SubmitOutcomeDto, ApiError> {
     let id = args::review_id(&review_id)?;
     let as_file = parse_comments(&file_comment_ids.unwrap_or_default())?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .publish()
         .submit_review(&id, &body, verdict.into(), &as_file)
@@ -76,11 +76,11 @@ pub async fn git_review_submit_forge_review(
 pub async fn git_review_set_forge_resolved(
     discussion_id: String,
     resolved: bool,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<DiscussionDto, ApiError> {
     let discussion = DiscussionId::parse(&discussion_id).map_err(AppError::from)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .publish()
         .set_resolved(&discussion, resolved)
@@ -93,11 +93,11 @@ pub async fn git_review_set_forge_resolved(
 pub async fn git_review_post_timeline_comment(
     review_id: String,
     body: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<TimelineItemDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .forge()
         .publish()
         .post_timeline_comment(&id, &body)

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::features::recent::repository::RecentDocumentsRepository;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::RecentDocumentsRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct RecentDi {

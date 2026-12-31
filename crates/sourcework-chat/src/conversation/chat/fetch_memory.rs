@@ -285,7 +285,7 @@ pub(in crate::conversation::chat) fn fetch_offset(arguments: &serde_json::Value)
 }
 
 fn normalize(url: &str) -> String {
-    sourcework_core::shared::http::url_identity::identity(url)
+    sourcework_http::url_identity::identity(url)
 }
 
 /// Keep the reason short — it is repeated in the prompt every round.

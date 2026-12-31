@@ -1,6 +1,5 @@
 //! Setting, clearing and reading the active chat, utility and embedding models.
 use super::*;
-use sourcework_core::application::ports::EmbeddingPort;
 
 /// Set the active chat model
 ///
@@ -8,13 +7,13 @@ use sourcework_core::application::ports::EmbeddingPort;
 /// Only one model can be active at a time (enforced by database trigger).
 /// Called by gateway - async dispatch.
 pub async fn set_active_chat_model_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
 ) -> Result<(), AppError> {
-    let repository = container.downloaded_models();
-    let active_models = container.active_models();
-    let validated_model_id = container
-        .security_context()
+    let repository = Arc::clone(&state.downloaded_models);
+    let active_models = Arc::clone(&state.active_models);
+    let validated_model_id = state
+        .security_context
         .input_validator()
         .validate_model_name(model_id)?;
 
@@ -39,8 +38,8 @@ pub async fn set_active_chat_model_impl(
 ///
 /// Deactivates the currently active chat model.
 /// Called by gateway - async dispatch.
-pub async fn clear_active_chat_model_impl(container: &Container) -> Result<(), AppError> {
-    let active_models = container.active_models();
+pub async fn clear_active_chat_model_impl(state: &ModelManagementState) -> Result<(), AppError> {
+    let active_models = Arc::clone(&state.active_models);
 
     let use_case = ClearActiveChatModelUseCase::new(active_models);
 
@@ -60,19 +59,21 @@ pub async fn clear_active_chat_model_impl(container: &Container) -> Result<(), A
 ///
 /// Deactivates the currently active embedding model.
 /// Called by gateway - async dispatch.
-pub async fn clear_active_embedding_model_impl(container: &Container) -> Result<(), AppError> {
-    let active_models = container.active_models();
+pub async fn clear_active_embedding_model_impl(
+    state: &ModelManagementState,
+) -> Result<(), AppError> {
+    let active_models = Arc::clone(&state.active_models);
 
     let use_case = ClearActiveEmbeddingModelUseCase::new(active_models);
-    let _switch = container.engines().embedding_switch.lock().await;
+    let _switch = state.embedding_switch.lock().await;
 
     match use_case.execute().await {
         Ok(()) => {
             info!("Active embedding model cleared");
-            container.invalidate_embedding_cache();
-            container.search.runtime_index().unbind().await?;
-            container.query_cache().invalidate_corpus();
-            container.refresh_summary_tier().await;
+            state.invalidate_embedding_cache();
+            state.runtime_index.unbind().await?;
+            state.query_cache.invalidate_corpus();
+            state.refresh_summary_tier().await;
             info!("Embedding cache invalidated, vector index unbound, and caches refreshed");
             Ok(())
         }
@@ -88,14 +89,14 @@ pub async fn clear_active_embedding_model_impl(container: &Container) -> Result<
 /// Returns the model currently set as active for chat, or None if no model is active.
 /// Called by gateway - async dispatch.
 pub async fn get_active_chat_model_typed(
-    container: &Container,
+    state: &ModelManagementState,
 ) -> Result<Option<DownloadedModelResponse>, AppError> {
-    let active_models = container.active_models();
+    let active_models = Arc::clone(&state.active_models);
     let use_case = GetActiveChatModelUseCase::new(active_models);
 
     match use_case.execute().await {
         Ok(maybe_model) => {
-            let facts = ModelFacts::read(container).await;
+            let facts = ModelFacts::read(state).await;
             let response: Option<DownloadedModelResponse> =
                 maybe_model.map(|m| DownloadedModelResponse::from_model(m, &facts));
             Ok(response)
@@ -112,14 +113,14 @@ pub async fn get_active_chat_model_typed(
 /// Returns the model currently set as active for embeddings, or None if no model is active.
 /// Called by gateway - async dispatch.
 pub async fn get_active_embedding_model_typed(
-    container: &Container,
+    state: &ModelManagementState,
 ) -> Result<Option<DownloadedModelResponse>, AppError> {
-    let active_models = container.active_models();
+    let active_models = Arc::clone(&state.active_models);
     let use_case = GetActiveEmbeddingModelUseCase::new(active_models);
 
     match use_case.execute().await {
         Ok(maybe_model) => {
-            let facts = ModelFacts::read(container).await;
+            let facts = ModelFacts::read(state).await;
             let response: Option<DownloadedModelResponse> =
                 maybe_model.map(|m| DownloadedModelResponse::from_model(m, &facts));
             Ok(response)
@@ -139,13 +140,13 @@ pub async fn get_active_embedding_model_typed(
 /// (which have no on-disk files) can be activated without false-positive
 /// "not downloaded" errors. Called by gateway - async dispatch.
 pub async fn set_active_utility_model_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
 ) -> Result<(), AppError> {
-    let repository = container.downloaded_models();
-    let active_models = container.active_models();
-    let validated_model_id = container
-        .security_context()
+    let repository = Arc::clone(&state.downloaded_models);
+    let active_models = Arc::clone(&state.active_models);
+    let validated_model_id = state
+        .security_context
         .input_validator()
         .validate_model_name(model_id)?;
 
@@ -166,9 +167,9 @@ pub async fn set_active_utility_model_impl(
 }
 
 /// Clear the active utility model — reverts HyDE/router back to the chat model.
-pub async fn clear_active_utility_model_impl(container: &Container) -> Result<(), AppError> {
-    let repository = container.downloaded_models();
-    let active_models = container.active_models();
+pub async fn clear_active_utility_model_impl(state: &ModelManagementState) -> Result<(), AppError> {
+    let repository = Arc::clone(&state.downloaded_models);
+    let active_models = Arc::clone(&state.active_models);
 
     let use_case = SetActiveUtilityModelUseCase::new(repository, active_models);
 
@@ -193,20 +194,20 @@ pub async fn clear_active_utility_model_impl(container: &Container) -> Result<()
 /// established once, up front, and used both to prepare and to activate.
 /// Called by gateway - async dispatch.
 pub async fn set_active_embedding_model_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
 ) -> Result<(), AppError> {
-    let repository = container.downloaded_models();
-    let active_models = container.active_models();
-    let validated_model_id = container
-        .security_context()
+    let repository = Arc::clone(&state.downloaded_models);
+    let active_models = Arc::clone(&state.active_models);
+    let validated_model_id = state
+        .security_context
         .input_validator()
         .validate_model_name(model_id)?;
 
     let use_case = SetActiveEmbeddingModelUseCase::new(repository, active_models);
 
-    let candidate = container
-        .downloaded_models()
+    let candidate = state
+        .downloaded_models
         .find_by_model_id(&validated_model_id)
         .await?
         .ok_or_else(|| AppError::NotFound("Embedding model not found".to_owned()))?;
@@ -225,12 +226,12 @@ pub async fn set_active_embedding_model_impl(
     };
     // Until the switch is saved, the vectors prepared below belong to no model
     // the app knows: the lock keeps maintenance from removing them as stale.
-    let _switch = container.engines().embedding_switch.lock().await;
+    let _switch = state.embedding_switch.lock().await;
     let load_identity = identity.clone();
-    let model = container
+    let model = state
         .open_embedding_for_activation(&candidate, load_identity)
         .await?;
-    sourcework_store::embedding::prepare::prepare(container.database(), model.as_ref()).await?;
+    sourcework_store::embedding::prepare::prepare(&state.database, model.as_ref()).await?;
 
     match use_case
         .activate(&validated_model_id, Some(&identity))
@@ -239,39 +240,14 @@ pub async fn set_active_embedding_model_impl(
         Ok(()) => {
             info!(model_id = %validated_model_id, "Active embedding model set");
 
-            container.invalidate_embedding_cache();
-            container.query_cache().invalidate_corpus();
-            bind_index_in_background(container, model);
+            state.invalidate_embedding_cache();
+            state.query_cache.invalidate_corpus();
+            state.bind_index_in_background(model);
             info!("Embedding cache invalidated; the vector index follows");
             Ok(())
         }
         Err(e) => Err(embedding_activation_failed(&validated_model_id, e)),
     }
-}
-
-/// Bind the vector index to the model just made active, then refresh what was
-/// built on the old one.
-///
-/// The switch is saved, so it neither waits for this nor fails with it: a bind
-/// waits for running imports to pause. The first use of the model binds it too,
-/// before any search asks the index.
-fn bind_index_in_background(container: &Container, model: Box<dyn EmbeddingPort>) {
-    let runtime_index = container.search.runtime_index();
-    let query_cache = Arc::clone(container.query_cache());
-    let app = container.runtime().app_handle.clone();
-    container.core.background().spawn(async move {
-        if let Err(error) = runtime_index.bind_first(model.as_ref()).await {
-            tracing::warn!(%error, "Could not bind the vector index to the new embedding model yet");
-            return;
-        }
-        query_cache.invalidate_corpus();
-        if let Some(container) = app
-            .as_ref()
-            .and_then(tauri::Manager::try_state::<Container>)
-        {
-            container.refresh_summary_tier().await;
-        }
-    });
 }
 
 /// Log a rejected embedding activation; returns the command error.

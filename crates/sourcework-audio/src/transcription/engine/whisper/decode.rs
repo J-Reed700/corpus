@@ -4,11 +4,10 @@
 use candle_core::{IndexOp, Tensor, D};
 use candle_transformers::models::whisper::{self as whisper};
 
-use super::{DecodeResult, LoadedWhisper};
+use super::{with_autorelease_pool, DecodeResult, LoadedWhisper};
 use crate::transcription::engine::audio_decode::{TARGET_SAMPLE_RATE, WHISPER_WINDOW_SAMPLES};
 use sourcework_core::application::ports::transcription_port::TranscriptSegment;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::runtime::with_autorelease_pool;
 
 /// Incremental source of mono 16 kHz PCM windows, each bounded to at most one
 /// 30-second Whisper encoder window ([`WHISPER_WINDOW_SAMPLES`]).

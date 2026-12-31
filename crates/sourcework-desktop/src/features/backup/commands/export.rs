@@ -3,7 +3,7 @@
 
 use crate::features::backup::export_repository::ExportRepository;
 use crate::features::backup::use_cases::{ExportConversationsUseCase, ExportFormat, ExportSummary};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::fs::confinement::confine_to_root;
 use sourcework_core::shared::types::ValidatedFilePath;
@@ -17,9 +17,9 @@ use std::sync::Arc;
 /// what the UI sends — means "the exports root".
 fn resolve_export_root(
     requested: Option<String>,
-    container: &Container,
+    state: &BackupState,
 ) -> Result<PathBuf, AppError> {
-    let exports_root = container.exports_path();
+    let exports_root = state.exports_path.clone();
 
     // repository-barrier-allow: creates the export destination so confinement can canonicalise it.
     std::fs::create_dir_all(&exports_root)
@@ -41,10 +41,9 @@ fn resolve_export_root(
     })
 }
 
-fn export_use_case(container: &Container) -> ExportConversationsUseCase {
-    let use_case = ExportConversationsUseCase::new(Arc::new(ExportRepository::new(
-        container.database().clone(),
-    )));
+fn export_use_case(state: &BackupState) -> ExportConversationsUseCase {
+    let use_case =
+        ExportConversationsUseCase::new(Arc::new(ExportRepository::new(state.database.clone())));
     match sourcework_core::shared::fs::roots::chat_images_root() {
         Ok(root) => use_case.with_chat_images_root(root),
         Err(_) => use_case,
@@ -101,11 +100,11 @@ fn export_use_case(container: &Container) -> ExportConversationsUseCase {
 /// 2. Async directory creation via tokio::fs
 pub async fn export_markdown_impl(
     output_dir: Option<String>,
-    container: &Container,
+    state: &BackupState,
 ) -> Result<ExportSummary, AppError> {
-    let output_root = resolve_export_root(output_dir, container)?;
+    let output_root = resolve_export_root(output_dir, state)?;
 
-    export_use_case(container)
+    export_use_case(state)
         .execute(output_root, ExportFormat::Markdown)
         .await
 }
@@ -184,11 +183,11 @@ pub async fn export_markdown_impl(
 pub async fn export_json_impl(
     output_path: Option<String>,
     pretty: bool,
-    container: &Container,
+    state: &BackupState,
 ) -> Result<ExportSummary, AppError> {
-    let output_root = resolve_export_root(output_path, container)?;
+    let output_root = resolve_export_root(output_path, state)?;
 
-    export_use_case(container)
+    export_use_case(state)
         .execute(output_root, ExportFormat::Json { pretty })
         .await
 }

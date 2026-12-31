@@ -1,6 +1,6 @@
 use sourcework_core::domain::provenance::{LabelSource, OutcomeRecord, ProvenanceRecord};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 
 use super::rows::{provenance_from_row, PROVENANCE_COLUMNS};
@@ -17,7 +17,8 @@ pub(in crate::references::trust) async fn delete_for_labels_in(
             .bind(claim_id)
             .bind(label.as_str())
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -28,7 +29,7 @@ pub(in crate::references::trust) async fn list_in(
 ) -> Result<Vec<OutcomeRecord>> {
     sqlx::query("SELECT id,program_id,lesson_id,claim_id,source_version_id,origin_key,level,claim_kind,decision_sufficient,decision_right,label_source,policy,at FROM source_trust_outcomes ORDER BY at,rowid")
         .fetch_all(&mut *conn)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(outcome_from_row)
         .collect()
@@ -44,7 +45,8 @@ pub(in crate::references::trust) async fn provenance_in(
     sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(source_version_id)
         .fetch_optional(&mut *conn)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .as_ref()
         .map(provenance_from_row)
         .transpose()

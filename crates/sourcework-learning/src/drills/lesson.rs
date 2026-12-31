@@ -3,7 +3,7 @@
 use crate::persistence::decode;
 use sourcework_core::domain::learning::drills::{LessonBrief, LessonSentence};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub(crate) mod repository;
 

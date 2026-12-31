@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::features::initialization::use_cases::InitializeDatabaseUseCase;
 use crate::interfaces::di::Container;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct InitializationDi {

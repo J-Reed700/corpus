@@ -14,7 +14,7 @@ use sourcework_core::application::ports::llm_port::{CompletionRequest, Completio
 use sourcework_core::application::services::model_contract::test_support::taint::{holds, Marks};
 use sourcework_core::application::services::model_contract::test_support::{ScriptedModel, Sent};
 use sourcework_core::domain::learning::practice::work::KindId;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::BTreeSet;
 
 const BEADS: &str = "Beads. A course asks for it when learners string beads.";
@@ -116,7 +116,7 @@ async fn rows(pool: &SqlitePool, program_id: &str) -> Result<Vec<Row>> {
     .bind(program_id)
     .fetch_all(pool)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 type FullRow = (String, String, i64, String, String, i64);
@@ -128,14 +128,15 @@ async fn full_rows(pool: &SqlitePool, program_id: &str) -> Result<Vec<FullRow>> 
     .bind(program_id)
     .fetch_all(pool)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 async fn change_outline(pool: &SqlitePool, lesson_id: &str) -> Result<()> {
     sqlx::query("UPDATE learning_lessons SET title='A different lesson' WHERE id=?")
         .bind(lesson_id)
         .execute(pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -687,11 +688,13 @@ async fn recording_fits_replaces_the_courses_earlier_rows_and_skips_a_deleted_co
     sqlx::query("DELETE FROM learning_practice_fits WHERE program_id=?")
         .bind(&program_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&program_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repo.record_fits(
         &program_id,
         "basis-3",

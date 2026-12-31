@@ -4,9 +4,9 @@
 use super::tests::{builds, course, indexes, pages};
 use super::*;
 use crate::infrastructure::passage_index::testing::{FakeEmbedder, FixedEmbedders};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobStatus, RecoveryPolicy};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobStatus, RecoveryPolicy};
+use sourcework_runtime::persistence::Database;
 use std::time::Duration;
 
 #[tokio::test]

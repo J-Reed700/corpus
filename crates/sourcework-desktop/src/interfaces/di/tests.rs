@@ -183,19 +183,19 @@ mod di_integration_tests {
         let tag_ml = container
             .tags()
             .as_ref()
-            .create_tag("machine-learning", Some("#3b82f6"))
+            .get_or_create("machine-learning", Some("#3b82f6"))
             .await
             .unwrap();
         let tag_ai = container
             .tags()
             .as_ref()
-            .create_tag("artificial-intelligence", Some("#8b5cf6"))
+            .get_or_create("artificial-intelligence", Some("#8b5cf6"))
             .await
             .unwrap();
         let tag_nlp = container
             .tags()
             .as_ref()
-            .create_tag("nlp", Some("#10b981"))
+            .get_or_create("nlp", Some("#10b981"))
             .await
             .unwrap();
 
@@ -364,7 +364,7 @@ mod di_integration_tests {
             .mentions()
             .search_mentions(
                 "Project",
-                sourcework_core::shared::persistence::Page::new(Some(10), None).unwrap(),
+                sourcework_runtime::persistence::Page::new(Some(10), None).unwrap(),
             )
             .await
             .unwrap();
@@ -496,7 +496,7 @@ mod di_integration_tests {
         container
             .tags()
             .as_ref()
-            .create_tag("test-tag", None)
+            .get_or_create("test-tag", None)
             .await
             .unwrap();
 
@@ -518,14 +518,14 @@ mod di_integration_tests {
             .unwrap();
 
         assert_eq!(container.documents().count_documents().await.unwrap(), 2);
-        assert_eq!(container.tags().get_all().await.unwrap().len(), 1);
+        assert_eq!(container.tags().find_all().await.unwrap().len(), 1);
         assert_eq!(container.embeddings().count().await.unwrap(), 0);
 
         // Clear all
         container.clear_all();
 
         assert_eq!(container.documents().count_documents().await.unwrap(), 0);
-        assert_eq!(container.tags().get_all().await.unwrap().len(), 0);
+        assert_eq!(container.tags().find_all().await.unwrap().len(), 0);
         assert_eq!(container.embeddings().count().await.unwrap(), 0);
     }
 

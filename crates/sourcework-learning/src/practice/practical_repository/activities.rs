@@ -48,7 +48,8 @@ impl LearningPracticalRepository {
             sqlx::query_scalar("SELECT 1 FROM learning_runtime_profiles WHERE id=?")
                 .bind(&request.profile_id)
                 .fetch_optional(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_some() {
             return Err(invalid(
                 "This runtime profile already exists; refresh the available environments.",
@@ -103,7 +104,7 @@ impl LearningPracticalRepository {
             let updated = sqlx::query("UPDATE learning_runtime_profiles SET name=?,engine=?,image_id=?,command_json=?,limits_json=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?")
                 .bind(name).bind(engine_name(request.engine)).bind(&request.image_id)
                 .bind(json(&request.command)?).bind(json(&request.limits)?).bind(timestamp)
-                .bind(&request.profile_id).bind(expected).execute(&mut *tx).await?;
+                .bind(&request.profile_id).bind(expected).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if updated.rows_affected() != 1 {
                 return Err(AppError::Conflict(
                     "Runtime profile changed; reload and retry.".into(),
@@ -114,7 +115,7 @@ impl LearningPracticalRepository {
             sqlx::query("INSERT INTO learning_runtime_profiles(id,name,engine,image_id,command_json,limits_json,enabled,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,1,0,?,?)")
                 .bind(&request.profile_id).bind(name).bind(engine_name(request.engine))
                 .bind(&request.image_id).bind(json(&request.command)?).bind(json(&request.limits)?)
-                .bind(timestamp).bind(timestamp).execute(&mut *tx).await?;
+                .bind(timestamp).bind(timestamp).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             0
         };
         operation.record(&mut tx, &result_revision).await?;
@@ -256,12 +257,13 @@ impl LearningPracticalRepository {
         .bind(&request.lesson_id)
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let module_id =
             module_id.ok_or_else(|| AppError::NotFound("Learning lesson not found".into()))?;
         let outcome_ids = sqlx::query_scalar::<_, String>("SELECT id FROM learning_outcome_definitions WHERE program_id=? AND (lesson_id=? OR (lesson_id IS NULL AND module_id=?)) ORDER BY ordinal,id")
             .bind(&request.program_id).bind(&request.lesson_id).bind(&module_id)
-            .fetch_all(&mut *tx).await?;
+            .fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for source_id in &generated.source_version_ids {
             let owned: Option<i64> = sqlx::query_scalar(
                 "SELECT 1 FROM learning_source_versions WHERE program_id=? AND id=?",
@@ -269,7 +271,8 @@ impl LearningPracticalRepository {
             .bind(&request.program_id)
             .bind(source_id)
             .fetch_optional(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid(
                     "Practical activity source version is outside this program.",
@@ -283,7 +286,8 @@ impl LearningPracticalRepository {
                     sqlx::query("SELECT * FROM learning_runtime_profiles WHERE id=? AND enabled=1")
                         .bind(profile_id)
                         .fetch_optional(&mut *tx)
-                        .await?
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                         .ok_or_else(|| invalid("Selected runtime profile is unavailable."))?;
                 (
                     "container",
@@ -314,10 +318,10 @@ impl LearningPracticalRepository {
             .bind(json(&outcome_ids)?).bind(json(&generated.source_version_ids)?)
             .bind(json(&generated.rubric)?).bind(runtime_kind).bind(profile_id)
             .bind(runtime_engine).bind(image_id).bind(command).bind(limits).bind(generator_model)
-            .bind(timestamp).bind(timestamp).execute(&mut *tx).await?;
+            .bind(timestamp).bind(timestamp).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if let Some(runtime) = request.builtin_runtime {
             sqlx::query("UPDATE learning_practical_activities SET builtin_runtime=?,builtin_runtime_version=? WHERE id=?")
-                .bind(runtime.as_str()).bind(runtime.version()).bind(&request.activity_id).execute(&mut *tx).await?;
+                .bind(runtime.as_str()).bind(runtime.version()).bind(&request.activity_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let mut paths = HashSet::new();
         for (ordinal, file) in generated.files.iter().enumerate() {
@@ -332,7 +336,7 @@ impl LearningPracticalRepository {
             sqlx::query("INSERT INTO learning_practical_files(activity_id,ordinal,path,role,content,content_sha256,editable) VALUES(?,?,?,?,?,?,?)")
                 .bind(&request.activity_id).bind(ordinal as i64).bind(&file.path).bind(role)
                 .bind(&file.content).bind(sha256_hex(&file.content))
-                .bind(file.editable as i64).execute(&mut *tx).await?;
+                .bind(file.editable as i64).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         operation.record(&mut tx, &0_i64).await?;
         tx.commit().await?;
@@ -353,7 +357,8 @@ impl LearningPracticalRepository {
             )
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .flatten(),
         };
         let row = match wanted {
@@ -362,13 +367,13 @@ impl LearningPracticalRepository {
                     .bind(id)
                     .bind(program_id)
                     .fetch_optional(&mut *tx)
-                    .await?
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             }
             None => {
                 sqlx::query("SELECT l.id,l.title,l.objective FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? ORDER BY m.ordinal,l.ordinal LIMIT 1")
                     .bind(program_id)
                     .fetch_optional(&mut *tx)
-                    .await?
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             }
         };
         tx.commit().await?;
@@ -424,7 +429,7 @@ impl LearningPracticalRepository {
         activity_id: &str,
     ) -> Result<InternalActivitySnapshot> {
         let row = sqlx::query("SELECT a.*,p.enabled AS runtime_enabled FROM learning_practical_activities a LEFT JOIN learning_runtime_profiles p ON p.id=a.runtime_profile_id WHERE a.program_id=? AND a.id=?")
-            .bind(program_id).bind(activity_id).fetch_optional(&mut *tx).await?
+            .bind(program_id).bind(activity_id).fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(||AppError::NotFound("Practical activity not found".into()))?;
         if row.get::<String, _>("status") != "ready" {
             return Err(invalid("Only ready practical activities can be used."));
@@ -434,7 +439,8 @@ impl LearningPracticalRepository {
         )
         .bind(activity_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut interview_plan = None;
         let mut interview_answers = None;
         let mut files = Vec::new();

@@ -9,7 +9,7 @@
 use super::tombstones::{load_scope_meta_tx, MemoryScopeMeta};
 use super::{db_err, reactivate_memory_tx, ReactivateParams};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::Row;
 
 /// `forgotten_scope_kind` value for an item that had no scope of its own and

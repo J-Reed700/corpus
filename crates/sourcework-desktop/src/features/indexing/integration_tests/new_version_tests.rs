@@ -30,7 +30,7 @@ use sourcework_core::application::ports::{
 use sourcework_core::domain::entities::Document;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 type AfterHash = Box<dyn FnOnce(&Path) + Send>;
 

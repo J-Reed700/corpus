@@ -14,10 +14,10 @@ use crate::service::GitReviewService;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sourcework_core::domain::git_review::{ReviewId, ReviewLens, SnapshotId};
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, RecoveryPolicy,
 };
-use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::sync::{Arc, Weak};
 

@@ -3,7 +3,7 @@
 //! This module provides mock implementations of service traits.
 
 #[cfg(test)]
-use crate::features::tags::TagRepositoryTrait;
+use crate::features::tags::{TagAssignmentStore, TagMutator, TagReader};
 #[cfg(test)]
 use async_trait::async_trait;
 #[cfg(test)]
@@ -337,16 +337,7 @@ impl Default for MockTagRepository {
 
 #[async_trait]
 #[cfg(test)]
-impl TagRepositoryTrait for MockTagRepository {
-    async fn create_tag(
-        &self,
-        name: &str,
-        color: Option<&str>,
-    ) -> Result<sourcework_core::domain::entities::Tag> {
-        let entity = self.get_or_create(name, color).await?;
-        Ok(entity)
-    }
-
+impl TagReader for MockTagRepository {
     async fn find_by_name(
         &self,
         name: &str,
@@ -362,6 +353,52 @@ impl TagRepositoryTrait for MockTagRepository {
         }
     }
 
+    async fn find_by_id(&self, id: &str) -> Result<Option<sourcework_core::domain::entities::Tag>> {
+        Ok(self.tags.read().unwrap().get(id).cloned())
+    }
+
+    async fn find_all(&self) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
+        let mut tags: Vec<_> = self.tags.read().unwrap().values().cloned().collect();
+        tags.sort_by(|a, b| a.name().as_str().cmp(b.name().as_str()));
+        Ok(tags)
+    }
+
+    async fn count(&self) -> Result<usize> {
+        Ok(self.tags.read().unwrap().len())
+    }
+
+    async fn exists(&self, id: &str) -> Result<bool> {
+        Ok(self.tags.read().unwrap().contains_key(id))
+    }
+
+    async fn get_all_with_counts(
+        &self,
+    ) -> Result<Vec<(sourcework_core::domain::entities::Tag, i64)>> {
+        let tags = self.tags.read().unwrap();
+        let document_tags = self.document_tags.read().unwrap();
+
+        // Count how many documents have each tag
+        let mut tag_counts: std::collections::HashMap<String, i64> =
+            std::collections::HashMap::new();
+        for tag_ids in document_tags.values() {
+            for tag_id in tag_ids {
+                *tag_counts.entry(tag_id.clone()).or_insert(0) += 1;
+            }
+        }
+
+        Ok(tags
+            .values()
+            .map(|tag| {
+                let count = *tag_counts.get(tag.id().as_str()).unwrap_or(&0);
+                (tag.clone(), count)
+            })
+            .collect())
+    }
+}
+
+#[async_trait]
+#[cfg(test)]
+impl TagMutator for MockTagRepository {
     async fn get_or_create(
         &self,
         name: &str,
@@ -391,13 +428,15 @@ impl TagRepositoryTrait for MockTagRepository {
         Ok(tag)
     }
 
-    async fn find_by_id(&self, id: &str) -> Result<Option<sourcework_core::domain::entities::Tag>> {
-        Ok(self.tags.read().unwrap().get(id).cloned())
-    }
-
-    async fn find_all(&self) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
-        let mut tags: Vec<_> = self.tags.read().unwrap().values().cloned().collect();
-        tags.sort_by(|a, b| a.name().as_str().cmp(b.name().as_str()));
+    async fn get_or_create_batch(
+        &self,
+        tag_names: Vec<String>,
+    ) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
+        let mut tags = Vec::new();
+        for name in tag_names {
+            let tag = self.get_or_create(&name, None).await?;
+            tags.push(tag);
+        }
         Ok(tags)
     }
 
@@ -419,102 +458,6 @@ impl TagRepositoryTrait for MockTagRepository {
             self.save(entity).await?;
         }
         Ok(())
-    }
-
-    async fn delete(&self, id: &str) -> Result<()> {
-        if let Some(tag) = self.tags.write().unwrap().remove(id) {
-            let name_key = tag.name().as_str().to_lowercase();
-            self.name_index.write().unwrap().remove(&name_key);
-        }
-        Ok(())
-    }
-
-    async fn delete_batch(&self, ids: &[&str]) -> Result<()> {
-        for id in ids {
-            self.delete(id).await?;
-        }
-        Ok(())
-    }
-
-    async fn count(&self) -> Result<usize> {
-        Ok(self.tags.read().unwrap().len())
-    }
-
-    async fn exists(&self, id: &str) -> Result<bool> {
-        Ok(self.tags.read().unwrap().contains_key(id))
-    }
-
-    async fn get_tags_for_document(
-        &self,
-        document_id: &str,
-    ) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
-        let document_tags = self.document_tags.read().unwrap();
-        let tag_ids = document_tags.get(document_id).cloned().unwrap_or_default();
-
-        let tags_lock = self.tags.read().unwrap();
-        let mut tags = Vec::new();
-        for tag_id in tag_ids {
-            if let Some(tag) = tags_lock.get(&tag_id) {
-                tags.push(tag.clone());
-            }
-        }
-        Ok(tags)
-    }
-
-    async fn add_tag_to_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
-        let mut document_tags = self.document_tags.write().unwrap();
-        let tags = document_tags.entry(document_id.to_string()).or_default();
-        if !tags.contains(&tag_id.to_string()) {
-            tags.push(tag_id.to_string());
-        }
-        Ok(())
-    }
-
-    async fn remove_tag_from_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
-        let mut document_tags = self.document_tags.write().unwrap();
-        if let Some(tags) = document_tags.get_mut(document_id) {
-            tags.retain(|id| id != tag_id);
-        }
-        Ok(())
-    }
-
-    async fn find_documents_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
-        let document_tags = self.document_tags.read().unwrap();
-        let mut docs = Vec::new();
-        for (doc_id, tag_ids) in document_tags.iter() {
-            if tag_ids.contains(&tag_id.to_string()) {
-                docs.push(doc_id.clone());
-            }
-        }
-        Ok(docs)
-    }
-
-    async fn find_documents_by_tag_name(&self, _tag_name: &str) -> Result<Vec<String>> {
-        Ok(Vec::new())
-    }
-
-    async fn get_all_with_counts(
-        &self,
-    ) -> Result<Vec<(sourcework_core::domain::entities::Tag, i64)>> {
-        let tags = self.tags.read().unwrap();
-        let document_tags = self.document_tags.read().unwrap();
-
-        // Count how many documents have each tag
-        let mut tag_counts: std::collections::HashMap<String, i64> =
-            std::collections::HashMap::new();
-        for tag_ids in document_tags.values() {
-            for tag_id in tag_ids {
-                *tag_counts.entry(tag_id.clone()).or_insert(0) += 1;
-            }
-        }
-
-        Ok(tags
-            .values()
-            .map(|tag| {
-                let count = *tag_counts.get(tag.id().as_str()).unwrap_or(&0);
-                (tag.clone(), count)
-            })
-            .collect())
     }
 
     async fn update(
@@ -546,15 +489,38 @@ impl TagRepositoryTrait for MockTagRepository {
         Ok(updated_tag)
     }
 
-    async fn add_tags_to_document_by_names(
+    async fn delete(&self, id: &str) -> Result<()> {
+        if let Some(tag) = self.tags.write().unwrap().remove(id) {
+            let name_key = tag.name().as_str().to_lowercase();
+            self.name_index.write().unwrap().remove(&name_key);
+        }
+        Ok(())
+    }
+
+    async fn delete_batch(&self, ids: &[&str]) -> Result<()> {
+        for id in ids {
+            self.delete(id).await?;
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+#[cfg(test)]
+impl TagAssignmentStore for MockTagRepository {
+    async fn get_tags_for_document(
         &self,
-        _document_id: &str,
-        tag_names: Vec<String>,
+        document_id: &str,
     ) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
+        let document_tags = self.document_tags.read().unwrap();
+        let tag_ids = document_tags.get(document_id).cloned().unwrap_or_default();
+
+        let tags_lock = self.tags.read().unwrap();
         let mut tags = Vec::new();
-        for name in tag_names {
-            let tag = self.get_or_create(&name, None).await?;
-            tags.push(tag);
+        for tag_id in tag_ids {
+            if let Some(tag) = tags_lock.get(&tag_id) {
+                tags.push(tag.clone());
+            }
         }
         Ok(tags)
     }
@@ -567,12 +533,45 @@ impl TagRepositoryTrait for MockTagRepository {
         Ok(std::collections::HashMap::new())
     }
 
+    async fn add_tag_to_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
+        let mut document_tags = self.document_tags.write().unwrap();
+        let tags = document_tags.entry(document_id.to_string()).or_default();
+        if !tags.contains(&tag_id.to_string()) {
+            tags.push(tag_id.to_string());
+        }
+        Ok(())
+    }
+
+    async fn remove_tag_from_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
+        let mut document_tags = self.document_tags.write().unwrap();
+        if let Some(tags) = document_tags.get_mut(document_id) {
+            tags.retain(|id| id != tag_id);
+        }
+        Ok(())
+    }
+
     async fn remove_all_tags_from_document(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }
 
-    async fn get_or_create_batch(
+    async fn find_documents_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
+        let document_tags = self.document_tags.read().unwrap();
+        let mut docs = Vec::new();
+        for (doc_id, tag_ids) in document_tags.iter() {
+            if tag_ids.contains(&tag_id.to_string()) {
+                docs.push(doc_id.clone());
+            }
+        }
+        Ok(docs)
+    }
+
+    async fn find_documents_by_tag_name(&self, _tag_name: &str) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    async fn add_tags_to_document_by_names(
         &self,
+        _document_id: &str,
         tag_names: Vec<String>,
     ) -> Result<Vec<sourcework_core::domain::entities::Tag>> {
         let mut tags = Vec::new();

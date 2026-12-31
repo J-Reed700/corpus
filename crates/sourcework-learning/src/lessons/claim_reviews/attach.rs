@@ -23,7 +23,7 @@ use sourcework_core::domain::learning::claim_review::{
 use sourcework_core::domain::provenance::ClaimKind;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::http::host_of;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 use self::acquire::Acquired;
@@ -343,7 +343,7 @@ pub async fn attach_to_with_edits(
     deps: &AttachDeps<'_>,
     request: AttachRequest<'_>,
     others: Others<'_>,
-    edits: Arc<sourcework_core::shared::edits::ContentEdits>,
+    edits: Arc<sourcework_runtime::edits::ContentEdits>,
     progress: &(dyn Fn(ClaimAttachProgressDto) + Send + Sync),
 ) -> Result<ClaimAttachReportDto> {
     let report = attach_reporting(deps, request, others, Some(edits), progress).await;
@@ -454,7 +454,7 @@ async fn attach_reporting(
     deps: &AttachDeps<'_>,
     request: AttachRequest<'_>,
     others: Others<'_>,
-    edits: Option<Arc<sourcework_core::shared::edits::ContentEdits>>,
+    edits: Option<Arc<sourcework_runtime::edits::ContentEdits>>,
     progress: &(dyn Fn(ClaimAttachProgressDto) + Send + Sync),
 ) -> Result<ClaimAttachReportDto> {
     let ledger = current_ledger(
@@ -577,7 +577,7 @@ async fn put_back_for(
     lesson_id: &str,
     claim_id: &ClaimId,
     outcome: &AttachOutcome,
-    edits: Option<Arc<sourcework_core::shared::edits::ContentEdits>>,
+    edits: Option<Arc<sourcework_runtime::edits::ContentEdits>>,
 ) -> Result<PutBackOutcomeDto> {
     let supported = matches!(
         outcome,

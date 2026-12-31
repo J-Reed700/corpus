@@ -4,7 +4,7 @@
 //! NO GATEWAY WRAPPER - calls *_impl functions directly like search plugin does
 
 use crate::features::llm::warmup::RoleWarmupDto;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::{ModelManagementState, ModelSetupState};
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::active_models::ActiveModels;
 use sourcework_core::shared::error::AppError;
@@ -39,9 +39,9 @@ pub use crate::features::model_management::commands_extra::DownloadedModelRespon
 #[specta::specta]
 pub async fn download_model(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelSetupState>,
 ) -> Result<DownloadModelResponse, ApiError> {
-    match download_model_impl(model_id.clone(), &container).await {
+    match download_model_impl(model_id.clone(), state.inner()).await {
         Ok(response) => {
             // Map DownloadModelResponseDto to DownloadModelResponse
             // The model id is also the stable download id.
@@ -66,8 +66,8 @@ pub async fn download_model(
 /// Returns a JSON string for compatibility with existing first-run flow.
 #[tauri::command]
 #[specta::specta]
-pub async fn check_first_run_status(container: State<'_, Container>) -> Result<String, ApiError> {
-    check_first_run_status_impl(container.inner())
+pub async fn check_first_run_status(state: State<'_, ModelSetupState>) -> Result<String, ApiError> {
+    check_first_run_status_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -78,9 +78,9 @@ pub async fn check_first_run_status(container: State<'_, Container>) -> Result<S
 #[tauri::command]
 #[specta::specta]
 pub async fn download_default_embedding_model(
-    container: State<'_, Container>,
+    state: State<'_, ModelSetupState>,
 ) -> Result<String, ApiError> {
-    download_default_embedding_model_impl(container.inner())
+    download_default_embedding_model_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -113,9 +113,9 @@ impl From<LeftoverEmbeddingFiles> for LeftoverEmbeddingFilesDto {
 #[tauri::command]
 #[specta::specta]
 pub async fn list_leftover_embedding_files(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<LeftoverEmbeddingFilesDto, ApiError> {
-    LeftoverEmbeddingFilesUseCase::new(container.downloaded_models())
+    LeftoverEmbeddingFilesUseCase::new(std::sync::Arc::clone(&state.downloaded_models))
         .list()
         .await
         .map(Into::into)
@@ -127,9 +127,9 @@ pub async fn list_leftover_embedding_files(
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_leftover_embedding_files(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<LeftoverEmbeddingFilesDto, ApiError> {
-    LeftoverEmbeddingFilesUseCase::new(container.downloaded_models())
+    LeftoverEmbeddingFilesUseCase::new(std::sync::Arc::clone(&state.downloaded_models))
         .remove()
         .await
         .map(Into::into)
@@ -142,9 +142,9 @@ pub async fn remove_leftover_embedding_files(
 pub async fn delete_model(
     model_id: String,
     delete_file: bool,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<(), ApiError> {
-    delete_downloaded_model_and_file_impl(container.inner(), &model_id, delete_file)
+    delete_downloaded_model_and_file_impl(state.inner(), &model_id, delete_file)
         .await
         .map_err(ApiError::from)
 }
@@ -153,9 +153,9 @@ pub async fn delete_model(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_downloaded_models(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Vec<DownloadedModelResponse>, ApiError> {
-    get_models_with_metadata_typed(container.inner())
+    get_models_with_metadata_typed(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -164,9 +164,9 @@ pub async fn list_downloaded_models(
 #[specta::specta]
 pub async fn is_model_already_downloaded(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<bool, ApiError> {
-    is_model_already_downloaded_impl(container.inner(), &model_id)
+    is_model_already_downloaded_impl(state.inner(), &model_id)
         .await
         .map_err(ApiError::from)
 }
@@ -176,9 +176,9 @@ pub async fn is_model_already_downloaded(
 #[specta::specta]
 pub async fn set_active_embedding_model(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<(), ApiError> {
-    set_active_embedding_model_impl(container.inner(), &model_id)
+    set_active_embedding_model_impl(state.inner(), &model_id)
         .await
         .map_err(ApiError::from)
 }
@@ -187,9 +187,9 @@ pub async fn set_active_embedding_model(
 #[specta::specta]
 pub async fn set_active_chat_model(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<(), ApiError> {
-    set_active_chat_model_impl(container.inner(), &model_id)
+    set_active_chat_model_impl(state.inner(), &model_id)
         .await
         .map_err(ApiError::from)
 }
@@ -197,9 +197,9 @@ pub async fn set_active_chat_model(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_active_chat_model(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Option<DownloadedModelResponse>, ApiError> {
-    get_active_chat_model_typed(container.inner())
+    get_active_chat_model_typed(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -207,9 +207,9 @@ pub async fn get_active_chat_model(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_active_embedding_model(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Option<DownloadedModelResponse>, ApiError> {
-    get_active_embedding_model_typed(container.inner())
+    get_active_embedding_model_typed(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -217,8 +217,10 @@ pub async fn get_active_embedding_model(
 /// What a chat on the Settings default and utility work run on now.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_active_models(container: State<'_, Container>) -> Result<ActiveModels, ApiError> {
-    container
+pub async fn get_active_models(
+    state: State<'_, ModelManagementState>,
+) -> Result<ActiveModels, ApiError> {
+    state
         .default_and_utility_models()
         .await
         .map_err(ApiError::from)
@@ -226,16 +228,20 @@ pub async fn get_active_models(container: State<'_, Container>) -> Result<Active
 
 #[tauri::command]
 #[specta::specta]
-pub async fn clear_active_chat_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    clear_active_chat_model_impl(container.inner())
+pub async fn clear_active_chat_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    clear_active_chat_model_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn clear_active_embedding_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    clear_active_embedding_model_impl(container.inner())
+pub async fn clear_active_embedding_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    clear_active_embedding_model_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -245,9 +251,9 @@ pub async fn clear_active_embedding_model(container: State<'_, Container>) -> Re
 #[specta::specta]
 pub async fn set_active_utility_model(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<(), ApiError> {
-    set_active_utility_model_impl(container.inner(), &model_id)
+    set_active_utility_model_impl(state.inner(), &model_id)
         .await
         .map_err(ApiError::from)
 }
@@ -255,8 +261,10 @@ pub async fn set_active_utility_model(
 /// Clear the active utility model — reverts HyDE/router back to the chat model.
 #[tauri::command]
 #[specta::specta]
-pub async fn clear_active_utility_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    clear_active_utility_model_impl(container.inner())
+pub async fn clear_active_utility_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    clear_active_utility_model_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -281,16 +289,20 @@ fn warm_up_api_error(error: AppError) -> ApiError {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn warm_up_active_chat_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    warm_up_active_chat_model_impl(container.inner())
+pub async fn warm_up_active_chat_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    warm_up_active_chat_model_impl(state.inner())
         .await
         .map_err(warm_up_api_error)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn warm_up_active_utility_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    warm_up_active_utility_model_impl(container.inner())
+pub async fn warm_up_active_utility_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    warm_up_active_utility_model_impl(state.inner())
         .await
         .map_err(warm_up_api_error)
 }
@@ -299,8 +311,10 @@ pub async fn warm_up_active_utility_model(container: State<'_, Container>) -> Re
 /// reported and changes no setting.
 #[tauri::command]
 #[specta::specta]
-pub async fn warm_up_learning_model(container: State<'_, Container>) -> Result<(), ApiError> {
-    warm_up_learning_model_impl(container.inner())
+pub async fn warm_up_learning_model(
+    state: State<'_, ModelManagementState>,
+) -> Result<(), ApiError> {
+    warm_up_learning_model_impl(state.inner())
         .await
         .map_err(warm_up_api_error)
 }
@@ -310,9 +324,9 @@ pub async fn warm_up_learning_model(container: State<'_, Container>) -> Result<(
 #[specta::specta]
 pub async fn unload_local_model(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<bool, ApiError> {
-    unload_local_model_impl(container.inner(), &model_id)
+    unload_local_model_impl(state.inner(), &model_id)
         .await
         .map_err(ApiError::from)
 }
@@ -321,9 +335,9 @@ pub async fn unload_local_model(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_loaded_models(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Vec<LoadedModelDto>, ApiError> {
-    Ok(container
+    Ok(state
         .loaded_models()
         .into_iter()
         .map(|loaded| LoadedModelDto {
@@ -344,9 +358,9 @@ pub async fn list_loaded_models(
 #[tauri::command]
 #[specta::specta]
 pub async fn warmup_status(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Vec<RoleWarmupDto>, ApiError> {
-    Ok(container.warmup_snapshot())
+    Ok(state.warmup_snapshot())
 }
 
 /// The last learning work refused because the Learning model's window was
@@ -354,9 +368,9 @@ pub async fn warmup_status(
 #[tauri::command]
 #[specta::specta]
 pub async fn last_learning_window_shortfall(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> Result<Option<LearningWindowShortfallDto>, ApiError> {
-    Ok(container
+    Ok(state
         .learning_shortfall()
         .map(|shortfall| LearningWindowShortfallDto {
             model: shortfall.model,

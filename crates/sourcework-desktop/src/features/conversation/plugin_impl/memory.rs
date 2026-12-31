@@ -3,7 +3,7 @@
 use crate::features::conversation::dto::{
     CompactConversationRequestDto, CompactConversationResponseDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::application::ports::llm_port::ModelRequirements;
 use sourcework_core::shared::ipc::ApiError;
 
@@ -15,7 +15,7 @@ use sourcework_core::shared::ipc::ApiError;
 /// A correction is an ordinary message and goes through the same validation.
 pub async fn get_conversation_memory_impl(
     request: crate::features::conversation::memory_dto::GetConversationMemoryRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<crate::features::conversation::memory_dto::ConversationMemoryDetailsDto, ApiError> {
     let conversation_id = request.conversation_id.trim();
     if conversation_id.is_empty() {
@@ -26,12 +26,12 @@ pub async fn get_conversation_memory_impl(
         ));
     }
     let repository = crate::features::conversation::repository::ConversationRepository::new(
-        container.database().clone(),
+        state.database.clone(),
     );
     // Whether the staged-rollout switch is on is part of the answer: the UI must
     // not describe memory as active while it is off.
-    let enabled = container
-        .get_settings_use_case()
+    let enabled = state
+        .get_settings_use_case
         .execute()
         .await
         .map(|settings| settings.llm.bounded_conversation_memory)
@@ -55,7 +55,7 @@ pub async fn get_conversation_memory_impl(
 /// [`CompactionJob`]: crate::features::conversation::memory::CompactionJob
 pub async fn compact_conversation_impl(
     request: CompactConversationRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<CompactConversationResponseDto, ApiError> {
     let conversation_id = request.conversation_id.trim();
     if conversation_id.is_empty() {
@@ -67,9 +67,10 @@ pub async fn compact_conversation_impl(
     }
 
     let background_token =
-        crate::features::conversation::chat::ports::ChatJobs::background(container).token();
-    let cancel_guard = container
-        .compaction_slots()
+        crate::features::conversation::chat::ports::ChatJobs::background(state.runtime.as_ref())
+            .token();
+    let cancel_guard = state
+        .compaction_slots
         .register_manual_cancel(conversation_id, &background_token);
     let cancel_token = cancel_guard.token();
 
@@ -87,7 +88,7 @@ pub async fn compact_conversation_impl(
                 ),
             ));
         }
-        result = container.chat_llm_for(conversation_id, None, ModelRequirements::default()) => {
+        result = state.chat_llm_for(conversation_id, None, ModelRequirements::default()) => {
             result.map_err(ApiError::from)?
         }
     };
@@ -102,7 +103,7 @@ pub async fn compact_conversation_impl(
             ));
         }
         result = crate::features::conversation::compaction::build_job(
-            container,
+            state.chat_runtime(),
             std::sync::Arc::clone(&continuation.llm),
             request.keep_recent_messages,
         ) => {
@@ -137,7 +138,7 @@ pub async fn compact_conversation_impl(
 /// stop. Returns `true` if a running manual compaction was signalled.
 pub async fn cancel_conversation_compaction_impl(
     conversation_id: String,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<bool, ApiError> {
     let conversation_id = conversation_id.trim();
     if conversation_id.is_empty() {
@@ -147,7 +148,7 @@ pub async fn cancel_conversation_compaction_impl(
             ),
         ));
     }
-    Ok(container.compaction_slots().cancel_manual(conversation_id))
+    Ok(state.compaction_slots.cancel_manual(conversation_id))
 }
 
 /// Map a run onto the compaction DTO.
@@ -215,10 +216,10 @@ fn compaction_response(
 /// Memory changes preserve exact user-authored evidence in the transcript.
 pub async fn manage_knowledge_impl(
     request: crate::features::conversation::knowledge_dto::KnowledgeRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<crate::features::conversation::knowledge_dto::KnowledgeResponseDto, ApiError> {
     let repository = crate::features::conversation::repository::ConversationRepository::new(
-        container.database().clone(),
+        state.database.clone(),
     );
     let response = repository
         .knowledge(&request)
@@ -243,7 +244,7 @@ pub async fn manage_knowledge_impl(
                 if let Some(evidence) = item.evidence.first() {
                     if let Some(text) = &evidence.text {
                         crate::features::conversation::chat::index_memory_note(
-                            std::sync::Arc::new(container.clone()),
+                            state.share_runtime(),
                             request.conversation_id.clone(),
                             evidence.message_id.clone(),
                             text.clone(),
@@ -252,8 +253,8 @@ pub async fn manage_knowledge_impl(
                 }
                 if action == "correct" {
                     if let Some(target_id) = target_id {
-                        container
-                            .hub_spoke_trigger()
+                        state
+                            .hub_spoke_trigger
                             .on_memory_revised(
                                 target_id,
                                 MemoryRevisionForwardKind::Correct,
@@ -262,31 +263,25 @@ pub async fn manage_knowledge_impl(
                             )
                             .await;
                     } else {
-                        container
-                            .hub_spoke_trigger()
-                            .on_memory_committed(&item.id)
-                            .await;
+                        state.hub_spoke_trigger.on_memory_committed(&item.id).await;
                     }
                 } else {
-                    container
-                        .hub_spoke_trigger()
-                        .on_memory_committed(&item.id)
-                        .await;
+                    state.hub_spoke_trigger.on_memory_committed(&item.id).await;
                 }
             }
         }
         "forget" => {
             if let Some(target_id) = target_id {
-                container
-                    .hub_spoke_trigger()
+                state
+                    .hub_spoke_trigger
                     .on_memory_revised(target_id, MemoryRevisionForwardKind::Forget, None, None)
                     .await;
             }
         }
         "verify" => {
             if let Some(target_id) = target_id {
-                container
-                    .hub_spoke_trigger()
+                state
+                    .hub_spoke_trigger
                     .on_memory_revised(target_id, MemoryRevisionForwardKind::Verify, None, None)
                     .await;
             }

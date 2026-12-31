@@ -560,11 +560,11 @@ async fn insert_failed_question(
 mod tests {
     use super::*;
     use crate::conversation::repository::{BranchRepository, ConversationRepository};
-    use sourcework_core::application::ports::conversation_copies::NothingKept;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::conversation_copies::NothingKept;
+    use sourcework_runtime::persistence::Database;
 
     async fn thread() -> (BranchRepository, String) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool.clone());
@@ -639,7 +639,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_truncate_hands_back_an_answer_saved_before_references_with_its_references() {
-        use crate::conversation::chat::ports::ChatStorage;
+        use crate::conversation::chat::ports::ChatConversationStores;
         use crate::conversation::chat::test_runtime::FakeRuntime;
         use sourcework_core::application::contracts::replies::ReplyPieceDto;
         use sourcework_core::domain::conversation::MessageRole;

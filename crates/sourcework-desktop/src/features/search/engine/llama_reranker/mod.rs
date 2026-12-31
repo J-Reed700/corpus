@@ -78,7 +78,7 @@ impl LlamaReranker {
     /// The reranker in `gguf`, served by servers `starter` starts. Nothing
     /// starts until the first query.
     pub fn new(gguf: impl Into<PathBuf>, starter: Arc<dyn RerankServerStarter>) -> Result<Self> {
-        let http = sourcework_core::shared::http::loopback_client_builder()
+        let http = sourcework_http::loopback_client_builder()
             .build()
             .map_err(|e| {
                 AppError::ModelLoadFailed(format!("No HTTP client: {}", WithCauses(&e)))

@@ -18,7 +18,7 @@ use crate::features::model_management::use_cases::{
 use crate::features::model_management::use_cases::{
     ClearActiveChatModelUseCase, ClearActiveEmbeddingModelUseCase,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ModelManagementState;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -156,8 +156,8 @@ pub struct ModelFacts {
 
 impl ModelFacts {
     /// Settings that cannot be read leave every model's window at Auto.
-    pub async fn read(container: &Container) -> Self {
-        let configs = match container.get_settings_use_case().execute().await {
+    pub async fn read(state: &ModelManagementState) -> Self {
+        let configs = match state.get_settings_use_case.execute().await {
             Ok(settings) => settings.llm.local_model_configs,
             Err(error) => {
                 warn!(%error, "Settings unreadable; listing models without their saved windows");
@@ -165,7 +165,7 @@ impl ModelFacts {
             }
         };
         Self {
-            inspector: container.model_file_inspector(),
+            inspector: state.model_file_inspector(),
             configs,
         }
     }
@@ -236,13 +236,13 @@ impl DownloadedModelResponse {
 /// Returns list of all models that have been downloaded, with full metadata.
 /// Called by gateway - async dispatch.
 pub async fn get_models_with_metadata_typed(
-    container: &Container,
+    state: &ModelManagementState,
 ) -> Result<Vec<DownloadedModelResponse>, AppError> {
     info!("Command: get_models_with_metadata - ENTRY");
 
-    let repository = container.downloaded_models();
+    let repository = Arc::clone(&state.downloaded_models);
 
-    if let Err(e) = sync_external_model_directories(container, repository.as_ref()).await {
+    if let Err(e) = sync_external_model_directories(state, repository.as_ref()).await {
         warn!(error = %e, "External model directory sync failed");
     }
 
@@ -250,7 +250,7 @@ pub async fn get_models_with_metadata_typed(
 
     match use_case.execute().await {
         Ok(models) => {
-            let facts = ModelFacts::read(container).await;
+            let facts = ModelFacts::read(state).await;
             let mut response: Vec<DownloadedModelResponse> = models
                 .into_iter()
                 .map(|m| DownloadedModelResponse::from_model(m, &facts))
@@ -259,7 +259,7 @@ pub async fn get_models_with_metadata_typed(
                 if model.backend != "local" || model.file_path.is_empty() {
                     continue;
                 }
-                let fit = container.context_fit(Path::new(&model.file_path)).await;
+                let fit = state.context_fit(Path::new(&model.file_path)).await;
                 model.fits_context_length = fit.tokens;
                 model.fits_context_length_with_kv_quantization = fit.tokens_with_kv_quantization;
             }
@@ -279,12 +279,12 @@ pub async fn get_models_with_metadata_typed(
 /// Returns true if the model exists in the downloaded models table.
 /// Called by gateway - async dispatch.
 pub async fn is_model_already_downloaded_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
 ) -> Result<bool, AppError> {
-    let repository = container.downloaded_models();
-    let validated_model_id = container
-        .security_context()
+    let repository = Arc::clone(&state.downloaded_models);
+    let validated_model_id = state
+        .security_context
         .input_validator()
         .validate_model_name(model_id)?;
 
@@ -297,11 +297,11 @@ pub async fn is_model_already_downloaded_impl(
 /// Removes the model record from database and optionally deletes the file from filesystem.
 /// Called by gateway - async dispatch.
 pub async fn delete_downloaded_model_and_file_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
     delete_file: bool,
 ) -> Result<(), AppError> {
-    let repository = container.downloaded_models();
+    let repository = Arc::clone(&state.downloaded_models);
 
     if model_id.trim().is_empty() {
         return Err(AppError::InvalidInput(
@@ -316,27 +316,27 @@ pub async fn delete_downloaded_model_and_file_impl(
     if let Some(ref model) = deleted {
         match model.model_type() {
             ModelType::Speech => {
-                container.speech().unload().await;
+                state.speech.unload().await;
             }
             ModelType::Transcription => {
-                container.transcription_port().unload().await;
+                state.transcription_port.unload().await;
             }
             ModelType::Reranker => {
-                container.search.reranker().release().await;
+                state.reranker.release().await;
             }
             ModelType::TextEmbeddings => {
-                let _switch = container.engines().embedding_switch.lock().await;
-                container.invalidate_embedding_cache();
+                let _switch = state.embedding_switch.lock().await;
+                state.invalidate_embedding_cache();
                 if model.is_active_for_embedding() {
-                    if let Err(err) = container.search.runtime_index().unbind().await {
+                    if let Err(err) = state.runtime_index.unbind().await {
                         tracing::warn!(%err, "Failed to unbind vector index before deleting active embedding model");
                     }
-                    container.query_cache().invalidate_corpus();
-                    container.refresh_summary_tier().await;
+                    state.query_cache.invalidate_corpus();
+                    state.refresh_summary_tier().await;
                 }
             }
             ModelType::LanguageModel | ModelType::Vision => {
-                container.invalidate_llm_instances(InvalidationCause::ModelDeleted {
+                state.invalidate_llm_instances(InvalidationCause::ModelDeleted {
                     model_id: model.model_id().to_owned(),
                 });
             }

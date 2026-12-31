@@ -27,7 +27,18 @@ use sourcework_core::application::ports::transcription_port::{
 use sourcework_core::domain::repositories::DownloadedModelRepository;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::with_autorelease_pool;
+
+/// Run `f` inside a fresh Objective-C autorelease pool on macOS so Candle's
+/// Metal dispatches release temporary buffers when each inference step returns.
+#[cfg(target_os = "macos")]
+pub(super) fn with_autorelease_pool<T>(f: impl FnOnce() -> T) -> T {
+    objc2::rc::autoreleasepool(|_| f())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn with_autorelease_pool<T>(f: impl FnOnce() -> T) -> T {
+    f()
+}
 
 mod decode;
 mod load;

@@ -14,7 +14,7 @@ pub(crate) async fn lesson_job() -> Result<(
         dto::AcceptLearningProgramRequestDto, plan_dto::StartLearningGenerationJobRequestDto,
         repository::LearningRepository,
     };
-    use sourcework_core::shared::runtime::jobs::JobStore;
+    use sourcework_runtime::jobs::JobStore;
     let pool = crate::tests::pool().await?;
     let db = Database::new(pool.clone());
     let programs = LearningRepository::new(db.clone());

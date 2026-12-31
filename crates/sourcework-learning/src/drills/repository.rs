@@ -10,7 +10,7 @@ use super::spec::DrillSpec;
 use crate::persistence::{decode, encode, now};
 use sourcework_core::domain::learning::drills::{Drill, DrillFile, KeyIssue, Material};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 use std::collections::HashMap;
 
@@ -86,12 +86,11 @@ pub struct StoredDrill {
 /// exists, and the lesson only if it is a lesson of that course. Call inside the transaction that completes the build.
 pub(crate) async fn insert_in(tx: &mut WriteTx, new: &NewDrill<'_>) -> Result<()> {
     let program_id: Option<String> = match &new.spec.program_id {
-        Some(id) => {
-            sqlx::query_scalar("SELECT id FROM learning_programs WHERE id=?")
-                .bind(id)
-                .fetch_optional(&mut **tx)
-                .await?
-        }
+        Some(id) => sqlx::query_scalar("SELECT id FROM learning_programs WHERE id=?")
+            .bind(id)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         None => None,
     };
     let lesson_id: Option<String> = match (&program_id, &new.spec.lesson_id) {
@@ -100,7 +99,8 @@ pub(crate) async fn insert_in(tx: &mut WriteTx, new: &NewDrill<'_>) -> Result<()
                 .bind(lesson_id)
                 .bind(program_id)
                 .fetch_optional(&mut **tx)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         }
         _ => None,
     };
@@ -137,7 +137,7 @@ pub(crate) async fn insert_in(tx: &mut WriteTx, new: &NewDrill<'_>) -> Result<()
         .bind(new.model)
         .bind(now())
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut patterns: Vec<&str> = Vec::new();
     for issue in &new.drill.key {
         if patterns.contains(&issue.pattern.as_str()) {
@@ -148,7 +148,8 @@ pub(crate) async fn insert_in(tx: &mut WriteTx, new: &NewDrill<'_>) -> Result<()
             .bind(&new.drill.id)
             .bind(&issue.pattern)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -178,7 +179,8 @@ pub(crate) async fn oldest_ready_on(
     .bind(shelf.material.language())
     .bind(lesson)
     .fetch_optional(connection)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .as_ref()
     .map(read)
     .transpose()
@@ -195,7 +197,7 @@ pub(crate) async fn any_ready_in(
         .bind(shelf.material.language())
         .fetch_one(connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The source passages the drills of the course `program_id` were built on, ready or taken.
@@ -209,7 +211,7 @@ pub(crate) async fn drilled_passages(
     )
     .bind(program_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     stored.iter().map(|json| decode(json)).collect()
 }
@@ -224,7 +226,8 @@ pub(crate) async fn source_owners(
         sqlx::query_as("SELECT id,source_id FROM learning_source_versions WHERE program_id=?")
             .bind(program_id)
             .fetch_all(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.into_iter().collect())
 }
@@ -236,7 +239,8 @@ pub async fn find_in(connection: &mut SqliteConnection, id: &str) -> Result<Opti
     )))
     .bind(id)
     .fetch_optional(connection)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .as_ref()
     .map(read)
     .transpose()
@@ -250,7 +254,8 @@ pub(crate) async fn mark_taken_in(tx: &mut WriteTx, id: &str, at: i64) -> Result
     .bind(at)
     .bind(id)
     .execute(&mut **tx)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .rows_affected()
         == 1)
 }

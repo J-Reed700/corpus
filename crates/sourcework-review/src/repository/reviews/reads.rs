@@ -10,8 +10,8 @@ use sourcework_core::domain::git_review::viewed::Mark;
 use sourcework_core::domain::git_review::{
     BlobId, FileChange, RepoPath, ReviewId, Side, SnapshotId,
 };
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::Result;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqliteConnection;
 
 /// The ids of the review's top-level conversations; their tangents go with

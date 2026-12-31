@@ -25,7 +25,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::GpuType;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 use std::sync::Arc;
 use sysinfo::{CpuRefreshKind, System};
 

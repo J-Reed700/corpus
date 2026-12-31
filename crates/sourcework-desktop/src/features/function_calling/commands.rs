@@ -1,6 +1,6 @@
 //! Tauri commands for listing, executing, and inspecting LLM tool definitions.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::FunctionCallingState;
 use sourcework_core::application::contracts::tools::{FunctionCall, FunctionResult};
 use sourcework_core::shared::error::Result;
 use tauri::State;
@@ -27,13 +27,11 @@ use tracing::{debug, error, info};
 ///
 /// Thin controller delegating to `FunctionRegistry::list_tools()`
 async fn list_available_functions_impl(
-    container: &Container,
+    state: &FunctionCallingState,
 ) -> Result<Vec<sourcework_core::application::contracts::tools::ToolDefinition>> {
     debug!("Listing available functions");
 
-    let registry = container.function_registry();
-
-    let tools = registry.list_tools();
+    let tools = state.function_registry.list_tools();
 
     info!("Listed {} available functions", tools.len());
 
@@ -41,9 +39,9 @@ async fn list_available_functions_impl(
 }
 
 pub async fn list_available_functions(
-    container: State<'_, Container>,
+    state: State<'_, FunctionCallingState>,
 ) -> Result<Vec<sourcework_core::application::contracts::tools::ToolDefinition>> {
-    list_available_functions_impl(&container).await
+    list_available_functions_impl(&state).await
 }
 
 /// Execute LLM function call with validation
@@ -60,20 +58,18 @@ pub async fn list_available_functions(
 ///
 /// Thin controller delegating to `FunctionExecutor`
 async fn execute_function_impl(
-    container: &Container,
+    state: &FunctionCallingState,
     call: FunctionCall,
 ) -> Result<FunctionResult> {
     info!("Executing function: name='{}', id='{}'", call.name, call.id);
 
     // Input validation - check function name
-    let validated_name = container
-        .security_context()
+    let validated_name = state
+        .security_context
         .input_validator()
         .validate_function_name(&call.name)?;
 
-    let executor = container.function_executor();
-
-    let result = executor.execute(call.clone()).await?;
+    let result = state.function_executor.execute(call.clone()).await?;
 
     // Audit logging
     if result.success {
@@ -89,10 +85,10 @@ async fn execute_function_impl(
 }
 
 pub async fn execute_function(
-    container: State<'_, Container>,
+    state: State<'_, FunctionCallingState>,
     call: FunctionCall,
 ) -> Result<FunctionResult> {
-    execute_function_impl(&container, call).await
+    execute_function_impl(&state, call).await
 }
 
 /// Get function registry usage statistics with metadata
@@ -117,13 +113,11 @@ pub async fn execute_function(
 ///
 /// Thin controller delegating to `FunctionRegistry::stats()`
 pub async fn get_function_stats(
-    container: State<'_, Container>,
+    state: State<'_, FunctionCallingState>,
 ) -> Result<sourcework_core::application::contracts::tools::RegistryStats> {
     debug!("Getting function registry statistics");
 
-    let registry = container.function_registry();
-
-    let stats = registry.stats();
+    let stats = state.function_registry.stats();
 
     info!(
         "Retrieved function stats: {} functions",
@@ -141,8 +135,9 @@ mod tests {
     #[tokio::test]
     async fn test_list_available_functions() -> Result<()> {
         let container = setup_test_container().await?;
+        let state = FunctionCallingState::from_container(&container);
 
-        let result = list_available_functions_impl(&container).await?;
+        let result = list_available_functions_impl(&state).await?;
 
         assert!(result.iter().any(|tool| tool.name == "semantic_search"));
         assert!(result.iter().any(|tool| tool.name == "fetch_url_content"));
@@ -152,10 +147,11 @@ mod tests {
     #[tokio::test]
     async fn test_execute_function() -> Result<()> {
         let container = setup_test_container().await?;
+        let state = FunctionCallingState::from_container(&container);
 
         let call = FunctionCall::new("call_123", "list_documents", serde_json::json!({}));
 
-        let function_result = execute_function_impl(&container, call).await?;
+        let function_result = execute_function_impl(&state, call).await?;
 
         assert!(function_result.success); // Mock executor always succeeds
         Ok(())

@@ -173,14 +173,7 @@ pub struct Holder {
 impl Holder {
     /// The holder as diagnostics list it: the role, then the work.
     pub fn label(&self) -> String {
-        let role = match self.role {
-            ModelRole::Chat => "chat",
-            ModelRole::Utility => "utility",
-            ModelRole::Router => "router",
-            ModelRole::Learning => "learning",
-            ModelRole::Maintenance => "maintenance",
-            ModelRole::Verifier => "verifier",
-        };
+        let role = self.role.as_str();
         if self.work.is_empty() {
             role.to_owned()
         } else {

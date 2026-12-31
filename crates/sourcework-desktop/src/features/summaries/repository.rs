@@ -7,88 +7,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 
 use crate::features::summaries::entity::DocumentSummary;
 use sourcework_core::application::ports::summary_search::SummaryLevel;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-
-/// Port for persisting and reading document/section summaries.
-///
-/// Narrow on purpose: the summaries feature is the only writer, so the
-/// contract stays next to its implementation.
-#[async_trait]
-pub trait SummaryRepositoryPort: Send + Sync {
-    /// Replace every summary for one document under one identity.
-    ///
-    /// Returns the ids of the rows that were removed, so the caller can drop
-    /// their vectors from the summary index in the same pass.
-    async fn replace_for_document(
-        &self,
-        document_id: &str,
-        model_identity: &str,
-        summaries: &[DocumentSummary],
-    ) -> Result<Vec<String>>;
-
-    /// All summaries for the given documents under one identity.
-    async fn list_for_documents(
-        &self,
-        document_ids: &HashSet<String>,
-        model_identity: &str,
-    ) -> Result<Vec<DocumentSummary>>;
-
-    /// Summary ids and their rows, for resolving vector hits.
-    async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>>;
-
-    /// Delete every summary for a document, returning the removed ids.
-    async fn delete_for_document(
-        &self,
-        document_id: &str,
-        model_identity: &str,
-    ) -> Result<Vec<String>>;
-
-    /// Vector identifiers whose database rows were already removed but whose
-    /// derived-index cleanup has not been acknowledged.
-    async fn pending_vector_cleanup(&self, model_identity: &str, limit: u32)
-        -> Result<Vec<String>>;
-
-    /// Acknowledge only after the matching index removal succeeds.
-    async fn acknowledge_vector_cleanup(
-        &self,
-        model_identity: &str,
-        vector_ids: &[String],
-    ) -> Result<()>;
-
-    /// Drop rows written under any other embedding identity. Their vectors
-    /// live in a different index file and can never be searched again.
-    async fn prune_other_identities(&self, model_identity: &str) -> Result<usize>;
-
-    /// How many summaries exist under an identity. Zero means the tier is off.
-    async fn count_for_identity(&self, model_identity: &str) -> Result<i64>;
-
-    /// The summaries earlier runs over this revision of a document finished,
-    /// by call.
-    async fn load_progress(
-        &self,
-        document_id: &str,
-        revision: &str,
-    ) -> Result<HashMap<String, String>>;
-
-    /// Keep one finished call's summary until the document is published.
-    async fn save_progress(
-        &self,
-        document_id: &str,
-        revision: &str,
-        call_id: &str,
-        summary_text: &str,
-    ) -> Result<()>;
-
-    /// Forget a document's finished calls once its summaries are published.
-    async fn clear_progress(&self, document_id: &str) -> Result<()>;
-}
+use sourcework_runtime::persistence::Database;
 
 /// Document-level summary text keyed by document id, for catalog augmentation.
 pub fn document_level_text(summaries: &[DocumentSummary]) -> HashMap<String, String> {
@@ -141,9 +66,12 @@ impl SqliteSummaryRepository {
     }
 }
 
-#[async_trait]
-impl SummaryRepositoryPort for SqliteSummaryRepository {
-    async fn replace_for_document(
+impl SqliteSummaryRepository {
+    /// Replace every summary for one document under one identity.
+    ///
+    /// Returns the ids of the rows that were removed, so the caller can drop
+    /// their vectors from the summary index in the same pass.
+    pub async fn replace_for_document(
         &self,
         document_id: &str,
         model_identity: &str,
@@ -201,7 +129,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(removed)
     }
 
-    async fn list_for_documents(
+    /// All summaries for the given documents under one identity.
+    pub async fn list_for_documents(
         &self,
         document_ids: &HashSet<String>,
         model_identity: &str,
@@ -227,7 +156,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         rows.iter().map(Self::row_to_summary).collect()
     }
 
-    async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>> {
+    /// Summary ids and their rows, for resolving vector hits.
+    pub async fn find_by_ids(&self, summary_ids: &[String]) -> Result<Vec<DocumentSummary>> {
         if summary_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -246,7 +176,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         rows.iter().map(Self::row_to_summary).collect()
     }
 
-    async fn delete_for_document(
+    /// Delete every summary for a document, returning the removed ids.
+    pub async fn delete_for_document(
         &self,
         document_id: &str,
         model_identity: &str,
@@ -286,7 +217,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(removed)
     }
 
-    async fn pending_vector_cleanup(
+    /// Vector identifiers whose database rows were already removed but whose
+    /// derived-index cleanup has not been acknowledged.
+    pub async fn pending_vector_cleanup(
         &self,
         model_identity: &str,
         limit: u32,
@@ -304,7 +237,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(pending)
     }
 
-    async fn acknowledge_vector_cleanup(
+    /// Acknowledge only after the matching index removal succeeds.
+    pub async fn acknowledge_vector_cleanup(
         &self,
         model_identity: &str,
         vector_ids: &[String],
@@ -327,7 +261,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(())
     }
 
-    async fn prune_other_identities(&self, model_identity: &str) -> Result<usize> {
+    /// Drop rows written under any other embedding identity. Their vectors
+    /// live in a different index file and can never be searched again.
+    pub async fn prune_other_identities(&self, model_identity: &str) -> Result<usize> {
         let mut tx = self.db.begin_write().await?;
         let result = sqlx::query("DELETE FROM document_summaries WHERE model_identity != ?")
             .bind(model_identity)
@@ -338,7 +274,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(result.rows_affected() as usize)
     }
 
-    async fn count_for_identity(&self, model_identity: &str) -> Result<i64> {
+    /// How many summaries exist under an identity. Zero means the tier is off.
+    pub async fn count_for_identity(&self, model_identity: &str) -> Result<i64> {
         let mut read = self.db.begin_read().await?;
         let count =
             sqlx::query_scalar("SELECT COUNT(*) FROM document_summaries WHERE model_identity = ?")
@@ -350,7 +287,9 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(count)
     }
 
-    async fn load_progress(
+    /// The summaries earlier runs over this revision of a document finished,
+    /// by call.
+    pub async fn load_progress(
         &self,
         document_id: &str,
         revision: &str,
@@ -369,7 +308,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(rows.into_iter().collect())
     }
 
-    async fn save_progress(
+    /// Keep one finished call's summary until the document is published.
+    pub async fn save_progress(
         &self,
         document_id: &str,
         revision: &str,
@@ -393,7 +333,8 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
         Ok(())
     }
 
-    async fn clear_progress(&self, document_id: &str) -> Result<()> {
+    /// Forget a document's finished calls once its summaries are published.
+    pub async fn clear_progress(&self, document_id: &str) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         sqlx::query("DELETE FROM summary_work_progress WHERE document_id = ?")
             .bind(document_id)
@@ -409,13 +350,13 @@ impl SummaryRepositoryPort for SqliteSummaryRepository {
 pub(crate) async fn enqueue_work(db: &Database, id: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
     sqlx::query("INSERT INTO summary_work_queue(document_id, revision, requested_at) SELECT id, lower(hex(randomblob(16))), unixepoch() FROM documents WHERE id = ? ON CONFLICT(document_id) DO UPDATE SET revision = excluded.revision, requested_at = excluded.requested_at, retry_at = 0")
-        .bind(id).execute(&mut *tx).await?;
+        .bind(id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
 pub(crate) async fn next_work(db: &Database) -> Result<Option<(String, String)>> {
     let mut read = db.begin_read().await?;
-    let work = sqlx::query_as("SELECT document_id, revision FROM summary_work_queue WHERE retry_at <= unixepoch() ORDER BY requested_at, document_id LIMIT 1").fetch_optional(&mut *read).await?;
+    let work = sqlx::query_as("SELECT document_id, revision FROM summary_work_queue WHERE retry_at <= unixepoch() ORDER BY requested_at, document_id LIMIT 1").fetch_optional(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(work)
 }
@@ -425,7 +366,8 @@ pub(crate) async fn acknowledge_work(db: &Database, id: &str, revision: &str) ->
         .bind(id)
         .bind(revision)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -434,7 +376,8 @@ pub(crate) async fn remove_work(db: &Database, id: &str) -> Result<()> {
     sqlx::query("DELETE FROM summary_work_queue WHERE document_id = ?")
         .bind(id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -446,7 +389,8 @@ pub(crate) async fn document_id_at_path(
     let id = sqlx::query_scalar("SELECT id FROM documents WHERE file_path = ?")
         .bind(path.to_string_lossy().as_ref())
         .fetch_optional(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(id)
 }
@@ -456,14 +400,14 @@ pub(crate) async fn document_id_at_path(
 /// resumes.
 pub(crate) async fn requeue_work(db: &Database, id: &str, revision: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
-    sqlx::query("UPDATE summary_work_queue SET requested_at = unixepoch(), retry_at = 0 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await?;
+    sqlx::query("UPDATE summary_work_queue SET requested_at = unixepoch(), retry_at = 0 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
 
 pub(crate) async fn defer_work(db: &Database, id: &str, revision: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
-    sqlx::query("UPDATE summary_work_queue SET retry_at = unixepoch() + 60 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await?;
+    sqlx::query("UPDATE summary_work_queue SET retry_at = unixepoch() + 60 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -476,7 +420,8 @@ pub(crate) async fn next_deferred_retry_at(db: &Database) -> Result<Option<i64>>
         "SELECT MIN(retry_at) FROM summary_work_queue WHERE retry_at > unixepoch()",
     )
     .fetch_one(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(next)
 }
@@ -569,7 +514,7 @@ mod work_queue_tests {
             .await
             .unwrap();
         sqlx::raw_sql(
-            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
                 20260927010000,
             )
             .unwrap(),
@@ -612,7 +557,7 @@ mod work_queue_tests {
             .await
             .unwrap();
         sqlx::raw_sql(
-            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
                 20260927010000,
             )
             .unwrap(),
@@ -661,7 +606,7 @@ mod work_queue_tests {
         .await
         .unwrap();
         sqlx::raw_sql(
-            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
                 20260927010000,
             )
             .unwrap(),
@@ -714,7 +659,7 @@ mod work_queue_tests {
         .await
         .unwrap();
         sqlx::raw_sql(
-            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
                 20260927030000,
             )
             .unwrap(),
@@ -778,7 +723,7 @@ mod work_queue_tests {
         .await
         .unwrap();
         sqlx::raw_sql(
-            sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
                 20260927030000,
             )
             .unwrap(),

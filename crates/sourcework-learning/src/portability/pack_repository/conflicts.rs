@@ -20,7 +20,7 @@ use crate::{
     },
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqliteConnection};
 use std::{
     borrow::Cow,
@@ -164,11 +164,16 @@ async fn scan_claim_conflicts(
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(&ids_json)
             .fetch_all(&mut *connection)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut owners: HashMap<String, (String, Option<String>)> = HashMap::new();
         for row in rows {
-            let claimed_id: String = row.try_get(0)?;
-            let owner: String = row.try_get(1)?;
+            let claimed_id: String = row
+                .try_get(0)
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let owner: String = row
+                .try_get(1)
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let title = row.try_get::<String, _>("title").ok();
             // Keep first non-self owner if multiple rows match the same claimed_id.
             let entry = owners
@@ -210,7 +215,8 @@ pub(super) async fn scan(
         sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(id)
             .fetch_optional(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut conflicts = Vec::new();
     let mut warnings = checked.warnings;
     let mut action = "import";

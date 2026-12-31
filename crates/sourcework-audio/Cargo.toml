@@ -49,6 +49,10 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 unicode-normalization = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Autorelease pools for Candle's Metal dispatches in Whisper inference.
+objc2 = { workspace = true }
+
 # Platform-specific Metal GPU support for macOS (Apple Silicon).
 # Cargo unifies feature flags across the dep graph, so re-declaring
 # candle-* here with `metal` enables the feature on macOS without

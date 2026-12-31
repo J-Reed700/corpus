@@ -1,7 +1,6 @@
 //! What a drill's lesson is read from: the lesson with its module and course, its blocks, and the bodies of a course's
 //! prepared lessons.
 
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sqlx::SqliteConnection;
 
@@ -33,7 +32,7 @@ pub(super) async fn lesson_in(
     .bind(program_id)
     .fetch_optional(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The lesson's blocks as (kind, body, source ids as stored), in order.
@@ -47,7 +46,7 @@ pub(super) async fn blocks_in(
     .bind(lesson_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The bodies of every block of the course's prepared lessons, other than replaced or skipped ones.
@@ -61,5 +60,5 @@ pub(crate) async fn prepared_bodies_in(
     .bind(program_id)
     .fetch_all(connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }

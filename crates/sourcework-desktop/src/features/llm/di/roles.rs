@@ -47,16 +47,28 @@ pub(crate) struct ModelRequest {
 }
 
 impl ModelRequest {
-    /// The Settings default chat model, for maintenance work that belongs to
-    /// no chat.
-    pub(crate) fn default_chat() -> Self {
+    /// Build a standard role request from a [`ModelRole`] and [`ModelRequirements`].
+    pub(crate) fn for_role(role: ModelRole, requirements: ModelRequirements) -> Self {
+        let selection = match role {
+            ModelRole::Learning => ModelSelection::Learning,
+            ModelRole::Verifier => ModelSelection::Verifier,
+            ModelRole::Chat | ModelRole::Utility | ModelRole::Router | ModelRole::Maintenance => {
+                ModelSelection::Default
+            }
+        };
         Self {
-            role: ModelRole::Maintenance,
-            selection: ModelSelection::Default,
-            requirements: ModelRequirements::default(),
+            role,
+            selection,
+            requirements,
             work: String::new(),
             conversation_id: None,
         }
+    }
+
+    /// The Settings default chat model, for maintenance work that belongs to
+    /// no chat.
+    pub(crate) fn default_chat() -> Self {
+        Self::for_role(ModelRole::Maintenance, ModelRequirements::default())
     }
 }
 

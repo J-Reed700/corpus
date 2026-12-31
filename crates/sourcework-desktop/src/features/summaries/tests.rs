@@ -15,12 +15,10 @@ use parking_lot::Mutex;
 use sourcework_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::summaries::entity::DocumentSummary;
-use crate::features::summaries::repository::{
-    document_level_text, SqliteSummaryRepository, SummaryRepositoryPort,
-};
+use crate::features::summaries::repository::{document_level_text, SqliteSummaryRepository};
 use crate::features::summaries::runtime::SummaryRuntimePort;
 use crate::features::summaries::source::{SummarySection, SummarySource, SummarySourcePort};
 use crate::features::summaries::use_cases::GenerateDocumentSummariesUseCase;
@@ -242,7 +240,7 @@ fn source_with_sections(sections: usize) -> SummarySource {
 }
 
 async fn pool_with_document() -> Database {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query("PRAGMA foreign_keys = ON")

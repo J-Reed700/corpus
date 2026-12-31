@@ -18,10 +18,10 @@ use crate::features::search::trait_def::HybridSearchUseCaseFactory;
 use crate::infrastructure::passage_index::testing::{FakeEmbedder, FixedEmbedders};
 use crate::infrastructure::passage_index::vectors::vectors_path;
 use crate::infrastructure::passage_index::PassageStore;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -380,8 +380,8 @@ async fn without_an_embedding_model_the_course_is_searched_by_words_and_says_so(
 pub(super) async fn builds(
     db: &Database,
     program: &str,
-) -> Vec<sourcework_core::shared::runtime::jobs::JobRecord> {
-    sourcework_core::shared::runtime::jobs::JobStore::new(db.clone())
+) -> Vec<sourcework_runtime::jobs::JobRecord> {
+    sourcework_runtime::jobs::JobStore::new(db.clone())
         .list_for_subject(COURSE_INDEX, program)
         .await
         .unwrap()

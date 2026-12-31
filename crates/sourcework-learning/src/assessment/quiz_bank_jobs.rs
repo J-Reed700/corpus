@@ -25,11 +25,11 @@ use serde_json::json;
 use sourcework_core::application::ports::llm_port::PinnedModel;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     Backoff, JobContext, JobFailure, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobStatus,
     JobStore, RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tracing::Instrument;
 
@@ -227,15 +227,14 @@ pub async fn lesson_stage_report(database: &Database, job_id: &str) -> Result<Op
 pub struct QuizBankWorker {
     pub database: Database,
     pub load_llm: ModelLoader,
-    pub edits: Arc<sourcework_core::shared::edits::ContentEdits>,
+    pub edits: Arc<sourcework_runtime::edits::ContentEdits>,
 }
 
 #[async_trait::async_trait]
 impl JobHandler for QuizBankWorker {
     async fn run(&self, context: &JobContext) -> Result<JobOutcome> {
-        let _activity = sourcework_core::shared::runtime::user_activity::UserActivity::begin(
-            "Preparing a quiz",
-        );
+        let _activity =
+            sourcework_runtime::runtime::user_activity::UserActivity::begin("Preparing a quiz");
         let request: QuizBankRequest = serde_json::from_value(context.job().requested.clone())
             .map_err(|_| AppError::InvalidInput("The quiz job request is invalid.".into()))?;
         let plan = LearningAssessmentRepository::bank_plan(

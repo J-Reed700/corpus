@@ -1,6 +1,6 @@
 //! User-configured custom query tools: execution and argument validation.
 
-use super::FunctionExecutor;
+use super::ExecutorBackend;
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE};
 use sourcework_core::application::contracts::settings::CustomToolSettingsDto;
 use sourcework_core::application::contracts::tools::FunctionResult;
@@ -8,7 +8,7 @@ use sourcework_core::application::contracts::tools::*;
 use sourcework_core::shared::error::{AppError, Result};
 use url::Url;
 
-impl FunctionExecutor {
+impl ExecutorBackend {
     /// Execute a configured custom query tool.
     pub(super) fn handle_custom_query_tool<'a>(
         &'a self,
@@ -83,9 +83,9 @@ impl FunctionExecutor {
                 });
             }
 
-            let payload: serde_json::Value = sourcework_core::shared::http::read_json_bounded(
+            let payload: serde_json::Value = sourcework_http::read_json_bounded(
                 response,
-                sourcework_core::shared::http::MAX_UNTRUSTED_BODY_BYTES,
+                sourcework_http::MAX_UNTRUSTED_BODY_BYTES,
             )
             .await
             .map_err(|e| {

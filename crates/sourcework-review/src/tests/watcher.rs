@@ -9,8 +9,8 @@ use sourcework_core::application::contracts::git_review::ReviewChangedDto;
 use sourcework_core::domain::git_review::{
     CommitId, ComparisonSpec, HeadKind, RepoPath, RevSpec, ReviewId,
 };
-use sourcework_core::shared::fs_watch::Change;
 use sourcework_core::shared::AppError;
+use sourcework_runtime::fs_watch::Change;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

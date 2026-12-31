@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivitySource, ActivityTarget,
 };
-use sourcework_core::shared::runtime::jobs::JobRecord;
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::JobRecord;
 
 /// "Reviewing “Add the strip” with AI", with how many files are read, and the
 /// chat it writes its drafts for.

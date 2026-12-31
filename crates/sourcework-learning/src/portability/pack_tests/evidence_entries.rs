@@ -9,7 +9,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn course(db: &Database) -> Result<String> {
     let program = fixture();
@@ -49,7 +49,7 @@ async fn a_multi_megabyte_evidence_table_round_trips_in_its_own_entry() -> Resul
     let large = serde_json::to_string(&"x".repeat(9 * 1024 * 1024))?;
     let operation_id = super::id();
     sqlx::query("INSERT INTO learning_operations(operation_id,program_id,scope,kind,subject_id,payload_hash,result_json,created_at) VALUES(?,?,'curriculum','long_history',NULL,'large-hash',?,1)")
-        .bind(&operation_id).bind(&program_id).bind(&large).execute(&home).await?;
+        .bind(&operation_id).bind(&program_id).bind(&large).execute(&home).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let home_dir = tempfile::tempdir()?;
     let path = export(&home_db, home_dir.path(), &program_id).await?;
     let decoded = decode_learning_pack(&tokio::fs::read(&path).await?)?;
@@ -67,7 +67,8 @@ async fn a_multi_megabyte_evidence_table_round_trips_in_its_own_entry() -> Resul
         sqlx::query_scalar("SELECT result_json FROM learning_operations WHERE operation_id=?")
             .bind(&operation_id)
             .fetch_one(&fresh)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(restored, large);
     Ok(())
 }
@@ -135,10 +136,10 @@ async fn two_canvases_travel_as_two_entries() -> Result<()> {
     for (canvas, title) in [("canvas-one", "Sketch"), ("canvas-two", "Diagram")] {
         let canvas_id = format!("{program_id}-{canvas}");
         sqlx::query("INSERT INTO learning_canvases(id,program_id,lesson_id,title,description,scene_json,element_count,revision,created_at,updated_at) VALUES(?,?,NULL,?,'A drawing','{\"elements\":[1]}',1,2,10,11)")
-            .bind(&canvas_id).bind(&program_id).bind(title).execute(&home).await?;
+            .bind(&canvas_id).bind(&program_id).bind(title).execute(&home).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("INSERT INTO learning_canvas_snapshots(id,program_id,canvas_id,name,title,description,scene_json,element_count,canvas_revision,created_at) VALUES(?,?,?,'v1',?,'Saved','{\"elements\":[]}',0,1,12)")
             .bind(format!("{canvas_id}-snapshot")).bind(&program_id).bind(&canvas_id).bind(title)
-            .execute(&home).await?;
+            .execute(&home).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let home_dir = tempfile::tempdir()?;
     let path = export(&home_db, home_dir.path(), &program_id).await?;
@@ -163,7 +164,7 @@ async fn two_canvases_travel_as_two_entries() -> Result<()> {
     let fresh_dir = tempfile::tempdir()?;
     merge_into(&packs(&fresh_db, fresh_dir.path()), &path).await?;
     let restored: Vec<(String, String, String, i64)> = sqlx::query_as("SELECT c.id,c.title,s.id,c.revision FROM learning_canvases c JOIN learning_canvas_snapshots s ON s.canvas_id=c.id WHERE c.program_id=? ORDER BY c.id")
-        .bind(&program_id).fetch_all(&fresh).await?;
+        .bind(&program_id).fetch_all(&fresh).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         restored,
         [

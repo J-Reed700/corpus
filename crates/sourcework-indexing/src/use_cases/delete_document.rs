@@ -26,7 +26,7 @@ use sourcework_core::application::ports::{
 use sourcework_core::domain::entities::Chunk;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_store::{chunk, document};
 
 /// Request to delete a document.
@@ -171,7 +171,7 @@ impl DeleteDocumentUseCase {
         let embedding_keys: Vec<String> = chunks
             .iter()
             .map(|chunk| {
-                sourcework_core::shared::persistence::embedding_encoding::vector_key(
+                sourcework_runtime::persistence::embedding_encoding::vector_key(
                     &chunk.id().to_string(),
                 )
             })

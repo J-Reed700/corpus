@@ -10,7 +10,7 @@ use crate::test_support::file_options;
 use crate::tests::fixture;
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::sync::Arc;
@@ -50,7 +50,7 @@ async fn conversations(pool: &SqlitePool) -> i64 {
 async fn making_a_tutor_chat_decides_on_the_course_as_the_other_writer_left_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("t.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()

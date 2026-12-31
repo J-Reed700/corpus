@@ -7,7 +7,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Column, Row, SqliteConnection, TypeInfo};
 use std::collections::HashMap;
 
@@ -135,7 +135,8 @@ pub(super) async fn snapshot_table(
     let pragma = format!("PRAGMA table_info({})", spec.table);
     let cols = sqlx::query(sqlx::AssertSqlSafe(pragma.as_str()))
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let columns: Vec<String> = cols
         .into_iter()
         .map(|row| row.get::<String, _>("name"))
@@ -154,7 +155,8 @@ pub(super) async fn snapshot_table(
     let rows = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut values = Vec::with_capacity(rows.len());
     for row in rows {
         let mut object = serde_json::Map::new();
@@ -164,14 +166,16 @@ pub(super) async fn snapshot_table(
             }
             let type_name = column.type_info().name().to_ascii_uppercase();
             let value = if type_name.contains("INT") || type_name == "BOOL" {
-                row.try_get::<Option<i64>, _>(index)?
+                row.try_get::<Option<i64>, _>(index)
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .map(serde_json::Value::from)
                     .unwrap_or(serde_json::Value::Null)
             } else if type_name.contains("REAL")
                 || type_name.contains("FLOA")
                 || type_name.contains("DOUB")
             {
-                row.try_get::<Option<f64>, _>(index)?
+                row.try_get::<Option<f64>, _>(index)
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .and_then(serde_json::Number::from_f64)
                     .map(serde_json::Value::Number)
                     .unwrap_or(serde_json::Value::Null)
@@ -182,7 +186,8 @@ pub(super) async fn snapshot_table(
                     column.name()
                 )));
             } else {
-                row.try_get::<Option<String>, _>(index)?
+                row.try_get::<Option<String>, _>(index)
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .map(serde_json::Value::String)
                     .unwrap_or(serde_json::Value::Null)
             };
@@ -213,7 +218,8 @@ pub(super) async fn checked_rows(
     let pragma = format!("PRAGMA table_info({})", spec.table);
     let cols = sqlx::query(sqlx::AssertSqlSafe(pragma.as_str()))
         .fetch_all(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let expected: Vec<String> = cols
         .into_iter()
         .map(|row| row.get::<String, _>("name"))
@@ -306,7 +312,11 @@ pub(super) async fn insert_rows(
             }
             values.push_unseparated(")");
         }
-        query.build().execute(&mut **tx).await?;
+        query
+            .build()
+            .execute(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

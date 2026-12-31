@@ -1,11 +1,11 @@
 //! Edits plugin: unified IPC commands backed by `ContentEdits`.
 
-use crate::interfaces::di::Container;
-use sourcework_core::shared::edits::{
+use crate::interfaces::di::states::EditsState;
+use sourcework_core::shared::ipc::ApiError;
+use sourcework_runtime::edits::{
     ContentEditHistory, ContentEditOutcome, ContentEditPreview, ContentEditQuery,
     ContentEditRequest, ContentEditSummary, ContentRef, EditableContent, RevertContentEditRequest,
 };
-use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Runtime, State,
@@ -15,54 +15,54 @@ use tauri::{
 #[specta::specta]
 pub async fn open_content_edit(
     content: ContentRef,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<EditableContent, ApiError> {
-    Ok(container.content_edits().open(&content).await?)
+    Ok(state.content_edits.open(&content).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn preview_content_edit(
     request: ContentEditRequest,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<ContentEditPreview, ApiError> {
-    Ok(container.content_edits().preview(&request).await?)
+    Ok(state.content_edits.preview(&request).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn apply_content_edit(
     request: ContentEditRequest,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<ContentEditOutcome, ApiError> {
-    Ok(container.content_edits().apply(&request).await?)
+    Ok(state.content_edits.apply(&request).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn revert_content_edit(
     request: RevertContentEditRequest,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<ContentEditOutcome, ApiError> {
-    Ok(container.content_edits().revert(&request).await?)
+    Ok(state.content_edits.revert(&request).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_content_edit_history(
     content: ContentRef,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<ContentEditHistory, ApiError> {
-    Ok(container.content_edits().history(&content).await?)
+    Ok(state.content_edits.history(&content).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_content_edits(
     query: ContentEditQuery,
-    container: State<'_, Container>,
+    state: State<'_, EditsState>,
 ) -> Result<Vec<ContentEditSummary>, ApiError> {
-    Ok(container.content_edits().list(&query).await?)
+    Ok(state.content_edits.list(&query).await?)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

@@ -3,11 +3,11 @@
 use super::course_index::tests::indexes;
 use super::pool;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
 use sourcework_learning::lessons::reference_collection::test_support::{
     collection_fixture, source_of,
 };
 use sourcework_learning::reference_collection::ReferenceCollection;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 #[ignore = "Downloads the public Rust Book through the production safe web reader"]

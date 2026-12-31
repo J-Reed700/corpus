@@ -10,10 +10,10 @@
 #[cfg(test)]
 mod tag_repository_tests {
     use sourcework::features::tags::repository::TagRepository;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::SqlitePool;
     async fn setup_test_db() -> (SqlitePool, Database) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("Failed to create migrated in-memory SQLite pool");
 

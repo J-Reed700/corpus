@@ -4,7 +4,7 @@ use super::gc::WebSnapshotGc;
 use super::repository::SnapshotRepository;
 use super::store::{new_id, SnapshotStore};
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::file_intents::FileIntents;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::sync::Arc;
@@ -14,14 +14,12 @@ use std::time::Duration;
 async fn the_library_conversation_follows_a_space_replaced_meanwhile() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("snapshots.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -58,14 +56,12 @@ async fn the_library_conversation_follows_a_space_replaced_meanwhile() {
 async fn sweep_does_not_delete_a_failed_snapshot_that_was_retried_concurrently() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("snapshots.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     sqlx::query(

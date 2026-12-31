@@ -14,7 +14,7 @@ use sourcework_core::application::ports::{LLMPort, WebServiceTrait};
 use sourcework_core::application::services::model_contract::packed::Packed;
 use sourcework_core::application::services::model_contract::shown::{Kind, Picked};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::sync::Arc;
 

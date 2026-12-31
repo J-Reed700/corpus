@@ -109,7 +109,7 @@ impl WaitObserver for Recorder {
 
 async fn generate(llm: &dyn LLMPort) -> Result<usize> {
     let pool = crate::tests::pool().await?;
-    let db = sourcework_core::shared::persistence::Database::new(pool);
+    let db = sourcework_runtime::persistence::Database::new(pool);
     let program = crate::service::generate(
         &LearningRepository::new(db),
         &crate::outline_draft::DraftRunRegistry::new(),

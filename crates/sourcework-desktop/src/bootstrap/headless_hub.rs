@@ -1,20 +1,14 @@
-//! Headless composition helpers for `bin/sourcework-hub` and hub/spoke startup.
+//! Composition root of `bin/sourcework-hub`.
 //!
-//! Keeps `interfaces::di::Container` inside the composition root (`bootstrap/`)
+//! The Hub indexes and searches what it is sent with its own models, so it runs
+//! on the app's `Container`, without a window. Keeps `interfaces::di::Container` inside the composition root (`bootstrap/`)
 //! so `bin/sourcework-hub` satisfies the `container-import` architecture rule.
 
 use super::former_names::has_library;
-use crate::features::hub::di::ContainerReindexAdapter;
-use crate::features::hub::ingestor::{resume_indexing, AdoptedDocumentIndexer};
-use crate::features::hub::memory_forwarding::{
-    HubMemoryForwardJobHandler, HubMemoryForwardingService,
-};
-use crate::features::hub::pull_sync::HubPullSyncJobHandler;
-use crate::features::hub::spoke_token;
-use crate::features::hub::spoke_trigger::JobRuntimeSpokeTrigger;
-use crate::features::hub::uplink::{
-    EnvOrFileTokenProvider, HubUplinkJobHandler, SpokeTokenProvider,
-};
+use super::register_hub_uplink_job;
+use super::shutdown::settle_headless;
+use crate::features::hub::ingestor::AdoptedDocumentIndexer;
+use crate::features::hub::repository::manifest_repo;
 use crate::features::hub::{mount_hub, HubConfig, HubHandle};
 use crate::infrastructure::storage::content_addressed_storage::{
     ContentAddressedStorage, STALE_CAS_TMP_AGE,
@@ -25,11 +19,9 @@ use sourcework_core::shared::fs::roots::{
     former::{self, FolderMove},
     APP_ID,
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_hub::domain::InstanceId;
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken;
 
 /// The desktop app's data directory, which a Hub serves unless told otherwise.
 ///
@@ -88,92 +80,50 @@ pub fn is_default_data_dir(data_dir: &Path) -> bool {
         })
 }
 
-/// Registers the durable `hub.uplink`, `hub.memory_forward`, and `hub.pull_sync`
-/// job handlers on `container.jobs()` and installs [`JobRuntimeSpokeTrigger`].
-///
-/// Pulled documents are indexed by `indexer`, so a server in the same process
-/// shares its limit; without one they get an indexer of their own. It is first
-/// given the documents an earlier run saved but did not index.
-pub async fn register_hub_uplink_job(
-    container: &Container,
-    instance_id: InstanceId,
-    shutdown_token: CancellationToken,
-    indexer: Option<Arc<dyn AdoptedDocumentIndexer>>,
-) {
-    // Nothing can save a token yet: no job is registered and no command served.
-    if let Err(error) = spoke_token::clean_up(container.database(), container.core.data_dir()).await
-    {
-        tracing::warn!(%error, "Could not remove unused Hub token files");
-    }
-    let tokens: Arc<dyn SpokeTokenProvider> = Arc::new(EnvOrFileTokenProvider);
-    let uplink_handler = Arc::new(HubUplinkJobHandler::new(
-        container.database().clone(),
-        instance_id.clone(),
-        Arc::clone(&tokens),
-    ));
-    let memory_handler = Arc::new(HubMemoryForwardJobHandler::new(
-        container.database().clone(),
-        instance_id,
-        Arc::clone(&tokens),
-    ));
-    let reindex_adapter = indexer.unwrap_or_else(|| {
-        Arc::new(ContainerReindexAdapter::new(container, shutdown_token))
-            as Arc<dyn AdoptedDocumentIndexer>
-    });
-    match resume_indexing(container.database(), reindex_adapter.as_ref()).await {
-        Ok(0) => {}
-        Ok(count) => {
-            tracing::info!(count, "Indexing Hub documents an earlier run left waiting");
-        }
-        Err(error) => {
-            tracing::warn!(%error, "Could not look for Hub documents left waiting to be indexed");
-        }
-    }
-    let pull_sync_handler = Arc::new(
-        HubPullSyncJobHandler::new(
-            container.database().clone(),
-            Arc::clone(container.indexing.content_storage()),
-            container.core.data_dir().clone(),
-            tokens,
-        )
-        .with_indexer(reindex_adapter),
-    );
-    let failures = container
-        .jobs()
-        .register_all(vec![
-            uplink_handler.registration(),
-            memory_handler.registration(),
-            pull_sync_handler.registration(),
-        ])
-        .await;
-    for failure in failures {
-        tracing::warn!(
-            kind = %failure.kind,
-            error = %failure.error,
-            "Failed to register Memory Hub job handler"
-        );
-    }
-    let forwarding =
-        HubMemoryForwardingService::new(container.database().clone(), Arc::clone(container.jobs()));
-    if let Err(error) = forwarding.send_again().await {
-        tracing::warn!(%error, "Could not queue unsent memory changes for the Hub again");
-    }
-    container.set_hub_spoke_trigger(Arc::new(JobRuntimeSpokeTrigger::new(
-        container.database().clone(),
-        Arc::clone(container.jobs()),
-    )));
+/// A mounted Hub and the [`Container`] it runs on.
+pub struct HeadlessHub {
+    handle: HubHandle,
+    /// Kept as long as the Hub: dropping it stops the tasks the Hub relies on.
+    container: Container,
 }
 
-/// Builds a headless [`Container`] (no Tauri window), mounts the Memory Hub,
-/// and registers the spoke job handlers bound to `HubHandle::shutdown_token`.
+impl HeadlessHub {
+    /// Serves stateless Streamable HTTP `/mcp`, `/v1/blobs` and `/health`.
+    pub fn router(&self) -> axum::Router {
+        self.handle.router.clone()
+    }
+
+    /// Lets running work finish, then saves the audit records and the search
+    /// indexes. The database stays open for its owner to close.
+    pub async fn shutdown(self) {
+        self.container.core.background().close();
+        self.container.jobs().close();
+        self.handle.shutdown().await;
+        settle_headless(&self.container).await;
+    }
+}
+
+/// Builds a headless [`Container`] (no Tauri window) and mounts the Memory Hub
+/// on it.
 pub async fn mount_headless_hub(
     database: Database,
     data_dir: PathBuf,
     config: HubConfig,
-) -> Result<HubHandle, String> {
+) -> std::result::Result<HeadlessHub, String> {
     let container = Container::new(database, None, data_dir, Arc::default())
         .await
         .map_err(|err| format!("failed to build headless container: {err}"))?;
+    let hub = mount_on(container, config).await?;
+    keep_cas_tmp_swept(&hub);
+    Ok(hub)
+}
+
+/// Mounts the Memory Hub on `container` and registers the spoke job handlers,
+/// which share the Hub's indexer and stop with it.
+async fn mount_on(
+    container: Container,
+    config: HubConfig,
+) -> std::result::Result<HeadlessHub, String> {
     // Documents stay in the vault and the watched folders, and the hub sends no
     // file from outside the folders it may read.
     if let Err(error) = container.refresh_allowed_roots().await {
@@ -182,7 +132,7 @@ pub async fn mount_headless_hub(
 
     // Spokes that already synced learn that unfiled documents gained or lost
     // visibility only from this, so a server that cannot record it must not run.
-    crate::features::hub::repository::manifest_repo::sync_default_vault_sensitivity(
+    manifest_repo::sync_default_vault_sensitivity(
         container.database(),
         config.default_vault_sensitivity,
     )
@@ -200,38 +150,35 @@ pub async fn mount_headless_hub(
         shared_indexer,
     )
     .await;
+    Ok(HeadlessHub { handle, container })
+}
 
-    // Reclaim orphaned `.tmp-*` CAS staging debris at startup and periodically
-    // while headless hub runs (supervised via `container.core.background()` and
-    // cancelled by `handle.shutdown_token` or background shutdown).
-    match ContentAddressedStorage::new() {
-        Ok(cas) => {
-            let cas = Arc::new(cas);
-            let background = Arc::clone(container.core.background());
-            let bg_token = background.token();
-            let shutdown = handle.shutdown_token.clone();
-            background.spawn(async move {
-                sweep_cas_tmp_once(&cas).await;
-                let mut interval = tokio::time::interval_at(
-                    tokio::time::Instant::now() + STALE_CAS_TMP_AGE,
-                    STALE_CAS_TMP_AGE,
-                );
-                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-                loop {
-                    tokio::select! {
-                        () = shutdown.cancelled() => break,
-                        () = bg_token.cancelled() => break,
-                        _ = interval.tick() => sweep_cas_tmp_once(&cas).await,
-                    }
-                }
-            });
-        }
+/// Reclaims orphaned `.tmp-*` CAS staging debris now and periodically until the
+/// hub shuts down.
+fn keep_cas_tmp_swept(hub: &HeadlessHub) {
+    let cas = match ContentAddressedStorage::new() {
+        Ok(cas) => cas,
         Err(error) => {
             tracing::warn!(%error, "Skipped headless CAS staging temp sweep");
+            return;
         }
-    }
-
-    Ok(handle)
+    };
+    let background = hub.container.core.background();
+    let stopped = background.token();
+    background.spawn(async move {
+        sweep_cas_tmp_once(&cas).await;
+        let mut interval = tokio::time::interval_at(
+            tokio::time::Instant::now() + STALE_CAS_TMP_AGE,
+            STALE_CAS_TMP_AGE,
+        );
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                () = stopped.cancelled() => break,
+                _ = interval.tick() => sweep_cas_tmp_once(&cas).await,
+            }
+        }
+    });
 }
 
 async fn sweep_cas_tmp_once(cas: &ContentAddressedStorage) {
@@ -248,7 +195,11 @@ mod tests {
     use crate::tests::common::migrated_database;
     use sourcework_core::application::ports::EmbeddingPort;
     use sourcework_core::shared::error::Result as AppResult;
+    use sourcework_hub::domain::{
+        ClientId, Grant, InstanceId, PassageQuery, Principal, VaultSelector,
+    };
     use std::time::Duration;
+    use tokio_util::sync::CancellationToken;
 
     /// Finds every text about the same thing.
     struct OneMeaning;
@@ -374,6 +325,70 @@ mod tests {
         );
         assert_eq!(state(database, "not-from-a-hub").await.0, "pending");
         assert!(settled.is_ok());
+    }
+
+    /// The Hub has models of its own: what a spoke sends is searchable without
+    /// the app ever opening the library.
+    #[tokio::test]
+    async fn a_headless_hub_indexes_what_it_was_sent_and_finds_it_by_meaning() {
+        let data = tempfile::tempdir().unwrap();
+        let connection = migrated_database(data.path().join("app.db")).await.unwrap();
+        let database = connection.database();
+        save_waiting(
+            database,
+            data.path(),
+            "sent",
+            "Otters hold hands while they sleep.",
+            true,
+        )
+        .await;
+        let container = Container::new(
+            database.clone(),
+            None,
+            data.path().to_path_buf(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        container
+            .embedding_runtime()
+            .get_or_load(|| async { Ok(Arc::new(OneMeaning) as Arc<dyn EmbeddingPort>) })
+            .await
+            .unwrap();
+        container
+            .search
+            .runtime_index()
+            .bind_first(&OneMeaning)
+            .await
+            .unwrap();
+        let hub = mount_on(container, HubConfig::default()).await.unwrap();
+
+        let settled = tokio::time::timeout(Duration::from_secs(30), async {
+            while state(database, "sent").await.0 == "pending" {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        let owner = Principal::from_authenticated(
+            ClientId::new("owner-cli").unwrap(),
+            Grant::owner_default(),
+        );
+        let page = hub
+            .handle
+            .hub
+            .search(
+                &owner,
+                PassageQuery::new("marine mammals resting", VaultSelector::all()),
+            )
+            .await
+            .unwrap();
+        hub.shutdown().await;
+
+        assert!(settled.is_ok());
+        assert_eq!(state(database, "sent").await, ("indexed".to_owned(), None));
+        let found: Vec<_> = page.items.iter().map(|item| &item.document.id).collect();
+        assert_eq!(found, ["sent"]);
+        assert_eq!(page.degraded, None);
     }
 
     #[test]

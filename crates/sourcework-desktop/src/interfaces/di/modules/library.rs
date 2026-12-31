@@ -1,7 +1,7 @@
 //! The library module: tags, mentions, backlinks, favorites and recent documents.
 
 use super::CoreModule;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // Application Use Cases - Tags

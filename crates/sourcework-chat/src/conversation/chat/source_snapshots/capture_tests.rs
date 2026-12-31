@@ -12,7 +12,7 @@ use crate::conversation::{
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::conversation::MessageRole;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
@@ -160,13 +160,11 @@ async fn save_answer_citing_an_unread_page(
 async fn migrated_pool() -> (tempfile::TempDir, sqlx::SqlitePool) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     (directory, pool)

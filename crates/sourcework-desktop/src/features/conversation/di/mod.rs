@@ -5,7 +5,7 @@ use sourcework_chat::conversation::context_repository::SqliteConversationContext
 use std::sync::Arc;
 
 use sourcework_core::application::ports::ConversationHistoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::conversation::handoff::HandoffsInFlight;
 use crate::features::conversation::memory::CompactionSlots;

@@ -5,7 +5,7 @@ use super::{
     study_service::create_interview_deck,
 };
 use crate::practice::practical_generation::INTERVIEW_PLAN_FILE_PATH;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 
 const PLAN: &str = r#"{
@@ -38,7 +38,7 @@ const PLAN: &str = r#"{
 async fn open() -> (tempfile::TempDir, SqlitePool, Database) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("t.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()

@@ -5,7 +5,7 @@ use crate::conversation::repository::ConversationRepository;
 use serde_json::json;
 use sourcework_core::application::ports::conversation_names::ConversationNames;
 use sourcework_core::application::services::model_contract::shown::Record;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn record(prefix: &str, ordinal: u32, reference: &str) -> Record {
     Record {

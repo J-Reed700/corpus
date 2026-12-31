@@ -21,11 +21,11 @@ use sourcework_core::application::ports::claim_review::ClaimReviewStore;
 use sourcework_core::domain::learning::claim_review::{
     Actor, ClaimId, ClaimLedgerEntry, ClaimState, Ledger,
 };
-use sourcework_core::shared::edits::{
-    ContentEditOutcome, ContentEditPreview, ContentEditRequest, EditOp, EditSource,
-};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
+use sourcework_runtime::edits::{
+    ContentEditOutcome, ContentEditPreview, ContentEditRequest, EditOp, EditSource,
+};
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -78,7 +78,8 @@ async fn text_of(course: &Course, ordinal: i64) -> Result<(String, String)> {
     .bind(&course.lesson_id)
     .bind(ordinal)
     .fetch_one(&course.pool)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn stored_report(course: &Course) -> Result<(String, String)> {
@@ -88,7 +89,7 @@ async fn stored_report(course: &Course) -> Result<(String, String)> {
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Everything a rewrite may write.
@@ -107,12 +108,14 @@ async fn snapshot(course: &Course) -> Result<Snapshot> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let content_revision =
         sqlx::query_scalar::<_, i64>("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(&course.program_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let ledger = ledger(course).await?;
     Ok(Snapshot {
         blocks,
@@ -465,7 +468,8 @@ async fn a_section_changed_since_it_was_opened_is_refused_and_nothing_is_written
         .bind(format!("{} One more sentence.", opened.1))
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let seen = snapshot(&course).await?;
 
     let error = course.edits().apply(&req).await.unwrap_err();
@@ -586,7 +590,7 @@ async fn a_lesson_with_no_review_gets_its_text_written() -> Result<()> {
         sqlx::query(statement)
             .bind(&course.lesson_id)
             .execute(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
 
     let outcome = rewrite(&course, 0, "A new title", &written_over()).await?;
@@ -619,7 +623,8 @@ async fn a_lesson_still_being_prepared_is_refused() -> Result<()> {
     sqlx::query("UPDATE learning_lesson_reviews SET state='needs_review' WHERE lesson_id=?")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let seen = snapshot(&course).await?;
 
     let req = edit_request(&course, 0, "Section 0", &written_over()).await?;
@@ -984,7 +989,7 @@ async fn a_rewrite_whose_example_cannot_be_recorded_writes_nothing() -> Result<(
         "CREATE TRIGGER refuse_for_test BEFORE INSERT ON learning_checker_examples BEGIN SELECT RAISE(ABORT, 'refused for the test'); END",
     )
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let req = edit_request(&course, 0, "Section 0", &written_over()).await?;
     let result = course.edits().apply(&req).await;

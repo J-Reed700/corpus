@@ -3,7 +3,7 @@
 //! Searches for mentions by query string across all documents.
 //!
 //! # Dependencies
-//! - `MentionRepositoryPort` - Mention search operations
+//! - `MentionSearchPort` - Mention search operations
 //! - `MentionMapper` - Domain to DTO mapping
 //!
 //! # Security
@@ -12,19 +12,19 @@
 
 use crate::features::mentions::dto::SearchMentionsResultDto;
 use crate::features::mentions::mapper::MentionMapper;
-use sourcework_core::application::ports::MentionRepositoryPort;
+use sourcework_core::application::ports::MentionSearchPort;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 use std::sync::Arc;
 
 pub struct SearchMentionsUseCase {
-    mention_repository: Arc<dyn MentionRepositoryPort>,
+    mention_repository: Arc<dyn MentionSearchPort>,
     mention_mapper: Arc<MentionMapper>,
 }
 
 impl SearchMentionsUseCase {
     pub fn new(
-        mention_repository: Arc<dyn MentionRepositoryPort>,
+        mention_repository: Arc<dyn MentionSearchPort>,
         mention_mapper: Arc<MentionMapper>,
     ) -> Self {
         Self {
@@ -71,7 +71,7 @@ impl SearchMentionsUseCase {
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use sourcework_core::application::ports::{MentionData, MentionWithContextData};
+    use sourcework_core::application::ports::MentionData;
     use std::sync::Mutex;
 
     struct MockMentionRepository {
@@ -87,20 +87,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl MentionRepositoryPort for MockMentionRepository {
-        async fn create_mention(
-            &self,
-            _name: &str,
-            _mention_type: &str,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
-        async fn find_mention_by_name(&self, _name: &str) -> Result<Option<MentionData>, AppError> {
-            unimplemented!()
-        }
-
+    impl MentionSearchPort for MockMentionRepository {
         async fn search_mentions(
             &self,
             query: &str,
@@ -117,48 +104,6 @@ mod tests {
                 .cloned()
                 .collect();
             Ok(results)
-        }
-
-        async fn get_mentions_by_type(
-            &self,
-            _mention_type: &str,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_for_document(
-            &self,
-            _document_id: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_documents_with_mention(
-            &self,
-            _mention_id: &str,
-        ) -> Result<Vec<String>, AppError> {
-            unimplemented!()
-        }
-
-        async fn update_mention(
-            &self,
-            _id: &str,
-            _mention_type: Option<&str>,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
-        async fn extract_and_store_mentions(
-            &self,
-            _document_id: &str,
-            _text: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn delete_mention(&self, _id: &str) -> Result<(), AppError> {
-            unimplemented!()
         }
     }
 

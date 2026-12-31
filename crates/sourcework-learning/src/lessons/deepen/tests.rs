@@ -768,7 +768,8 @@ async fn editing_a_deepened_section_hides_its_deep_dive_and_leaves_the_others_an
     )
     .bind(&seeded.lesson_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(
         remaining,

@@ -95,7 +95,7 @@ jobs:
               return f.startswith(('docs/', 'evals/')) or f.endswith('.md')
           rust = any(is_rust(f) for f in files)
           web = any(is_web(f) for f in files)
-          process = any(f.startswith('crates/sourcework-core/src/shared/process') for f in files)
+          process = any(f.startswith('crates/sourcework-runtime/src/process') for f in files)
           every = not files or len(files) >= 3000 or any(f.startswith('.github/') or not (is_rust(f) or is_web(f) or is_quiet(f)) for f in files)
           open('rust-files.txt', 'w').write(''.join(f + '\n' for f in files if is_rust(f)))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
@@ -222,10 +222,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy
-        run: cargo clippy --keep-going --locked -p sourcework-core --all-targets -- -D warnings
+        run: cargo clippy --keep-going --locked -p sourcework-runtime --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --locked -p sourcework-core --lib shared::process
+        run: cargo test --locked -p sourcework-runtime --lib process
 
   # Build on each supported platform to catch target-specific dependencies.
   rust-check:

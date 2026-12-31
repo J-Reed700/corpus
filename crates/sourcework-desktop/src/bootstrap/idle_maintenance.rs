@@ -19,18 +19,15 @@ use chrono::Utc;
 use sourcework_core::application::ports::active_models::ActiveModels;
 use sourcework_core::domain::sourcing::policy::OWNER_TTL;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::maintenance::{
-    run_incremental_vacuum_slices, shrink_memory,
-};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::maintenance::{run_incremental_vacuum_slices, shrink_memory};
+use sourcework_runtime::persistence::Database;
 use tokio::sync::Mutex;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
 use crate::features::backup::archive::sweep_configured_archive_parts;
-use crate::features::corpus_shape::repository::prune_superseded_runs_batch;
 use crate::features::embedding::llama_cpp::EmbeddingServerStarter;
 use crate::features::hub::blob_staging::{sweep_expired_staged_blobs, BlobStagingConfig};
 use crate::features::hub::pull_sync::HUB_PULL_SYNC_JOB_KIND;
@@ -39,6 +36,7 @@ use crate::features::learning::practice::coding::jobs::PRACTICE_BUILD;
 use crate::features::model_management::cache_adapter::prune_expired_or_superseded_batch;
 use crate::features::search::engine::vector_search::runtime_index::RuntimeVectorIndex;
 use crate::interfaces::di::modules::saved_vector_space;
+use sourcework_index::corpus_shape::repository::prune_superseded_runs_batch;
 
 /// Nothing waits on maintenance, so it starts once the launch's own database
 /// work (migrations, reconciliation, the index load) is over.
@@ -389,8 +387,8 @@ pub fn spawn_idle_maintenance(ctx: IdleMaintenanceContext, background: &Backgrou
 mod tests {
     use super::*;
     use crate::infrastructure::vector_index::{USearchVectorIndex, VectorIndexCompression};
-    use sourcework_core::shared::persistence::embedding_encoding::encode_embedding;
-    use sourcework_core::shared::runtime::jobs::NewJob;
+    use sourcework_runtime::jobs::NewJob;
+    use sourcework_runtime::persistence::embedding_encoding::encode_embedding;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     struct Saved(&'static str);

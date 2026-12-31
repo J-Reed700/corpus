@@ -2,12 +2,10 @@
 
 use crate::features::llm::engine::sidecar_manager::{SidecarRegistry, SidecarRuntime};
 use crate::features::llm::engine::system::BackendDevices;
-use crate::features::llm::instances::{
-    ContextFit, GpuBudget, LearningShortfall, LoadedInstance, SidecarBudget,
-};
+use crate::features::llm::instances::SidecarBudget;
 use crate::features::llm::loading::ModelLoader;
 use crate::features::llm::warmup::{
-    RoleWarmupDto, WarmupEventSink, WarmupOutcome, WarmupRole, WarmupTicket,
+    RoleWarmupDto, WarmupBoard, WarmupEventSink, WarmupOutcome, WarmupRole, WarmupTicket,
 };
 use std::sync::Arc;
 
@@ -21,25 +19,21 @@ use crate::infrastructure::adapters::fs::TokioFileSystemAdapter;
 use crate::infrastructure::adapters::system_info::SystemInfoAdapter;
 use crate::infrastructure::file_system::FileSystemAdapter;
 use crate::interfaces::di::Container;
-use sourcework_core::application::contracts::active_models::ActiveModels;
 use sourcework_core::application::ports::download_manager::DownloadManager;
-use sourcework_core::application::ports::llm_port::{
-    InvalidationCause, ModelRequirements, ModelRole, OptionalLlmLoader, PinnedModel,
-};
+use sourcework_core::application::ports::llm_port::OptionalLlmLoader;
 use sourcework_core::application::ports::{
     CredentialsPort, FileSystemPort, LLMPort, ModelCatalogPort, ModelStoragePort, SystemInfoPort,
 };
 use sourcework_core::domain::conversation::ChatModelChoice;
-use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::domain::ports::file_access::{ChecksumService, FileSystemAccess};
 use sourcework_core::domain::repositories::downloaded_model_repository::DownloadedModelRepository as DownloadedModelRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::until_cancelled;
+use sourcework_runtime::persistence::Database;
 
 mod roles;
 
-use roles::{ModelRequest, ModelSelection, RoleModels};
+pub(crate) use roles::{ModelRequest, ModelSelection, RoleModels};
 
 #[derive(Clone)]
 pub struct LlmDi {
@@ -145,6 +139,18 @@ impl WarmupEventSink for TauriWarmupEventSink {
     }
 }
 
+/// Records a warm-up of `role` on `warmups` and announces it through
+/// `app_handle` when present; the returned ticket finishes it.
+pub(crate) fn begin_warmup_with(
+    warmups: &Arc<WarmupBoard>,
+    app_handle: Option<tauri::AppHandle>,
+    role: WarmupRole,
+) -> WarmupTicket {
+    let sink =
+        app_handle.map(|app| Arc::new(TauriWarmupEventSink(app)) as Arc<dyn WarmupEventSink>);
+    WarmupTicket::begin(Arc::clone(warmups), sink, role)
+}
+
 /// LLM's registrar surface on `Container`.
 ///
 /// Which model each role runs on, the loaded instances and their
@@ -173,7 +179,7 @@ impl Container {
         )
     }
 
-    fn role_models(&self) -> RoleModels {
+    pub(crate) fn role_models(&self) -> RoleModels {
         RoleModels {
             instances: Arc::clone(&self.engines().llm_instances),
             loader: Arc::new(self.model_loader()),
@@ -185,132 +191,9 @@ impl Container {
         }
     }
 
-    /// What a chat on the Settings default and utility work run on now.
-    pub async fn default_and_utility_models(&self) -> Result<ActiveModels> {
-        self.role_models().active_models().await
-    }
-
-    /// The model `request` asks for, pinned for its work.
-    pub(crate) async fn llm_for(&self, request: &ModelRequest) -> Result<PinnedModel> {
-        self.role_models().llm_for(request).await
-    }
-
-    /// The model a turn in `conversation_id` runs on, pinned for the turn:
-    /// `request_override`, else the chat's choice, else the Settings default.
-    pub async fn chat_llm_for(
-        &self,
-        conversation_id: &str,
-        request_override: Option<&ModelRef>,
-        requirements: ModelRequirements,
-    ) -> Result<PinnedModel> {
-        let (choice, title) = chat_model_choice(self.database(), conversation_id).await?;
-        self.llm_for(&ModelRequest {
-            role: ModelRole::Chat,
-            selection: ModelSelection::Chat {
-                choice,
-                request_override: request_override.cloned(),
-            },
-            requirements,
-            work: title,
-            conversation_id: Some(conversation_id.to_owned()),
-        })
-        .await
-    }
-
-    /// The Learning model, pinned for one job. Never a chat's choice or the
-    /// chat default: unset, learning work refuses.
-    pub async fn learning_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
-        self.llm_for(&ModelRequest {
-            role: ModelRole::Learning,
-            selection: ModelSelection::Learning,
-            requirements,
-            work: String::new(),
-            conversation_id: None,
-        })
-        .await
-    }
-
-    /// The Verifier model, pinned for one lesson audit (lesson claim review
-    /// §14). Never another role's model: unset, or a cloud model with no key
-    /// saved, and the audit refuses. Never prewarmed; a cloud Verifier is a
-    /// client, not a sidecar.
-    pub async fn verifier_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
-        self.llm_for(&ModelRequest {
-            role: ModelRole::Verifier,
-            selection: ModelSelection::Verifier,
-            requirements,
-            work: String::new(),
-            conversation_id: None,
-        })
-        .await
-    }
-
-    /// The Verifier model named in Settings, unloaded: what an audit's
-    /// consent is checked against before anything is sent.
-    pub async fn verifier_model(&self) -> Result<Option<ModelRef>> {
-        Ok(self
-            .system
-            .settings_repo()
-            .get_all()
-            .await
-            .map_err(|e| AppError::InvalidConfig(format!("Failed to load settings: {e}")))?
-            .llm
-            .verifier_model)
-    }
-
-    /// The Learning checker's recorded name, without starting a server or
-    /// making a provider request. Local sidecars identify by the GGUF stem.
-    pub async fn learning_checker_name(&self) -> Result<Option<String>> {
-        let settings = self.system.settings_repo().get_all().await?;
-        match settings.llm.learning_model {
-            None => Ok(None),
-            Some(ModelRef::Local { model_id }) => Ok(self
-                .ai
-                .downloaded_models()
-                .find_by_model_id(&model_id)
-                .await?
-                .and_then(|row| {
-                    row.loadable_path().map(|path| {
-                        std::path::Path::new(path)
-                            .file_stem()
-                            .and_then(|stem| stem.to_str())
-                            .unwrap_or("local")
-                            .to_owned()
-                    })
-                })),
-            Some(
-                ModelRef::Ollama { model }
-                | ModelRef::LlamaCpp { model }
-                | ModelRef::Cloud { model, .. },
-            ) => Ok(Some(model)),
-        }
-    }
-
-    /// The Settings default chat model, for work that belongs to no chat.
-    pub async fn default_chat_llm(&self) -> Result<Arc<dyn LLMPort>> {
-        Ok(self.pinned_default_chat_llm().await?.llm)
-    }
-
-    /// The Settings default chat model with what it resolved to, for work
-    /// that belongs to no chat and reports which model served it.
-    pub async fn pinned_default_chat_llm(&self) -> Result<PinnedModel> {
-        self.llm_for(&ModelRequest::default_chat()).await
-    }
-
-    /// The router model, loaded through the same instances as every role.
-    pub async fn get_or_load_router_llm(&self) -> Result<Arc<dyn LLMPort>> {
-        self.role_models().router_llm().await
-    }
-
     /// Get the utility LLM if one is configured.
     pub async fn get_or_load_utility_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
         (self.utility_llm_loader())().await
-    }
-
-    /// The model for work the user did not ask for, when using one loads
-    /// nothing on this machine; else `None`.
-    pub async fn unprompted_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
-        self.role_models().unprompted_llm().await
     }
 
     /// Bind only the dependencies needed by lazy utility-model consumers.
@@ -322,76 +205,10 @@ impl Container {
         })
     }
 
-    /// Stop handing out the loaded models `cause` makes stale. Work that holds
-    /// one keeps it until it ends; nothing in Settings changes.
-    pub fn invalidate_llm_instances(&self, cause: InvalidationCause) {
-        self.engines().llm_instances.invalidate(&cause);
-    }
-
-    /// Every model loaded now, with who holds it.
-    pub(crate) fn loaded_models(&self) -> Vec<LoadedInstance> {
-        self.engines().llm_instances.snapshot()
-    }
-
-    /// Manually offload every idle loaded instance of local `model_id`.
-    pub(crate) fn unload_local_model(&self, model_id: &str) -> Result<bool> {
-        self.engines().llm_instances.unload_local_model(model_id)
-    }
-
-    /// The last learning work refused because the Learning model's window
-    /// was too small, while that model has not covered the window since.
-    pub(crate) fn learning_shortfall(&self) -> Option<LearningShortfall> {
-        self.engines().llm_instances.learning_shortfall()
-    }
-
-    /// Latest warm-up status for every model role.
-    pub(crate) fn warmup_snapshot(&self) -> Vec<RoleWarmupDto> {
-        self.engines().warmups.snapshot()
-    }
-
-    /// The largest window the local model at `path` fits this machine's
-    /// memory at now, beside the models loaded. A hint shown next to its
-    /// context setting; a saved window is never changed from it.
-    pub(crate) async fn context_fit(&self, path: &std::path::Path) -> ContextFit {
-        SidecarBudget::new(self.sidecar_runtime(), self.engines().llm_runtime.clone())
-            .context_fit(path)
-            .await
-    }
-
-    /// Load the Learning model ahead of the first learning job, reporting
-    /// `model:warmup-status { role: "learning" }`. A failure is reported and
-    /// changes no setting.
-    pub async fn warm_up_learning_model(&self) -> Result<()> {
-        let ticket = self.begin_warmup(WarmupRole::Learning);
-        match self.learning_llm(ModelRequirements::default()).await {
-            Ok(pinned) => {
-                ticket.finish(WarmupOutcome::Ready {
-                    degraded: pinned.degraded,
-                });
-                Ok(())
-            }
-            Err(error) => {
-                let message = match &error {
-                    AppError::AiModelsNotInstalled(message)
-                    | AppError::InvalidConfig(message)
-                    | AppError::WindowTooSmall(message)
-                    | AppError::ModelLoadFailed(message)
-                    | AppError::ServiceNotAvailable(message) => message.clone(),
-                    _ => error.to_string(),
-                };
-                ticket.finish(WarmupOutcome::Failed(message));
-                Err(error)
-            }
-        }
-    }
-
     /// Records a warm-up of `role` on the board and announces it; the ticket
     /// ends it.
     pub(crate) fn begin_warmup(&self, role: WarmupRole) -> WarmupTicket {
-        let sink = self
-            .app_handle()
-            .map(|app| Arc::new(TauriWarmupEventSink(app)) as Arc<dyn WarmupEventSink>);
-        WarmupTicket::begin(Arc::clone(&self.engines().warmups), sink, role)
+        begin_warmup_with(&self.engines().warmups, self.app_handle(), role)
     }
 
     /// Prewarms the embedding model only when pending background indexing or
@@ -491,10 +308,6 @@ impl Container {
         Arc::clone(self.ai.download_model_use_case())
     }
 
-    pub fn delete_model_use_case(&self) -> Arc<DeleteModelUseCase> {
-        Arc::clone(self.ai.delete_model_use_case())
-    }
-
     pub fn list_models_use_case(&self) -> Arc<ListDownloadedModelsUseCase> {
         Arc::clone(self.ai.list_models_use_case())
     }
@@ -502,7 +315,7 @@ impl Container {
 
 /// The chat's own model choice and its title, read from the row that holds
 /// them. No choice is the Settings default, live.
-async fn chat_model_choice(
+pub(crate) async fn chat_model_choice(
     database: &Database,
     conversation_id: &str,
 ) -> Result<(ChatModelChoice, String)> {

@@ -3,7 +3,7 @@
 //! sends.
 
 use super::{args, parse_comments};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{FilterDto, HandoffDto, HandoffScopeDto};
 use sourcework_core::domain::git_review::filter::Filter;
 use sourcework_core::shared::ipc::ApiError;
@@ -17,11 +17,11 @@ use tauri::State;
 pub async fn git_review_bind_conversation(
     conversation_id: String,
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let review = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .handoff()
         .bind_conversation(&conversation_id, &review)
         .await?)
@@ -34,12 +34,12 @@ pub async fn git_review_bind_conversation(
 pub async fn git_review_compose_handoff(
     review_id: String,
     scope: HandoffScopeDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<HandoffDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let scope = HandoffScope::try_from(scope)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .handoff()
         .compose_handoff(&review, &scope)
         .await?)
@@ -51,14 +51,10 @@ pub async fn git_review_compose_handoff(
 #[specta::specta]
 pub async fn git_review_mark_sent(
     comment_ids: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(container
-        .git_review()
-        .handoff()
-        .mark_sent(&comments)
-        .await?)
+    Ok(state.git_review.handoff().mark_sent(&comments).await?)
 }
 
 /// The message "Review with AI" sends in the review's chat, for the files
@@ -68,12 +64,12 @@ pub async fn git_review_mark_sent(
 pub async fn git_review_compose_ai_pass(
     review_id: String,
     filter: FilterDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<String, ApiError> {
     let review = args::review_id(&review_id)?;
     let filter = Filter::try_from(filter)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .handoff()
         .compose_ai_pass(&review, &filter)
         .await?)
@@ -85,12 +81,12 @@ pub async fn git_review_compose_ai_pass(
 pub async fn git_review_export_markdown(
     review_id: String,
     scope: HandoffScopeDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<String, ApiError> {
     let review = args::review_id(&review_id)?;
     let scope = HandoffScope::try_from(scope)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .handoff()
         .export_markdown(&review, &scope)
         .await?)

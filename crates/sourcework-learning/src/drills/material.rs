@@ -21,7 +21,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::learning::drills::{KeyIssue, Material, Pattern};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use tokio_util::sync::CancellationToken;
 
 /// What a material's stages are given to work with: the model, the database and the build's cancellation.

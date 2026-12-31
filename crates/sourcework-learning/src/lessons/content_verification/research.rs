@@ -9,7 +9,7 @@ use crate::references::{admission, web_research};
 use sourcework_core::application::contracts::web::WebSearchInput;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::http::url_identity::identity;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 

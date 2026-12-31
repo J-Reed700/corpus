@@ -16,7 +16,7 @@ use sourcework_core::domain::value_objects::FileFormat;
 use sourcework_core::domain::watched_file::{FileStamp, ReadFile};
 use sourcework_core::shared::error::{is_about_the_file, AppError, Result};
 use sourcework_core::shared::fs::{resolved, resolved_or_ancestor};
-use sourcework_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
+use sourcework_runtime::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use sourcework_store::watched_files::WatchedFileRepository;
 
 const WATCHER_LABEL: &str = "Watched folder";

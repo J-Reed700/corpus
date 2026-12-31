@@ -5,12 +5,12 @@ use super::chunk::{ops, ChunkRepository};
 use sourcework_core::application::ports::{ChunkRepositoryPort, RepositoryPort};
 use sourcework_core::domain::entities::chunk::Chunk;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::types::DocumentId;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 async fn pool() -> SqlitePool {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("migrations");
     sqlx::query("PRAGMA foreign_keys=ON")

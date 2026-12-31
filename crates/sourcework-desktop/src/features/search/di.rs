@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::search::engine::bm25::BM25Search;
 use crate::features::search::engine::llama_reranker::{LlamaReranker, RerankServerStarter};
@@ -43,6 +43,40 @@ pub struct SearchDi {
     pub document_metadata_mutator: Arc<dyn DocumentMetadataMutationPort>,
 }
 
+impl SearchDi {
+    pub(crate) fn runtime_index(
+        &self,
+    ) -> Arc<super::engine::vector_search::runtime_index::RuntimeVectorIndex> {
+        Arc::clone(&self.runtime_index)
+    }
+
+    pub fn embedding_identity(&self) -> Option<String> {
+        self.runtime_index.identity()
+    }
+
+    /// Factory constructing the library's hybrid search orchestrator over
+    /// caller-supplied scoped stores without exposing `features::search`.
+    pub fn hybrid_search_factory(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::hybrid_search::HybridSearchFactory> {
+        Arc::new(crate::features::search::trait_def::HybridSearchUseCaseFactory)
+    }
+
+    /// Writes the vector index and its manifest. `None` before a model is
+    /// active. Shutdown uses it so the coalesced saves are not lost.
+    pub fn index_persistence(
+        &self,
+    ) -> Option<Arc<crate::features::search::engine::vector_search::IndexPersistence>> {
+        self.runtime_index.persistence()
+    }
+
+    /// Wait for the startup vector index to finish loading, or return why it
+    /// could not load.
+    pub async fn wait_for_vector_index(&self) -> Result<()> {
+        self.runtime_index.wait_until_ready().await
+    }
+}
+
 /// Opens the active embedding model for the backfill. It runs at most once,
 /// and only when the index is missing vectors.
 pub type BackfillModelLoader = Box<
@@ -66,7 +100,20 @@ pub struct VectorSpace {
     pub dimension: Option<usize>,
 }
 
-/// Open the vector index for `vector_space` with an explicit storage
+/// Configuration and dependencies required to construct [`SearchDi`].
+pub struct SearchBuildConfig {
+    pub database: Database,
+    pub usearch_index_path: std::path::PathBuf,
+    pub models_path: std::path::PathBuf,
+    pub embedding: Arc<dyn EmbeddingPort>,
+    pub compression: VectorIndexCompression,
+    pub settings_repo: Arc<dyn SettingsRepositoryPort>,
+    pub vector_space: VectorSpace,
+    pub rerank_starter: Arc<dyn RerankServerStarter>,
+    pub background: Arc<BackgroundTasks>,
+}
+
+/// Open the vector index for `config.vector_space` with an explicit storage
 /// configuration, and build the search services over it.
 ///
 /// See [`VectorIndexCompression`] for what the non-default configurations cost
@@ -74,17 +121,18 @@ pub struct VectorSpace {
 /// path and the persisted sidecar both carry the configuration, so the old
 /// index is left untouched on disk and a fresh one is rebuilt from the
 /// f32 vectors SQLite already holds.
-pub async fn build_with_compression(
-    database: Database,
-    usearch_index_path: std::path::PathBuf,
-    models_path: std::path::PathBuf,
-    embedding: Arc<dyn EmbeddingPort>,
-    compression: VectorIndexCompression,
-    settings_repo: Arc<dyn SettingsRepositoryPort>,
-    vector_space: VectorSpace,
-    rerank_starter: Arc<dyn RerankServerStarter>,
-    background: Arc<BackgroundTasks>,
-) -> Result<SearchDi> {
+pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchDi> {
+    let SearchBuildConfig {
+        database,
+        usearch_index_path,
+        models_path,
+        embedding,
+        compression,
+        settings_repo,
+        vector_space,
+        rerank_starter,
+        background,
+    } = config;
     let VectorSpace {
         identity,
         backfill_model,
@@ -295,6 +343,7 @@ pub async fn build_with_compression(
     );
     let hybrid_search_use_case = Arc::new(
         HybridSearchUseCase::new(dynamic_embedding, vector_search.clone(), text_search)
+            .with_deny_filtered_vector_search(runtime_index.clone())
             .with_chunk_repository(chunk_repository)
             // Chat calls the stage; direct search and the tool executor never do.
             .with_reranker(reranker.clone()),
@@ -322,33 +371,33 @@ impl Container {
         &self.engines().query_cache
     }
 
-    // Search (from SearchModule)
+    // Search (from SearchDi)
     pub fn semantic_search_use_case(&self) -> Arc<SemanticSearchUseCase> {
-        Arc::clone(self.search.semantic_search_use_case())
+        Arc::clone(&self.search.semantic_search_use_case)
     }
 
     pub fn hybrid_search_use_case(&self) -> Arc<HybridSearchUseCase> {
-        Arc::clone(self.search.hybrid_search_use_case())
+        Arc::clone(&self.search.hybrid_search_use_case)
     }
 
-    /// Get vector search service (for legacy search commands, from SearchModule)
+    /// Get vector search service (for legacy search commands, from SearchDi)
     pub fn search_service(&self) -> Arc<dyn SearchServiceTrait> {
-        Arc::clone(self.search.search_service())
+        Arc::clone(&self.search.search_service)
     }
 
-    /// Get search enrichment service (for legacy search commands, from SearchModule)
+    /// Get search enrichment service (for legacy search commands, from SearchDi)
     pub fn search_enrichment_service(&self) -> Arc<dyn SearchEnrichmentServiceTrait> {
-        Arc::clone(self.search.search_enrichment_service())
+        Arc::clone(&self.search.search_enrichment_service)
     }
 
-    /// Repository accessor for document queries (from SearchModule)
+    /// Repository accessor for document queries (from SearchDi)
     pub fn document_repository(&self) -> Arc<dyn DocumentRepository> {
-        Arc::clone(self.search.document_repo())
+        Arc::clone(&self.search.document_repo)
     }
 
-    /// Narrow metadata-only document mutator (access tracking, rename) from SearchModule.
+    /// Narrow metadata-only document mutator (access tracking, rename) from SearchDi.
     pub fn document_metadata_mutator(&self) -> Arc<dyn DocumentMetadataMutationPort> {
-        Arc::clone(self.search.document_metadata_mutator())
+        Arc::clone(&self.search.document_metadata_mutator)
     }
 
     /// Library chunks and scoped hybrid search for a feature that keeps its

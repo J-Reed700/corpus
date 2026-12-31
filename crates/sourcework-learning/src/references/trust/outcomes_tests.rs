@@ -1,7 +1,6 @@
 //! Forgetting and recording outcomes change all of them or none.
 use super::outcomes;
 use super::test_support::{course, id};
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::learning::claim_review::TrustVerdict;
 use sourcework_core::domain::provenance::{
     ClaimKind, LabelSource, OriginKey, Outcome, OutcomeRecord, TrustLevel,

@@ -6,8 +6,8 @@ use super::parts::{fetch_chunks_for_document, fetch_tags_for_document};
 use crate::mappers::{DocumentMapper, DocumentModel};
 use sourcework_core::domain::entities::Document as DocumentEntity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::Page;
 use sqlx::SqliteConnection;
 
 pub async fn find_by_id(conn: &mut SqliteConnection, id: &str) -> Result<Option<DocumentEntity>> {
@@ -384,7 +384,8 @@ pub async fn find_metadata_by_ids(
         let models = query
             .build_query_as::<DocumentModel>()
             .fetch_all(&mut *conn)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for model in models {
             documents.push(DocumentMapper::to_entity(&model)?);
         }

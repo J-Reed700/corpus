@@ -14,19 +14,23 @@ const OPENS: &str = "opens a database outside the openers; take the Database you
 
 /// `(path prefix, reason)`: files whose statements run outside the units of work.
 pub const STATEMENT_EXCEPTIONS: &[(&str, &str)] = &[(
-    "crates/sourcework-core/src/shared/persistence/",
+    "crates/sourcework-runtime/src/persistence/",
     "the units themselves, and VACUUM, which SQLite refuses inside one",
 )];
 
 /// `(path prefix, reason)`: the places that create a pool or a `Database`.
 pub const OPENERS: &[(&str, &str)] = &[
     (
-        "crates/sourcework-core/src/shared/persistence/",
+        "crates/sourcework-runtime/src/persistence/",
         "the Database and its units",
     ),
     (
         "crates/sourcework-desktop/src/infrastructure/persistence/database/",
         "the live database and the openers of other database files",
+    ),
+    (
+        "crates/sourcework-store/src/database/",
+        "the shared SQLite connection pool and migration openers",
     ),
     (
         "crates/sourcework-index/src/passage_index/store.rs",

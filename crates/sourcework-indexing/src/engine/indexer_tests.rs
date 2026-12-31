@@ -26,14 +26,13 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
 
-        sourcework_core::shared::testing::sqlite::write_migrated(&db_path)
+        sourcework_runtime::testing::sqlite::write_migrated(&db_path)
             .await
             .unwrap();
-        let pool = SqlitePool::connect_with(
-            sourcework_core::shared::testing::sqlite::file_options(&db_path),
-        )
-        .await
-        .unwrap();
+        let pool =
+            SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&db_path))
+                .await
+                .unwrap();
 
         // Production enables foreign keys (database/connection.rs); without
         // it these tests would not observe cascade or constraint behaviour.

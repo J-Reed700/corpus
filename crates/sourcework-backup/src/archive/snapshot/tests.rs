@@ -14,7 +14,7 @@ use tempfile::tempdir;
 type TestBuilder = tar::Builder<zstd::Encoder<'static, Vec<u8>>>;
 
 async fn migrated_pool(db_path: &Path) -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::write_migrated(db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(db_path)
         .await
         .unwrap();
     let options = SqliteConnectOptions::new()

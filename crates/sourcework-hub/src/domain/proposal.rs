@@ -329,7 +329,7 @@ pub struct QueueReceipt {
     pub already_existed: bool,
 }
 
-/// Result returned by [`crate::ports::ReviewQueue::withdraw`].
+/// Result returned by [`crate::ports::WithdrawableReviewQueue::withdraw`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WithdrawReceipt {
     /// Identifier of the targeted proposal.

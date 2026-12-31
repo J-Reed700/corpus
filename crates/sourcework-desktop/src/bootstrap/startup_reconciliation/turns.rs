@@ -2,8 +2,8 @@
 
 use crate::features::conversation::chat::resumable_research_questions;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
 
 /// Close out grounding checks the last run never finished.
 ///
@@ -39,13 +39,13 @@ mod tests {
     use crate::features::conversation::service::ConversationService;
     use crate::features::conversation::ConversationServiceTrait;
     use sourcework_core::domain::conversation::MessageRole;
-    use sourcework_core::shared::runtime::jobs::{JobStatus, NewJob};
+    use sourcework_runtime::jobs::{JobStatus, NewJob};
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
     #[tokio::test]
     async fn a_check_the_last_run_never_finished_is_marked_not_checked() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool.clone());
@@ -99,7 +99,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_turn_the_last_run_never_finished_is_marked_failed() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool.clone());
@@ -147,7 +147,7 @@ mod tests {
     }
 
     async fn migrated_pool() -> sqlx::SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }

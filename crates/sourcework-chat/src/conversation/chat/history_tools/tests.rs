@@ -9,7 +9,7 @@ use super::recall::{
 use super::*;
 use crate::conversation::repository::ConversationRepository;
 use sourcework_core::domain::conversation::memory::{compute_digest, SourceRole};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 // ---------------------------------------------------------------------------
@@ -17,7 +17,7 @@ use sqlx::SqlitePool;
 // ---------------------------------------------------------------------------
 
 async fn migrated_pool() -> SqlitePool {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query("PRAGMA foreign_keys = ON")
@@ -775,7 +775,7 @@ async fn seed_vector(pool: &SqlitePool, conversation: &str, message: &str, vecto
         .bind(conversation)
         .bind(message)
         .bind(content)
-        .bind(sourcework_core::shared::persistence::embedding_encoding::encode_embedding(&vector))
+        .bind(sourcework_runtime::persistence::embedding_encoding::encode_embedding(&vector))
         .execute(pool)
         .await
         .unwrap();

@@ -76,7 +76,7 @@ pub(super) async fn hydrate_knowledge_rows(
         )
         .bind(serde_json::to_string(&item_ids)?)
         .fetch_all(&mut *conn)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     };
     // Read each uncached source message once per read transaction.
     let missing_ids: HashSet<&str> = evidence
@@ -90,7 +90,7 @@ pub(super) async fn hydrate_knowledge_rows(
         )
         .bind(serde_json::to_string(&missing_ids)?)
         .fetch_all(&mut *conn)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (id, content, metadata) in fetched {
             let text = text_without_references(&content, metadata.as_deref()).into_owned();
             message_cache.insert(id, CachedMessage { text, digest: None });
@@ -220,7 +220,8 @@ impl ConversationRepository {
             .bind(cursor_id)
             .bind(opts.page_size as i64 + 1)
             .fetch_all(&mut *conn)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let has_more = rows.len() > opts.page_size;
         rows.truncate(opts.page_size);
         let next_cursor = if has_more {

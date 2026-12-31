@@ -23,12 +23,10 @@ use crate::infrastructure::{
 use crate::tests::common::migrated_database;
 use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingPort;
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::{
-    error::{AppError, Result},
-    runtime::jobs::{JobRuntime, JobStatus, JobStore, NewJob},
-};
+use sourcework_runtime::jobs::{JobRuntime, JobStatus, JobStore, NewJob};
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -266,7 +264,8 @@ impl ImportHarness {
         let mut read = self.db.database().begin_read().await?;
         let count = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql))
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count)
     }
@@ -275,7 +274,8 @@ impl ImportHarness {
         let mut tx = self.db.database().begin_write().await?;
         sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
             .execute(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -340,7 +340,9 @@ async fn each_file_is_committed_before_the_next_and_a_later_failure_keeps_them(
 ) -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let harness = ImportHarness::new(dir.path()).await?;
-    harness.execute("INSERT OR IGNORE INTO conversation_spaces (id, name) VALUES ('retry-space', 'Patent Training')").await?;
+    harness
+        .execute("INSERT OR IGNORE INTO conversation_spaces (id, name) VALUES ('retry-space', 'Patent Training')")
+        .await?;
     let mut paths = write_files(
         dir.path(),
         &[
@@ -350,7 +352,9 @@ async fn each_file_is_committed_before_the_next_and_a_later_failure_keeps_them(
         ],
     );
     // Fail after the document is inserted, while saving its embeddings.
-    harness.execute("CREATE TRIGGER fail_third_embedding BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON c.document_id = d.id WHERE c.id = NEW.chunk_id AND d.file_name = 'fail.txt') BEGIN SELECT RAISE(ABORT, 'injected embedding save failure'); END").await?;
+    harness
+        .execute("CREATE TRIGGER fail_third_embedding BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON c.document_id = d.id WHERE c.id = NEW.chunk_id AND d.file_name = 'fail.txt') BEGIN SELECT RAISE(ABORT, 'injected embedding save failure'); END")
+        .await?;
     paths.push(paths[0].clone());
     let job_id = harness.files(&paths, Some("retry-space")).await?;
     tokio::time::timeout(WAIT, harness.embedding.entered.notified()).await?;
@@ -551,7 +555,8 @@ async fn an_import_the_app_left_running_resumes_with_its_unfinished_files() -> a
     sqlx::query("UPDATE batch_import_items SET status='processing' WHERE id=?")
         .bind(&saved[1].id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     harness.restart().await?;
@@ -701,12 +706,14 @@ async fn an_import_reads_its_status_and_its_files_from_one_snapshot() -> anyhow:
                 .bind(done.then_some("done"))
                 .bind(&job_id)
                 .execute(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query("UPDATE batch_import_items SET status=? WHERE job_id=?")
                 .bind(if done { "completed" } else { "pending" })
                 .bind(&job_id)
                 .execute(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await?;
         }
         Ok::<_, anyhow::Error>(())
@@ -848,7 +855,8 @@ async fn search_publication_failure_is_retryable_and_does_not_block_chat() -> an
     sqlx::query("INSERT INTO conversations (id, title) VALUES (?, 'During import')")
         .bind(&conversation_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     let conversations = crate::features::conversation::repository::ConversationRepository::new(
         harness.db.database().clone(),
@@ -927,9 +935,12 @@ async fn related_source_rebuild_preserves_identity_context_order_and_failed_inde
         sqlx::query_scalar("SELECT id FROM text_chunks WHERE document_id = ? ORDER BY chunk_index")
             .bind(&ids[1])
             .fetch_all(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
-    harness.execute("CREATE TRIGGER fail_context_rebuild BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON d.id=c.document_id WHERE c.id=NEW.chunk_id AND d.file_name='chapter2.md') BEGIN SELECT RAISE(ABORT,'injected'); END").await?;
+    harness
+        .execute("CREATE TRIGGER fail_context_rebuild BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON d.id=c.document_id WHERE c.id=NEW.chunk_id AND d.file_name='chapter2.md') BEGIN SELECT RAISE(ABORT,'injected'); END")
+        .await?;
     let group = SourceGroup {
         id: uuid::Uuid::new_v4().to_string(),
         title: "Zirconium Handbook".into(),
@@ -961,7 +972,8 @@ async fn related_source_rebuild_preserves_identity_context_order_and_failed_inde
     )
     .bind(&ids[1])
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(original_chunks, kept_chunks);
     harness.execute("DROP TRIGGER fail_context_rebuild").await?;
@@ -1043,7 +1055,8 @@ async fn attaching_an_already_indexed_file_follows_the_owner_rule() -> anyhow::R
             )
             .bind(name)
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             read.commit().await?;
             Ok::<_, anyhow::Error>(owner)
         }
@@ -1126,7 +1139,8 @@ async fn a_refused_space_assignment_keeps_the_attachment_private_and_the_retry_f
             "SELECT owner_conversation_id FROM documents WHERE file_name = 'attached.txt'",
         )
         .fetch_one(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok::<_, anyhow::Error>(owner)
     };
@@ -1430,7 +1444,8 @@ async fn library_import_is_not_shadowed_by_private_chat_attachment() -> anyhow::
          FROM documents ORDER BY (owner_conversation_id IS NOT NULL) ASC",
     )
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     assert_eq!(

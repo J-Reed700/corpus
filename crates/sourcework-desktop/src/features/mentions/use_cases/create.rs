@@ -3,7 +3,7 @@
 //! Creates a new mention entity (person, organization, location, or general).
 //!
 //! # Dependencies
-//! - `MentionRepositoryPort` - Mention persistence
+//! - `MentionCreator` - Mention persistence
 //! - `MentionMapper` - Domain to DTO mapping
 //!
 //! # Security
@@ -13,18 +13,18 @@
 
 use crate::features::mentions::dto::MentionDto;
 use crate::features::mentions::mapper::MentionMapper;
-use sourcework_core::application::ports::MentionRepositoryPort;
+use sourcework_core::application::ports::MentionCreator;
 use sourcework_core::shared::error::AppError;
 use std::sync::Arc;
 
 pub struct CreateMentionUseCase {
-    mention_repository: Arc<dyn MentionRepositoryPort>,
+    mention_repository: Arc<dyn MentionCreator>,
     mention_mapper: Arc<MentionMapper>,
 }
 
 impl CreateMentionUseCase {
     pub fn new(
-        mention_repository: Arc<dyn MentionRepositoryPort>,
+        mention_repository: Arc<dyn MentionCreator>,
         mention_mapper: Arc<MentionMapper>,
     ) -> Self {
         Self {
@@ -88,7 +88,7 @@ impl CreateMentionUseCase {
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use sourcework_core::application::ports::{MentionData, MentionWithContextData};
+    use sourcework_core::application::ports::MentionData;
     use std::sync::Mutex;
 
     struct MockMentionRepository {
@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl MentionRepositoryPort for MockMentionRepository {
+    impl MentionCreator for MockMentionRepository {
         async fn create_mention(
             &self,
             name: &str,
@@ -124,60 +124,6 @@ mod tests {
             };
             self.created_mentions.lock().unwrap().push(mention.clone());
             Ok(mention)
-        }
-
-        async fn find_mention_by_name(&self, _name: &str) -> Result<Option<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn search_mentions(
-            &self,
-            _query: &str,
-            _page: sourcework_core::shared::persistence::Page,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_by_type(
-            &self,
-            _mention_type: &str,
-        ) -> Result<Vec<MentionData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_mentions_for_document(
-            &self,
-            _document_id: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn update_mention(
-            &self,
-            _id: &str,
-            _mention_type: Option<&str>,
-            _metadata: Option<&str>,
-        ) -> Result<MentionData, AppError> {
-            unimplemented!()
-        }
-
-        async fn get_documents_with_mention(
-            &self,
-            _mention_id: &str,
-        ) -> Result<Vec<String>, AppError> {
-            unimplemented!()
-        }
-
-        async fn extract_and_store_mentions(
-            &self,
-            _document_id: &str,
-            _text: &str,
-        ) -> Result<Vec<MentionWithContextData>, AppError> {
-            unimplemented!()
-        }
-
-        async fn delete_mention(&self, _id: &str) -> Result<(), AppError> {
-            unimplemented!()
         }
     }
 

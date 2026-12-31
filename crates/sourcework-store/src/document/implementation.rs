@@ -4,11 +4,12 @@
 
 use async_trait::async_trait;
 use sourcework_core::application::ports::{
-    DocumentMetadataMutationPort, DocumentRepositoryPort, RepositoryPort,
+    DocumentLookup, DocumentMetadataCatalog, DocumentMetadataMutationPort, DocumentRepositoryPort,
+    RepositoryPort,
 };
 use sourcework_core::domain::entities::Document as DocumentEntity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 
 use super::ops;
 
@@ -183,20 +184,7 @@ impl DocumentMetadataMutationPort for SqliteDocumentRepository {
 }
 
 #[async_trait]
-impl DocumentRepositoryPort for SqliteDocumentRepository {
-    async fn list_metadata(&self) -> Result<Vec<DocumentEntity>> {
-        let mut read = self.db.begin_read().await?;
-        let result = ops::list_metadata(&mut read).await?;
-        read.commit().await?;
-        Ok(result)
-    }
-    async fn find_metadata_by_ids(&self, ids: &[String]) -> Result<Vec<DocumentEntity>> {
-        let mut read = self.db.begin_read().await?;
-        let result = ops::find_metadata_by_ids(&mut read, ids).await?;
-        read.commit().await?;
-        Ok(result)
-    }
-
+impl DocumentLookup for SqliteDocumentRepository {
     async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
         let mut read = self.db.begin_read().await?;
         let result = ops::find_file_path_by_id(&mut read, document_id).await?;
@@ -217,7 +205,26 @@ impl DocumentRepositoryPort for SqliteDocumentRepository {
         read.commit().await?;
         Ok(result)
     }
+}
 
+#[async_trait]
+impl DocumentMetadataCatalog for SqliteDocumentRepository {
+    async fn list_metadata(&self) -> Result<Vec<DocumentEntity>> {
+        let mut read = self.db.begin_read().await?;
+        let result = ops::list_metadata(&mut read).await?;
+        read.commit().await?;
+        Ok(result)
+    }
+    async fn find_metadata_by_ids(&self, ids: &[String]) -> Result<Vec<DocumentEntity>> {
+        let mut read = self.db.begin_read().await?;
+        let result = ops::find_metadata_by_ids(&mut read, ids).await?;
+        read.commit().await?;
+        Ok(result)
+    }
+}
+
+#[async_trait]
+impl DocumentRepositoryPort for SqliteDocumentRepository {
     async fn delete(&self, document_id: &str) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         ops::delete(&mut tx, document_id).await?;
@@ -246,7 +253,8 @@ impl DocumentRepositoryPort for SqliteDocumentRepository {
         let mut read = self.db.begin_read().await?;
         let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM documents")
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count.0)
     }
@@ -255,7 +263,8 @@ impl DocumentRepositoryPort for SqliteDocumentRepository {
         let mut read = self.db.begin_read().await?;
         let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM text_chunks")
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count.0)
     }

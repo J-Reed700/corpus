@@ -18,7 +18,7 @@ use sourcework_core::domain::learning::claim_review::{
     EvidenceFingerprint, ReopenCause, UnitKind, UnverifiedReason,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 pub(super) fn reply(text: String) -> BoxFuture<'static, Result<CompletionResponse>> {
@@ -84,7 +84,8 @@ impl Seeded {
             sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
                 .bind(&self.program_id)
                 .fetch_one(&self.pool)
-                .await?,
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         )
     }
 
@@ -94,7 +95,8 @@ impl Seeded {
             .bind(status)
             .bind(&self.program_id)
             .execute(&self.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -123,14 +125,14 @@ impl Seeded {
         )
         .bind(&self.program_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query(
             "INSERT OR IGNORE INTO learning_lesson_reviews(lesson_id,program_id,job_id,state,revision,draft_sha256,checker_model,opened_at,updated_at) VALUES(?,?,'job','ready',1,'sha','m',1,1)",
         )
         .bind(&self.lesson_id)
         .bind(&self.program_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }

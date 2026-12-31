@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use sqlx::Row;
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::runs::{AuditRun, BatchRecord, CourseAuditUsage, RunKey, RunState};
 use crate::persistence::{decode, encode};
@@ -18,7 +18,8 @@ pub(super) async fn latest_run(database: &Database, lesson_id: &str) -> Result<O
     )
     .bind(lesson_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     row.map(|row| run_from_row(&row)).transpose()
 }
@@ -36,7 +37,8 @@ pub(super) async fn course_usage(
     )
     .bind(program_id)
     .fetch_one(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let count = |column: &str| u64::try_from(row.get::<i64, _>(column)).unwrap_or_default();
     Ok(CourseAuditUsage {
@@ -90,7 +92,8 @@ pub(super) async fn open_run(
     .bind(policy)
     .bind(at)
     .execute(&mut *tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let row = sqlx::query(
         "SELECT * FROM learning_lesson_audits \
          WHERE lesson_id=? AND draft_sha256=? AND verifier_model=?",
@@ -99,7 +102,8 @@ pub(super) async fn open_run(
     .bind(&key.draft_sha256)
     .bind(&key.verifier_model)
     .fetch_optional(&mut *tx)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| AppError::Database("the audit row was not written".into()))?;
     let run = run_from_row(&row)?;
     tx.commit().await?;
@@ -125,7 +129,8 @@ pub(super) async fn append_batch(
     .bind(&key.draft_sha256)
     .bind(&key.verifier_model)
     .execute(&mut *tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if written.rows_affected() == 0 {
         return Err(AppError::NotFound("The lesson's audit is gone".into()));
     }
@@ -150,7 +155,8 @@ pub(super) async fn finish_run(
     .bind(&key.draft_sha256)
     .bind(&key.verifier_model)
     .execute(&mut *tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -167,7 +173,7 @@ pub(super) async fn lesson_questions(
         .bind(program_id)
         .bind(lesson_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.into_iter()
         .map(|row| {
@@ -199,7 +205,7 @@ mod tests {
 
     #[tokio::test]
     async fn lesson_questions_propagates_corrupt_json_instead_of_defaulting() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("migrated test db");
         sqlx::query(

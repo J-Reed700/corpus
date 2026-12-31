@@ -1,6 +1,6 @@
 //! LLM management commands for local inference.
 use crate::features::llm::dto::*;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::LlmState;
 use sourcework_core::shared::error::AppError;
 use tauri::State;
 
@@ -15,10 +15,9 @@ pub use installed::{get_model_download_path, get_model_path, is_model_downloaded
 ///
 /// * `AppError::Other` - Failed to detect hardware capabilities
 pub async fn get_system_capabilities(
-    container: State<'_, Container>,
+    state: State<'_, LlmState>,
 ) -> Result<SystemCapabilitiesDto, AppError> {
-    let use_case = container.get_system_capabilities_use_case();
-    use_case.execute().await
+    state.get_system_capabilities_use_case.execute().await
 }
 
 /// Every LLM model in the catalog that can be downloaded for local inference.
@@ -27,9 +26,8 @@ pub async fn get_system_capabilities(
 ///
 /// * `AppError::Other` - Failed to load model catalog or parse model definitions
 pub async fn get_available_models(
-    container: State<'_, Container>,
+    state: State<'_, LlmState>,
 ) -> Result<Vec<ModelInfoDto>, AppError> {
-    let use_case = container.get_available_models_use_case();
-    let result = use_case.execute().await?;
+    let result = state.get_available_models_use_case.execute().await?;
     Ok(result.models)
 }

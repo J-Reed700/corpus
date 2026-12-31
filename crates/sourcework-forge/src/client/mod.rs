@@ -46,10 +46,8 @@ use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::forge::RateLimited;
 use sourcework_core::domain::git_review::{ForgeHost, ForgeKind};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::public_only::PublicOnlyResolver;
-use sourcework_core::shared::http::{
-    auth_header_map, loopback_client_builder, reqwest_client_builder,
-};
+use sourcework_http::public_only::PublicOnlyResolver;
+use sourcework_http::{auth_header_map, loopback_client_builder, reqwest_client_builder};
 use tokio::time::{sleep_until, Instant};
 
 use crate::TokenSource;

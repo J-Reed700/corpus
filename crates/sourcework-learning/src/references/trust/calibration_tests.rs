@@ -17,7 +17,7 @@ use crate::lessons::claim_reviews::trust_changed::{
 use crate::lessons::claim_reviews::trust_overrides;
 use serde_json::json;
 use sourcework_core::application::ports::claim_review::ClaimReviewStore;
-use sourcework_core::application::ports::source_trust::{SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::source_trust::StoredJudgement;
 use sourcework_core::application::services::source_trust::standing_key;
 use sourcework_core::domain::learning::claim_review::{
     Actor, Check, CheckResult, Checker, ClaimEvent, ClaimId, ClaimLedgerEntry, ClaimLocation,
@@ -32,7 +32,7 @@ use sourcework_core::domain::provenance::{
     TemporalValidity, Trust, TrustLevel, TrustOverride, POLICY,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const MODEL: &str = "qwen3.5-27b";
 const QUOTE: &str = "A conforming parser rejects a trailing comma.";

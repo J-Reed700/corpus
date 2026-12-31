@@ -3,7 +3,7 @@
 //! serves canned bodies; the guarded client is exercised only on requests
 //! it refuses before sending anything.
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -383,7 +383,7 @@ impl Fixture {
 }
 
 async fn fixture() -> Fixture {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query(

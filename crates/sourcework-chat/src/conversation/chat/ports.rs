@@ -57,22 +57,31 @@ pub trait ChatModels: Send + Sync {
     async fn get_or_load_embedding(&self) -> Result<Arc<dyn EmbeddingPort>>;
 }
 
-/// What a turn reads and writes about its own conversation beyond the
-/// conversation service: the retrieval scope, archived and cited web pages,
-/// the memory ledger and its recall index.
+/// Persists and reads per-conversation chat model choices.
 #[async_trait]
-pub trait ChatRecords: ConversationMemoryPort + ConversationMemoryReadPort {
+pub trait ChatModelChoiceStore: Send + Sync {
     /// The model this chat asked for.
     async fn model_choice(&self, conversation_id: &str) -> Result<ChatModelChoice>;
     /// Record the model this chat asks for. Settings, every other chat and a
     /// turn already running are untouched.
     async fn set_model_choice(&self, conversation_id: &str, choice: &ChatModelChoice)
         -> Result<()>;
+}
+
+/// Resolves a conversation's space and allowed retrieval document IDs.
+#[async_trait]
+pub trait ChatRetrievalScopeReader: Send + Sync {
     /// The conversation's space and the documents a turn may read in it.
     async fn retrieval_document_scope(
         &self,
         conversation_id: &str,
     ) -> Result<Option<(String, HashSet<String>)>>;
+}
+
+/// Read-only corpus catalog and passage/section/neighbor lookups within an
+/// allowed document scope.
+#[async_trait]
+pub trait ChatRetrievalCatalog: Send + Sync {
     /// Every document within `allowed_ids`, with its opening and headings.
     /// The read grows with the whole library, not with what a turn finds.
     async fn retrieval_catalog(&self, allowed_ids: &HashSet<String>)
@@ -110,6 +119,11 @@ pub trait ChatRecords: ConversationMemoryPort + ConversationMemoryReadPort {
         chunk_ids: &[String],
         allowed: &HashSet<String>,
     ) -> Result<Vec<CorpusPassage>>;
+}
+
+/// Per-conversation archived and cited web page snapshots.
+#[async_trait]
+pub trait ChatWebSourceStore: Send + Sync {
     async fn web_source_snapshot(
         &self,
         conversation_id: &str,
@@ -132,13 +146,39 @@ pub trait ChatRecords: ConversationMemoryPort + ConversationMemoryReadPort {
         excerpt: Option<String>,
         score: Option<f32>,
     ) -> Result<()>;
+}
+
+/// Persists message embeddings into the conversation memory vector index.
+#[async_trait]
+pub trait ChatMemoryVectorStore: Send + Sync {
     async fn persist_memory_vector(&self, vector: MemoryVector<'_>) -> Result<u64>;
+}
+
+/// Reads highlighted-passage tangent focus for message tangents.
+#[async_trait]
+pub trait ChatTangentReader: Send + Sync {
     /// The highlighted passage a tangent was opened on, when this conversation
     /// is a message tangent (or a standalone copy made from one). `None` for
     /// ordinary chats and code tangents (whose lines travel via `code_tangent_focus`).
     async fn tangent_focus(&self, _conversation_id: &str) -> Result<Option<TangentFocus>> {
         Ok(None)
     }
+}
+
+/// What a turn reads and writes about its own conversation beyond the
+/// conversation service: the retrieval scope, archived and cited web pages,
+/// the memory ledger and its recall index.
+#[async_trait]
+pub trait ChatRecords:
+    ConversationMemoryPort
+    + ConversationMemoryReadPort
+    + ChatModelChoiceStore
+    + ChatRetrievalScopeReader
+    + ChatRetrievalCatalog
+    + ChatWebSourceStore
+    + ChatMemoryVectorStore
+    + ChatTangentReader
+{
     /// The same records, recalling by meaning as well as by words.
     fn with_recall_embedding(
         &self,
@@ -237,15 +277,8 @@ pub struct MemoryVector<'a> {
     pub created_at: &'a str,
 }
 
-#[async_trait]
-pub trait ChatStorage: Send + Sync {
-    fn conversation_service(&self) -> Arc<dyn crate::conversation::ConversationServiceTrait>;
-    fn conversation_history(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ConversationHistoryPort>;
-    fn conversation_context(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::conversation_context::ConversationContextPort>;
+/// Library document and chunk storage handles used by citation and attachment builders.
+pub trait ChatDocumentStores: Send + Sync {
     fn document_scope(
         &self,
     ) -> Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort>;
@@ -254,11 +287,33 @@ pub trait ChatStorage: Send + Sync {
     ) -> Arc<dyn sourcework_core::application::ports::DocumentRepository>;
     fn chunk_repository(&self)
         -> Arc<dyn sourcework_core::application::ports::ChunkRepositoryPort>;
+}
+
+/// Conversation persistence, history, context, memory, branching, and starter caches.
+pub trait ChatConversationStores: Send + Sync {
+    fn conversation_service(&self) -> Arc<dyn crate::conversation::ConversationServiceTrait>;
+    fn conversation_history(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::ConversationHistoryPort>;
+    fn conversation_context(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::conversation_context::ConversationContextPort>;
     fn chat_records(&self) -> Arc<dyn ChatRecords>;
     /// The memory ledger: what each conversation has already established.
     fn conversation_memory(
         &self,
     ) -> Arc<dyn sourcework_core::application::ports::conversation_memory::ConversationMemoryPort>;
+    /// Tangents, forks, truncation and the regenerate lift: the writes a
+    /// conversation can branch with.
+    fn conversation_branches(&self) -> Arc<dyn ConversationBranches>;
+    /// The corpus-derived starter workflow: the space's document scope and the
+    /// fingerprint cache with its aggregate reads.
+    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache>;
+}
+
+/// Turn-level media, snapshot, compaction/handoff coordination, and kept-name state.
+#[async_trait]
+pub trait ChatTurnMediaAndState: Send + Sync {
     /// Trigger notifying the Memory Hub spoke forwarding queue after memory commits.
     /// Test runtimes keep the default no-op implementation.
     fn hub_spoke_trigger(
@@ -281,12 +336,13 @@ pub trait ChatStorage: Send + Sync {
     fn compaction_slots(&self) -> Arc<crate::conversation::memory::CompactionSlots>;
     /// The conversations a continue-in-new-chat handoff is summarizing.
     fn handoffs_in_flight(&self) -> Arc<crate::conversation::handoff::HandoffsInFlight>;
-    /// Tangents, forks, truncation and the regenerate lift: the writes a
-    /// conversation can branch with.
-    fn conversation_branches(&self) -> Arc<dyn ConversationBranches>;
-    /// The corpus-derived starter workflow: the space's document scope and the
-    /// fingerprint cache with its aggregate reads.
-    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache>;
+    /// What a conversation has shown its model, under the names it gave each thing.
+    fn kept_names(&self) -> Arc<KeptNames>;
+}
+
+/// Resolves the active turn-local source surface (Explorer folder, Git Review, Course, etc.).
+#[async_trait]
+pub trait ChatTurnSourcePort: Send + Sync {
     /// What the conversation reads beside the chat: an Explorer thread's
     /// folder, with the open file `focus` names checked against it, or a
     /// course chat's course; `None` for every other conversation. A binding
@@ -297,8 +353,17 @@ pub trait ChatStorage: Send + Sync {
         focus: &TurnFocus,
         names: Arc<TurnNames>,
     ) -> Result<Option<TurnSource>>;
-    /// What a conversation has shown its model, under the names it gave each thing.
-    fn kept_names(&self) -> Arc<KeptNames>;
+}
+
+/// Composite storage supertrait for full [`ChatRuntime`] implementations.
+pub trait ChatStorage:
+    ChatDocumentStores + ChatConversationStores + ChatTurnMediaAndState + ChatTurnSourcePort
+{
+}
+
+impl<T> ChatStorage for T where
+    T: ChatDocumentStores + ChatConversationStores + ChatTurnMediaAndState + ChatTurnSourcePort
+{
 }
 
 /// The writes a conversation can branch with: side threads (tangents), forks,
@@ -527,7 +592,7 @@ pub trait ChatPolicy: Send + Sync {
 
 /// Where work that outlives a request runs: a deep research turn is a job.
 pub trait ChatJobs: Send + Sync {
-    fn jobs(&self) -> Arc<sourcework_core::shared::runtime::jobs::JobRuntime>;
+    fn jobs(&self) -> Arc<sourcework_runtime::jobs::JobRuntime>;
     /// The process-wide map of commands waiting on their research turns, so
     /// the job that runs a turn answers the command that sent it — and a test
     /// process never answers the app's commands.

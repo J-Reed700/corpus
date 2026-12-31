@@ -18,11 +18,11 @@ use crate::reference_collection::{ReferenceCollection, ReferencePassage};
 use crate::source_library::LearningSourceLibraryRepository;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::text::segmentation::{
     flowed_sentences, Boundaries, Break, Flowed, Span, Strength,
 };
 use sourcework_index::passage_index::indexed_term;
+use sourcework_runtime::persistence::Database;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
 

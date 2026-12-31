@@ -28,7 +28,8 @@ impl LearningPracticalRepository {
         .bind(&request.program_id)
         .bind(&request.activity_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Practical activity not found".into()))?;
         let current_revision: i64 = activity.get("revision");
         if current_revision != request.activity_revision {
@@ -38,7 +39,7 @@ impl LearningPracticalRepository {
         }
         if let Some(row) = sqlx::query("SELECT draft_revision,files_json,updated_at FROM learning_practical_drafts WHERE program_id=? AND activity_id=? AND activity_revision=?")
             .bind(&request.program_id).bind(&request.activity_id).bind(request.activity_revision)
-            .fetch_optional(&mut *tx).await?
+            .fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             let draft = LearningPracticalDraftDto {
                 program_id: request.program_id.clone(), activity_id: request.activity_id.clone(),
@@ -49,7 +50,7 @@ impl LearningPracticalRepository {
             return Ok(draft);
         }
         let rows = sqlx::query("SELECT path,content FROM learning_practical_files WHERE activity_id=? AND role='starter' AND editable=1 ORDER BY ordinal")
-            .bind(&request.activity_id).fetch_all(&mut *tx).await?;
+            .bind(&request.activity_id).fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let draft = LearningPracticalDraftDto {
             program_id: request.program_id.clone(),
             activity_id: request.activity_id.clone(),
@@ -138,7 +139,8 @@ impl LearningPracticalRepository {
         .bind(&request.program_id)
         .bind(&request.activity_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Practical activity not found".into()))?;
         if activity.get::<i64, _>("revision") != request.activity_revision {
             return Err(AppError::Conflict(
@@ -146,7 +148,7 @@ impl LearningPracticalRepository {
             ));
         }
         let allowed_rows = sqlx::query("SELECT path FROM learning_practical_files WHERE activity_id=? AND role='starter' AND editable=1 ORDER BY ordinal")
-            .bind(&request.activity_id).fetch_all(&mut *tx).await?;
+            .bind(&request.activity_id).fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let allowed = allowed_rows
             .into_iter()
             .map(|row| row.get::<String, _>("path"))
@@ -163,7 +165,7 @@ impl LearningPracticalRepository {
         }
         let existing = sqlx::query("SELECT draft_revision FROM learning_practical_drafts WHERE program_id=? AND activity_id=? AND activity_revision=?")
             .bind(&request.program_id).bind(&request.activity_id).bind(request.activity_revision)
-            .fetch_optional(&mut *tx).await?;
+            .fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let current_revision = existing
             .map(|row| row.get::<i64, _>("draft_revision"))
             .unwrap_or(0);
@@ -176,7 +178,7 @@ impl LearningPracticalRepository {
         let timestamp = now();
         sqlx::query("INSERT INTO learning_practical_drafts(program_id,activity_id,activity_revision,draft_revision,files_json,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(program_id,activity_id,activity_revision) DO UPDATE SET draft_revision=excluded.draft_revision,files_json=excluded.files_json,updated_at=excluded.updated_at")
             .bind(&request.program_id).bind(&request.activity_id).bind(request.activity_revision)
-            .bind(result_revision).bind(json(&request.files)?).bind(timestamp).execute(&mut *tx).await?;
+            .bind(result_revision).bind(json(&request.files)?).bind(timestamp).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation
             .record(
                 &mut tx,

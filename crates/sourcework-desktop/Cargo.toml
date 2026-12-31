@@ -50,10 +50,13 @@ sha2 = "0.10"
 sourcework-audio = { path = "../sourcework-audio" }
 sourcework-backup = { workspace = true }
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
+sourcework-runtime = { path = "../sourcework-runtime" }
 sourcework-explorer = { workspace = true }
 sourcework-git = { path = "../sourcework-git" }
 sourcework-forge = { path = "../sourcework-forge" }
 sourcework-hub = { path = "../sourcework-hub" }
+sourcework-hub-server = { workspace = true }
 sourcework-index = { path = "../sourcework-index" }
 sourcework-indexing = { path = "../sourcework-indexing" }
 sourcework-learning = { path = "../sourcework-learning", default-features = false }
@@ -97,7 +100,6 @@ chrono = { workspace = true }
 # `esaxx_fast` is a SentencePiece training optimization we don't use — we only
 # run pretrained tokenizers for inference.
 tokenizers = { version = "0.15", default-features = false, features = ["progressbar", "onig"] }
-ndarray = "0.16.1"
 anyhow = { workspace = true }
 thiserror = { workspace = true }
 lru = "0.18.2"
@@ -131,9 +133,6 @@ parking_lot = { workspace = true }
 sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
 url = { workspace = true }
 
-# HDBSCAN over per-document embeddings for `features/corpus_shape`.
-petal-clustering = "0.12"
-petal-neighbors = "0.13"
 zeroize = "1.9"
 base64 = "0.23"
 
@@ -158,6 +157,7 @@ rustix = { version = "1.1", features = ["time"], optional = true }   # processor
 sourcework-audio = { path = "../sourcework-audio", features = ["test-support"] }
 sourcework-backup = { workspace = true, features = ["test-support"] }
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
 sourcework-explorer = { workspace = true, features = ["test-support"] }
 sourcework-index = { path = "../sourcework-index", features = ["test-support"] }
 sourcework-indexing = { path = "../sourcework-indexing", features = ["test-support"] }
@@ -182,7 +182,7 @@ custom-protocol = ["tauri/custom-protocol"]
 # unavailable.
 learning-labs = ["dep:rquickjs", "sourcework-learning/learning-labs"]
 
-test-support = []   # Testing utilities and mocks
+test-support = ["sourcework-runtime/test-support"]   # Testing utilities and mocks
 desktop-e2e = ["dep:tauri-plugin-wdio-webdriver"] # Explicitly instrumented test bundles only
 bindings-export = ["dep:specta-typescript", "dep:tauri-specta"] # Developer-only TypeScript binding generator; never ship it in app bundles
 performance = ["dep:rustix"] # Developer-only speed and memory measurements; never ship it in app bundles

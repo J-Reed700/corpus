@@ -1,4 +1,5 @@
 //! A folder added or removed in Settings must become readable or unreadable at once.
+use super::states::FileState;
 use super::Container;
 use crate::features::file::commands::read_file_bytes_impl;
 use crate::tests::common::setup_test_container;
@@ -10,8 +11,9 @@ fn indexed_paths(paths: &[&str]) -> HashMap<String, serde_json::Value> {
 }
 
 async fn readable(container: &Container, path: &str) -> bool {
+    let file_state = FileState::from_container(container);
     let allowed = container.file_access_config().validate_path(path).is_ok();
-    let read = read_file_bytes_impl(container, path.to_owned()).await;
+    let read = read_file_bytes_impl(&file_state, path.to_owned()).await;
     assert_eq!(
         read.is_ok(),
         allowed,

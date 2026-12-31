@@ -17,7 +17,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
 
@@ -64,6 +64,13 @@ impl SectionRows for ProgramRows {
             LearningPackEntryKind::Program,
             &curriculum(scope.program),
         )?])
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,

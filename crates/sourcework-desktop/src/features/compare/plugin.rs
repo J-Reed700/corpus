@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::features::compare::di::{CompareDeps, LlmLoader};
 use crate::features::compare::dto::{CompareDocumentsRequestDto, CompareTableDto};
 use crate::features::compare::scoped_search::HybridScopedSearch;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::CompareState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -17,13 +17,15 @@ use tauri::{
 #[specta::specta]
 pub async fn compare_documents(
     request: CompareDocumentsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, CompareState>,
     load_llm: State<'_, LlmLoader>,
 ) -> Result<CompareTableDto, ApiError> {
     let deps = CompareDeps {
-        documents: container.document_repository(),
-        search: Arc::new(HybridScopedSearch::new(container.hybrid_search_use_case())),
-        chunks: container.chunk_repository(),
+        documents: Arc::clone(&state.document_repository),
+        search: Arc::new(HybridScopedSearch::new(Arc::clone(
+            &state.hybrid_search_use_case,
+        ))),
+        chunks: Arc::clone(&state.chunk_repository),
         load_llm: load_llm.inner().clone(),
     };
     compare::compare_documents_impl(&deps, request)
@@ -31,23 +33,23 @@ pub async fn compare_documents(
         .map_err(ApiError::from)
 }
 
-/// Bind the chat model behind a loader so the pipeline never sees the
-/// container. Built once at plugin setup: each load shares one container and
+/// Bind the chat model behind a loader so the pipeline never sees the state
+/// handle. Built once at plugin setup: each load shares one `CompareState` and
 /// resolves the model through it at call time, so the loader never holds a
 /// stale model.
-fn build_llm_loader(container: Container) -> LlmLoader {
-    let container = Arc::new(container);
+fn build_llm_loader(state: CompareState) -> LlmLoader {
+    let state = Arc::new(state);
     LlmLoader::new(move || {
-        let container = Arc::clone(&container);
-        Box::pin(async move { container.default_chat_llm().await })
+        let state = Arc::clone(&state);
+        Box::pin(async move { state.default_chat_llm().await })
     })
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("compare")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
-            app.manage(build_llm_loader(container));
+            let state = app.state::<CompareState>().inner().clone();
+            app.manage(build_llm_loader(state));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![compare_documents])

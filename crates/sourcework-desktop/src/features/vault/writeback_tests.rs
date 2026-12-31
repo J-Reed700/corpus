@@ -172,37 +172,29 @@ async fn failed_index_action_keeps_the_durable_write_for_retry() {
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
-            20260927000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20260927000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
-            20261119000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261119000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
-            20261121010000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261121010000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_core::shared::persistence::earlier_migrations::earlier_migration_sql(
-            20261122000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261122000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
@@ -259,7 +251,7 @@ async fn own_write_fixture() -> (
     super::super::watcher::WriteSuppressionRegistry,
     Arc<std::sync::RwLock<Option<tauri::AppHandle>>>,
 ) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -393,7 +385,7 @@ async fn a_write_whose_baseline_did_not_commit_is_still_sourceworks_own() {
 
 #[tokio::test]
 async fn mirror_preserves_existing_frontmatter_tags_and_skips_clobbering_external_edits() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());

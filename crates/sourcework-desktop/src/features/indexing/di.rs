@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::indexing::content_extraction_adapter::ContentExtractionAdapter;
 use crate::features::indexing::engine::extraction::{ContentExtractor, ExtractionWorkers};
@@ -21,8 +21,8 @@ use crate::interfaces::di::Container;
 use sourcework_core::application::ports::{
     ChunkRepositoryPort, ContentAddressedStoragePort, ContentExtractionPort, DocumentIndexObserver,
     DocumentMetadataRepository, DocumentRepository, DocumentRepositoryPort, EmbeddingPort,
-    EmbeddingRepositoryPort, FileStoragePort, FileSystemPort, OcrPort, SearchResultCachePort,
-    TranscriptionPort, VectorSearchPort,
+    EmbeddingRepositoryPort, FileStoragePort, FileSystemPort, NamedBlobAdoption, OcrPort,
+    SearchResultCachePort, TranscriptionPort, VectorSearchPort,
 };
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::Result;
@@ -47,6 +47,7 @@ pub struct IndexingDi {
     pub chunk_repo: Arc<dyn ChunkRepositoryPort>,
     pub document_repo: Arc<dyn DocumentRepository>,
     pub content_storage: Arc<dyn ContentAddressedStoragePort>,
+    pub named_blob_adoption: Arc<dyn NamedBlobAdoption>,
     pub file_storage: Arc<dyn FileStoragePort>,
     pub file_system: Arc<dyn FileSystemPort>,
 
@@ -101,8 +102,9 @@ pub fn build(
         Arc::new(ChunkRepositoryImpl::new(database.clone())) as Arc<dyn ChunkRepositoryPort>;
     let file_intents = FileIntents::new(database.clone());
 
-    let content_storage =
-        Arc::new(ContentAddressedStorage::new()?) as Arc<dyn ContentAddressedStoragePort>;
+    let cas = Arc::new(ContentAddressedStorage::new()?);
+    let content_storage = Arc::clone(&cas) as Arc<dyn ContentAddressedStoragePort>;
+    let named_blob_adoption = cas as Arc<dyn NamedBlobAdoption>;
     let file_storage = Arc::new(SecureFileStorage::new()) as Arc<dyn FileStoragePort>;
     // The transcription port is shared by the extraction adapter (audio
     // ingest) and IndexingDi (the transcribe command).
@@ -182,6 +184,7 @@ pub fn build(
         chunk_repo,
         document_repo,
         content_storage,
+        named_blob_adoption,
         file_storage,
         file_system,
         transcription,

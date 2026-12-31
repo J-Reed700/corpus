@@ -7,7 +7,7 @@ use crate::content_verification::tests::fixture_prompts;
 use futures::future::BoxFuture;
 use sourcework_core::application::ports::llm_port::CompletionResponse;
 use sourcework_core::application::services::model_contract::test_support::{ScriptedModel, Sent};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn reply(text: String) -> BoxFuture<'static, Result<CompletionResponse>> {
     Box::pin(std::future::ready(Ok(CompletionResponse::from_text(text))))

@@ -34,7 +34,7 @@ use sourcework_core::domain::repositories::mocks::DddMockDocumentRepository as D
 use sourcework_core::domain::value_objects::Checksum;
 use sourcework_core::shared::constants::WEB_REQUEST_TIMEOUT;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -150,7 +150,7 @@ impl RepositoryPort<Document> for SingleDocumentRepository {
     }
 }
 #[async_trait]
-impl DocumentRepositoryPort for SingleDocumentRepository {
+impl sourcework_core::application::ports::DocumentLookup for SingleDocumentRepository {
     async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
         if self.document.id().as_str() == document_id {
             Ok(self.document.file_path().display().to_string())
@@ -167,6 +167,15 @@ impl DocumentRepositoryPort for SingleDocumentRepository {
         let matches = self.document.file_path().display().to_string() == file_path;
         Ok(matches.then(|| self.document.id().as_str().to_string()))
     }
+}
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for SingleDocumentRepository {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        self.find_all().await
+    }
+}
+#[async_trait]
+impl DocumentRepositoryPort for SingleDocumentRepository {
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }
@@ -185,7 +194,7 @@ impl DocumentRepositoryPort for SingleDocumentRepository {
     }
     async fn find_all_paginated(
         &self,
-        _page: sourcework_core::shared::persistence::Page,
+        _page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         Ok(vec![self.document.clone()])
     }
@@ -400,7 +409,7 @@ async fn list_documents_uses_migrated_schema_for_inventory_favorites_and_recent(
     use crate::infrastructure::persistence::repositories::DocumentRepository as SqliteDocuments;
     use serde_json::json;
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -574,7 +583,7 @@ async fn hybrid_semantic_search_runs_the_library_orchestrator_and_names_hits_by_
     use crate::infrastructure::vector_index::USearchVectorIndex;
     use sourcework_core::application::contracts::tools::SemanticSearchOutput;
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -729,9 +738,12 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     executor.set_custom_tools(HashMap::new());
     assert!(registry.get_tool("runtime_custom_search").is_none());
     assert!(registry.get_tool("semantic_search").is_some());
-    assert!(registry.get_tool("find_image").is_some());
 
-    // find_image is listed and validated here but only runs inside a chat turn.
+    // Turn-local chat tools (`find_image`, `list_attachments`) are not registered
+    // in the executor registry — they live exclusively inside chat turns.
+    assert!(registry.get_tool("find_image").is_none());
+    assert!(registry.get_tool("list_attachments").is_none());
+
     let call = FunctionCall::new(
         "call_image",
         "find_image",
@@ -739,9 +751,8 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     );
     let result = executor.execute(call).await.expect("execution returns");
     assert!(!result.success);
-    assert_eq!(result.error_code.as_deref(), Some("chat_only"));
+    assert_eq!(result.error_code.as_deref(), Some("FUNCTION_NOT_FOUND"));
 
-    // So is list_attachments: the conversation's files are the turn's to list.
     let call = FunctionCall::new(
         "call_attachments",
         "list_attachments",
@@ -749,7 +760,7 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     );
     let result = executor.execute(call).await.expect("execution returns");
     assert!(!result.success);
-    assert_eq!(result.error_code.as_deref(), Some("chat_only"));
+    assert_eq!(result.error_code.as_deref(), Some("FUNCTION_NOT_FOUND"));
 }
 
 /// `web_search` hands the model every provider's outcome, so a provider that

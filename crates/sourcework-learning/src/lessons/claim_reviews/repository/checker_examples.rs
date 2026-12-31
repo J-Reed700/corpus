@@ -1,7 +1,7 @@
 //! The `learning_checker_examples` table.
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::Row;
 
 use crate::lessons::claim_reviews::checker_examples::{CheckerExample, Label, LabelSource};
@@ -13,7 +13,9 @@ pub(in crate::lessons::claim_reviews) async fn insert(
 ) -> Result<()> {
     let mut tx = database.begin_write().await?;
     insert_in(&mut tx, example).await?;
-    tx.commit().await.map_err(AppError::from)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::lessons::claim_reviews) async fn insert_in(
@@ -35,7 +37,7 @@ pub(in crate::lessons::claim_reviews) async fn insert_in(
         .bind(example.label_source.as_str())
         .bind(example.at)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -46,7 +48,9 @@ pub(in crate::lessons::claim_reviews) async fn delete_for_claim(
 ) -> Result<()> {
     let mut tx = database.begin_write().await?;
     delete_for_claim_in(&mut tx, claim_id, source).await?;
-    tx.commit().await.map_err(AppError::from)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::lessons::claim_reviews) async fn delete_for_claim_in(
@@ -58,7 +62,8 @@ pub(in crate::lessons::claim_reviews) async fn delete_for_claim_in(
         .bind(claim_id)
         .bind(source.as_str())
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -70,7 +75,7 @@ pub(in crate::lessons::claim_reviews) async fn list(
     let rows = sqlx::query("SELECT * FROM learning_checker_examples WHERE ?1 IS NULL OR program_id=?1 ORDER BY at,rowid")
         .bind(program_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.iter()
         .map(|row| {

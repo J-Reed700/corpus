@@ -7,9 +7,9 @@ use super::mapper::{EmbeddingDTO, EmbeddingMapper};
 use chrono::{DateTime, Utc};
 use sourcework_core::domain::entities::Embedding as DomainEmbedding;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 
 // Database row struct for embedding queries
@@ -44,7 +44,7 @@ pub async fn save(tx: &mut WriteTx, entity: &DomainEmbedding, vector: Vec<f32>) 
     let dto = EmbeddingMapper::to_dto(entity, vector);
 
     let embedding_bytes =
-        sourcework_core::shared::persistence::embedding_encoding::encode_embedding(&dto.embedding);
+        sourcework_runtime::persistence::embedding_encoding::encode_embedding(&dto.embedding);
 
     let id = format!("emb_{}", dto.chunk_id);
     let dimension = dto.dimension as i32;
@@ -101,9 +101,7 @@ pub async fn save_batch(tx: &mut WriteTx, entries: &[(DomainEmbedding, Vec<f32>)
             .iter()
             .map(|(entity, vector)| {
                 let embedding_bytes =
-                    sourcework_core::shared::persistence::embedding_encoding::encode_embedding(
-                        vector,
-                    );
+                    sourcework_runtime::persistence::embedding_encoding::encode_embedding(vector);
                 let chunk_id = entity.chunk_id().to_string();
                 let id = format!("emb_{chunk_id}");
                 let model_name = entity.model_name().to_string();
@@ -186,7 +184,7 @@ pub async fn find_by_chunk_id(
     match record {
         Some(rec) => {
             let vector: Vec<f32> =
-                sourcework_core::shared::persistence::embedding_encoding::decode_embedding(
+                sourcework_runtime::persistence::embedding_encoding::decode_embedding(
                     &rec.embedding,
                 )?;
             validate_persisted_vector(&vector, rec.dimension)?;
@@ -251,9 +249,7 @@ pub async fn find_by_document_id(
     let mut results = Vec::new();
     for rec in records {
         let vector: Vec<f32> =
-            sourcework_core::shared::persistence::embedding_encoding::decode_embedding(
-                &rec.embedding,
-            )?;
+            sourcework_runtime::persistence::embedding_encoding::decode_embedding(&rec.embedding)?;
         validate_persisted_vector(&vector, rec.dimension)?;
 
         let computed_at = parse_embedding_timestamp(&rec.created_at)?;
@@ -293,9 +289,12 @@ pub async fn vectors_by_document_ids(
     )
     .bind(serde_json::to_string(document_ids)?)
     .fetch(conn);
-    while let Some((id, blob, dimension)) = rows.try_next().await? {
-        let vector =
-            sourcework_core::shared::persistence::embedding_encoding::decode_embedding(&blob)?;
+    while let Some((id, blob, dimension)) = rows
+        .try_next()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    {
+        let vector = sourcework_runtime::persistence::embedding_encoding::decode_embedding(&blob)?;
         validate_persisted_vector(&vector, dimension)?;
         vectors.entry(id).or_default().push(vector);
     }

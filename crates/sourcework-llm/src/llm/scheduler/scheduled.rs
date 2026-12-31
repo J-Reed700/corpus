@@ -26,7 +26,7 @@ use sourcework_core::application::ports::llm_port::{
 use sourcework_core::application::services::model_contract::shape::Schema;
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::runtime::jobs::current_rank;
+use sourcework_runtime::jobs::current_rank;
 
 /// A port whose every model call goes through one backend's scheduler.
 pub struct ScheduledLlm {

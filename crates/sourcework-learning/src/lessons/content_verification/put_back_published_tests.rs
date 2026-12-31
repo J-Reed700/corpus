@@ -71,7 +71,8 @@ async fn bodies(course: &Course) -> Result<Vec<String>> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn report(course: &Course) -> Result<String> {
@@ -81,7 +82,8 @@ async fn report(course: &Course) -> Result<String> {
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 fn failed() -> ClaimEvent {
@@ -336,7 +338,8 @@ async fn the_undo_of_a_put_back_is_refused_with_what_to_do_when_the_section_chan
         .bind("The section was rewritten by hand.")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let before = written(&course).await?;
 
     let error = act(&course, &id, ClaimActionRequestDto::Undo)
@@ -358,7 +361,8 @@ async fn rewritten(course: &Course) -> Result<ClaimId> {
         .bind(&now)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     append(
         course,
         &id,
@@ -761,7 +765,8 @@ async fn adjacent_cuts(course: &Course) -> Result<[ClaimId; 3]> {
         .bind(format!("{ALPHA} {ECHO}"))
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut ids = Vec::new();
     for (id, sentence, before, after) in [
         ("bravo", BRAVO, ALPHA, CHARLIE),
@@ -840,7 +845,8 @@ async fn a_cut_sentence_whose_recorded_neighbours_have_a_sentence_between_them_i
         .bind(format!("{ALPHA} {mine} {ECHO}"))
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let before = written(&course).await?;
 
     let error = act(&course, &ids[1], put_back(None, None))
@@ -881,7 +887,8 @@ async fn give_finding(course: &Course, claim: &ClaimId, reason: &str) -> Result<
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .execute(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -940,7 +947,8 @@ async fn a_cut_recorded_in_another_section_does_not_make_this_ones_place_ambiguo
         .bind(format!("{ALPHA} {ECHO}"))
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let bravo = taken_out_as(
         &course,
         "bravo",

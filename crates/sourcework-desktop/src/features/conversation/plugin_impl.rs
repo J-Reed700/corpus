@@ -21,7 +21,7 @@ use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::space_dto::{
     ListConversationsExplorerQueryDto, SetConversationStateRequestDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::shared::ipc::ApiError;
 
 pub use super::branching::{
@@ -68,15 +68,15 @@ pub use spaces::{
 
 pub async fn create_conversation_impl(
     request: CreateConversationRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<CreateConversationResponseDto, ApiError> {
     let conversation =
-        conversation::create_conversation_impl(container, request.title, request.system_prompt)
+        conversation::create_conversation_impl(state, request.title, request.system_prompt)
             .await
             .map_err(ApiError::from)?;
 
     Ok(CreateConversationResponseDto {
-        conversation: ConversationRepository::new(container.database().clone())
+        conversation: ConversationRepository::new(state.database.clone())
             .project_conversation(&conversation)
             .await
             .map_err(ApiError::from)?,
@@ -86,16 +86,17 @@ pub async fn create_conversation_impl(
 
 pub async fn get_conversation_impl(
     request: GetConversationRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<GetConversationResponseDto, ApiError> {
-    let conversation = conversation::get_conversation_impl(container, request.conversation_id)
-        .await
-        .map_err(ApiError::from)?;
+    let conversation =
+        conversation::get_conversation_impl(state.chat_runtime(), request.conversation_id)
+            .await
+            .map_err(ApiError::from)?;
 
     Ok(GetConversationResponseDto {
         conversation: match conversation {
             Some(c) => Some(
-                ConversationRepository::new(container.database().clone())
+                ConversationRepository::new(state.database.clone())
                     .project_conversation(&c)
                     .await
                     .map_err(ApiError::from)?,
@@ -107,16 +108,17 @@ pub async fn get_conversation_impl(
 
 pub async fn list_conversations_impl(
     query: ListConversationsQuery,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<ListConversationsResponseDto, ApiError> {
-    let conversations = conversation::list_conversations_impl(container, query.limit, query.offset)
-        .await
-        .map_err(ApiError::from)?;
+    let conversations =
+        conversation::list_conversations_impl(state.chat_runtime(), query.limit, query.offset)
+            .await
+            .map_err(ApiError::from)?;
 
     let mut items = Vec::with_capacity(conversations.len());
     for c in &conversations {
         items.push(
-            ConversationRepository::new(container.database().clone())
+            ConversationRepository::new(state.database.clone())
                 .project_conversation(c)
                 .await
                 .map_err(ApiError::from)?,
@@ -130,9 +132,9 @@ pub async fn list_conversations_impl(
 
 pub async fn delete_conversation_impl(
     request: DeleteConversationRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<DeleteConversationResponseDto, ApiError> {
-    conversation::delete_conversation_impl(container, request.conversation_id)
+    conversation::delete_conversation_impl(state.chat_runtime(), request.conversation_id)
         .await
         .map_err(ApiError::from)?;
 
@@ -143,9 +145,9 @@ pub async fn delete_conversation_impl(
 
 pub async fn get_conversation_messages_impl(
     request: GetConversationMessagesRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<GetConversationMessagesResponseDto, ApiError> {
-    let runtime: &dyn crate::features::conversation::chat::ports::ChatRuntime = container;
+    let runtime = state.chat_runtime();
     let messages = crate::features::conversation::chat::transcript::shown_messages(
         runtime,
         &runtime.conversation_service(),
@@ -162,9 +164,9 @@ pub async fn get_conversation_messages_impl(
 
 pub async fn rename_conversation_impl(
     request: RenameConversationRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation::rename_conversation_impl(container, request.conversation_id, request.new_title)
+    conversation::rename_conversation_impl(state, request.conversation_id, request.new_title)
         .await
         .map_err(ApiError::from)?;
 
@@ -174,7 +176,7 @@ pub async fn rename_conversation_impl(
 }
 
 pub async fn chat_with_conversation_wrapper_impl(
-    container: &Container,
+    state: &ConversationState,
     conversation_id: Option<String>,
     message: String,
     tool_preferences: Option<ToolPreferences>,
@@ -194,7 +196,7 @@ pub async fn chat_with_conversation_wrapper_impl(
     );
 
     let fut = run_chat_with_conversation_impl(
-        container,
+        state.chat_runtime(),
         conversation_id,
         message,
         tool_preferences,
@@ -229,7 +231,7 @@ pub async fn chat_with_conversation_wrapper_impl(
 }
 
 pub async fn chat_with_conversation_impl(
-    container: &Container,
+    state: &ConversationState,
     conversation_id: Option<String>,
     message: String,
     tool_preferences: Option<ToolPreferences>,
@@ -241,7 +243,7 @@ pub async fn chat_with_conversation_impl(
     window: tauri::Window,
 ) -> Result<ChatResponse, ApiError> {
     chat_with_conversation_wrapper_impl(
-        container,
+        state,
         conversation_id,
         message,
         tool_preferences,
@@ -257,9 +259,9 @@ pub async fn chat_with_conversation_impl(
 
 pub async fn set_conversation_saved_impl(
     request: SetConversationStateRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .set_conversation_saved(request)
         .await
         .map_err(ApiError::from)
@@ -267,9 +269,9 @@ pub async fn set_conversation_saved_impl(
 
 pub async fn set_conversation_bookmarked_impl(
     request: SetConversationStateRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .set_conversation_bookmarked(request)
         .await
         .map_err(ApiError::from)
@@ -277,9 +279,9 @@ pub async fn set_conversation_bookmarked_impl(
 
 pub async fn set_conversation_pinned_impl(
     request: SetConversationStateRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .set_conversation_pinned(request)
         .await
         .map_err(ApiError::from)
@@ -287,9 +289,9 @@ pub async fn set_conversation_pinned_impl(
 
 pub async fn set_conversation_archived_impl(
     request: SetConversationStateRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .set_conversation_archived(request)
         .await
         .map_err(ApiError::from)
@@ -297,9 +299,9 @@ pub async fn set_conversation_archived_impl(
 
 pub async fn bookmark_conversation_message_impl(
     request: BookmarkConversationMessageRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .bookmark_conversation_message(request)
         .await
         .map_err(ApiError::from)
@@ -307,9 +309,9 @@ pub async fn bookmark_conversation_message_impl(
 
 pub async fn unbookmark_conversation_message_impl(
     request: UnbookmarkConversationMessageRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .unbookmark_conversation_message(request)
         .await
         .map_err(ApiError::from)
@@ -317,17 +319,13 @@ pub async fn unbookmark_conversation_message_impl(
 
 pub async fn delete_conversation_message_impl(
     request: DeleteConversationMessageRequestDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     // As for a conversation: the files before the rows that name them.
-    if let Err(error) = container
-        .chat_images()
-        .release_message(&request.message_id)
-        .await
-    {
+    if let Err(error) = state.chat_images.release_message(&request.message_id).await {
         tracing::warn!(%error, "Could not release a deleted message's pictures");
     }
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .delete_conversation_message(request)
         .await
         .map_err(ApiError::from)
@@ -335,9 +333,9 @@ pub async fn delete_conversation_message_impl(
 
 pub async fn list_message_bookmarks_impl(
     query: ListMessageBookmarksQueryDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<ListMessageBookmarksResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .list_message_bookmarks(query)
         .await
         .map_err(ApiError::from)
@@ -345,9 +343,9 @@ pub async fn list_message_bookmarks_impl(
 
 pub async fn list_conversations_explorer_impl(
     query: ListConversationsExplorerQueryDto,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<ListConversationsResponseDto, ApiError> {
-    ConversationRepository::new(container.database().clone())
+    ConversationRepository::new(state.database.clone())
         .list_conversations_explorer(query)
         .await
         .map_err(ApiError::from)

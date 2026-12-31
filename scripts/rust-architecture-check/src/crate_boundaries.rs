@@ -11,7 +11,7 @@
 //! and `package = "..."` renames) and every `.rs` file below its `src/`,
 //! `tests/`, `examples/`, and `build.rs` (when present).
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
 };
@@ -41,6 +41,9 @@ struct CrateRule {
     forbidden_import_prefixes: &'static [&'static str],
     /// Exact Rust crate names explicitly exempted from `forbidden_import_prefixes`.
     allowed_imports: &'static [&'static str],
+    /// Cargo package names that must NEVER appear in this crate's transitive
+    /// dependency closure in the workspace `Cargo.lock`.
+    forbidden_transitive_packages: &'static [&'static str],
     /// Human-readable rationale printed with each violation.
     reason: &'static str,
 }
@@ -75,7 +78,44 @@ const RULES: &[CrateRule] = &[
         ],
         forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "reqwest",
+            "rustls",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+            "axum",
+        ],
         reason: "sourcework-hub has zero sourcework-* dependencies (no I/O, Tauri, sqlx, HTTP, or MCP)",
+    },
+    CrateRule {
+        crate_name: "sourcework-hub-server",
+        forbidden_packages: &["tauri", "sourcework", "rquickjs", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-http",
+            "sourcework-hub",
+            "sourcework-mcp",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
+        forbidden_imports: &["tauri", "sourcework", "rquickjs", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_http",
+            "sourcework_hub",
+            "sourcework_mcp",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["tauri"],
+        reason: "sourcework-hub-server is a Tauri-free hub engine and may only depend on sourcework-{core,http,hub,mcp,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, rquickjs, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-mcp",
@@ -85,6 +125,17 @@ const RULES: &[CrateRule] = &[
         forbidden_imports: &["sourcework", "tauri", "sqlx", "gix", "imara_diff"],
         forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &["sourcework_hub"],
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "reqwest",
+            "rustls",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+        ],
         reason: "sourcework-mcp is transport only and may only depend on sourcework-hub among sourcework-* crates (no sourcework-desktop, sourcework-core, tauri, or sqlx)",
     },
     CrateRule {
@@ -95,162 +146,321 @@ const RULES: &[CrateRule] = &[
         forbidden_imports: &["sourcework", "tauri", "gix", "imara_diff"],
         forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
+        forbidden_transitive_packages: &["sqlx", "libsqlite3-sys", "tauri"],
         reason: "sourcework-mcp-stdio is a standalone bridge and may not depend on any sourcework-* or tauri* crate",
     },
     CrateRule {
         crate_name: "sourcework-core",
-        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_packages: &[
+            "tauri",
+            "sourcework",
+            "gix",
+            "imara-diff",
+            "sqlx",
+            "reqwest",
+            "rustls",
+            "rustls-native-certs",
+            "axum",
+            "notify-debouncer-full",
+            "sysinfo",
+            "objc2",
+            "windows",
+            "libc",
+        ],
         forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
         allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_imports: &[
+            "tauri",
+            "sourcework",
+            "gix",
+            "imara_diff",
+            "sqlx",
+            "reqwest",
+            "rustls",
+            "rustls_native_certs",
+            "axum",
+            "notify_debouncer_full",
+            "sysinfo",
+            "objc2",
+            "windows",
+            "libc",
+        ],
         forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
-        reason: "sourcework-core may not depend on any sourcework-* crate, tauri*, candle-*, or git adapter crates",
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "reqwest",
+            "rustls",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+            "axum",
+        ],
+        reason: "sourcework-core is pure contracts/domain/shared utilities and may not depend on sqlx, reqwest, rustls, axum, notify-debouncer-full, sysinfo, objc2, windows, libc, any sourcework-* crate, tauri*, candle-*, or git adapter crates",
+    },
+    CrateRule {
+        crate_name: "sourcework-runtime",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "axum", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core"],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "axum", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core"],
+        forbidden_transitive_packages: &["reqwest", "tauri", "axum"],
+        reason: "sourcework-runtime may only depend on sourcework-core among sourcework-* crates (no feature crates, sourcework-desktop, tauri*, reqwest, axum, candle-*, or git adapter crates)",
+    },
+    CrateRule {
+        crate_name: "sourcework-http",
+        forbidden_packages: &[
+            "tauri",
+            "sourcework",
+            "sqlx",
+            "axum",
+            "gix",
+            "imara-diff",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "libc",
+        ],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core"],
+        forbidden_imports: &[
+            "tauri",
+            "sourcework",
+            "sqlx",
+            "axum",
+            "gix",
+            "imara_diff",
+            "sysinfo",
+            "notify_debouncer_full",
+            "objc2",
+            "windows",
+            "libc",
+        ],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core"],
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+            "axum",
+        ],
+        reason: "sourcework-http may only depend on sourcework-core among sourcework-* crates (no sqlx, sourcework-runtime, feature crates, sourcework-desktop, tauri*, axum, sysinfo, notify, or OS crates)",
     },
     CrateRule {
         crate_name: "sourcework-learning",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-index",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_index",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["reqwest", "tauri"],
+        reason: "sourcework-learning may only depend on sourcework-{core,index,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, reqwest, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-index",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core", "sourcework-runtime"],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core", "sourcework_runtime"],
+        forbidden_transitive_packages: &["reqwest", "tauri"],
+        reason: "sourcework-index may only depend on sourcework-{core,runtime} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, reqwest, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-git",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-git may not depend on sourcework-desktop, tauri*, or candle-* crates",
+        forbidden_packages: &["tauri", "sourcework", "sqlx", "reqwest"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core"],
+        forbidden_imports: &["tauri", "sourcework", "sqlx", "reqwest"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core"],
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "reqwest",
+            "rustls",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+            "axum",
+        ],
+        reason: "sourcework-git may only depend on sourcework-core among sourcework-* crates (no sqlx, reqwest, sourcework-runtime, peer feature crates, sourcework-desktop, tauri*, or candle-* crates)",
     },
     CrateRule {
         crate_name: "sourcework-forge",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "non-desktop crates may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "sqlx", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core", "sourcework-http"],
+        forbidden_imports: &["tauri", "sourcework", "sqlx", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core", "sourcework_http"],
+        forbidden_transitive_packages: &[
+            "sqlx",
+            "libsqlite3-sys",
+            "sysinfo",
+            "notify-debouncer-full",
+            "objc2",
+            "windows",
+            "tauri",
+            "axum",
+        ],
+        reason: "sourcework-forge may only depend on sourcework-{core,http} among sourcework-* crates (no sqlx, sourcework-runtime, peer feature crates, sourcework-desktop, tauri*, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-llm",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-http",
+            "sourcework-index",
+            "sourcework-runtime",
+        ],
         // `sourcework-desktop`'s library crate is named `sourcework`.
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-llm may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_http",
+            "sourcework_index",
+            "sourcework_runtime",
+        ],
+        forbidden_transitive_packages: &["tauri"],
+        reason: "sourcework-llm may only depend on sourcework-{core,http,index,runtime} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-audio",
         // `sourcework` is `sourcework-desktop`'s library crate name.
-        forbidden_packages: &[
-            "sourcework-desktop",
-            "sourcework",
-            "tauri",
+        forbidden_packages: &["sourcework", "tauri", "sqlx", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-"],
+        allowed_packages: &["sourcework-core"],
+        forbidden_imports: &["sourcework", "tauri", "sqlx", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_"],
+        allowed_imports: &["sourcework_core"],
+        forbidden_transitive_packages: &[
             "sqlx",
-            "gix",
-            "imara-diff",
-        ],
-        forbidden_package_prefixes: &["tauri-"],
-        allowed_packages: &[],
-        forbidden_imports: &[
-            "sourcework_desktop",
-            "sourcework",
+            "libsqlite3-sys",
+            "reqwest",
+            "rustls",
+            "sysinfo",
+            "notify-debouncer-full",
+            "windows",
             "tauri",
-            "sqlx",
-            "gix",
-            "imara_diff",
+            "axum",
         ],
-        forbidden_import_prefixes: &["tauri_"],
-        allowed_imports: &[],
-        reason: "sourcework-audio holds engines only and may not depend on sourcework-desktop, tauri, sqlx, or git adapter crates",
+        reason: "sourcework-audio holds engines only and may only depend on sourcework-core among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri, sqlx, reqwest, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-indexing",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-http",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
         // `sourcework-desktop`'s library crate is named `sourcework`.
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-indexing may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_http",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["tauri"],
+        reason: "sourcework-indexing may only depend on sourcework-{core,http,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-store",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-store may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core", "sourcework-runtime"],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core", "sourcework_runtime"],
+        forbidden_transitive_packages: &["reqwest", "tauri"],
+        reason: "sourcework-store may only depend on sourcework-{core,runtime} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, reqwest, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-chat",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-chat may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-http",
+            "sourcework-index",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_http",
+            "sourcework_index",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["tauri"],
+        reason: "sourcework-chat may only depend on sourcework-{core,http,index,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-review",
-        forbidden_packages: &[
-            "tauri",
-            "sourcework-desktop",
-            "sourcework",
-            "gix",
-            "imara-diff",
-            "reqwest",
-            "sourcework-git",
-            "sourcework-forge",
-        ],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &[
-            "tauri",
-            "sourcework_desktop",
-            "sourcework",
-            "gix",
-            "imara_diff",
-            "reqwest",
-            "sourcework_git",
-            "sourcework_forge",
-        ],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-review may not depend on sourcework-desktop, tauri*, candle-*, reqwest, or git/forge adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff", "reqwest"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core", "sourcework-runtime"],
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff", "reqwest"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core", "sourcework_runtime"],
+        forbidden_transitive_packages: &["reqwest", "tauri", "axum"],
+        reason: "sourcework-review may only depend on sourcework-{core,runtime} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, candle-*, reqwest, or git/forge adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-web",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-web may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-http",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
+        forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_http",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["tauri"],
+        reason: "sourcework-web may only depend on sourcework-{core,http,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-sync",
@@ -260,33 +470,50 @@ const RULES: &[CrateRule] = &[
         forbidden_imports: &["tauri", "sourcework", "gix", "imara_diff"],
         forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
         allowed_imports: &[],
+        forbidden_transitive_packages: &["tauri"],
         reason: "sourcework-sync is a standalone service and may not depend on any sourcework-* crate, tauri*, candle-*, or git adapter crates",
     },
     CrateRule {
         crate_name: "sourcework-backup",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-backup may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &["sourcework-core", "sourcework-runtime", "sourcework-store"],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &["sourcework_core", "sourcework_runtime", "sourcework_store"],
+        forbidden_transitive_packages: &["reqwest", "tauri"],
+        reason: "sourcework-backup may only depend on sourcework-{core,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, reqwest, candle-*, or git adapter crates)",
     },
     CrateRule {
         crate_name: "sourcework-explorer",
-        forbidden_packages: &["tauri", "sourcework-desktop", "sourcework", "gix", "imara-diff"],
-        forbidden_package_prefixes: &["tauri-", "candle-"],
-        allowed_packages: &[],
-        forbidden_imports: &["tauri", "sourcework_desktop", "sourcework", "gix", "imara_diff"],
-        forbidden_import_prefixes: &["tauri_", "candle_"],
-        allowed_imports: &[],
-        reason: "sourcework-explorer may not depend on sourcework-desktop, tauri*, candle-*, or git adapter crates",
+        forbidden_packages: &["tauri", "sourcework", "reqwest", "gix", "imara-diff"],
+        forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
+        allowed_packages: &[
+            "sourcework-core",
+            "sourcework-index",
+            "sourcework-runtime",
+            "sourcework-store",
+        ],
+        forbidden_imports: &["tauri", "sourcework", "reqwest", "gix", "imara_diff"],
+        forbidden_import_prefixes: &["sourcework_", "tauri_", "candle_"],
+        allowed_imports: &[
+            "sourcework_core",
+            "sourcework_index",
+            "sourcework_runtime",
+            "sourcework_store",
+        ],
+        forbidden_transitive_packages: &["reqwest", "tauri"],
+        reason: "sourcework-explorer may only depend on sourcework-{core,index,runtime,store} among sourcework-* crates (no peer feature crates, sourcework-desktop, tauri*, reqwest, candle-*, or git adapter crates)",
     },
 ];
 
 impl CrateRule {
+    fn is_self_crate_package(&self, name: &str) -> bool {
+        self.crate_name == name
+    }
+
     fn forbids_package(&self, name: &str) -> bool {
-        if self.allowed_packages.contains(&name) {
+        if self.is_self_crate_package(name) || self.allowed_packages.contains(&name) {
             return false;
         }
         self.forbidden_packages.contains(&name)
@@ -320,6 +547,7 @@ impl CrateRule {
 /// Checks every crate source root whose parent directory matches one of `RULES`.
 pub fn check(roots: &[PathBuf], failures: &mut usize) -> Result<(), Error> {
     let mut seen = HashSet::new();
+    let mut lock_graphs: HashMap<PathBuf, HashMap<String, Vec<String>>> = HashMap::new();
     for src_root in roots {
         let canonical = src_root
             .canonicalize()
@@ -348,6 +576,26 @@ pub fn check(roots: &[PathBuf], failures: &mut usize) -> Result<(), Error> {
             );
             *failures += 1;
         }
+        if !rule.forbidden_transitive_packages.is_empty() {
+            if let Some(lock_path) = find_lockfile(crate_dir) {
+                if !lock_graphs.contains_key(&lock_path) {
+                    let lock_text = fs::read_to_string(&lock_path)
+                        .map_err(|e| format!("{}: {e}", lock_path.display()))?;
+                    lock_graphs.insert(lock_path.clone(), parse_cargo_lock(&lock_text));
+                }
+                if let Some(graph) = lock_graphs.get(&lock_path) {
+                    for (forbidden, chain) in forbidden_transitive_deps(graph, rule) {
+                        eprintln!(
+                            "VIOLATION: {} transitively depends on forbidden package {forbidden} via {} ({})",
+                            lock_path.display(),
+                            chain.join(" -> "),
+                            rule.reason
+                        );
+                        *failures += 1;
+                    }
+                }
+            }
+        }
         for dir_name in ["src", "tests", "examples"] {
             let dir = crate_dir.join(dir_name);
             if dir.is_dir() {
@@ -360,6 +608,135 @@ pub fn check(roots: &[PathBuf], failures: &mut usize) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Locates the workspace or standalone `Cargo.lock` governing `crate_dir`.
+fn find_lockfile(crate_dir: &Path) -> Option<PathBuf> {
+    let local = crate_dir.join("Cargo.lock");
+    if local.is_file() {
+        return Some(local);
+    }
+    let workspace = crate_dir.parent()?.parent()?.join("Cargo.lock");
+    workspace.is_file().then_some(workspace)
+}
+
+/// Parses a `Cargo.lock` file into a map of `package_name -> direct dependency names`.
+///
+/// Multiple versions of the same package are merged by name so transitive checks
+/// conservatively catch any version of a forbidden driver.
+fn parse_cargo_lock(text: &str) -> HashMap<String, Vec<String>> {
+    let mut graph: HashMap<String, Vec<String>> = HashMap::new();
+    let mut current_name: Option<String> = None;
+    let mut in_deps = false;
+
+    for raw_line in text.lines() {
+        let line = strip_toml_comment(raw_line).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line == "[[package]]" {
+            current_name = None;
+            in_deps = false;
+            continue;
+        }
+        if in_deps {
+            if let Some(before_close) = line.strip_suffix(']') {
+                collect_lock_dep_entries(before_close, current_name.as_deref(), &mut graph);
+                in_deps = false;
+            } else {
+                collect_lock_dep_entries(line, current_name.as_deref(), &mut graph);
+            }
+            continue;
+        }
+        let Some((key, val)) = split_once_unquoted(line, '=') else {
+            continue;
+        };
+        let key = key.trim();
+        let val = val.trim();
+        if key == "name" {
+            if let Some(name) = parse_toml_string(val) {
+                graph.entry(name.clone()).or_default();
+                current_name = Some(name);
+            }
+        } else if key == "dependencies" {
+            if let Some(rest) = val.strip_prefix('[') {
+                if let Some(inner) = rest.strip_suffix(']') {
+                    collect_lock_dep_entries(inner, current_name.as_deref(), &mut graph);
+                } else {
+                    collect_lock_dep_entries(rest, current_name.as_deref(), &mut graph);
+                    in_deps = true;
+                }
+            }
+        }
+    }
+    for deps in graph.values_mut() {
+        deps.sort();
+        deps.dedup();
+    }
+    graph
+}
+
+fn collect_lock_dep_entries(
+    fragment: &str,
+    owner: Option<&str>,
+    graph: &mut HashMap<String, Vec<String>>,
+) {
+    let Some(owner) = owner else {
+        return;
+    };
+    let entry = graph.entry(owner.to_string()).or_default();
+    for raw_item in fragment.split(',') {
+        let Some(spec) = parse_toml_string(raw_item.trim()) else {
+            continue;
+        };
+        if let Some(dep_name) = spec.split_whitespace().next() {
+            if !dep_name.is_empty() {
+                entry.push(dep_name.to_string());
+            }
+        }
+    }
+}
+
+/// Returns `(forbidden_package, shortest_dependency_chain)` for every forbidden
+/// transitive dependency reachable from `rule.crate_name` in `graph`.
+fn forbidden_transitive_deps(
+    graph: &HashMap<String, Vec<String>>,
+    rule: &CrateRule,
+) -> Vec<(String, Vec<String>)> {
+    if rule.forbidden_transitive_packages.is_empty() || !graph.contains_key(rule.crate_name) {
+        return Vec::new();
+    }
+    let mut parent: HashMap<&str, &str> = HashMap::new();
+    let mut visited: HashSet<&str> = HashSet::from([rule.crate_name]);
+    let mut queue: VecDeque<&str> = VecDeque::from([rule.crate_name]);
+
+    while let Some(current) = queue.pop_front() {
+        let Some(deps) = graph.get(current) else {
+            continue;
+        };
+        for dep in deps {
+            let dep_str = dep.as_str();
+            if visited.insert(dep_str) {
+                parent.insert(dep_str, current);
+                queue.push_back(dep_str);
+            }
+        }
+    }
+
+    let mut violations = Vec::new();
+    for &forbidden in rule.forbidden_transitive_packages {
+        if forbidden != rule.crate_name && visited.contains(forbidden) {
+            let mut chain = vec![forbidden.to_string()];
+            let mut cursor = forbidden;
+            while let Some(&prev) = parent.get(cursor) {
+                chain.push(prev.to_string());
+                cursor = prev;
+            }
+            chain.reverse();
+            violations.push((forbidden.to_string(), chain));
+        }
+    }
+    violations
 }
 
 fn check_source_dir(dir: &Path, rule: &CrateRule, failures: &mut usize) -> Result<(), Error> {
@@ -852,7 +1229,10 @@ sourcework-mcp = { path = "../sourcework-mcp" }
                 .into_iter()
                 .map(|(_, pkg)| pkg)
                 .collect();
-        assert_eq!(found, vec!["sourcework-core", "sourcework-hub", "sourcework-mcp"]);
+        assert_eq!(
+            found,
+            vec!["sourcework-core", "sourcework-hub", "sourcework-mcp"]
+        );
     }
 
     #[test]
@@ -1046,6 +1426,7 @@ use tauri_utils::platform::current_exe;
             "sourcework-git",
             "sourcework-forge",
             "sourcework-hub",
+            "sourcework-hub-server",
             "sourcework-mcp",
             "sourcework-mcp-stdio",
             "sourcework-chat",
@@ -1334,9 +1715,15 @@ use sourcework_store::document::DocumentRepository;
 use sourcework_chat::conversation::dto::MessageDto;
 use sourcework_sync::config::AppConfig;
 "#;
-        for (crate_name, expected_imports) in [
+        for (crate_name, expected_deps, expected_imports) in [
             (
                 "sourcework-core",
+                vec![
+                    "sourcework-hub",
+                    "sourcework-store",
+                    "sourcework-chat",
+                    "sourcework-sync",
+                ],
                 vec![
                     "sourcework_hub::Hub",
                     "sourcework_mcp::router",
@@ -1348,6 +1735,12 @@ use sourcework_sync::config::AppConfig;
             (
                 "sourcework-hub",
                 vec![
+                    "sourcework-core",
+                    "sourcework-store",
+                    "sourcework-chat",
+                    "sourcework-sync",
+                ],
+                vec![
                     "sourcework_core::domain::DocumentId",
                     "sourcework_mcp::router",
                     "sourcework_store::document::DocumentRepository",
@@ -1357,6 +1750,12 @@ use sourcework_sync::config::AppConfig;
             ),
             (
                 "sourcework-sync",
+                vec![
+                    "sourcework-core",
+                    "sourcework-hub",
+                    "sourcework-store",
+                    "sourcework-chat",
+                ],
                 vec![
                     "sourcework_core::domain::DocumentId",
                     "sourcework_hub::Hub",
@@ -1370,17 +1769,7 @@ use sourcework_sync::config::AppConfig;
                 .into_iter()
                 .map(|(_, pkg)| pkg)
                 .collect();
-            assert_eq!(
-                deps,
-                vec![
-                    "sourcework-core",
-                    "sourcework-hub",
-                    "sourcework-store",
-                    "sourcework-chat",
-                    "sourcework-sync",
-                ],
-                "{crate_name} manifest"
-            );
+            assert_eq!(deps, expected_deps, "{crate_name} manifest");
             let imports: Vec<String> = inspect_imports(source, rule_for(crate_name))
                 .unwrap()
                 .into_iter()
@@ -1456,5 +1845,341 @@ use sourcework_sync::config::AppConfig;
         fs::remove_dir_all(&base).unwrap();
         result.unwrap();
         assert_eq!(failures, 2, "one in examples/demo.rs and one in build.rs");
+    }
+
+    #[test]
+    fn hub_server_forbids_tauri_desktop_heavy_peers_and_rquickjs() {
+        let manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-store = { path = "../sourcework-store" }
+sourcework-hub = { path = "../sourcework-hub" }
+sourcework-mcp = { path = "../sourcework-mcp" }
+axum = "0.8"
+sqlx = "0.9"
+tauri = "2"
+tauri-plugin-shell = "2"
+sourcework-desktop = { path = "../sourcework-desktop" }
+sourcework = { path = "../sourcework-desktop" }
+sourcework-audio = { path = "../sourcework-audio" }
+sourcework-learning = { path = "../sourcework-learning" }
+sourcework-git = { path = "../sourcework-git" }
+sourcework-forge = { path = "../sourcework-forge" }
+rquickjs = "0.15"
+candle-core = "0.11"
+"#;
+        let found: Vec<String> =
+            forbidden_manifest_deps(manifest, rule_for("sourcework-hub-server"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(
+            found,
+            vec![
+                "tauri",
+                "tauri-plugin-shell",
+                "sourcework-desktop",
+                "sourcework",
+                "sourcework-audio",
+                "sourcework-learning",
+                "sourcework-git",
+                "sourcework-forge",
+                "rquickjs",
+                "candle-core",
+            ]
+        );
+
+        let source = r#"
+use sourcework_hub::Hub;
+use sourcework_mcp::router;
+use tauri::AppHandle;
+use sourcework::interfaces::di::Container;
+use sourcework_learning::Engine;
+use rquickjs::Runtime;
+"#;
+        let imports: Vec<String> = inspect_imports(source, rule_for("sourcework-hub-server"))
+            .unwrap()
+            .into_iter()
+            .map(|(_, item)| item)
+            .collect();
+        assert_eq!(
+            imports,
+            vec![
+                "tauri::AppHandle",
+                "sourcework::interfaces::di::Container",
+                "sourcework_learning::Engine",
+                "rquickjs::Runtime",
+            ]
+        );
+    }
+
+    #[test]
+    fn feature_crates_forbid_peer_feature_deps_dev_deps_and_imports() {
+        let explorer_manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-index = { path = "../sourcework-index" }
+sourcework-store = { path = "../sourcework-store" }
+sourcework-web = { path = "../sourcework-web" }
+
+[dev-dependencies]
+sourcework-chat = { path = "../sourcework-chat", features = ["test-support"] }
+"#;
+        let explorer_deps: Vec<String> =
+            forbidden_manifest_deps(explorer_manifest, rule_for("sourcework-explorer"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(explorer_deps, vec!["sourcework-web", "sourcework-chat"]);
+
+        let explorer_source = r#"
+use sourcework_core::shared::persistence::Database;
+use sourcework_index::passage_index::PassageStore;
+use sourcework_store::memory_page::corrections_follow_chats_tx;
+use sourcework_chat::conversation::repository::ConversationRepository;
+use sourcework_backup::archive::restore::ArchiveRestorer;
+"#;
+        let explorer_imports: Vec<String> =
+            inspect_imports(explorer_source, rule_for("sourcework-explorer"))
+                .unwrap()
+                .into_iter()
+                .map(|(_, item)| item)
+                .collect();
+        assert_eq!(
+            explorer_imports,
+            vec![
+                "sourcework_chat::conversation::repository::ConversationRepository",
+                "sourcework_backup::archive::restore::ArchiveRestorer",
+            ]
+        );
+
+        let backup_manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-store = { path = "../sourcework-store" }
+sourcework-chat = { path = "../sourcework-chat" }
+
+[dev-dependencies]
+sourcework-indexing = { path = "../sourcework-indexing" }
+"#;
+        let backup_deps: Vec<String> =
+            forbidden_manifest_deps(backup_manifest, rule_for("sourcework-backup"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(backup_deps, vec!["sourcework-chat", "sourcework-indexing"]);
+
+        let backup_source = r#"
+use sourcework_core::shared::persistence::Database;
+use sourcework_store::document::DocumentRepository;
+use sourcework_indexing::library_owner::may_sweep;
+"#;
+        let backup_imports: Vec<String> =
+            inspect_imports(backup_source, rule_for("sourcework-backup"))
+                .unwrap()
+                .into_iter()
+                .map(|(_, item)| item)
+                .collect();
+        assert_eq!(
+            backup_imports,
+            vec!["sourcework_indexing::library_owner::may_sweep"]
+        );
+
+        // Audio allows candle-* and sourcework-core, but forbids peer feature crates.
+        let audio_manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+candle-core = "=0.11.1"
+sourcework-llm = { path = "../sourcework-llm" }
+
+[dev-dependencies]
+sourcework-store = { path = "../sourcework-store" }
+"#;
+        let audio_deps: Vec<String> =
+            forbidden_manifest_deps(audio_manifest, rule_for("sourcework-audio"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(audio_deps, vec!["sourcework-llm", "sourcework-store"]);
+    }
+
+    #[test]
+    fn self_crate_dev_dependency_and_import_are_allowed() {
+        let manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+
+[dev-dependencies]
+sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-forge = { path = ".", features = ["test-support"] }
+"#;
+        assert!(
+            forbidden_manifest_deps(manifest, rule_for("sourcework-forge")).is_empty(),
+            "self-crate dev-dependency for test-support must be allowed"
+        );
+
+        let source = r#"
+use sourcework_core::application::ports::review::ForgePort;
+use sourcework_forge::ForgeRegistry;
+"#;
+        assert!(
+            inspect_imports(source, rule_for("sourcework-forge"))
+                .unwrap()
+                .is_empty(),
+            "self-crate import in integration tests must be allowed"
+        );
+
+        let peer_dev_dep = r#"
+[dev-dependencies]
+sourcework-forge = { path = ".", features = ["test-support"] }
+sourcework-git = { path = "../sourcework-git" }
+"#;
+        let found: Vec<String> =
+            forbidden_manifest_deps(peer_dev_dep, rule_for("sourcework-forge"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(found, vec!["sourcework-git"]);
+    }
+
+    #[test]
+    fn core_runtime_and_http_boundaries_separate_pure_from_infra() {
+        let core_manifest = r#"
+[dependencies]
+serde = "1"
+sqlx = "0.9"
+reqwest = "0.12"
+rustls = "0.23"
+sysinfo = "0.40"
+notify-debouncer-full = "0.3"
+objc2 = "0.6"
+windows = "0.52"
+libc = "0.2"
+sourcework-runtime = { path = "../sourcework-runtime" }
+"#;
+        let core_found: Vec<String> =
+            forbidden_manifest_deps(core_manifest, rule_for("sourcework-core"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(
+            core_found,
+            vec![
+                "sqlx",
+                "reqwest",
+                "rustls",
+                "sysinfo",
+                "notify-debouncer-full",
+                "objc2",
+                "windows",
+                "libc",
+                "sourcework-runtime",
+            ]
+        );
+
+        let runtime_manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sqlx = "0.9"
+reqwest = "0.12"
+axum = "0.8"
+tauri = "2"
+sourcework-store = { path = "../sourcework-store" }
+"#;
+        let runtime_found: Vec<String> =
+            forbidden_manifest_deps(runtime_manifest, rule_for("sourcework-runtime"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(
+            runtime_found,
+            vec!["reqwest", "axum", "tauri", "sourcework-store"]
+        );
+
+        let http_manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+reqwest = "0.12"
+sqlx = "0.9"
+sourcework-runtime = { path = "../sourcework-runtime" }
+tauri = "2"
+"#;
+        let http_found: Vec<String> =
+            forbidden_manifest_deps(http_manifest, rule_for("sourcework-http"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(http_found, vec!["sqlx", "sourcework-runtime", "tauri"]);
+    }
+
+    #[test]
+    fn lockfile_transitive_check_catches_leaked_drivers_with_shortest_chain() {
+        let lock = r#"
+version = 4
+
+[[package]]
+name = "sourcework-audio"
+version = "1.0.0"
+dependencies = [
+ "sourcework-core",
+]
+
+[[package]]
+name = "sourcework-core"
+version = "1.0.0"
+dependencies = [
+ "sqlx 0.9.1",
+]
+
+[[package]]
+name = "sqlx"
+version = "0.9.1"
+dependencies = [
+ "libsqlite3-sys",
+]
+
+[[package]]
+name = "libsqlite3-sys"
+version = "0.39.0"
+
+[[package]]
+name = "sourcework-git"
+version = "1.0.0"
+dependencies = [
+ "gix",
+]
+
+[[package]]
+name = "gix"
+version = "0.91.0"
+"#;
+        let graph = parse_cargo_lock(lock);
+        let audio_hits = forbidden_transitive_deps(&graph, rule_for("sourcework-audio"));
+        assert_eq!(
+            audio_hits,
+            vec![
+                (
+                    "sqlx".to_string(),
+                    vec![
+                        "sourcework-audio".to_string(),
+                        "sourcework-core".to_string(),
+                        "sqlx".to_string(),
+                    ],
+                ),
+                (
+                    "libsqlite3-sys".to_string(),
+                    vec![
+                        "sourcework-audio".to_string(),
+                        "sourcework-core".to_string(),
+                        "sqlx".to_string(),
+                        "libsqlite3-sys".to_string(),
+                    ],
+                ),
+            ]
+        );
+        assert!(
+            forbidden_transitive_deps(&graph, rule_for("sourcework-git")).is_empty(),
+            "clean git crate must pass transitive check"
+        );
     }
 }

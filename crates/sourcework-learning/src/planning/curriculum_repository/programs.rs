@@ -29,7 +29,8 @@ impl LearningCurriculumRepository {
         )
         .bind(program_id)
         .fetch_optional(&mut *read)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         read.commit().await?;
         Ok(ProgramVerifierAudit {
@@ -63,7 +64,8 @@ impl LearningCurriculumRepository {
         .bind(consent_provider)
         .bind(program_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if written.rows_affected() == 0 {
             return Err(AppError::NotFound("Learning program not found".into()));
         }

@@ -17,7 +17,7 @@ use crate::{
 };
 use serde_json::json;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn single_module_recheck_reuses_completed_checks_and_keeps_whole_course_connections(

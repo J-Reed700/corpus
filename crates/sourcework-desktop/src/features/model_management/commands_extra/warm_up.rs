@@ -8,17 +8,17 @@ use crate::features::llm::warmup::{WarmupOutcome, WarmupRole};
 /// A model that fails to load stays selected: the failure is reported with
 /// its cause, and choosing another model is the user's call, made in
 /// Settings.
-pub async fn warm_up_active_chat_model_impl(container: &Container) -> Result<(), AppError> {
-    let active_models = container.active_models();
+pub async fn warm_up_active_chat_model_impl(state: &ModelManagementState) -> Result<(), AppError> {
+    let active_models = Arc::clone(&state.active_models);
 
     let use_case = GetActiveChatModelUseCase::new(active_models);
     let active_model = use_case.execute().await?.ok_or_else(|| {
         AppError::InvalidState("No active chat model is selected. Set one first.".to_string())
     })?;
 
-    let ticket = container.begin_warmup(WarmupRole::Chat);
+    let ticket = state.begin_warmup(WarmupRole::Chat);
     let start = Instant::now();
-    let degraded = match container.pinned_default_chat_llm().await {
+    let degraded = match state.pinned_default_chat_llm().await {
         Ok(pinned) => pinned.degraded,
         Err(error) => {
             ticket.finish(WarmupOutcome::from_load_error(error.clone()));
@@ -52,9 +52,9 @@ pub async fn warm_up_active_chat_model_impl(container: &Container) -> Result<(),
 
 /// Warm up the Learning model ahead of the first learning job. A failure is
 /// reported on `model:warmup-status` and returned; no setting changes.
-pub async fn warm_up_learning_model_impl(container: &Container) -> Result<(), AppError> {
+pub async fn warm_up_learning_model_impl(state: &ModelManagementState) -> Result<(), AppError> {
     let start = Instant::now();
-    container.warm_up_learning_model().await?;
+    state.warm_up_learning_model().await?;
     info!(
         elapsed_ms = start.elapsed().as_millis() as u64,
         "Learning model warmed up"
@@ -64,14 +64,14 @@ pub async fn warm_up_learning_model_impl(container: &Container) -> Result<(), Ap
 
 /// Offload every idle loaded instance of local `model_id` from memory.
 pub async fn unload_local_model_impl(
-    container: &Container,
+    state: &ModelManagementState,
     model_id: &str,
 ) -> Result<bool, AppError> {
-    let validated_model_id = container
-        .security_context()
+    let validated_model_id = state
+        .security_context
         .input_validator()
         .validate_model_name(model_id)?;
-    container.unload_local_model(&validated_model_id)
+    state.unload_local_model(&validated_model_id)
 }
 
 /// Warm up the currently active utility model.
@@ -86,10 +86,12 @@ pub async fn unload_local_model_impl(
 /// runtime falls back to the chat LLM in that case, so there's nothing
 /// to warm up. Returns `Err` only when a model IS configured but fails
 /// to load.
-pub async fn warm_up_active_utility_model_impl(container: &Container) -> Result<(), AppError> {
-    let ticket = container.begin_warmup(WarmupRole::Utility);
+pub async fn warm_up_active_utility_model_impl(
+    state: &ModelManagementState,
+) -> Result<(), AppError> {
+    let ticket = state.begin_warmup(WarmupRole::Utility);
     let start = Instant::now();
-    match container.get_or_load_utility_llm().await {
+    match state.get_or_load_utility_llm().await {
         Ok(Some(_llm)) => {
             ticket.finish(WarmupOutcome::Ready { degraded: None });
             let elapsed_ms = start.elapsed().as_millis() as u64;

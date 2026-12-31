@@ -20,7 +20,7 @@ use crate::{
 use serde_json::{json, Value};
 use sourcework_core::application::services::claim_verification::ClaimVerdict;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn with_summary(text: &str) -> Value {
     let mut initial = candidate();
@@ -900,7 +900,8 @@ async fn a_repair_may_add_a_lesson_and_keeps_every_saved_identity_in_order() -> 
     )
     .bind(&repaired.modules[0].id)
     .fetch_all(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>(),
         after
@@ -1035,7 +1036,7 @@ async fn saving_an_outline_with_an_added_lesson_inserts_it_and_renumbers_the_mod
     )
     .bind(&program.modules[0].id)
     .fetch_all(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         rows.iter().map(|row| row.0.as_str()).collect::<Vec<_>>(),
         [

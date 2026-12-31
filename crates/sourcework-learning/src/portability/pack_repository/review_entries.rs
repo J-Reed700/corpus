@@ -25,7 +25,7 @@ use crate::{
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 

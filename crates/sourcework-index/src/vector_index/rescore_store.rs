@@ -23,7 +23,7 @@ use parking_lot::{Mutex, RwLock};
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 
-/// Width of one `f32` on disk. Matches `sourcework_core::shared::persistence::embedding_encoding`.
+/// Width of one `f32` on disk. Matches `sourcework_runtime::persistence::embedding_encoding`.
 const F32_BYTES: usize = 4;
 
 /// The lazily opened slot file.

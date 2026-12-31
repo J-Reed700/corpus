@@ -5,7 +5,8 @@ use super::worker::{ItemImporter, ItemResult};
 use crate::features::web::dto::IngestWebUrlRequestDto;
 use crate::features::web::use_cases::IngestWebUrlUseCase;
 use async_trait::async_trait;
-use sourcework_core::shared::{error::Result, runtime::jobs::JobContext};
+use sourcework_core::shared::error::Result;
+use sourcework_runtime::jobs::JobContext;
 use std::sync::Arc;
 
 pub(crate) struct UrlImporter {

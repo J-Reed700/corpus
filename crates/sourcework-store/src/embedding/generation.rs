@@ -1,8 +1,8 @@
 //! Resumable preparation of a new vector space. Existing vectors remain untouched.
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::embedding_encoding;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::embedding_encoding;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 pub struct PreparedChunk<'a> {
@@ -15,7 +15,7 @@ pub struct PreparedChunk<'a> {
 pub async fn chunk_page_after(db: &Database, cursor: &str) -> Result<Vec<(String, String)>> {
     let mut read = db.begin_read().await?;
     let page = sqlx::query_as("SELECT id, COALESCE(context_prefix, '') || content FROM text_chunks WHERE id > ? ORDER BY id LIMIT 64")
-        .bind(cursor).fetch_all(&mut *read).await?;
+        .bind(cursor).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(page)
 }
@@ -40,7 +40,8 @@ pub async fn prepared_hashes(
     .bind(dimension as i64)
     .bind(ids_json)
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.into_iter().collect())
 }
@@ -65,7 +66,7 @@ pub async fn store_prepared_batch(
     identity: &str,
     chunks: &[PreparedChunk<'_>],
 ) -> Result<()> {
-    use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
+    use sourcework_runtime::persistence::bind_limit::rows_per_statement;
     use sqlx::QueryBuilder;
 
     if chunks.is_empty() {
@@ -82,7 +83,8 @@ pub async fn store_prepared_batch(
         )
         .bind(ids_json)
         .fetch_all(&mut *tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
 
@@ -121,7 +123,10 @@ pub async fn store_prepared_batch(
                     .push_bind(dimension);
             },
         );
-        qb.build().execute(&mut *tx).await?;
+        qb.build()
+            .execute(&mut *tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -152,7 +157,8 @@ pub async fn count_chunks_with_content(db: &Database) -> Result<i64> {
     let mut read = db.begin_read().await?;
     let count = sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE content != ''")
         .fetch_one(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(count)
 }
@@ -183,7 +189,8 @@ pub async fn prune_superseded_batch(
     .bind(active_identity)
     .bind(batch_size)
     .execute(&mut *tx)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .rows_affected();
     tx.commit().await?;
     Ok(deleted)
@@ -235,7 +242,7 @@ pub async fn restore_page(
     let mut read = db.begin_read().await?;
     let rows: Vec<RestoredRow> = sqlx::query_as(
         "SELECT tc.id, COALESCE(te.embedding, eg.embedding), tc.document_id, CASE WHEN te.embedding IS NULL THEN eg.content_hash ELSE NULL END, COALESCE(tc.context_prefix, '') || tc.content FROM text_chunks tc LEFT JOIN text_embeddings te ON te.chunk_id = tc.id AND te.model_name = ? AND te.dimension = ? LEFT JOIN embedding_generation_vectors eg ON eg.chunk_id = tc.id AND eg.model_identity = ? AND eg.dimension = ? WHERE (te.embedding IS NOT NULL OR eg.embedding IS NOT NULL) AND tc.id > ? ORDER BY tc.id LIMIT ?")
-        .bind(identity).bind(dimension as i64).bind(identity).bind(dimension as i64).bind(after_chunk_id).bind(limit).fetch_all(&mut *read).await?;
+        .bind(identity).bind(dimension as i64).bind(identity).bind(dimension as i64).bind(after_chunk_id).bind(limit).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let cursor = rows.last().map(|row| row.0.clone()).unwrap_or_default();
     let mut result = Vec::with_capacity(rows.len());

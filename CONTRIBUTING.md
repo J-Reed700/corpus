@@ -38,7 +38,7 @@ entry points. Put implementation and operational helpers in their owning folders
 | `src/components/` | Shared UI primitives and the app shell (`Layout`, `RootLayout`) |
 | `crates/sourcework-core/src/application/` | Cross-feature contracts, ports, and orchestration |
 | `crates/sourcework-core/src/domain/` | Business rules grouped into conversation, download, models, and shared entities/value objects |
-| `crates/sourcework-core/src/shared/` | Cross-cutting types, errors, IPC, filesystem, HTTP, persistence formatting, runtime, and resilience helpers |
+| `crates/sourcework-core/src/shared/` | Cross-cutting types, errors, IPC, path rules, text and resilience helpers |
 | `crates/sourcework-desktop/src/features/<feature>/` | Desktop capabilities, including their commands, loaders, services, and repositories |
 | `crates/sourcework-desktop/src/infrastructure/` | Shared technical implementations, grouped by responsibility |
 | `crates/sourcework-desktop/src/interfaces/` | Dependency injection and shared IPC adapters |
@@ -47,16 +47,24 @@ entry points. Put implementation and operational helpers in their owning folders
 | `crates/sourcework-desktop/migrations/` | SQLite migrations, one dated file per schema change |
 | `crates/sourcework-desktop/scripts/` | Sidecar, migration and SQLx-cache maintenance scripts |
 | `crates/sourcework-audio/src/` | On-device speech synthesis (Kokoro) and recognition (Whisper) engines on Candle |
+| `crates/sourcework-backup/src/` | Local backups, encrypted archives, restore, and export |
+| `crates/sourcework-chat/src/` | Conversations, memory, hybrid search, and the function-calling engine |
+| `crates/sourcework-explorer/src/` | Folder browsing, search, edits, and per-folder semantic indexes |
 | `crates/sourcework-forge/src/` | GitHub and GitLab HTTPS adapters for Review |
 | `crates/sourcework-git/src/` | Pure-Rust read-only git and diff adapters (`gix`, `imara-diff`) |
 | `crates/sourcework-hub/src/` | Headless memory hub domain, authorization policy, ports, and use cases |
+| `crates/sourcework-hub-server/src/` | Memory hub server, its SQLite and file adapters, and sync; the `sourcework-hub` program is composed in the desktop crate |
+| `crates/sourcework-http/src/` | Shared HTTP clients, request profiles, SSRF guards, and bounded responses |
 | `crates/sourcework-index/src/` | SQLite FTS5 passage index and USearch HNSW vector index |
 | `crates/sourcework-indexing/src/` | Document indexing pipeline, content extractors, chunking, watched folders, library GC and vision OCR; no Tauri |
 | `crates/sourcework-learning/src/` | Learning Studio engine (curriculum, labs, practice, FSRS recall) |
 | `crates/sourcework-llm/src/` | LLM clients, scheduler and instance pool, `llama-server` sidecar management, embedding generation and model downloads; the commands and dependency wiring stay in the desktop crate |
 | `crates/sourcework-mcp/src/` | Stateless Streamable HTTP MCP transport, bearer auth, and origin/host guard for the memory hub |
 | `crates/sourcework-mcp-stdio/src/` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub |
+| `crates/sourcework-review/src/` | Review engine: git, document and folder snapshots, discussions, forge sync, and AI passes |
+| `crates/sourcework-runtime/src/` | SQLite read/write lanes, durable jobs, child processes, file watching, and memory admission |
 | `crates/sourcework-store/src/` | Shared SQLite repositories and row mappers (documents, chunks, embeddings, file intents, mentions, watched files, workspace notes) |
+| `crates/sourcework-web/src/` | Web search, guarded fetching, page snapshots, source provenance, and chat images |
 | `crates/sourcework-sync/src/` | Optional sync service, organized into HTTP, sync, and persistence modules |
 | `scripts/` | Repository checks and evaluation runners |
 
@@ -163,7 +171,7 @@ cannot see never lands off the queue. Only the openers (the `Database` in
 store) create a pool or a `Database`; everything else takes the one it is given.
 
 The check also holds `raw-process` at zero: production code starts a child
-process only through `sourcework_core::shared::process::BoundCommand`, which ends
+process only through `sourcework_runtime::process::BoundCommand`, which ends
 the child with Sourcework however Sourcework ends, so naming `std::process::Command`
 or `tokio::process::Command` anywhere else fails. A launch that must outlive
 Sourcework (revealing a file in the OS file manager) carries a

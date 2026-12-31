@@ -26,10 +26,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcework_core::domain::learning::practice::work::{Form, KindId};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, JobStore, NewJob, RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use uuid::Uuid;
 

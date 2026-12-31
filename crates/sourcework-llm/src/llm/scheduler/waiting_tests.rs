@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use super::*;
 use parking_lot::Mutex as SyncMutex;
-use sourcework_core::shared::runtime::jobs::{observing, AdmissionObserver, QueueExit};
+use sourcework_runtime::jobs::{observing, AdmissionObserver, QueueExit};
 use std::time::Duration;
 
 #[derive(Default)]

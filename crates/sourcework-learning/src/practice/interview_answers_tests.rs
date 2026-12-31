@@ -8,7 +8,7 @@ use crate::{
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::services::model_contract::shape::Held;
 use sourcework_core::application::services::model_contract::test_support::samples::schema_of;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Mutex,
@@ -1210,7 +1210,8 @@ async fn researched_answers_are_captured_hidden_and_frozen_with_each_attempt() -
         .bind(&request.activity_id)
         .bind(INTERVIEW_ANSWERS_FILE_PATH)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (frozen, frozen_sources) = repository
         .simulation_session_generation_context(program_id, &start.session_id)
         .await?;

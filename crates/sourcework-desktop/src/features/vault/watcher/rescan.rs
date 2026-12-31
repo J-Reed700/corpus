@@ -8,9 +8,9 @@ use chrono::{DateTime, Utc};
 use sourcework_core::application::contracts::notes::NoteTimestampRecord;
 use sourcework_core::application::ports::WorkspaceNotesPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::Database;
 
 use super::{
     import_one_outcome, is_set_aside_conflict_file, AppHandleCell, ImportOutcome, RescanLock,

@@ -10,6 +10,7 @@
 //! adapter; `transcribe_file` exists for a deliberate re-run.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::features::transcription::dto::{
     TranscribedSpeechDto, TranscriptDto, TranscriptionStatusDto,
@@ -17,7 +18,7 @@ use crate::features::transcription::dto::{
 use crate::features::transcription::use_cases::{
     GetTranscriptionStatusUseCase, TranscribeFileUseCase, TranscribeSpeechUseCase,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TranscriptionState;
 use sourcework_core::domain::value_objects::FileFormat;
 use sourcework_core::shared::error::{AppError, Result};
 
@@ -27,9 +28,9 @@ use sourcework_core::shared::error::{AppError, Result};
 ///
 /// - **Path Validation (CWE-22)**: the path is confined to the configured
 ///   file-access roots before anything is opened.
-pub async fn transcribe_file_impl(container: &Container, path: &str) -> Result<TranscriptDto> {
-    let validated_path: PathBuf = container
-        .file_access_config()
+pub async fn transcribe_file_impl(state: &TranscriptionState, path: &str) -> Result<TranscriptDto> {
+    let validated_path: PathBuf = state
+        .file_access_config
         .validate_path(path)
         .map_err(|e| AppError::InvalidInput(format!("Invalid path: {}", e)))?;
 
@@ -39,26 +40,26 @@ pub async fn transcribe_file_impl(container: &Container, path: &str) -> Result<T
         ));
     }
 
-    TranscribeFileUseCase::new(container.transcription_port())
+    TranscribeFileUseCase::new(Arc::clone(&state.transcription_port))
         .execute(&validated_path)
         .await
 }
 
 /// Hears a recording made in the app: `pcm` is mono 16-bit samples at 16 kHz, base64.
 pub async fn transcribe_speech_impl(
-    container: &Container,
+    state: &TranscriptionState,
     pcm: &str,
 ) -> Result<TranscribedSpeechDto> {
-    TranscribeSpeechUseCase::new(container.transcription_port())
+    TranscribeSpeechUseCase::new(Arc::clone(&state.transcription_port))
         .execute(pcm)
         .await
 }
 
 /// Reports whether a transcription model is downloaded.
 pub async fn get_transcription_status_impl(
-    container: &Container,
+    state: &TranscriptionState,
 ) -> Result<TranscriptionStatusDto> {
-    GetTranscriptionStatusUseCase::new(container.transcription_port())
+    GetTranscriptionStatusUseCase::new(Arc::clone(&state.transcription_port))
         .execute()
         .await
 }

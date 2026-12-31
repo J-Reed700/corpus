@@ -8,7 +8,7 @@ use crate::{
     quiz_blueprints::scope_kind_name,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 use std::collections::HashMap;
 
@@ -282,7 +282,7 @@ async fn candidate_outcomes_in(
     for row in sqlx::query("SELECT co.candidate_id,co.outcome_id FROM learning_assessment_candidate_outcomes co JOIN learning_assessment_candidates c ON c.id=co.candidate_id WHERE c.program_id=? ORDER BY co.outcome_id")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     {
         map.entry(row.get("candidate_id"))
             .or_default()
@@ -302,7 +302,7 @@ async fn find_candidate_in(
         .bind(candidate_id)
         .bind(program_id)
         .fetch_optional(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(None);
     };
@@ -311,7 +311,7 @@ async fn find_candidate_in(
     )
     .bind(candidate_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     candidate_from_row(&row, outcomes).map(Some)
 }
 
@@ -343,14 +343,16 @@ async fn candidates_in(
     .bind(program_id)
     .bind(&scope)
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let links: Vec<(String, String)> = sqlx::query_as(
         "SELECT candidate_id,outcome_id FROM learning_assessment_candidate_outcomes
          WHERE candidate_id IN (SELECT value FROM json_each(?)) ORDER BY outcome_id",
     )
     .bind(&scope)
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut outcomes: HashMap<String, Vec<String>> = HashMap::new();
     for (id, outcome) in links {
         outcomes.entry(id).or_default().push(outcome);
@@ -404,7 +406,8 @@ impl LearningAssessmentRepository {
         .bind(form_id)
         .bind(candidate_id)
         .fetch_optional(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| invalid("That question is not part of this quiz."))?;
         drawn_candidate(&bank, &item)
     }
@@ -443,7 +446,8 @@ impl LearningAssessmentRepository {
             sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *connection)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if status.as_deref() != Some(LearningProgramStatus::Active.as_str()) {
             return Err(invalid("Quizzes need an active course."));
         }
@@ -459,7 +463,7 @@ impl LearningAssessmentRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
         let mut missing = Vec::new();
@@ -468,7 +472,7 @@ impl LearningAssessmentRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             let module_id: String = module.get("id");
             let module_title: String = module.get("title");
@@ -503,7 +507,7 @@ impl LearningAssessmentRepository {
                 .bind(item.ordinal)
                 .bind(now())
                 .execute(&mut **tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }
@@ -530,7 +534,7 @@ async fn insert_followup(tx: &mut WriteTx, spec: &FollowupSpec<'_>) -> Result<()
     .bind(spec.outcome_id)
     .bind(spec.reason)
     .fetch_optional(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if existing.is_some() {
         return Ok(());
     }
@@ -547,6 +551,6 @@ async fn insert_followup(tx: &mut WriteTx, spec: &FollowupSpec<'_>) -> Result<()
     .bind(json(spec.evidence_ids)?)
     .bind(now())
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

@@ -1,6 +1,6 @@
 //! Study writes that read first must wait for another writer, not fail.
 use super::{study_dto::*, study_generation::ChoiceCard, study_repository::StudyRepository};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::time::Duration;
 
@@ -52,7 +52,7 @@ fn deck() -> StudyDeckDto {
 async fn open() -> (tempfile::TempDir, SqlitePool, Database, StudyDeckDto) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("t.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
@@ -92,7 +92,7 @@ async fn setting_a_target_waits_for_a_writer_between_its_read_and_its_write() {
 
 #[tokio::test]
 async fn editing_a_card_waits_for_a_writer_between_its_read_and_its_write() {
-    use sourcework_core::shared::edits::{ContentEditRequest, EditOp, EditSource};
+    use sourcework_runtime::edits::{ContentEditRequest, EditOp, EditSource};
     let (_dir, pool, db, deck) = open().await;
     let edits = crate::edits::content_edits(&db).unwrap();
     let card = deck.cards.first().unwrap();

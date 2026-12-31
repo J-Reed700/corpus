@@ -9,8 +9,7 @@ use crate::practice::session::fake_kind::{fake_kind, letters_exercise};
 use crate::practice::session::kind::Hint;
 use crate::practice::session::observation::Observation;
 use crate::practice::session::policy::Policy;
-use crate::practice::session::ports::CheckFinished;
-use crate::practice::session::record::{DebriefSession, Finish, NewHint, NewSession, StageMove};
+use crate::practice::session::record::{DebriefSession, Finish};
 use crate::practice::session::record::{SessionCheck, SessionHint, SessionRow};
 use async_trait::async_trait;
 use sourcework_core::domain::learning::drills::PatternRating;
@@ -27,51 +26,21 @@ struct TurnStore {
 }
 
 #[async_trait]
-impl SessionStore for TurnStore {
+impl SessionReader for TurnStore {
     async fn session(&self, _: &str, _: &str) -> Result<Session> {
         Ok(self.held.lock().unwrap().clone().unwrap())
     }
-    async fn operation_seen(&self, _: &str, _: &str, _: &Op<'_>) -> Result<bool> {
-        unimplemented!()
-    }
-    async fn create(&self, _: &Op<'_>, _: &NewSession<'_>, _: i64) -> Result<(String, bool)> {
-        unimplemented!()
-    }
-    async fn move_stage(
-        &self,
-        _: &At<'_>,
-        _: &Op<'_>,
-        _: Stage,
-        _: i64,
-        _: i64,
-    ) -> Result<Applied<StageMove>> {
-        unimplemented!()
-    }
-    async fn save_draft(&self, _: &At<'_>, _: &Piece) -> Result<()> {
-        unimplemented!()
-    }
-    async fn record_check(&self, _: &At<'_>, _: &CheckFinished<'_>, _: i64) -> Result<bool> {
-        unimplemented!()
-    }
+}
+
+#[async_trait]
+impl SessionCueOffer for TurnStore {
     async fn offer_cue(&self, _: &At<'_>, _: &Cue) -> Result<()> {
-        unimplemented!()
+        Ok(())
     }
-    async fn take_cue(&self, _: &At<'_>) -> Result<Option<Cue>> {
-        unimplemented!()
-    }
-    async fn restore_cue(&self, _: &At<'_>, _: &Cue) -> Result<()> {
-        unimplemented!()
-    }
-    async fn record_reply(
-        &self,
-        _: &At<'_>,
-        _: Option<&str>,
-        _: &str,
-        _: &Piece,
-        _: i64,
-    ) -> Result<()> {
-        unimplemented!()
-    }
+}
+
+#[async_trait]
+impl SessionTurnStore for TurnStore {
     async fn append_turn(
         &self,
         _: &At<'_>,
@@ -84,34 +53,10 @@ impl SessionStore for TurnStore {
         self.turns.lock().unwrap().push(content.to_owned());
         Ok(Applied::Replayed)
     }
-    async fn record_hint(
-        &self,
-        _: &At<'_>,
-        _: &Op<'_>,
-        _: &NewHint<'_>,
-        _: &Piece,
-        _: i64,
-        _: i64,
-    ) -> Result<()> {
-        unimplemented!()
-    }
-    async fn change_setting(
-        &self,
-        _: &At<'_>,
-        _: &Op<'_>,
-        _: Setting,
-        _: Option<u32>,
-        _: i64,
-        _: i64,
-    ) -> Result<()> {
-        unimplemented!()
-    }
-    async fn reveal_solution(&self, _: &At<'_>, _: &Op<'_>, _: i64) -> Result<()> {
-        unimplemented!()
-    }
-    async fn worked_since(&self, _: &str, _: i64) -> Result<bool> {
-        unimplemented!()
-    }
+}
+
+#[async_trait]
+impl SessionFinisher for TurnStore {
     async fn finish(&self, _: &At<'_>, _: &Op<'_>, finish: &Finish<'_>, _: i64) -> Result<()> {
         self.rated.lock().unwrap().push(finish.rating);
         Ok(())

@@ -5,7 +5,7 @@ use sourcework_core::domain::learning::claim_review::{
     UserAction,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 use super::super::checker_examples::LabelSource;
 use super::super::published_edit::{confirmed_sentence_in, placed, Recorded};

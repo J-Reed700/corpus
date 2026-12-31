@@ -158,7 +158,7 @@ pub async fn shown_messages(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::chat::ports::ChatStorage;
+    use crate::conversation::chat::ports::ChatConversationStores;
     use crate::conversation::chat::test_runtime::FakeRuntime;
 
     /// A conversation whose course or folder binding cannot be read fails to

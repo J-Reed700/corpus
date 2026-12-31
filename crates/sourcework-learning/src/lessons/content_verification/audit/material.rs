@@ -17,7 +17,7 @@ use crate::curriculum_repository::LearningCurriculumRepository;
 use crate::lessons::claim_reviews::repository::ClaimReviewRepository;
 use crate::repository::LearningRepository;
 use crate::source_library::workspace_in;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub struct AuditMaterial {
     pub draft_sha256: String,

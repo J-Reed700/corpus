@@ -32,7 +32,10 @@ impl LearningRecallRepository {
             if card_id != req.card_id {
                 return Err(invalid("Operation replay does not match this card."));
             }
-            return tx.commit().await.map_err(AppError::from);
+            return tx
+                .commit()
+                .await
+                .map_err(sourcework_runtime::persistence::db_err);
         }
         let deck_id = memory_deck(&mut tx, &req.program_id).await?;
         for version_id in &req.source_version_ids {
@@ -42,7 +45,8 @@ impl LearningRecallRepository {
             .bind(&req.program_id)
             .bind(version_id)
             .fetch_optional(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid(
                     "Recall source version does not belong to this program.",
@@ -55,7 +59,7 @@ impl LearningRecallRepository {
         .bind(&req.card_id)
         .bind(&req.program_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let new_card = prior.is_none();
         let revision = if let Some(row) = &prior {
             let old_revision: i64 = row.get("content_revision");
@@ -83,7 +87,8 @@ impl LearningRecallRepository {
                 sqlx::query_scalar("SELECT 1 FROM study_cards WHERE id=?")
                     .bind(&req.card_id)
                     .fetch_optional(&mut *tx)
-                    .await?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if existing_card.is_some() {
                 return Err(invalid("Card ID is already in use."));
             }
@@ -132,7 +137,7 @@ impl LearningRecallRepository {
                 .bind(timestamp)
                 .bind(study_format)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             card_text::NewCardProfile {
                 card_id: &req.card_id,
                 program_id: &req.program_id,
@@ -161,14 +166,15 @@ impl LearningRecallRepository {
                 .bind(study_format)
                 .bind(&req.card_id)
                 .execute(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query("UPDATE learning_recall_card_profiles SET format=?,source_version_ids_json=? WHERE card_id=? AND program_id=?")
                 .bind(format_name(req.format))
                 .bind(json(&req.source_version_ids)?)
                 .bind(&req.card_id)
                 .bind(&req.program_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             card_text::write_card_text(
                 &mut tx,
                 &req.card_id,
@@ -194,7 +200,9 @@ impl LearningRecallRepository {
         )
         .await?;
         operation.record(&mut tx, &req.card_id).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn decide_duplicate(
@@ -224,7 +232,7 @@ impl LearningRecallRepository {
             .bind(&req.program_id)
             .bind(&req.suggestion_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if result.rows_affected() != 1 {
             return Err(AppError::NotFound(
                 "Pending duplicate suggestion not found in this program.".into(),
@@ -266,13 +274,16 @@ impl LearningRecallRepository {
         lock_active_program(&mut tx, &req.program_id).await?;
         let operation = recall_operation(&req.review_id, &req.program_id, "review", &hash);
         if operation.seen(&mut tx).await? {
-            return tx.commit().await.map_err(AppError::from);
+            return tx
+                .commit()
+                .await
+                .map_err(sourcework_runtime::persistence::db_err);
         }
         let row = sqlx::query("SELECT c.format,c.options_json,c.correct_index FROM study_cards c JOIN learning_recall_card_profiles p ON p.card_id=c.id WHERE c.id=? AND p.program_id=?")
             .bind(&req.card_id)
             .bind(&req.program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Recall card not found in this program.".into()))?;
         let multiple_choice = row.get::<String, _>("format") == "multiple_choice";
         let options: Vec<String> = serde_json::from_str(row.get("options_json"))
@@ -315,10 +326,12 @@ impl LearningRecallRepository {
                 .bind(&req.card_id)
                 .bind(&req.program_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         operation.record(&mut tx, &req.review_id).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     async fn canonical_sources(
@@ -330,7 +343,7 @@ impl LearningRecallRepository {
         if version_ids.is_empty() {
             return Ok(Vec::new());
         }
-        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 1);
         let mut by_id: std::collections::HashMap<String, StudySourceDto> =
             std::collections::HashMap::with_capacity(version_ids.len());
         for batch in version_ids.chunks(batch_size) {
@@ -348,7 +361,12 @@ impl LearningRecallRepository {
                 separated.push_bind(version_id);
             }
             qb.push(")");
-            for row in qb.build().fetch_all(&mut *tx).await? {
+            for row in qb
+                .build()
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            {
                 let id: String = row.get("id");
                 let url: Option<String> = row.get("resolved_url");
                 let requested: Option<String> = row.get("requested_url");
@@ -395,7 +413,7 @@ pub(crate) async fn suggest_duplicates_in(
     .bind(program_id)
     .bind(card_id)
     .fetch_all(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut candidates: Vec<(String, String, f64)> = Vec::new();
     for row in rows {
         let other_id: String = row.get("card_id");
@@ -423,7 +441,8 @@ pub(crate) async fn suggest_duplicates_in(
     .bind(card_id)
     .bind(card_id)
     .fetch_all(&mut **tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut existing: HashSet<(String, String)> = existing_rows
         .into_iter()
         .map(|row| (row.get("card_id"), row.get("possible_duplicate_card_id")))
@@ -435,7 +454,7 @@ pub(crate) async fn suggest_duplicates_in(
     if to_insert.is_empty() {
         return Ok(());
     }
-    let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(8, 0);
+    let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(8, 0);
     for batch in to_insert.chunks(batch_size) {
         let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
             "INSERT INTO learning_recall_duplicate_suggestions(\
@@ -452,7 +471,10 @@ pub(crate) async fn suggest_duplicates_in(
                 .push_bind("pending")
                 .push_bind(timestamp);
         });
-        qb.build().execute(&mut **tx).await?;
+        qb.build()
+            .execute(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

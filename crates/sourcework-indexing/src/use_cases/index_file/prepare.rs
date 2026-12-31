@@ -13,8 +13,8 @@ use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::value_objects::{Checksum, FileMetadata};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::{materialize_cas_alias, sibling_cas_path};
-use sourcework_core::shared::memory_admission::{check_indexing_admission, MemoryOperation};
 use sourcework_core::shared::types::ValidatedFilePath;
+use sourcework_runtime::memory_admission::{check_indexing_admission, MemoryOperation};
 use sourcework_store::document;
 
 use super::{

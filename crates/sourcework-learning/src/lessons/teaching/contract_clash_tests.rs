@@ -5,7 +5,7 @@ use crate::content_verification::tests::fixture_completion;
 use crate::lesson_drafts;
 use crate::review_findings::PlanCheck;
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 const EMPTY: &str = "The kettle is empty when it boils.";

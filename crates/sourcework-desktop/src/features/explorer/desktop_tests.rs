@@ -9,10 +9,10 @@ use crate::features::search::trait_def::HybridSearchUseCaseFactory;
 use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
 use sourcework_index::passage_index::testing::FakeEmbedder;
 use sourcework_index::passage_index::EmbedderSource;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -60,7 +60,7 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
     let home = canonical.join("home").join("me");
     std::fs::create_dir_all(&home).unwrap();
 
-    let jobs_pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let jobs_pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let jobs = JobRuntime::with_poll_interval(Database::new(jobs_pool), Duration::from_millis(50));
@@ -103,8 +103,9 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
         dirs
     };
 
+    let deleter = container.thread_deleter();
     // Kept: the index and the row go, closed first; the threads stay bound.
-    let deleted = folders::remove(&db, &*container, &manager, &text(&root), false)
+    let deleted = folders::remove(&db, &deleter, &manager, &text(&root), false)
         .await
         .unwrap();
     assert_eq!(deleted, 0);
@@ -131,7 +132,7 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
     );
 
     // Deleted: through the conversation delete, messages and all.
-    let deleted = folders::remove(&db, &*container, &manager, &text(&root), true)
+    let deleted = folders::remove(&db, &deleter, &manager, &text(&root), true)
         .await
         .unwrap();
     assert_eq!(deleted, 2);

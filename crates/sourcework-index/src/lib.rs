@@ -6,5 +6,6 @@
 #![cfg_attr(test, allow(clippy::panic))]
 #![deny(unsafe_code)]
 
+pub mod corpus_shape;
 pub mod passage_index;
 pub mod vector_index;

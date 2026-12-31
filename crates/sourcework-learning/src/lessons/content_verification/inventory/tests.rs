@@ -10,7 +10,7 @@ use sourcework_core::application::services::model_contract::test_support::taint:
 use sourcework_core::application::services::model_contract::test_support::{
     ScriptedModel as Layered, Sent,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 /// An answer that locates one claim at the sentence `sentence` of the section shown as `of`.

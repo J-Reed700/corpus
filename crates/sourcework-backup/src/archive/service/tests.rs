@@ -94,7 +94,7 @@ fn passphrase_length_is_enforced_and_blank_means_none() {
 
 use sourcework_core::application::ports::settings_port::MockSettingsRepository;
 use sourcework_core::application::ports::SettingsRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
 

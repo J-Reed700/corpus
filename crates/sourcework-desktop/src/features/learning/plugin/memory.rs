@@ -1,21 +1,21 @@
 use super::*;
 
 pub(super) async fn learning_memory(
-    container: &Container,
+    state: &LearningState,
     program_id: &str,
 ) -> sourcework_core::shared::error::Result<LearningMemoryDto> {
-    let repo = LearningRepository::new(container.database().clone());
-    let state = repo.memory_state(program_id).await?;
-    let mut lesson_notes = Vec::with_capacity(state.lesson_notes.len());
-    for (lesson_id, note_id) in state.lesson_notes {
-        let note = container.workspace_note(&note_id).await?;
+    let repo = LearningRepository::new(state.database().clone());
+    let memory = repo.memory_state(program_id).await?;
+    let mut lesson_notes = Vec::with_capacity(memory.lesson_notes.len());
+    for (lesson_id, note_id) in memory.lesson_notes {
+        let note = state.workspace_note(&note_id).await?;
         lesson_notes.push(LearningLessonNoteDto { lesson_id, note });
     }
     let now = chrono::Utc::now().timestamp_millis();
-    let (study_deck, due_count) = match state.deck_id.as_deref() {
+    let (study_deck, due_count) = match memory.deck_id.as_deref() {
         Some(deck_id) => {
             let deck = crate::features::learning::recall::study_repository::StudyRepository::new(
-                container.database().clone(),
+                state.database().clone(),
             )
             .get(deck_id)
             .await?;
@@ -30,11 +30,11 @@ pub(super) async fn learning_memory(
     };
     Ok(LearningMemoryDto {
         program_id: program_id.into(),
-        journal_id: state.journal_id,
+        journal_id: memory.journal_id,
         lesson_notes,
         study_deck,
-        drafts: state.drafts,
-        accepted_cards: state.accepted_cards,
+        drafts: memory.drafts,
+        accepted_cards: memory.accepted_cards,
         due_count,
     })
 }
@@ -43,20 +43,18 @@ pub(super) async fn learning_memory(
 #[specta::specta]
 pub async fn get_learning_memory(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
-    learning_memory(&container, &id)
-        .await
-        .map_err(ApiError::from)
+    learning_memory(&state, &id).await.map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn ensure_learning_lesson_note(
     request: EnsureLearningLessonNoteRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
-    let repo = LearningRepository::new(container.database().clone());
+    let repo = LearningRepository::new(state.database().clone());
     let program = repo
         .get(&request.program_id)
         .await
@@ -78,10 +76,10 @@ pub async fn ensure_learning_lesson_note(
         .await
         .map_err(ApiError::from)?;
     if created {
-        container.sync_workspace_notes_to_vault();
+        state.sync_workspace_notes_to_vault();
     }
     let _ = note_id;
-    learning_memory(&container, &request.program_id)
+    learning_memory(&state, &request.program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -90,9 +88,9 @@ pub async fn ensure_learning_lesson_note(
 #[specta::specta]
 pub async fn generate_learning_card_drafts(
     request: GenerateLearningCardDraftsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
-    let repo = LearningRepository::new(container.database().clone());
+    let repo = LearningRepository::new(state.database().clone());
     let mut program = repo
         .get(&request.program_id)
         .await
@@ -100,7 +98,7 @@ pub async fn generate_learning_card_drafts(
     // The program's sources carry stored previews; the model reads the whole
     // captured text of each cited version.
     let texts = crate::features::learning::source_library::LearningSourceLibraryRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .version_texts(&request.program_id)
     .await
@@ -111,7 +109,7 @@ pub async fn generate_learning_card_drafts(
         }
     }
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::recall_drafts(request.count),
         "Drafting recall cards",
     )
@@ -128,7 +126,7 @@ pub async fn generate_learning_card_drafts(
     repo.save_generated_drafts(&request.program_id, &request.lesson_id, &drafts)
         .await
         .map_err(ApiError::from)?;
-    learning_memory(&container, &request.program_id)
+    learning_memory(&state, &request.program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -137,7 +135,7 @@ pub async fn generate_learning_card_drafts(
 #[specta::specta]
 pub async fn save_learning_card_draft(
     request: SaveLearningCardDraftRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
     for (value, name) in [
         (&request.question, "Question"),
@@ -152,11 +150,11 @@ pub async fn save_learning_card_draft(
             ));
         }
     }
-    let repo = LearningRepository::new(container.database().clone());
+    let repo = LearningRepository::new(state.database().clone());
     repo.save_manual_draft(&request)
         .await
         .map_err(ApiError::from)?;
-    learning_memory(&container, &request.program_id)
+    learning_memory(&state, &request.program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -165,13 +163,13 @@ pub async fn save_learning_card_draft(
 #[specta::specta]
 pub async fn accept_learning_card_draft(
     request: LearningCardDraftActionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .accept_card_draft(&request.program_id, &request.draft_id)
         .await
         .map_err(ApiError::from)?;
-    learning_memory(&container, &request.program_id)
+    learning_memory(&state, &request.program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -180,13 +178,13 @@ pub async fn accept_learning_card_draft(
 #[specta::specta]
 pub async fn discard_learning_card_draft(
     request: LearningCardDraftActionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningMemoryDto, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .discard_card_draft(&request.program_id, &request.draft_id)
         .await
         .map_err(ApiError::from)?;
-    learning_memory(&container, &request.program_id)
+    learning_memory(&state, &request.program_id)
         .await
         .map_err(ApiError::from)
 }

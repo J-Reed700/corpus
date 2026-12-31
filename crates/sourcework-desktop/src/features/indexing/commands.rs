@@ -14,7 +14,7 @@ use crate::features::indexing::note_index_sink::{
 };
 use crate::features::indexing::use_cases::IndexRuns;
 use crate::infrastructure::security::FileAccessConfig;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::IndexingCommandState;
 use sourcework_core::application::ports::document_scope::DocumentScopePort;
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::shared::error::{AppError, Result as AppResult};
@@ -34,15 +34,15 @@ pub(crate) async fn require_embedding_ready(
     sourcework_core::application::ports::require_loaded_ready(loaded).await
 }
 
-async fn ensure_embedding_ready(container: &Container) -> AppResult<Arc<dyn EmbeddingPort>> {
-    require_embedding_ready(container.get_or_load_embedding().await).await
+async fn ensure_embedding_ready(state: &IndexingCommandState) -> AppResult<Arc<dyn EmbeddingPort>> {
+    require_embedding_ready(state.get_or_load_embedding().await).await
 }
 
-/// The command path's readiness gate, over the container's embedding runtime.
-struct ContainerEmbedding<'a>(&'a Container);
+/// The command path's readiness gate, over the indexing state's embedding runtime.
+struct StateEmbedding<'a>(&'a IndexingCommandState);
 
 #[async_trait::async_trait]
-impl EmbeddingReadiness for ContainerEmbedding<'_> {
+impl EmbeddingReadiness for StateEmbedding<'_> {
     async fn ensure_ready(&self) -> AppResult<Arc<dyn EmbeddingPort>> {
         ensure_embedding_ready(self.0).await
     }
@@ -52,8 +52,8 @@ use sourcework_indexing::ports::{chunk_tokens_for, DEFAULT_CHUNK_TOKENS};
 
 /// The chunk size and file-type filter the user's indexing settings ask for,
 /// or the defaults when the settings cannot be read.
-async fn indexing_defaults(container: &Container) -> (usize, Option<Vec<String>>) {
-    match container.get_settings_use_case().execute().await {
+async fn indexing_defaults(state: &IndexingCommandState) -> (usize, Option<Vec<String>>) {
+    match state.get_settings_use_case.execute().await {
         Ok(settings) => {
             let chunk_tokens = chunk_tokens_for(settings.indexing.chunk_size);
             let include_extensions = if settings.indexing.file_types.is_empty() {
@@ -75,11 +75,11 @@ async fn indexing_defaults(container: &Container) -> (usize, Option<Vec<String>>
 
 /// Index one file with the chunk size the user's settings ask for.
 pub async fn index_file_with_settings_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     path: String,
     space_id: Option<String>,
 ) -> ApiResult<IndexFileResponseDto> {
-    let (chunk_tokens, _) = indexing_defaults(container).await;
+    let (chunk_tokens, _) = indexing_defaults(state).await;
     let request = IndexFileRequestDto {
         path,
         chunking_strategy: ChunkingStrategyDto::Semantic {
@@ -89,18 +89,18 @@ pub async fn index_file_with_settings_impl(
         metadata: None,
         space_id,
     };
-    index_file_impl(container, request).await
+    index_file_impl(state, request).await
 }
 
 /// Index a directory with the chunk size and file types the user's settings
 /// ask for.
 pub async fn index_directory_with_settings_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     path: String,
     recursive: bool,
     space_id: Option<String>,
 ) -> ApiResult<IndexDirectoryResponseDto> {
-    let (chunk_tokens, include_extensions) = indexing_defaults(container).await;
+    let (chunk_tokens, include_extensions) = indexing_defaults(state).await;
     let request = IndexDirectoryRequestDto {
         path,
         recursive,
@@ -110,7 +110,7 @@ pub async fn index_directory_with_settings_impl(
         include_extensions,
         space_id,
     };
-    index_directory_impl(container, request).await
+    index_directory_impl(state, request).await
 }
 
 fn normalize_space_id(space_id: Option<&str>) -> Option<String> {
@@ -149,30 +149,27 @@ async fn assign_document_memberships(
 
 /// Core implementation - Indexes a single file (DDD use case)
 pub async fn index_file_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     request: IndexFileRequestDto,
 ) -> ApiResult<IndexFileResponseDto> {
     let requested_space_id = normalize_space_id(request.space_id.as_deref());
-    let document_scope = container.document_scope();
     let space = requested_space_id.as_deref().map(|id| SpaceTarget {
         id,
-        scope: document_scope.as_ref(),
+        scope: state.document_scope.as_ref(),
     });
-    let file_access = container.file_access_config();
-    let use_case = container.index_file_use_case();
     let indexing = SingleFileIndexing {
-        file_access: &file_access,
-        embedding: &ContainerEmbedding(container),
-        state: container.indexing.indexing_state(),
-        runs: Some(container.indexing.index_runs().as_ref()),
-        pipeline: use_case.as_ref(),
+        file_access: &state.file_access_config,
+        embedding: &StateEmbedding(state),
+        state: &state.indexing_state,
+        runs: Some(state.index_runs.as_ref()),
+        pipeline: state.index_file_use_case.as_ref(),
     };
 
     match index_single_file(&indexing, space, request).await {
         Ok(response) => {
             if let Some(space_id) = requested_space_id.as_deref() {
-                container
-                    .hub_spoke_trigger()
+                state
+                    .hub_spoke_trigger
                     .on_documents_assigned_to_space(
                         space_id,
                         std::slice::from_ref(&response.document_id),
@@ -332,13 +329,13 @@ pub(crate) async fn index_single_file(
 /// Indexes all supported files in a directory and optionally all subdirectories.
 /// Processes files in batches with progress tracking.
 pub async fn index_directory_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     request: IndexDirectoryRequestDto,
 ) -> ApiResult<IndexDirectoryResponseDto> {
     let requested_space_id = normalize_space_id(request.space_id.as_deref());
 
     // 1. Input validation
-    if let Err(e) = container.file_access_config().validate_path(&request.path) {
+    if let Err(e) = state.file_access_config.validate_path(&request.path) {
         return ApiResult::error(
             ErrorCode::InvalidInput,
             format!("Path validation failed: {}", e),
@@ -347,30 +344,32 @@ pub async fn index_directory_impl(
 
     // 2. Ensure embedding service is loaded before indexing starts, and hold
     // it until the directory is indexed.
-    let _model = match ensure_embedding_ready(container).await {
+    let _model = match ensure_embedding_ready(state).await {
         Ok(model) => model,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
 
-    let document_scope = container.document_scope();
     if let Some(space_id) = requested_space_id.as_deref() {
-        if let Err(e) = ensure_space_exists(document_scope.as_ref(), space_id).await {
+        if let Err(e) = ensure_space_exists(state.document_scope.as_ref(), space_id).await {
             return ApiResult::from_result::<AppError>(Err(e));
         }
     }
 
     // 3. Execute use case with configured exclude patterns
     // Indexing without them would read files the user asked to leave out.
-    let exclude_patterns = match container.settings_repository().get_all().await {
+    let exclude_patterns = match state.settings_repository.get_all().await {
         Ok(settings) => settings.indexing.exclude_patterns,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
-    let use_case = container.index_directory_use_case();
-    match use_case.execute(request, exclude_patterns).await {
+    match state
+        .index_directory_use_case
+        .execute(request, exclude_patterns)
+        .await
+    {
         Ok(response) => {
             if let Some(space_id) = requested_space_id.as_deref() {
                 if let Err(e) = assign_document_memberships(
-                    document_scope.as_ref(),
+                    state.document_scope.as_ref(),
                     &response.document_ids,
                     space_id,
                 )
@@ -380,8 +379,8 @@ pub async fn index_directory_impl(
                     return ApiResult::from_result::<AppError>(Err(e));
                 }
                 if !response.document_ids.is_empty() {
-                    container
-                        .hub_spoke_trigger()
+                    state
+                        .hub_spoke_trigger
                         .on_documents_assigned_to_space(space_id, &response.document_ids)
                         .await;
                 }
@@ -398,21 +397,24 @@ pub async fn index_directory_impl(
 /// Removes old index data and re-indexes the document. Useful when file content
 /// has changed or to refresh embeddings with updated models.
 pub async fn reindex_document_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     document_id: String,
 ) -> ApiResult<IndexFileResponseDto> {
     tracing::info!(document_id = %document_id, "Command: reindex_document - ENTRY");
 
     // 1. Ensure embedding service is loaded before reindexing starts, and
     // hold it until the document is reindexed.
-    let _model = match ensure_embedding_ready(container).await {
+    let _model = match ensure_embedding_ready(state).await {
         Ok(model) => model,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
 
     // 2. Execute use case
-    let use_case = container.reindex_document_use_case();
-    match use_case.execute(document_id.clone()).await {
+    match state
+        .reindex_document_use_case
+        .execute(document_id.clone())
+        .await
+    {
         Ok(response) => {
             tracing::info!(
                 document_id = %response.document_id,
@@ -428,9 +430,13 @@ pub async fn reindex_document_impl(
 }
 
 /// Core implementation - Deletes a document and all associated data (DDD use case)
-pub async fn delete_document_impl(container: &Container, document_id: String) -> ApiResult<()> {
-    let use_case = container.delete_document_use_case();
-    ApiResult::from_result(delete_indexed_document(use_case.as_ref(), document_id).await)
+pub async fn delete_document_impl(
+    state: &IndexingCommandState,
+    document_id: String,
+) -> ApiResult<()> {
+    ApiResult::from_result(
+        delete_indexed_document(state.delete_document_use_case.as_ref(), document_id).await,
+    )
 }
 
 /// The delete path shared by the `delete_document` command and the vault
@@ -455,16 +461,14 @@ pub(crate) async fn delete_indexed_document(
 }
 
 /// Core implementation - Get indexing statistics
-pub async fn get_indexing_stats_impl(container: &Container) -> ApiResult<IndexingStatsDto> {
-    let repo = container.document_repository();
-
+pub async fn get_indexing_stats_impl(state: &IndexingCommandState) -> ApiResult<IndexingStatsDto> {
     // Query actual counts from database
-    let indexed_documents = match repo.count_documents().await {
+    let indexed_documents = match state.document_repository.count_documents().await {
         Ok(count) => count,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
 
-    let total_chunks = match repo.count_chunks().await {
+    let total_chunks = match state.document_repository.count_chunks().await {
         Ok(count) => count,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
@@ -477,14 +481,14 @@ pub async fn get_indexing_stats_impl(container: &Container) -> ApiResult<Indexin
 
 /// Core implementation - Renames a document's display name
 pub async fn rename_document_impl(
-    container: &Container,
+    state: &IndexingCommandState,
     document_id: String,
     new_name: String,
 ) -> ApiResult<crate::features::indexing::use_cases::rename_document::RenameDocumentResponseDto> {
     // 1. Execute use case (validation happens inside use case)
-    let use_case = container.rename_document_use_case();
     ApiResult::from_result(
-        use_case
+        state
+            .rename_document_use_case
             .execute(document_id.clone(), new_name.clone())
             .await,
     )
@@ -519,9 +523,9 @@ const MAX_PROGRESS_POLL_FAILURES: usize = 100;
 /// Core implementation - Retrieves current indexing progress
 ///
 /// Returns real-time progress from the indexing service.
-pub async fn get_index_progress_impl(container: &Container) -> ApiResult<IndexProgress> {
-    let state = container.indexing.indexing_state();
-    let snapshot = state.get_snapshot();
+pub async fn get_index_progress_impl(state: &IndexingCommandState) -> ApiResult<IndexProgress> {
+    let indexing_state = &state.indexing_state;
+    let snapshot = indexing_state.get_snapshot();
 
     // Map infrastructure model to DTO
     ApiResult::success(IndexProgress {
@@ -537,8 +541,8 @@ pub async fn get_index_progress_impl(container: &Container) -> ApiResult<IndexPr
             .ok()
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_else(|| "idle".to_string()),
-        paused: state.is_paused(),
-        failures: state.recent_failures(MAX_PROGRESS_POLL_FAILURES),
+        paused: indexing_state.is_paused(),
+        failures: indexing_state.recent_failures(MAX_PROGRESS_POLL_FAILURES),
     })
 }
 
@@ -546,22 +550,22 @@ pub async fn get_index_progress_impl(container: &Container) -> ApiResult<IndexPr
 ///
 /// Signals the running indexing job to stop. The job will check for cancellation
 /// flag periodically and stop processing new files.
-pub async fn cancel_indexing_impl(container: &Container) -> ApiResult<()> {
+pub async fn cancel_indexing_impl(state: &IndexingCommandState) -> ApiResult<()> {
     // Signal cancellation
-    container.indexing.indexing_state().cancel();
+    state.indexing_state.cancel();
     ApiResult::success(())
 }
 
 /// Sets the pause flag on `IndexingState`. The indexing loop checks the flag
 /// between files, so an in-flight file finishes before the run stops.
-pub async fn pause_indexing_impl(container: &Container) -> ApiResult<()> {
-    container.indexing.indexing_state().pause();
+pub async fn pause_indexing_impl(state: &IndexingCommandState) -> ApiResult<()> {
+    state.indexing_state.pause();
     ApiResult::success(())
 }
 
 /// Mirror of `pause_indexing_impl`: clears the pause flag and wakes the run.
-pub async fn resume_indexing_impl(container: &Container) -> ApiResult<()> {
-    container.indexing.indexing_state().resume();
+pub async fn resume_indexing_impl(state: &IndexingCommandState) -> ApiResult<()> {
+    state.indexing_state.resume();
     ApiResult::success(())
 }
 
@@ -572,8 +576,11 @@ pub async fn resume_indexing_impl(container: &Container) -> ApiResult<()> {
 /// in one view has to reach that state or the row reappears the moment another
 /// view reads the snapshot. Unknown paths are a no-op, not an error — the entry
 /// may already have been dismissed or cleared by a new run's `reset()`.
-pub async fn clear_indexing_failure_impl(container: &Container, path: String) -> ApiResult<()> {
-    container.indexing.indexing_state().clear_failure(&path);
+pub async fn clear_indexing_failure_impl(
+    state: &IndexingCommandState,
+    path: String,
+) -> ApiResult<()> {
+    state.indexing_state.clear_failure(&path);
     ApiResult::success(())
 }
 

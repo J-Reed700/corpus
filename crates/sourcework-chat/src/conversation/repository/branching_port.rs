@@ -10,10 +10,10 @@ use crate::conversation::tangent_dto::{
     CodeTangentSummaryDto, ConversationTangentDto, CreateTangentRequestDto,
 };
 use async_trait::async_trait;
-use sourcework_core::application::ports::ConversationCopies;
 use sourcework_core::domain::conversation::{Conversation, ConversationMessage, MessageRole};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::conversation_copies::ConversationCopies;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 /// The conversation repository's branching, with the owner of the state a copy

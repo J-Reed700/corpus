@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use tracing::warn;
 
 use super::source_names::marker;
-use crate::conversation::chat::ports::ChatStorage;
+use crate::conversation::chat::ports::ChatDocumentStores;
 use sourcework_core::application::contracts::search::SearchResultDto;
 use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::application::contracts::tools::{DocumentResult, GetDocumentOutput};
@@ -198,7 +198,7 @@ pub(in crate::conversation::chat) fn deduplicate_sources(
 /// `SourceDto` entries with full citation metadata for frontend display.
 pub(super) async fn build_source_citations(
     results: &[SearchResultDto],
-    container: &dyn ChatStorage,
+    container: &dyn ChatDocumentStores,
     highlight_terms: &[String],
 ) -> Vec<SourceDto> {
     if results.is_empty() {

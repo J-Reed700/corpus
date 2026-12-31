@@ -17,8 +17,8 @@ use sourcework_core::domain::learning::drills::{
     lesson_rating, ratings, score, validate, IssueRating, PatternRating,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
-use sourcework_core::shared::runtime::jobs::{JobContext, JobOutcome, JobStore};
+use sourcework_runtime::jobs::{JobContext, JobOutcome, JobStore};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use tokio_util::sync::CancellationToken;
 
 /// Grades attempts. The model, the material, the grader and the database are the grading's own; the job runtime's

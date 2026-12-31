@@ -17,7 +17,7 @@ use crate::policy::{Import, Permit, Propose, Read, Recall, Revise, Search, Stage
 use crate::ports::{
     BlobDownload, BlobReader, BlobStaging, BlobStream, Clock, DocumentManifest, IdGenerator,
     Ingestor, MemoryRecall, MemorySyncFeed, MemoryWriter, PassageSearch, ProvenanceLookup,
-    ReviewQueue, SourceReader,
+    ReviewQueue, SourceReader, WithdrawableReviewQueue,
 };
 
 /// Executes scoped hybrid passage search.
@@ -408,12 +408,12 @@ impl ReviseMemory {
 
 /// Atomically withdraws a pending proposal owned by the authenticated caller.
 pub struct WithdrawProposal {
-    queue: Arc<dyn ReviewQueue>,
+    queue: Arc<dyn WithdrawableReviewQueue>,
 }
 
 impl WithdrawProposal {
-    /// Wires proposal withdrawal to a [`ReviewQueue`] port.
-    pub fn new(queue: Arc<dyn ReviewQueue>) -> Self {
+    /// Wires proposal withdrawal to a [`WithdrawableReviewQueue`] port.
+    pub fn new(queue: Arc<dyn WithdrawableReviewQueue>) -> Self {
         Self { queue }
     }
 

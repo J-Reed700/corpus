@@ -21,7 +21,7 @@ use crate::features::extraction::dto::{
 };
 use crate::features::extraction::use_cases::{ParseWikilinksUseCase, ResolveWikilinkUseCase};
 use async_trait::async_trait;
-use sourcework_core::application::ports::DocumentRepositoryPort;
+use sourcework_core::application::ports::DocumentMetadataCatalog;
 use sourcework_core::shared::error::AppError;
 use std::sync::Arc;
 
@@ -64,14 +64,14 @@ impl ResolveWikilinkPort for ResolveWikilinkUseCase {
 pub struct ExtractAndResolveLinksUseCase {
     parse_wikilinks_use_case: Arc<dyn ParseWikilinksPort>,
     resolve_wikilink_use_case: Arc<dyn ResolveWikilinkPort>,
-    document_repository: Arc<dyn DocumentRepositoryPort>,
+    document_repository: Arc<dyn DocumentMetadataCatalog>,
 }
 
 impl ExtractAndResolveLinksUseCase {
     pub fn new(
         parse_wikilinks_use_case: Arc<dyn ParseWikilinksPort>,
         resolve_wikilink_use_case: Arc<dyn ResolveWikilinkPort>,
-        document_repository: Arc<dyn DocumentRepositoryPort>,
+        document_repository: Arc<dyn DocumentMetadataCatalog>,
     ) -> Self {
         Self {
             parse_wikilinks_use_case,
@@ -166,7 +166,6 @@ mod tests {
         ParseWikilinksResponseDto, ResolveWikilinkResponseDto, WikiLinkDto,
     };
     use async_trait::async_trait;
-    use sourcework_core::application::ports::RepositoryPort;
     use sourcework_core::domain::entities::Document;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
@@ -259,79 +258,10 @@ mod tests {
     }
 
     #[async_trait]
-    impl RepositoryPort<Document> for MockDocumentRepository {
-        async fn find_by_id(&self, _id: &str) -> Result<Option<Document>, AppError> {
-            unimplemented!()
-        }
-
-        async fn find_all(&self) -> Result<Vec<Document>, AppError> {
-            panic!("Link resolution must not load document bodies")
-        }
-
-        async fn save(&self, _entity: &Document) -> Result<(), AppError> {
-            unimplemented!()
-        }
-
-        async fn save_batch(&self, _entities: &[Document]) -> Result<(), AppError> {
-            unimplemented!()
-        }
-
-        async fn delete(&self, _id: &str) -> Result<(), AppError> {
-            unimplemented!()
-        }
-
-        async fn delete_batch(&self, _ids: &[&str]) -> Result<(), AppError> {
-            unimplemented!()
-        }
-
-        async fn count(&self) -> Result<usize, AppError> {
-            Ok(self.documents.lock().unwrap().len())
-        }
-
-        async fn exists(&self, _id: &str) -> Result<bool, AppError> {
-            unimplemented!()
-        }
-    }
-
-    #[async_trait]
-    impl DocumentRepositoryPort for MockDocumentRepository {
+    impl DocumentMetadataCatalog for MockDocumentRepository {
         async fn list_metadata(&self) -> Result<Vec<Document>, AppError> {
             self.metadata_reads.fetch_add(1, Ordering::Relaxed);
             Ok(self.documents.lock().unwrap().clone())
-        }
-        async fn find_file_path_by_id(&self, _id: &str) -> Result<String, AppError> {
-            unimplemented!()
-        }
-        async fn document_exists(&self, _id: &str) -> Result<bool, AppError> {
-            unimplemented!()
-        }
-        async fn find_id_by_path(&self, _path: &str) -> Result<Option<String>, AppError> {
-            unimplemented!()
-        }
-        async fn delete(&self, _id: &str) -> Result<(), AppError> {
-            unimplemented!()
-        }
-
-        async fn delete_and_release_blob(&self, document_id: &str) -> Result<(), AppError> {
-            <Self as DocumentRepositoryPort>::delete(self, document_id).await
-        }
-        async fn find_by_checksum(
-            &self,
-            _checksum: &sourcework_core::domain::value_objects::Checksum,
-        ) -> Result<Option<Document>, AppError> {
-            unimplemented!()
-        }
-        async fn count_documents(&self) -> Result<i64, AppError> {
-            unimplemented!()
-        }
-        async fn count_chunks(&self) -> Result<i64, AppError> {
-            unimplemented!()
-        }
-        async fn find_all_paginated(
-            &self,
-            _page: sourcework_core::shared::persistence::Page,
-        ) -> Result<Vec<Document>, AppError> {
-            unimplemented!()
         }
     }
 
@@ -396,7 +326,7 @@ mod tests {
         let use_case = ExtractAndResolveLinksUseCase::new(
             mock_parse,
             mock_resolve,
-            mock_repo as Arc<dyn DocumentRepositoryPort>,
+            mock_repo as Arc<dyn DocumentMetadataCatalog>,
         );
 
         let result = use_case
@@ -433,7 +363,7 @@ mod tests {
         let use_case = ExtractAndResolveLinksUseCase::new(
             mock_parse,
             mock_resolve,
-            mock_repo.clone() as Arc<dyn DocumentRepositoryPort>,
+            mock_repo.clone() as Arc<dyn DocumentMetadataCatalog>,
         );
 
         let result = use_case
@@ -480,7 +410,7 @@ mod tests {
         let use_case = ExtractAndResolveLinksUseCase::new(
             mock_parse,
             mock_resolve,
-            mock_repo as Arc<dyn DocumentRepositoryPort>,
+            mock_repo as Arc<dyn DocumentMetadataCatalog>,
         );
 
         let result = use_case
@@ -530,7 +460,7 @@ mod tests {
         let use_case = ExtractAndResolveLinksUseCase::new(
             mock_parse,
             mock_resolve,
-            mock_repo as Arc<dyn DocumentRepositoryPort>,
+            mock_repo as Arc<dyn DocumentMetadataCatalog>,
         );
 
         let result = use_case

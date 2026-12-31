@@ -61,7 +61,7 @@ mod tests {
     use super::*;
     use crate::tests::pool;
     use sourcework_core::shared::error::Result;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     const CONFLICT: &str = "Operation ID was already used with different test data.";
 

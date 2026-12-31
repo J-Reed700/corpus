@@ -7,7 +7,7 @@
 use super::FunctionExecutor;
 use chrono::{DateTime, Utc};
 use sourcework_core::application::contracts::tools::{builtin, normalize_date_filters};
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 
 /// Providers `web_search` offered once and no longer does.
 const RETIRED_SEARCH_PROVIDERS: [&str; 2] = ["bing", "bing_html"];

@@ -10,7 +10,7 @@ use super::*;
 use crate::references::trust;
 use sourcework_core::shared::hash::sha256_hex;
 use sourcework_core::shared::http::url_identity::identity;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 impl LearningSourceLibraryRepository {
     /// Captures a source research selected, with the planner's reason for
@@ -513,7 +513,9 @@ impl LearningSourceLibraryRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 

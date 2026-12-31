@@ -8,8 +8,8 @@ use chrono::Utc;
 use sourcework_core::domain::conversation::memory::compute_digest;
 use sourcework_core::domain::conversation::{ConversationMessage, MessageRole};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
 use sourcework_core::shared::types::ConversationId;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::str::FromStr;
 
@@ -65,7 +65,7 @@ impl ConversationRepository {
         let now = Utc::now();
         let mut tx = self.db.begin_write().await?;
         let updated = sqlx::query("UPDATE conversation_messages SET status='completed' WHERE id=? AND conversation_id=? AND role='user' AND status='pending'")
-            .bind(user_message_id).bind(conversation_id).execute(&mut *tx).await?;
+            .bind(user_message_id).bind(conversation_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if updated.rows_affected() != 1 {
             return Err(AppError::InvalidState(
                 "Turn is no longer pending in this conversation".into(),
@@ -75,9 +75,9 @@ impl ConversationRepository {
         sqlx::query("INSERT INTO conversation_messages (id, conversation_id, role, content, tokens, created_at, metadata, status, sequence, content_digest) VALUES (?, ?, 'assistant', ?, ?, ?, ?, 'completed', ?, ?)")
             .bind(&id).bind(conversation_id).bind(&content).bind(tokens).bind(now.to_rfc3339()).bind(&metadata)
             .bind(sequence).bind(compute_digest(&content))
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("UPDATE conversations SET message_count=message_count+1, total_tokens=total_tokens+?, updated_at=? WHERE id=?")
-            .bind(tokens).bind(now.to_rfc3339()).bind(conversation_id).execute(&mut *tx).await?;
+            .bind(tokens).bind(now.to_rfc3339()).bind(conversation_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(ConversationMessage {
             id,

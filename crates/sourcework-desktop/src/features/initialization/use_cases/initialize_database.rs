@@ -13,7 +13,7 @@
 use crate::features::initialization::dto::InitializeDatabaseResponseDto;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Initialize database use case.
 ///

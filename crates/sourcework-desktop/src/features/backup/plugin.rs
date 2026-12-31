@@ -9,7 +9,7 @@ use crate::features::backup::dto::{
     CreateBackupResultDto, ListBackupsResultDto, RestoreArchiveRequestDto, RestoreArchiveResultDto,
     RestoreBackupResultDto, SetArchiveKeepCountRequestDto, SetArchivePassphraseRequestDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_backup::archive::format;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
@@ -64,9 +64,9 @@ pub struct ExportResultDto {
 #[specta::specta]
 pub async fn plugin_create_backup(
     request: CreateBackupRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<CreateBackupResultDto, ApiError> {
-    let backup_path = backup::create_backup_impl(request.backup_path, container.inner())
+    let backup_path = backup::create_backup_impl(request.backup_path, state.inner())
         .await
         .map_err(ApiError::from)?;
 
@@ -97,9 +97,9 @@ pub async fn plugin_create_backup(
 
 async fn attach_restart_required_if_closed(
     mut api_error: ApiError,
-    container: &Container,
+    state: &BackupState,
 ) -> ApiError {
-    if !container.database().is_reachable().await {
+    if !state.database.is_reachable().await {
         api_error.code = sourcework_core::shared::ipc::ErrorCode::RestartRequired;
     }
     api_error
@@ -109,12 +109,10 @@ async fn attach_restart_required_if_closed(
 #[specta::specta]
 pub async fn plugin_restore_backup(
     request: RestoreBackupRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<RestoreBackupResultDto, ApiError> {
-    if let Err(err) = backup::restore_backup_impl(request.backup_path, &container).await {
-        return Err(
-            attach_restart_required_if_closed(ApiError::from(err), container.inner()).await,
-        );
+    if let Err(err) = backup::restore_backup_impl(request.backup_path, state.inner()).await {
+        return Err(attach_restart_required_if_closed(ApiError::from(err), state.inner()).await);
     }
 
     Ok(RestoreBackupResultDto {
@@ -127,16 +125,15 @@ pub async fn plugin_restore_backup(
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_list_backups(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ListBackupsResultDto, ApiError> {
     // Backups are written by BackupAdapter to <data_dir>/backups/*.db. The port
     // reads that directory and fills in created_at, file_count and version by
     // opening each backup.
-    let data_dir = container.inner().core.data_dir().to_path_buf();
+    let data_dir = state.data_dir.clone();
 
-    let backups = container
-        .inner()
-        .backup_port()
+    let backups = state
+        .backup_port
         .list_backups(data_dir)
         .await
         .map_err(ApiError::from)?;
@@ -160,9 +157,9 @@ pub async fn plugin_list_backups(
 #[specta::specta]
 pub async fn plugin_export_markdown(
     request: ExportMarkdownRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ExportResultDto, ApiError> {
-    let summary = backup::export_markdown_impl(request.output_dir, container.inner())
+    let summary = backup::export_markdown_impl(request.output_dir, state.inner())
         .await
         .map_err(ApiError::from)?;
 
@@ -176,9 +173,9 @@ pub async fn plugin_export_markdown(
 #[specta::specta]
 pub async fn plugin_export_json(
     request: ExportJsonRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ExportResultDto, ApiError> {
-    let summary = backup::export_json_impl(request.output_path, request.pretty, container.inner())
+    let summary = backup::export_json_impl(request.output_path, request.pretty, state.inner())
         .await
         .map_err(ApiError::from)?;
 
@@ -239,24 +236,18 @@ async fn pick_archive_file<R: Runtime>(app: AppHandle<R>) -> Option<std::path::P
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_get_archive_status(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
-        .status()
-        .await
-        .map_err(ApiError::from)
+    state.archive_service.status().await.map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_begin_archive_setup(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveSetupDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .begin_setup()
         .await
         .map_err(ApiError::from)
@@ -266,11 +257,10 @@ pub async fn plugin_begin_archive_setup(
 #[specta::specta]
 pub async fn plugin_confirm_archive_setup(
     request: ConfirmArchiveSetupRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .confirm_setup(request.confirmations, request.passphrase)
         .await
         .map_err(ApiError::from)
@@ -280,9 +270,9 @@ pub async fn plugin_confirm_archive_setup(
 #[specta::specta]
 pub async fn plugin_choose_archive_destination<R: Runtime>(
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    let service = container.inner().archive_service();
+    let service = &state.archive_service;
 
     // Cancelling is not an error and must not disturb what is configured.
     let Some(destination) = pick_folder(app, "Choose a backup folder").await else {
@@ -296,13 +286,7 @@ pub async fn plugin_choose_archive_destination<R: Runtime>(
 
     // A destination means "back up on the schedule"; make sure the ticker is
     // running even when the local auto-backup is switched off.
-    if let Err(e) = container
-        .inner()
-        .system
-        .startup_auto_backup_use_case()
-        .execute()
-        .await
-    {
+    if let Err(e) = state.startup_auto_backup_use_case.execute().await {
         tracing::warn!(error = %e, "Archive destination saved but the backup schedule did not start");
     }
 
@@ -313,11 +297,10 @@ pub async fn plugin_choose_archive_destination<R: Runtime>(
 #[specta::specta]
 pub async fn plugin_set_archive_keep_count(
     request: SetArchiveKeepCountRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .set_keep_count(request.keep_count)
         .await
         .map_err(ApiError::from)
@@ -327,11 +310,10 @@ pub async fn plugin_set_archive_keep_count(
 #[specta::specta]
 pub async fn plugin_set_archive_passphrase(
     request: SetArchivePassphraseRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .set_passphrase(request.passphrase)
         .await
         .map_err(ApiError::from)
@@ -340,11 +322,10 @@ pub async fn plugin_set_archive_passphrase(
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_rotate_recovery_code(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveSetupDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .rotate_recovery_code()
         .await
         .map_err(ApiError::from)
@@ -353,11 +334,10 @@ pub async fn plugin_rotate_recovery_code(
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_disable_archive(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveStatusDto, ApiError> {
-    container
-        .inner()
-        .archive_service()
+    state
+        .archive_service
         .disable()
         .await
         .map_err(ApiError::from)
@@ -366,9 +346,9 @@ pub async fn plugin_disable_archive(
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_create_archive_now(
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<ArchiveRunDto, ApiError> {
-    backup::create_archive_impl(container.inner())
+    backup::create_archive_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -382,9 +362,9 @@ pub async fn plugin_create_archive_now(
 pub async fn plugin_restore_archive<R: Runtime>(
     request: RestoreArchiveRequestDto,
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<RestoreArchiveResultDto, ApiError> {
-    let service = container.inner().archive_service();
+    let service = &state.archive_service;
 
     let source = match service.remembered_restore_source().await {
         Some(remembered) => remembered,
@@ -397,7 +377,7 @@ pub async fn plugin_restore_archive<R: Runtime>(
         }
     };
 
-    let result = backup::restore_archive_impl(source, request.secret, container.inner()).await;
+    let result = backup::restore_archive_impl(source, request.secret, state.inner()).await;
 
     if backup::restore_attempt_is_finished(&result) {
         service.forget_restore_source().await;
@@ -407,7 +387,7 @@ pub async fn plugin_restore_archive<R: Runtime>(
         Ok(dto) => Ok(dto),
         Err(err) => Err(attach_restart_required_if_closed(
             backup::restore_api_error(err),
-            container.inner(),
+            state.inner(),
         )
         .await),
     }
@@ -444,21 +424,21 @@ mod tests {
     async fn attach_restart_required_only_marks_closed_database_errors() {
         use sourcework_core::shared::ipc::ErrorCode;
         let container = setup_test_container().await.expect("test container");
+        let state = BackupState::from_container(&container);
 
         let open_err =
-            attach_restart_required_if_closed(ApiError::internal("corrupt backup"), &container)
-                .await;
+            attach_restart_required_if_closed(ApiError::internal("corrupt backup"), &state).await;
         assert_eq!(open_err.code, ErrorCode::InternalError);
         assert_eq!(open_err.details, None);
 
-        container.database().close().await;
+        state.database.close().await;
         let closed_err = attach_restart_required_if_closed(
             ApiError {
                 code: ErrorCode::FileSystemError,
                 message: "rename failed".to_string(),
                 details: Some("original diagnostic preserved".to_string()),
             },
-            &container,
+            &state,
         )
         .await;
         assert_eq!(closed_err.code, ErrorCode::RestartRequired);

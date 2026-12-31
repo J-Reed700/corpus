@@ -22,7 +22,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::{BTreeMap, HashMap};
 
@@ -138,6 +138,13 @@ impl SectionRows for EvidenceTableRows {
             return Ok(Vec::new());
         }
         encode_evidence(&snapshot_evidence_tables(connection, &scope.program.summary.id).await?)
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,

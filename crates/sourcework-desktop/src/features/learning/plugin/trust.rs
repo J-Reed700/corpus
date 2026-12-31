@@ -23,8 +23,8 @@ use tauri_plugin_dialog::DialogExt;
 /// The extension of an exported provenance eval file (§21).
 const EXPORT_EXTENSION: &str = "jsonl";
 
-fn store(container: &Container) -> SqliteSourceTrustStore {
-    SqliteSourceTrustStore::new(container.database().clone())
+fn store(state: &LearningState) -> SqliteSourceTrustStore {
+    SqliteSourceTrustStore::new(state.database().clone())
 }
 
 /// Each source's level with its reasons, standing, provenance, relations,
@@ -35,9 +35,9 @@ fn store(container: &Container) -> SqliteSourceTrustStore {
 #[specta::specta]
 pub async fn get_learning_source_trust(
     request: GetLearningSourceTrustRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceTrustViewDto, ApiError> {
-    Ok(trust_overrides::view(container.database(), &request).await?)
+    Ok(trust_overrides::view(state.database(), &request).await?)
 }
 
 /// Creates or replaces one override, re-decides the claims it touches with
@@ -46,9 +46,9 @@ pub async fn get_learning_source_trust(
 #[specta::specta]
 pub async fn set_source_trust_override(
     request: LearningTrustOverrideInputDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningTrustChangeResultDto, ApiError> {
-    Ok(trust_overrides::set(container.database(), &request).await?)
+    Ok(trust_overrides::set(state.database(), &request).await?)
 }
 
 /// Removes the override at `scope` and re-decides the claims it touched;
@@ -57,9 +57,9 @@ pub async fn set_source_trust_override(
 #[specta::specta]
 pub async fn clear_source_trust_override(
     scope: LearningTrustOverrideScopeDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<LearningTrustChangeResultDto>, ApiError> {
-    Ok(trust_overrides::clear(container.database(), &scope).await?)
+    Ok(trust_overrides::clear(state.database(), &scope).await?)
 }
 
 /// Every site and site-for-subject override, with the track record of the
@@ -67,9 +67,9 @@ pub async fn clear_source_trust_override(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_source_trust_overrides(
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningSiteTrustOverrideDto>, ApiError> {
-    Ok(override_changes::list(container.database(), &store(&container)).await?)
+    Ok(override_changes::list(state.database(), &store(&state)).await?)
 }
 
 /// The bars in force per claim kind and level, every automatic change and
@@ -77,9 +77,9 @@ pub async fn list_source_trust_overrides(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_source_trust_calibration(
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceTrustCalibrationDto, ApiError> {
-    Ok(calibration_view::calibration(container.database()).await?)
+    Ok(calibration_view::calibration(state.database()).await?)
 }
 
 /// Judges a source's publisher again with the Learning model, then answers
@@ -88,18 +88,18 @@ pub async fn get_source_trust_calibration(
 #[specta::specta]
 pub async fn reassess_learning_source_trust(
     request: ReassessLearningSourceTrustRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceTrustViewDto, ApiError> {
     // One standing call, its answer sized to the window it gets.
     let pin = learning_model(
-        &container,
+        &state,
         ModelRequirements::default(),
         "Assessing a source's publisher",
     )
     .await?;
-    let trust = store(&container);
+    let trust = store(&state);
     judgements::reassess_source(
-        container.database(),
+        state.database(),
         &trust,
         pin.llm.as_ref(),
         &request.program_id,
@@ -107,7 +107,7 @@ pub async fn reassess_learning_source_trust(
     )
     .await?;
     Ok(source_view::view(
-        container.database(),
+        state.database(),
         &trust,
         &GetLearningSourceTrustRequestDto {
             program_id: request.program_id,
@@ -124,18 +124,18 @@ pub async fn reassess_learning_source_trust(
 #[specta::specta]
 pub async fn reprofile_learning_claim(
     request: ReprofileLearningClaimRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningClaimProfileDto, ApiError> {
     // One profile call, its answer sized to the window it gets.
     let pin = learning_model(
-        &container,
+        &state,
         ModelRequirements::default(),
         "Profiling a statement",
     )
     .await?;
     Ok(judgements::reprofile_claim(
-        container.database(),
-        &store(&container),
+        state.database(),
+        &store(&state),
         pin.llm.as_ref(),
         &request.program_id,
         &request.claim_id,
@@ -149,7 +149,7 @@ pub async fn reprofile_learning_claim(
 #[specta::specta]
 pub async fn export_provenance_eval_examples<R: Runtime>(
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<ExportedProvenanceEvalExamplesDto>, ApiError> {
     let suggested =
         eval_export::export_file_name(&chrono::Local::now().format("%Y-%m-%d").to_string());
@@ -169,7 +169,7 @@ pub async fn export_provenance_eval_examples<R: Runtime>(
     let Some(path) = picked else {
         return Ok(None);
     };
-    let examples = eval_export::export(container.database(), &store(&container), &path).await?;
+    let examples = eval_export::export(state.database(), &store(&state), &path).await?;
     Ok(Some(ExportedProvenanceEvalExamplesDto {
         path: path.to_string_lossy().into_owned(),
         examples: u32::try_from(examples).unwrap_or(u32::MAX),

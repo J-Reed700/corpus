@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingRepositoryPort;
 use sourcework_core::domain::entities::Embedding as DomainEmbedding;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Embedding entity from database
 #[derive(Debug, Clone)]

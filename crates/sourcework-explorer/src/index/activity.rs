@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivityResource, ActivitySource, ActivityTarget,
 };
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobStatus};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobRecord, JobStatus};
 use std::path::Path;
 use std::sync::Arc;
 

@@ -3,7 +3,7 @@ use crate::conversation::code_tangent::{CodeAnchor, CodeAnchorParts, CodeSurface
 use crate::conversation::repository::ConversationRepository;
 use crate::conversation::tangent_dto::CreateTangentRequestDto;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const ROOT: &str = "/work/sourcework";
 const COMMIT: &str = "3fa9c1d0e7b2a8c4d5e6f7a8b9c0d1e2f3a4b5c6";

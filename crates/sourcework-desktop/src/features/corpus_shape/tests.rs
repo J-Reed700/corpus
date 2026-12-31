@@ -18,15 +18,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::Utc;
 use parking_lot::Mutex;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
-use crate::features::corpus_shape::clustering::ClusteringParams;
-use crate::features::corpus_shape::entity::LabelSource;
-use crate::features::corpus_shape::labeling::RepresentativeDoc;
-use crate::features::corpus_shape::repository::{ClusterRepositoryPort, SqliteClusterRepository};
-use crate::features::corpus_shape::use_cases::run_clustering::DocumentContentPreviewPort;
-use crate::features::corpus_shape::use_cases::RunClusteringUseCase;
 use crate::features::embedding::mock_repository::MockEmbeddingRepository;
 use crate::infrastructure::persistence::repositories::mocks::MockDocumentRepository;
 use sourcework_core::application::factories::ChecksumFactory;
@@ -37,6 +31,12 @@ use sourcework_core::domain::entities::Embedding as EmbeddingEntity;
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL_NAME;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::types::{ChunkId, ValidatedFilePath};
+use sourcework_index::corpus_shape::clustering::ClusteringParams;
+use sourcework_index::corpus_shape::entity::LabelSource;
+use sourcework_index::corpus_shape::labeling::RepresentativeDoc;
+use sourcework_index::corpus_shape::repository::SqliteClusterRepository;
+use sourcework_index::corpus_shape::use_cases::run_clustering::DocumentContentPreviewPort;
+use sourcework_index::corpus_shape::use_cases::RunClusteringUseCase;
 
 struct CountingMockLlm {
     calls: Arc<Mutex<usize>>,
@@ -116,7 +116,7 @@ impl DocumentContentPreviewPort for StubPreview {
 }
 
 async fn fresh_sqlite_pool() -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }
@@ -227,7 +227,7 @@ fn build_use_case(
 ) -> RunClusteringUseCase {
     let doc_port: Arc<dyn DocumentRepositoryPort> = doc_repo;
     let emb_port: Arc<dyn sourcework_core::application::ports::EmbeddingRepositoryPort> = emb_repo;
-    let cluster_repo: Arc<dyn ClusterRepositoryPort> = Arc::new(SqliteClusterRepository::new(db));
+    let cluster_repo = Arc::new(SqliteClusterRepository::new(db));
     let preview: Arc<dyn DocumentContentPreviewPort> = Arc::new(StubPreview);
 
     RunClusteringUseCase::new(doc_port, emb_port, cluster_repo, preview, Some(llm)).with_params(

@@ -6,8 +6,8 @@
 use super::{db_error, flag, optional_integer, optional_text, text};
 use crate::errors::unreadable;
 use sourcework_core::domain::git_review::{ForgeHost, ForgeKind};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::Result;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqliteRow;
 
 /// A configured host.
@@ -195,11 +195,11 @@ fn host_from_row(row: &SqliteRow) -> Result<HostRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     async fn database() -> Database {
         Database::new(
-            sourcework_core::shared::testing::sqlite::migrated_in_memory()
+            sourcework_runtime::testing::sqlite::migrated_in_memory()
                 .await
                 .unwrap(),
         )

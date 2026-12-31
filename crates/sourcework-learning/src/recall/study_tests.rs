@@ -18,16 +18,17 @@ use sourcework_core::application::services::model_contract::packed::Packed;
 use sourcework_core::application::services::model_contract::test_support::taint::{holds, Marks};
 use sourcework_core::application::services::model_contract::test_support::{ScriptedModel, Sent};
 use sourcework_core::shared::error::Result as CoreResult;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 
 async fn open(path: std::path::PathBuf) -> sourcework_core::shared::error::Result<SqlitePool> {
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
         .connect_with(options)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -593,7 +594,8 @@ async fn decks_reviews_edits_and_deletion_persist_atomically() -> anyhow::Result
         .bind(serde_json::to_string(&c.source)?)
         .bind(&c.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         repo.get(&d.id).await?.cards[0].citations.len(),
         1,
@@ -642,25 +644,25 @@ async fn decks_reviews_edits_and_deletion_persist_atomically() -> anyhow::Result
     let edits = crate::edits::content_edits(&db)?;
     let opened = edits.open(&crate::edits::keys::card_ref(&c.id)).await?;
     edits
-        .apply(&sourcework_core::shared::edits::ContentEditRequest {
+        .apply(&sourcework_runtime::edits::ContentEditRequest {
             edit_id: uuid::Uuid::new_v4().to_string(),
             content: crate::edits::keys::card_ref(&c.id),
             expected_revision: opened.revision,
             ops: vec![
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/question".into(),
                     value: serde_json::json!("Revised question"),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/choices/0/text".into(),
                     value: serde_json::json!("The complete stated conditions"),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/explanation".into(),
                     value: serde_json::json!("Revised explanation"),
                 },
             ],
-            source: sourcework_core::shared::edits::EditSource::Learner,
+            source: sourcework_runtime::edits::EditSource::Learner,
             target: None,
         })
         .await?;
@@ -677,7 +679,8 @@ async fn decks_reviews_edits_and_deletion_persist_atomically() -> anyhow::Result
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM study_reviews")
             .fetch_one(&pool)
-            .await?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         0
     );
     Ok(())
@@ -707,25 +710,25 @@ async fn a_card_is_edited_at_any_length() -> anyhow::Result<()> {
     let card_id = d.cards[0].id.clone();
     let opened = edits.open(&crate::edits::keys::card_ref(&card_id)).await?;
     edits
-        .apply(&sourcework_core::shared::edits::ContentEditRequest {
+        .apply(&sourcework_runtime::edits::ContentEditRequest {
             edit_id: uuid::Uuid::new_v4().to_string(),
             content: crate::edits::keys::card_ref(&card_id),
             expected_revision: opened.revision,
             ops: vec![
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/question".into(),
                     value: serde_json::json!(question),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/choices/0/text".into(),
                     value: serde_json::json!(answer),
                 },
-                sourcework_core::shared::edits::EditOp::Replace {
+                sourcework_runtime::edits::EditOp::Replace {
                     path: "/explanation".into(),
                     value: serde_json::json!(explanation),
                 },
             ],
-            source: sourcework_core::shared::edits::EditSource::Learner,
+            source: sourcework_runtime::edits::EditSource::Learner,
             target: None,
         })
         .await?;
@@ -794,7 +797,8 @@ async fn conversation_claims_keep_verified_answers_and_resolve_their_citations(
     sqlx::query("INSERT INTO conversations (id,title) VALUES (?,'Research notes')")
         .bind(&conversation_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let source = |number: i64, name: &str, content: &str| {
         json!({
             "documentId": format!("document-{number}"),
@@ -835,7 +839,7 @@ async fn conversation_claims_keep_verified_answers_and_resolve_their_citations(
         .bind("The second supported fact follows from beta evidence [2]. The first supported fact follows from alpha evidence [1]. An unsupported assertion [1].")
         .bind(metadata.to_string())
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let claims = repo.conversation_claims(&conversation_id).await?;
     assert_eq!(claims.len(), 2);
@@ -913,9 +917,10 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect(":memory:")
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
-    sourcework_core::shared::testing::sqlite::migrate_until(&pool, CONSOLIDATION).await?;
+    sourcework_runtime::testing::sqlite::migrate_until(&pool, CONSOLIDATION).await?;
     for statement in [
         "INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,model_name,created_at) VALUES('program','Recall','Remember','active',1,'',30,'model',0)",
         "INSERT INTO study_decks(id,title,focus,study_goal,model_name,created_at) VALUES('deck','Deck','Focus','','model',0)",
@@ -924,9 +929,9 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
         "INSERT INTO study_reviews(id,card_id,reviewed_at,rating,mode,correct,selected_option,scheduler_version) VALUES('r1','expanding',1000,'good','flashcard',NULL,NULL,'expanding_v1'),('r2','expanding',2000,'again','flashcard',NULL,NULL,'expanding_v1')",
         "INSERT INTO learning_recall_card_profiles(card_id,program_id,format,prompt_json,answer_json,source_version_ids_json,scheduler_version,scheduler_state_json,content_revision,created_at,updated_at) VALUES('fsrs','program','question_answer','\"Q\"','{}','[]','fsrs_6_v1','{\"version\":\"fsrs_6_v1\",\"stability\":4.5,\"difficulty\":5.25,\"last_reviewed_at\":7000,\"due_at\":9000,\"interval_days\":2,\"review_count\":1}',1,0,0)",
     ] {
-        sqlx::query(statement).execute(&pool).await?;
+        sqlx::query(statement).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
-    sourcework_core::shared::testing::sqlite::every_migration()
+    sourcework_runtime::testing::sqlite::every_migration()
         .run(&pool)
         .await?;
 
@@ -951,13 +956,15 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
     let reviews: i64 =
         sqlx::query_scalar("SELECT count(*) FROM study_reviews WHERE card_id='expanding'")
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(reviews, 2);
     let scheduler_columns: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM pragma_table_info('study_cards') WHERE name='scheduler_version'",
     )
     .fetch_one(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(scheduler_columns, 0);
 
     let reviewed = StudyRepository::new(db.clone())

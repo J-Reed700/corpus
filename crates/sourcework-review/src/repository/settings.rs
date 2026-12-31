@@ -8,8 +8,8 @@ use super::{db_error, optional_text, text};
 use crate::errors::{preset_not_found, unreadable};
 use sourcework_core::domain::git_review::filter::GlobPattern;
 use sourcework_core::domain::git_review::{PresetId, RevSpec};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::Database;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositorySettings {

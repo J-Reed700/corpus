@@ -51,7 +51,8 @@ pub(super) async fn check_program_open(
         sqlx::query("SELECT revision,status,content_revision FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
     let status = LearningProgramStatus::parse(&program.get::<String, _>("status"))?;
     if program.get::<i64, _>("revision") != expected_revision

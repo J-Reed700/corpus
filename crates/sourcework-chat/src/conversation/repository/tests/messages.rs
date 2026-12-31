@@ -3,7 +3,7 @@
 use super::*;
 use crate::conversation::repository::ConversationRepository;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn test_add_message() {

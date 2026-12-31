@@ -1,13 +1,13 @@
 //! Tauri command for listing indexed documents with metadata.
 
 use crate::features::stats::type_bucket::type_bucket;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::DocumentListState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 use tauri::State;
 
 /// Document metadata DTO for display in UI
@@ -69,24 +69,21 @@ fn document_metadata(doc: &Document, archive: &dyn ArticleArchive) -> DocumentMe
 /// - `AppError::InvalidInput` if `limit` is below 1
 /// - `AppError::Database` if query fails
 pub async fn list_all_documents(
-    container: State<'_, Container>,
+    state: State<'_, DocumentListState>,
     limit: Option<usize>,
 ) -> Result<Vec<DocumentMetadataDto>> {
     let page = limit.map(Page::first).transpose()?.unwrap_or_default();
 
-    let repo = container.document_repository();
-
-    let documents = repo
+    let documents = state
+        .document_repository
         .find_all_paginated(page)
         .await
         .context("Failed to query documents table")?;
 
-    let archive = container.web_archive();
-
     // Map domain entities to DTOs
     let dtos: Vec<DocumentMetadataDto> = documents
         .into_iter()
-        .map(|doc| document_metadata(&doc, archive.as_ref()))
+        .map(|doc| document_metadata(&doc, state.web_archive.as_ref()))
         .collect();
 
     Ok(dtos)
@@ -94,7 +91,7 @@ pub async fn list_all_documents(
 
 /// Core implementation - Get document metadata by ID
 pub async fn get_document_impl(
-    container: &Container,
+    state: &DocumentListState,
     document_id: String,
 ) -> Result<DocumentMetadataDto> {
     // 1. Validate document_id is valid UUID format
@@ -103,18 +100,16 @@ pub async fn get_document_impl(
         AppError::InvalidInput(format!("Invalid document ID format: {}", document_id))
     })?;
 
-    // 2. Get document repository from container
-    let repo = container.document_repository();
-
-    // 3. Find document by ID
-    let doc = repo
+    // 2. Find document by ID
+    let doc = state
+        .document_repository
         .find_by_id(&document_id)
         .await
         .context("Failed to query document by ID")?
         .ok_or_else(|| AppError::NotFound(format!("Document not found: {}", document_id)))?;
 
-    // 4. Map domain entity to DTO
-    let dto = document_metadata(&doc, container.web_archive().as_ref());
+    // 3. Map domain entity to DTO
+    let dto = document_metadata(&doc, state.web_archive.as_ref());
 
     Ok(dto)
 }
@@ -123,10 +118,10 @@ pub async fn get_document_impl(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_document(
-    container: State<'_, Container>,
+    state: State<'_, DocumentListState>,
     document_id: String,
 ) -> std::result::Result<DocumentMetadataDto, ApiError> {
-    get_document_impl(&container, document_id)
+    get_document_impl(state.inner(), document_id)
         .await
         .map_err(ApiError::from)
 }

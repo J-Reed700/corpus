@@ -4,7 +4,7 @@ use super::LearningCurriculumRepository;
 use crate::curriculum::{LearningCurriculumLessonState, LearningCurriculumRevision};
 use crate::persistence::{decode, encode, now};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{JobStatus, JobStore};
+use sourcework_runtime::jobs::{JobStatus, JobStore};
 use sqlx::Row;
 
 impl LearningCurriculumRepository {
@@ -70,7 +70,7 @@ impl LearningCurriculumRepository {
     ) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         let in_course: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_jobs j JOIN learning_lessons l ON l.program_id=j.program_id WHERE j.job_id=? AND l.id=?)")
-            .bind(job_id).bind(lesson_id).fetch_one(&mut *tx).await?;
+            .bind(job_id).bind(lesson_id).fetch_one(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !in_course
             || !JobStore::put_checkpoint_in(
                 &mut tx,
@@ -84,7 +84,9 @@ impl LearningCurriculumRepository {
                 "Lesson preparation is no longer running or the lesson changed.".into(),
             ));
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn publish_prepared_lessons(
@@ -133,7 +135,8 @@ impl LearningCurriculumRepository {
             sqlx::query("SELECT revision,content_revision FROM learning_programs WHERE id=?")
                 .bind(&program_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let current_revision: i64 = program.get("revision");
         // Completion and grading may advance the UI's concurrency token while
         // this job runs. Only unchanged teaching inputs can publish across that
@@ -146,7 +149,7 @@ impl LearningCurriculumRepository {
                 "Course content changed while this lesson was being prepared. Start preparation again for the updated course.".into(),
             ));
         }
-        let changed=sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=? AND revision=? AND status='active'").bind(&program_id).bind(current_revision).execute(&mut *tx).await?;
+        let changed=sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=? AND revision=? AND status='active'").bind(&program_id).bind(current_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if changed.rows_affected() != 1 {
             return Err(AppError::InvalidState(
                 "Program changed before generation could publish.".into(),
@@ -174,9 +177,9 @@ impl LearningCurriculumRepository {
             ))
             .await?;
             for (ordinal, b) in prepared.blocks.iter().enumerate() {
-                sqlx::query("INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json,rubric_json) VALUES(?,?,?,?,?,?,?)").bind(lesson_id).bind(ordinal as i64).bind(b.kind.as_str()).bind(&b.title).bind(&b.body).bind(encode(&b.source_ids)?).bind(encode(&b.rubric)?).execute(&mut *tx).await?;
+                sqlx::query("INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json,rubric_json) VALUES(?,?,?,?,?,?,?)").bind(lesson_id).bind(ordinal as i64).bind(b.kind.as_str()).bind(&b.title).bind(&b.body).bind(encode(&b.source_ids)?).bind(encode(&b.rubric)?).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
-            sqlx::query("UPDATE learning_lessons SET preparation='ready',curriculum_state='ready' WHERE id=? AND program_id=?").bind(lesson_id).bind(&program_id).execute(&mut *tx).await?;
+            sqlx::query("UPDATE learning_lessons SET preparation='ready',curriculum_state='ready' WHERE id=? AND program_id=?").bind(lesson_id).bind(&program_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             // The lesson's quiz (section 5.4): its outcome, its own reviewed
             // questions and its blueprint; a quiz job writes the rest.
             let outcome_id = crate::quiz_blueprints::ensure_lesson_outcome_in(
@@ -210,7 +213,7 @@ impl LearningCurriculumRepository {
         // lesson records and the program revision. The old accepted snapshot
         // remains historical; readers never observe a half-prepared plan.
         let accepted_row = sqlx::query("SELECT id,snapshot_json,required_lesson_count,resume_lesson_id FROM learning_curriculum_revisions WHERE program_id=? AND status='accepted'")
-            .bind(&program_id).fetch_optional(&mut *tx).await?
+            .bind(&program_id).fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
         let predecessor: String = accepted_row.get("id");
         let mut snapshot: LearningCurriculumRevision = decode(accepted_row.get("snapshot_json"))?;
@@ -258,7 +261,9 @@ impl LearningCurriculumRepository {
             crate::content_verification::review_outcome(held)
         };
         JobStore::complete_in(&mut tx, id, &result_ref, &message).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 

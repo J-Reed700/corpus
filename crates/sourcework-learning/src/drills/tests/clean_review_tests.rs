@@ -10,7 +10,7 @@ use crate::tests::pool;
 use serde_json::{json, Value};
 use sourcework_core::domain::learning::drills::{DrillFile, Severity};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The code the stage reviews: the project with a flaw in `forget`.
 fn flawed() -> CleanCode {

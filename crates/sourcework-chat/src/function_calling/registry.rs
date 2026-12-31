@@ -109,34 +109,96 @@ impl FunctionRegistryTrait for FunctionRegistry {
     }
 }
 
-/// Initialize registry with built-in functions
+/// Initialize registry with executor-level built-in functions.
 ///
-/// Registers built-ins:
+/// Registers the 9 executor-level built-ins:
 /// - semantic_search
 /// - get_document
 /// - list_documents
-/// - list_attachments
 /// - web_search
 /// - fetch_url_content
 /// - find_sources
 /// - follow_links
-/// - find_image
 /// - wiki_search
 /// - wiki_summary
-/// - read_more
+///
+/// Turn-local chat tools (`list_attachments`, `find_image`, `read_more`) are
+/// exposed separately via [`turn_local_tool_definitions`] because they execute
+/// exclusively inside a chat turn rather than through [`crate::function_calling::executor::FunctionExecutor`].
 pub fn init_function_registry() -> Result<FunctionRegistry> {
-    let registry = FunctionRegistry::new();
-    register_library_tools(&registry)?;
-    register_web_tools(&registry)?;
-    register_wiki_tools(&registry)?;
-    registry.register(handles::read_more_definition()?)?;
-    Ok(registry)
+    FunctionRegistry::with_tools(executor_tool_definitions()?)
 }
 
-fn register_library_tools(registry: &FunctionRegistry) -> Result<()> {
+/// Canonical definitions for executor-level built-in tools backed by
+/// [`crate::function_calling::ToolHandler`] implementations.
+pub fn executor_tool_definitions() -> Result<Vec<ToolDefinition>> {
+    let mut tools = Vec::new();
+    collect_library_tools(&mut tools)?;
+    collect_web_tools(&mut tools)?;
+    collect_wiki_tools(&mut tools)?;
+    Ok(tools)
+}
+
+/// Canonical definitions for turn-local chat tools (`list_attachments`,
+/// `find_image`, `read_more`) that run directly inside a chat turn's tool loop
+/// rather than through `FunctionExecutor`.
+pub fn turn_local_tool_definitions() -> Result<Vec<ToolDefinition>> {
     use serde_json::json;
 
-    registry.register(ToolDefinition::new(
+    Ok(vec![
+        // A file the reader attached to *this* conversation is not in the library
+        // and `list_documents` will not show it. It is carried whole into the turn
+        // it arrives on and then only reachable by search, so without this the
+        // model has no way to ask "what did they attach?" several turns later.
+        ToolDefinition::new(
+            builtin::LIST_ATTACHMENTS,
+            "List the files the reader attached to this conversation. These belong to this chat only — they are not in the library and list_documents will not show them. Use this when the reader refers to a file they attached earlier, then pass its name to get_document to read it.",
+            json!({
+                "type": "object",
+                "properties": {},
+                "required": []
+            }),
+        )?,
+        ToolDefinition::new(
+            builtin::FIND_IMAGE,
+            "Find a real photograph or illustration of a concrete subject (an object, place, organism, person, artwork, machine, event) when seeing it would genuinely help the reader. Searches Wikimedia Commons, or takes the main picture of a page you read this turn when from_page_url is given. Each result is already stored; place one by writing its name, like [i2], alone on its own line. Never write an image address yourself: only a name from this result displays.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "What the picture should show, 2-6 words, e.g. 'Saturn V rocket launch'"
+                    },
+                    "from_page_url": {
+                        "type": "string",
+                        "description": "A page read this turn whose main picture you want instead of a search"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6,
+                        "description": "How many candidates to return (default 3)"
+                    }
+                },
+                "required": ["query"]
+            }),
+        )?,
+        handles::read_more_definition()?,
+    ])
+}
+
+/// Union of executor-level and turn-local built-in tool definitions offered to
+/// chat turns.
+pub fn all_builtin_tool_definitions() -> Result<Vec<ToolDefinition>> {
+    let mut tools = executor_tool_definitions()?;
+    tools.extend(turn_local_tool_definitions()?);
+    Ok(tools)
+}
+
+fn collect_library_tools(tools: &mut Vec<ToolDefinition>) -> Result<()> {
+    use serde_json::json;
+
+    tools.push(ToolDefinition::new(
         builtin::SEMANTIC_SEARCH,
         "Search the user's document library using semantic, keyword, or hybrid ranking. Returns a ranked subset, not a complete inventory. Scores measure query relevance within the selected algorithm; they are not confidence probabilities or diagnostics of embedding quality. Verify claims from the returned text.",
         json!({
@@ -184,9 +246,9 @@ fn register_library_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["query"]
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::GET_DOCUMENT,
         "Retrieve content from a specific document. Use this after semantic_search to inspect document text. A long document is read in parts: each result says which characters it holds and, when the document goes on, names the point to read on from. Positions count characters of extracted text, not the original PDF's pages or printed page numbers.",
         json!({
@@ -201,9 +263,9 @@ fn register_library_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": []
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::LIST_DOCUMENTS,
         "Browse and filter documents in the library. Use this to explore what documents exist, filter by type/date/tags, or get recent/favorite documents.",
         json!({
@@ -257,29 +319,15 @@ fn register_library_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": []
         })
-    )?)?;
-
-    // A file the reader attached to *this* conversation is not in the library
-    // and `list_documents` will not show it. It is carried whole into the turn
-    // it arrives on and then only reachable by search, so without this the
-    // model has no way to ask "what did they attach?" several turns later.
-    registry.register(ToolDefinition::new(
-        builtin::LIST_ATTACHMENTS,
-        "List the files the reader attached to this conversation. These belong to this chat only — they are not in the library and list_documents will not show them. Use this when the reader refers to a file they attached earlier, then pass its name to get_document to read it.",
-        json!({
-            "type": "object",
-            "properties": {},
-            "required": []
-        })
-    )?)?;
+    )?);
 
     Ok(())
 }
 
-fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
+fn collect_web_tools(tools: &mut Vec<ToolDefinition>) -> Result<()> {
     use serde_json::json;
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::WEB_SEARCH,
         "Search the web with pagination and provider enrichment when information isn't in the library. Supports DuckDuckGo and optional Wikipedia blending.",
         json!({
@@ -342,9 +390,9 @@ fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["query"]
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::FETCH_URL_CONTENT,
         "Fetch and extract readable text from a web URL. Use this after web_search to get full content from interesting results, or when the user provides a URL to read/analyze.",
         json!({
@@ -361,9 +409,9 @@ fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["url"]
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::FIND_SOURCES,
         "Find primary sources for a subject: the owner's official docs, a package's registry record and repo, a paper by title or DOI, a standard (RFC, W3C, ECMA), a law, or a Q&A thread. Routes to the right registries and bodies, then the web. Returns leads with the owner's domain marked.",
         json!({
@@ -403,9 +451,9 @@ fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["kind", "query"]
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::FOLLOW_LINKS,
         "List the links a page you have read makes, with the sentence each sits in, so you can open the page it cites instead of trusting the page that cites it.",
         json!({
@@ -418,40 +466,15 @@ fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["url"]
         })
-    )?)?;
-
-    registry.register(ToolDefinition::new(
-        builtin::FIND_IMAGE,
-        "Find a real photograph or illustration of a concrete subject (an object, place, organism, person, artwork, machine, event) when seeing it would genuinely help the reader. Searches Wikimedia Commons, or takes the main picture of a page you read this turn when from_page_url is given. Each result is already stored; place one by writing its name, like [i2], alone on its own line. Never write an image address yourself: only a name from this result displays.",
-        json!({
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "What the picture should show, 2-6 words, e.g. 'Saturn V rocket launch'"
-                },
-                "from_page_url": {
-                    "type": "string",
-                    "description": "A page read this turn whose main picture you want instead of a search"
-                },
-                "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 6,
-                    "description": "How many candidates to return (default 3)"
-                }
-            },
-            "required": ["query"]
-        })
-    )?)?;
+    )?);
 
     Ok(())
 }
 
-fn register_wiki_tools(registry: &FunctionRegistry) -> Result<()> {
+fn collect_wiki_tools(tools: &mut Vec<ToolDefinition>) -> Result<()> {
     use serde_json::json;
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::WIKI_SEARCH,
         "Search Wikipedia titles and snippets. Use this for factual background when broad web search is noisy or blocked.",
         json!({
@@ -471,9 +494,9 @@ fn register_wiki_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["query"]
         })
-    )?)?;
+    )?);
 
-    registry.register(ToolDefinition::new(
+    tools.push(ToolDefinition::new(
         builtin::WIKI_SUMMARY,
         "Fetch the lead summary for a specific Wikipedia page title. Use this after wiki_search when you need concise, sourced overview text.",
         json!({
@@ -486,7 +509,7 @@ fn register_wiki_tools(registry: &FunctionRegistry) -> Result<()> {
             },
             "required": ["title"]
         })
-    )?)?;
+    )?);
 
     Ok(())
 }
@@ -595,26 +618,34 @@ mod tests {
         let registry = init_function_registry().unwrap();
         let tools = registry.list_tools();
 
-        assert_eq!(tools.len(), 12);
+        assert_eq!(tools.len(), 9);
 
         assert!(registry.get_tool("semantic_search").is_some());
         assert!(registry.get_tool("get_document").is_some());
         assert!(registry.get_tool("list_documents").is_some());
-        assert!(registry.get_tool("list_attachments").is_some());
         assert!(registry.get_tool("web_search").is_some());
         assert!(registry.get_tool("fetch_url_content").is_some());
         assert!(registry.get_tool("find_sources").is_some());
         assert!(registry.get_tool("follow_links").is_some());
-        assert!(registry.get_tool("find_image").is_some());
         assert!(registry.get_tool("wiki_search").is_some());
         assert!(registry.get_tool("wiki_summary").is_some());
-        assert!(registry.get_tool("read_more").is_some());
+
+        // Turn-local chat tools live outside the executor registry.
+        assert!(registry.get_tool("list_attachments").is_none());
+        assert!(registry.get_tool("find_image").is_none());
+        assert!(registry.get_tool("read_more").is_none());
+
+        let turn_local = turn_local_tool_definitions().unwrap();
+        let turn_local_names: Vec<&str> = turn_local.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(
+            turn_local_names,
+            vec!["list_attachments", "find_image", "read_more"]
+        );
     }
 
     #[test]
     fn no_tool_schema_asks_the_model_for_an_id_an_offset_or_a_page() {
-        let registry = init_function_registry().unwrap();
-        for tool in registry.list_tools() {
+        for tool in all_builtin_tool_definitions().unwrap() {
             let properties = tool.input_schema["properties"].as_object().unwrap();
             for name in ["document_id", "offset", "page", "start_line", "near_text"] {
                 assert!(

@@ -24,7 +24,7 @@ use sourcework_core::domain::learning::claim_review::{
     ClaimLocation, ClaimState, EventProvenance, EvidenceFingerprint, EvidenceSeen, LessonReview,
     LessonReviewState, RepairOutcome, Revision, UnitKind, UnverifiedReason, VerdictKind,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The draft's input hash in these fixtures.
@@ -2513,7 +2513,7 @@ pub(super) struct Shown {
 }
 
 impl Course {
-    pub(super) fn edits(&self) -> std::sync::Arc<sourcework_core::shared::edits::ContentEdits> {
+    pub(super) fn edits(&self) -> std::sync::Arc<sourcework_runtime::edits::ContentEdits> {
         crate::edits::content_edits(&self.db).expect("content edits registry")
     }
 

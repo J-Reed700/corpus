@@ -190,28 +190,9 @@ impl RepositoryPort<TagEntity> for TagRepository {
 }
 
 #[async_trait]
-impl crate::features::tags::TagRepositoryTrait for TagRepository {
-    async fn create_tag(
-        &self,
-        name: &str,
-        color: Option<&str>,
-    ) -> Result<sourcework_core::domain::entities::Tag> {
-        let entity = self.get_or_create(name, color).await?;
-        Ok(sourcework_core::domain::entities::Tag::with_id(
-            entity.id().clone(),
-            entity.name().clone(),
-            entity.color().to_string(),
-            *entity.created_at(),
-            *entity.updated_at(),
-        ))
-    }
-
+impl crate::features::tags::TagReader for TagRepository {
     async fn find_by_name(&self, name: &str) -> Result<Option<TagEntity>> {
         TagRepository::find_by_name(self, name).await
-    }
-
-    async fn get_or_create(&self, name: &str, color: Option<&str>) -> Result<TagEntity> {
-        TagRepository::get_or_create(self, name, color).await
     }
 
     async fn find_by_id(&self, id: &str) -> Result<Option<TagEntity>> {
@@ -222,22 +203,6 @@ impl crate::features::tags::TagRepositoryTrait for TagRepository {
         RepositoryPort::find_all(self).await
     }
 
-    async fn save(&self, entity: &TagEntity) -> Result<()> {
-        RepositoryPort::save(self, entity).await
-    }
-
-    async fn save_batch(&self, entities: &[TagEntity]) -> Result<()> {
-        RepositoryPort::save_batch(self, entities).await
-    }
-
-    async fn delete(&self, id: &str) -> Result<()> {
-        RepositoryPort::delete(self, id).await
-    }
-
-    async fn delete_batch(&self, ids: &[&str]) -> Result<()> {
-        RepositoryPort::delete_batch(self, ids).await
-    }
-
     async fn count(&self) -> Result<usize> {
         RepositoryPort::count(self).await
     }
@@ -246,28 +211,27 @@ impl crate::features::tags::TagRepositoryTrait for TagRepository {
         RepositoryPort::exists(self, id).await
     }
 
-    async fn get_tags_for_document(&self, document_id: &str) -> Result<Vec<TagEntity>> {
-        TagRepository::get_tags_for_document(self, document_id).await
-    }
-
-    async fn add_tag_to_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
-        TagRepository::add_tag_to_document(self, document_id, tag_id).await
-    }
-
-    async fn remove_tag_from_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
-        TagRepository::remove_tag_from_document(self, document_id, tag_id).await
-    }
-
-    async fn find_documents_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
-        TagRepository::find_documents_by_tag(self, tag_id).await
-    }
-
-    async fn find_documents_by_tag_name(&self, tag_name: &str) -> Result<Vec<String>> {
-        TagRepository::find_documents_by_tag_name(self, tag_name).await
-    }
-
     async fn get_all_with_counts(&self) -> Result<Vec<(TagEntity, i64)>> {
         TagRepository::get_all_with_counts(self).await
+    }
+}
+
+#[async_trait]
+impl crate::features::tags::TagMutator for TagRepository {
+    async fn get_or_create(&self, name: &str, color: Option<&str>) -> Result<TagEntity> {
+        TagRepository::get_or_create(self, name, color).await
+    }
+
+    async fn get_or_create_batch(&self, tag_names: Vec<String>) -> Result<Vec<TagEntity>> {
+        TagRepository::get_or_create_batch(self, tag_names).await
+    }
+
+    async fn save(&self, entity: &TagEntity) -> Result<()> {
+        RepositoryPort::save(self, entity).await
+    }
+
+    async fn save_batch(&self, entities: &[TagEntity]) -> Result<()> {
+        RepositoryPort::save_batch(self, entities).await
     }
 
     async fn update(
@@ -279,12 +243,19 @@ impl crate::features::tags::TagRepositoryTrait for TagRepository {
         TagRepository::update(self, tag_id, name, color).await
     }
 
-    async fn add_tags_to_document_by_names(
-        &self,
-        document_id: &str,
-        tag_names: Vec<String>,
-    ) -> Result<Vec<TagEntity>> {
-        TagRepository::add_tags_to_document_by_names(self, document_id, tag_names).await
+    async fn delete(&self, id: &str) -> Result<()> {
+        RepositoryPort::delete(self, id).await
+    }
+
+    async fn delete_batch(&self, ids: &[&str]) -> Result<()> {
+        RepositoryPort::delete_batch(self, ids).await
+    }
+}
+
+#[async_trait]
+impl crate::features::tags::TagAssignmentStore for TagRepository {
+    async fn get_tags_for_document(&self, document_id: &str) -> Result<Vec<TagEntity>> {
+        TagRepository::get_tags_for_document(self, document_id).await
     }
 
     async fn get_tags_for_documents(
@@ -294,12 +265,32 @@ impl crate::features::tags::TagRepositoryTrait for TagRepository {
         TagRepository::get_tags_for_documents(self, document_ids).await
     }
 
+    async fn add_tag_to_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
+        TagRepository::add_tag_to_document(self, document_id, tag_id).await
+    }
+
+    async fn remove_tag_from_document(&self, document_id: &str, tag_id: &str) -> Result<()> {
+        TagRepository::remove_tag_from_document(self, document_id, tag_id).await
+    }
+
     async fn remove_all_tags_from_document(&self, document_id: &str) -> Result<()> {
         TagRepository::remove_all_tags_from_document(self, document_id).await
     }
 
-    async fn get_or_create_batch(&self, tag_names: Vec<String>) -> Result<Vec<TagEntity>> {
-        TagRepository::get_or_create_batch(self, tag_names).await
+    async fn find_documents_by_tag(&self, tag_id: &str) -> Result<Vec<String>> {
+        TagRepository::find_documents_by_tag(self, tag_id).await
+    }
+
+    async fn find_documents_by_tag_name(&self, tag_name: &str) -> Result<Vec<String>> {
+        TagRepository::find_documents_by_tag_name(self, tag_name).await
+    }
+
+    async fn add_tags_to_document_by_names(
+        &self,
+        document_id: &str,
+        tag_names: Vec<String>,
+    ) -> Result<Vec<TagEntity>> {
+        TagRepository::add_tags_to_document_by_names(self, document_id, tag_names).await
     }
 
     async fn add_tags_to_documents_batch(

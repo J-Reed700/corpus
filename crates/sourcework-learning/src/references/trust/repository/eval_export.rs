@@ -1,7 +1,7 @@
 use super::rows::{override_from_row, OVERRIDE_COLUMNS};
 use sourcework_core::domain::provenance::TrustOverride;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 /// A version an override covers, with who added its source.
@@ -14,8 +14,12 @@ fn covered_rows(rows: &[sqlx::sqlite::SqliteRow]) -> Result<Vec<CoveredRow>> {
     rows.iter()
         .map(|row| {
             Ok(CoveredRow {
-                version_id: row.try_get("version_id")?,
-                added_by: row.try_get("added_by")?,
+                version_id: row
+                    .try_get("version_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                added_by: row
+                    .try_get("added_by")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
             })
         })
         .collect()
@@ -33,7 +37,7 @@ pub(in crate::references::trust) async fn source_versions(
     .bind(program_id)
     .bind(source_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     covered_rows(&rows)
 }
@@ -48,7 +52,7 @@ pub(in crate::references::trust) async fn site_versions(
     )
     .bind(registrable_domain)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     covered_rows(&rows)
 }
@@ -61,7 +65,7 @@ pub(in crate::references::trust) async fn all_overrides(
         "SELECT {OVERRIDE_COLUMNS} FROM source_trust_overrides ORDER BY scope, registrable_domain, class_key, program_id, source_id"
     )))
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.iter().map(override_from_row).collect()
 }

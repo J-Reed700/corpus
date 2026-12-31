@@ -3,8 +3,8 @@ use async_trait::async_trait;
 use sourcework_core::application::contracts::search::engine::BM25Result;
 use sourcework_core::application::ports::BM25SearchTrait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::text::fts_query::{strict_tokenize, FtsQuery};
+use sourcework_runtime::persistence::Database;
 use tracing::warn;
 
 /// Ranked lexical retrieval over the chunk FTS5 indexes.
@@ -99,7 +99,7 @@ impl BM25SearchTrait for BM25Search {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+    use sourcework_runtime::testing::sqlite::migrated_in_memory;
     use sqlx::SqlitePool;
 
     async fn setup_test_db() -> Result<SqlitePool> {
@@ -116,7 +116,7 @@ mod tests {
              ('doc6', 'policy-ru.txt', 'text/plain', 512, '2024-01-06', '/policy-ru.txt', '2024-01-06', 'sum6')",
         )
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         sqlx::query(
             "INSERT INTO text_chunks (id, document_id, content, chunk_index) VALUES
@@ -128,7 +128,7 @@ mod tests {
              ('chunk6', 'doc6', 'Политика хранения резервных копий рабочего пространства', 0)",
         )
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         Ok(pool)
     }

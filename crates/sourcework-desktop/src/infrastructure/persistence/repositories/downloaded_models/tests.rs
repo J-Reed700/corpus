@@ -25,7 +25,7 @@ fn parse_optional_timestamp_treats_invalid_as_none() {
 }
 
 async fn setup_repo() -> (DownloadedModelRepository, SqlitePool) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("run migrations");
     let db = Database::new(pool.clone());

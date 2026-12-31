@@ -5,7 +5,7 @@
 use chrono::Utc;
 use sourcework_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 use std::path::PathBuf;
 use tracing::{debug, error, info};

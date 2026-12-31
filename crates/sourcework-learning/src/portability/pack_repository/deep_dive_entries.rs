@@ -4,6 +4,7 @@
 //! written last: a deep dive is valid for the section as the importing
 //! computer verifies it, which needs the lesson's claim reviews already in.
 use super::{
+    conflicts::IdClaim,
     entries::{decode, ExportScope, ImportScope, SectionRows},
     export::entry,
     invalid,
@@ -21,9 +22,9 @@ use crate::{
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// A deep dive saved for one section of one of the course's lessons.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +116,24 @@ impl SectionRows for DeepDives {
             }
         }
         Ok(Vec::new())
+    }
+
+    fn claims(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>> {
+        // Keyed by (lesson_id, section_index); lesson IDs are claimed by ProgramRows.
+        Ok(Vec::new())
+    }
+
+    fn map_ids(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+        _ids: &mut HashMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
     }
 
     async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()> {

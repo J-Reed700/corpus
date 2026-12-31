@@ -15,7 +15,6 @@ use crate::dto::{
     LearningSourceTrustEntryDto, LearningSourceTrustViewDto, LearningTrackRecordDto,
     LearningTrustClaimRequestDto, LearningTrustLevel, LearningTrustReasonDto,
 };
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::application::services::source_trust::{
     claim_profile_key, standing_key, CLAIM_PROFILE_POLICY, OWNERSHIP_POLICY,
     PREVIOUS_OWNERSHIP_POLICY, STANDING_POLICY,
@@ -27,7 +26,7 @@ use sourcework_core::domain::provenance::{
     TrackRecord, TrustOverride, POLICY,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::BTreeSet;
 
 /// The relations through which a version inherits a level (§5 step 4), as

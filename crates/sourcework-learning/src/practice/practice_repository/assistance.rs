@@ -80,12 +80,13 @@ impl LearningPracticeRepository {
         .bind(&req.source_id)
         .bind(&req.version_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if found.is_none() {
             return Err(AppError::NotFound("Frozen source version not found".into()));
         }
         let t = now();
-        let update=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await?;
+        let update=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if update.rows_affected() != 1 {
             return Err(conflict("Practice session changed; reload and retry."));
         }
@@ -153,15 +154,15 @@ impl LearningPracticeRepository {
             "Worked explanations are available only in Explore mode.",
         )?;
         let t = now();
-        let upd=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(program_id).bind(session_id).bind(expected_revision).execute(&mut *tx).await?;
+        let upd=sqlx::query("UPDATE learning_practice_sessions SET revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(t).bind(program_id).bind(session_id).bind(expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if upd.rows_affected() != 1 {
             return Err(conflict("Practice session changed; reload and retry."));
         }
         let citations = json(&turn.citations)?;
         let proposal_ids: Vec<String> = turn.proposals.iter().map(|p| p.id.clone()).collect();
-        sqlx::query("INSERT INTO learning_practice_tutor_turns(id,program_id,session_id,operation_id,prompt,response,request_kind,hint_level,citations_json,proposal_ids_json,model_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(&turn.id).bind(program_id).bind(session_id).bind(&turn.operation_id).bind(&turn.prompt).bind(&turn.response).bind(tutor_kind(&turn.request_kind)).bind(turn.hint_level.as_ref().map(hint)).bind(citations).bind(json(&proposal_ids)?).bind(&turn.model_name).bind(t).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO learning_practice_tutor_turns(id,program_id,session_id,operation_id,prompt,response,request_kind,hint_level,citations_json,proposal_ids_json,model_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(&turn.id).bind(program_id).bind(session_id).bind(&turn.operation_id).bind(&turn.prompt).bind(&turn.response).bind(tutor_kind(&turn.request_kind)).bind(turn.hint_level.as_ref().map(hint)).bind(citations).bind(json(&proposal_ids)?).bind(&turn.model_name).bind(t).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for proposal in &turn.proposals {
-            sqlx::query("INSERT INTO learning_practice_proposals(id,program_id,session_id,tutor_turn_id,kind,text,evidence_quote,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(&proposal.id).bind(program_id).bind(session_id).bind(&turn.id).bind(proposal_kind(&proposal.kind)).bind(&proposal.text).bind(&proposal.evidence_quote).bind(t).execute(&mut *tx).await?;
+            sqlx::query("INSERT INTO learning_practice_proposals(id,program_id,session_id,tutor_turn_id,kind,text,evidence_quote,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)").bind(&proposal.id).bind(program_id).bind(session_id).bind(&turn.id).bind(proposal_kind(&proposal.kind)).bind(&proposal.text).bind(&proposal.evidence_quote).bind(t).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let details =
             serde_json::json!({"turnId":turn.id,"hintLevel":turn.hint_level.as_ref().map(hint)});
@@ -233,7 +234,7 @@ impl LearningPracticeRepository {
             "Worked solutions are available only in Explore mode.",
         )?;
         let t = now();
-        let upd=sqlx::query("UPDATE learning_practice_sessions SET revealed_solution=?,revealed_solution_citations_json=?,revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(solution).bind(json(citations)?).bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await?;
+        let upd=sqlx::query("UPDATE learning_practice_sessions SET revealed_solution=?,revealed_solution_citations_json=?,revision=revision+1,updated_at=? WHERE program_id=? AND id=? AND revision=? AND status='active'").bind(solution).bind(json(citations)?).bind(t).bind(&req.program_id).bind(&req.session_id).bind(req.expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if upd.rows_affected() != 1 {
             return Err(conflict("Practice session changed; reload and retry."));
         }

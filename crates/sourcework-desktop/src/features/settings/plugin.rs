@@ -3,7 +3,7 @@
 //! Thin plugin wrapper for settings CRUD operations via use cases.
 
 use crate::features::settings::text_files::{self, FileFilterDto, NativeDialogs};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::SettingsState;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::settings::{
@@ -17,11 +17,9 @@ use sourcework_core::application::services::credentials::remote_auth::{self, Sto
 use sourcework_core::domain::models::model_ref::CloudProvider;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::WithCauses;
-use sourcework_core::shared::http::public_only::{
-    validate_instance_endpoint_url, NoMetadataResolver,
-};
-use sourcework_core::shared::http::{auth_header_map, reqwest_client_builder};
 use sourcework_core::shared::ipc::ApiError;
+use sourcework_http::public_only::{validate_instance_endpoint_url, NoMetadataResolver};
+use sourcework_http::{auth_header_map, reqwest_client_builder};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -181,12 +179,12 @@ async fn fetch_models_from_tags(client: &Client, base_url: &str) -> Result<Vec<S
 #[tauri::command]
 #[specta::specta]
 pub async fn test_ollama_connection(
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
     request: TestOllamaConnectionRequest,
 ) -> Result<TestOllamaConnectionResponse, ApiError> {
-    let saved = container.get_settings_use_case().execute().await?;
+    let saved = state.get_settings_use_case.execute().await?;
     let header = remote_auth::header_for_test(
-        container.credentials().as_ref(),
+        state.credentials.as_ref(),
         RemoteServer::Ollama,
         &request.ollama_url,
         &request.auth_header_name,
@@ -345,9 +343,9 @@ pub async fn test_custom_tool(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_settings(container: State<'_, Container>) -> Result<SettingsDto, ApiError> {
-    let settings = container
-        .get_settings_use_case()
+pub async fn get_settings(state: State<'_, SettingsState>) -> Result<SettingsDto, ApiError> {
+    let settings = state
+        .get_settings_use_case
         .execute()
         .await
         .map_err(ApiError::from)?;
@@ -368,9 +366,9 @@ pub struct RemoteAuthStatusDto {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_remote_auth_header_status(
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
 ) -> Result<RemoteAuthStatusDto, ApiError> {
-    let credentials = container.credentials();
+    let credentials = &state.credentials;
     Ok(RemoteAuthStatusDto {
         ollama: remote_auth::stored_scheme(credentials.as_ref(), RemoteServer::Ollama).await?,
         llama_cpp: remote_auth::stored_scheme(credentials.as_ref(), RemoteServer::LlamaCpp).await?,
@@ -383,15 +381,15 @@ pub async fn get_remote_auth_header_status(
 #[tauri::command]
 #[specta::specta]
 pub async fn save_remote_auth_header_value(
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
     server: RemoteServer,
     value: Option<String>,
 ) -> Result<(), ApiError> {
-    container
-        .settings_repository()
+    state
+        .settings_repository
         .store_header_value(server, value.as_deref())
         .await?;
-    container.invalidate_llm_instances(InvalidationCause::RemoteAuthChanged { server });
+    state.invalidate_llm_instances(InvalidationCause::RemoteAuthChanged { server });
     Ok(())
 }
 
@@ -399,7 +397,7 @@ pub async fn save_remote_auth_header_value(
 #[specta::specta]
 pub async fn update_settings(
     settings: UpdateSettingsRequest,
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
 ) -> Result<SettingsDto, ApiError> {
     let category = match settings.category {
         Some(category) => Some(parse_category(&category).map_err(ApiError::from)?),
@@ -408,7 +406,7 @@ pub async fn update_settings(
 
     // Cache invalidation lives in the use case (`SettingsSideEffectsPort`), so
     // internal callers get the same invalidation as this command.
-    let updated = container
+    let updated = state
         .update_settings_use_case()
         .execute(UpdateSettingsRequestDto {
             category,
@@ -422,8 +420,8 @@ pub async fn update_settings(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn reset_settings(container: State<'_, Container>) -> Result<SettingsDto, ApiError> {
-    let reset = container
+pub async fn reset_settings(state: State<'_, SettingsState>) -> Result<SettingsDto, ApiError> {
+    let reset = state
         .reset_settings_use_case()
         .reset_all()
         .await
@@ -434,7 +432,7 @@ pub async fn reset_settings(container: State<'_, Container>) -> Result<SettingsD
 
 #[tauri::command]
 #[specta::specta]
-pub async fn export_settings(container: State<'_, Container>) -> Result<String, ApiError> {
+pub async fn export_settings(state: State<'_, SettingsState>) -> Result<String, ApiError> {
     let temp_file = tempfile::Builder::new()
         .prefix("sourcework-settings-export-")
         .suffix(".json")
@@ -450,8 +448,8 @@ pub async fn export_settings(container: State<'_, Container>) -> Result<String, 
         path: export_path.to_string_lossy().to_string(),
     };
 
-    container
-        .export_settings_use_case()
+    state
+        .export_settings_use_case
         .execute(request)
         .await
         .map_err(ApiError::from)?;
@@ -470,7 +468,7 @@ pub async fn export_settings(container: State<'_, Container>) -> Result<String, 
 #[specta::specta]
 pub async fn import_settings(
     request: ImportSettingsRequest,
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
 ) -> Result<SettingsDto, ApiError> {
     let temp_file = tempfile::Builder::new()
         .prefix("sourcework-settings-import-")
@@ -497,7 +495,7 @@ pub async fn import_settings(
         merge: request.merge.unwrap_or(false),
     };
 
-    let imported = container
+    let imported = state
         .import_settings_use_case()
         .execute(import_request)
         .await
@@ -552,7 +550,7 @@ pub async fn open_text_file<R: Runtime>(
 #[specta::specta]
 pub async fn add_watch_folder(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
 ) -> Result<(), ApiError> {
     let trimmed = path.trim().to_string();
     if trimmed.is_empty() {
@@ -562,8 +560,8 @@ pub async fn add_watch_folder(
     }
 
     // Read current indexed_paths from the SSOT.
-    let current = container
-        .get_settings_use_case()
+    let current = state
+        .get_settings_use_case
         .execute()
         .await
         .map_err(ApiError::from)?;
@@ -586,7 +584,7 @@ pub async fn add_watch_folder(
         })?,
     );
 
-    container
+    state
         .update_settings_use_case()
         .update_category(SettingsCategory::Indexing, updates)
         .await
@@ -603,7 +601,7 @@ pub async fn add_watch_folder(
 #[specta::specta]
 pub async fn remove_watch_folder(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
 ) -> Result<(), ApiError> {
     let trimmed = path.trim().to_string();
     if trimmed.is_empty() {
@@ -612,8 +610,8 @@ pub async fn remove_watch_folder(
         )));
     }
 
-    let current = container
-        .get_settings_use_case()
+    let current = state
+        .get_settings_use_case
         .execute()
         .await
         .map_err(ApiError::from)?;
@@ -641,7 +639,7 @@ pub async fn remove_watch_folder(
         })?,
     );
 
-    container
+    state
         .update_settings_use_case()
         .update_category(SettingsCategory::Indexing, updates)
         .await
@@ -654,7 +652,7 @@ pub async fn remove_watch_folder(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_cloud_api_key(
-    container: State<'_, Container>,
+    state: State<'_, SettingsState>,
     provider: String,
     key: String,
 ) -> Result<(), ApiError> {
@@ -669,12 +667,12 @@ pub async fn set_cloud_api_key(
             "Choose a cloud provider and enter its API key".into(),
         )));
     };
-    container
-        .set_api_key_use_case()
+    state
+        .set_api_key_use_case
         .execute(provider, key)
         .await
         .map_err(ApiError::from)?;
-    container.invalidate_llm_instances(InvalidationCause::CredentialsChanged { provider: cloud });
+    state.invalidate_llm_instances(InvalidationCause::CredentialsChanged { provider: cloud });
     Ok(())
 }
 

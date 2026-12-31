@@ -49,8 +49,8 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::shared::error::Result as AppResult;
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -99,7 +99,8 @@ impl VaultNoteDocumentRepo for SqliteVaultNoteDocumentRepo {
         )
         .bind(note_id)
         .fetch_optional(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(doc_id)
     }
@@ -113,7 +114,8 @@ impl VaultNoteDocumentRepo for SqliteVaultNoteDocumentRepo {
         .bind(note_id)
         .bind(document_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -123,7 +125,8 @@ impl VaultNoteDocumentRepo for SqliteVaultNoteDocumentRepo {
         sqlx::query("DELETE FROM vault_note_documents WHERE note_id = ?")
             .bind(note_id)
             .execute(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -186,11 +189,10 @@ impl VaultHarness {
         let vault_root = std::fs::canonicalize(&raw_vault_root)?;
         let notes_dir = vault_root.join("notes");
 
-        sourcework_core::shared::testing::sqlite::write_migrated(&db_path).await?;
-        let pool = SqlitePool::connect_with(
-            sourcework_core::shared::testing::sqlite::file_options(&db_path),
-        )
-        .await?;
+        sourcework_runtime::testing::sqlite::write_migrated(&db_path).await?;
+        let pool =
+            SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&db_path))
+                .await?;
         let database = Database::new(pool.clone());
 
         let cas = Arc::new(ContentAddressedStorage::with_root(library_root));
@@ -250,6 +252,7 @@ impl VaultHarness {
             vector_port,
             text_search,
         )
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&vector_index))
         .with_chunk_repository(chunk_repo);
 
         let mut settings_dto = SettingsDto::default();
@@ -317,7 +320,8 @@ impl VaultHarness {
         loop {
             let pending: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM vault_write_outbox")
                 .fetch_one(&self.pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if pending == 0 {
                 return Ok(());
             }
@@ -325,13 +329,15 @@ impl VaultHarness {
                 "SELECT COUNT(*) FROM vault_write_outbox WHERE retry_at > unixepoch()",
             )
             .fetch_one(&self.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if deferred > 0 {
                 let rows: Vec<(String, i64, i64)> = sqlx::query_as(
                     "SELECT note_id, mirror_complete, retry_at FROM vault_write_outbox",
                 )
                 .fetch_all(&self.pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 bail!("vault writer deferred outbox entries instead of indexing: {rows:?}");
             }
             if Instant::now() >= deadline {
@@ -347,7 +353,8 @@ impl VaultHarness {
         )
         .bind(note_id)
         .fetch_optional(&self.pool)
-        .await?)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
     }
 
     async fn table_count(&self, table: &str) -> Result<i64> {
@@ -361,7 +368,10 @@ impl VaultHarness {
             "chunks_trigram" => "SELECT COUNT(*) FROM chunks_trigram",
             other => return Err(anyhow!("unsupported table_count target: {other}")),
         };
-        Ok(sqlx::query_scalar(sql).fetch_one(&self.pool).await?)
+        Ok(sqlx::query_scalar(sql)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
     }
 
     async fn shutdown(self) -> Result<()> {
@@ -684,7 +694,8 @@ async fn vault_sync_ignores_hidden_unsupported_untracked_and_conflict_files() ->
     let note_ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM daily_notes_workspace ORDER BY id")
             .fetch_all(&harness.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(note_ids, vec!["valid-note".to_owned()]);
     assert_eq!(harness.table_count("documents").await?, 1);
     assert_eq!(harness.table_count("vault_note_documents").await?, 1);
@@ -767,7 +778,8 @@ async fn vault_watcher_indexes_dropped_markdown_note_end_to_end() -> Result<()> 
         if let Some(id) = harness.mapped_document_id("live-watch-note").await? {
             let pending: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM vault_write_outbox")
                 .fetch_one(&harness.pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if pending == 0 {
                 break id;
             }

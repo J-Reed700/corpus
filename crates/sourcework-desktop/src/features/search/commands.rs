@@ -17,7 +17,7 @@
 //! - Delegate to use cases (business logic)
 //! - Handle caching (performance)
 
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::SearchState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::search::{
     EnhancedSearchResponse, RecencySearchOptions, SearchOptions, SearchRequestDto,
@@ -68,10 +68,10 @@ pub use searches::{
 #[tauri::command]
 #[specta::specta]
 pub async fn search_documents(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     options: SearchOptions,
 ) -> Result<EnhancedSearchResponse, ApiError> {
-    search_documents_impl(&container, options)
+    search_documents_impl(state.inner(), options)
         .await
         .map_err(ApiError::from)
 }
@@ -88,11 +88,11 @@ pub async fn search_documents(
 #[tauri::command]
 #[specta::specta]
 pub async fn search_fast(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     query: String,
     limit: usize,
 ) -> Result<Vec<(String, f32)>, ApiError> {
-    search_fast_impl(&container, query, limit)
+    search_fast_impl(state.inner(), query, limit)
         .await
         .into_result()
 }
@@ -100,10 +100,10 @@ pub async fn search_fast(
 #[tauri::command]
 #[specta::specta]
 pub async fn semantic_search(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     request: SearchRequestDto,
 ) -> Result<SearchResponseDto, ApiError> {
-    semantic_search_impl(&container, request)
+    semantic_search_impl(state.inner(), request)
         .await
         .into_result()
 }
@@ -119,10 +119,10 @@ pub struct HybridSearchArgs {
 #[tauri::command]
 #[specta::specta]
 pub async fn hybrid_search(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     args: HybridSearchArgs,
 ) -> Result<Vec<SearchResultDto>, ApiError> {
-    hybrid_search_impl(&container, args.query, args.limit, args.search_mode)
+    hybrid_search_impl(state.inner(), args.query, args.limit, args.search_mode)
         .await
         .into_result()
 }
@@ -148,13 +148,13 @@ pub async fn hybrid_search(
 /// 6. Enrich with metadata
 #[tauri::command]
 #[specta::specta]
-#[tracing::instrument(skip(container), fields(chunk_id = %chunk_id))]
+#[tracing::instrument(skip(state), fields(chunk_id = %chunk_id))]
 pub async fn find_similar(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     chunk_id: String,
     limit: Option<usize>,
 ) -> Result<Vec<SearchResultDto>, ApiError> {
-    find_similar_impl(&container, chunk_id, limit)
+    find_similar_impl(state.inner(), chunk_id, limit)
         .await
         .map_err(ApiError::from)
 }
@@ -194,12 +194,12 @@ pub async fn find_similar(
 /// - Empty validation errors return `AppError::InvalidInput`
 #[tauri::command]
 #[specta::specta]
-#[tracing::instrument(skip(container), fields(query = %options.query))]
+#[tracing::instrument(skip(state), fields(query = %options.query))]
 pub async fn search_with_recency(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     options: RecencySearchOptions,
 ) -> Result<Vec<SearchResultDto>, ApiError> {
-    search_with_recency_impl(&container, options)
+    search_with_recency_impl(state.inner(), options)
         .await
         .map_err(ApiError::from)
 }
@@ -221,16 +221,16 @@ pub struct SimilarDocumentDto {
 /// representative chunk, search, collapse the hits to one row per document.
 #[tauri::command]
 #[specta::specta]
-#[tracing::instrument(skip(container), fields(document_id = %document_id))]
+#[tracing::instrument(skip(state), fields(document_id = %document_id))]
 pub async fn find_similar_documents(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     document_id: String,
     limit: Option<usize>,
 ) -> Result<Vec<SimilarDocumentDto>, ApiError> {
     let limit = limit.unwrap_or(6).max(1);
 
-    let chunks = container
-        .chunk_repository()
+    let chunks = state
+        .chunk_repository
         .find_by_document(&document_id)
         .await
         .map_err(ApiError::from)?;
@@ -248,13 +248,9 @@ pub async fn find_similar_documents(
     let rep_chunk_id = representative.id().to_string();
 
     // Over-fetch: many hits collapse onto the same document.
-    let hits = find_similar_impl(
-        container.inner(),
-        rep_chunk_id,
-        Some(limit.saturating_mul(6)),
-    )
-    .await
-    .map_err(ApiError::from)?;
+    let hits = find_similar_impl(state.inner(), rep_chunk_id, Some(limit.saturating_mul(6)))
+        .await
+        .map_err(ApiError::from)?;
 
     let mut best: std::collections::HashMap<String, (f32, String, Option<String>)> =
         std::collections::HashMap::new();
@@ -316,16 +312,16 @@ pub async fn find_similar_documents(
 /// - Each query validated individually
 #[tauri::command]
 #[specta::specta]
-#[tracing::instrument(skip(container), fields(query_count = queries.len()))]
+#[tracing::instrument(skip(state), fields(query_count = queries.len()))]
 pub async fn batch_search(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
     queries: Vec<String>,
     limit: Option<usize>,
     search_mode: Option<String>,
 ) -> Result<Vec<Vec<SearchResultDto>>, ApiError> {
     for query in &queries {
-        container
-            .security_context()
+        state
+            .security_context
             .input_validator()
             .validate_search_query(query)
             .map_err(ApiError::from)?;
@@ -340,23 +336,25 @@ pub async fn batch_search(
     };
 
     if mode != LibraryMode::Keyword {
-        container
+        state
             .get_or_load_embedding()
             .await
             .map_err(ApiError::from)?;
     }
 
-    let search = container.hybrid_search_use_case();
-    let enrichment_service = container.search_enrichment_service();
     let mut all_enriched_results = Vec::new();
     for query in &queries {
-        let response = search
+        let response = state
+            .hybrid_search_use_case
             .execute(mode.request(query, limit))
             .await
             .map_err(ApiError::from)?;
-        let enriched = enrich_hybrid_results(response.results, enrichment_service.clone())
-            .await
-            .map_err(ApiError::from)?;
+        let enriched = enrich_hybrid_results(
+            response.results,
+            std::sync::Arc::clone(&state.search_enrichment_service),
+        )
+        .await
+        .map_err(ApiError::from)?;
         all_enriched_results.push(enriched);
     }
 

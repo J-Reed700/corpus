@@ -21,11 +21,11 @@ use sourcework_core::domain::learning::drills::{
     IssueRating, PatternRating,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     JobContext, JobHandler, JobOutcome, JobRecord, JobRuntime, JobStatus, JobStore, NewJob,
     RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use std::time::Duration;
 

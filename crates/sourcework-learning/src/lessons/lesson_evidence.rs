@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::replies::{QuoteDto, Relation, ReplyPieceDto};
 use sourcework_core::domain::learning::claim_review::UnverifiedReason;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod repository;
 pub(crate) use repository::SavedEvidenceVersion;

@@ -11,7 +11,7 @@ use super::repository::{ReadyCapture, SnapshotRow};
 use super::{to_dto, Shared};
 use crate::traits::page_snapshot::{CaptureError, CaptureProgress, CaptureRequest, ProgressSink};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, RecoveryPolicy,
 };
 

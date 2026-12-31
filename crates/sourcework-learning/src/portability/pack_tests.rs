@@ -12,7 +12,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod deep_dives;
 mod destinations;
@@ -127,7 +127,8 @@ async fn frozen_page(pool: &sqlx::SqlitePool, sha256: &str) -> Result<()> {
     sqlx::query("INSERT INTO conversations (id,title) VALUES (?,'Library')")
         .bind(&conversation)
         .execute(pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO web_page_snapshots(id,conversation_id,normalized_url,requested_url,status,sha256,created_at) VALUES(?,?,?,?,'ready',?,'2026-10-21T00:00:00Z')")
         .bind(id())
         .bind(&conversation)
@@ -135,7 +136,7 @@ async fn frozen_page(pool: &sqlx::SqlitePool, sha256: &str) -> Result<()> {
         .bind(format!("https://example.org/{sha256}"))
         .bind(sha256)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -366,7 +367,8 @@ async fn create_copy_preserves_tombstones_versions_selectors_and_curriculum_link
         sqlx::query_scalar("SELECT source_path FROM learning_pack_import_previews WHERE id=?")
             .bind(&preview_id)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let elsewhere = self::pool().await?;
     let elsewhere_db = Database::new(elsewhere.clone());
     let elsewhere_dir = tempfile::tempdir()?;
@@ -380,7 +382,8 @@ async fn create_copy_preserves_tombstones_versions_selectors_and_curriculum_link
         sqlx::query_scalar("SELECT snapshot_hash FROM learning_source_versions WHERE id=?")
             .bind(&first_version_id)
             .fetch_one(&elsewhere)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(elsewhere_hash, None);
     Ok(())
 }
@@ -692,7 +695,8 @@ async fn create_copy_round_trips_assessment_recall_curriculum_and_practical_hist
         .bind(&copy_id)
         .bind(change_lesson)
         .fetch_one(&pool)
-        .await?,
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         1
     );
 
@@ -781,7 +785,8 @@ async fn create_copy_round_trips_assessment_recall_curriculum_and_practical_hist
         )
         .bind(&copy_id)
         .fetch_one(&pool)
-        .await?,
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         submission_operation_id
     );
     Ok(())
@@ -823,7 +828,8 @@ async fn an_outcome_longer_than_an_import_once_allowed_round_trips() -> Result<(
     .bind(&copy_id)
     .bind(&title)
     .fetch_one(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(copied, description);
     Ok(())
 }
@@ -872,7 +878,8 @@ async fn a_canvas_the_app_may_save_round_trips_through_a_pack() -> Result<()> {
         sqlx::query_scalar("SELECT scene_json FROM learning_canvases WHERE program_id=?")
             .bind(&copy_id)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(copied.len(), checked.json.len());
     Ok(())
 }
@@ -923,7 +930,7 @@ async fn a_source_body_past_a_million_bytes_round_trips_through_a_pack() -> Resu
     .bind(&copy_id)
     .bind(url)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(copied as usize, body.len());
     Ok(())
 }

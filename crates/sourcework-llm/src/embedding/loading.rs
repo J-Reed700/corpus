@@ -14,6 +14,7 @@ pub trait ModelArtifactValidator: Send + Sync {
     fn validate_model_artifact(&self, path: &Path) -> Result<PathBuf>;
 }
 
+#[derive(Clone)]
 pub struct EmbeddingLoader {
     pub active_models: Arc<dyn ActiveModels>,
     pub validator: Arc<dyn ModelArtifactValidator>,

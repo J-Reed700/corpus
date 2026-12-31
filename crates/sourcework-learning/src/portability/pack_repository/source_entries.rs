@@ -22,7 +22,7 @@ use crate::{
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
 
@@ -44,6 +44,13 @@ impl SectionRows for SourceLibrary {
         scope: &ExportScope<'_>,
     ) -> Result<Vec<LearningPackEntry>> {
         export::source_library(connection, &scope.program.summary.id).await
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,
@@ -138,6 +145,22 @@ impl SectionRows for SourceTrust {
         }
         Ok(Vec::new())
     }
+    fn claims(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>> {
+        // Keyed by source and version IDs already claimed by SourceLibrary.
+        Ok(Vec::new())
+    }
+    fn map_ids(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+        _ids: &mut HashMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
+    }
     async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()> {
         let Some(rows) = decode::<SourceTrustPackEntry>(scope.pack, SOURCE_TRUST_ENTRY)? else {
             return Ok(());
@@ -158,6 +181,13 @@ impl SectionRows for SourceHistory {
         scope: &ExportScope<'_>,
     ) -> Result<Vec<LearningPackEntry>> {
         export::source_history(connection, &scope.program.summary.id).await
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,
@@ -206,6 +236,13 @@ impl SectionRows for SourceSelectors {
     ) -> Result<Vec<LearningPackEntry>> {
         export::selectors(connection, &scope.program.summary.id).await
     }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
     fn claims(
         &self,
         pack: &DecodedLearningPack,
@@ -250,5 +287,32 @@ impl SectionRows for SourceBodies {
             return Ok(Vec::new());
         }
         export::source_bodies(connection, &scope.program.summary.id).await
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+    fn claims(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>> {
+        // Source bodies are keyed by source version IDs claimed by SourceLibrary.
+        Ok(Vec::new())
+    }
+    fn map_ids(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+        _ids: &mut HashMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
+    }
+    async fn insert(&self, _tx: &mut WriteTx, _scope: &ImportScope<'_>) -> Result<()> {
+        // Imported together with source versions in `SourceLibrary::insert`.
+        Ok(())
     }
 }

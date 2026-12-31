@@ -13,8 +13,8 @@ use tokio_util::sync::CancellationToken;
 
 use sourcework_core::application::contracts::notes::VaultNoteUpsert;
 use sourcework_core::application::ports::{SettingsReaderPort, WorkspaceNotesPort};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::persistence::Database;
 
 mod rescan;
 

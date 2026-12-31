@@ -1,8 +1,7 @@
 //! Each folder change lands as one unit of work, and what it checks is
 //! checked once the write lock is the writer's own.
 use crate::{folders, repository};
-use sourcework_chat::conversation::repository::ConversationRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::time::Duration;
@@ -12,14 +11,12 @@ const ROOT: &str = "/w/a";
 async fn database() -> (SqlitePool, Database, tempfile::TempDir) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("explorer.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -34,12 +31,22 @@ async fn database() -> (SqlitePool, Database, tempfile::TempDir) {
 }
 
 async fn thread(db: &Database) -> String {
-    ConversationRepository::new(db.clone())
-        .create_conversation("Voices", None)
-        .await
-        .unwrap()
-        .id
-        .to_string()
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = chrono::Utc::now().to_rfc3339();
+    let mut tx = db.begin_write().await.unwrap();
+    sqlx::query(
+        "INSERT INTO conversations \
+         (id, title, system_prompt, created_at, updated_at, message_count, total_tokens) \
+         VALUES (?, 'Voices', NULL, ?, ?, 0, 0)",
+    )
+    .bind(&id)
+    .bind(&now)
+    .bind(&now)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    id
 }
 
 async fn root_of(pool: &SqlitePool, id: &str) -> Option<String> {

@@ -12,8 +12,8 @@ use async_trait::async_trait;
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::application::ports::TextSearchPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::text::fts_query::{strict_tokenize, HEADER_BM25_WEIGHT};
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 
 /// SQLite-based text search implementation using FTS5
@@ -116,7 +116,7 @@ impl TextSearchPort for SqliteTextSearch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+    use sourcework_runtime::testing::sqlite::migrated_in_memory;
     use sqlx::SqlitePool;
 
     /// A library of one-passage documents, each given as the passage's id, the

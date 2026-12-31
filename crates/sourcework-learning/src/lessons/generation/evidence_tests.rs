@@ -15,7 +15,7 @@ use sourcework_core::application::services::model_contract::test_support::taint:
 use sourcework_core::application::services::model_contract::test_support::{
     ScriptedModel as Scripted, Sent,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 fn scripted(outputs: Vec<String>) -> ScriptedModel {

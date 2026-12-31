@@ -4,7 +4,7 @@ use super::*;
 
 #[tokio::test]
 async fn replacement_rolls_back_deletions_and_new_tags_when_an_insert_fails() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query("INSERT INTO documents (id, file_path, file_name, mime_type, size_bytes, modified_at, indexed_at, checksum, status) VALUES ('doc', '/doc.txt', 'doc.txt', 'text/plain', 1, '2026-10-05', '2026-10-05', 'checksum', 'pending')").execute(&pool).await.unwrap();

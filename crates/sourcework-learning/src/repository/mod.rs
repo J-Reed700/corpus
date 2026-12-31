@@ -13,7 +13,7 @@ use crate::lessons::ready_lesson::deepening;
 use crate::lessons::ready_lesson::ensure_accepted;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;
@@ -43,7 +43,8 @@ pub(crate) async fn require_accepted_course(
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *conn)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let status = status
         .as_deref()
         .map(parse_status)
@@ -82,7 +83,8 @@ async fn program_row(connection: &mut SqliteConnection, id: &str) -> Result<Sqli
     sqlx::query("SELECT * FROM learning_programs WHERE id=?")
         .bind(id)
         .fetch_optional(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Learning program not found".into()))
 }
 
@@ -105,7 +107,8 @@ async fn blocks_in(
     sqlx::query("SELECT * FROM learning_blocks WHERE lesson_id=? ORDER BY ordinal")
         .bind(lesson_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(block_of)
         .collect()
@@ -186,13 +189,13 @@ impl LearningRepository {
         let comparisons = compare_sources(&self.db, &s.id, &program.sources, references).await?;
         let mut tx = self.db.begin_write().await?;
         sqlx::query("INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,course_depth,model_name,current_lesson_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(&s.id).bind(&s.title).bind(&s.goal).bind(status(s.status)).bind(s.revision).bind(&program.prior_knowledge).bind(program.minutes_per_session).bind(program.course_depth.map(LearningCourseDepth::as_str)).bind(&program.model_name).bind(&s.current_lesson_id).bind(s.created_at).execute(&mut *tx).await?;
+            .bind(&s.id).bind(&s.title).bind(&s.goal).bind(status(s.status)).bind(s.revision).bind(&program.prior_knowledge).bind(program.minutes_per_session).bind(program.course_depth.map(LearningCourseDepth::as_str)).bind(&program.model_name).bind(&s.current_lesson_id).bind(s.created_at).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (mi, m) in program.modules.iter().enumerate() {
             sqlx::query("INSERT INTO learning_modules(id,program_id,ordinal,title,summary,outcomes_json,prerequisite_ids_json,project_json) VALUES(?,?,?,?,?,?,?,?)")
-                .bind(&m.id).bind(&s.id).bind(mi as i64).bind(&m.title).bind(&m.summary).bind(json(&m.outcomes)?).bind(json(&m.prerequisite_module_ids)?).bind(json(&m.project)?).execute(&mut *tx).await?;
+                .bind(&m.id).bind(&s.id).bind(mi as i64).bind(&m.title).bind(&m.summary).bind(json(&m.outcomes)?).bind(json(&m.prerequisite_module_ids)?).bind(json(&m.project)?).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             for (li, l) in m.lessons.iter().enumerate() {
                 sqlx::query("INSERT INTO learning_lessons(id,program_id,module_id,ordinal,title,objective,estimated_minutes,preparation,completed) VALUES(?,?,?,?,?,?,?,?,?)")
-                    .bind(&l.id).bind(&s.id).bind(&m.id).bind(li as i64).bind(&l.title).bind(&l.objective).bind(l.estimated_minutes).bind(prep(l.preparation)).bind(l.completed as i64).execute(&mut *tx).await?;
+                    .bind(&l.id).bind(&s.id).bind(&m.id).bind(li as i64).bind(&l.title).bind(&l.objective).bind(l.estimated_minutes).bind(prep(l.preparation)).bind(l.completed as i64).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
         }
         for (source, comparison) in program.sources.iter().zip(&comparisons) {
@@ -208,13 +211,15 @@ impl LearningRepository {
         if let Some(draft) = draft {
             super::outline_draft_repository::insert(&mut tx, program, draft).await?;
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn list(&self) -> Result<Vec<LearningProgramSummaryDto>> {
         let mut read = self.db.begin_read().await?;
         let rows=sqlx::query("SELECT p.*, (SELECT count(*) FROM learning_modules m WHERE m.program_id=p.id) module_count, (SELECT count(*) FROM learning_lessons l WHERE l.program_id=p.id) lesson_count, (SELECT count(*) FROM learning_lessons l WHERE l.program_id=p.id AND l.completed=1) completed_lessons FROM learning_programs p ORDER BY p.created_at DESC,p.id")
-            .fetch_all(&mut *read).await?;
+            .fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.into_iter()
             .map(|r| {
@@ -240,7 +245,8 @@ impl LearningRepository {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_sources WHERE program_id=?)")
                 .bind(program_id)
                 .fetch_one(&mut *read)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(found)
     }
@@ -264,7 +270,8 @@ impl LearningRepository {
         )
         .bind(id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         // Batch children once per program instead of issuing two queries per lesson.
         let mut blocks_by_lesson: HashMap<String, Vec<LearningBlockDto>> = HashMap::new();
         for b in sqlx::query(
@@ -274,7 +281,8 @@ impl LearningRepository {
         )
         .bind(id)
         .fetch_all(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             blocks_by_lesson
                 .entry(b.get("lesson_id"))
@@ -287,7 +295,8 @@ impl LearningRepository {
         for m in sqlx::query("SELECT * FROM learning_modules WHERE program_id=? ORDER BY ordinal")
             .bind(id)
             .fetch_all(&mut *connection)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             let mid: String = m.get("id");
             let mut ls = Vec::new();
@@ -325,7 +334,8 @@ impl LearningRepository {
         let sources = sqlx::query(sqlx::AssertSqlSafe(sources_query))
             .bind(id)
             .fetch_all(&mut *connection)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| LearningSourceDto {
                 id: r.get("id"),
@@ -374,7 +384,8 @@ impl LearningRepository {
         sqlx::query("DELETE FROM learning_programs WHERE id=?")
             .bind(id)
             .execute(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -439,7 +450,7 @@ pub(super) async fn insert_source(
         .replace('\r', "\n")
         .trim()
         .to_owned();
-    sqlx::query("INSERT INTO learning_sources(id,program_id,title,url,excerpt,acquired_at) VALUES(?,?,?,?,?,?)").bind(&source.id).bind(program_id).bind(source.title.trim()).bind(&source.url).bind(&preview).bind(source.acquired_at).execute(&mut **tx).await?;
+    sqlx::query("INSERT INTO learning_sources(id,program_id,title,url,excerpt,acquired_at) VALUES(?,?,?,?,?,?)").bind(&source.id).bind(program_id).bind(source.title.trim()).bind(&source.url).bind(&preview).bind(source.acquired_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let kind = if source.url.is_some() {
         "web"
     } else {
@@ -468,10 +479,10 @@ pub(super) async fn insert_source(
         .or(source.url.as_deref());
     let digest = sha256_hex(&text);
     sqlx::query("INSERT INTO learning_source_library(id,program_id,kind,origin,requested_url,freshness_policy,active_version_id,pending_version_id,revision,created_at,updated_at,added_by,found_by_search) VALUES(?,?,?,?,?,?,?,NULL,0,?,?,?,?)")
-        .bind(&source.id).bind(program_id).bind(kind).bind(origin).bind(requested_url).bind(policy).bind(&source.id).bind(source.acquired_at).bind(source.acquired_at).bind(sourcework_core::domain::learning::claim_review::SourceAddedBy::Outline.as_str()).bind(reference.is_some_and(|r| r.found)).execute(&mut **tx).await?;
+        .bind(&source.id).bind(program_id).bind(kind).bind(origin).bind(requested_url).bind(policy).bind(&source.id).bind(source.acquired_at).bind(source.acquired_at).bind(sourcework_core::domain::learning::claim_review::SourceAddedBy::Outline.as_str()).bind(reference.is_some_and(|r| r.found)).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let publisher = reference.and_then(|r| r.captured.publisher.as_deref());
     sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,publisher,requested_url,resolved_url,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at) VALUES(?,?,?,1,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(&source.id).bind(program_id).bind(&source.id).bind(source.title.trim()).bind(publisher).bind(requested_url).bind(resolved_url).bind(&text).bind(crate::references::sources::excerpt_of(&text)).bind(&digest).bind(text.split_whitespace().count() as i64).bind(reference.is_none() as i64).bind(reference.map(|r| r.captured.extraction_version.as_str()).unwrap_or("program_seed_bounded_v1")).bind(source.acquired_at).execute(&mut **tx).await?;
+        .bind(&source.id).bind(program_id).bind(&source.id).bind(source.title.trim()).bind(publisher).bind(requested_url).bind(resolved_url).bind(&text).bind(crate::references::sources::excerpt_of(&text)).bind(&digest).bind(text.split_whitespace().count() as i64).bind(reference.is_none() as i64).bind(reference.map(|r| r.captured.extraction_version.as_str()).unwrap_or("program_seed_bounded_v1")).bind(source.acquired_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let signals = reference.map_or_else(
         || capture::not_extracted(capture::SEED_WITHOUT_CAPTURE),
         |r| r.captured.signals.clone(),

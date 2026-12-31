@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use sourcework_core::domain::learning::claim_review::{LessonReview, LessonReviewState};
-use sourcework_core::shared::persistence::Database;
 use sourcework_learning::repository::LearningRepository;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 use super::*;
@@ -58,14 +58,12 @@ async fn ready_review(pool: &SqlitePool, db: &Database) -> String {
 async fn a_new_draft_written_while_the_hold_waits_for_the_write_lock_is_kept() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("audit.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());

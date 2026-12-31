@@ -3,16 +3,16 @@ use super::document::ops;
 use sourcework_core::shared::error::AppError;
 
 use sourcework_core::application::ports::{
-    DocumentMetadataMutationPort, DocumentMetadataRepository, DocumentRepositoryPort,
-    RepositoryPort,
+    DocumentMetadataCatalog, DocumentMetadataMutationPort, DocumentMetadataRepository,
+    DocumentRepositoryPort, RepositoryPort,
 };
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 use std::time::Duration;
 
 async fn repository() -> (DocumentRepository, SqlitePool) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -537,7 +537,7 @@ async fn a_delete_waiting_behind_a_held_write_lock_outlasts_the_busy_timeout() {
     const BUSY_TIMEOUT: Duration = Duration::from_millis(100);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("documents.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()

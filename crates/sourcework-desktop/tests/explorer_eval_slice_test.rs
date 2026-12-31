@@ -25,10 +25,10 @@ use sourcework_core::application::services::model_contract::reply::{
 use sourcework_core::application::services::model_contract::shown::Kind;
 use sourcework_core::application::services::tool_handles::FolderFile;
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
 use sourcework_core::shared::AppError;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

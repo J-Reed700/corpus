@@ -69,12 +69,11 @@ mod resolution;
 pub use inventory::revisions::live_revision_fixture;
 #[cfg(any(test, feature = "test-support"))]
 pub async fn live_inventory_fixture(llm: &dyn LLMPort, content: &[Value]) -> Result<Value> {
-    let db =
-        sourcework_core::shared::persistence::Database::new(crate::test_support::pool().await?);
+    let db = sourcework_runtime::persistence::Database::new(crate::test_support::pool().await?);
     let (_, job, _) = test_support::setup(&db).await?;
     crate::lesson_progress::run(
-        &sourcework_core::shared::runtime::jobs::JobContext::detached(
-            &sourcework_core::shared::runtime::jobs::JobStore::new(db.clone()),
+        &sourcework_runtime::jobs::JobContext::detached(
+            &sourcework_runtime::jobs::JobStore::new(db.clone()),
             &job,
         )
         .await?,

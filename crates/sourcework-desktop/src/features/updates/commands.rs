@@ -1,7 +1,7 @@
 //! Tauri commands for checking GitHub Releases for updates and reading current version info.
 
 use crate::features::updates::dto::{UpdateInfoDto, VersionInfoDto};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::UpdatesState;
 use sourcework_core::shared::error::Result;
 use tauri::State;
 
@@ -20,11 +20,8 @@ use tauri::State;
 /// # Architecture
 ///
 /// Thin controller delegating to `CheckForUpdatesUseCase` (DDD pattern)
-pub async fn check_for_updates(container: State<'_, Container>) -> Result<UpdateInfoDto> {
-    let use_case = container.check_for_updates_use_case();
-    let update_info = use_case.execute().await?;
-
-    Ok(update_info)
+pub async fn check_for_updates(state: State<'_, UpdatesState>) -> Result<UpdateInfoDto> {
+    state.check_for_updates_use_case.execute().await
 }
 
 /// Returns detailed current version information
@@ -42,34 +39,22 @@ pub async fn check_for_updates(container: State<'_, Container>) -> Result<Update
 /// # Architecture
 ///
 /// Thin controller delegating to `GetCurrentVersionUseCase` (DDD pattern)
-pub async fn get_version_info(container: State<'_, Container>) -> Result<VersionInfoDto> {
-    // 1. Get use case from container
-    let use_case = container.get_version_info_use_case();
-
-    // 2. Execute use case
-    let version_info = use_case.execute().await?;
-
-    Ok(version_info)
+pub async fn get_version_info(state: State<'_, UpdatesState>) -> Result<VersionInfoDto> {
+    state.get_version_info_use_case.execute().await
 }
 
 /// Check for updates implementation for gateway pattern
 ///
 /// This async function is called directly by the gateway adapter.
-/// Takes &Container instead of State<'_, Container>.
-pub async fn check_for_updates_impl(container: &Container) -> Result<UpdateInfoDto> {
-    let use_case = container.check_for_updates_use_case();
-    let update_info = use_case.execute().await?;
-
-    Ok(update_info)
+/// Takes `&UpdatesState` instead of `State<'_, UpdatesState>`.
+pub async fn check_for_updates_impl(state: &UpdatesState) -> Result<UpdateInfoDto> {
+    state.check_for_updates_use_case.execute().await
 }
 
 /// Get version info implementation for gateway pattern
 ///
 /// This async function is called directly by the gateway adapter.
-/// Takes &Container instead of State<'_, Container>.
-pub async fn get_version_info_impl(container: &Container) -> Result<VersionInfoDto> {
-    let use_case = container.get_version_info_use_case();
-    let version_info = use_case.execute().await?;
-
-    Ok(version_info)
+/// Takes `&UpdatesState` instead of `State<'_, UpdatesState>`.
+pub async fn get_version_info_impl(state: &UpdatesState) -> Result<VersionInfoDto> {
+    state.get_version_info_use_case.execute().await
 }

@@ -8,33 +8,30 @@ use tauri::{
 
 use crate::features::vault::events::VaultConflictDto;
 use crate::features::vault::watcher::RescanSummary;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::VaultState;
 use sourcework_core::shared::ipc::ApiError;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn rescan_vault(container: State<'_, Container>) -> Result<RescanSummary, ApiError> {
-    container.rescan_vault().await.map_err(ApiError::from)
+pub async fn rescan_vault(state: State<'_, VaultState>) -> Result<RescanSummary, ApiError> {
+    state.rescan_vault().await.map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_vault_conflicts(
-    container: State<'_, Container>,
+    state: State<'_, VaultState>,
 ) -> Result<Vec<VaultConflictDto>, ApiError> {
-    container
-        .list_vault_conflicts()
-        .await
-        .map_err(ApiError::from)
+    state.list_vault_conflicts().await.map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn dismiss_vault_conflicts(
-    container: State<'_, Container>,
+    state: State<'_, VaultState>,
     ids: Vec<String>,
 ) -> Result<(), ApiError> {
-    container
+    state
         .dismiss_vault_conflicts(ids)
         .await
         .map_err(ApiError::from)

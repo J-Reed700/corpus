@@ -6,9 +6,9 @@ use crate::content_verification::UnverifiedPolicy;
 use crate::lessons::claim_reviews::repository::{load_in, LessonScope};
 use crate::repository::verified_text::policies_in;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
 use sourcework_core::shared::text::same_text;
 use sourcework_core::shared::text::segmentation::sentences;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::{HashMap, HashSet};
 
@@ -33,7 +33,7 @@ async fn unverified_candidates_inner(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .filter_map(|(lesson_id, count)| usize::try_from(count).ok().map(|n| (lesson_id, n)))
     .collect();
@@ -77,7 +77,8 @@ async fn unverified_candidates_inner(
         )
         .bind(serde_json::to_string(&poisoned_lessons)?)
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (lesson_id, ordinal, body) in block_rows {
             if usize::try_from(ordinal).ok().is_some_and(|idx| {
                 poisoned_blocks_by_lesson
@@ -115,7 +116,7 @@ async fn unverified_candidates_inner(
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for row in bank_rows {
             let lesson_id: Option<String> = row.get("lesson_id");
             let source_quote: String = row.get("source_quote");
@@ -157,7 +158,8 @@ async fn sync_disputed_questions_inner(tx: &mut WriteTx, lesson_id: &str) -> Res
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_blocks WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_one(&mut **tx)
-            .await?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     )
     .unwrap_or(0);
     let unverified_questions =

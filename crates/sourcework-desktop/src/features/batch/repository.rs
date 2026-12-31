@@ -1,9 +1,9 @@
 //! Every read and write of `batch_import_items`.
 use super::items::{BatchItem, ItemCounts, ItemState};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::columns::count;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::columns::count;
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{sqlite::SqliteRow, QueryBuilder, Row, Sqlite, SqliteConnection};
 use std::collections::HashMap;
 
@@ -55,7 +55,11 @@ impl BatchItems {
                     .push_bind(target)
                     .push_bind("pending");
             });
-            query_builder.build().execute(&mut **tx).await?;
+            query_builder
+                .build()
+                .execute(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }
@@ -68,7 +72,8 @@ impl BatchItems {
         sqlx::query("SELECT * FROM batch_import_items WHERE job_id=? ORDER BY position")
             .bind(job_id)
             .fetch_all(connection)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .iter()
             .map(parse)
             .collect()
@@ -88,8 +93,7 @@ impl BatchItems {
         let rows = sqlx::query("SELECT job_id, count(*) AS total, sum(status='completed') AS completed, sum(status='failed') AS failed FROM batch_import_items WHERE job_id IN (SELECT value FROM json_each(?)) GROUP BY job_id")
             .bind(ids)
             .fetch_all(&mut *read)
-            .await
-            ?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .iter()
@@ -123,7 +127,8 @@ impl BatchItems {
         )
         .bind(job_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -135,8 +140,7 @@ impl BatchItems {
         let next = sqlx::query("SELECT * FROM batch_import_items WHERE job_id=? AND status='pending' ORDER BY position LIMIT 1")
             .bind(job_id)
             .fetch_optional(&mut *tx)
-            .await
-            ?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .as_ref()
             .map(parse)
             .transpose()?;
@@ -149,7 +153,8 @@ impl BatchItems {
         )
         .bind(&item.id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         item.state = ItemState::Processing;
         Ok(Some(item))
@@ -171,8 +176,7 @@ impl BatchItems {
             .bind(now())
             .bind(item_id)
             .execute(&mut *tx)
-            .await
-            ?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -185,7 +189,8 @@ impl BatchItems {
             .bind(state.as_str())
             .bind(item_id)
             .execute(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -197,8 +202,7 @@ impl BatchItems {
             .bind(now())
             .bind(job_id)
             .execute(&mut **tx)
-            .await
-            ?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .rows_affected();
         Ok(usize::try_from(cancelled).unwrap_or(usize::MAX))
     }
@@ -209,7 +213,8 @@ impl BatchItems {
             .bind(to_job)
             .bind(from_job)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -227,8 +232,7 @@ impl BatchItems {
             .bind(item_id)
             .bind(item_id)
             .execute(&mut **tx)
-            .await
-            ?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .rows_affected();
         Ok(usize::try_from(requeued).unwrap_or(usize::MAX))
     }

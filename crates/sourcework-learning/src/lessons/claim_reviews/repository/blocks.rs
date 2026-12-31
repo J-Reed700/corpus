@@ -2,7 +2,7 @@
 
 use sourcework_core::domain::learning::claim_review::LessonReviewState;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;
 
@@ -45,7 +45,8 @@ pub(crate) async fn section_row(
     .bind(lesson_id)
     .bind(unit_ordinal)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     row.map(|row| {
         Ok(SectionRow {
             program_id: row.get("program_id"),
@@ -66,7 +67,7 @@ pub(crate) async fn section_count(
         .bind(lesson_id)
         .fetch_one(&mut *connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(crate) async fn write_section(
@@ -82,7 +83,8 @@ pub(crate) async fn write_section(
         .bind(lesson_id)
         .bind(ordinal(unit))
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -94,7 +96,8 @@ pub(in crate::lessons::claim_reviews) async fn section_bodies_in(
     let rows = sqlx::query("SELECT ordinal, body FROM learning_blocks WHERE lesson_id=?")
         .bind(lesson_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .iter()
         .filter_map(|row| {
@@ -130,7 +133,7 @@ pub(in crate::lessons::claim_reviews) async fn verification_report(
     .bind(lesson_id)
     .fetch_optional(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::lessons::claim_reviews) async fn write_verification_report(
@@ -148,6 +151,6 @@ pub(in crate::lessons::claim_reviews) async fn write_verification_report(
     .bind(program_id)
     .bind(lesson_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

@@ -17,7 +17,7 @@ use sourcework_core::domain::learning::claim_review::{
     VerdictKind,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const MODEL: &str = "qwen3.5-27b";
 const QUOTE: &str = "A conforming parser rejects a trailing comma.";

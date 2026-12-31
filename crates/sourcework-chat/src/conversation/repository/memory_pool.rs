@@ -111,7 +111,8 @@ impl ConversationRepository {
         )
         .bind(conversation)
         .fetch_optional(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Conversation not found".into()))?;
         // In the order a turn reads them: a folder, then a course.
         let Some(root) = root else {
@@ -122,7 +123,8 @@ impl ConversationRepository {
                     name: sqlx::query_scalar("SELECT title FROM learning_programs WHERE id = ?")
                         .bind(&course)
                         .fetch_optional(&mut *connection)
-                        .await?,
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                     key: course,
                     shares: true,
                 },
@@ -164,7 +166,7 @@ mod tests {
     /// A migrated database with a plain chat and the thread of a review that
     /// has no folder, and the space the plain chat is in.
     async fn plain_chat_and_review_thread() -> (sqlx::SqlitePool, String) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query(

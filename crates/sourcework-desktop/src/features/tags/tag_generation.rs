@@ -11,7 +11,7 @@ use sourcework_core::application::ports::llm_port::InferencePriority;
 use sourcework_core::application::ports::{LLMPort, RepositoryPort, TagServiceTrait};
 use sourcework_core::application::services::completion_input::{complete_text, TextCall};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tracing::warn;
 
@@ -251,7 +251,7 @@ mod tests {
 
     #[tokio::test]
     async fn auto_tagging_above_one_hundred_documents_processes_all_requested() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::raw_sql(

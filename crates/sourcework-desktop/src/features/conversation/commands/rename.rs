@@ -1,6 +1,6 @@
 //! Renaming a conversation.
 
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::shared::error::Result;
 use tauri::State;
 
@@ -12,25 +12,25 @@ use tauri::State;
 /// * `AppError::NotFound` - Conversation ID not found
 /// * `AppError::Other` - Database update failed
 pub async fn rename_conversation_impl(
-    container: &Container,
+    state: &ConversationState,
     conversation_id: String,
     new_title: String,
 ) -> Result<()> {
-    let sanitized_title = super::conversation_title(container, &new_title)?;
-    let service = container.conversation_service();
-    service
-        .rename_conversation(&conversation_id, sanitized_title.clone())
+    let sanitized_title = super::conversation_title(&state.security_context, &new_title)?;
+    state
+        .conversation_service
+        .rename_conversation(&conversation_id, sanitized_title)
         .await?;
 
     Ok(())
 }
 
 /// Tauri command wrapper
-#[tracing::instrument(skip(container), fields(conversation_id = %conversation_id, new_title = %new_title))]
+#[tracing::instrument(skip(state), fields(conversation_id = %conversation_id, new_title = %new_title))]
 pub async fn rename_conversation(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
     new_title: String,
 ) -> Result<()> {
-    rename_conversation_impl(container.inner(), conversation_id, new_title).await
+    rename_conversation_impl(state.inner(), conversation_id, new_title).await
 }

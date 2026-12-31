@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+    use sourcework_runtime::testing::sqlite::migrated_in_memory;
 
     #[tokio::test]
 

@@ -71,7 +71,7 @@ impl HttpFailure {
 
 /// Parses an RFC 9110 `Retry-After` response header (delay-seconds or HTTP-date).
 pub(crate) fn retry_after(headers: &HeaderMap) -> Option<Duration> {
-    sourcework_core::shared::http::parse_retry_after_now(headers)
+    sourcework_http::parse_retry_after_now(headers)
 }
 
 pub(crate) struct Resend<'a> {

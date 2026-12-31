@@ -58,7 +58,8 @@ pub(super) async fn stored_in(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut by_lesson: HashMap<String, Vec<StoredDeepDive>> = HashMap::new();
     for row in &rows {
         by_lesson
@@ -77,7 +78,8 @@ pub(super) async fn stored_for(
     sqlx::query("SELECT * FROM learning_block_deep_dives WHERE lesson_id=? ORDER BY ordinal")
         .bind(lesson_id)
         .fetch_all(&mut *connection)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(stored_of)
         .collect()
@@ -149,7 +151,7 @@ async fn put_in(
     .bind(section_sha256)
     .bind(crate::persistence::now())
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -191,7 +193,8 @@ impl LearningRepository {
         .bind(deep_dive.lesson_id)
         .bind(deep_dive.program_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some((status, preparation)) = found else {
             return Err(section_gone());
         };

@@ -9,7 +9,7 @@ use crate::source_library::LearningSourceLibraryRepository;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::learning::drills::{evidence_units, LessonBrief, LessonSentence};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The mean silent reading rate of adults for non-fiction, in words a minute (Brysbaert, 2019): an outline lesson's
 /// evidence is as much as its planned minutes take to read.

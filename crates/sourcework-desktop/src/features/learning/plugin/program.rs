@@ -1,13 +1,13 @@
 use super::*;
 use crate::features::learning::patient_model::{patiently, PatientModel};
-use sourcework_core::shared::runtime::jobs::Backoff;
+use sourcework_runtime::jobs::Backoff;
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_learning_programs(
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningProgramSummaryDto>, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .list()
         .await
         .map_err(ApiError::from)
@@ -16,9 +16,9 @@ pub async fn list_learning_programs(
 #[specta::specta]
 pub async fn get_learning_program(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .get(&id)
         .await
         .map_err(ApiError::from)
@@ -28,10 +28,10 @@ pub async fn get_learning_program(
 pub async fn get_learning_lesson_evidence(
     program_id: String,
     lesson_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<crate::features::learning::lesson_evidence::LearningLessonEvidenceDto>, ApiError>
 {
-    crate::features::learning::lesson_evidence::get(container.database(), &program_id, &lesson_id)
+    crate::features::learning::lesson_evidence::get(state.database(), &program_id, &lesson_id)
         .await
         .map_err(ApiError::from)
 }
@@ -40,12 +40,12 @@ pub async fn get_learning_lesson_evidence(
 #[specta::specta]
 pub async fn get_learning_outline_evidence(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<
     Option<crate::features::learning::outline_evidence_view::LearningOutlineEvidenceDto>,
     ApiError,
 > {
-    crate::features::learning::outline_evidence_view::get(container.database(), &program_id)
+    crate::features::learning::outline_evidence_view::get(state.database(), &program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -58,10 +58,10 @@ pub async fn generate_learning_program(
     on_progress: tauri::ipc::Channel<
         crate::features::learning::outline_progress::LearningOutlineProgressDto,
     >,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
     service::validate_request(&request).map_err(ApiError::from)?;
-    let run = container
+    let run = state
         .outline_run_registry()
         .register_generate(
             request_id,
@@ -77,7 +77,7 @@ pub async fn generate_learning_program(
         .run(async {
             progress
                 .stage(crate::features::learning::outline_progress::OutlineStage::ReadingSources);
-            let deps = source_deps(&container);
+            let deps = source_deps(&state);
             let sources = crate::features::learning::sources::acquire(&deps, &request).await?;
             progress.stage(crate::features::learning::outline_progress::OutlineStage::LoadingModel);
             let requirements = model_requirements::outline(request.course_depth);
@@ -85,7 +85,7 @@ pub async fn generate_learning_program(
             // `patient_model`. A refusal, such as no Learning model or too
             // small a window, is not an outage and fails once.
             let pin = patiently(progress.as_ref(), Backoff::default(), |_| {
-                container.learning_llm(requirements.clone())
+                state.learning_llm(requirements.clone())
             })
             .await?;
             progress.model(pin.llm.model_name());
@@ -98,16 +98,16 @@ pub async fn generate_learning_program(
             // Supported outline assertions are weighed for their sources'
             // standing, as a lesson's claims are.
             crate::features::learning::content_verification::with_outline_trust(
-                container.database().clone(),
+                state.database().clone(),
                 service::generate_with_references_and_progress(
-                    &LearningRepository::new(container.database().clone()),
-                    &container.draft_run_registry(),
+                    &LearningRepository::new(state.database().clone()),
+                    &state.draft_run_registry(),
                     &llm,
                     request,
                     sources.sources,
                     &sources.references,
                     progress,
-                    Some(container.web_service().as_ref()),
+                    Some(state.web_service().as_ref()),
                 ),
             )
             .await
@@ -138,14 +138,14 @@ pub async fn repair_learning_outline(
     on_progress: tauri::ipc::Channel<
         crate::features::learning::outline_progress::LearningOutlineProgressDto,
     >,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
     uuid::Uuid::parse_str(&request.program_id).map_err(|_| {
         ApiError::from(sourcework_core::shared::error::AppError::InvalidInput(
             "Invalid program ID".into(),
         ))
     })?;
-    let run = container
+    let run = state
         .outline_run_registry()
         .register_repair(request_id, request.program_id.clone(), move |update| {
             let _ = on_progress.send(update);
@@ -157,7 +157,7 @@ pub async fn repair_learning_outline(
             progress.stage(crate::features::learning::outline_progress::OutlineStage::LoadingModel);
             let requirements = model_requirements::outline_repair();
             let pin = patiently(progress.as_ref(), Backoff::default(), |_| {
-                container.learning_llm(requirements.clone())
+                state.learning_llm(requirements.clone())
             })
             .await?;
             progress.model(pin.llm.model_name());
@@ -168,14 +168,14 @@ pub async fn repair_learning_outline(
             )?;
             let llm = PatientModel::new(pin.llm.as_ref(), progress.as_ref());
             crate::features::learning::content_verification::with_outline_trust(
-                container.database().clone(),
+                state.database().clone(),
                 crate::features::learning::outline_draft::repair_saved(
-                    &LearningRepository::new(container.database().clone()),
-                    &container.draft_run_registry(),
+                    &LearningRepository::new(state.database().clone()),
+                    &state.draft_run_registry(),
                     &llm,
                     &request,
                     progress,
-                    Some(container.web_service().as_ref()),
+                    Some(state.web_service().as_ref()),
                 ),
             )
             .await
@@ -201,33 +201,33 @@ pub async fn repair_learning_outline(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_learning_outline_runs(
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<crate::features::learning::outline_progress::LearningOutlineRunsSnapshotDto, ApiError> {
-    Ok(container.outline_run_registry().snapshot_runs())
+    Ok(state.outline_run_registry().snapshot_runs())
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_learning_outline(
     request_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<bool, ApiError> {
     uuid::Uuid::parse_str(&request_id).map_err(|_| {
         ApiError::from(sourcework_core::shared::error::AppError::InvalidInput(
             "Invalid outline request ID".into(),
         ))
     })?;
-    Ok(container.outline_run_registry().cancel(&request_id))
+    Ok(state.outline_run_registry().cancel(&request_id))
 }
 #[tauri::command]
 #[specta::specta]
 pub async fn accept_learning_program(
     request: AcceptLearningProgramRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
     service::accept(
-        &LearningRepository::new(container.database().clone()),
-        &container.draft_run_registry(),
+        &LearningRepository::new(state.database().clone()),
+        &state.draft_run_registry(),
         request,
     )
     .await
@@ -237,9 +237,9 @@ pub async fn accept_learning_program(
 #[specta::specta]
 pub async fn prepare_learning_lesson(
     request: PrepareLearningLessonRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
-    let program = LearningRepository::new(container.database().clone())
+    let program = LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -272,16 +272,16 @@ pub async fn prepare_learning_lesson(
     };
     let job_repo =
         crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-            container.database().clone(),
+            state.database().clone(),
         );
     let job = job_repo
         .start_lesson_job(&job_request)
         .await
         .map_err(ApiError::from)?;
-    container.jobs().submitted(&job.id).await;
+    state.jobs().submitted(&job.id).await;
     // Acknowledge the durable request immediately. Source refresh, model calls,
     // and publication belong to the worker; the UI observes the saved job.
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -291,7 +291,7 @@ pub async fn prepare_learning_lesson(
 #[specta::specta]
 pub async fn prepare_learning_module(
     request: PrepareLearningModuleRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
     let operation_id = crate::features::learning::curriculum_repository::stable_job_operation_id(
         &request.program_id,
@@ -299,7 +299,7 @@ pub async fn prepare_learning_module(
         request.expected_revision,
     );
     let jobs = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .start_module_jobs(&StartLearningModuleJobsRequestDto {
         operation_id,
@@ -310,9 +310,9 @@ pub async fn prepare_learning_module(
     .await
     .map_err(ApiError::from)?;
     for job in &jobs {
-        container.jobs().submitted(&job.id).await;
+        state.jobs().submitted(&job.id).await;
     }
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -322,16 +322,16 @@ pub async fn prepare_learning_module(
 #[specta::specta]
 pub async fn prepare_learning_lessons(
     request: StartLearningLessonsJobsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningGenerationJob>, ApiError> {
     let jobs = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .start_selected_lesson_jobs(&request)
     .await
     .map_err(ApiError::from)?;
     for job in &jobs {
-        container.jobs().submitted(&job.id).await;
+        state.jobs().submitted(&job.id).await;
     }
     Ok(jobs)
 }
@@ -340,18 +340,18 @@ pub async fn prepare_learning_lessons(
 #[specta::specta]
 pub async fn prepare_learning_ahead(
     request: PrepareLearningAheadRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
     let jobs = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .start_jobs_ahead(&request.program_id, &request.lesson_id)
     .await
     .map_err(ApiError::from)?;
     for job in &jobs {
-        container.jobs().submitted(&job.id).await;
+        state.jobs().submitted(&job.id).await;
     }
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -361,32 +361,29 @@ pub async fn prepare_learning_ahead(
 #[specta::specta]
 pub async fn complete_learning_lesson(
     request: CompleteLearningLessonRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
-    service::complete(
-        &LearningRepository::new(container.database().clone()),
-        request,
-    )
-    .await
-    .map_err(ApiError::from)
+    service::complete(&LearningRepository::new(state.database().clone()), request)
+        .await
+        .map_err(ApiError::from)
 }
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_learning_program(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<(), ApiError> {
     uuid::Uuid::parse_str(&id).map_err(|_| {
         ApiError::from(sourcework_core::shared::error::AppError::InvalidInput(
             "Invalid program ID".into(),
         ))
     })?;
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .delete(&id)
         .await
         .map_err(ApiError::from)?;
     // The course's evidence index goes with it (§3.4).
-    if let Some(courses) = container.course_indexes() {
+    if let Some(courses) = state.course_indexes() {
         courses.delete(&id).await;
     }
     Ok(())

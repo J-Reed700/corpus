@@ -4,7 +4,7 @@
 use super::index::dto::FolderIndexStatusDto;
 use super::index::manager::FolderIndexManager;
 use super::{dto::*, edit, folders, fs};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ExplorerState;
 use sourcework_core::shared::fs::scope::Scope;
 use sourcework_core::shared::{ipc::ApiError, AppError};
 use std::sync::Arc;
@@ -51,7 +51,7 @@ async fn open_safe_explorer_scope(
 }
 
 async fn is_known_explorer_root(
-    database: &sourcework_core::shared::persistence::Database,
+    database: &sourcework_runtime::persistence::Database,
     canonical_root: &str,
 ) -> Result<bool, ApiError> {
     folders::is_known(database, canonical_root)
@@ -60,14 +60,14 @@ async fn is_known_explorer_root(
 }
 
 async fn is_authorized_explorer_root(
-    container: &Container,
+    state: &ExplorerState,
     canonical_root: &str,
 ) -> Result<bool, ApiError> {
-    if is_known_explorer_root(container.database(), canonical_root).await? {
+    if is_known_explorer_root(&state.database, canonical_root).await? {
         return Ok(true);
     }
-    container
-        .git_review()
+    state
+        .git_review
         .has_review_for_root(canonical_root)
         .await
         .map_err(ApiError::from)
@@ -78,7 +78,7 @@ async fn is_authorized_explorer_root(
 /// via the native OS picker).
 #[cfg(test)]
 async fn open_known_explorer_scope_for_db(
-    database: &sourcework_core::shared::persistence::Database,
+    database: &sourcework_runtime::persistence::Database,
     data_dir: std::path::PathBuf,
     root: String,
 ) -> Result<Scope, ApiError> {
@@ -91,9 +91,9 @@ async fn open_known_explorer_scope_for_db(
     Ok(scope)
 }
 
-async fn open_known_explorer_scope(container: &Container, root: String) -> Result<Scope, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
-    if !is_authorized_explorer_root(container, &scope.root_string()).await? {
+async fn open_known_explorer_scope(state: &ExplorerState, root: String) -> Result<Scope, ApiError> {
+    let scope = open_safe_explorer_scope(root, state.data_dir.clone()).await?;
+    if !is_authorized_explorer_root(state, &scope.root_string()).await? {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Sourcework only accesses folders you've opened in Explorer.".to_string(),
         )));
@@ -112,7 +112,7 @@ async fn open_known_explorer_scope(container: &Container, root: String) -> Resul
 pub async fn explorer_pick_folder<R: Runtime>(
     app: AppHandle<R>,
     default_path: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<Option<ExplorerRootDto>, ApiError> {
     let picked = tokio::task::spawn_blocking(move || {
         let mut dialog = app.dialog().file().set_title("Choose a folder");
@@ -142,8 +142,8 @@ pub async fn explorer_pick_folder<R: Runtime>(
         return Ok(None);
     };
     let root = picked_path.to_string_lossy().into_owned();
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
-    folders::record_open(container.database(), &scope.root_string())
+    let scope = open_safe_explorer_scope(root, state.data_dir.clone()).await?;
+    folders::record_open(&state.database, &scope.root_string())
         .await
         .map_err(ApiError::from)?;
     Ok(Some(ExplorerRootDto {
@@ -156,9 +156,9 @@ pub async fn explorer_pick_folder<R: Runtime>(
 #[specta::specta]
 pub async fn explorer_resolve_root(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerRootDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), path).await?;
+    let scope = open_known_explorer_scope(state.inner(), path).await?;
     Ok(ExplorerRootDto {
         root: scope.root_string(),
         name: scope.name(),
@@ -170,9 +170,9 @@ pub async fn explorer_resolve_root(
 pub async fn explorer_list_dir(
     root: String,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerListingDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || fs::list_dir(&scope, &path)).await
 }
 
@@ -203,9 +203,9 @@ impl specta::Type for ExplorerBinaryResponse {
 pub async fn explorer_read_file(
     root: String,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerFileDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || fs::read_file(&scope, &path)).await
 }
 
@@ -217,9 +217,9 @@ pub async fn explorer_read_file(
 pub async fn explorer_read_file_bytes(
     root: String,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerBinaryResponse, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     let bytes = blocking(move || fs::read_file_bytes(&scope, &path)).await?;
     Ok(ExplorerBinaryResponse::new(bytes))
 }
@@ -235,9 +235,9 @@ pub async fn explorer_save_file(
     path: String,
     expected_fingerprint: String,
     text: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<SaveOutcomeDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || edit::save_file(&scope, true, &path, &expected_fingerprint, &text)).await
 }
 
@@ -249,9 +249,9 @@ pub async fn explorer_save_file(
 pub async fn explorer_locate_file(
     root: String,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<Vec<String>, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || fs::locate_file(&scope, &path)).await
 }
 
@@ -263,9 +263,9 @@ pub async fn explorer_search(
     regex: bool,
     path_prefix: Option<String>,
     max_results: Option<u32>,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerSearchResultDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || {
         fs::search(
             &scope,
@@ -287,24 +287,24 @@ pub async fn explorer_search(
 pub async fn set_conversation_explorer_root(
     conversation_id: String,
     root: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<(), ApiError> {
     let canonical = match root {
         Some(root) => Some(
-            open_known_explorer_scope(container.inner(), root)
+            open_known_explorer_scope(state.inner(), root)
                 .await?
                 .root_string(),
         ),
         None => None,
     };
-    folders::bind_thread(container.database(), &conversation_id, canonical.as_deref())
+    folders::bind_thread(&state.database, &conversation_id, canonical.as_deref())
         .await
         .map_err(ApiError::from)
 }
 
 /// The app's folder index manager, which the composition root owns.
-fn index_manager(container: &Container) -> Result<Arc<FolderIndexManager>, ApiError> {
-    container.folder_index().cloned().ok_or_else(|| {
+fn index_manager(state: &ExplorerState) -> Result<Arc<FolderIndexManager>, ApiError> {
+    state.folder_index.clone().ok_or_else(|| {
         ApiError::from(AppError::ServiceNotAvailable(
             "The folder index is not available.".into(),
         ))
@@ -321,14 +321,14 @@ fn index_manager(container: &Container) -> Result<Arc<FolderIndexManager>, ApiEr
 #[specta::specta]
 pub async fn explorer_index_open(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
     let canonical = scope.root_string();
-    if let Err(error) = folders::record_open(container.database(), &canonical).await {
+    if let Err(error) = folders::record_open(&state.database, &canonical).await {
         tracing::warn!(%error, "Could not update Explorer folder last_opened_at");
     }
-    index_manager(&container)?
+    index_manager(&state)?
         .open(&canonical)
         .await
         .map_err(ApiError::from)
@@ -337,8 +337,8 @@ pub async fn explorer_index_open(
 /// Closes the open folder's index: its watcher, task and database.
 #[tauri::command]
 #[specta::specta]
-pub async fn explorer_index_close(container: State<'_, Container>) -> Result<(), ApiError> {
-    index_manager(&container)?.close().await;
+pub async fn explorer_index_close(state: State<'_, ExplorerState>) -> Result<(), ApiError> {
+    index_manager(&state)?.close().await;
     Ok(())
 }
 
@@ -346,10 +346,10 @@ pub async fn explorer_index_close(container: State<'_, Container>) -> Result<(),
 #[specta::specta]
 pub async fn explorer_index_status(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
-    index_manager(&container)?
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
+    index_manager(&state)?
         .status(&scope.root_string())
         .await
         .map_err(ApiError::from)
@@ -360,10 +360,10 @@ pub async fn explorer_index_status(
 #[specta::specta]
 pub async fn explorer_index_rebuild(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let scope = open_known_explorer_scope(container.inner(), root).await?;
-    index_manager(&container)?
+    let scope = open_known_explorer_scope(state.inner(), root).await?;
+    index_manager(&state)?
         .rebuild(&scope.root_string())
         .await
         .map_err(ApiError::from)
@@ -374,10 +374,10 @@ pub async fn explorer_index_rebuild(
 #[tauri::command]
 #[specta::specta]
 pub async fn explorer_folders_list(
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<ExplorerFolderListDto, ApiError> {
-    let manager = index_manager(&container)?;
-    folders::list(container.database(), &manager)
+    let manager = index_manager(&state)?;
+    folders::list(&state.database, &manager)
         .await
         .map_err(ApiError::from)
 }
@@ -388,9 +388,9 @@ pub async fn explorer_folders_list(
 pub async fn explorer_folder_rename(
     root: String,
     name: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<(), ApiError> {
-    folders::rename(container.database(), &root, &name)
+    folders::rename(&state.database, &root, &name)
         .await
         .map_err(ApiError::from)
 }
@@ -400,9 +400,9 @@ pub async fn explorer_folder_rename(
 pub async fn explorer_folder_set_pinned(
     root: String,
     pinned: bool,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<(), ApiError> {
-    folders::set_pinned(container.database(), &root, pinned)
+    folders::set_pinned(&state.database, &root, pinned)
         .await
         .map_err(ApiError::from)
 }
@@ -414,9 +414,9 @@ pub async fn explorer_folder_set_pinned(
 pub async fn explorer_folder_set_last_thread(
     root: String,
     conversation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<(), ApiError> {
-    folders::remember_thread(container.database(), &root, &conversation_id)
+    folders::remember_thread(&state.database, &root, &conversation_id)
         .await
         .map_err(ApiError::from)
 }
@@ -430,9 +430,9 @@ pub async fn explorer_folder_set_settings(
     root: String,
     instructions: String,
     space_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<u32, ApiError> {
-    let moved = folders::set_settings(container.database(), &root, &instructions, &space_id)
+    let moved = folders::set_settings(&state.database, &root, &instructions, &space_id)
         .await
         .map_err(ApiError::from)?;
     Ok(u32::try_from(moved).unwrap_or(u32::MAX))
@@ -444,9 +444,9 @@ pub async fn explorer_folder_set_settings(
 #[specta::specta]
 pub async fn explorer_folder_delete_index(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<(), ApiError> {
-    let manager = index_manager(&container)?;
+    let manager = index_manager(&state)?;
     folders::delete_index(&manager, &root)
         .await
         .map_err(ApiError::from)
@@ -459,12 +459,12 @@ pub async fn explorer_folder_delete_index(
 pub async fn explorer_folder_remove(
     root: String,
     delete_threads: bool,
-    container: State<'_, Container>,
+    state: State<'_, ExplorerState>,
 ) -> Result<u32, ApiError> {
-    let manager = index_manager(&container)?;
+    let manager = index_manager(&state)?;
     let deleted = folders::remove(
-        container.database(),
-        container.inner(),
+        &state.database,
+        state.folder_threads(),
         &manager,
         &root,
         delete_threads,
@@ -477,9 +477,9 @@ pub async fn explorer_folder_remove(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("explorer")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
+            let state = app.state::<ExplorerState>().inner().clone();
             // Registration resumes the builds the last process left running.
-            if let Some(manager) = container.folder_index() {
+            if let Some(manager) = &state.folder_index {
                 let window = app.clone();
                 manager.on_folder_changed(Arc::new(move |status: &FolderIndexStatusDto| {
                     use tauri::Emitter;
@@ -487,9 +487,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                         tracing::debug!(%error, "Could not publish a folder index update");
                     }
                 }));
-                tauri::async_runtime::block_on(
-                    container.jobs().register_all(vec![manager.job_kind()]),
-                );
+                tauri::async_runtime::block_on(state.jobs.register_all(vec![manager.job_kind()]));
             }
             Ok(())
         })
@@ -521,12 +519,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::persistence::Database;
     use sourcework_core::shared::ErrorCode;
+    use sourcework_runtime::persistence::Database;
 
     #[tokio::test]
     async fn explorer_known_scope_rejects_unopened_and_app_data_and_allows_known_folder() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool);

@@ -32,8 +32,8 @@ use sourcework_core::domain::learning::drills::{
     LessonBrief, LessonSentence, LineSpan, Material, PatternDue, Proof, Severity,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobContext, JobStore};
+use sourcework_runtime::jobs::{JobContext, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -1080,11 +1080,15 @@ pub(super) async fn stock_on(db: &Database, id: &str, spec: &DrillSpec) -> Resul
 pub(super) async fn built_drill(pool: &SqlitePool) -> Result<Option<StoredDrill>> {
     let id: Option<String> = sqlx::query_scalar("SELECT id FROM learning_drills")
         .fetch_optional(pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let Some(id) = id else {
         return Ok(None);
     };
-    let mut connection = pool.acquire().await?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repository::find_in(&mut connection, &id).await
 }
 
@@ -1195,7 +1199,7 @@ impl Waiting {
         model: &ScriptedModel,
         runner: Option<&FakeRunner>,
         grader: &FakeGrader,
-    ) -> Result<sourcework_core::shared::runtime::jobs::JobOutcome> {
+    ) -> Result<sourcework_runtime::jobs::JobOutcome> {
         let (attempt, stored) = attempts::waiting(&self.db, &self.attempt)
             .await?
             .ok_or_else(|| AppError::InternalError("The attempt is not waiting.".into()))?;
@@ -1595,7 +1599,7 @@ pub(super) async fn lesson_titled(
         .bind(title)
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Gives the lesson `lesson_id` these teaching blocks, in order: a kind, a body and the source versions it cites each.
@@ -1613,7 +1617,7 @@ pub(super) async fn add_blocks(
             .bind(*body)
             .bind(serde_json::to_string(cited).unwrap_or_default())
             .execute(pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -1630,7 +1634,7 @@ pub(super) async fn prepare_lesson(
         .execute(pool)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// A spec for code in Python on a new course from [`course`], built from its spacing lesson.
@@ -1662,7 +1666,7 @@ pub(super) async fn lessons_of(pool: &SqlitePool, program_id: &str) -> Result<Ve
         .bind(program_id)
         .fetch_all(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Records that the lesson `lesson_id` of the course `program_id` does not fit `material`, on the lesson's basis now.
@@ -1714,7 +1718,7 @@ pub(super) async fn set_state(pool: &SqlitePool, lesson_id: &str, state: &str) -
         .execute(pool)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The patterns of a drill's key, each once and in the key's order, as the schedule holds them back while the drill
@@ -1747,5 +1751,5 @@ pub(super) async fn schedule_pattern(
         .execute(pool)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }

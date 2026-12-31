@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::conversation_names::ConversationNames;
 use sourcework_core::application::services::model_contract::shown::Record;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::Row;
 
 fn invalid(error: impl std::fmt::Display) -> AppError {
@@ -22,7 +22,8 @@ impl ConversationNames for ConversationRepository {
         )
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter()
             .map(|row| {
@@ -62,9 +63,11 @@ impl ConversationNames for ConversationRepository {
             .bind(record.under.as_ref().map(|(_, ordinal)| i64::from(*ordinal)))
             .bind(record.reference.to_string())
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 

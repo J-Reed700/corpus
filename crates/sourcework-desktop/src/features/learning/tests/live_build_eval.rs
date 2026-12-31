@@ -15,7 +15,7 @@
 //! `SOURCEWORK_DRILL_EVAL_PATTERNS` default to the app's Standard size: 80 lines and 4 patterns for code, 10 sentences and
 //! 3 patterns for a passage. Code takes each course's own language, or `SOURCEWORK_DRILL_EVAL_LANGUAGE` for every course.
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -29,7 +29,7 @@ use sourcework_core::domain::learning::drills::{
     Material, Origin, PatternDue, Proof, Severity, SourceVerdict,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{JobContext, JobOutcome, JobStore};
+use sourcework_runtime::jobs::{JobContext, JobOutcome, JobStore};
 use tokio_util::sync::CancellationToken;
 
 use super::support::{
@@ -640,7 +640,8 @@ async fn eval_courses(
         let title: String = sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(id)
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let lessons = offered
             .modules
@@ -1021,7 +1022,8 @@ async fn copied_database(path: &str) -> Result<Database> {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool);
     // A copy that a newer build has changed is used as it is.
     if refusal(&database).await? != Some(Refusal::MadeByANewerBuild) {
@@ -1043,7 +1045,8 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool);
     run_migrations(&database).await?;
     database.close().await;
@@ -1067,12 +1070,14 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let changed = sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
         .bind(other)
         .bind(migration.version)
         .execute(&pool)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected();
     assert_eq!(changed, 1);
     pool.close().await;
@@ -1083,7 +1088,8 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
         sqlx::query_scalar("SELECT checksum FROM _sqlx_migrations WHERE version = ?")
             .bind(migration.version)
             .fetch_one(&mut *read)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(stored.as_slice(), &*migration.checksum);
     Ok(())

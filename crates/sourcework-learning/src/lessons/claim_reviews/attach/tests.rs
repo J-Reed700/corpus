@@ -440,7 +440,7 @@ impl sourcework_core::application::ports::BackendTelemetry for Judge {}
 impl sourcework_core::application::ports::PromptCacheControl for Judge {}
 
 struct World {
-    db: sourcework_core::shared::persistence::Database,
+    db: sourcework_runtime::persistence::Database,
     pool: sqlx::SqlitePool,
     program_id: String,
     ledger: MemoryLedger,
@@ -456,7 +456,7 @@ async fn world() -> World {
 
 async fn world_with(claims: Vec<ClaimLedgerEntry>) -> World {
     let pool = tests::pool().await.unwrap();
-    let db = sourcework_core::shared::persistence::Database::new(pool.clone());
+    let db = sourcework_runtime::persistence::Database::new(pool.clone());
     let repo = LearningRepository::new(db.clone());
     let program = tests::fixture();
     repo.create(&program).await.unwrap();

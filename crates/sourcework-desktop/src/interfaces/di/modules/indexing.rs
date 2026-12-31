@@ -1,7 +1,7 @@
 //! The indexing module: indexing files and web pages, transcription and OCR.
 
 use super::CoreModule;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // Application Use Cases - Indexing
@@ -70,7 +70,7 @@ impl IndexingModule {
             Arc::clone(&shared.query_cache),
             web_archive,
         )?;
-        let ocr = crate::features::ocr::di::build(
+        let ocr = sourcework_indexing::ocr::di::build(
             Arc::clone(core.downloaded_models())
                 as Arc<dyn sourcework_core::application::ports::ModelStoragePort>,
             crate::features::llm::engine::sidecar_manager::SidecarBinary::installed_paths(),
@@ -187,6 +187,12 @@ impl IndexingModule {
         &self,
     ) -> &Arc<dyn sourcework_core::application::ports::ContentAddressedStoragePort> {
         &self.indexing.content_storage
+    }
+
+    pub fn named_blob_adoption(
+        &self,
+    ) -> &Arc<dyn sourcework_core::application::ports::NamedBlobAdoption> {
+        &self.indexing.named_blob_adoption
     }
 
     pub fn file_storage(&self) -> &Arc<dyn FileStoragePort> {

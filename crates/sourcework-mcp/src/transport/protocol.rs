@@ -21,7 +21,7 @@ use sourcework_hub::domain::{
 };
 use sourcework_hub::Hub;
 
-use crate::auth::{require_auth, Authenticator};
+use crate::auth::{require_auth, BearerTokens};
 use crate::blobs::{handle_blob_get, handle_blob_head, handle_blob_put};
 use crate::jsonrpc::{
     accepted_notification, error_response, ok_response, JsonRpcRequest, INVALID_PARAMS,
@@ -91,7 +91,7 @@ struct InitializeParams {
 /// [`require_auth`] **before** body limits or body extractors, so
 /// unauthenticated requests are rejected on headers with zero body bytes
 /// buffered.
-pub fn router(hub: Hub, auth: Arc<dyn Authenticator>, security: OriginHostPolicy) -> Router {
+pub fn router(hub: Hub, auth: Arc<BearerTokens>, security: OriginHostPolicy) -> Router {
     let state = AppState { hub };
     let authenticated = Router::new()
         .route(

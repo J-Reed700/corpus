@@ -22,7 +22,7 @@ use sourcework_core::application::contracts::web::{
 use sourcework_core::application::ports::MockWebService;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

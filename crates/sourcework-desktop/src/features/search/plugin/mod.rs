@@ -9,7 +9,7 @@ use crate::features::search::commands as search_commands;
 use crate::features::search::reranker_setup::{
     download_reranker_impl, remove_reranker_impl, reranker_status_impl, RerankerStatusDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::SearchState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -19,10 +19,8 @@ use tauri::{
 /// Report whether the reranker's model is present, and so whether search reranks.
 #[tauri::command]
 #[specta::specta]
-pub async fn reranker_status(
-    container: State<'_, Container>,
-) -> Result<RerankerStatusDto, ApiError> {
-    Ok(reranker_status_impl(&container.models_path()))
+pub async fn reranker_status(state: State<'_, SearchState>) -> Result<RerankerStatusDto, ApiError> {
+    Ok(reranker_status_impl(&state.models_path))
 }
 
 /// Start downloading the reranker's model through the shared download
@@ -30,10 +28,9 @@ pub async fn reranker_status(
 #[tauri::command]
 #[specta::specta]
 pub async fn download_reranker(
-    container: State<'_, Container>,
+    state: State<'_, SearchState>,
 ) -> Result<RerankerStatusDto, ApiError> {
-    let manager = container.download_manager().map_err(ApiError::from)?;
-    download_reranker_impl(manager.as_ref(), &container.models_path())
+    download_reranker_impl(state.download_manager.as_ref(), &state.models_path)
         .await
         .map_err(ApiError::from)
 }
@@ -42,18 +39,14 @@ pub async fn download_reranker(
 /// is downloaded again. Refused while its download is running.
 #[tauri::command]
 #[specta::specta]
-pub async fn remove_reranker(
-    container: State<'_, Container>,
-) -> Result<RerankerStatusDto, ApiError> {
-    let manager = container.download_manager().map_err(ApiError::from)?;
-    let reranker = container.reranker();
+pub async fn remove_reranker(state: State<'_, SearchState>) -> Result<RerankerStatusDto, ApiError> {
     // Stop its server first so nothing holds the file open while it goes
     // (Windows refuses to delete an open file), and again after, in case a
     // search started one in between: on macOS and Linux a server still
     // holding the deleted file keeps its disk space taken.
-    reranker.release().await;
-    let result = remove_reranker_impl(manager.as_ref(), &container.models_path()).await;
-    reranker.release().await;
+    state.reranker.release().await;
+    let result = remove_reranker_impl(state.download_manager.as_ref(), &state.models_path).await;
+    state.reranker.release().await;
     result.map_err(ApiError::from)
 }
 

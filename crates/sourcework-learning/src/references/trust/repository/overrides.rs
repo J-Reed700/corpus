@@ -1,7 +1,7 @@
 use crate::references::trust::overrides::CoveredVersion;
 use sourcework_core::domain::provenance::OverrideScope;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqliteConnection};
 
 /// A version a scope covers: its course and its id.
@@ -24,7 +24,7 @@ pub(in crate::references::trust) async fn source_versions(
     .bind(program_id)
     .bind(source_id)
     .fetch_all(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(covered_ids(&rows))
 }
 
@@ -37,7 +37,7 @@ pub(in crate::references::trust) async fn site_versions(
     )
     .bind(registrable_domain)
     .fetch_all(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(covered_ids(&rows))
 }
 
@@ -57,7 +57,8 @@ pub(in crate::references::trust) async fn site_outcome_counts(
     )
     .bind(serde_json::to_string(sites)?)
     .fetch_all(&mut *read)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(counts)
 }

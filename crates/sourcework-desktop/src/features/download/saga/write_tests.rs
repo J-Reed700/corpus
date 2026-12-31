@@ -5,11 +5,11 @@ use crate::features::download::events::model_download_events::{
 use crate::infrastructure::events::event_bus::EventBus;
 use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
 use chrono::Utc;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 async fn saga_with_downloading_file() -> (DownloadSaga, sqlx::SqlitePool) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());

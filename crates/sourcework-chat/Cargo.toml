@@ -16,10 +16,12 @@ doctest = false
 
 [features]
 default = []
-test-support = ["sourcework-core/test-support", "sourcework-index/test-support"]
+test-support = ["sourcework-core/test-support", "sourcework-index/test-support", "sourcework-runtime/test-support"]
 
 [dependencies]
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
+sourcework-runtime = { path = "../sourcework-runtime" }
 sourcework-index = { path = "../sourcework-index" }
 sourcework-store = { path = "../sourcework-store" }
 aho-corasick = "1.1"
@@ -50,5 +52,6 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
 sourcework-index = { path = "../sourcework-index", features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }

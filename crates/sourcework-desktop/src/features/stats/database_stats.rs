@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use sourcework_core::application::ports::DatabaseStatsPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub struct DatabaseStatsAdapter {
     database: Database,

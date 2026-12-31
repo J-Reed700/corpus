@@ -3,8 +3,8 @@
 use crate::repository::db_error;
 use crate::repository::records::anchor_to_json;
 use sourcework_core::domain::git_review::{Anchor, AnchorStatus, ReviewId};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::Result;
+use sourcework_runtime::persistence::Database;
 
 /// A discussion row for a test to start from, with its first comment.
 pub struct TestDiscussion<'a> {

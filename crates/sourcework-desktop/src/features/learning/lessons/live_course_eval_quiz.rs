@@ -23,8 +23,8 @@ use crate::features::learning::assessment_repository::{
 };
 use crate::features::learning::grade_rationale;
 use crate::features::learning::{quiz_bank_jobs, quiz_blueprints};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStore, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobRuntime, JobStore, RecoveryPolicy};
+use sourcework_runtime::persistence::Database;
 
 #[path = "live_course_eval_quiz_grading.rs"]
 mod grading;
@@ -66,7 +66,7 @@ pub(super) async fn quiz_stage(
     .bind(program_id)
     .bind(&lesson_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let mut staged = None;
     if let Some(job_id) = job_id {
@@ -229,7 +229,7 @@ async fn read_bank(
     .bind(program_id)
     .bind(lesson_id)
     .fetch_all(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut review = BTreeMap::<String, usize>::new();
     let mut items = Vec::new();
     for (id, origin, status) in &rows {

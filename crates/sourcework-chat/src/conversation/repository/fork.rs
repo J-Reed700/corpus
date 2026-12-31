@@ -5,7 +5,7 @@ use super::ConversationRepository;
 use chrono::Utc;
 use sourcework_core::domain::conversation::memory::compute_digest;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 /// What a continuation holds when it opens: the summary standing in for the
 /// thread it carries on from.

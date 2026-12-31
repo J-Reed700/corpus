@@ -16,6 +16,7 @@ doctest = false
 
 [dependencies]
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
 async-trait = { workspace = true }
 # Bounded concurrency for the blob-id lookups that list a change request's
 # files (`buffer_unordered`); every other fan-out is sequential.

@@ -12,9 +12,7 @@ pub use security::auth;
 pub use transport::{jsonrpc, protocol, version};
 pub use wire::{blobs, render, schema, sync};
 
-pub use auth::{
-    generate_bearer_token, hash_token, require_auth, AuthError, Authenticator, BearerTokens,
-};
+pub use auth::{generate_bearer_token, hash_token, require_auth, AuthError, BearerTokens};
 pub use protocol::{router, MAX_JSONRPC_BODY_BYTES, SERVER_NAME, SERVER_VERSION};
 pub use security::{OriginHostPolicy, SecurityConfigError};
 pub use sync::{

@@ -8,7 +8,7 @@ use crate::{
         commands::{self as extraction, ParsedLinksResponse, ResolveLinkResponse},
         dto::DocumentRefDto,
     },
-    interfaces::di::Container,
+    interfaces::di::states::ExtractionState,
 };
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
@@ -21,9 +21,9 @@ use tauri::{
 pub async fn parse_wikilinks(
     text: String,
     source_path: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<ParsedLinksResponse, ApiError> {
-    extraction::parse_wikilinks(text, source_path, container)
+    extraction::parse_wikilinks(text, source_path, state)
         .await
         .map_err(ApiError::from)
 }
@@ -32,9 +32,9 @@ pub async fn parse_wikilinks(
 #[specta::specta]
 pub async fn extract_document_title(
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<Option<String>, ApiError> {
-    extraction::extract_document_title(content, container)
+    extraction::extract_document_title(content, state)
         .await
         .map_err(ApiError::from)
 }
@@ -45,9 +45,9 @@ pub async fn resolve_wikilink(
     target: String,
     source_path: String,
     available_documents: Vec<DocumentRefDto>,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<ResolveLinkResponse, ApiError> {
-    extraction::resolve_wikilink(target, source_path, available_documents, container)
+    extraction::resolve_wikilink(target, source_path, available_documents, state)
         .await
         .map_err(ApiError::from)
 }
@@ -57,9 +57,9 @@ pub async fn resolve_wikilink(
 pub async fn extract_and_resolve_links(
     document_id: String,
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<extraction::ExtractAndResolveResponseDto, ApiError> {
-    extraction::extract_and_resolve_links(document_id, content, container)
+    extraction::extract_and_resolve_links(document_id, content, state)
         .await
         .map_err(ApiError::from)
 }

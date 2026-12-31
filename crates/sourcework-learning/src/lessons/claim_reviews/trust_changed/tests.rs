@@ -62,7 +62,7 @@ impl Published {
 async fn published() -> Published {
     let file = tempfile::tempdir().unwrap();
     let path = file.path().join("held.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()

@@ -18,7 +18,8 @@ pub(super) async fn active_program_exists(
         sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=? AND status='active'")
             .bind(program_id)
             .fetch_optional(connection)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.is_some())
 }
 
@@ -38,7 +39,7 @@ pub(super) async fn ids_in_use(
     .bind(source_id)
     .bind(version_id)
     .fetch_optional(connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(collision.is_some())
 }
 
@@ -47,7 +48,7 @@ pub(super) async fn backfill_legacy(database: &Database, program_id: &str) -> Re
     let waiting: Option<i64> = {
         let mut read = database.begin_read().await?;
         let waiting = sqlx::query_scalar("SELECT 1 FROM learning_source_versions WHERE program_id=? AND extraction_version=? AND content_sha256='' LIMIT 1")
-            .bind(program_id).bind(LEGACY_EXTRACTION).fetch_optional(&mut *read).await?;
+            .bind(program_id).bind(LEGACY_EXTRACTION).fetch_optional(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         waiting
     };
@@ -56,14 +57,16 @@ pub(super) async fn backfill_legacy(database: &Database, program_id: &str) -> Re
     }
     let mut tx = database.begin_write().await?;
     let rows = sqlx::query("SELECT id,full_text FROM learning_source_versions WHERE program_id=? AND extraction_version=? AND content_sha256='' ")
-        .bind(program_id).bind(LEGACY_EXTRACTION).fetch_all(&mut *tx).await?;
+        .bind(program_id).bind(LEGACY_EXTRACTION).fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for row in rows {
         let id: String = row.get("id");
         let text: String = row.get("full_text");
         sqlx::query("UPDATE learning_source_versions SET content_sha256=?,word_count=? WHERE program_id=? AND id=? AND extraction_version=? AND content_sha256='' ")
-            .bind(sha256_hex(&text)).bind(words(&text) as i64).bind(program_id).bind(id).bind(LEGACY_EXTRACTION).execute(&mut *tx).await?;
+            .bind(sha256_hex(&text)).bind(words(&text) as i64).bind(program_id).bind(id).bind(LEGACY_EXTRACTION).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
-    tx.commit().await.map_err(AppError::from)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the active program exists and is now locked by this transaction.
@@ -72,7 +75,8 @@ pub(super) async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> R
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(result.rows_affected() == 1)
 }
 
@@ -83,7 +87,7 @@ pub(super) async fn version_with_digest(
     digest: &str,
 ) -> Result<Option<String>> {
     sqlx::query_scalar("SELECT id FROM learning_source_versions WHERE program_id=? AND source_id=? AND content_sha256=?")
-        .bind(program_id).bind(source_id).bind(digest).fetch_optional(connection).await.map_err(AppError::from)
+        .bind(program_id).bind(source_id).bind(digest).fetch_optional(connection).await.map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(super) async fn next_version_number(
@@ -92,7 +96,7 @@ pub(super) async fn next_version_number(
     source_id: &str,
 ) -> Result<i64> {
     sqlx::query_scalar("SELECT COALESCE(MAX(version_number),0)+1 FROM learning_source_versions WHERE program_id=? AND source_id=?")
-        .bind(program_id).bind(source_id).fetch_one(connection).await.map_err(AppError::from)
+        .bind(program_id).bind(source_id).fetch_one(connection).await.map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// One immutable source version snapshot: each source field alongside its
@@ -115,7 +119,7 @@ pub(super) struct SourceVersionInsert<'a> {
 
 pub(super) async fn insert_version(tx: &mut WriteTx, v: SourceVersionInsert<'_>) -> Result<()> {
     sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,publisher,requested_url,resolved_url,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(v.version_id).bind(v.program_id).bind(v.source_id).bind(v.version_number).bind(v.title).bind(v.publisher).bind(v.requested_url).bind(v.resolved_url).bind(v.full_text).bind(excerpt_of(v.full_text)).bind(v.content_sha256).bind(words(v.full_text) as i64).bind(v.truncated as i64).bind(v.extraction_version).bind(v.acquired_at).execute(&mut **tx).await?;
+        .bind(v.version_id).bind(v.program_id).bind(v.source_id).bind(v.version_number).bind(v.title).bind(v.publisher).bind(v.requested_url).bind(v.resolved_url).bind(v.full_text).bind(excerpt_of(v.full_text)).bind(v.content_sha256).bind(words(v.full_text) as i64).bind(v.truncated as i64).bind(v.extraction_version).bind(v.acquired_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -129,6 +133,6 @@ pub(super) async fn mirror_legacy(
     at: i64,
 ) -> Result<()> {
     sqlx::query("INSERT INTO learning_sources(id,program_id,title,url,excerpt,acquired_at) VALUES(?,?,?,?,?,?)")
-        .bind(id).bind(program).bind(title.trim()).bind(url).bind(excerpt_of(text)).bind(at).execute(&mut **tx).await?;
+        .bind(id).bind(program).bind(title.trim()).bind(url).bind(excerpt_of(text)).bind(at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

@@ -3,14 +3,14 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::SqliteConnection;
 use tracing::{debug, warn};
 
 use super::{db_err, fts_external_content_table, is_blob_hash, SnapshotInfo, EXCLUDED_TABLES};
 use crate::archive::format::ArchiveError;
 use crate::database_repository;
-use sourcework_core::shared::persistence::{open_to_change, open_to_read};
+use sourcework_runtime::persistence::{open_to_change, open_to_read};
 
 /// `VACUUM INTO dest_str` of the live database, onto `dest`.
 pub(super) async fn copy_database(

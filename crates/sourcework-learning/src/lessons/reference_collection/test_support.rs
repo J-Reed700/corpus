@@ -9,7 +9,7 @@ use crate::source_library::CapturedLearningSource;
 use crate::sources::InitialReference;
 use sourcework_core::application::ports::{LibraryChunk, LibraryPassagesPort};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::{HashMap, HashSet};
 
 /// A library holding fixed documents. Search returns the scoped documents'

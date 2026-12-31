@@ -1,26 +1,16 @@
-//! Durable background jobs: one table, one lifecycle, one dispatcher.
+//! Pure contract types, scheduling configs, admission observers, and rank
+//! scoping for durable background jobs.
 //!
-//! A feature registers a [`JobHandler`] per kind with the application's
-//! [`JobRuntime`]. Submission is idempotent on the caller's operation ID, and
-//! every state transition is a conditional write in [`JobStore`], so a user's
-//! cancellation always wins over a late worker result. Handlers own their
-//! cancellation points: terminal writes run to completion rather than being
-//! dropped mid-transaction.
-mod admission;
-mod arrivals;
-mod attempt;
-mod rank;
-mod repository;
-mod runtime;
+//! Concrete SQLite storage (`JobStore`) and dispatcher (`JobRuntime`) live in
+//! `sourcework-runtime::jobs`.
+
+pub mod admission;
+pub mod rank;
 
 pub use admission::{
     current_observer, observing, AdmissionObserver, HeldSlot, QueueExit, QueuedRequest,
 };
 pub use rank::{current_rank, RankScope, RankTicket, RankWatcher};
-pub use repository::JobStore;
-pub use runtime::{
-    JobContext, JobHandler, JobKindRegistration, JobRuntime, RegistrationFailure, REPEATED_FAILURE,
-};
 
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -168,7 +158,7 @@ pub enum JobOutcome {
     /// The runtime records completion with this reference.
     Completed { result_ref: String, message: String },
     /// The handler committed completion itself, atomically with its own
-    /// writes, through [`JobStore::complete_in`].
+    /// writes, through `JobStore::complete_in`.
     Committed,
     /// The handler stopped at a cancellation point. The runtime suspends or
     /// interrupts the job according to the kind's [`RecoveryPolicy`],
@@ -187,7 +177,7 @@ pub enum JobFailure {
     /// A temporary failure. The job returns to pending and is redelivered after
     /// the kind's backoff. An outage is retried without a limit on attempts;
     /// any other failure that repeats with no saved progress in between ends
-    /// the job (see [`JobRuntime`]).
+    /// the job (see `JobRuntime`).
     Defer(Deferral),
 }
 
@@ -359,12 +349,3 @@ impl From<&JobRecord> for JobDto {
         }
     }
 }
-
-#[cfg(test)]
-mod continue_tests;
-#[cfg(test)]
-mod crash_guard_tests;
-#[cfg(test)]
-mod never_stuck_tests;
-#[cfg(test)]
-mod tests;

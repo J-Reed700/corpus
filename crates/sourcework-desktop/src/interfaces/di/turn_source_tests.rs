@@ -2,7 +2,7 @@
 //! its folder, a review's chat the review beside its folder, any other chat
 //! nothing.
 use super::Container;
-use crate::features::conversation::chat::ports::ChatStorage;
+use crate::features::conversation::chat::ports::ChatTurnSourcePort;
 use crate::features::conversation::repository::ConversationRepository;
 use crate::tests::common::migrated_database;
 use serde_json::json;
@@ -11,7 +11,7 @@ use sourcework_core::application::contracts::explorer::ExplorerFocusDto;
 use sourcework_core::application::contracts::tools::FunctionCall;
 use sourcework_core::application::contracts::turn_focus::TurnFocus;
 use sourcework_core::domain::git_review::{ComparisonSpec, ReviewId};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 /// A container over a migrated database, holding an accepted course, a plain
@@ -25,7 +25,7 @@ async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Contain
     sqlx::query("INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,model_name,created_at) VALUES(?,'Bound course','Learn it','active',1,'',30,'test',1)")
         .bind(&program)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     let folder = data.to_string_lossy().into_owned();
     let mut tx = db.begin_write().await?;
@@ -42,7 +42,8 @@ async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Contain
         .bind(root)
         .bind(course)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok((container, db))
@@ -53,18 +54,19 @@ async fn a_turn_gets_the_course_or_folder_its_chat_is_bound_to() -> anyhow::Resu
     let data = tempfile::tempdir()?;
     let (container, _) = container_with_chats(data.path()).await?;
 
-    assert!(container
+    let runtime = container.chat_runtime();
+    assert!(runtime
         .turn_source("plain", &TurnFocus::default(), names())
         .await?
         .is_none());
 
-    let folder = container
+    let folder = runtime
         .turn_source("folder", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a folder's thread reads its folder"))?;
     assert!(!folder.owns_tool("search_course"));
 
-    let course = container
+    let course = runtime
         .turn_source("tutor", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a tutor chat reads its course"))?;
@@ -109,7 +111,8 @@ async fn a_folders_turn_shows_the_open_file_its_focus_names() -> anyhow::Result<
         ..TurnFocus::default()
     };
 
-    let focused = container
+    let runtime = container.chat_runtime();
+    let focused = runtime
         .turn_source("folder", &focus, names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a folder's thread reads its folder"))?;
@@ -119,7 +122,7 @@ async fn a_folders_turn_shows_the_open_file_its_focus_names() -> anyhow::Result<
         "the open file is shown: {shown}"
     );
 
-    let unfocused = container
+    let unfocused = runtime
         .turn_source("folder", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a folder's thread reads its folder"))?;
@@ -161,10 +164,11 @@ async fn a_code_tangents_turn_shows_its_own_lines_not_the_file_open_beside_it() 
         })
     };
 
+    let runtime = container.chat_runtime();
     let working_tree = tangents
         .create_code_tangent("folder", &anchor(None)?)
         .await?;
-    let shown = container
+    let shown = runtime
         .turn_source(&working_tree.conversation_id, &open_elsewhere, names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a tangent on code reads its folder"))?
@@ -186,7 +190,7 @@ async fn a_code_tangents_turn_shows_its_own_lines_not_the_file_open_beside_it() 
             &anchor(Some("3fa9c1d0e7b2a8c4d5e6f7a8b9c0d1e2f3a4b5c6"))?,
         )
         .await?;
-    let shown = container
+    let shown = runtime
         .turn_source(&at_a_commit.conversation_id, &open_elsewhere, names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a tangent on code reads its folder"))?
@@ -206,10 +210,12 @@ async fn a_course_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("DROP TABLE learning_tangents")
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container
+        .chat_runtime()
         .turn_source("tutor", &TurnFocus::default(), names())
         .await;
 
@@ -224,10 +230,12 @@ async fn a_folder_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("ALTER TABLE conversations RENAME COLUMN explorer_root TO moved_root")
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container
+        .chat_runtime()
         .turn_source("folder", &TurnFocus::default(), names())
         .await;
 
@@ -268,7 +276,7 @@ async fn review_thread(
     .bind(&root)
     .bind(&review.id)
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(review.id)
 }
@@ -284,6 +292,7 @@ async fn a_review_s_thread_gets_the_review_turn_over_its_folder() -> anyhow::Res
     review_thread(&container, &db, repository.path()).await?;
 
     let review = container
+        .chat_runtime()
         .turn_source("review-thread", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("a review's thread reads its review"))?;
@@ -322,6 +331,7 @@ async fn a_review_whose_repository_has_gone_runs_without_the_review() -> anyhow:
     std::fs::remove_dir_all(&repository)?;
 
     let turn = container
+        .chat_runtime()
         .turn_source("review-thread", &TurnFocus::default(), names())
         .await?;
 
@@ -340,12 +350,14 @@ async fn a_deleted_review_leaves_its_thread_a_folder_thread() -> anyhow::Result<
     let repository = tempfile::tempdir()?;
     let (container, db) = container_with_chats(data.path()).await?;
     let review = review_thread(&container, &db, repository.path()).await?;
+    let deleter = container.thread_deleter();
     container
         .git_review()
-        .delete(&container, &ReviewId::parse(&review)?, false)
+        .delete(&deleter, &ReviewId::parse(&review)?, false)
         .await?;
 
     let folder = container
+        .chat_runtime()
         .turn_source("review-thread", &TurnFocus::default(), names())
         .await?
         .ok_or_else(|| anyhow::anyhow!("the thread still reads its folder"))?;

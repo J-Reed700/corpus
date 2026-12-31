@@ -7,7 +7,7 @@ use crate::review_findings::FindingSite;
 use serde_json::{json, Value};
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 type Solves = Box<dyn Fn(usize) -> usize + Send + Sync>;

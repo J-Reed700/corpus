@@ -3,7 +3,7 @@
 //! Thin plugin wrapper for the chat surface's LLM health check.
 
 use crate::features::qa::commands;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::QaState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{plugin::Builder, Runtime, State};
 
@@ -16,9 +16,9 @@ pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
 #[tauri::command]
 #[specta::specta]
 pub async fn check_llm_health(
-    container: State<'_, Container>,
+    state: State<'_, QaState>,
 ) -> Result<super::dto::LLMHealthStatusDto, ApiError> {
-    commands::check_llm_health(container)
+    commands::check_llm_health(state)
         .await
         .map_err(ApiError::from)
 }

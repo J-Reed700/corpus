@@ -2,7 +2,7 @@
 use crate::dto::{CreateLearningTangentRequestDto, LearningProgramDto, LearningProgramStatus};
 use crate::repository::LearningRepository;
 use crate::test_support::{fixture, pool};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::BTreeSet;
 

@@ -39,7 +39,8 @@ pub(crate) async fn policies_in(
     )))
     .bind(scope.id())
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let reports: HashMap<String, String> = reports.into_iter().collect();
     let lessons: HashSet<&String> = ledgers.keys().chain(reports.keys()).collect();
     lessons
@@ -146,7 +147,8 @@ mod tests {
         sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
             .bind(lesson_id)
             .execute(pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, block) in blocks.iter().enumerate() {
             sqlx::query(
                 "INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json,rubric_json) \
@@ -160,7 +162,7 @@ mod tests {
             .bind("[]")
             .bind("[]")
             .execute(pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }
@@ -229,7 +231,7 @@ mod tests {
             )
             .bind(&program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query(
                 "INSERT INTO learning_lesson_reviews(lesson_id,program_id,job_id,state,revision,draft_sha256,checker_model,opened_at,updated_at) \
                  VALUES(?,?,'job-1','ready',1,'sha','m',1,1)",
@@ -237,7 +239,7 @@ mod tests {
             .bind(&ledger_lesson)
             .bind(&program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let provenance = EventProvenance {
                 actor: Actor::Machine,
                 at: 1,
@@ -313,7 +315,7 @@ mod tests {
         .bind("fixture")
         .bind(report.to_string())
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         // Save valid deep dives on section 0 of each lesson (computed from each section's verified text).
         for (lesson_id, title, content) in [
@@ -340,7 +342,7 @@ mod tests {
         )
         .bind(&ledger_lesson)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let loaded = repo.get(&program_id).await?;
         let lessons = &loaded.modules[0].lessons;

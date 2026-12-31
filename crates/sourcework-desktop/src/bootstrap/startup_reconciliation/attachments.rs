@@ -56,11 +56,11 @@ mod tests {
     use super::*;
     use crate::features::conversation::repository::ConversationRepository;
     use crate::infrastructure::persistence::repositories::document_scope::SqliteDocumentScope;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::SqlitePool;
 
     async fn migrated_pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }
@@ -127,7 +127,8 @@ mod tests {
                 sqlx::query("DELETE FROM documents WHERE id = ?")
                     .bind(id)
                     .execute(&pool)
-                    .await?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok::<(), AppError>(())
             }
         };
@@ -160,7 +161,8 @@ mod tests {
                 sqlx::query("DELETE FROM documents WHERE id = ?")
                     .bind(id)
                     .execute(&pool)
-                    .await?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok::<(), AppError>(())
             }
         };

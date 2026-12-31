@@ -2,7 +2,7 @@
 //! review's repository.
 
 use super::{args, parse_comment, parse_comments};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     AnchorDto, CommentKindDto, DiffOptionsDto, DiscussionDto, DiscussionStateDto, FileDiffDto,
     SuggestionEditDto,
@@ -35,12 +35,12 @@ fn parse_suggestion(value: Option<String>) -> Result<Option<Suggestion>, AppErro
 pub async fn git_review_discussions(
     review_id: String,
     path: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<DiscussionDto>, ApiError> {
     let review = args::review_id(&review_id)?;
     let path = args::optional_path(path)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .threads()
         .list(&review, path.as_ref())
         .await?)
@@ -56,11 +56,11 @@ pub async fn git_review_add_discussion(
     kind: CommentKindDto,
     body: String,
     suggestion: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<DiscussionDto, ApiError> {
     let review = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .threads()
         .add_discussion(
             &review,
@@ -81,11 +81,11 @@ pub async fn git_review_add_comment(
     kind: CommentKindDto,
     body: String,
     suggestion: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<DiscussionDto, ApiError> {
     let discussion = parse_discussion(&discussion_id)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .threads()
         .add_comment(
             &discussion,
@@ -106,7 +106,7 @@ pub async fn git_review_edit_comment(
     kind: Option<CommentKindDto>,
     body: Option<String>,
     suggestion: Option<SuggestionEditDto>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<DiscussionDto, ApiError> {
     let comment = parse_comment(&comment_id)?;
     let body = body.map(|text| parse_body(&text)).transpose()?;
@@ -114,8 +114,8 @@ pub async fn git_review_edit_comment(
         .map(SuggestionEditDto::into_edit)
         .transpose()?
         .flatten();
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .threads()
         .edit_comment(&comment, kind.map(CommentKind::from), body, suggestion)
         .await?)
@@ -127,14 +127,10 @@ pub async fn git_review_edit_comment(
 #[specta::specta]
 pub async fn git_review_delete_comment(
     comment_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comment = parse_comment(&comment_id)?;
-    Ok(container
-        .git_review()
-        .threads()
-        .delete_comment(&comment)
-        .await?)
+    Ok(state.git_review.threads().delete_comment(&comment).await?)
 }
 
 /// Resolves a discussion, or opens it again.
@@ -143,11 +139,11 @@ pub async fn git_review_delete_comment(
 pub async fn git_review_set_discussion_state(
     discussion_id: String,
     state: DiscussionStateDto,
-    container: State<'_, Container>,
+    review_state: State<'_, GitReviewState>,
 ) -> Result<DiscussionDto, ApiError> {
     let discussion = parse_discussion(&discussion_id)?;
-    Ok(container
-        .git_review()
+    Ok(review_state
+        .git_review
         .threads()
         .set_state(&discussion, state.into())
         .await?)
@@ -158,14 +154,10 @@ pub async fn git_review_set_discussion_state(
 #[specta::specta]
 pub async fn git_review_accept_drafts(
     comment_ids: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(container
-        .git_review()
-        .threads()
-        .accept_drafts(&comments)
-        .await?)
+    Ok(state.git_review.threads().accept_drafts(&comments).await?)
 }
 
 /// Throws the assistant's drafts away.
@@ -173,14 +165,10 @@ pub async fn git_review_accept_drafts(
 #[specta::specta]
 pub async fn git_review_dismiss_drafts(
     comment_ids: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(container
-        .git_review()
-        .threads()
-        .dismiss_drafts(&comments)
-        .await?)
+    Ok(state.git_review.threads().dismiss_drafts(&comments).await?)
 }
 
 /// A file's version at the head of round `from_sequence` against its version
@@ -193,12 +181,12 @@ pub async fn git_review_interdiff(
     from_sequence: u32,
     options: DiffOptionsDto,
     extended: bool,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<FileDiffDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let path = args::repo_path(&path)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .diffs()
         .interdiff(
             &review,
@@ -217,10 +205,10 @@ pub async fn git_review_interdiff(
 #[specta::specta]
 pub async fn git_review_watch(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let review = args::review_id(&review_id)?;
-    Ok(container.git_review().watcher().watch(&review).await?)
+    Ok(state.git_review.watcher().watch(&review).await?)
 }
 
 /// Lets go of a watch started by `git_review_watch`.
@@ -228,9 +216,9 @@ pub async fn git_review_watch(
 #[specta::specta]
 pub async fn git_review_unwatch(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let review = args::review_id(&review_id)?;
-    container.git_review().watcher().unwatch(&review);
+    state.git_review.watcher().unwatch(&review);
     Ok(())
 }

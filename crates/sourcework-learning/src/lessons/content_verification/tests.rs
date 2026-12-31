@@ -15,8 +15,8 @@ use sentence_naming_tests::{passage_text, sentence_id};
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::services::model_contract::Contract as _;
 use sourcework_core::domain::learning::acceptance::{Outcome, Reading, StandardPolicy};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -2288,7 +2288,8 @@ async fn publication_requires_current_report_and_source_and_rolls_back_on_reject
     sqlx::query("UPDATE learning_source_library SET deleted_at=1 WHERE program_id=?")
         .bind(&program.summary.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(repo
         .prepare(
             &program.summary.id,
@@ -2301,7 +2302,8 @@ async fn publication_requires_current_report_and_source_and_rolls_back_on_reject
     sqlx::query("UPDATE learning_source_library SET deleted_at=NULL WHERE program_id=?")
         .bind(&program.summary.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repo.prepare(
         &program.summary.id,
         lesson_id,
@@ -2319,7 +2321,8 @@ async fn publication_requires_current_report_and_source_and_rolls_back_on_reject
     )
     .bind(lesson_id)
     .fetch_one(&pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(report_json.contains("\"lexical\""));
     assert!(!serde_json::to_string(&saved)?.contains("checker_model"));
     Ok(())
@@ -2929,7 +2932,7 @@ async fn evidence_view_hides_assessment_claims_and_marks_source_changes() -> Res
     let source = &program.sources[0];
     let saved = repo.verification_sources(&program.summary.id).await?;
     let report = json!({"policy":POLICY,"lesson_id":lesson.id,"content_sha256":"fixture","checked_at":1,"checker_model":"fixture","sources":[{"id":source.id,"sha256":sha256_hex(&saved[0].excerpt)}],"findings":[{"unit":0,"quote":"PRIVATE QUOTE","statement":"PRIVATE ANSWER KEY","verdict":"supported","reason":"PRIVATE RATIONALE","evidence":[],"supporting_quote":null}],"coverage":[],"coverage_audit":[],"executions":[],"issues":[],"retrieval_mode":"hybrid","embedding_model":null,"unexecuted_languages":[]});
-    sqlx::query("INSERT INTO learning_lesson_verifications(lesson_id,program_id,policy,content_sha256,report_json,checked_at) VALUES(?,?,?,?,?,?)").bind(&lesson.id).bind(&program.summary.id).bind(POLICY.as_str()).bind("fixture").bind(report.to_string()).bind(1_i64).execute(&pool).await?;
+    sqlx::query("INSERT INTO learning_lesson_verifications(lesson_id,program_id,policy,content_sha256,report_json,checked_at) VALUES(?,?,?,?,?,?)").bind(&lesson.id).bind(&program.summary.id).bind(POLICY.as_str()).bind("fixture").bind(report.to_string()).bind(1_i64).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let view = crate::lesson_evidence::get(&db, &program.summary.id, &lesson.id)
         .await?
         .unwrap();
@@ -2939,7 +2942,8 @@ async fn evidence_view_hides_assessment_claims_and_marks_source_changes() -> Res
     sqlx::query("UPDATE learning_source_library SET deleted_at=1 WHERE program_id=?")
         .bind(&program.summary.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let view = crate::lesson_evidence::get(&db, &program.summary.id, &lesson.id)
         .await?
         .unwrap();
@@ -2955,7 +2959,8 @@ async fn evidence_view_hides_assessment_claims_and_marks_source_changes() -> Res
         .bind(malformed.to_string())
         .bind(&lesson.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let error = crate::lesson_evidence::get(&db, &program.summary.id, &lesson.id)
         .await
         .unwrap_err()
@@ -2969,7 +2974,8 @@ async fn evidence_view_hides_assessment_claims_and_marks_source_changes() -> Res
         .bind(foreign.to_string())
         .bind(&lesson.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         crate::lesson_evidence::get(&db, &program.summary.id, &lesson.id)
             .await

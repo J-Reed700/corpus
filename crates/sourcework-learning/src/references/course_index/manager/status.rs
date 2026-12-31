@@ -14,9 +14,9 @@ use super::super::sync;
 use super::{build_name, CourseIndexes, Rerun};
 use crate::source_library::ActiveVersion;
 use serde::{Deserialize, Serialize};
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobStatus};
 use sourcework_core::shared::Result;
 use sourcework_index::passage_index::registry;
+use sourcework_runtime::jobs::{JobRecord, JobStatus};
 use std::collections::HashSet;
 use std::path::Path;
 

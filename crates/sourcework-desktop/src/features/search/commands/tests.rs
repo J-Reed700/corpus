@@ -170,7 +170,8 @@ fn by_meaning(query: &str) -> SearchRequestDto {
 #[tokio::test]
 async fn without_an_embedding_model_only_a_search_by_meaning_alone_fails() {
     let container = setup_test_container().await.unwrap();
-    let search = |mode: &str| hybrid_search_impl(&container, "ice".into(), 10, mode.into());
+    let state = SearchState::from_container(&container);
+    let search = |mode: &str| hybrid_search_impl(&state, "ice".into(), 10, mode.into());
 
     for mode in ["keyword", "hybrid"] {
         let found = search(mode).await.into_result().unwrap();
@@ -181,7 +182,7 @@ async fn without_an_embedding_model_only_a_search_by_meaning_alone_fails() {
     }
     let refused = search("semantic").await.into_result().unwrap_err();
     assert_eq!(refused.code, ErrorCode::ModelNotLoaded);
-    let refused = semantic_search_impl(&container, by_meaning("ice")).await;
+    let refused = semantic_search_impl(&state, by_meaning("ice")).await;
     assert_eq!(
         refused.into_result().unwrap_err().code,
         ErrorCode::ModelNotLoaded
@@ -191,16 +192,17 @@ async fn without_an_embedding_model_only_a_search_by_meaning_alone_fails() {
 #[tokio::test]
 async fn a_search_for_nothing_is_refused_whatever_the_mode() {
     let container = setup_test_container().await.unwrap();
+    let state = SearchState::from_container(&container);
 
     for mode in ["keyword", "hybrid", "semantic"] {
-        let refused = hybrid_search_impl(&container, " ".into(), 10, mode.into()).await;
+        let refused = hybrid_search_impl(&state, " ".into(), 10, mode.into()).await;
         assert_eq!(
             refused.into_result().unwrap_err().code,
             ErrorCode::InvalidInput,
             "{mode}"
         );
     }
-    let refused = semantic_search_impl(&container, by_meaning("")).await;
+    let refused = semantic_search_impl(&state, by_meaning("")).await;
     assert_eq!(
         refused.into_result().unwrap_err().code,
         ErrorCode::InvalidInput

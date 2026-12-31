@@ -12,7 +12,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn cancelled_preview_and_blocked_replace_do_not_write_program_rows() -> Result<()> {
@@ -56,11 +56,12 @@ async fn cancelled_preview_and_blocked_replace_do_not_write_program_rows() -> Re
     let source_path = exported.exports[0].destination_path.clone();
     let source_program_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_programs")
         .fetch_one(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let source_hidden_file_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_practical_files f JOIN learning_practical_activities a ON a.id=f.activity_id WHERE a.program_id=? AND f.role IN ('check','solution')")
         .bind(&program.summary.id)
         .fetch_one(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let blocked = packs
         .preview(&PreviewLearningPackImportRequestDto {
@@ -90,19 +91,21 @@ async fn cancelled_preview_and_blocked_replace_do_not_write_program_rows() -> Re
         sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(title_after_block, program.summary.title);
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_programs")
             .fetch_one(&pool)
-            .await?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         source_program_count
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_practical_files f JOIN learning_practical_activities a ON a.id=f.activity_id WHERE a.program_id=? AND f.role IN ('check','solution')")
         .bind(&program.summary.id)
         .fetch_one(&pool)
-        .await?,
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         source_hidden_file_count
     );
 
@@ -133,14 +136,15 @@ async fn cancelled_preview_and_blocked_replace_do_not_write_program_rows() -> Re
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_programs")
             .fetch_one(&pool)
-            .await?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         source_program_count
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_practical_files f JOIN learning_practical_activities a ON a.id=f.activity_id WHERE a.program_id=? AND f.role IN ('check','solution')")
         .bind(&program.summary.id)
         .fetch_one(&pool)
-        .await?,
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         source_hidden_file_count
     );
     Ok(())

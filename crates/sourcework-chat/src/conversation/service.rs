@@ -306,27 +306,7 @@ impl ConversationService {
 }
 
 #[async_trait::async_trait]
-impl crate::conversation::ConversationServiceTrait for ConversationService {
-    async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()> {
-        self.repository.fail_pending_turn(user_message_id).await
-    }
-    async fn complete_turn(
-        &self,
-        conversation_id: &str,
-        user_message_id: &str,
-        content: String,
-        tokens: i64,
-        metadata: Option<String>,
-    ) -> Result<ConversationMessage> {
-        if content.trim().is_empty() {
-            return Err(AppError::InvalidInput(
-                "Message content cannot be empty".into(),
-            ));
-        }
-        self.repository
-            .complete_turn(conversation_id, user_message_id, content, tokens, metadata)
-            .await
-    }
+impl crate::conversation::ConversationCreator for ConversationService {
     async fn create_conversation(
         &self,
         title: String,
@@ -334,7 +314,10 @@ impl crate::conversation::ConversationServiceTrait for ConversationService {
     ) -> Result<Conversation> {
         self.create_conversation(title, system_prompt).await
     }
+}
 
+#[async_trait::async_trait]
+impl crate::conversation::ConversationLifecycle for ConversationService {
     async fn get_conversation(&self, id: &str) -> Result<Option<ConversationAggregate>> {
         self.get_conversation(id).await
     }
@@ -359,6 +342,18 @@ impl crate::conversation::ConversationServiceTrait for ConversationService {
         self.update_system_prompt(id, system_prompt).await
     }
 
+    async fn prune_conversation_to_limit(
+        &self,
+        conversation_id: &str,
+        max_tokens: i64,
+    ) -> Result<()> {
+        self.prune_conversation_to_limit(conversation_id, max_tokens)
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::conversation::ConversationMessageStore for ConversationService {
     async fn add_user_message(
         &self,
         conversation_id: &str,
@@ -387,35 +382,6 @@ impl crate::conversation::ConversationServiceTrait for ConversationService {
         metadata: Option<String>,
     ) -> Result<ConversationMessage> {
         self.add_assistant_message_with_metadata(conversation_id, content, tokens, metadata)
-            .await
-    }
-
-    async fn prune_conversation_to_limit(
-        &self,
-        conversation_id: &str,
-        max_tokens: i64,
-    ) -> Result<()> {
-        self.prune_conversation_to_limit(conversation_id, max_tokens)
-            .await
-    }
-
-    async fn add_document_reference(
-        &self,
-        conversation_id: &str,
-        document_id: String,
-        chunk_id: Option<String>,
-        relevance_score: Option<f32>,
-    ) -> Result<()> {
-        self.add_document_reference(conversation_id, document_id, chunk_id, relevance_score)
-            .await
-    }
-
-    async fn add_document_references(
-        &self,
-        conversation_id: &str,
-        references: &[DocumentReference],
-    ) -> Result<u64> {
-        self.add_document_references(conversation_id, references)
             .await
     }
 
@@ -469,6 +435,54 @@ impl crate::conversation::ConversationServiceTrait for ConversationService {
     ) -> Result<()> {
         self.repository
             .set_message_metadata_fields(message_id, fields)
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::conversation::ConversationTurnStore for ConversationService {
+    async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()> {
+        self.repository.fail_pending_turn(user_message_id).await
+    }
+
+    async fn complete_turn(
+        &self,
+        conversation_id: &str,
+        user_message_id: &str,
+        content: String,
+        tokens: i64,
+        metadata: Option<String>,
+    ) -> Result<ConversationMessage> {
+        if content.trim().is_empty() {
+            return Err(AppError::InvalidInput(
+                "Message content cannot be empty".into(),
+            ));
+        }
+        self.repository
+            .complete_turn(conversation_id, user_message_id, content, tokens, metadata)
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::conversation::ConversationReferenceStore for ConversationService {
+    async fn add_document_reference(
+        &self,
+        conversation_id: &str,
+        document_id: String,
+        chunk_id: Option<String>,
+        relevance_score: Option<f32>,
+    ) -> Result<()> {
+        self.add_document_reference(conversation_id, document_id, chunk_id, relevance_score)
+            .await
+    }
+
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[DocumentReference],
+    ) -> Result<u64> {
+        self.add_document_references(conversation_id, references)
             .await
     }
 }

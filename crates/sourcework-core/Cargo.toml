@@ -6,7 +6,7 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish = false
-description = "Core domain types, application ports, contracts, and shared runtime primitives for Sourcework."
+description = "Pure core domain types, application ports, contracts, and infrastructure-free shared primitives for Sourcework."
 
 [lints]
 workspace = true
@@ -28,24 +28,18 @@ futures = { workspace = true }
 hex = { workspace = true }
 jsonschema = { workspace = true }
 mockall = { workspace = true, optional = true }
-notify-debouncer-full = "0.3"
 parking_lot = { workspace = true }
 psl = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
-reqwest = { workspace = true }
 rust-stemmers = { workspace = true }
-rustls = { workspace = true }
-rustls-native-certs = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 specta = { workspace = true }
-sqlx = { workspace = true }
-sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 thiserror = { workspace = true }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["rt", "sync", "time", "process", "fs", "io-util", "net", "macros"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "fs", "io-util", "net", "macros"] }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, optional = true }
@@ -55,25 +49,7 @@ url = { workspace = true }
 urlencoding = { workspace = true }
 uuid = { workspace = true }
 
-[target.'cfg(target_os = "macos")'.dependencies]
-# Autorelease pools for Candle's Metal dispatches (shared/runtime/autorelease.rs)
-# and NSProcessInfo App Nap protection (shared/runtime/user_activity.rs).
-objc2 = { workspace = true }
-
-[target.'cfg(unix)'.dependencies]
-# Parent-death binding for child processes (shared/process), and opening a file
-# without following a link at its last step (shared/fs/scope).
-libc = "0.2"
-
-[target.'cfg(windows)'.dependencies]
-# Power requests keep the PC awake while user work runs (shared/runtime/user_activity.rs).
-# Same version as sourcework-desktop, so Cargo builds one copy.
-windows = { version = "0.52", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Power", "Win32_System_Threading"] }
-
 [dev-dependencies]
-bytes = "1"
-h2 = "0.4"
-http = "1"
 mockall = { workspace = true }
 proptest = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }

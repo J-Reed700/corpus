@@ -23,7 +23,7 @@ use sourcework_core::application::contracts::sources::{
     SourceChunkExcerptDto, SourceDto, WebSnapshotDto,
 };
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn source(citation_id: u32, document_id: &str) -> SourceDto {
     SourceDto {
@@ -66,7 +66,7 @@ fn capture_remaps_only_colliding_citations_without_cascading() {
 }
 
 async fn fresh_pool() -> SqlitePool {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     // The app turns this on at connection time; the cascade from a deleted
@@ -727,15 +727,13 @@ fn capture_request(message_id: &str) -> super::dto::CaptureReferenceRequestDto {
 async fn overlapping_captures_share_one_note_and_preserve_both_additions() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("daily-notes.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let db = Database::new(
-        SqlitePool::connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
-        .await
-        .unwrap(),
+        SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
+            .await
+            .unwrap(),
     );
     let left = DailyNotesRepository::new(db.clone());
     let (first, second) = tokio::join!(

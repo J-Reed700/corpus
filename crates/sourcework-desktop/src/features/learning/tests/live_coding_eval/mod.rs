@@ -15,7 +15,6 @@ use sourcework_core::application::ports::llm_port::{
 use sourcework_core::application::ports::{LLMPort, ModelCapabilities as _};
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 use sourcework_learning::drills::runner::{runner_for, CodeRunner};
 use sourcework_learning::embedded_runtime::BuiltinRuntimes;
@@ -27,6 +26,7 @@ use sourcework_learning::practice::coding::jobs::{save_problem, ProblemSave};
 use sourcework_learning::practice::coding::problem::Problem;
 use sourcework_learning::practice::coding::session::CodingRuns;
 use sourcework_learning::practice::test_support::fixture;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::learning::tests::grading::live_grading_eval::model;
 

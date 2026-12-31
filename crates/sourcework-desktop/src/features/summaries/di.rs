@@ -12,7 +12,7 @@ use std::sync::{Arc, Weak};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 
-use crate::features::summaries::repository::{SqliteSummaryRepository, SummaryRepositoryPort};
+use crate::features::summaries::repository::SqliteSummaryRepository;
 use crate::features::summaries::runtime::SummaryRuntimePort;
 use crate::features::summaries::search::SummarySearch;
 use crate::features::summaries::source::SqliteSummarySource;
@@ -169,8 +169,7 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
         tracing::info!("Summary tier idle: no active embedding model to key its index by");
         return Ok(());
     };
-    let repository: Arc<dyn SummaryRepositoryPort> =
-        Arc::new(SqliteSummaryRepository::new(container.database().clone()));
+    let repository = Arc::new(SqliteSummaryRepository::new(container.database().clone()));
     // Rows under a superseded identity point into a vector index that no longer
     // exists. Dropping them is the same "rebuild rather than mix vector spaces"
     // rule the chunk index follows.
@@ -182,7 +181,7 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
     let index = tier
         .shared_index(
             summary_path.clone(),
-            container.search.vector_search().dimension(),
+            container.search.vector_search.dimension(),
         )
         .await?;
     // Reclaim superseded `summaries-*.usearch` files left behind by previous
@@ -251,7 +250,7 @@ async fn is_summary_index_enabled(settings_repo: &dyn SettingsRepositoryPort) ->
 /// `search.summary_index_enabled` to be on and at least one stored summary row.
 async fn summary_retrieval_ready(
     settings_repo: &dyn SettingsRepositoryPort,
-    repository: &dyn SummaryRepositoryPort,
+    repository: &SqliteSummaryRepository,
     identity: &str,
 ) -> bool {
     if !is_summary_index_enabled(settings_repo).await {
@@ -270,9 +269,9 @@ async fn summary_retrieval_ready(
 /// Build [`SummarySearch`] by loading the embedder *before* opening the summary
 /// vector index so the opened index always matches the loaded embedder's
 /// identity and dimension (never a stale pre-load identity).
-async fn build_summary_search<F, Fut>(
+pub(crate) async fn build_summary_search<F, Fut>(
     settings_repo: &dyn SettingsRepositoryPort,
-    repository: Arc<dyn SummaryRepositoryPort>,
+    repository: Arc<SqliteSummaryRepository>,
     tier: &SummaryTier,
     data_dir: &Path,
     load_embedder: F,
@@ -311,51 +310,36 @@ where
     Some(Arc::new(SummarySearch::new(index, repository, embedder)))
 }
 
+/// Re-register (or disable/clear) the summary tier from narrow handles.
+pub(crate) async fn refresh_summary_tier_with(
+    settings_repo: &dyn SettingsRepositoryPort,
+    app_handle: Option<tauri::AppHandle>,
+    summary_tier: &SummaryTier,
+    embedding_identity: Option<String>,
+) {
+    let enabled = is_summary_index_enabled(settings_repo).await;
+    if let Some(app) = app_handle {
+        if let Err(error) = register(app, enabled).await {
+            tracing::warn!(%error, enabled, "Failed to refresh summary tier");
+        }
+        return;
+    }
+    // Headless / test container without an AppHandle: still flush and clear
+    // the hook when disabled or when no embedding model is bound.
+    if !enabled || embedding_identity.is_none() {
+        if let Err(error) = summary_tier.flush_all().await {
+            tracing::warn!(%error, "Failed to flush summary indexes while clearing hook");
+        }
+        summary_tier.trigger().clear_post_index_hook();
+    }
+}
+
 /// Summaries' registrar surface on `Container`.
 impl Container {
     /// The summary tier's trigger and open indexes: one per app, shared by
     /// the indexers that report to it and the turns that search it.
     pub fn summary_tier(&self) -> &Arc<SummaryTier> {
         &self.engines().summary_tier
-    }
-
-    /// Re-register (or disable/clear) the summary tier after an active
-    /// embedding model switch/clear or a `search.summary_index_enabled` toggle.
-    pub async fn refresh_summary_tier(&self) {
-        let enabled = is_summary_index_enabled(self.settings_repository().as_ref()).await;
-        if let Some(app) = self.runtime().app_handle.clone() {
-            if let Err(error) = register(app, enabled).await {
-                tracing::warn!(%error, enabled, "Failed to refresh summary tier");
-            }
-            return;
-        }
-        // Headless / test container without an AppHandle: still flush and clear
-        // the hook when disabled or when no embedding model is bound.
-        if !enabled || self.search.embedding_identity().is_none() {
-            if let Err(error) = self.summary_tier().flush_all().await {
-                tracing::warn!(%error, "Failed to flush summary indexes while clearing hook");
-            }
-            self.summary_tier().trigger().clear_post_index_hook();
-        }
-    }
-
-    /// The summary retrieval tier, or `None` when it has nothing to offer.
-    ///
-    /// `None` is the default and the common case: `summary_index_enabled` is
-    /// off, no active embedding model, or no summaries stored under it.
-    pub async fn summary_search(&self) -> Option<Arc<SummarySearch>> {
-        // Fast gate: skip loading the embedder when no embedding model is bound.
-        self.search.embedding_identity()?;
-        let repository: Arc<dyn SummaryRepositoryPort> =
-            Arc::new(SqliteSummaryRepository::new(self.database().clone()));
-        build_summary_search(
-            self.settings_repository().as_ref(),
-            repository,
-            self.summary_tier(),
-            self.core.data_dir(),
-            || self.get_or_load_embedding(),
-        )
-        .await
     }
 }
 
@@ -366,11 +350,11 @@ mod tests {
     use sourcework_core::application::contracts::settings::{SettingsCategory, SettingsDto};
     use sourcework_core::application::ports::summary_search::SummaryLevel;
     use sourcework_core::application::ports::MockSettingsRepository;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     #[tokio::test]
     async fn summary_retrieval_stops_immediately_when_setting_is_disabled() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")
@@ -472,7 +456,7 @@ mod tests {
         }
 
         let dir = tempfile::tempdir().unwrap();
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")
@@ -488,7 +472,7 @@ mod tests {
         .unwrap();
 
         let db = Database::new(pool);
-        let repository: Arc<dyn SummaryRepositoryPort> = Arc::new(SqliteSummaryRepository::new(db));
+        let repository = Arc::new(SqliteSummaryRepository::new(db));
         let model_b_identity = "embedder-b:v2";
         let row = DocumentSummary::new(
             "doc-1",

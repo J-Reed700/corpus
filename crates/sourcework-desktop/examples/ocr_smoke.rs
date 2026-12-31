@@ -18,8 +18,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use sourcework::features::indexing::engine::ContentExtractor;
-use sourcework::features::ocr::{render, FixedOcrModel, LlamaServerLauncher, OcrModel, VisionOcr};
 use sourcework_core::application::ports::OcrPort;
+use sourcework_indexing::ocr::{render, FixedOcrModel, LlamaServerLauncher, OcrModel, VisionOcr};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

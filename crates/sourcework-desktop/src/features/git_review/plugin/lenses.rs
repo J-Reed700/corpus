@@ -1,7 +1,7 @@
 //! Review lens commands: per-review lens updates and saved reusable lenses.
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     GitReviewDto, ReviewLensDto, SaveReviewLensInputDto, SavedReviewLensDto,
 };
@@ -18,20 +18,20 @@ use tauri_plugin_dialog::DialogExt;
 pub async fn git_review_set_lens(
     review_id: String,
     lens: ReviewLensDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<GitReviewDto, ApiError> {
     let id = args::review_id(&review_id)?;
     let lens = ReviewLens::try_from(lens)?;
-    Ok(container.git_review().lenses().set_lens(&id, lens).await?)
+    Ok(state.git_review.lenses().set_lens(&id, lens).await?)
 }
 
 /// Lists all saved reusable review lenses in display order.
 #[tauri::command]
 #[specta::specta]
 pub async fn git_review_lenses(
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<SavedReviewLensDto>, ApiError> {
-    Ok(container.git_review().lenses().list().await?)
+    Ok(state.git_review.lenses().list().await?)
 }
 
 /// Creates or updates a saved reusable review lens.
@@ -39,9 +39,9 @@ pub async fn git_review_lenses(
 #[specta::specta]
 pub async fn git_review_save_lens(
     input: SaveReviewLensInputDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<SavedReviewLensDto, ApiError> {
-    Ok(container.git_review().lenses().save(input).await?)
+    Ok(state.git_review.lenses().save(input).await?)
 }
 
 /// Deletes a saved reusable review lens by id.
@@ -49,10 +49,10 @@ pub async fn git_review_save_lens(
 #[specta::specta]
 pub async fn git_review_delete_lens(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let id = args::lens_id(&id)?;
-    Ok(container.git_review().lenses().delete(&id).await?)
+    Ok(state.git_review.lenses().delete(&id).await?)
 }
 
 const RUBRIC_EXTENSIONS: [&str; 5] = ["md", "markdown", "txt", "docx", "pdf"];
@@ -80,7 +80,7 @@ fn validate_rubric_extension(path: &std::path::Path) -> Result<(), ApiError> {
 #[specta::specta]
 pub async fn git_review_pick_rubric_file<R: Runtime>(
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Option<String>, ApiError> {
     let picked = tokio::task::spawn_blocking(move || {
         app.dialog()
@@ -102,13 +102,13 @@ pub async fn git_review_pick_rubric_file<R: Runtime>(
     };
     sourcework_core::shared::fs::confinement::reject_sensitive_path(
         &file_path,
-        Some(container.core.data_dir()),
+        Some(state.data_dir.as_path()),
     )
     .map_err(ApiError::from)?;
     validate_rubric_extension(&file_path)?;
     let path_str = file_path.to_string_lossy().into_owned();
-    let content = container
-        .git_review()
+    let content = state
+        .git_review
         .lenses()
         .read_rubric_file(&path_str)
         .await?;
@@ -122,12 +122,12 @@ pub async fn git_review_pick_rubric_file<R: Runtime>(
 #[specta::specta]
 pub async fn git_review_read_rubric_file(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<String, ApiError> {
     let file_path = std::path::Path::new(&path);
     sourcework_core::shared::fs::confinement::reject_sensitive_path(
         file_path,
-        Some(container.core.data_dir()),
+        Some(state.data_dir.as_path()),
     )
     .map_err(ApiError::from)?;
     validate_rubric_extension(file_path)?;
@@ -144,19 +144,16 @@ pub async fn git_review_read_rubric_file(
                 "Choose a rubric file through the file picker first.".to_string(),
             ))
         })?;
-    let authorized = container.git_review().is_picked_file(&canonical)
-        || container.git_review().is_picked_folder(&canonical)
-        || container
-            .file_access_config()
-            .validate_path(&canonical)
-            .is_ok();
+    let authorized = state.git_review.is_picked_file(&canonical)
+        || state.git_review.is_picked_folder(&canonical)
+        || state.file_access_config.validate_path(&canonical).is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose a rubric file through the file picker first.".to_string(),
         )));
     }
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .lenses()
         .read_rubric_file(&canonical.to_string_lossy())
         .await?)

@@ -3,8 +3,8 @@
 use super::imports::{FILE_IMPORT, URL_IMPORT};
 use async_trait::async_trait;
 use sourcework_core::application::ports::{ActivityItem, ActivityProgress, ActivitySource};
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobRuntime};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobRecord, JobRuntime};
 use std::sync::Arc;
 
 /// File and web-page imports, read from their jobs.

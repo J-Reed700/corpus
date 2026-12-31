@@ -31,10 +31,10 @@ use sourcework_core::shared::error::{AppError, Result as CoreResult};
 /// The Verifier as Settings → Models & AI → Models & Roles configures it, with the app's web
 /// service for its tools: what a preparation job and "Audit this lesson
 /// now" audit with.
-struct ContainerVerifier(Container);
+struct LearningStateVerifier(LearningState);
 
 #[async_trait::async_trait]
-impl VerifierAccess for ContainerVerifier {
+impl VerifierAccess for LearningStateVerifier {
     async fn model(&self) -> CoreResult<Option<ModelRef>> {
         self.0.verifier_model().await
     }
@@ -55,8 +55,8 @@ impl VerifierAccess for ContainerVerifier {
     }
 }
 
-pub(super) fn container_verifier(container: &Container) -> Arc<dyn VerifierAccess> {
-    Arc::new(ContainerVerifier(container.clone()))
+pub(super) fn learning_state_verifier(state: &LearningState) -> Arc<dyn VerifierAccess> {
+    Arc::new(LearningStateVerifier(state.clone()))
 }
 
 /// Where an audit with `model` sends lesson text, in words.
@@ -76,14 +76,14 @@ fn signed(value: u64) -> i64 {
 }
 
 async fn verifier_audit_dto(
-    container: &Container,
+    state: &LearningState,
     program_id: &str,
 ) -> CoreResult<LearningVerifierAuditDto> {
-    let database = container.database().clone();
+    let database = state.database().clone();
     let setting = LearningCurriculumRepository::new(database.clone())
         .verifier_audit(program_id)
         .await?;
-    let verifier = container.verifier_model().await?;
+    let verifier = state.verifier_model().await?;
     let usage = SqliteAuditRuns::new(database)
         .course_usage(program_id)
         .await?;
@@ -97,8 +97,8 @@ async fn verifier_audit_dto(
                 ModelRef::Cloud { provider, .. } => Some(cloud_provider_name(*provider).to_owned()),
                 _ => None,
             };
-            let state = consent(model, setting.consent_provider.as_deref());
-            let blocked = AuditStop::from_consent(&state)
+            let consent_state = consent(model, setting.consent_provider.as_deref());
+            let blocked = AuditStop::from_consent(&consent_state)
                 .filter(|_| setting.on)
                 .map(|stop| stop.message(None));
             (required, blocked)
@@ -126,9 +126,9 @@ async fn verifier_audit_dto(
 #[specta::specta]
 pub async fn get_learning_program_verifier_audit(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningVerifierAuditDto, ApiError> {
-    verifier_audit_dto(container.inner(), &program_id)
+    verifier_audit_dto(state.inner(), &program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -144,17 +144,17 @@ pub async fn set_learning_program_verifier_audit(
     on: bool,
     web_search: bool,
     consent_confirmed: bool,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningVerifierAuditDto, ApiError> {
-    let container = container.inner();
-    let programs = LearningCurriculumRepository::new(container.database().clone());
+    let state = state.inner();
+    let programs = LearningCurriculumRepository::new(state.database().clone());
     let mut setting = ProgramVerifierAudit {
         on,
         web_search,
         ..ProgramVerifierAudit::default()
     };
     if on {
-        let Some(model) = container.verifier_model().await? else {
+        let Some(model) = state.verifier_model().await? else {
             return Err(AppError::InvalidConfig(
                 "No Verifier model is set. Choose one in Settings → Models & AI → Models & Roles."
                     .into(),
@@ -177,7 +177,7 @@ pub async fn set_learning_program_verifier_audit(
         }
     }
     programs.set_verifier_audit(&program_id, &setting).await?;
-    verifier_audit_dto(container, &program_id)
+    verifier_audit_dto(state, &program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -219,10 +219,10 @@ fn lesson_audit_dto(run: AuditRun) -> LearningLessonAuditDto {
 pub async fn get_learning_lesson_audit(
     program_id: String,
     lesson_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Option<LearningLessonAuditDto>, ApiError> {
     tracing::debug!(program_id, lesson_id, "learning.audit.read");
-    SqliteAuditRuns::new(container.database().clone())
+    SqliteAuditRuns::new(state.database().clone())
         .latest(&lesson_id)
         .await
         .map(|run| run.map(lesson_audit_dto))
@@ -248,16 +248,16 @@ pub async fn audit_learning_lesson_now(
     program_id: String,
     lesson_id: String,
     operation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningLessonAuditResultDto, ApiError> {
-    let container = container.inner();
-    let database = container.database().clone();
+    let state = state.inner();
+    let database = state.database().clone();
     let material = AuditMaterial::of_lesson(&database, &program_id, &lesson_id).await?;
     let progress = |progress: AuditProgress| {
         tracing::info!(operation_id, lesson_id, step = %progress.label(), "learning.audit.progress");
     };
     let audit = audit_lesson(
-        &ContainerVerifier(container.clone()),
+        &LearningStateVerifier(state.clone()),
         &database,
         &LessonAuditRequest {
             program_id: &program_id,

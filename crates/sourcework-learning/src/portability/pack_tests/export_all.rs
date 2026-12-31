@@ -13,7 +13,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::Path;
 
 /// What a batch into a chosen folder did.
@@ -85,12 +85,13 @@ async fn every_course_gets_one_file_and_failures_do_not_stop_the_rest() -> Resul
     let busy = create(&db, "Busy course").await?;
     let job = id();
     sqlx::query("INSERT INTO jobs(id,kind,subject_id,operation_id,payload_hash,status,requested_json,progress_total,progress_message,created_at) VALUES(?,'learning_lesson',?,?,'job-hash','running','{}',1,'Writing',1)")
-        .bind(&job).bind(&busy.summary.id).bind(id()).execute(&pool).await?;
+        .bind(&job).bind(&busy.summary.id).bind(id()).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_jobs(job_id,program_id) VALUES(?,?)")
         .bind(&job)
         .bind(&busy.summary.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut empty = fixture();
     empty.summary.title = "Not outlined yet".into();
     empty.summary.current_lesson_id = None;
@@ -274,7 +275,8 @@ async fn a_retry_rewrites_a_pack_deleted_since_the_first_run() -> Result<()> {
         sqlx::query_scalar("SELECT destination_path FROM learning_pack_exports WHERE program_id=?")
             .bind(&geometry.summary.id)
             .fetch_all(&pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(recorded, [deleted]);
     Ok(())
 }

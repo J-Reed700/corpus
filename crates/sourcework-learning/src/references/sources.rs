@@ -6,7 +6,7 @@ use crate::references::trust::capture;
 use sourcework_core::application::ports::LibraryPassagesPort;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::sync::Arc;
 

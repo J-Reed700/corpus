@@ -27,7 +27,7 @@ use sourcework_core::application::services::model_contract::shown::{
 };
 use sourcework_core::application::services::model_contract::{Contract, ContractId};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::{HashMap, HashSet};
 
 /// What a lesson's plan entry holds: the one definition planning and changing a course plan share.

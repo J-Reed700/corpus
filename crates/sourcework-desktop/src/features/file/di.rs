@@ -16,11 +16,11 @@ use crate::infrastructure::security::FileAccessConfig;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::TagServiceTrait;
 use sourcework_core::application::ports::{
-    ContentExtractionPort, DocumentRepository, DocumentRepositoryPort, FileStoragePort,
-    FileSystemPort,
+    ContentExtractionPort, DocumentLookup, DocumentRepository, DocumentRepositoryPort,
+    FileStoragePort, FileSystemPort,
 };
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct FileDi {
@@ -55,7 +55,7 @@ pub fn build(
             web_archive.clone(),
         )),
         open_file_by_id_use_case: Arc::new(OpenFileByIdUseCase::new(
-            document_repo.clone(),
+            document_repo.clone() as Arc<dyn DocumentLookup>,
             file_system.clone(),
             file_storage.clone(),
             file_access_config.clone(),
@@ -63,7 +63,7 @@ pub fn build(
             web_archive,
         )),
         get_file_path_by_id_use_case: Arc::new(GetFilePathByIdUseCase::new(
-            document_repo.clone(),
+            document_repo.clone() as Arc<dyn DocumentLookup>,
             file_storage.clone(),
             file_access_config.clone(),
             vault_path,

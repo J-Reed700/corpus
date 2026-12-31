@@ -9,8 +9,8 @@ use sourcework_core::domain::git_review::{
     AnchorStatus, Author, Comment, CommentBody, CommentId, CommentKind, CommentStatus, Discussion,
     DiscussionId, DiscussionState, Origin, PublishState, RepoPath, ReviewId, Suggestion,
 };
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::Result;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqliteRow;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;

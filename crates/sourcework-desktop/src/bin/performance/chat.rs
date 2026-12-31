@@ -26,7 +26,7 @@ use sourcework::features::conversation::chat::{
 };
 use sourcework_core::application::contracts::settings::LLMProvider;
 use sourcework_core::application::ports::SettingsRepositoryPort;
-use sourcework_core::shared::http::loopback_client_builder;
+use sourcework_http::loopback_client_builder;
 
 use crate::gauge::{Report, Stopwatch, Took};
 use crate::{corpus, Res};

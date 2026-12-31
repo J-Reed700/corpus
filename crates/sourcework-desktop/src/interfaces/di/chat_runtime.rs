@@ -1,12 +1,35 @@
-//! Adapts desktop composition to the explicit chat workflow contracts.
+//! Adapts desktop composition to the explicit chat workflow contracts through
+//! dedicated narrow adapter structs (holding only the 1–6 handles each port
+//! actually uses) composed into [`DesktopChatRuntime`], instead of
+//! implementing every chat trait directly on the monolithic [`Container`].
+
+use crate::features::conversation::chat::cancellation::TurnCancellationRegistry;
 use crate::features::conversation::chat::ports::*;
+use crate::features::conversation::chat::retrieval::PlannerHealth;
+use crate::features::conversation::chat::ResearchWaiters;
+use crate::features::conversation::handoff::HandoffsInFlight;
+use crate::features::conversation::memory::CompactionSlots;
 use crate::features::conversation::repository::{BranchRepository, ConversationRepository};
+use crate::features::conversation::use_cases::CreateConversationUseCase;
+use crate::features::conversation::ConversationServiceTrait;
+use crate::features::embedding::runtime::ActiveEmbedding;
+use crate::features::explorer::index::manager::FolderIndexManager;
 use crate::features::explorer::prompt::ExplorerTurn as FolderTurn;
 use crate::features::function_calling::{FunctionExecutorTrait, FunctionRegistryTrait};
+use crate::features::git_review::service::GitReviewService;
 use crate::features::git_review::turn::ReviewTurn;
+use crate::features::learning::references::course_index::CourseIndexes;
 use crate::features::learning::repository::LearningRepository;
 use crate::features::learning::tutor::CourseTurn;
+use crate::features::llm::di::{chat_model_choice, ModelRequest, ModelSelection, RoleModels};
+use crate::features::settings::use_cases::GetSettingsUseCase;
+use crate::features::summaries::di::{build_summary_search, SummaryTier};
+use crate::features::summaries::repository::SqliteSummaryRepository;
+use crate::features::vault::writeback::{spawn_sync_workspace_note, VaultWriterHandle};
 use crate::features::web::services::web::WebService;
+use crate::features::web::snapshots::WebPageSnapshotService;
+use crate::infrastructure::security::SecurityContext;
+use crate::interfaces::di::container::port_bindings::{ChatThreadDeleter, SqliteSynthesisEntries};
 use crate::interfaces::di::Container;
 use async_trait::async_trait;
 use sourcework_core::application::contracts::settings::SettingsDto;
@@ -15,181 +38,380 @@ use sourcework_core::application::contracts::tools::{
 };
 use sourcework_core::application::contracts::turn_focus::TurnFocus;
 use sourcework_core::application::contracts::web::FetchUrlContentOutput;
+use sourcework_core::application::ports::conversation_context::ConversationContextPort;
+use sourcework_core::application::ports::conversation_memory::ConversationMemoryPort;
+use sourcework_core::application::ports::document_scope::DocumentScopePort;
+use sourcework_core::application::ports::hybrid_search::HybridSearchTrait;
 use sourcework_core::application::ports::llm_port::{
-    ModelRequirements, OptionalLlmLoader, PinnedModel,
+    ModelRequirements, ModelRole, OptionalLlmLoader, PinnedModel,
 };
-use sourcework_core::application::ports::{EmbeddingPort, LLMPort};
+use sourcework_core::application::ports::query_interpreter::QueryInterpreter;
+use sourcework_core::application::ports::summary_search::SummarySearchPort;
+use sourcework_core::application::ports::{
+    ChatImagesPort, ChunkRepositoryPort, ConversationHistoryPort, DocumentRepository,
+    EmbeddingPort, HubSpokeTriggerPort, LLMPort, SettingsRepositoryPort,
+};
 use sourcework_core::application::services::model_contract::kept::{KeptNames, TurnNames};
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::Result;
+use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tracing::warn;
 
+/// Narrow adapter for [`ChatModels`]: holds only the database (for per-chat
+/// model choices), [`RoleModels`], and [`ActiveEmbedding`].
+#[derive(Clone)]
+pub(crate) struct DesktopChatModels {
+    database: Database,
+    role_models: RoleModels,
+    active_embedding: ActiveEmbedding,
+}
+
 #[async_trait]
-impl ChatModels for Container {
+impl ChatModels for DesktopChatModels {
     async fn chat_llm_for(
         &self,
         conversation_id: &str,
         request_override: Option<&ModelRef>,
         requirements: ModelRequirements,
     ) -> Result<PinnedModel> {
-        Container::chat_llm_for(self, conversation_id, request_override, requirements).await
+        let (choice, title) = chat_model_choice(&self.database, conversation_id).await?;
+        self.role_models
+            .llm_for(&ModelRequest {
+                role: ModelRole::Chat,
+                selection: ModelSelection::Chat {
+                    choice,
+                    request_override: request_override.cloned(),
+                },
+                requirements,
+                work: title,
+                conversation_id: Some(conversation_id.to_owned()),
+            })
+            .await
     }
+
     async fn learning_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
-        Container::learning_llm(self, requirements).await
+        self.role_models
+            .llm_for(&ModelRequest::for_role(ModelRole::Learning, requirements))
+            .await
     }
+
     async fn default_chat_llm(&self) -> Result<Arc<dyn LLMPort>> {
-        Container::default_chat_llm(self).await
+        Ok(self
+            .role_models
+            .llm_for(&ModelRequest::default_chat())
+            .await?
+            .llm)
     }
+
     async fn get_or_load_router_llm(&self) -> Result<Arc<dyn LLMPort>> {
-        Container::get_or_load_router_llm(self).await
+        self.role_models.router_llm().await
     }
+
     async fn get_or_load_utility_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
-        Container::get_or_load_utility_llm(self).await
+        self.role_models.utility_llm().await
     }
+
     async fn unprompted_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
-        Container::unprompted_llm(self).await
+        self.role_models.unprompted_llm().await
     }
+
     fn utility_llm_loader(&self) -> OptionalLlmLoader {
-        Container::utility_llm_loader(self)
+        let models = self.role_models.clone();
+        Arc::new(move || {
+            let models = models.clone();
+            Box::pin(async move { models.utility_llm().await })
+        })
     }
+
     async fn get_or_load_embedding(&self) -> Result<Arc<dyn EmbeddingPort>> {
-        Container::get_or_load_embedding(self).await
+        self.active_embedding.get_or_load().await
     }
 }
 
-#[async_trait]
-impl ChatStorage for Container {
-    fn conversation_service(
-        &self,
-    ) -> Arc<dyn crate::features::conversation::ConversationServiceTrait> {
-        Container::conversation_service(self)
-    }
-    fn conversation_history(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ConversationHistoryPort> {
-        Container::conversation_history(self)
-    }
-    fn conversation_context(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::conversation_context::ConversationContextPort>
-    {
-        Container::conversation_context(self)
-    }
-    fn document_scope(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort> {
-        Container::document_scope(self)
-    }
-    fn document_repository(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::DocumentRepository> {
-        Container::document_repository(self)
-    }
-    fn chunk_repository(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ChunkRepositoryPort> {
-        Container::chunk_repository(self)
-    }
-    fn chat_records(&self) -> Arc<dyn ChatRecords> {
-        Arc::new(ConversationRepository::new(self.database().clone()))
+/// Narrow adapter for [`ChatDocumentStores`]: holds only the 3 document/chunk ports.
+#[derive(Clone)]
+pub(crate) struct DesktopChatDocumentStores {
+    document_scope: Arc<dyn DocumentScopePort>,
+    document_repository: Arc<dyn DocumentRepository>,
+    chunk_repository: Arc<dyn ChunkRepositoryPort>,
+}
+
+impl ChatDocumentStores for DesktopChatDocumentStores {
+    fn document_scope(&self) -> Arc<dyn DocumentScopePort> {
+        Arc::clone(&self.document_scope)
     }
 
+    fn document_repository(&self) -> Arc<dyn DocumentRepository> {
+        Arc::clone(&self.document_repository)
+    }
+
+    fn chunk_repository(&self) -> Arc<dyn ChunkRepositoryPort> {
+        Arc::clone(&self.chunk_repository)
+    }
+}
+
+/// Narrow adapter for [`ChatConversationStores`]: holds only the conversation
+/// database and persistence/memory ports.
+#[derive(Clone)]
+pub(crate) struct DesktopChatConversationStores {
+    database: Database,
+    conversation_service: Arc<dyn ConversationServiceTrait>,
+    conversation_history: Arc<dyn ConversationHistoryPort>,
+    conversation_context: Arc<dyn ConversationContextPort>,
+    conversation_memory: Arc<dyn ConversationMemoryPort>,
+}
+
+impl ChatConversationStores for DesktopChatConversationStores {
+    fn conversation_service(&self) -> Arc<dyn ConversationServiceTrait> {
+        Arc::clone(&self.conversation_service)
+    }
+
+    fn conversation_history(&self) -> Arc<dyn ConversationHistoryPort> {
+        Arc::clone(&self.conversation_history)
+    }
+
+    fn conversation_context(&self) -> Arc<dyn ConversationContextPort> {
+        Arc::clone(&self.conversation_context)
+    }
+
+    fn chat_records(&self) -> Arc<dyn ChatRecords> {
+        Arc::new(ConversationRepository::new(self.database.clone()))
+    }
+
+    fn conversation_memory(&self) -> Arc<dyn ConversationMemoryPort> {
+        Arc::clone(&self.conversation_memory)
+    }
+
+    /// Every fork, tangent and continuation goes through here, so a copy of a
+    /// course tangent keeps its registration with Learning.
+    fn conversation_branches(&self) -> Arc<dyn ConversationBranches> {
+        Arc::new(BranchRepository::new(
+            self.database.clone(),
+            LearningRepository::tangent_copies(),
+        ))
+    }
+
+    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache> {
+        Arc::new(
+            sourcework_chat::conversation::starters_repository::ChatStarterCacheRepository::new(
+                self.database.clone(),
+            ),
+        )
+    }
+}
+
+/// Narrow adapter for [`ChatTurnMediaAndState`]: holds only turn-level media,
+/// snapshot, hub trigger, and in-flight coordination handles.
+#[derive(Clone)]
+pub(crate) struct DesktopChatTurnMediaAndState {
+    web_page_snapshots: Arc<WebPageSnapshotService>,
+    hub_spoke_trigger: Arc<dyn HubSpokeTriggerPort>,
+    chat_images: Arc<dyn ChatImagesPort>,
+    compaction_slots: Arc<CompactionSlots>,
+    handoffs_in_flight: Arc<HandoffsInFlight>,
+    kept_names: Arc<KeptNames>,
+}
+
+#[async_trait]
+impl ChatTurnMediaAndState for DesktopChatTurnMediaAndState {
     async fn ensure_page_snapshot(&self, conversation_id: &str, url: &str) {
         if let Err(error) = self
-            .web_page_snapshots()
+            .web_page_snapshots
             .ensure_queued(conversation_id, url, false)
             .await
         {
             warn!(%error, url, "Could not queue a frozen copy of a cited page");
         }
     }
-    fn conversation_memory(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::conversation_memory::ConversationMemoryPort>
-    {
-        Container::conversation_memory(self)
+
+    fn hub_spoke_trigger(&self) -> Arc<dyn HubSpokeTriggerPort> {
+        Arc::clone(&self.hub_spoke_trigger)
     }
-    fn hub_spoke_trigger(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::HubSpokeTriggerPort> {
-        Container::hub_spoke_trigger(self)
+
+    fn chat_images(&self) -> Arc<dyn ChatImagesPort> {
+        Arc::clone(&self.chat_images)
     }
-    fn chat_images(&self) -> Arc<dyn sourcework_core::application::ports::ChatImagesPort> {
-        Container::chat_images(self)
+
+    fn compaction_slots(&self) -> Arc<CompactionSlots> {
+        Arc::clone(&self.compaction_slots)
     }
-    fn compaction_slots(&self) -> Arc<crate::features::conversation::memory::CompactionSlots> {
-        Container::compaction_slots(self)
+
+    fn handoffs_in_flight(&self) -> Arc<HandoffsInFlight> {
+        Arc::clone(&self.handoffs_in_flight)
     }
-    fn handoffs_in_flight(&self) -> Arc<crate::features::conversation::handoff::HandoffsInFlight> {
-        Container::handoffs_in_flight(self)
-    }
-    /// Every fork, tangent and continuation goes through here, so a copy of a
-    /// course tangent keeps its registration with Learning.
-    fn conversation_branches(&self) -> Arc<dyn ConversationBranches> {
-        Arc::new(BranchRepository::new(
-            self.database().clone(),
-            LearningRepository::tangent_copies(),
-        ))
-    }
-    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache> {
-        Arc::new(
-            sourcework_chat::conversation::starters_repository::ChatStarterCacheRepository::new(
-                self.database().clone(),
-            ),
-        )
-    }
+
     fn kept_names(&self) -> Arc<KeptNames> {
-        Container::kept_names(self)
+        Arc::clone(&self.kept_names)
     }
+}
+
+/// Request context passed to each ordered [`TurnSourceResolver`].
+pub(crate) struct TurnSourceRequest<'a> {
+    pub(crate) conversation_id: &'a str,
+    pub(crate) focus: &'a TurnFocus,
+    pub(crate) names: Arc<TurnNames>,
+}
+
+/// Outcome of a single [`TurnSourceResolver`] step.
+pub(crate) enum TurnSourceResolution {
+    /// This resolver did not claim the conversation; keep walking with the
+    /// current source.
+    Pass(Option<TurnSource>),
+    /// This resolver produced or decorated a source; later resolvers may still
+    /// decorate it.
+    Continue(TurnSource),
+    /// This resolver definitively resolved the turn; stop walking later
+    /// resolvers.
+    Stop(TurnSource),
+}
+
+/// Extensible resolver for turn-local chat surfaces (Explorer folder, Git
+/// Review, Learning course, etc.). Resolvers run in registration order so new
+/// surfaces plug in without modifying the chat runtime dispatcher (OCP).
+#[async_trait]
+pub(crate) trait TurnSourceResolver: Send + Sync {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution>;
+}
+
+/// Resolves an Explorer folder turn (or a code-tangent anchored folder turn).
+struct FolderTurnResolver {
+    database: Database,
+    folder_index: Option<Arc<FolderIndexManager>>,
+}
+
+#[async_trait]
+impl TurnSourceResolver for FolderTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        // A tangent on code is about the lines it was asked on, whatever file
+        // Explorer has open now, so its own focus replaces the screen's.
+        let anchored = ConversationRepository::new(self.database.clone())
+            .code_tangent_focus(request.conversation_id)
+            .await?;
+        let folder = FolderTurn::resolve(
+            &self.database,
+            self.folder_index.as_deref(),
+            request.conversation_id,
+            anchored.as_ref().or(request.focus.explorer.as_ref()),
+            Arc::clone(&request.names),
+        )
+        .await?;
+        match folder {
+            Some(folder) => Ok(TurnSourceResolution::Continue(
+                Arc::new(folder) as TurnSource
+            )),
+            None => Ok(TurnSourceResolution::Pass(current)),
+        }
+    }
+}
+
+/// Resolves a Git Review turn, decorating any resolved folder turn when both
+/// apply.
+struct ReviewTurnResolver {
+    git_review: Arc<GitReviewService>,
+}
+
+#[async_trait]
+impl TurnSourceResolver for ReviewTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        // A conversation bound to a review reads the review beside its folder:
+        // the review's turn decorates the folder's. A review whose folder has
+        // gone, or that was deleted, gives no review turn, and the conversation
+        // runs as the folder's thread or a plain chat.
+        let review = ReviewTurn::resolve(
+            &self.git_review,
+            request.conversation_id,
+            request.focus.git_review.as_ref(),
+            Arc::clone(&request.names),
+            current.clone(),
+        )
+        .await?;
+        if let Some(review) = review {
+            return Ok(TurnSourceResolution::Stop(Arc::new(review)));
+        }
+        if let Some(folder) = current {
+            return Ok(TurnSourceResolution::Stop(folder));
+        }
+        Ok(TurnSourceResolution::Pass(None))
+    }
+}
+
+/// Resolves a Learning course tutor turn when no earlier surface claimed the
+/// conversation. Holds only the database, optional course indexes, and vault
+/// writer — never a `Container`.
+struct CourseTurnResolver {
+    database: Database,
+    course_indexes: Option<Arc<CourseIndexes>>,
+    vault_writer: VaultWriterHandle,
+}
+
+#[async_trait]
+impl TurnSourceResolver for CourseTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        let vault_writer = self.vault_writer.clone();
+        let course = CourseTurn::resolve(
+            &self.database,
+            self.course_indexes.clone(),
+            request.conversation_id,
+            Arc::new(move || spawn_sync_workspace_note(&vault_writer)),
+            Arc::clone(&request.names),
+        )
+        .await?;
+        match course {
+            Some(turn) => Ok(TurnSourceResolution::Stop(Arc::new(turn) as TurnSource)),
+            None => Ok(TurnSourceResolution::Pass(current)),
+        }
+    }
+}
+
+/// Narrow adapter for [`ChatTurnSourcePort`]: holds only the ordered list of
+/// registered [`TurnSourceResolver`]s.
+#[derive(Clone)]
+pub(crate) struct DesktopChatTurnSource {
+    resolvers: Vec<Arc<dyn TurnSourceResolver>>,
+}
+
+#[async_trait]
+impl ChatTurnSourcePort for DesktopChatTurnSource {
     async fn turn_source(
         &self,
         conversation_id: &str,
         focus: &TurnFocus,
         names: Arc<TurnNames>,
     ) -> Result<Option<TurnSource>> {
-        // A tangent on code is about the lines it was asked on, whatever file
-        // Explorer has open now, so its own focus replaces the screen's.
-        let anchored = ConversationRepository::new(self.database().clone())
-            .code_tangent_focus(conversation_id)
-            .await?;
-        let folder = FolderTurn::resolve(
-            self.database(),
-            self.folder_index().map(Arc::as_ref),
+        let request = TurnSourceRequest {
             conversation_id,
-            anchored.as_ref().or(focus.explorer.as_ref()),
-            Arc::clone(&names),
-        )
-        .await?;
-        let folder: Option<TurnSource> = folder.map(|folder| Arc::new(folder) as TurnSource);
-        // A conversation bound to a review reads the review beside its folder:
-        // the review's turn decorates the folder's. A review whose folder has
-        // gone, or that was deleted, gives no review turn, and the conversation
-        // runs as the folder's thread or a plain chat.
-        let review = ReviewTurn::resolve(
-            self.git_review(),
-            conversation_id,
-            focus.git_review.as_ref(),
-            Arc::clone(&names),
-            folder.clone(),
-        )
-        .await?;
-        if let Some(review) = review {
-            return Ok(Some(Arc::new(review)));
-        }
-        if folder.is_some() {
-            return Ok(folder);
-        }
-        let container = self.clone();
-        let course = CourseTurn::resolve(
-            self.database(),
-            self.course_indexes().cloned(),
-            conversation_id,
-            Arc::new(move || container.sync_workspace_notes_to_vault()),
+            focus,
             names,
-        )
-        .await?;
-        Ok(course.map(|turn| Arc::new(turn) as TurnSource))
+        };
+        let mut current: Option<TurnSource> = None;
+        for resolver in &self.resolvers {
+            match resolver.resolve(&request, current).await? {
+                TurnSourceResolution::Pass(next) => current = next,
+                TurnSourceResolution::Continue(source) => current = Some(source),
+                TurnSourceResolution::Stop(source) => return Ok(Some(source)),
+            }
+        }
+        Ok(current)
     }
 }
 
@@ -202,11 +424,20 @@ struct RegisteredTools {
 #[async_trait]
 impl ChatTools for RegisteredTools {
     fn list_tools(&self) -> Vec<ToolDefinition> {
-        self.registry.list_tools()
+        let mut tools = self.registry.list_tools();
+        match sourcework_chat::function_calling::registry::turn_local_tool_definitions() {
+            Ok(turn_local) => tools.extend(turn_local),
+            Err(error) => {
+                tracing::error!(%error, "Chat runs without its attachment and picture tools");
+            }
+        }
+        tools
     }
+
     async fn execute(&self, call: FunctionCall) -> Result<FunctionResult> {
         self.executor.execute(call).await
     }
+
     fn record_call(&self, name: &str) {
         self.registry.record_call(name);
     }
@@ -222,60 +453,341 @@ impl PageReader for WebPages {
     }
 }
 
+/// Narrow summary-search loader holding only the handles required by
+/// [`build_summary_search`].
+#[derive(Clone)]
+struct SummarySearchDeps {
+    database: Database,
+    settings_repo: Arc<dyn SettingsRepositoryPort>,
+    summary_tier: Arc<SummaryTier>,
+    data_dir: PathBuf,
+    active_embedding: ActiveEmbedding,
+}
+
+/// Narrow adapter for [`ChatRetrieval`]: holds only tool, search, web-reader,
+/// summary-search, and planner-health handles.
+#[derive(Clone)]
+pub(crate) struct DesktopChatRetrieval {
+    function_registry: Arc<dyn FunctionRegistryTrait>,
+    function_executor: Arc<dyn FunctionExecutorTrait>,
+    hybrid_search: Arc<dyn HybridSearchTrait>,
+    web_service: Arc<WebService>,
+    planner_health: Arc<PlannerHealth>,
+    summaries: SummarySearchDeps,
+}
+
 #[async_trait]
-impl ChatRetrieval for Container {
+impl ChatRetrieval for DesktopChatRetrieval {
     fn tools(&self) -> Arc<dyn ChatTools> {
         Arc::new(RegisteredTools {
-            registry: Arc::clone(Container::function_registry(self)),
-            executor: Arc::clone(Container::function_executor(self)),
+            registry: Arc::clone(&self.function_registry),
+            executor: Arc::clone(&self.function_executor),
         })
     }
-    fn library_search(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::hybrid_search::HybridSearchTrait> {
-        Container::hybrid_search_use_case(self)
+
+    fn library_search(&self) -> Arc<dyn HybridSearchTrait> {
+        Arc::clone(&self.hybrid_search)
     }
+
     fn page_reader(&self) -> Arc<dyn PageReader> {
-        Arc::new(WebPages(Container::web_service(self)))
+        Arc::new(WebPages(Arc::clone(&self.web_service)))
     }
-    async fn summary_search(
-        &self,
-    ) -> Option<Arc<dyn sourcework_core::application::ports::summary_search::SummarySearchPort>>
-    {
-        Container::summary_search(self).await.map(|search| {
-            search
-                as Arc<dyn sourcework_core::application::ports::summary_search::SummarySearchPort>
-        })
+
+    async fn summary_search(&self) -> Option<Arc<dyn SummarySearchPort>> {
+        let repository = Arc::new(SqliteSummaryRepository::new(
+            self.summaries.database.clone(),
+        ));
+        let active_embedding = self.summaries.active_embedding.clone();
+        build_summary_search(
+            self.summaries.settings_repo.as_ref(),
+            repository,
+            self.summaries.summary_tier.as_ref(),
+            &self.summaries.data_dir,
+            || async move { active_embedding.get_or_load().await },
+        )
+        .await
+        .map(|search| search as Arc<dyn SummarySearchPort>)
     }
-    fn planner_health(&self) -> Arc<crate::features::conversation::chat::retrieval::PlannerHealth> {
-        Arc::clone(self.ai.planner_health())
+
+    fn planner_health(&self) -> Arc<PlannerHealth> {
+        Arc::clone(&self.planner_health)
     }
 
     fn query_interpreter(
         &self,
         llm: Arc<dyn LLMPort>,
         cancel: tokio_util::sync::CancellationToken,
-    ) -> Arc<dyn sourcework_core::application::ports::query_interpreter::QueryInterpreter> {
+    ) -> Arc<dyn QueryInterpreter> {
         Arc::new(crate::features::search::hyde::HyDEService::new(llm).with_cancellation(cancel))
     }
 }
 
-#[async_trait]
-impl ChatPolicy for Container {
+/// Narrow policy handles for [`ChatPolicy`] (settings, validation, creation,
+/// and conversation deletion).
+#[derive(Clone)]
+pub(crate) struct DesktopChatPolicy {
+    get_settings: Arc<GetSettingsUseCase>,
+    security_context: Arc<SecurityContext>,
+    create_conversation: Arc<CreateConversationUseCase>,
+    thread_deleter: ChatThreadDeleter,
+}
+
+impl DesktopChatPolicy {
     async fn settings(&self) -> Result<SettingsDto> {
-        self.get_settings_use_case().execute().await
+        self.get_settings.execute().await
     }
-    async fn validate_message(&self, message: &str) -> Result<String> {
-        self.security_context()
+
+    fn validate_message(&self, message: &str) -> Result<String> {
+        self.security_context
             .input_validator()
             .validate_chat_message(message)
     }
+
     async fn create_conversation(
         &self,
         request: crate::features::conversation::dto::CreateConversationRequestDto,
     ) -> Result<crate::features::conversation::dto::CreateConversationResponseDto> {
-        self.create_conversation_use_case().execute(request).await
+        self.create_conversation.execute(request).await
     }
+
+    async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
+        self.thread_deleter
+            .delete_conversation(conversation_id)
+            .await
+    }
+}
+
+/// Narrow adapter for [`ChatJobs`]: holds only jobs, research waiters, and
+/// background task scope.
+#[derive(Clone)]
+pub(crate) struct DesktopChatJobs {
+    jobs: Arc<JobRuntime>,
+    research_waiters: Arc<ResearchWaiters>,
+    background: Arc<BackgroundTasks>,
+}
+
+impl ChatJobs for DesktopChatJobs {
+    fn jobs(&self) -> Arc<JobRuntime> {
+        Arc::clone(&self.jobs)
+    }
+
+    fn research_waiters(&self) -> Arc<ResearchWaiters> {
+        Arc::clone(&self.research_waiters)
+    }
+
+    fn background(&self) -> Arc<BackgroundTasks> {
+        Arc::clone(&self.background)
+    }
+}
+
+/// Narrow adapter for [`ChatCancellation`]: holds only the turn-cancellation
+/// registry.
+#[derive(Clone)]
+pub(crate) struct DesktopChatCancellation {
+    turn_cancellation: Arc<TurnCancellationRegistry>,
+}
+
+impl ChatCancellation for DesktopChatCancellation {
+    fn turn_cancellation(&self) -> Arc<TurnCancellationRegistry> {
+        Arc::clone(&self.turn_cancellation)
+    }
+}
+
+/// Composite chat runtime built from the narrow desktop adapters above.
+///
+/// Retains **no** reference to [`Container`]; every trait implementation
+/// delegates directly to its dedicated narrow adapter.
+#[derive(Clone)]
+pub struct DesktopChatRuntime {
+    models: DesktopChatModels,
+    documents: DesktopChatDocumentStores,
+    conversations: DesktopChatConversationStores,
+    media_and_state: DesktopChatTurnMediaAndState,
+    turn_source: DesktopChatTurnSource,
+    retrieval: DesktopChatRetrieval,
+    policy: DesktopChatPolicy,
+    jobs: DesktopChatJobs,
+    cancellation: DesktopChatCancellation,
+    synthesis_entries: SqliteSynthesisEntries,
+}
+
+#[async_trait]
+impl ChatModels for DesktopChatRuntime {
+    async fn chat_llm_for(
+        &self,
+        conversation_id: &str,
+        request_override: Option<&ModelRef>,
+        requirements: ModelRequirements,
+    ) -> Result<PinnedModel> {
+        self.models
+            .chat_llm_for(conversation_id, request_override, requirements)
+            .await
+    }
+
+    async fn learning_llm(&self, requirements: ModelRequirements) -> Result<PinnedModel> {
+        self.models.learning_llm(requirements).await
+    }
+
+    async fn default_chat_llm(&self) -> Result<Arc<dyn LLMPort>> {
+        self.models.default_chat_llm().await
+    }
+
+    async fn get_or_load_router_llm(&self) -> Result<Arc<dyn LLMPort>> {
+        self.models.get_or_load_router_llm().await
+    }
+
+    async fn get_or_load_utility_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
+        self.models.get_or_load_utility_llm().await
+    }
+
+    async fn unprompted_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
+        self.models.unprompted_llm().await
+    }
+
+    fn utility_llm_loader(&self) -> OptionalLlmLoader {
+        self.models.utility_llm_loader()
+    }
+
+    async fn get_or_load_embedding(&self) -> Result<Arc<dyn EmbeddingPort>> {
+        self.models.get_or_load_embedding().await
+    }
+}
+
+impl ChatDocumentStores for DesktopChatRuntime {
+    fn document_scope(&self) -> Arc<dyn DocumentScopePort> {
+        self.documents.document_scope()
+    }
+
+    fn document_repository(&self) -> Arc<dyn DocumentRepository> {
+        self.documents.document_repository()
+    }
+
+    fn chunk_repository(&self) -> Arc<dyn ChunkRepositoryPort> {
+        self.documents.chunk_repository()
+    }
+}
+
+impl ChatConversationStores for DesktopChatRuntime {
+    fn conversation_service(&self) -> Arc<dyn ConversationServiceTrait> {
+        self.conversations.conversation_service()
+    }
+
+    fn conversation_history(&self) -> Arc<dyn ConversationHistoryPort> {
+        self.conversations.conversation_history()
+    }
+
+    fn conversation_context(&self) -> Arc<dyn ConversationContextPort> {
+        self.conversations.conversation_context()
+    }
+
+    fn chat_records(&self) -> Arc<dyn ChatRecords> {
+        self.conversations.chat_records()
+    }
+
+    fn conversation_memory(&self) -> Arc<dyn ConversationMemoryPort> {
+        self.conversations.conversation_memory()
+    }
+
+    fn conversation_branches(&self) -> Arc<dyn ConversationBranches> {
+        self.conversations.conversation_branches()
+    }
+
+    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache> {
+        self.conversations.chat_starter_cache()
+    }
+}
+
+#[async_trait]
+impl ChatTurnMediaAndState for DesktopChatRuntime {
+    async fn ensure_page_snapshot(&self, conversation_id: &str, url: &str) {
+        self.media_and_state
+            .ensure_page_snapshot(conversation_id, url)
+            .await;
+    }
+
+    fn hub_spoke_trigger(&self) -> Arc<dyn HubSpokeTriggerPort> {
+        self.media_and_state.hub_spoke_trigger()
+    }
+
+    fn chat_images(&self) -> Arc<dyn ChatImagesPort> {
+        self.media_and_state.chat_images()
+    }
+
+    fn compaction_slots(&self) -> Arc<CompactionSlots> {
+        self.media_and_state.compaction_slots()
+    }
+
+    fn handoffs_in_flight(&self) -> Arc<HandoffsInFlight> {
+        self.media_and_state.handoffs_in_flight()
+    }
+
+    fn kept_names(&self) -> Arc<KeptNames> {
+        self.media_and_state.kept_names()
+    }
+}
+
+#[async_trait]
+impl ChatTurnSourcePort for DesktopChatRuntime {
+    async fn turn_source(
+        &self,
+        conversation_id: &str,
+        focus: &TurnFocus,
+        names: Arc<TurnNames>,
+    ) -> Result<Option<TurnSource>> {
+        self.turn_source
+            .turn_source(conversation_id, focus, names)
+            .await
+    }
+}
+
+#[async_trait]
+impl ChatRetrieval for DesktopChatRuntime {
+    fn tools(&self) -> Arc<dyn ChatTools> {
+        self.retrieval.tools()
+    }
+
+    fn library_search(&self) -> Arc<dyn HybridSearchTrait> {
+        self.retrieval.library_search()
+    }
+
+    fn page_reader(&self) -> Arc<dyn PageReader> {
+        self.retrieval.page_reader()
+    }
+
+    async fn summary_search(&self) -> Option<Arc<dyn SummarySearchPort>> {
+        self.retrieval.summary_search().await
+    }
+
+    fn planner_health(&self) -> Arc<PlannerHealth> {
+        self.retrieval.planner_health()
+    }
+
+    fn query_interpreter(
+        &self,
+        llm: Arc<dyn LLMPort>,
+        cancel: tokio_util::sync::CancellationToken,
+    ) -> Arc<dyn QueryInterpreter> {
+        self.retrieval.query_interpreter(llm, cancel)
+    }
+}
+
+#[async_trait]
+impl ChatPolicy for DesktopChatRuntime {
+    async fn settings(&self) -> Result<SettingsDto> {
+        self.policy.settings().await
+    }
+
+    async fn validate_message(&self, message: &str) -> Result<String> {
+        self.policy.validate_message(message)
+    }
+
+    async fn create_conversation(
+        &self,
+        request: crate::features::conversation::dto::CreateConversationRequestDto,
+    ) -> Result<crate::features::conversation::dto::CreateConversationResponseDto> {
+        self.policy.create_conversation(request).await
+    }
+
     async fn compact_for_turn(
         &self,
         id: &str,
@@ -284,6 +796,7 @@ impl ChatPolicy for Container {
     ) -> Result<()> {
         crate::features::conversation::compaction::compact_for_turn(self, id, llm, cancel).await
     }
+
     fn consolidate_after_turn(
         &self,
         id: String,
@@ -295,99 +808,155 @@ impl ChatPolicy for Container {
             summary_refold,
         );
     }
+
     async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
-        // A turn already generating for this conversation should not continue
-        // producing work after the user deletes it. Vector indexing is a
-        // separate detached task; its final write checks the source rows
-        // atomically.
-        self.turn_cancellation()
-            .request_cancel(conversation_id, None);
-
-        // A file attached to a chat exists only for that chat: deleting through
-        // the document use case is what also drops its vectors and releases
-        // its library blob. A failure is logged and does not block the delete
-        // the user asked for: the startup sweep collects whatever is left.
-        delete_conversation_attachments(self, conversation_id).await;
-        // The pictures' files before the rows that name them go with the
-        // conversation. A failure is logged and the delete goes ahead; the
-        // delete records the files left, and the startup sweep removes them.
-        if let Err(error) = Container::chat_images(self)
-            .release_conversation(conversation_id)
-            .await
-        {
-            warn!(%error, "Could not release a deleted conversation's pictures");
-        }
-
-        self.conversation_service()
-            .delete_conversation(conversation_id)
-            .await?;
-        // Its snapshot rows went with it (cascade), recorded as let go of;
-        // their files go now.
-        self.web_page_snapshots()
-            .sweep_in_background("conversation deleted");
-
-        Ok(())
+        self.policy.delete_conversation(conversation_id).await
     }
 }
 
-/// Delete every document this conversation owns.
-///
-/// Never fails the caller: a document that resists deletion is worth a log
-/// line, not a conversation the user cannot remove.
-async fn delete_conversation_attachments(container: &Container, conversation_id: &str) {
-    let scope = container.document_scope();
-    let attachments = match scope.documents_owned_by_conversation(conversation_id).await {
-        Ok(ids) => ids,
-        Err(error) => {
-            warn!(%error, conversation_id, "Could not list this conversation's attachments");
-            return;
-        }
-    };
-    if attachments.is_empty() {
-        return;
+impl ChatJobs for DesktopChatRuntime {
+    fn jobs(&self) -> Arc<JobRuntime> {
+        self.jobs.jobs()
     }
 
-    let delete_document = container.delete_document_use_case();
-    let mut deleted = 0usize;
-    for document_id in &attachments {
-        match delete_document.execute(document_id.clone()).await {
-            Ok(_) => deleted += 1,
-            Err(error) => {
-                warn!(%error, conversation_id, document_id, "Could not delete an attachment")
-            }
-        }
+    fn research_waiters(&self) -> Arc<ResearchWaiters> {
+        self.jobs.research_waiters()
     }
-    tracing::info!(
-        conversation_id,
-        owned = attachments.len(),
-        deleted,
-        "Deleted the conversation's attachments"
-    );
-}
 
-impl ChatJobs for Container {
-    fn jobs(&self) -> Arc<sourcework_core::shared::runtime::jobs::JobRuntime> {
-        Arc::clone(Container::jobs(self))
-    }
-    fn research_waiters(&self) -> Arc<crate::features::conversation::chat::ResearchWaiters> {
-        Arc::clone(&self.runtime().research_waiters)
-    }
-    fn background(&self) -> Arc<sourcework_core::shared::runtime::background::BackgroundTasks> {
-        Arc::clone(self.core.background())
+    fn background(&self) -> Arc<BackgroundTasks> {
+        self.jobs.background()
     }
 }
 
-impl ChatCancellation for Container {
-    fn turn_cancellation(
+impl ChatCancellation for DesktopChatRuntime {
+    fn turn_cancellation(&self) -> Arc<TurnCancellationRegistry> {
+        self.cancellation.turn_cancellation()
+    }
+}
+
+#[async_trait]
+impl SynthesisEntries for DesktopChatRuntime {
+    async fn references_created_since(
         &self,
-    ) -> Arc<crate::features::conversation::chat::cancellation::TurnCancellationRegistry> {
-        Arc::clone(&self.runtime().turn_cancellation)
+        cutoff: &str,
+    ) -> Result<Vec<sourcework_core::application::contracts::references::PassageReferenceRecord>>
+    {
+        self.synthesis_entries
+            .references_created_since(cutoff)
+            .await
+    }
+
+    async fn notes_in_range(
+        &self,
+        start_date: &str,
+        end_date: &str,
+    ) -> Result<Vec<StoredJournalPage>> {
+        self.synthesis_entries
+            .notes_in_range(start_date, end_date)
+            .await
+    }
+
+    async fn hydrate_note(
+        &self,
+        page: StoredJournalPage,
+    ) -> Result<sourcework_core::application::contracts::notes::WorkspaceNoteDto> {
+        self.synthesis_entries.hydrate_note(page).await
     }
 }
 
-impl ChatRuntime for Container {
+impl ChatRuntime for DesktopChatRuntime {
     fn share(&self) -> Arc<dyn ChatRuntime> {
         Arc::new(self.clone())
+    }
+}
+
+impl Container {
+    /// Narrow [`ChatModels`] adapter holding only database, role models, and
+    /// active embedding handle.
+    pub(crate) fn chat_models(&self) -> DesktopChatModels {
+        DesktopChatModels {
+            database: self.database().clone(),
+            role_models: self.role_models(),
+            active_embedding: self.active_embedding(),
+        }
+    }
+
+    /// Assemble the narrow [`DesktopChatRuntime`] from the container's
+    /// individual domain/service handles (retaining no [`Container`] clone).
+    pub fn chat_runtime(&self) -> Arc<DesktopChatRuntime> {
+        let active_embedding = self.active_embedding();
+        let resolvers: Vec<Arc<dyn TurnSourceResolver>> = vec![
+            Arc::new(FolderTurnResolver {
+                database: self.database().clone(),
+                folder_index: self.folder_index().cloned(),
+            }),
+            Arc::new(ReviewTurnResolver {
+                git_review: Arc::clone(self.git_review()),
+            }),
+            Arc::new(CourseTurnResolver {
+                database: self.database().clone(),
+                course_indexes: self.course_indexes().cloned(),
+                vault_writer: self.vault_writer().clone(),
+            }),
+        ];
+
+        Arc::new(DesktopChatRuntime {
+            models: DesktopChatModels {
+                database: self.database().clone(),
+                role_models: self.role_models(),
+                active_embedding: active_embedding.clone(),
+            },
+            documents: DesktopChatDocumentStores {
+                document_scope: self.document_scope(),
+                document_repository: self.document_repository(),
+                chunk_repository: self.chunk_repository(),
+            },
+            conversations: DesktopChatConversationStores {
+                database: self.database().clone(),
+                conversation_service: self.conversation_service(),
+                conversation_history: self.conversation_history(),
+                conversation_context: self.conversation_context(),
+                conversation_memory: self.conversation_memory(),
+            },
+            media_and_state: DesktopChatTurnMediaAndState {
+                web_page_snapshots: self.web_page_snapshots(),
+                hub_spoke_trigger: self.hub_spoke_trigger(),
+                chat_images: self.chat_images(),
+                compaction_slots: self.compaction_slots(),
+                handoffs_in_flight: self.handoffs_in_flight(),
+                kept_names: self.kept_names(),
+            },
+            turn_source: DesktopChatTurnSource { resolvers },
+            retrieval: DesktopChatRetrieval {
+                function_registry: Arc::clone(self.function_registry()),
+                function_executor: Arc::clone(self.function_executor()),
+                hybrid_search: self.hybrid_search_use_case(),
+                web_service: self.web_service(),
+                planner_health: Arc::clone(self.ai.planner_health()),
+                summaries: SummarySearchDeps {
+                    database: self.database().clone(),
+                    settings_repo: Arc::clone(self.settings_repository()),
+                    summary_tier: Arc::clone(self.summary_tier()),
+                    data_dir: self.core.data_dir().to_path_buf(),
+                    active_embedding,
+                },
+            },
+            policy: DesktopChatPolicy {
+                get_settings: self.get_settings_use_case(),
+                security_context: Arc::clone(self.security_context()),
+                create_conversation: self.create_conversation_use_case(),
+                thread_deleter: self.thread_deleter(),
+            },
+            jobs: DesktopChatJobs {
+                jobs: Arc::clone(self.jobs()),
+                research_waiters: Arc::clone(&self.runtime().research_waiters),
+                background: Arc::clone(self.core.background()),
+            },
+            cancellation: DesktopChatCancellation {
+                turn_cancellation: Arc::clone(&self.runtime().turn_cancellation),
+            },
+            synthesis_entries: self.synthesis_entries(),
+        })
     }
 }
 

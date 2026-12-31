@@ -24,8 +24,8 @@ use async_trait::async_trait;
 use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 const IDS_PER_STATEMENT: usize = rows_per_statement(1, 0);

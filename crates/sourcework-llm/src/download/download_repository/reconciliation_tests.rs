@@ -1,5 +1,5 @@
 use super::*;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn insert_model(db: &Database, model_id: &str) {
     let mut tx = db.begin_write().await.unwrap();
@@ -60,7 +60,7 @@ async fn insert_session(
 
 #[tokio::test]
 async fn reconciliation_query_returns_only_latest_durable_mismatches() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -143,7 +143,7 @@ async fn reconciliation_query_returns_only_latest_durable_mismatches() {
 
 #[tokio::test]
 async fn reconciliation_query_uses_terminal_candidate_and_covering_status_indexes() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);

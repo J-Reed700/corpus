@@ -1,6 +1,6 @@
 //! The startup sweep deletes only rows still unclaimed when it takes the
 //! write lock.
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,14 +14,12 @@ use super::service::ChatImageService;
 async fn fixture() -> (SqlitePool, Arc<ChatImageService>, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("images.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     sqlx::query(

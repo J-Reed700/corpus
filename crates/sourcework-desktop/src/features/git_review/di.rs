@@ -8,7 +8,7 @@ use super::service::GitReviewService;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::git_repository::GitOpenerPort;
 use sourcework_core::application::ports::text_diff::TextDiffPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 /// The service over `database`, reading repositories through `opener` and

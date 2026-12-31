@@ -1,5 +1,5 @@
 use super::*;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 struct ConversationStateRow {

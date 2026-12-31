@@ -44,7 +44,7 @@ use tokio_util::sync::CancellationToken;
 
 use sourcework_core::application::ports::llm_port::{InferencePriority, RequestLoad};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     current_observer, HeldSlot, QueuedRequest, RankTicket, RankWatcher,
 };
 use std::sync::Weak;

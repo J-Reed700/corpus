@@ -1,4 +1,4 @@
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -69,7 +69,7 @@ impl Fixture {
 }
 
 async fn fixture() -> Fixture {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     for conversation in [CONVERSATION, OTHER] {

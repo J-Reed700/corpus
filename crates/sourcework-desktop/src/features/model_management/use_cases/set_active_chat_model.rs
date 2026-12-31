@@ -52,10 +52,10 @@ mod tests {
     use super::*;
     use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
     use sourcework_core::domain::models::downloaded::ModelLocation;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     async fn setup_repo() -> Arc<DownloadedModelRepository> {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("run migrations");
         Arc::new(DownloadedModelRepository::new(Database::new(pool)))

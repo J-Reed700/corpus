@@ -11,7 +11,7 @@ use std::path::{Path, MAIN_SEPARATOR};
 
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::roots::former::{self, FolderMove};
-use sourcework_core::shared::persistence::{open_to_change, Database};
+use sourcework_runtime::persistence::{open_to_change, Database};
 use sqlx::{AssertSqlSafe, SqliteConnection};
 
 /// Rows held in memory at once while paths inside JSON are rewritten: a
@@ -129,7 +129,8 @@ async fn text_columns(tx: &mut SqliteConnection) -> Result<Vec<(String, String, 
     )
     .bind(PROSE_COLUMN)
     .fetch_all(tx)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 fn move_names(moves: &[FolderMove]) -> Vec<&str> {
@@ -170,7 +171,10 @@ async fn mentions_any(
     for name in names {
         query = query.bind(name);
     }
-    Ok(query.fetch_one(tx).await?)
+    Ok(query
+        .fetch_one(tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 fn is_unique_violation(error: &sqlx::Error) -> bool {
@@ -235,10 +239,11 @@ async fn update_plain_column(
                     .bind(&to_v)
                     .bind(sep.to_string())
                     .execute(&mut *tx)
-                    .await?
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .rows_affected();
             }
-            Err(err) => return Err(err.into()),
+            Err(err) => return Err(sourcework_runtime::persistence::db_err(err)),
         }
     }
     Ok(changed)
@@ -273,7 +278,10 @@ async fn update_json_column(
         for name in &names {
             query = query.bind(*name);
         }
-        let rows: Vec<(i64, String)> = query.fetch_all(&mut *tx).await?;
+        let rows: Vec<(i64, String)> = query
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some((last, _)) = rows.last() else {
             return Ok(changed);
         };
@@ -299,7 +307,7 @@ async fn update_json_column(
                         "Left a path as it was: its new form is taken"
                     );
                 }
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(sourcework_runtime::persistence::db_err(error)),
             }
         }
     }
@@ -498,7 +506,7 @@ mod tests {
     /// Triggers and checks in the real schema must let the update through.
     #[tokio::test]
     async fn the_real_schema_accepts_the_update() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let moves = [home_move()];

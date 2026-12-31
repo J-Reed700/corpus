@@ -2,10 +2,8 @@
 use super::{format_name, json, parse_format};
 use crate::portability_dto::{LearningRecallCardFormat, LearningRecallContentDto};
 use crate::recall::study_dto::StudyCardFormat;
-use sourcework_core::shared::{
-    error::{AppError, Result},
-    persistence::WriteTx,
-};
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 
 pub(crate) const CORRECTED: &str = "Corrected in place.";
@@ -43,7 +41,7 @@ pub(crate) async fn card_row(
     )
     .bind(card_id)
     .fetch_optional(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(None);
     };
@@ -111,7 +109,7 @@ pub(crate) async fn write_card_text(
     .bind(text.topic)
     .bind(card_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     if let Some((content, reason)) = text.profile {
         let profile_row = sqlx::query(
@@ -120,7 +118,8 @@ pub(crate) async fn write_card_text(
         )
         .bind(card_id)
         .fetch_optional(&mut **tx)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Recall card profile not found.".into()))?;
         let format = parse_format(&profile_row.get::<String, _>("format"))?;
         let source_version_ids: Vec<String> =
@@ -140,7 +139,8 @@ pub(crate) async fn write_card_text(
         .bind(at)
         .bind(card_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         CardVersion {
             card_id,
             revision: next_revision,
@@ -169,13 +169,15 @@ pub(crate) async fn write_card_format(
         .bind(study_format.as_str())
         .bind(card_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let Some(format) = profile_format {
         sqlx::query("UPDATE learning_recall_card_profiles SET format=? WHERE card_id=?")
             .bind(format_name(format))
             .bind(card_id)
             .execute(&mut **tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -211,7 +213,8 @@ impl NewCardProfile<'_> {
         .bind(self.at)
         .bind(self.at)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 }
@@ -246,7 +249,8 @@ impl CardVersion<'_> {
         .bind(self.change_reason)
         .bind(self.at)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 }

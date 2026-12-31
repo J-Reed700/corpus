@@ -8,8 +8,8 @@ use crate::activity::course_titles;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivityResource, ActivityState, ActivityTarget,
 };
-use sourcework_core::shared::runtime::jobs::JobStatus;
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::JobStatus;
 
 impl CourseIndexes {
     /// Each live build, running or queued. Builds take this kind's one slot

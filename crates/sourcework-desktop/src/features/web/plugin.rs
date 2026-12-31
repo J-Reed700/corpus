@@ -3,7 +3,7 @@
 //! Web ingestion plugin for web content commands.
 
 use crate::features::web::snapshots::{commands as snapshots, WebPageSnapshotDto};
-use crate::{features::web::commands as web_ingest, interfaces::di::Container};
+use crate::{features::web::commands as web_ingest, interfaces::di::states::WebState};
 use sourcework_core::application::contracts::settings::{
     KeyServiceDto, SourcesStatusDto, SourcingAddress,
 };
@@ -20,9 +20,9 @@ pub async fn ingest_web_url(
     url: String,
     space_id: Option<String>,
     conversation_id: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<web_ingest::WebIngestResponse, ApiError> {
-    web_ingest::ingest_web_url(url, space_id, conversation_id, container)
+    web_ingest::ingest_web_url(url, space_id, conversation_id, state)
         .await
         .map_err(ApiError::from)
 }
@@ -31,9 +31,9 @@ pub async fn ingest_web_url(
 #[specta::specta]
 pub async fn fetch_url_preview(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<sourcework_core::application::contracts::web::UrlPreview, ApiError> {
-    web_ingest::fetch_url_preview(url, container)
+    web_ingest::fetch_url_preview(url, state)
         .await
         .map_err(ApiError::from)
 }
@@ -42,9 +42,9 @@ pub async fn fetch_url_preview(
 #[specta::specta]
 pub async fn extract_article(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<sourcework_core::application::contracts::web::CleanArticle, ApiError> {
-    web_ingest::extract_article(url, container)
+    web_ingest::extract_article(url, state)
         .await
         .map_err(ApiError::from)
 }
@@ -53,9 +53,9 @@ pub async fn extract_article(
 #[specta::specta]
 pub async fn read_web_page(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<web_ingest::WebPageDto, ApiError> {
-    web_ingest::read_web_page(url, container)
+    web_ingest::read_web_page(url, state)
         .await
         .map_err(ApiError::from)
 }
@@ -66,9 +66,9 @@ pub async fn read_web_page(
 pub async fn get_web_page_snapshot(
     conversation_id: String,
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<Option<WebPageSnapshotDto>, ApiError> {
-    snapshots::get_web_page_snapshot(&container.web_page_snapshots(), &conversation_id, &url)
+    snapshots::get_web_page_snapshot(&state.web_page_snapshots, &conversation_id, &url)
         .await
         .map_err(ApiError::from)
 }
@@ -79,9 +79,9 @@ pub async fn get_web_page_snapshot(
 pub async fn capture_web_page_snapshot(
     conversation_id: String,
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<WebPageSnapshotDto, ApiError> {
-    snapshots::capture_web_page_snapshot(&container.web_page_snapshots(), &conversation_id, &url)
+    snapshots::capture_web_page_snapshot(&state.web_page_snapshots, &conversation_id, &url)
         .await
         .map_err(ApiError::from)
 }
@@ -91,9 +91,9 @@ pub async fn capture_web_page_snapshot(
 #[specta::specta]
 pub async fn list_web_page_snapshots(
     conversation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<Vec<WebPageSnapshotDto>, ApiError> {
-    snapshots::list_web_page_snapshots(&container.web_page_snapshots(), &conversation_id)
+    snapshots::list_web_page_snapshots(&state.web_page_snapshots, &conversation_id)
         .await
         .map_err(ApiError::from)
 }
@@ -102,10 +102,8 @@ pub async fn list_web_page_snapshots(
 /// and health, and which key services have a key stored (never the key).
 #[tauri::command]
 #[specta::specta]
-pub async fn get_sources_status(
-    container: State<'_, Container>,
-) -> Result<SourcesStatusDto, ApiError> {
-    Ok(container.web_service().sources_status())
+pub async fn get_sources_status(state: State<'_, WebState>) -> Result<SourcesStatusDto, ApiError> {
+    Ok(state.web_service.sources_status())
 }
 
 /// Store a source-finding key in the keyring; its finders run from the next
@@ -115,13 +113,12 @@ pub async fn get_sources_status(
 pub async fn save_source_key(
     service: KeyServiceDto,
     key: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<SourcesStatusDto, ApiError> {
-    let (settings, credentials) = container.sourcing_stores();
     crate::features::web::sources::save_key(
-        &container.web_service(),
-        settings.as_ref(),
-        credentials.as_ref(),
+        &state.web_service,
+        state.settings_repository.as_ref(),
+        state.credentials.as_ref(),
         service,
         &key,
     )
@@ -134,13 +131,12 @@ pub async fn save_source_key(
 #[specta::specta]
 pub async fn remove_source_key(
     service: KeyServiceDto,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<SourcesStatusDto, ApiError> {
-    let (settings, credentials) = container.sourcing_stores();
     crate::features::web::sources::remove_key(
-        &container.web_service(),
-        settings.as_ref(),
-        credentials.as_ref(),
+        &state.web_service,
+        state.settings_repository.as_ref(),
+        state.credentials.as_ref(),
         service,
     )
     .await
@@ -153,10 +149,10 @@ pub async fn remove_source_key(
 #[specta::specta]
 pub async fn saved_web_article(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<Option<SavedWebArticleDto>, ApiError> {
-    Ok(container
-        .web_archive()
+    Ok(state
+        .web_archive
         .saved_article(std::path::Path::new(&path))
         .await
         .map(SavedWebArticleDto::from))
@@ -176,21 +172,21 @@ pub async fn check_sourcing_address(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("web")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
+            let state = app.state::<WebState>().inner().clone();
             // Registration settles snapshot jobs the last process left
             // running, then starts delivering saved work.
             tauri::async_runtime::block_on(
-                container
-                    .jobs()
-                    .register_all(vec![container.web_page_snapshots().job_kind()]),
+                state
+                    .jobs
+                    .register_all(vec![state.web_page_snapshots.job_kind()]),
             );
             // The configured finders load after boot, so startup never blocks
             // window display on sequential keychain IPCs; searches wait for
             // them. Setup has no ambient runtime, hence the explicit handle.
-            container.load_source_finders_at_launch(tauri::async_runtime::handle().inner());
+            state.load_source_finders_at_launch(tauri::async_runtime::handle().inner());
             // The scheme handler resolves the service from managed state (not the container).
-            app.manage(container.web_page_snapshots());
-            app.manage(container.chat_images_service());
+            app.manage(state.web_page_snapshots.clone());
+            app.manage(state.chat_images_service.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

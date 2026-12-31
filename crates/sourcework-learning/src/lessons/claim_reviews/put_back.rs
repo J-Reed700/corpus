@@ -10,7 +10,7 @@ use sourcework_core::domain::learning::claim_review::{
     EventProvenance, PutPlace, UserAction,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use std::collections::HashSet;
 
 use super::repository::{append_in, load_in};

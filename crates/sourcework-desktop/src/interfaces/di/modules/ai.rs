@@ -1,7 +1,7 @@
 //! The AI module: conversations, models and their downloads, and tagging.
 
 use super::CoreModule;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // Application Use Cases - Conversation

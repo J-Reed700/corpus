@@ -14,7 +14,7 @@ use sourcework_core::domain::learning::claim_review::{
     AttachOutcome, Checker, ClaimEvent, ClaimLedgerEntry, VerdictKind,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 use super::repository::{self, ShownPassage};
 use crate::persistence::now;

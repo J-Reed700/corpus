@@ -17,9 +17,9 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sourcework_core::shared::edits::ContentAddress;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::edits::ContentAddress;
+use sourcework_runtime::persistence::Database;
 
 use super::repository::teaching_findings::{self as table, FindingWrite, Settle, StoredFinding};
 use super::repository::{blocks, questions};
@@ -135,7 +135,7 @@ pub struct TeachingFindingDto {
     pub state: TeachingFindingStateDto,
     /// Whether the user changed this section after the note was written.
     pub part_changed: bool,
-    pub address: Option<sourcework_core::shared::edits::ContentAddress>,
+    pub address: Option<sourcework_runtime::edits::ContentAddress>,
 }
 
 fn kind_dto(kind: FindingKind) -> TeachingFindingKindDto {

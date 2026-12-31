@@ -15,7 +15,7 @@ const CLEAN_SLATE: i64 = 20_261_102_100_000;
 const ENDED_BY_UPDATE_MIGRATION: i64 = 20_261_107_000_300;
 
 fn migrator() -> Migrator {
-    sourcework_core::shared::testing::sqlite::every_migration()
+    sourcework_runtime::testing::sqlite::every_migration()
 }
 
 async fn memory_pool() -> SqlitePool {

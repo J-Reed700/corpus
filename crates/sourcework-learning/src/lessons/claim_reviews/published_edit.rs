@@ -7,7 +7,7 @@ use sourcework_core::domain::learning::claim_review::{
     HumanBinding, UnitKind, UnverifiedReason, UserAction,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 use super::actions::{in_section_body, ONLY_SECTION};
 use super::repository::{append_in, blocks};

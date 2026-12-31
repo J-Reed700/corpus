@@ -18,7 +18,7 @@ use sourcework_core::application::ports::{LLMPort, WebServiceTrait};
 use sourcework_core::application::services::model_contract::ask::{self, ask, Settled};
 use sourcework_core::application::services::model_contract::shown::Scope;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 pub(crate) const DEEPEN_OUTPUT_TOKENS: usize = 2_400;

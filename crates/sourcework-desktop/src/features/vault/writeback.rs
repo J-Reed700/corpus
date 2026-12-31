@@ -12,7 +12,7 @@ use sourcework_core::application::ports::NoteIndexSink;
 use sourcework_core::application::ports::SettingsReaderPort;
 use sourcework_core::application::ports::WorkspaceNotesPort;
 use sourcework_core::shared::path_safety::single_file_name;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The note transaction already persisted its outbox entry. A notification
 /// merely avoids waiting for the periodic recovery tick.

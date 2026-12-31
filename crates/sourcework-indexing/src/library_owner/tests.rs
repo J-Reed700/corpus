@@ -11,7 +11,7 @@ const A: &str = "6f1c0d1e-3b5a-4c52-9d0b-0a1b2c3d4e5f";
 const B: &str = "b7e2f4a9-8c61-4d3e-a5f0-9e8d7c6b5a40";
 
 async fn migrated_pool() -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }

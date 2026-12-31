@@ -907,7 +907,7 @@ async fn restore_backup_removes_stale_wal_and_shm_sidecars() {
 
     let target_dir = tempdir().unwrap();
     let target_db_path = target_dir.path().join("restored.db");
-    let dummy_pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let dummy_pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let wal_path = target_dir.path().join("restored.db-wal");

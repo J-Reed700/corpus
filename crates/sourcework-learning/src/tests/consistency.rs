@@ -11,7 +11,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn completed_lesson_does_not_prevent_editing_and_accepting_the_curriculum() -> Result<()> {
@@ -83,25 +83,37 @@ async fn program_read_keeps_header_and_children_in_the_same_snapshot() -> Result
     repo.create(&program).await?;
     // Queue the reader, then a writer: the writer must not commit between the
     // program header and its lesson rows.
-    let held = pool.acquire().await?;
+    let held = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut read = Box::pin(repo.get(&program.summary.id));
     assert!(futures::poll!(&mut read).is_pending());
     let mut writer = Box::pin(pool.acquire());
     assert!(futures::poll!(&mut writer).is_pending());
     drop(held);
     let write = async {
-        let mut connection = writer.await?;
+        let mut connection = writer
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
         use sqlx::Connection;
-        let mut tx = connection.begin().await?;
+        let mut tx = connection
+            .begin()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
         sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
             .bind(&program.summary.id)
             .execute(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
         sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
             .bind(&program.modules[0].lessons[0].id)
             .execute(&mut *tx)
-            .await?;
-        tx.commit().await
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     };
     let (read, written) = tokio::join!(read, write);
     written?;

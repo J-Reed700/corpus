@@ -9,17 +9,17 @@ use tauri::State;
 use crate::features::llm::cloud::catalog::{self, CloudModelCatalogDto};
 use crate::features::llm::cloud::limits;
 use crate::features::llm::engine::factory::reported_ollama_window;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::CloudModelsState;
 use sourcework_core::application::services::credentials::remote_auth;
 
 /// Models available to a saved cloud credential. Never returns the key.
 #[tauri::command]
 #[specta::specta]
 pub async fn list_cloud_models(
-    container: State<'_, Container>,
+    state: State<'_, CloudModelsState>,
     provider: CloudProvider,
 ) -> Result<CloudModelCatalogDto, ApiError> {
-    catalog::list_models(container.credentials().as_ref(), provider)
+    catalog::list_models(state.credentials.as_ref(), provider)
         .await
         .map_err(ApiError::from)
 }
@@ -29,13 +29,12 @@ pub async fn list_cloud_models(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_model_limits(
-    container: State<'_, Container>,
+    state: State<'_, CloudModelsState>,
     model: ModelRef,
 ) -> Result<ModelWindowDto, ApiError> {
     match model {
         ModelRef::Cloud { provider, model } => {
-            let Some(key) = catalog::saved_key(container.credentials().as_ref(), provider).await?
-            else {
+            let Some(key) = catalog::saved_key(state.credentials.as_ref(), provider).await? else {
                 return Ok(ModelWindowDto::default());
             };
             limits::report(provider, &model, &key)
@@ -43,9 +42,9 @@ pub async fn get_model_limits(
                 .map_err(ApiError::from)
         }
         ModelRef::Ollama { model } => {
-            let settings = container.get_settings_use_case().execute().await?;
+            let settings = state.get_settings_use_case.execute().await?;
             let auth_header = remote_auth::header(
-                container.credentials().as_ref(),
+                state.credentials.as_ref(),
                 RemoteServer::Ollama,
                 &settings.llm.ollama_auth_header_name,
             )

@@ -7,7 +7,7 @@
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::{AppError, Result};

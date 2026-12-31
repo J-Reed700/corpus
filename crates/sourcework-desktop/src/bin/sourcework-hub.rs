@@ -20,17 +20,16 @@ use sourcework::features::hub::repository::{
 use sourcework::features::hub::spoke_client::SpokeHttpClient;
 use sourcework::features::hub::uplink::{EnvOrFileTokenProvider, SpokeTokenProvider};
 use sourcework::features::hub::HubConfig;
-use sourcework::infrastructure::persistence::database::DatabaseConnection;
-use sourcework::infrastructure::setup::database::{
-    open_existing_database_no_migrate, setup_database,
-};
-use sourcework::infrastructure::storage::content_addressed_storage::ContentAddressedStorage;
-use sourcework_core::application::ports::ContentAddressedStoragePort;
+use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::fs::roots;
 use sourcework_hub::domain::{
     Grant, GrantableSensitivity, ImportFilename, ImportMeta, Sensitivity, VaultId, VaultSelector,
 };
 use sourcework_mcp::OriginHostPolicy;
+use sourcework_store::cas::ContentAddressedStorage;
+use sourcework_store::database::{
+    open_existing_database_no_migrate, setup_database, DatabaseConnection,
+};
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -314,7 +313,7 @@ async fn run_pull_sync(args: PullSyncArgs) -> Result<(), String> {
         .map_err(|err| err.to_string())?;
 
     let cas = Arc::new(ContentAddressedStorage::new().map_err(|err| err.to_string())?)
-        as Arc<dyn ContentAddressedStoragePort>;
+        as Arc<dyn NamedBlobAdoption>;
     let service = HubPullSyncService::new(conn.database().clone(), cas, &data_dir)
         .with_allow_insecure_http(args.allow_insecure_http);
     let state = service
@@ -423,7 +422,7 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
         staging: None,
         indexer: None,
     };
-    let handle = mount_headless_hub(conn.database().clone(), data_dir.clone(), config).await?;
+    let hub = mount_headless_hub(conn.database().clone(), data_dir.clone(), config).await?;
     let listener = tokio::net::TcpListener::bind(bind_addr)
         .await
         .map_err(|err| format!("failed to bind {bind_addr}: {err}"))?;
@@ -435,13 +434,12 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
         "sourcework-hub listening"
     );
 
-    let router = handle.router.clone();
-    let serve_result = axum::serve(listener, router)
+    let serve_result = axum::serve(listener, hub.router())
         .with_graceful_shutdown(shutdown_signal())
         .await;
 
-    // Drain any queued audit rows after in-flight HTTP requests finish.
-    handle.shutdown().await;
+    // After the requests in flight, whose audit rows it saves.
+    hub.shutdown().await;
 
     serve_result.map_err(|err| format!("HTTP server error: {err}"))
 }

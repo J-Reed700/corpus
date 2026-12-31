@@ -1,7 +1,7 @@
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::conversation::tangent_dto::CreateTangentRequestDto;
 use sourcework_core::domain::conversation::DocumentReference;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 use crate::features::conversation::repository::BranchRepository;
@@ -9,7 +9,7 @@ use crate::features::conversation::repository::BranchRepository;
 fn branching(pool: &SqlitePool) -> BranchRepository {
     BranchRepository::new(
         Database::new(pool.clone()),
-        std::sync::Arc::new(sourcework_core::application::ports::conversation_copies::NothingKept),
+        std::sync::Arc::new(sourcework_runtime::conversation_copies::NothingKept),
     )
 }
 
@@ -78,7 +78,7 @@ fn request(conversation_id: &str, message_id: &str) -> CreateTangentRequestDto {
 }
 
 async fn create_test_pool() -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("migrated in-memory test db")
 }

@@ -16,10 +16,12 @@ doctest = false
 
 [features]
 default = []
-test-support = ["dep:wiremock"]
+test-support = ["dep:wiremock", "sourcework-runtime/test-support"]
 
 [dependencies]
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
+sourcework-runtime = { path = "../sourcework-runtime" }
 sourcework-store = { path = "../sourcework-store" }
 async-trait = { workspace = true }
 base64 = "0.23"
@@ -53,4 +55,5 @@ wiremock = { version = "0.6", optional = true }
 
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
 wiremock = "0.6"

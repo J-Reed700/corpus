@@ -14,8 +14,8 @@ use super::{bind_size, db_error, integer, text};
 use crate::errors::unreadable;
 use crate::kept::{eviction_protecting, Held, KeptBlob, KeptTexts};
 use sourcework_core::domain::git_review::{BlobId, ReviewId, SnapshotId};
-use sourcework_core::shared::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use std::collections::HashSet;
 
 fn save_error(error: impl std::fmt::Display) -> AppError {
@@ -33,7 +33,7 @@ async fn upsert_blobs_in(
     }
     // 5 bind parameters per row -> batch at SQLite's bind-parameter ceiling
     // instead of executing one INSERT per blob while holding the write lock.
-    let chunk_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(5, 0);
+    let chunk_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(5, 0);
     for chunk in blobs.chunks(chunk_size) {
         let mut builder: sqlx::QueryBuilder<sqlx::Sqlite> = sqlx::QueryBuilder::new(
             "INSERT INTO git_review_kept_blobs (review_id, blob, text, size, kept_at) ",

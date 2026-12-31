@@ -92,7 +92,7 @@ impl EmbeddingPort for TestEmbedder {
 #[tokio::test]
 async fn unbind_clears_identity_readiness_and_reports_no_model() {
     let dir = tempfile::tempdir().unwrap();
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -123,7 +123,7 @@ async fn unbind_clears_identity_readiness_and_reports_no_model() {
 #[tokio::test]
 async fn hot_switch_resolves_compression_per_model_instead_of_reusing_boot_compression() {
     let dir = tempfile::tempdir().unwrap();
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -174,7 +174,7 @@ async fn hot_switch_resolves_compression_per_model_instead_of_reusing_boot_compr
 #[tokio::test]
 async fn reconfigure_compression_rebinds_ready_matryoshka_index_when_settings_change() {
     let dir = tempfile::tempdir().unwrap();
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -225,7 +225,7 @@ async fn reconfigure_compression_rebinds_ready_matryoshka_index_when_settings_ch
 #[tokio::test]
 async fn a_model_superseded_while_it_was_prepared_does_not_take_the_index() {
     let dir = tempfile::tempdir().unwrap();
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let initial = Arc::new(

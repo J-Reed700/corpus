@@ -32,7 +32,7 @@ use crate::{
 use async_trait::async_trait;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
@@ -54,50 +54,41 @@ pub(super) struct ImportScope<'a> {
     pub(super) policy: LearningPackConflictPolicy,
 }
 
-/// One section's behaviour. Every method has a no-op default, so a row
-/// states only what its section does.
+/// One section's behaviour. Every hook is required so a new pack section
+/// cannot silently skip validation, conflict claims, ID remapping, export, or
+/// import by inheriting a no-op default.
 #[async_trait]
 pub(super) trait SectionRows: Sync {
     fn section(&self) -> PackSection;
     /// The section's entries, read inside the export's snapshot transaction.
     async fn encode(
         &self,
-        _connection: &mut SqliteConnection,
-        _scope: &ExportScope<'_>,
-    ) -> Result<Vec<LearningPackEntry>> {
-        Ok(Vec::new())
-    }
+        connection: &mut SqliteConnection,
+        scope: &ExportScope<'_>,
+    ) -> Result<Vec<LearningPackEntry>>;
     /// Refuse a malformed section before anything is written; answer with
     /// what the import cannot restore.
     fn check(
         &self,
-        _pack: &DecodedLearningPack,
-        _program: &LearningProgramDto,
-    ) -> Result<Vec<String>> {
-        Ok(Vec::new())
-    }
+        pack: &DecodedLearningPack,
+        program: &LearningProgramDto,
+    ) -> Result<Vec<String>>;
     /// The identifiers the section would write. Reading them also parses
     /// the section, so a preview and an apply both refuse a malformed one.
     fn claims(
         &self,
-        _pack: &DecodedLearningPack,
-        _program: &LearningProgramDto,
-    ) -> Result<Vec<IdClaim>> {
-        Ok(Vec::new())
-    }
+        pack: &DecodedLearningPack,
+        program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>>;
     /// A fresh identifier for everything the section writes, for a copy.
     fn map_ids(
         &self,
-        _pack: &DecodedLearningPack,
-        _program: &LearningProgramDto,
-        _ids: &mut HashMap<String, String>,
-    ) -> Result<()> {
-        Ok(())
-    }
+        pack: &DecodedLearningPack,
+        program: &LearningProgramDto,
+        ids: &mut HashMap<String, String>,
+    ) -> Result<()>;
     /// Write the section's rows in the importing transaction.
-    async fn insert(&self, _tx: &mut WriteTx, _scope: &ImportScope<'_>) -> Result<()> {
-        Ok(())
-    }
+    async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()>;
 }
 
 /// Every section's behaviour, in insert order.
@@ -226,6 +217,29 @@ impl SectionRows for LessonStates {
     ) -> Result<Vec<LearningPackEntry>> {
         export::lesson_states(connection, &scope.program.summary.id).await
     }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+    fn claims(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>> {
+        // Keyed by lesson_id, which ProgramRows already claims and remaps.
+        Ok(Vec::new())
+    }
+    fn map_ids(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+        _ids: &mut HashMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
+    }
     async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()> {
         importers::insert_lesson_states(tx, &scope.program.summary.id, scope.pack, scope.ids).await
     }
@@ -274,6 +288,13 @@ impl SectionRows for Outcomes {
     ) -> Result<Vec<LearningPackEntry>> {
         export::outcomes(connection, &scope.program.summary.id).await
     }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
     fn claims(
         &self,
         pack: &DecodedLearningPack,
@@ -309,6 +330,13 @@ impl SectionRows for Events {
             return Ok(Vec::new());
         }
         export::events(connection, &scope.program.summary.id).await
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,
@@ -348,6 +376,13 @@ impl SectionRows for FollowUps {
             return Ok(Vec::new());
         }
         export::follow_ups(connection, &scope.program.summary.id).await
+    }
+    fn check(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<String>> {
+        Ok(Vec::new())
     }
     fn claims(
         &self,
@@ -542,6 +577,22 @@ impl SectionRows for Provenance {
     ) -> Result<Vec<String>> {
         provenance::decode(pack, program)?;
         Ok(Vec::new())
+    }
+    fn claims(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+    ) -> Result<Vec<IdClaim>> {
+        // Keyed by program, lesson, and source IDs claimed by their owning sections.
+        Ok(Vec::new())
+    }
+    fn map_ids(
+        &self,
+        _pack: &DecodedLearningPack,
+        _program: &LearningProgramDto,
+        _ids: &mut HashMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
     }
     async fn insert(&self, tx: &mut WriteTx, scope: &ImportScope<'_>) -> Result<()> {
         // Validated against the identifiers the pack carries, then remapped.

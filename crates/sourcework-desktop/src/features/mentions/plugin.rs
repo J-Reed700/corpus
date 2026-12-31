@@ -6,7 +6,7 @@ use crate::features::mentions::dto::{
     BacklinksResultDto, ExtractMentionsResultDto, GetMentionsForDocumentResultDto, MentionDto,
     SearchMentionsResultDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::MentionsState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -18,10 +18,10 @@ use tauri::{
 pub async fn extract_mentions(
     document_id: String,
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<ExtractMentionsResultDto, ApiError> {
-    let use_case = container.extract_mentions_use_case();
-    use_case
+    state
+        .extract_mentions_use_case
         .execute(document_id, content)
         .await
         .map_err(ApiError::from)
@@ -32,40 +32,52 @@ pub async fn extract_mentions(
 pub async fn search_mentions(
     query: String,
     limit: Option<i64>,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<SearchMentionsResultDto, ApiError> {
-    let use_case = container.search_mentions_use_case();
-    use_case.execute(query, limit).await.map_err(ApiError::from)
+    state
+        .search_mentions_use_case
+        .execute(query, limit)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_mentions_for_document(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<GetMentionsForDocumentResultDto, ApiError> {
-    let use_case = container.get_mentions_for_document_use_case();
-    use_case.execute(document_id).await.map_err(ApiError::from)
+    state
+        .get_mentions_for_document_use_case
+        .execute(document_id)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_backlinks_for_mention(
     mention_name: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<BacklinksResultDto, ApiError> {
-    let use_case = container.get_backlinks_use_case();
-    use_case.execute(mention_name).await.map_err(ApiError::from)
+    state
+        .get_backlinks_use_case
+        .execute(mention_name)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_mentions_by_type(
     mention_type: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<Vec<MentionDto>, ApiError> {
-    let use_case = container.get_mentions_by_type_use_case();
-    use_case.execute(mention_type).await.map_err(ApiError::from)
+    state
+        .get_mentions_by_type_use_case
+        .execute(mention_type)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
@@ -74,10 +86,10 @@ pub async fn create_mention(
     name: String,
     mention_type: String,
     metadata: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<MentionDto, ApiError> {
-    let use_case = container.create_mention_use_case();
-    use_case
+    state
+        .create_mention_use_case
         .execute(name, mention_type, metadata)
         .await
         .map_err(ApiError::from)
@@ -87,10 +99,13 @@ pub async fn create_mention(
 #[specta::specta]
 pub async fn delete_mention(
     mention_id: String,
-    container: State<'_, Container>,
+    state: State<'_, MentionsState>,
 ) -> Result<(), ApiError> {
-    let use_case = container.delete_mention_use_case();
-    use_case.execute(mention_id).await.map_err(ApiError::from)
+    state
+        .delete_mention_use_case
+        .execute(mention_id)
+        .await
+        .map_err(ApiError::from)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

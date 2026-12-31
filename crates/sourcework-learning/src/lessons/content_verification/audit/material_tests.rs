@@ -2,7 +2,7 @@
 use super::*;
 use crate::assessment::assessment_tests::{placed_questions, PLACED_PROMPTS};
 use crate::dto::AcceptLearningProgramRequestDto;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn the_published_lessons_units_keep_each_questions_place() -> Result<()> {

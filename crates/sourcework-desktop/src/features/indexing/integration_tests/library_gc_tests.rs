@@ -9,11 +9,11 @@ use std::sync::Arc;
 #[cfg(test)]
 pub(crate) mod test_support {
     use crate::infrastructure::storage::FileIntents;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     /// A migrated in-memory database and the records kept in it.
     pub(crate) async fn file_intents() -> (sqlx::SqlitePool, FileIntents) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let intents = FileIntents::new(Database::new(pool.clone()));

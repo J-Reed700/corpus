@@ -12,7 +12,7 @@ use chrono::Utc;
 use sourcework_core::application::contracts::recent_documents::RecentDocumentRecord as RecentDocumentDto;
 use sourcework_core::application::ports::RecentDocumentsRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 use sqlx::Row;
 
 /// SQLite implementation of recent documents repository.
@@ -44,7 +44,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
             .bind(document_id)
             .fetch_one(&mut *tx)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Document not found".into()));
         }
@@ -62,7 +63,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         .bind(document_id)
         .bind(&now)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         tx.commit().await?;
         Ok(())
@@ -90,7 +92,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         )
         .bind(page.sql_limit())
         .fetch_all(&mut *read)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
 
         Ok(results
@@ -119,7 +122,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
                 date
             )
             .execute(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         } else {
             // Clear all history if no date specified
             sqlx::query!(
@@ -128,7 +132,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
                     "#
             )
             .execute(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         };
         tx.commit().await?;
 
@@ -142,7 +147,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     async fn create_test_pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }

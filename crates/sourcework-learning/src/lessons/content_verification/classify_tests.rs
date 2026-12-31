@@ -369,7 +369,7 @@ async fn a_statement_that_gets_no_class_fails_the_sort_and_keeps_the_others() ->
         }))
     });
     let pool = crate::tests::pool().await?;
-    let db = sourcework_core::shared::persistence::Database::new(pool);
+    let db = sourcework_runtime::persistence::Database::new(pool);
     let (repo, job, lesson) =
         crate::content_verification::tests::batch_scheduler_tests::setup(&db).await?;
     crate::lesson_drafts::run(&db, &repo, &job, &lesson, async {

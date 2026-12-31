@@ -1587,7 +1587,7 @@ fn render_prompt_omits_tool_call_orders_when_no_document_tools_are_offered() {
 
 #[tokio::test]
 async fn conclude_handles_cancelled_partial_and_failed_outcomes_cleanly() {
-    use crate::conversation::chat::ports::ChatStorage;
+    use crate::conversation::chat::ports::ChatConversationStores;
 
     let llm: Arc<dyn LLMPort> = Arc::new(Unanswering {
         asked: tokio::sync::Notify::new(),

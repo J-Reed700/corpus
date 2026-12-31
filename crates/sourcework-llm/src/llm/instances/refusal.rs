@@ -86,60 +86,47 @@ pub fn no_tools(role: ModelRole, name: &str) -> AppError {
 
 /// The refusal for a model whose downloaded row is gone.
 pub fn not_downloaded(role: ModelRole, origin: ModelOrigin, model_id: &str) -> AppError {
-    AppError::AiModelsNotInstalled(match (role, origin) {
-        (ModelRole::Learning, _) | (_, ModelOrigin::LearningRole) => format!(
-            "Your Learning model, {model_id}, is not downloaded any more. Choose one in \
-             Settings → Models & AI → Models & Roles."
-        ),
-        (ModelRole::Verifier, _) | (_, ModelOrigin::VerifierRole) => format!(
-            "Your Verifier model, {model_id}, is not downloaded any more. Choose one in \
-             Settings → Models & AI → Models & Roles."
-        ),
-        (_, ModelOrigin::ChatOverride) => {
+    AppError::AiModelsNotInstalled(
+        if let Some(label) = role
+            .spec()
+            .dedicated_label
+            .or_else(|| origin.dedicated_label())
+        {
+            format!(
+                "Your {label} model, {model_id}, is not downloaded any more. Choose one in \
+                 Settings → Models & AI → Models & Roles."
+            )
+        } else if origin == ModelOrigin::ChatOverride {
             format!("This chat is set to {model_id}, which is no longer downloaded.")
-        }
-        _ => format!(
-            "{model_id} is not downloaded any more. Download it in Settings → Models & AI → Catalog or pick \
-             another model."
-        ),
-    })
+        } else {
+            format!(
+                "{model_id} is not downloaded any more. Download it in Settings → Models & AI → Catalog or pick \
+                 another model."
+            )
+        },
+    )
 }
 
 /// What the work a model is wanted for is called, as a sentence's subject.
 fn subject(role: ModelRole) -> &'static str {
-    match role {
-        ModelRole::Chat => "This chat",
-        ModelRole::Learning => "Learning work",
-        ModelRole::Verifier => "The Verifier audit",
-        ModelRole::Utility | ModelRole::Router | ModelRole::Maintenance => "This work",
-    }
+    role.spec().subject
 }
 
 /// What a model is wanted for, after its name.
 fn purpose(role: ModelRole) -> &'static str {
-    match role {
-        ModelRole::Chat => "for this chat",
-        ModelRole::Learning => "as the Learning model",
-        ModelRole::Verifier => "as the Verifier model",
-        ModelRole::Utility => "as the utility model",
-        ModelRole::Router => "as the router model",
-        ModelRole::Maintenance => "for this work",
-    }
+    role.spec().purpose
 }
 
 fn model_phrase(role: ModelRole, name: &str) -> String {
-    match role {
-        ModelRole::Learning => format!("Your Learning model, {name},"),
-        ModelRole::Verifier => format!("Your Verifier model, {name},"),
-        _ => name.to_owned(),
+    match role.spec().dedicated_label {
+        Some(label) => format!("Your {label} model, {name},"),
+        None => name.to_owned(),
     }
 }
 
 fn larger(role: ModelRole) -> String {
-    match role {
-        ModelRole::Chat => "choose a larger model for this chat".into(),
-        ModelRole::Learning => "choose a larger Learning model".into(),
-        ModelRole::Verifier => "choose a larger Verifier model".into(),
-        _ => format!("choose a larger model {}", purpose(role)),
+    match role.spec().dedicated_label {
+        Some(label) => format!("choose a larger {label} model"),
+        None => format!("choose a larger model {}", role.spec().purpose),
     }
 }

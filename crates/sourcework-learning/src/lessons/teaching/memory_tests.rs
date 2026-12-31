@@ -13,7 +13,7 @@ use crate::lessons::structured_call::{is_draft_request, task_messages};
 use crate::reference_collection::ReferenceCollection;
 use crate::review_findings::Held;
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 const FIRST_FACT: &str = "Part A states one plain fact about the tool.";

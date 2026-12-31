@@ -18,9 +18,9 @@ use crate::{
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::{Database, WriteTx};
 #[cfg(test)]
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::Row;
 use std::collections::HashMap;
 
@@ -128,12 +128,14 @@ impl LearningCurriculumRepository {
         }
         let mut tx = self.db.begin_write().await?;
         Self::seed_on(&mut tx, program_id).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     async fn accepted_count(conn: &mut sqlx::SqliteConnection, program_id: &str) -> Result<i64> {
         sqlx::query_scalar("SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=? AND status='accepted'")
-            .bind(program_id).fetch_one(conn).await.map_err(AppError::from)
+            .bind(program_id).fetch_one(conn).await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     async fn seed_on(conn: &mut WriteTx, program_id: &str) -> Result<()> {
@@ -143,7 +145,8 @@ impl LearningCurriculumRepository {
         let p = sqlx::query("SELECT id,current_lesson_id FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut **conn)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let current: Option<String> = p.get("current_lesson_id");
         let started = StartedWork::of(conn, program_id).await?;
@@ -152,27 +155,28 @@ impl LearningCurriculumRepository {
             sqlx::query("SELECT * FROM learning_modules WHERE program_id=? ORDER BY ordinal")
                 .bind(program_id)
                 .fetch_all(&mut **conn)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for m in module_rows {
             let module_id: String = m.get("id");
             let outcome_labels: Vec<String> = decode(m.get("outcomes_json"))?;
             let mut outcome_ids = Vec::new();
             for (ordinal, label) in outcome_labels.iter().enumerate() {
                 let existing:Option<String>=sqlx::query_scalar("SELECT id FROM learning_outcome_definitions WHERE program_id=? AND module_id=? AND title=? AND lesson_id IS NULL ORDER BY ordinal LIMIT 1")
-                    .bind(program_id).bind(&module_id).bind(label).fetch_optional(&mut **conn).await?;
+                    .bind(program_id).bind(&module_id).bind(label).fetch_optional(&mut **conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 let outcome_id = if let Some(id) = existing {
                     id
                 } else {
                     let id = uuid::Uuid::new_v4().to_string();
                     sqlx::query("INSERT INTO learning_outcome_definitions(id,program_id,module_id,lesson_id,title,description,ordinal,created_at) VALUES(?,?,?,NULL,?,?,?,?)")
-                        .bind(&id).bind(program_id).bind(&module_id).bind(label).bind(label).bind(ordinal as i64).bind(now()).execute(&mut **conn).await?;
+                        .bind(&id).bind(program_id).bind(&module_id).bind(label).bind(label).bind(ordinal as i64).bind(now()).execute(&mut **conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                     id
                 };
                 outcome_ids.push(outcome_id);
             }
             let mut lessons = Vec::new();
             for l in sqlx::query("SELECT * FROM learning_lessons WHERE program_id=? AND module_id=? ORDER BY ordinal")
-                .bind(program_id).bind(&module_id).fetch_all(&mut **conn).await? {
+                .bind(program_id).bind(&module_id).fetch_all(&mut **conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
                 let lesson_id: String = l.get("id");
                 let assessment_started = started.covers(&module_id, &lesson_id);
                 let completed = l.get::<i64, _>("completed") != 0;
@@ -238,7 +242,7 @@ impl LearningCurriculumRepository {
         )
         .bind(program_id)
         .fetch_one(conn)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         u32::try_from(max_revision.saturating_add(1))
             .map_err(|_| AppError::InvalidState("Curriculum revision overflow.".into()))
     }
@@ -271,7 +275,7 @@ impl LearningCurriculumRepository {
             )
             .bind(predecessor)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         sqlx::query(
             "INSERT INTO learning_curriculum_revisions(\
@@ -291,7 +295,8 @@ impl LearningCurriculumRepository {
         .bind(at)
         .bind(at)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -299,7 +304,7 @@ impl LearningCurriculumRepository {
     /// brought up to the learner's progress, with what its row keeps beside it.
     async fn accepted_on(conn: &mut sqlx::SqliteConnection, program_id: &str) -> Result<Accepted> {
         let row = sqlx::query("SELECT id,snapshot_json,required_lesson_count,resume_lesson_id FROM learning_curriculum_revisions WHERE program_id=? AND status='accepted'")
-            .bind(program_id).fetch_optional(&mut *conn).await?
+            .bind(program_id).fetch_optional(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
         let mut revision: LearningCurriculumRevision = decode(row.get("snapshot_json"))?;
         Self::bring_up_to_progress(conn, program_id, &mut revision).await?;
@@ -325,7 +330,8 @@ impl LearningCurriculumRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *conn)
-        .await?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .map(|(id, completed, module_id)| (id, (completed != 0, module_id)))
         .collect();
@@ -372,15 +378,16 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_one(&mut *conn)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let accepted = Self::accepted_on(&mut *conn, program_id).await?;
         let protected_lesson_ids = curriculum::protected_lesson_ids(&accepted.revision);
         let draft_row = sqlx::query("SELECT snapshot_json,required_lesson_count,resume_lesson_id,id FROM learning_curriculum_revisions WHERE program_id=? AND status='draft' ORDER BY created_at DESC LIMIT 1")
-            .bind(program_id).fetch_optional(&mut *conn).await?;
+            .bind(program_id).fetch_optional(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let (draft, changes, after, resume) = if let Some(row) = draft_row {
             let revision: LearningCurriculumRevision = decode(row.get("snapshot_json"))?;
             let change_rows = sqlx::query("SELECT operation,lesson_id,before_json,after_json,explanation FROM learning_curriculum_changes WHERE revision_id=? ORDER BY ordinal")
-                .bind(row.get::<String,_>("id")).fetch_all(&mut *conn).await?;
+                .bind(row.get::<String,_>("id")).fetch_all(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let changes = change_rows
                 .into_iter()
                 .map(|r| {
@@ -434,7 +441,7 @@ impl LearningCurriculumRepository {
         };
         let jobs = Self::jobs_on(&mut *conn, program_id).await?;
         let diagnostic = sqlx::query("SELECT * FROM learning_diagnostic_attempts WHERE program_id=? ORDER BY created_at DESC,id DESC LIMIT 1")
-            .bind(program_id).fetch_optional(&mut *conn).await?
+            .bind(program_id).fetch_optional(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .map(|r| decode_diagnostic_row(&r)).transpose()?;
         Ok(LearningPlanDto {
             program_id: program_id.into(),
@@ -475,7 +482,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
                 .bind(&request.program_id)
                 .fetch_optional(&mut *tx)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if program_revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -503,12 +511,14 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if let Some(id) = existing_draft {
             sqlx::query("DELETE FROM learning_curriculum_revisions WHERE id=?")
                 .bind(id)
                 .execute(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         result.revision.revision_number =
             Self::next_curriculum_revision_number(&mut tx, &request.program_id).await?;
@@ -520,7 +530,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT current_lesson_id FROM learning_programs WHERE id=?")
                 .bind(&request.program_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let resume = curriculum::apply_curriculum_revision(
             &base,
             cursor.as_deref(),
@@ -534,7 +545,7 @@ impl LearningCurriculumRepository {
         )?
         .resume_lesson_id;
         sqlx::query("INSERT INTO learning_curriculum_revisions(id,program_id,revision,predecessor_id,status,reason,snapshot_json,snapshot_sha256,required_lesson_count,resume_lesson_id,created_at,accepted_at) VALUES(?,?,?,?, 'draft',?,?,?,?,?,?,NULL)")
-            .bind(&result.revision.id).bind(&request.program_id).bind(result.revision.revision_number as i64).bind(accepted_id).bind(&request.reason).bind(json).bind(digest).bind(required).bind(resume).bind(result.revision.created_at).execute(&mut *tx).await?;
+            .bind(&result.revision.id).bind(&request.program_id).bind(result.revision.revision_number as i64).bind(accepted_id).bind(&request.reason).bind(json).bind(digest).bind(required).bind(resume).bind(result.revision.created_at).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, change) in result.changes.iter().enumerate() {
             let op = match change.kind {
                 crate::curriculum::LearningCurriculumChangeKind::Added => "add",
@@ -544,7 +555,7 @@ impl LearningCurriculumRepository {
                 crate::curriculum::LearningCurriculumChangeKind::Challenged => "challenge",
             };
             sqlx::query("INSERT INTO learning_curriculum_changes(revision_id,ordinal,operation,lesson_id,before_json,after_json,explanation) VALUES(?,?,?,?,?,?,?)")
-                .bind(&result.revision.id).bind(ordinal as i64).bind(op).bind(&change.lesson_id).bind(change.from_module_id.as_deref()).bind(encode(change)?).bind(&change.description).execute(&mut *tx).await?;
+                .bind(&result.revision.id).bind(ordinal as i64).bind(op).bind(&change.lesson_id).bind(change.from_module_id.as_deref()).bind(encode(change)?).bind(&change.description).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         operation.record(&mut tx, &result.revision.id).await?;
         let plan = Self::plan_on(&mut tx, &request.program_id).await?;
@@ -575,14 +586,15 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
                 "Program changed; reload and retry.".into(),
             ));
         }
-        let draft=sqlx::query("SELECT snapshot_json,status FROM learning_curriculum_revisions WHERE id=? AND program_id=?").bind(&request.revision_id).bind(&request.program_id).fetch_optional(&mut *tx).await?.ok_or_else(||AppError::NotFound("Draft curriculum revision not found".into()))?;
+        let draft=sqlx::query("SELECT snapshot_json,status FROM learning_curriculum_revisions WHERE id=? AND program_id=?").bind(&request.revision_id).bind(&request.program_id).fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?.ok_or_else(||AppError::NotFound("Draft curriculum revision not found".into()))?;
         if draft.get::<String, _>("status") != "draft" {
             return Err(AppError::InvalidState(
                 "Only a draft curriculum can be accepted.".into(),
@@ -590,10 +602,10 @@ impl LearningCurriculumRepository {
         }
         let accepted: LearningCurriculumRevision = decode(draft.get("snapshot_json"))?;
         curriculum::validate_curriculum(&accepted)?;
-        sqlx::query("UPDATE learning_curriculum_revisions SET status='superseded' WHERE program_id=? AND status='accepted'").bind(&request.program_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE learning_curriculum_revisions SET status='accepted',accepted_at=? WHERE id=? AND status='draft'").bind(now()).bind(&request.revision_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE learning_curriculum_revisions SET status='superseded' WHERE program_id=? AND status='accepted'").bind(&request.program_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        sqlx::query("UPDATE learning_curriculum_revisions SET status='accepted',accepted_at=? WHERE id=? AND status='draft'").bind(now()).bind(&request.revision_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         materialize(&mut tx, &accepted).await?;
-        sqlx::query("UPDATE learning_programs SET revision=revision+1,current_lesson_id=? WHERE id=? AND revision=?").bind(sqlx::query_scalar::<_,Option<String>>("SELECT resume_lesson_id FROM learning_curriculum_revisions WHERE id=?").bind(&request.revision_id).fetch_one(&mut *tx).await?).bind(&request.program_id).bind(request.expected_revision).execute(&mut *tx).await?;
+        sqlx::query("UPDATE learning_programs SET revision=revision+1,current_lesson_id=? WHERE id=? AND revision=?").bind(sqlx::query_scalar::<_,Option<String>>("SELECT resume_lesson_id FROM learning_curriculum_revisions WHERE id=?").bind(&request.revision_id).fetch_one(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?).bind(&request.program_id).bind(request.expected_revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &request.revision_id).await?;
         let plan = Self::plan_on(&mut tx, &request.program_id).await?;
         tx.commit().await?;
@@ -623,14 +635,15 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
                 "Program changed; reload and retry.".into(),
             ));
         }
-        let changed=sqlx::query("DELETE FROM learning_curriculum_revisions WHERE id=? AND program_id=? AND status='draft'").bind(&request.revision_id).bind(&request.program_id).execute(&mut *tx).await?;
+        let changed=sqlx::query("DELETE FROM learning_curriculum_revisions WHERE id=? AND program_id=? AND status='draft'").bind(&request.revision_id).bind(&request.program_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if changed.rows_affected() != 1 {
             return Err(AppError::NotFound(
                 "Draft curriculum revision not found".into(),
@@ -650,40 +663,44 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
     sqlx::query("UPDATE learning_modules SET ordinal=ordinal+1000000 WHERE program_id=?")
         .bind(&revision.program_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_lessons SET ordinal=ordinal+1000000 WHERE program_id=?")
         .bind(&revision.program_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (mi, module) in revision.modules.iter().enumerate() {
         let mut outcome_labels = Vec::new();
         for outcome_id in &module.outcome_ids {
-            let title:Option<String>=sqlx::query_scalar("SELECT title FROM learning_outcome_definitions WHERE program_id=? AND module_id=? AND id=?").bind(&revision.program_id).bind(&module.id).bind(outcome_id).fetch_optional(&mut **tx).await?;
+            let title:Option<String>=sqlx::query_scalar("SELECT title FROM learning_outcome_definitions WHERE program_id=? AND module_id=? AND id=?").bind(&revision.program_id).bind(&module.id).bind(outcome_id).fetch_optional(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let title = title.ok_or_else(|| {
                 AppError::InvalidInput("Curriculum outcome must be a saved program outcome.".into())
             })?;
             outcome_labels.push(title);
         }
         sqlx::query("UPDATE learning_modules SET ordinal=?,title=?,summary=?,outcomes_json=? WHERE id=? AND program_id=?")
-            .bind(mi as i64).bind(&module.title).bind(&module.purpose).bind(encode(&outcome_labels)?).bind(&module.id).bind(&revision.program_id).execute(&mut **tx).await?;
+            .bind(mi as i64).bind(&module.title).bind(&module.purpose).bind(encode(&outcome_labels)?).bind(&module.id).bind(&revision.program_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (li, lesson) in module.lessons.iter().enumerate() {
             let old = sqlx::query("SELECT id FROM learning_lessons WHERE id=? AND program_id=?")
                 .bind(&lesson.id)
                 .bind(&revision.program_id)
                 .fetch_optional(&mut **tx)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if old.is_none() {
                 sqlx::query("INSERT INTO learning_lessons(id,program_id,module_id,ordinal,title,objective,estimated_minutes,preparation,completed,curriculum_state,replacement_lesson_id) VALUES(?,?,?,?,?,?,?,'outline',0,?,?)")
-                    .bind(&lesson.id).bind(&revision.program_id).bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).execute(&mut **tx).await?;
+                    .bind(&lesson.id).bind(&revision.program_id).bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             } else {
                 let protected: i64 =
                     sqlx::query_scalar("SELECT completed FROM learning_lessons WHERE id=?")
                         .bind(&lesson.id)
                         .fetch_one(&mut **tx)
-                        .await?;
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 if protected == 0 && !lesson.assessment_started {
                     sqlx::query("UPDATE learning_lessons SET module_id=?,ordinal=?,title=?,objective=?,estimated_minutes=?,curriculum_state=?,replacement_lesson_id=? WHERE id=? AND program_id=?")
-                    .bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).bind(&lesson.id).bind(&revision.program_id).execute(&mut **tx).await?;
+                    .bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).bind(&lesson.id).bind(&revision.program_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 } else {
                     sqlx::query(
                         "UPDATE learning_lessons SET ordinal=? WHERE id=? AND program_id=?",
@@ -692,7 +709,8 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
                     .bind(&lesson.id)
                     .bind(&revision.program_id)
                     .execute(&mut **tx)
-                    .await?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 }
             }
         }

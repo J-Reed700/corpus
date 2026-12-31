@@ -11,7 +11,7 @@ use crate::drills::lesson::LessonContext;
 use crate::tests::pool;
 use sourcework_core::domain::learning::drills::{evidence_units, LessonSentence};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 fn none() -> ScriptedModel {
@@ -178,7 +178,8 @@ async fn an_outline_lesson_takes_no_more_than_its_planned_minutes_take_to_read_b
     sqlx::query("UPDATE learning_lessons SET estimated_minutes=0 WHERE id=?")
         .bind(&context.lesson_id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let context = LessonContext::load(&database, &context.program_id, &context.lesson_id).await?;
     assert_eq!(context.estimated_minutes, 0);
     let none_planned = lesson_brief(&none(), &database, &context, usize::MAX).await?;
@@ -197,7 +198,7 @@ async fn an_outline_lesson_the_sources_say_nothing_of_has_no_evidence_and_is_not
     )
     .bind(&context.lesson_id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let context = LessonContext::load(&database, &context.program_id, &context.lesson_id).await?;
     let brief = lesson_brief(&none(), &database, &context, usize::MAX).await?;
     assert!(brief.evidence.is_empty());

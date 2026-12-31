@@ -19,7 +19,7 @@ use crate::{
     tests::{pool, ready_program},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 type LessonRow = (String, i64, String, Option<String>);
@@ -60,15 +60,16 @@ async fn resume_state(pool: &SqlitePool, program_id: &str) -> Result<ResumeState
         sqlx::query_scalar("SELECT current_lesson_id FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_one(pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let lessons = sqlx::query_as("SELECT id,completed,curriculum_state,replacement_lesson_id FROM learning_lessons WHERE program_id=? ORDER BY id")
-        .bind(program_id).fetch_all(pool).await?;
+        .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let attempts = sqlx::query_as("SELECT s.form_id,f.scope_kind,s.score,s.passed,s.submitted_at FROM learning_assessment_submissions s JOIN learning_assessment_forms f ON f.id=s.form_id WHERE s.program_id=? ORDER BY s.form_id")
-        .bind(program_id).fetch_all(pool).await?;
+        .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let cards = sqlx::query_as("SELECT c.id,c.stability,c.difficulty,c.due_at,c.last_reviewed_at,c.interval_days,c.review_count,c.lapses FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id WHERE m.program_id=? ORDER BY c.id")
-        .bind(program_id).fetch_all(pool).await?;
+        .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let reviews = sqlx::query_as("SELECT r.id,r.card_id,r.reviewed_at,r.rating,r.mode,r.correct,r.selected_option FROM study_reviews r JOIN study_cards c ON c.id=r.card_id JOIN learning_memory m ON m.deck_id=c.deck_id WHERE m.program_id=? ORDER BY r.id")
-        .bind(program_id).fetch_all(pool).await?;
+        .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(ResumeState {
         current_lesson_id,
         lessons,
@@ -126,11 +127,11 @@ struct Review<'a> {
 async fn review(pool: &SqlitePool, review: Review<'_>) -> Result<()> {
     sqlx::query("INSERT INTO study_reviews(id,card_id,reviewed_at,rating,mode,correct,selected_option) VALUES(?,?,?,?,'flashcard',1,NULL)")
         .bind(super::id()).bind(review.card_id).bind(review.reviewed_at).bind(review.rating)
-        .execute(pool).await?;
+        .execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE study_cards SET stability=?,difficulty=?,due_at=?,last_reviewed_at=?,interval_days=?,review_count=review_count+1 WHERE id=?")
         .bind(review.stability).bind(review.difficulty).bind(review.due_at).bind(review.reviewed_at)
         .bind(review.interval_days).bind(review.card_id)
-        .execute(pool).await?;
+        .execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -153,7 +154,8 @@ async fn studied_course(pool: &SqlitePool, db: &Database) -> Result<String> {
     .bind(&id)
     .bind(&lessons[3])
     .execute(pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     submit(db, &id, 0, Some(0)).await?;
     submit(db, &id, 0, None).await?;
     // The note creates the course's notebook and flashcard deck.
@@ -162,11 +164,12 @@ async fn studied_course(pool: &SqlitePool, db: &Database) -> Result<String> {
     let deck: String = sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
         .bind(&id)
         .fetch_one(pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for card in ["card-a", "card-b"] {
         let card_id = format!("{id}-{card}");
         sqlx::query("INSERT INTO study_cards(id,deck_id,question,answer,options_json,correct_index,explanation,source_json,topic,due_at,interval_days,review_count,lapses,format) VALUES(?,?,'Why?','Because','[]',0,'Explained','{}','topic',0,0,0,1,'question_answer')")
-            .bind(&card_id).bind(&deck).execute(pool).await?;
+            .bind(&card_id).bind(&deck).execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let card_a = format!("{id}-card-a");
     let card_b = format!("{id}-card-b");
@@ -250,7 +253,7 @@ pub(super) async fn import(
 
 async fn note_link(pool: &SqlitePool, program_id: &str) -> Result<Vec<(String, String)>> {
     Ok(sqlx::query_as("SELECT lesson_id,note_id FROM learning_lesson_note_links WHERE program_id=? ORDER BY lesson_id")
-        .bind(program_id).fetch_all(pool).await?)
+        .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 #[tokio::test]
@@ -324,7 +327,8 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
         sqlx::query_scalar("SELECT journal_id FROM learning_memory WHERE program_id=?")
             .bind(&course)
             .fetch_one(&home)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(journal.is_some());
     let outbound = export_pack(&home_packs, &course).await?;
 
@@ -340,7 +344,7 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
     )
     .await?;
     let lessons: Vec<String> = sqlx::query_scalar("SELECT l.id FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? ORDER BY m.ordinal,l.ordinal")
-        .bind(&course).fetch_all(&away).await?;
+        .bind(&course).fetch_all(&away).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     complete(&away_db, &course, &lessons[2]).await?;
     submit(&away_db, &course, 1, Some(0)).await?;
     review(
@@ -389,13 +393,15 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
         sqlx::query_scalar("SELECT journal_id FROM learning_memory WHERE program_id=?")
             .bind(&course)
             .fetch_one(&home)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(restored_journal, journal);
     let note_body: String =
         sqlx::query_scalar("SELECT content FROM daily_notes_workspace WHERE id=?")
             .bind(&note[0].1)
             .fetch_one(&home)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(note_body, "My own words");
 
     // The replaced copy was saved first and still reads as a pack.
@@ -421,12 +427,13 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
 async fn add_job(pool: &SqlitePool, program_id: &str) -> Result<String> {
     let job = super::id();
     sqlx::query("INSERT INTO jobs(id,kind,subject_id,operation_id,payload_hash,status,requested_json,progress_total,progress_message,created_at) VALUES(?,'learning_lesson',?,?,'job-hash','pending','{}',1,'Queued',1)")
-        .bind(&job).bind(program_id).bind(super::id()).execute(pool).await?;
+        .bind(&job).bind(program_id).bind(super::id()).execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_jobs(job_id,program_id) VALUES(?,?)")
         .bind(&job)
         .bind(program_id)
         .execute(pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(job)
 }
 
@@ -467,7 +474,8 @@ async fn replace_and_export_wait_for_a_pending_generation_job() -> Result<()> {
     sqlx::query("UPDATE jobs SET status='completed',finished_at=2,result_ref='done' WHERE id=?")
         .bind(&job)
         .execute(&home)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let request = preview_request(&pack, LearningPackConflictPolicy::ReplaceAfterBackup);
     let previewed = home_packs.preview(&request).await?;
     let preview = preview_for(&previewed, &request);
@@ -490,11 +498,13 @@ async fn replace_and_export_wait_for_a_pending_generation_job() -> Result<()> {
     let job_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_jobs WHERE job_id=?")
         .bind(&late_job)
         .fetch_one(&home)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(job_rows, 1);
     let imports: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_pack_imports")
         .fetch_one(&home)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(imports, 0);
     Ok(())
 }

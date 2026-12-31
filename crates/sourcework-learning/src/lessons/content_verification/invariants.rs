@@ -22,7 +22,7 @@ use sourcework_core::domain::learning::claim_review::{
 };
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 /// What a whole-lesson test has at its end.

@@ -132,7 +132,7 @@ See the [Getting Started Guide](docs/user/getting-started.md) and [User Manual](
 
 ## Architecture & under the hood
 
-Sourcework is built with a **13-crate Rust workspace** (Tauri v2, plus a standalone `sourcework-sync` workspace) and a **React + TypeScript** renderer with generated TypeScript IPC bindings (`specta` / `tauri-specta`).
+Sourcework is built with a **21-crate Rust workspace** (Tauri v2, plus a standalone `sourcework-sync` workspace) and a **React + TypeScript** renderer with generated TypeScript IPC bindings (`specta` / `tauri-specta`).
 
 ```text
 React + TypeScript Renderer  ──(typed Tauri IPC)──▶  sourcework-desktop (Tauri v2 shell, features, DI)
@@ -147,12 +147,12 @@ extraction, OCR    FSRS flashcards     imara-diff;           Streamable HTTP MCP
      └───────────────────┴──────────────────┘                     │ (HTTP)             ▼
                          ▼                                 sourcework-mcp-stdio        llama-server
         sourcework-core (domain, ports, contracts,            Standalone stdio bridge  (Metal / Vulkan / CPU,
-                      SQLite RW lanes)                                              128-bit OsRng bearer
+                      paths & errors)                                               128-bit OsRng bearer
                                                                                     auth, SHA-256 locked)
 ```
 
 - **Local inference runtime:** Bundled `llama-server` sidecars run chat, embeddings, and cross-encoder reranking locally (Metal on Apple Silicon, Vulkan/CPU on Windows and Linux; NVIDIA/ROCm users can also point **Settings → Models & AI → Connections** at an external CUDA/ROCm `llama-server` or Ollama instance). Pre-download HTTP Range probes validate GGUF headers and KV-cache footprint (including split-GGUF shards) before downloading gigabytes. On-device Whisper STT (with a persistent thread pool) and Kokoro TTS run in pure Rust via `candle`.
-- **Hybrid local retrieval:** SQLite WAL with dedicated reader/writer pools and a fair write-turn queue (`sourcework-core`) paired with document-level FTS5 BM25 (with identifier phrase matching), `USearch` HNSW vector indexes, NEON/AVX SIMD hot paths, lock-free `pread` full-precision rescoring (`sourcework-index`), and score-adaptive hybrid rank fusion.
+- **Hybrid local retrieval:** SQLite WAL with dedicated reader/writer pools and a fair write-turn queue (`sourcework-runtime`) paired with document-level FTS5 BM25 (with identifier phrase matching), `USearch` HNSW vector indexes, NEON/AVX SIMD hot paths, lock-free `pread` full-precision rescoring (`sourcework-index`), and score-adaptive hybrid rank fusion.
 - **Pure-Rust git & sandboxed labs:** `sourcework-git` reads repositories strictly read-only through `gix` + `imara-diff` (no `git` subprocess, in-memory lockdown of `.gitattributes` filter/diff drivers). Coding labs execute in isolated Wasmtime / QuickJS runtimes.
 - **Safety, testing & boundary enforcement:** Workspace-wide `unsafe_code = "deny"` (with `#[allow(unsafe_code)]` restricted to audited OS FFI, SIMD, and Wasmtime precompiled-module boundaries), plus `unwrap_used`, `expect_used`, `panic`, `unwrap_in_result`, `indexing_slicing`, and `string_slice` denied in production code, backed by a custom `syn`-based architecture checker (`scripts/rust-architecture-check`) enforcing feature isolation, zero raw process spawns outside `BoundCommand`, and transactional SQL boundaries, verified by 14,000+ Rust tests and Playwright renderer smoke suites.
 
@@ -195,12 +195,17 @@ To pre-fetch or verify the sidecar binaries manually, run `bash crates/sourcewor
 .
 ├── crates/
 │   ├── sourcework-audio/      # On-device speech synthesis (Kokoro) and recognition (Whisper) engines
-│   ├── sourcework-core/       # Domain, application ports, contracts and shared runtime; no Tauri
+│   ├── sourcework-backup/     # Backups, encrypted archives, restore and export
+│   ├── sourcework-chat/       # Conversations, memory, hybrid search and function calling
+│   ├── sourcework-core/       # Domain, application ports and contracts; no SQL, HTTP or Tauri
 │   ├── sourcework-desktop/    # The Tauri app: features, infrastructure, commands,
 │   │                       # migrations, sidecar binaries and app configuration
+│   ├── sourcework-explorer/   # Folder browsing, search and per-folder indexes
 │   ├── sourcework-forge/      # GitHub and GitLab HTTPS adapters for Review
 │   ├── sourcework-git/        # Read-only pure-Rust git & diff adapter (gix, imara-diff)
 │   ├── sourcework-hub/        # Headless memory hub domain, authorization policy, ports and use cases
+│   ├── sourcework-hub-server/ # Memory hub server, adapters and sync; its program is in the app's crate
+│   ├── sourcework-http/       # Shared HTTP clients and SSRF guards
 │   ├── sourcework-index/      # Passage (FTS5) and vector (USearch HNSW) indexes
 │   ├── sourcework-indexing/   # Document indexing, extraction, watched folders and OCR; commands stay in the app
 │   ├── sourcework-learning/   # Learning Studio's engine; its plugin stays in the app
@@ -208,8 +213,11 @@ To pre-fetch or verify the sidecar binaries manually, run `bash crates/sourcewor
 │   │                       # no Tauri runtime, its commands stay in the app
 │   ├── sourcework-mcp/        # Stateless Streamable HTTP MCP transport and auth guard for the memory hub
 │   ├── sourcework-mcp-stdio/  # Standalone stdio-to-Streamable-HTTP bridge for the memory hub
+│   ├── sourcework-review/     # Review engine: git, document and folder snapshots, discussions and AI passes
+│   ├── sourcework-runtime/    # SQLite lanes, durable jobs, child processes and file watching
 │   ├── sourcework-store/      # Shared SQLite repositories: documents, chunks, embeddings, notes
 │   ├── sourcework-sync/       # Experimental PostgreSQL sync service (its own workspace)
+│   ├── sourcework-web/        # Web search, guarded fetching, page snapshots and chat images
 │   └── vendor/             # Vendored third-party crates, outside the workspace
 ├── src/                    # React and TypeScript frontend
 ├── e2e/                    # Playwright renderer journeys and native desktop tests

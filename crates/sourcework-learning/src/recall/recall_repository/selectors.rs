@@ -62,7 +62,7 @@ impl LearningRecallRepository {
             .bind(&req.source_id)
             .bind(&req.source_version_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Source version not found in this program.".into()))?;
         let text: String = version.get("full_text");
         let selector = create_quote_selector(&text, req.start_byte, req.end_byte)?;
@@ -82,7 +82,7 @@ impl LearningRecallRepository {
             .bind(selector_status_name(&matched.status))
             .bind(timestamp)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &req.selector_id).await?;
         let created = Self::selector_on(&mut tx, &req.program_id, &req.selector_id).await?;
         tx.commit().await?;
@@ -112,7 +112,8 @@ impl LearningRecallRepository {
                 .bind(program_id)
                 .bind(selector_id)
                 .fetch_optional(connection)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Source selector not found.".into()))?;
         parse_selector(&row).map(SourceSelectorRecord::dto)
     }
@@ -130,7 +131,7 @@ impl LearningRecallRepository {
             .bind(&req.selector_id)
             .bind(&req.target_version_id)
             .fetch_optional(&mut *read)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Selector or source version not found.".into()))?;
         read.commit().await?;
         let selector = crate::source_selector::LearningTextQuoteSelector {

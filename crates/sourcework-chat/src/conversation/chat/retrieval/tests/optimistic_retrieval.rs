@@ -7,7 +7,9 @@ use crate::conversation::chat::ports::ChatRecords;
 use crate::conversation::chat::test_runtime::{FakeEmbedding, FakeRuntime, Scripted, TestVault};
 use crate::conversation::chat::turn_record::TurnRecorder;
 use crate::conversation::repository::ConversationRepository;
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::{
+    ConversationCreator, ConversationMessageStore, ConversationServiceTrait,
+};
 use sourcework_core::application::contracts::search::{
     QueryBranches, RankedBranch, RerankOptions, Reranked, SearchRequestDto,
 };
@@ -18,7 +20,7 @@ use sourcework_core::application::ports::repository_port::RepositoryPort;
 use sourcework_core::application::ports::{DocumentRepository, LLMPort};
 use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::value_objects::checksum::Checksum;
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 
 fn sufficient_passages() -> Vec<SearchResultDto> {
     (0..3)
@@ -147,7 +149,7 @@ impl RepositoryPort<Document> for OneDocRepo {
 }
 
 #[async_trait::async_trait]
-impl DocumentRepositoryPort for OneDocRepo {
+impl sourcework_core::application::ports::DocumentLookup for OneDocRepo {
     async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
         Ok(self.0.file_path().to_string_lossy().into_owned())
     }
@@ -157,6 +159,17 @@ impl DocumentRepositoryPort for OneDocRepo {
     async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
         Ok(None)
     }
+}
+
+#[async_trait::async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for OneDocRepo {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        self.find_all().await
+    }
+}
+
+#[async_trait::async_trait]
+impl DocumentRepositoryPort for OneDocRepo {
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }

@@ -18,11 +18,11 @@ use sourcework_core::domain::learning::claim_review::{
     ClaimState, EventProvenance, EvidenceFingerprint, Ledger, RepairOutcome, UnitKind,
     UnverifiedReason,
 };
-use sourcework_core::shared::edits::{
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::edits::{
     ContentEditOutcome, ContentEditRequest, ContentRef, EditOp, EditSource,
     RevertContentEditRequest,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use uuid::Uuid;
 
 const NEW: &str = "DictReader keeps field-name whitespace exactly as the header row writes it.";
@@ -80,7 +80,8 @@ async fn section_body(course: &Course, ordinal: usize) -> Result<String> {
     .bind(&course.lesson_id)
     .bind(i64::try_from(ordinal).unwrap())
     .fetch_one(&course.pool)
-    .await?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn stored_report(course: &Course) -> Result<(String, String)> {
@@ -90,7 +91,7 @@ async fn stored_report(course: &Course) -> Result<(String, String)> {
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn apply_edit(
@@ -187,7 +188,8 @@ async fn a_revert_is_refused_when_an_ended_statement_was_acted_on_since() -> Res
         .bind(&body_now)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let id = ClaimId("rewritten".into());
     let store = ClaimReviewRepository::new(course.db.clone());
     let prov = EventProvenance {
@@ -264,7 +266,8 @@ async fn a_revert_is_refused_when_an_ended_statement_was_acted_on_since() -> Res
     .bind(keys::SECTION)
     .bind(&key)
     .fetch_all(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         !edit_ids.is_empty(),
         "RestoreOriginal must record a content_edits row"
@@ -341,7 +344,7 @@ async fn undoing_a_removal_restores_the_sentence_and_its_checked_statement() -> 
     .bind(keys::SECTION)
     .bind(&key)
     .fetch_all(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(reverts.len(), 1, "{reverts:?}");
     Ok(())
 }
@@ -391,7 +394,8 @@ async fn three_sentences(course: &Course) -> Result<[ClaimId; 3]> {
         .bind(&body)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let store = ClaimReviewRepository::new(course.db.clone());
     let prov = EventProvenance {
         actor: Actor::Machine,
@@ -447,7 +451,8 @@ async fn a_batch_of_removals_is_undone_newest_first() -> Result<()> {
     .bind(keys::SECTION)
     .bind(&key)
     .fetch_all(&course.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(forward_ids.len(), 2);
 
     let undone_rev = service
@@ -467,7 +472,7 @@ async fn a_batch_of_removals_is_undone_newest_first() -> Result<()> {
     .bind(keys::SECTION)
     .bind(&key)
     .fetch_all(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         reverts,
         vec![forward_ids[1].clone(), forward_ids[0].clone()]

@@ -3,8 +3,8 @@
 
 use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
 use crate::infrastructure::security::{FileAccessConfig, SecurityContext};
-use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 use std::sync::Arc;
 

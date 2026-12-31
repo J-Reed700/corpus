@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::features::file::repository::{CitingConversation, CitingConversationsRepositoryPort};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 
 pub struct ListCitingConversationsUseCase {
     repo: Arc<dyn CitingConversationsRepositoryPort>,

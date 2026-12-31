@@ -24,7 +24,7 @@ pub struct OcrClient {
 
 impl OcrClient {
     pub fn new() -> Result<Self, OcrError> {
-        let http = sourcework_core::shared::http::loopback_client_builder()
+        let http = sourcework_http::loopback_client_builder()
             .build()
             .map_err(|error| OcrError::Unavailable {
                 reason: format!("no HTTP client: {}", WithCauses(&error)),

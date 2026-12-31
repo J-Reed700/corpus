@@ -94,7 +94,8 @@ impl ConversationRepository {
             .bind(page_size as i64 + 1)
             .bind(offset.max(0))
             .fetch_all(&mut *conn)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let has_more = rows.len() > page_size;
         rows.truncate(page_size);
         let mut message_cache = HashMap::new();
@@ -109,7 +110,7 @@ impl ConversationRepository {
         )
         .await?;
         let raw: Option<String> = sqlx::query_scalar("SELECT json_extract(metadata,'$.memory.items') FROM conversation_messages WHERE conversation_id=? AND role='assistant' AND status='completed' ORDER BY sequence DESC LIMIT 1")
-            .bind(conversation).fetch_optional(&mut *conn).await?.flatten();
+            .bind(conversation).fetch_optional(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?.flatten();
         let last_answer_memory_ids = match raw {
             Some(serialized) => serde_json::from_str(&serialized).map_err(|error| {
                 AppError::Database(format!("Corrupt last-answer memory item ids JSON: {error}"))
@@ -151,7 +152,7 @@ impl ConversationRepository {
         }
 
         async fn find_target_owner(
-            tx: &mut sourcework_core::shared::persistence::WriteTx,
+            tx: &mut sourcework_runtime::persistence::WriteTx,
             item_id: &str,
             across_chats: bool,
             conv_id: &str,
@@ -188,9 +189,13 @@ impl ConversationRepository {
                     owner = owner.bind(value);
                 }
             }
-            owner.fetch_optional(&mut **tx).await?.ok_or_else(|| {
-                AppError::NotFound("Open the source conversation to change this memory".into())
-            })
+            owner
+                .fetch_optional(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .ok_or_else(|| {
+                    AppError::NotFound("Open the source conversation to change this memory".into())
+                })
         }
 
         match command {
@@ -722,7 +727,7 @@ impl ConversationRepository {
                 .last()
                 .map(|r| (r.updated_at.clone(), r.item_id.clone(), r.ordinal));
             for row in rows {
-                if sourcework_core::shared::persistence::embedding_encoding::decode_embedding_into(
+                if sourcework_runtime::persistence::embedding_encoding::decode_embedding_into(
                     &row.embedding,
                     &mut stored,
                 )
@@ -747,7 +752,7 @@ impl ConversationRepository {
     pub(super) async fn suppressed_memory_ids(&self, conversation: &str) -> Result<Vec<String>> {
         let mut read = self.db.begin_read().await?;
         let ids = sqlx::query_scalar("SELECT a.item_id FROM conversation_memory_attributes a JOIN conversation_memory_items i ON i.id=a.item_id WHERE i.conversation_id=? AND (a.forgotten=1 OR julianday(a.valid_from)>julianday('now') OR julianday(a.valid_until)<=julianday('now'))")
-            .bind(conversation).fetch_all(&mut *read).await?;
+            .bind(conversation).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids)
     }
@@ -759,6 +764,6 @@ impl ConversationRepository {
         conversation: &str,
     ) -> Result<(i64, i64)> {
         Ok(sqlx::query_as("SELECT COALESCE(s.memory_revision,0),c.transcript_revision FROM conversations c LEFT JOIN conversation_memory_state s ON s.conversation_id=c.id WHERE c.id=?")
-            .bind(conversation).fetch_one(&mut *conn).await?)
+            .bind(conversation).fetch_one(&mut *conn).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
     }
 }

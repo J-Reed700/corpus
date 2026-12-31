@@ -15,7 +15,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn changed_module(candidate: &Value, index: usize, objective: &str) -> Value {
     let mut module = candidate["modules"][index].clone();

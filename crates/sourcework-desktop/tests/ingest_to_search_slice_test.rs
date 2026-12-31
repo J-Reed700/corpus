@@ -38,7 +38,7 @@ use sourcework_core::application::ports::{
     TextSearchPort, VectorSearchPort,
 };
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::HashSet;
 use std::fs::File;
@@ -70,11 +70,10 @@ impl PipelineHarness {
         let index_path = temp_dir.path().join("vectors").join("slice.usearch");
         std::fs::create_dir_all(&library_root)?;
 
-        sourcework_core::shared::testing::sqlite::write_migrated(&db_path).await?;
-        let pool = SqlitePool::connect_with(
-            sourcework_core::shared::testing::sqlite::file_options(&db_path),
-        )
-        .await?;
+        sourcework_runtime::testing::sqlite::write_migrated(&db_path).await?;
+        let pool =
+            SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&db_path))
+                .await?;
         let database = Database::new(pool.clone());
 
         let cas = Arc::new(ContentAddressedStorage::with_root(library_root));
@@ -142,6 +141,7 @@ impl PipelineHarness {
             vector_port,
             text_search,
         )
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&vector_index))
         .with_chunk_repository(chunk_repo);
 
         Ok(Self {
@@ -181,7 +181,10 @@ impl PipelineHarness {
             "chunks_trigram" => "SELECT COUNT(*) FROM chunks_trigram",
             other => return Err(anyhow!("unsupported table_count target: {other}")),
         };
-        Ok(sqlx::query_scalar(sql).fetch_one(&self.pool).await?)
+        Ok(sqlx::query_scalar(sql)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
     }
 }
 
@@ -494,14 +497,15 @@ async fn multi_format_ingest_populates_all_stores_and_achieves_top1_precision() 
          VALUES ('space_earth', 'Earth Science', 'Ocean and glacier corpus')",
     )
     .execute(&harness.pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for doc_id in [&md_res.document_id, &pdf_res.document_id] {
         sqlx::query(
             "INSERT INTO document_space_memberships (document_id, space_id) VALUES (?, 'space_earth')",
         )
         .bind(doc_id)
         .execute(&harness.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
 
     // Out-of-space DOCX term must not appear in space-scoped BM25 search.
@@ -588,7 +592,8 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
         sqlx::query_scalar("SELECT id FROM text_chunks WHERE document_id = ?")
             .bind(&doc_id)
             .fetch_all(&harness.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!old_chunk_ids.is_empty());
 
     let before_hit = harness
@@ -619,17 +624,20 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
         let chunk_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE id = ?")
             .bind(old_id)
             .fetch_one(&harness.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let emb_left: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM text_embeddings WHERE chunk_id = ?")
                 .bind(old_id)
                 .fetch_one(&harness.pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let fts_left: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM chunk_fts_rowids WHERE chunk_id = ?")
                 .bind(old_id)
                 .fetch_one(&harness.pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(chunk_left, 0, "stale chunk {old_id} should be removed");
         assert_eq!(
             emb_left, 0,
@@ -757,12 +765,14 @@ async fn delete_slice_cleans_up_db_fts_vectors_and_library_blob() -> Result<()> 
     let deleted_doc_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
         .bind(&drop_res.document_id)
         .fetch_one(&harness.pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let deleted_chunks: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE document_id = ?")
             .bind(&drop_res.document_id)
             .fetch_one(&harness.pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(deleted_doc_rows, 0);
     assert_eq!(deleted_chunks, 0);
 
@@ -856,9 +866,10 @@ async fn vector_index_persists_and_remains_searchable_across_disk_reload() -> Re
     let reloaded_search =
         HybridSearchUseCase::new(
             embedder as Arc<dyn EmbeddingPort>,
-            reloaded_index as Arc<dyn VectorSearchPort>,
+            Arc::clone(&reloaded_index) as Arc<dyn VectorSearchPort>,
             Arc::new(SqliteTextSearch::new(database.clone())) as Arc<dyn TextSearchPort>,
         )
+        .with_deny_filtered_vector_search(reloaded_index)
         .with_chunk_repository(
             Arc::new(ChunkRepository::new(database)) as Arc<dyn ChunkRepositoryPort>
         );

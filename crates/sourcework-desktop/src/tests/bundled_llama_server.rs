@@ -65,7 +65,7 @@ impl BundledServer {
 
     /// POST `body` to `/v1/chat/completions` and return the reply's JSON.
     pub(crate) async fn complete(&self, body: &Value) -> Value {
-        let http = sourcework_core::shared::http::loopback_client_builder()
+        let http = sourcework_http::loopback_client_builder()
             .timeout(std::time::Duration::from_secs(600))
             .build()
             .expect("an HTTP client");

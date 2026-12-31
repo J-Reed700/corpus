@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use sqlx::Row;
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CitingConversation {
@@ -124,7 +124,7 @@ mod tests {
     use std::sync::Arc;
 
     async fn pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }
@@ -269,12 +269,12 @@ mod tests {
 
     #[tokio::test]
     async fn an_exported_course_is_known_by_the_path_it_was_saved_to() {
-        use sourcework_core::shared::testing::sqlite::migrated_in_memory;
         use sourcework_learning::pack_repository::LearningPackRepository;
         use sourcework_learning::portability_dto::{
             ExportLearningPackRequestDto, LearningPackExportOptionsDto,
         };
         use sourcework_learning::repository::LearningRepository;
+        use sourcework_runtime::testing::sqlite::migrated_in_memory;
 
         let db = Database::new(migrated_in_memory().await.unwrap());
         let data = tempfile::tempdir().unwrap();

@@ -7,7 +7,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::public_only::validate_instance_endpoint_url;
+use sourcework_http::public_only::validate_instance_endpoint_url;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use url::Url;

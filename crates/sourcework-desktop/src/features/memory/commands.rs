@@ -15,7 +15,7 @@ use sourcework_core::domain::memory_catalog::{
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 use std::str::FromStr;
 

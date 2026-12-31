@@ -1,7 +1,7 @@
 //! Saved filters, and what Review keeps per repository.
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     FilterDto, PresetDto, RepositorySettingsDto,
 };
@@ -15,13 +15,9 @@ use tauri::State;
 #[specta::specta]
 pub async fn git_review_presets(
     root: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<PresetDto>, ApiError> {
-    Ok(container
-        .git_review()
-        .filters()
-        .presets(root.as_deref())
-        .await?)
+    Ok(state.git_review.filters().presets(root.as_deref()).await?)
 }
 
 /// Saves a filter under a name: a new preset at the end of the list, or, with
@@ -34,12 +30,12 @@ pub async fn git_review_save_preset(
     root: Option<String>,
     name: String,
     filter: FilterDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<PresetDto, ApiError> {
     let id = id.as_deref().map(args::preset_id).transpose()?;
     let filter = Filter::try_from(filter)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .filters()
         .save_preset(id, root, &name, &filter)
         .await?)
@@ -49,10 +45,10 @@ pub async fn git_review_save_preset(
 #[specta::specta]
 pub async fn git_review_delete_preset(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let id = args::preset_id(&id)?;
-    Ok(container.git_review().filters().delete_preset(&id).await?)
+    Ok(state.git_review.filters().delete_preset(&id).await?)
 }
 
 /// Puts the repository's presets in the order given, which must name each of
@@ -62,14 +58,14 @@ pub async fn git_review_delete_preset(
 pub async fn git_review_reorder_presets(
     root: Option<String>,
     ids: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let order = ids
         .iter()
         .map(|id| args::preset_id(id))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .filters()
         .reorder_presets(root.as_deref(), &order)
         .await?)
@@ -79,10 +75,10 @@ pub async fn git_review_reorder_presets(
 #[specta::specta]
 pub async fn git_review_repository_settings(
     root: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<RepositorySettingsDto, ApiError> {
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .filters()
         .repository_settings(&root)
         .await?)
@@ -92,10 +88,10 @@ pub async fn git_review_repository_settings(
 #[specta::specta]
 pub async fn git_review_set_repository_settings(
     settings: RepositorySettingsDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<RepositorySettingsDto, ApiError> {
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .filters()
         .set_repository_settings(settings)
         .await?)

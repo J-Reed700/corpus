@@ -11,7 +11,7 @@ use crate::drills::spec::DrillSpec;
 use crate::persistence::now;
 use sourcework_core::domain::learning::drills::{check_key, Drill, KeyFault};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{JobContext, JobOutcome, JobStore};
+use sourcework_runtime::jobs::{JobContext, JobOutcome, JobStore};
 
 /// What the stages made.
 pub(crate) struct Built<'a> {

@@ -14,7 +14,7 @@ use sourcework_core::application::ports::llm_port::{
 };
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::{AppError, ErrorClass, Result};
-use sourcework_core::shared::runtime::jobs::Backoff;
+use sourcework_runtime::jobs::Backoff;
 
 /// Where a wait is reported, and how it learns that the work was cancelled.
 pub trait WaitObserver: Send + Sync {

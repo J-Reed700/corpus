@@ -29,7 +29,7 @@ pub(in super::super) async fn unadmitted(
     .bind(program_id)
     .bind(policy)
     .fetch_all(connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|row| UnadmittedVersion {
@@ -58,7 +58,7 @@ pub(in super::super) async fn mark_admission(
     .bind(program_id)
     .bind(version_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -76,7 +76,7 @@ pub(in super::super) async fn admitted_under(
     .bind(policy)
     .bind(words)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .into_iter()
@@ -100,7 +100,7 @@ pub(in super::super) async fn refused_sources(
     )
     .bind(program_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .into_iter()
@@ -121,7 +121,7 @@ pub(in super::super) async fn job_running(
     subject_id: &str,
 ) -> Result<bool> {
     let mut read = database.begin_read().await?;
-    let jobs = sourcework_core::shared::runtime::jobs::JobStore::list_summaries_for_subject_in(
+    let jobs = sourcework_runtime::jobs::JobStore::list_summaries_for_subject_in(
         &mut read, kind, subject_id,
     )
     .await?;
@@ -129,8 +129,8 @@ pub(in super::super) async fn job_running(
     Ok(jobs.iter().any(|job| {
         matches!(
             job.status,
-            sourcework_core::shared::runtime::jobs::JobStatus::Pending
-                | sourcework_core::shared::runtime::jobs::JobStatus::Running
+            sourcework_runtime::jobs::JobStatus::Pending
+                | sourcework_runtime::jobs::JobStatus::Running
         )
     }))
 }
@@ -145,7 +145,7 @@ pub(in super::super) async fn cited_by_reports(
     )
     .bind(program_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(cited.into_iter().flatten().collect())
 }
@@ -162,7 +162,7 @@ pub(in super::super) async fn admitted_added_by(
     .bind(program_id)
     .bind(added_by)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .into_iter()

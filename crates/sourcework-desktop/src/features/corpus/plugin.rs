@@ -3,7 +3,7 @@
 //! Six thin IPC commands delegating directly to `CompositeCorpusService` on
 //! `Container`. Zero `sqlx` imports and zero cross-feature imports.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::CorpusState;
 use sourcework_core::application::contracts::corpus::{
     CorpusEntryContentDto, CorpusEntryPageDto, CorpusListRequestDto, CorpusSearchPageDto,
     CorpusSearchRequestDto, CorpusSourceListDto,
@@ -41,13 +41,9 @@ impl specta::Type for BinaryIpcResponse {
 #[tauri::command]
 #[specta::specta]
 pub async fn corpus_list_sources(
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<CorpusSourceListDto, ApiError> {
-    container
-        .corpus()
-        .list_sources()
-        .await
-        .map_err(ApiError::from)
+    state.corpus.list_sources().await.map_err(ApiError::from)
 }
 
 /// List entries (flat or directory mode, keyset-paginated) within a corpus source.
@@ -55,10 +51,10 @@ pub async fn corpus_list_sources(
 #[specta::specta]
 pub async fn corpus_list_entries(
     request: CorpusListRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<CorpusEntryPageDto, ApiError> {
-    container
-        .corpus()
+    state
+        .corpus
         .list_entries(&request)
         .await
         .map_err(ApiError::from)
@@ -70,10 +66,10 @@ pub async fn corpus_list_entries(
 pub async fn corpus_read_entry(
     source_id: CorpusSourceId,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<CorpusEntryContentDto, ApiError> {
-    container
-        .corpus()
+    state
+        .corpus
         .read_entry(&source_id, &path)
         .await
         .map_err(ApiError::from)
@@ -85,10 +81,10 @@ pub async fn corpus_read_entry(
 pub async fn corpus_read_entry_bytes(
     source_id: CorpusSourceId,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<BinaryIpcResponse, ApiError> {
-    let bytes = container
-        .corpus()
+    let bytes = state
+        .corpus
         .read_entry_bytes(&source_id, &path)
         .await
         .map_err(ApiError::from)?;
@@ -100,13 +96,9 @@ pub async fn corpus_read_entry_bytes(
 #[specta::specta]
 pub async fn corpus_search_source(
     request: CorpusSearchRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<CorpusSearchPageDto, ApiError> {
-    container
-        .corpus()
-        .search(&request)
-        .await
-        .map_err(ApiError::from)
+    state.corpus.search(&request).await.map_err(ApiError::from)
 }
 
 /// Reveal an entry in the host operating system's file manager.
@@ -115,10 +107,10 @@ pub async fn corpus_search_source(
 pub async fn corpus_reveal_entry(
     source_id: CorpusSourceId,
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, CorpusState>,
 ) -> Result<(), ApiError> {
-    container
-        .corpus()
+    state
+        .corpus
         .reveal_entry(&source_id, &path)
         .await
         .map_err(ApiError::from)

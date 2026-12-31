@@ -18,7 +18,7 @@ use tracing::{debug, info, warn};
 
 use super::format::ArchiveError;
 use sourcework_core::application::ports::content_addressed_storage_port::is_blob_hash;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod extract;
 mod payload;

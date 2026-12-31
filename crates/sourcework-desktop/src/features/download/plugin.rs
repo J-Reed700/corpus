@@ -8,7 +8,7 @@ use crate::features::download::commands::{
 use crate::features::download::vision_projector::{
     start_vision_projector_download_impl, VisionProjectorDownloadDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::DownloadPluginState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -117,14 +117,16 @@ pub async fn list_downloads(
 #[tauri::command]
 #[specta::specta]
 pub async fn start_vision_projector_download(
-    container: State<'_, Container>,
+    state: State<'_, DownloadPluginState>,
     id: String,
 ) -> Result<VisionProjectorDownloadDto, ApiError> {
-    let manager = container.download_manager().map_err(ApiError::from)?;
-    let repository = container.downloaded_models();
-    start_vision_projector_download_impl(manager.as_ref(), repository.as_ref(), &id)
-        .await
-        .map_err(ApiError::from)
+    start_vision_projector_download_impl(
+        state.download_manager.as_ref(),
+        state.downloaded_models.as_ref(),
+        &id,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

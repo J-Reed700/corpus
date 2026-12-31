@@ -275,9 +275,8 @@ fn untrusted_pack_error() -> sourcework_core::shared::error::AppError {
 }
 
 fn read_untrusted_sync(path: &Path, managed_dir: &Path, app_data_dir: &Path) -> Result<Vec<u8>> {
-    use sourcework_core::shared::fs::confinement::{
-        confine_to_root, open_regular_file_nofollow, reject_sensitive_path,
-    };
+    use sourcework_core::shared::fs::confinement::{confine_to_root, reject_sensitive_path};
+    use sourcework_runtime::fs::open_regular_file_nofollow;
     use std::io::Read;
 
     // Allow packs residing in Sourcework's own managed export folder; for any

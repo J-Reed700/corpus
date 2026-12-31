@@ -7,26 +7,29 @@ The core layers (`domain`, `application` and `shared`) are their own crate,
 does not depend on Tauri or on the desktop crate, so the compiler rejects any
 core import of features, infrastructure or interfaces. The desktop crate
 (`sourcework-desktop`, lib `sourcework`) names core items as `sourcework_core::…`.
-Sixteen Tauri-free library, engine, adapter, and transport crates sit alongside
-`sourcework-core` and `sourcework-desktop` in the 18-crate workspace:
+Nineteen Tauri-free library, engine, adapter, and transport crates sit alongside
+`sourcework-core` and `sourcework-desktop` in the 21-crate workspace:
 
 | Crate | Responsibility | Workspace dependencies |
 | --- | --- | --- |
-| `sourcework-core` | Domain types, application ports/contracts, shared runtime/persistence/fs primitives | — |
-| `sourcework-index` | Per-directory passage indexes and USearch vector indexes | `sourcework-core` |
-| `sourcework-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `sourcework-core` |
+| `sourcework-core` | Domain types, application ports/contracts, shared errors, IPC envelopes, and path rules; no SQL, HTTP, or process code | — |
+| `sourcework-runtime` | SQLite read/write lanes and migrations, durable jobs, child processes, file watching, and memory admission | `sourcework-core` |
+| `sourcework-http` | Shared HTTP clients, request profiles, SSRF guards, and bounded responses | `sourcework-core` |
+| `sourcework-index` | Per-directory passage indexes and USearch vector indexes | `sourcework-core`, `sourcework-runtime` |
+| `sourcework-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `sourcework-core`, `sourcework-runtime` |
 | `sourcework-audio` | On-device Whisper and Kokoro speech engines on Candle | `sourcework-core` |
-| `sourcework-backup` | Local SQLite backups, encrypted `.sourcework-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
-| `sourcework-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `sourcework-core`, `sourcework-index`, `sourcework-store` |
-| `sourcework-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `sourcework-core`, `sourcework-index`, `sourcework-store` |
-| `sourcework-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `sourcework-core`, `sourcework-store` |
-| `sourcework-learning` | Learning Studio engine (curriculum, lessons, practice, labs, Recall, portability) | `sourcework-core`, `sourcework-index`, `sourcework-store` |
-| `sourcework-llm` | LLM clients, scheduler, `llama-server` sidecar management, embeddings, and model downloads (`tauri-utils` only for `current_exe()`) | `sourcework-core` |
-| `sourcework-review` | Review engine (git/document/folder snapshots, discussions, interdiffs, forge sync/publish, AI passes) | `sourcework-core` |
-| `sourcework-web` | Web search, SSRF-guarded fetch, Readability extraction, frozen web snapshots, source provenance, and chat image pipelines | `sourcework-core`, `sourcework-store` |
+| `sourcework-backup` | Local SQLite backups, encrypted `.sourcework-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-runtime`, `sourcework-store` |
+| `sourcework-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `sourcework-core`, `sourcework-http`, `sourcework-index`, `sourcework-runtime`, `sourcework-store` |
+| `sourcework-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `sourcework-core`, `sourcework-index`, `sourcework-runtime`, `sourcework-store` |
+| `sourcework-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `sourcework-core`, `sourcework-http`, `sourcework-runtime`, `sourcework-store` |
+| `sourcework-learning` | Learning Studio engine (curriculum, lessons, practice, labs, Recall, portability) | `sourcework-core`, `sourcework-index`, `sourcework-runtime`, `sourcework-store` |
+| `sourcework-llm` | LLM clients, scheduler, `llama-server` sidecar management, embeddings, and model downloads (`tauri-utils` only for `current_exe()`) | `sourcework-core`, `sourcework-http`, `sourcework-runtime` |
+| `sourcework-review` | Review engine (git/document/folder snapshots, discussions, interdiffs, forge sync/publish, AI passes) | `sourcework-core`, `sourcework-runtime` |
+| `sourcework-web` | Web search, SSRF-guarded fetch, Readability extraction, frozen web snapshots, source provenance, and chat image pipelines | `sourcework-core`, `sourcework-http`, `sourcework-runtime`, `sourcework-store` |
 | `sourcework-git` | Read-only pure-Rust git and diff adapters over `gix` and `imara-diff` (named only by `interfaces/di`) | `sourcework-core` |
-| `sourcework-forge` | GitHub and GitLab HTTPS adapters (named only by `interfaces/di`) | `sourcework-core` |
+| `sourcework-forge` | GitHub and GitLab HTTPS adapters (named only by `interfaces/di`) | `sourcework-core`, `sourcework-http` |
 | `sourcework-hub` | Headless memory hub domain, authorization policy, ports, and use cases | — |
+| `sourcework-hub-server` | Memory hub server: SQLite/CAS adapters, sync with other libraries, control plane, and router; models and search come in through ports | `sourcework-core`, `sourcework-http`, `sourcework-hub`, `sourcework-mcp`, `sourcework-runtime`, `sourcework-store` |
 | `sourcework-mcp` | Stateless Streamable HTTP MCP transport and auth guard | `sourcework-hub` |
 | `sourcework-mcp-stdio` | Standalone stdio-to-Streamable-HTTP bridge for the memory hub | — |
 | `sourcework-desktop` | Tauri v2 shell, plugins, IPC commands, DI composition root, migrations, and `sourcework-hub` / `export_bindings` binaries | All workspace library crates |

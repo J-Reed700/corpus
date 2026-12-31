@@ -39,7 +39,8 @@ async fn the_plan_serves_the_accepted_revision_with_the_progress_its_protected_l
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&completed.id)
         .execute(&pool)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let started = now();
     sqlx::query("INSERT INTO learning_practice_sessions(id,program_id,lesson_id,lesson_title,lesson_objective,task_prompt,status,mode,source_version_ids_json,rubric_json,created_at,updated_at) VALUES(?,?,?,?,?,'Describe how a rested dough handles differently from a fresh one.','active','practice','[]','[]',?,?)")
         .bind(uuid::Uuid::new_v4().to_string())
@@ -50,7 +51,7 @@ async fn the_plan_serves_the_accepted_revision_with_the_progress_its_protected_l
         .bind(started)
         .bind(started)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let plan = repo.plan(&program.summary.id).await?;
     let served = plan.accepted_revision.expect("accepted revision");

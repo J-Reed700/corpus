@@ -12,7 +12,7 @@ use crate::conversation::tangent_dto::CreateTangentRequestDto;
 use sourcework_core::domain::conversation::ChatModelChoice;
 use sourcework_core::domain::models::model_ref::{CloudProvider, ModelRef};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn chosen() -> ChatModelChoice {
     ChatModelChoice::Explicit {
@@ -165,7 +165,7 @@ async fn the_model_choice_migration_keeps_every_chat_and_drops_the_dead_model_co
         .await
         .unwrap();
     // The way the previous release left it.
-    sourcework_core::shared::testing::sqlite::migrate_until(&pool, 20_261_016_120_000)
+    sourcework_runtime::testing::sqlite::migrate_until(&pool, 20_261_016_120_000)
         .await
         .unwrap();
     for statement in [
@@ -180,7 +180,7 @@ async fn the_model_choice_migration_keeps_every_chat_and_drops_the_dead_model_co
         sqlx::query(statement).execute(&pool).await.unwrap();
     }
 
-    sourcework_core::shared::testing::sqlite::every_migration()
+    sourcework_runtime::testing::sqlite::every_migration()
         .run(&pool)
         .await
         .unwrap();

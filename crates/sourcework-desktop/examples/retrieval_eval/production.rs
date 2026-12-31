@@ -65,9 +65,9 @@ use sourcework_core::domain::entities::Document as DomainDocument;
 use sourcework_core::domain::value_objects::{
     Checksum, ChunkingStrategy, ContextualizedChunk, FileMetadata,
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
 use sourcework_core::shared::types::ValidatedFilePath;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sqlx::SqlitePool;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -235,7 +235,10 @@ impl ProductionIndex {
         } = options;
         let pool = migrated_in_memory().await?;
         if fts_header == FtsHeader::Concat {
-            sqlx::raw_sql(CONCAT_TRIGGER).execute(&pool).await?;
+            sqlx::raw_sql(CONCAT_TRIGGER)
+                .execute(&pool)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let db = Database::new(pool.clone());
 
@@ -277,7 +280,7 @@ impl ProductionIndex {
             .bind(document.text.len() as i64)
             .bind(&document.id)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
             let prepared = match legacy_chunker.as_ref() {
                 Some(chunker) => {
@@ -315,7 +318,8 @@ impl ProductionIndex {
                 .bind(item.chunk.end_idx as i64)
                 .bind(item.section.as_deref())
                 .execute(&pool)
-                .await?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
                 chunk_positions.insert(chunk_id.clone(), item.chunk.chunk_index);
                 chunk_spans.insert(
@@ -352,6 +356,7 @@ impl ProductionIndex {
             Arc::clone(&index) as Arc<dyn VectorSearchPort>,
             Arc::new(SqliteTextSearch::new(db.clone()).with_header_weight(fts_header.weight())),
         )
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&index))
         .with_chunk_repository(Arc::new(ChunkRepository::new(db.clone())))
         .with_rrf_k(rrf_k)
         .with_fusion_strategy(fusion_strategy);
@@ -535,7 +540,8 @@ async fn mean_chunk_chars(pool: &SqlitePool) -> Result<usize, Box<dyn std::error
     let (chars, chunks): (Option<i64>, i64) =
         sqlx::query_as("SELECT SUM(LENGTH(content)), COUNT(*) FROM text_chunks")
             .fetch_one(pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match chars {
         Some(chars) if chunks > 0 && chars > 0 => {
             Ok(usize::try_from((chars + chunks - 1) / chunks)?)
@@ -562,7 +568,8 @@ async fn carry_context(
     )
     .bind(ids)
     .fetch_one(pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut room = budget_chars.saturating_sub(usize::try_from(hit_chars).unwrap_or(usize::MAX));
     let anchors: Vec<String> = ranked.iter().map(|c| c.chunk_id.clone()).collect();
     let mut carried = 0;
@@ -589,7 +596,8 @@ async fn neighbors(
         sqlx::query_as("SELECT document_id, chunk_index, section FROM text_chunks WHERE id = ?")
             .bind(chunk_id)
             .fetch_optional(pool)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     // A chunk with no section has no defined neighbourhood; production returns nothing.
     let Some((document_id, index, Some(section))) = anchor else {
         return Ok(Vec::new());
@@ -605,7 +613,8 @@ async fn neighbors(
     .bind(index.saturating_sub(1))
     .bind(index + 1)
     .fetch_all(pool)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|(chunk_id, chunk_index, chars)| {

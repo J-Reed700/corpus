@@ -23,7 +23,7 @@ use syn::{
 
 type Error = Box<dyn std::error::Error>;
 
-const TRANSACTIONS: &str = "crates/sourcework-core/src/shared/persistence/transactions.rs";
+const TRANSACTIONS: &str = "crates/sourcework-runtime/src/persistence/transactions.rs";
 const POSTGRES: &str = "crates/sourcework-sync/";
 const STORE_CRATE: &str = "crates/sourcework-store/";
 const DATA_NAMES: [&str; 7] = [

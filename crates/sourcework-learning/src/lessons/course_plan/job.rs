@@ -11,11 +11,11 @@ use crate::repository::LearningRepository;
 use serde_json::json;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, JobStatus, JobStore, NewJob,
     RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 
 pub const COURSE_PLAN: &str = "learning.course_plan";
 
@@ -126,7 +126,7 @@ impl JobHandler for CoursePlanWorker {
             .get("outlineRevision")
             .and_then(serde_json::Value::as_i64)
             .ok_or_else(|| AppError::InvalidInput("The plan job names no outline.".into()))?;
-        let _activity = sourcework_core::shared::runtime::user_activity::UserActivity::begin(
+        let _activity = sourcework_runtime::runtime::user_activity::UserActivity::begin(
             "Planning what each lesson teaches",
         );
         let program = LearningRepository::new(self.database.clone())

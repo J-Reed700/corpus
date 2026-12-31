@@ -18,7 +18,7 @@ use sourcework::features::learning::source_library::{
     PASTED_TEXT_EXTRACTION,
 };
 use sourcework::infrastructure::persistence::repositories::workspace_notes::DailyNotesRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 use std::collections::HashMap;
 use std::path::Path;
@@ -198,7 +198,8 @@ async fn prepare_lesson(
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (ordinal, block) in lesson.blocks.iter().enumerate() {
         let cited: Vec<&String> = block
             .sources
@@ -212,7 +213,7 @@ async fn prepare_lesson(
             .bind(&block.body)
             .bind(json!(cited).to_string())
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -246,7 +247,7 @@ async fn add_card(
     .bind(program_id)
     .bind(lesson_id)
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(repo.accept_card_draft(program_id, &draft).await?)
 }
@@ -302,7 +303,8 @@ pub async fn read_back(db: &Database, seeded: &Seeded) -> Res<Value> {
             sqlx::query("SELECT rating FROM study_reviews WHERE card_id=? ORDER BY rowid")
                 .bind(&card.id)
                 .fetch_all(&mut *read)
-                .await?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .iter()
                 .map(|row| row.get("rating"))
                 .collect();

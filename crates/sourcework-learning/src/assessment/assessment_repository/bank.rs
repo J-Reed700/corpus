@@ -20,7 +20,7 @@ use crate::repository::verified_text::verified_block_bodies_in;
 use sha2::{Digest, Sha256};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -65,7 +65,8 @@ pub(crate) async fn candidate_review_status_in(
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(candidate_id)
             .fetch_optional(&mut *connection)
-            .await?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     raw.as_deref().map(CandidateReviewStatus::parse).transpose()
 }
 
@@ -78,7 +79,8 @@ pub(crate) async fn set_candidate_review_status_in(
         .bind(status.as_str())
         .bind(candidate_id)
         .execute(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -94,7 +96,8 @@ pub(crate) async fn mark_candidate_reported_in(
     .bind(candidate_id)
     .bind(program_id)
     .execute(&mut **tx)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -153,26 +156,24 @@ pub(crate) async fn lesson_questions_in(
     scope: LessonQuestionScope<'_>,
 ) -> Result<Vec<LessonQuestionRow>> {
     let rows: Vec<(String, String, String)> = match scope {
-        LessonQuestionScope::Program(program_id) => {
-            sqlx::query_as(
-                "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
+        LessonQuestionScope::Program(program_id) => sqlx::query_as(
+            "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
              WHERE program_id=? AND origin IN ('lesson','migrated') AND lesson_id IS NOT NULL \
              ORDER BY rowid",
-            )
-            .bind(program_id)
-            .fetch_all(&mut *connection)
-            .await?
-        }
-        LessonQuestionScope::Lesson(lesson_id) => {
-            sqlx::query_as(
-                "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
+        )
+        .bind(program_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        LessonQuestionScope::Lesson(lesson_id) => sqlx::query_as(
+            "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
              WHERE lesson_id=? AND origin IN ('lesson','migrated') \
              ORDER BY rowid",
-            )
-            .bind(lesson_id)
-            .fetch_all(&mut *connection)
-            .await?
-        }
+        )
+        .bind(lesson_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     };
     let mut seen: HashMap<String, usize> = HashMap::new();
     rows.into_iter()
@@ -208,7 +209,8 @@ pub(crate) async fn lesson_question_source_ids_in(
     .bind(lesson_id)
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     {
         let ids: Vec<String> = decode(row.get("source_ids_json"))?;
         source_ids.extend(ids);
@@ -292,7 +294,8 @@ pub(crate) async fn insert_bank_items_in(
         .bind(program_id)
         .bind(&item.id)
         .fetch_optional(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if id_taken.is_some() {
             continue;
         }
@@ -302,7 +305,8 @@ pub(crate) async fn insert_bank_items_in(
         .bind(program_id)
         .bind(&hash)
         .fetch_optional(&mut **tx)
-        .await?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let origin = CandidateOrigin::parse(entry.origin)?;
         if repeated.is_some() {
             if !origin.is_lesson_own() {
@@ -330,13 +334,13 @@ pub(crate) async fn insert_bank_items_in(
             .bind(&entry.source_quote)
             .bind(json(&item.left)?)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for outcome in &item.outcome_ids {
             sqlx::query("INSERT OR IGNORE INTO learning_assessment_candidate_outcomes(candidate_id,outcome_id) VALUES(?,?)")
                 .bind(&item.id)
                 .bind(outcome)
                 .execute(&mut **tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         sqlx::query("INSERT INTO learning_assessment_answer_keys(candidate_id,explanation,key_json,distractor_rationales_json) VALUES(?,?,?,?)")
             .bind(&item.id)
@@ -344,7 +348,7 @@ pub(crate) async fn insert_bank_items_in(
             .bind(json(&item.key)?)
             .bind(json(&item.distractor_rationales)?)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         stored += 1;
     }
     Ok(stored)
@@ -417,7 +421,7 @@ impl LearningAssessmentRepository {
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {CANDIDATE_COLUMNS} FROM learning_assessment_candidates c JOIN learning_assessment_answer_keys k ON k.candidate_id=c.id WHERE c.program_id=? AND c.review_status='agreed' ORDER BY c.id")))
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let waiting = waiting_questions_in(connection, program_id).await?;
         let mut held_back = Box::pin(unverified_candidates_in(connection, program_id)).await?;
         if !waiting.is_empty() {
@@ -446,7 +450,7 @@ impl LearningAssessmentRepository {
         Ok(sqlx::query_scalar::<_, String>("SELECT i.candidate_id FROM learning_assessment_form_items i JOIN learning_assessment_forms f ON f.id=i.form_id WHERE f.program_id=? AND f.status IN ('submitted','interrupted')")
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .collect())
     }
@@ -460,7 +464,7 @@ impl LearningAssessmentRepository {
         let rows = sqlx::query("SELECT b.ordinal,b.title,b.body,b.source_ids_json,l.title lesson_title FROM learning_blocks b JOIN learning_lessons l ON l.id=b.lesson_id WHERE b.lesson_id=? ORDER BY b.ordinal")
             .bind(lesson_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let ordinals_and_bodies: Vec<(usize, String)> = rows
             .iter()
             .enumerate()
@@ -502,7 +506,7 @@ impl LearningAssessmentRepository {
             .bind(program_id)
             .bind(lesson_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let waiting = waiting_questions_in(connection, program_id).await?;
         let mut held_back = Box::pin(unverified_candidates_in(connection, program_id)).await?;
         if !waiting.is_empty() {
@@ -703,7 +707,7 @@ impl LearningAssessmentRepository {
             .bind(&requirement.outcome_id)
             .bind(program_id)
             .fetch_one(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let lesson_id: Option<String> = outcome.get("lesson_id");
         let lessons: Vec<String> = match (&lesson_id, outcome.get::<Option<String>, _>("module_id")) {
             (Some(lesson), _) => vec![lesson.clone()],
@@ -711,7 +715,7 @@ impl LearningAssessmentRepository {
                 .bind(program_id)
                 .bind(module)
                 .fetch_all(&mut **tx)
-                .await?,
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
             (None, None) => vec![],
         };
         let mut material = Vec::new();
@@ -765,7 +769,8 @@ pub(crate) async fn quoted_questions_in(
     )
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|row| QuotedQuestion {

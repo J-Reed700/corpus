@@ -4,7 +4,7 @@
 
 use crate::features::conversation::dto::ConversationDto;
 use crate::features::conversation::repository::ConversationRepository;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_chat::conversation::model_availability::check_available;
 use sourcework_core::application::services::chat_model_resolution::cloud_provider_id;
 use sourcework_core::application::services::credentials::cloud_api_key;
@@ -16,29 +16,28 @@ use sourcework_core::shared::ipc::ApiError;
 pub async fn set_conversation_model_choice_impl(
     conversation_id: String,
     choice: ChatModelChoice,
-    container: &Container,
+    state: &ConversationState,
 ) -> Result<ConversationDto, ApiError> {
     if let ChatModelChoice::Explicit { model } = &choice {
-        let settings = container.get_settings_use_case().execute().await?;
+        let settings = state.get_settings_use_case.execute().await?;
         let cloud_key_saved = match model {
-            ModelRef::Cloud { provider, .. } => cloud_api_key(
-                container.credentials().as_ref(),
-                cloud_provider_id(*provider),
-            )
-            .await
-            .map(|key| key.is_some()),
+            ModelRef::Cloud { provider, .. } => {
+                cloud_api_key(state.credentials.as_ref(), cloud_provider_id(*provider))
+                    .await
+                    .map(|key| key.is_some())
+            }
             _ => Ok(false),
         };
         check_available(
             model,
             &settings.llm,
-            container.downloaded_models().as_ref(),
+            state.downloaded_models.as_ref(),
             |_| cloud_key_saved,
         )
         .await?;
     }
 
-    let repository = ConversationRepository::new(container.database().clone());
+    let repository = ConversationRepository::new(state.database.clone());
     let from = repository.model_choice(&conversation_id).await?;
     repository
         .set_model_choice(&conversation_id, &choice)

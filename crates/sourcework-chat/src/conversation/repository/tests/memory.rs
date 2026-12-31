@@ -13,7 +13,7 @@ use sourcework_core::domain::conversation::memory::{
     compute_digest, EvidencePurpose, EvidenceSpan, MemoryCommit, MemoryId, MemoryItem, MemoryKind,
     MemoryReview, MemoryState, MemoryValidity, SourceRole,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn write_test_vector(
     repository: &ConversationRepository,
@@ -935,14 +935,12 @@ async fn concurrent_retries_of_one_memory_operation_serialize_idempotently() {
     // calls before SQLite's read-to-write upgrade race is exercised.
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("memory-concurrency.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     setup_schema(&pool).await;

@@ -13,7 +13,6 @@ use crate::lessons::claim_reviews::dto::ClaimActionRequestDto;
 use crate::lessons::claim_reviews::repository::ClaimReviewRepository;
 use crate::lessons::claim_reviews::service::ClaimReviewService;
 use sourcework_core::application::ports::claim_review::ClaimReviewStore;
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::learning::claim_review::{
     text_sha256, Actor, Check, CheckResult, Checker, ClaimEvent, ClaimId, ClaimLocation,
     EvidenceFingerprint, EvidenceSeen, UnitKind, VerdictKind,

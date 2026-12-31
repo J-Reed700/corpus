@@ -14,7 +14,7 @@ use crate::features::web::{
 };
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_web::services::capture::WebCaptureService;
 use sourcework_web::services::ingestion::WebIngestionService;
 
@@ -82,7 +82,7 @@ pub fn build_web_service(data_dir: &Path) -> Result<WebService> {
 /// window events the app attaches once it is running.
 pub fn build_page_snapshots(
     database: Database,
-    jobs: Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
     events: Arc<crate::features::web::snapshots::AppEvents>,
     background: Arc<sourcework_core::shared::runtime::background::BackgroundTasks>,
     sweep_gate: Arc<sourcework_core::shared::fs::SweepGate>,
@@ -142,40 +142,6 @@ impl Container {
     /// that cited it.
     pub fn web_service(&self) -> Arc<crate::features::web::services::web::WebService> {
         Arc::clone(&self.services().web_service)
-    }
-
-    /// Routed, fused source finding (design 2026-10-18 §3.3): the service
-    /// `search_web` delegates to, with the same finders, breakers and
-    /// provider-page cache, for callers that state a need and a budget.
-    pub fn source_finding(&self) -> Arc<dyn sourcework_core::application::ports::SourceFinding> {
-        self.services().web_service.source_finding()
-    }
-
-    /// Registers the finders from the saved sourcing settings and the keys in
-    /// the keyring (Settings → Search & Indexing → Web Sources, design §3.14),
-    /// in the background on `runtime`.
-    pub fn load_source_finders_at_launch(&self, runtime: &tokio::runtime::Handle) {
-        let (settings, credentials) = self.sourcing_stores();
-        crate::features::web::sources::load_at_launch(
-            self.web_service(),
-            settings,
-            credentials,
-            self.core.background(),
-            runtime,
-        );
-    }
-
-    /// The settings and the keyring the Settings → Search & Indexing → Web Sources commands save to.
-    pub(crate) fn sourcing_stores(
-        &self,
-    ) -> (
-        Arc<dyn sourcework_core::application::ports::SettingsRepositoryPort>,
-        Arc<dyn sourcework_core::application::ports::CredentialsPort>,
-    ) {
-        (
-            Arc::clone(self.system.settings_repo()),
-            Arc::clone(self.core.credentials()),
-        )
     }
 
     /// Frozen copies of cited pages: rows, files, capture jobs, the scheme.

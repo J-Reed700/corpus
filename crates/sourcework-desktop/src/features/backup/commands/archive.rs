@@ -9,14 +9,14 @@ use std::path::PathBuf;
 use crate::features::backup::archive::format::ArchiveError;
 use crate::features::backup::archive::restore::RestoreOutcome;
 use crate::features::backup::dto::{archive_outcome, ArchiveRunDto, RestoreArchiveResultDto};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::{ApiError, ErrorCode};
 
 /// Write one archive now.
-pub async fn create_archive_impl(container: &Container) -> Result<ArchiveRunDto, AppError> {
-    let result = container
-        .archive_service()
+pub async fn create_archive_impl(state: &BackupState) -> Result<ArchiveRunDto, AppError> {
+    let result = state
+        .archive_service
         .create_now()
         .await
         .map_err(AppError::from);
@@ -38,10 +38,10 @@ pub async fn create_archive_impl(container: &Container) -> Result<ArchiveRunDto,
 pub async fn restore_archive_impl(
     source: PathBuf,
     secret: Option<String>,
-    container: &Container,
+    state: &BackupState,
 ) -> Result<RestoreArchiveResultDto, ArchiveError> {
-    let result = container
-        .archive_service()
+    let result = state
+        .archive_service
         .restore(&source, secret.as_deref())
         .await;
 

@@ -30,7 +30,7 @@ mod workspace;
 mod write_tests;
 
 pub use branching_port::BranchRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// SQLite implementation of the conversation repository.
 #[derive(Clone)]

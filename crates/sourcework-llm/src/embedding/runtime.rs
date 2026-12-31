@@ -256,6 +256,7 @@ impl EmbeddingRuntime {
 /// everything `Container::get_or_load_embedding` uses, as a value that can be
 /// held without the container. The vault note sink holds one, because the
 /// vault writer is owned by the container and must not point back at it.
+#[derive(Clone)]
 pub struct ActiveEmbedding {
     runtime: Arc<EmbeddingRuntime>,
     loader: EmbeddingLoader,

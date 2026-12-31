@@ -4,7 +4,7 @@
 use super::repository::assistant_replies;
 use futures::TryStreamExt;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Whether a reply put a question to the learner: its closing paragraph asks
 /// one. A rhetorical close counts too; the number is a nudge, not a score.
