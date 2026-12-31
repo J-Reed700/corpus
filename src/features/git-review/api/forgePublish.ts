@@ -4,7 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
+import { toast } from '@/stores/toastStore';
 import { unwrapApiResult, type ApiError } from '@/types/api/result';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { discussionsChanged, publishedToHost } from './invalidation';
 import { newestLocalComment, type PublishMode } from '../model/publish';
@@ -50,8 +52,13 @@ export function useQueueForReview(reviewId: string) {
       if (!comment) return;
       try {
         await mutateAsync({ reviewId, commentIds: [comment.id], mode: 'pending' });
-      } catch {
-        // See above: the comment is kept, and its badge says where it stands.
+      } catch (error) {
+        // The comment is kept locally and its badge still offers "Add to review",
+        // so do not reject; record diagnostics and inform the reviewer.
+        diagnostics.capture(error, 'Queue review comment', { reviewId, commentId: comment.id });
+        toast.warning("Couldn't add comment to review", {
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
     },
     [mutateAsync, reviewId],

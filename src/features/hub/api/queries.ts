@@ -19,37 +19,52 @@ import type {
   HubSaveSpokeConfigRequestDto,
   HubSpokeStatusDto,
 } from '@/lib/bindings';
+import { MEMORY_ROOT_QUERY_KEY } from '@/shared/memory/invalidation';
 import { HUB_PROPOSALS_REFETCH_MS } from '@/shared/memory/proposalPolling';
+import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
+import {
+  CONVERSATION_KNOWLEDGE_ROOT_QUERY_KEY,
+  CONVERSATION_MEMORY_ROOT_QUERY_KEY,
+  HUB_DOCUMENT_PROVENANCE_ROOT_QUERY_KEY,
+  HUB_MEMORY_ACCESS_ROOT_QUERY_KEY,
+  HUB_PROPOSALS_ROOT_QUERY_KEY,
+  HUB_VAULTS_QUERY_KEY,
+  LIBRARY_DOCUMENTS_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+  SPACES_ROOT_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 
 export const hubKeys = {
   all: ['hub'] as const,
-  pendingCount: () => ['hubProposals', 'pendingCount'] as const,
+  pendingCount: () => [...HUB_PROPOSALS_ROOT_QUERY_KEY, 'pendingCount'] as const,
   clients: () => ['hub', 'clients'] as const,
-  vaults: () => ['hub', 'vaults'] as const,
+  vaults: () => HUB_VAULTS_QUERY_KEY,
   host: () => ['hub', 'host'] as const,
   spoke: () => ['hub', 'spoke'] as const,
   staging: () => ['hub', 'staging'] as const,
   audit: (filter: Omit<HubAuditQueryDto, 'cursor'>) => ['hub', 'audit', filter] as const,
   accessPreview: (grant: HubGrantDto) => ['hub', 'accessPreview', grant] as const,
-  memoryAccess: (memoryId: string | null) => ['hub', 'memoryAccess', memoryId] as const,
+  memoryAccess: (memoryId: string | null) =>
+    [...HUB_MEMORY_ACCESS_ROOT_QUERY_KEY, memoryId] as const,
   documentProvenance: (documentId: string | null) =>
-    ['hub', 'documentProvenance', documentId] as const,
+    [...HUB_DOCUMENT_PROVENANCE_ROOT_QUERY_KEY, documentId] as const,
 };
 
 /** What a pull sync can add or change on this device. */
 const PULLED_CONTENT_KEYS = [
-  ['memory'],
-  ['hubProposals'],
-  ['hub', 'vaults'],
-  ['hub', 'memoryAccess'],
-  ['hub', 'documentProvenance'],
-  ['conversationKnowledge'],
-  ['conversationMemory'],
-  ['library-documents'],
-  ['spaces'],
-  ['corpus'],
-  ['dashboard'],
-  ['search'],
+  MEMORY_ROOT_QUERY_KEY,
+  HUB_PROPOSALS_ROOT_QUERY_KEY,
+  HUB_VAULTS_QUERY_KEY,
+  HUB_MEMORY_ACCESS_ROOT_QUERY_KEY,
+  HUB_DOCUMENT_PROVENANCE_ROOT_QUERY_KEY,
+  CONVERSATION_KNOWLEDGE_ROOT_QUERY_KEY,
+  CONVERSATION_MEMORY_ROOT_QUERY_KEY,
+  LIBRARY_DOCUMENTS_QUERY_KEY,
+  SPACES_ROOT_QUERY_KEY,
+  corpusKeys.all,
+  dashboardKeys.all,
+  SEARCH_ROOT_QUERY_KEY,
 ] as const;
 
 /** A short pass can finish between two refreshes, so a new completion time counts too. */

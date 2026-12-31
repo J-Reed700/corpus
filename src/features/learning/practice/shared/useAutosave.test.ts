@@ -2,6 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isConflict } from '@/lib/contracts/apiResult';
+import { useToastStore } from '@/stores/toastStore';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { saveStatusOf, useAutosave } from './useAutosave';
 
@@ -298,6 +300,33 @@ describe('useAutosave', () => {
     });
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith('edited-before-unmount', 1);
+  });
+
+  it('surfaces a toast and captures diagnostics when a detached scope-switch save fails', async () => {
+    useToastStore.setState({ toasts: [] });
+    const captureSpy = vi.spyOn(diagnostics, 'capture');
+    const save = vi.fn().mockRejectedValueOnce(new Error('disk full'));
+    const { rerender } = setup(save, { value: 'initial', revision: 1, scopeKey: 's1' });
+    rerender({ value: 'unsaved-s1', revision: 1, scopeKey: 's1' });
+
+    await act(async () => {
+      rerender({ value: 's2-initial', revision: 10, scopeKey: 's2' });
+      await Promise.resolve();
+    });
+
+    expect(captureSpy).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Practice autosave (scope switch)',
+      { scopeKey: 's1' },
+    );
+    expect(useToastStore.getState().toasts).toEqual([
+      expect.objectContaining({
+        type: 'error',
+        title: 'Your last edit could not be saved',
+        message: 'disk full',
+      }),
+    ]);
+    captureSpy.mockRestore();
   });
 
   it('does not save on explicit flush when disabled', async () => {

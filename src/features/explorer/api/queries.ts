@@ -12,7 +12,7 @@ import {
 import { listen } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
-import type { FolderIndexStatus } from '@/features/explorer/stores/explorerStore';
+import { type FolderIndexStatus, useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type { ExplorerFolderListDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
@@ -30,6 +30,8 @@ export const explorerKeys = {
   all: ['explorer'] as const,
   folders: ['explorer', 'folders'] as const,
   indexStatus: (root: string) => ['explorer', 'index-status', root] as const,
+  dirRoot: (root: string) => ['explorer', 'dir', root] as const,
+  searchRoot: (root: string) => ['explorer', 'search', root] as const,
 };
 
 export const explorerFoldersQueryOptions = (api: ApiClient = VaultAPI) =>
@@ -42,7 +44,18 @@ export const explorerFoldersQueryOptions = (api: ApiClient = VaultAPI) =>
 /** "Your folders": pinned first, then the most recently opened. */
 export function useExplorerFoldersQuery() {
   const api = useApi();
-  return useQuery(explorerFoldersQueryOptions(api));
+  const query = useQuery(explorerFoldersQueryOptions(api));
+  const folders = query.data?.folders;
+  useEffect(() => {
+    if (!folders) return;
+    const activeRootPath = useExplorerStore.getState().root?.root;
+    if (!activeRootPath) return;
+    const match = folders.find((folder) => folder.root === activeRootPath);
+    if (match) {
+      useExplorerStore.getState().syncRootName(match.root, match.name);
+    }
+  }, [folders]);
+  return query;
 }
 
 /** Canonicalises a folder the user picked; it must be an existing directory. */
@@ -70,6 +83,9 @@ export function useExplorerFolderMutations() {
   const rename = useMutation({
     mutationFn: async ({ root, name }: { root: string; name: string }) =>
       unwrapApiResult(await api.explorerFolderRename(root, name)),
+    onSuccess: (_result, { root, name }) => {
+      useExplorerStore.getState().syncRootName(root, name);
+    },
     onSettled: refreshFolders,
   });
   const setPinned = useMutation({
@@ -167,6 +183,8 @@ export const FOLDER_CHANGED_EVENT = 'explorer://folder-changed';
 export function applyFolderChange(client: QueryClient, status: FolderIndexStatus): void {
   client.setQueryData(explorerKeys.indexStatus(status.root), status);
   void client.invalidateQueries({ queryKey: explorerKeys.folders });
+  void client.invalidateQueries({ queryKey: explorerKeys.dirRoot(status.root) });
+  void client.invalidateQueries({ queryKey: explorerKeys.searchRoot(status.root) });
   void client.invalidateQueries({ queryKey: corpusKeys.all });
 }
 

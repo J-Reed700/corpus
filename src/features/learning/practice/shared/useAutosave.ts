@@ -2,6 +2,8 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { isConflict } from '@/lib/contracts/apiResult';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
+import { toast } from '@/stores/toastStore';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 /** How long typing must pause before a change is saved. */
 export const AUTOSAVE_DELAY_MS = 650;
@@ -91,8 +93,13 @@ export function useAutosave<T>({
       const saved = await snapshot.save(snapshot.value, targetScope.revision);
       targetScope.saved = snapshot.value;
       targetScope.revision = saved.revision;
-    } catch {
-      // The user already left this scope; do not pollute the new scope's error state.
+    } catch (cause) {
+      diagnostics.capture(cause, 'Practice autosave (scope switch)', {
+        scopeKey: snapshot.scopeKey ?? null,
+      });
+      toast.error('Your last edit could not be saved', {
+        message: getErrorMessage(cause, 'Changes made before switching could not be saved.'),
+      });
     }
   }, []);
 

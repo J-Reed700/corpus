@@ -8,6 +8,7 @@ import { defaultJournalTitle } from '@/features/journal/hooks/useJournalNote';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
 import type { AppNavigate } from '@/hooks/app/useAppNavigate';
 import type VaultAPI from '@/lib/api/api';
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
@@ -123,6 +124,8 @@ export function useJournalSpaces(options: {
   const [isCreatingJournal, setIsCreatingJournal] = useState(false);
   const initialJournalHandledRef = useRef(false);
   const journalCreationRef = useRef<ReturnType<typeof VaultAPI.createJournal> | null>(null);
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
 
   const createJournalOnce = useCallback(() => {
     if (journalCreationRef.current) return journalCreationRef.current;
@@ -164,15 +167,20 @@ export function useJournalSpaces(options: {
       if (requestedJournalSpaceId) {
         const requestedIsActive = active.some((j) => j.id === requestedJournalSpaceId);
         if (requestedIsActive) {
+          let changed = false;
           try {
+            changed = localStorage.getItem(LAST_JOURNAL_SPACE_KEY) !== requestedJournalSpaceId;
             localStorage.setItem(LAST_JOURNAL_SPACE_KEY, requestedJournalSpaceId);
           } catch {
             // Ignore
           }
+          if (changed) {
+            void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+          }
           return;
         }
 
-        const params = new URLSearchParams(searchParams);
+        const params = new URLSearchParams(searchParamsRef.current);
         params.delete('entryId');
         if (active.length === 0) {
           params.delete('journalSpaceId');
@@ -202,13 +210,14 @@ export function useJournalSpaces(options: {
           setTopLevelError(`Failed to create initial journal: ${created.error}`);
           return;
         }
-        const params = new URLSearchParams(searchParams);
+        const params = new URLSearchParams(searchParamsRef.current);
         params.set('journalSpaceId', created.data.id);
         try {
           localStorage.setItem(LAST_JOURNAL_SPACE_KEY, created.data.id);
         } catch {
           // Ignore
         }
+        void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
         navigate(`/journals?${params.toString()}`, { replace: true });
         return;
       }
@@ -222,7 +231,7 @@ export function useJournalSpaces(options: {
         preferredId = null;
       }
       const target = active.find((j) => j.id === preferredId) ?? active[0];
-      const params = new URLSearchParams(searchParams);
+      const params = new URLSearchParams(searchParamsRef.current);
       params.set('journalSpaceId', target.id);
       navigate(`/journals?${params.toString()}`, { replace: true });
     };
@@ -233,7 +242,7 @@ export function useJournalSpaces(options: {
     return () => {
       cancelled = true;
     };
-  }, [queryClient, createJournalOnce, requestedJournalSpaceId, routePathname, navigate, searchParams, navigationKey, journalLoadAttempt, api]);
+  }, [queryClient, createJournalOnce, requestedJournalSpaceId, routePathname, navigate, navigationKey, journalLoadAttempt, api]);
 
   const retryJournalLoad = useCallback(() => {
     initialJournalHandledRef.current = false;
@@ -322,6 +331,7 @@ export function useJournalSpaces(options: {
     } catch {
       // Ignore
     }
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     const remaining = (await queryClient.fetchQuery({ ...journalsQueryOptions(api), staleTime: 0 })).filter(journal => !journal.isArchived);
     const params = new URLSearchParams(searchParams);
     params.delete('entryId');

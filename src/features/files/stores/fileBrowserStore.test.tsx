@@ -61,7 +61,6 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
       searchQuery: '',
       filterByType: null,
       filterBySource: 'all',
-      contentSearchMatches: new Set(),
       isContentSearchLoading: false,
       savedSearches: [],
       activeSavedSearchId: null,
@@ -132,15 +131,16 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
     expect([...result.current.selectedDocumentIds]).toEqual(['2']);
   });
 
-  it('should clear stale content matches when search query changes', () => {
+  it('resets active saved search when search query changes', () => {
     renderHook(() => useFileBrowserStore());
 
     act(() => {
-      useFileBrowserStore.getState().setContentSearchMatches(['1']);
+      useFileBrowserStore.setState({ activeSavedSearchId: 'saved-1' });
       useFileBrowserStore.getState().setSearchQuery('beta');
     });
 
-    expect(useFileBrowserStore.getState().contentSearchMatches.size).toBe(0);
+    expect(useFileBrowserStore.getState().activeSavedSearchId).toBeNull();
+    expect(useFileBrowserStore.getState().searchQuery).toBe('beta');
   });
 
   it('should scope results to a collection and its descendants', () => {
@@ -166,7 +166,7 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
       searchQuery: state.searchQuery,
       filterByType: state.filterByType,
       filterBySource: state.filterBySource,
-      contentSearchMatches: state.contentSearchMatches,
+      contentSearchMatches: new Set(),
       customCollections: collections,
       scope: { kind: 'collection', id: 'parent' },
     });
@@ -198,7 +198,7 @@ describe('FileBrowserStore - Zustand Implementation (P0-3 Regression)', () => {
       searchQuery: current.searchQuery,
       filterByType: current.filterByType,
       filterBySource: current.filterBySource,
-      contentSearchMatches: current.contentSearchMatches,
+      contentSearchMatches: new Set(),
       customCollections: [],
       folderDocumentIds: ['1'],
       scope: current.scope,

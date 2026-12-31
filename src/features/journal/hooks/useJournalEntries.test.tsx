@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook as renderBareHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { useVaultImportStore } from '@/features/vault/stores/vaultImportStore';
 import VaultAPI from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
+import { JOURNAL_ENTRIES_ROOT_QUERY_KEY } from '@/shared/queryKeys/libraryKeys';
 import { toast } from '@/stores/toastStore';
 import { deferred } from '@/tests/helpers/deferred';
 
@@ -41,7 +41,6 @@ beforeEach(() => {
     pins[journalSpaceId] = pinned ? [conversationId, ...rest] : rest;
     return { ok: true, data: null };
   });
-  useVaultImportStore.setState({ importTick: 0, lastImportedId: null });
   vi.mocked(VaultAPI.listJournalConversations).mockResolvedValue(response([first, second]));
   vi.mocked(VaultAPI.getConversationMessages).mockResolvedValue({ ok: true, data: { messages: [], total: 0 } });
 });
@@ -176,12 +175,18 @@ it('keeps loaded entries on a refresh failure and clears the error after recover
   expect(result.current.entries).toEqual([first]);
 });
 
-it('refreshes after an external vault import', async () => {
-  const { result } = renderHook(useJournalEntries, { initialProps: initial });
+it('refreshes once after an external vault import invalidates journal entries', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderBareHook(() => useJournalEntries(initial), { wrapper });
   await waitFor(() => expect(result.current.entries).toHaveLength(2));
-  vi.mocked(VaultAPI.listJournalConversations).mockResolvedValue(response([{ ...first, id: 'imported' }]));
-  act(() => useVaultImportStore.getState().bump('imported'));
+  vi.mocked(VaultAPI.listJournalConversations).mockClear();
+  vi.mocked(VaultAPI.listJournalConversations).mockResolvedValueOnce(response([{ ...first, id: 'imported' }]));
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: JOURNAL_ENTRIES_ROOT_QUERY_KEY });
+  });
   await waitFor(() => expect(result.current.entries[0]?.id).toBe('imported'));
+  expect(VaultAPI.listJournalConversations).toHaveBeenCalledTimes(1);
 });
 
 it('keeps pins isolated when switching journals after both lists have loaded', async () => {

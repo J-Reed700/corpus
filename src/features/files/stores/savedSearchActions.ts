@@ -81,7 +81,6 @@ export const createSavedSearchActions = (
         searchQuery: target.query,
         filterByType: target.filterByType,
         filterBySource: target.filterBySource,
-        contentSearchMatches: new Set(),
         isContentSearchLoading: false,
       };
     });

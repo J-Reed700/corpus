@@ -11,7 +11,10 @@ import { TRANSCRIPTION_STATUS_QUERY_KEY } from '@/features/transcription/hooks/u
 import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/query/queryClient';
 import { LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
-import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
+import {
+  DOWNLOADED_MODELS_QUERY_KEY,
+  UTILITY_MODEL_DOWNLOAD_READY_ROOT,
+} from '@/shared/queryKeys/modelKeys';
 import { toast } from '@/stores/toastStore';
 import type { ApiResult } from '@/types';
 import type { DownloadedModel } from '@/types/models/downloadedModels';
@@ -128,6 +131,7 @@ export const useDownloadedModels = (options: { refetchOnMount?: 'always' } = {})
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: DOWNLOADS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: UTILITY_MODEL_DOWNLOAD_READY_ROOT }),
         invalidateModelsAndCourseIndex(),
       ]);
     },
@@ -219,6 +223,8 @@ export const useDownloadedModelsListener = () => {
               const updated = await fetchDownloadedModels();
               await Promise.all([
                 queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: UTILITY_MODEL_DOWNLOAD_READY_ROOT }),
                 queryClient.invalidateQueries({ queryKey: SPEECH_STATUS_QUERY_KEY }),
                 queryClient.invalidateQueries({ queryKey: TRANSCRIPTION_STATUS_QUERY_KEY }),
               ]);

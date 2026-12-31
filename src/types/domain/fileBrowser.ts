@@ -42,7 +42,7 @@ export interface FileBrowserState {
   searchQuery: string;
   filterByType: string | null;
   filterBySource: SourceFilter;
-  contentSearchMatches: Set<string>;
+  /** @deprecated Read `isContentSearchLoading` from `useLibraryContentSearch` or `useLibraryDocumentsQuery`. */
   isContentSearchLoading: boolean;
 
   // Data
@@ -89,9 +89,6 @@ export interface FileBrowserActions {
   setSearchQuery: (_query: string) => void;
   setFilterByType: (_type: string | null) => void;
   setFilterBySource: (_source: SourceFilter) => void;
-  setContentSearchMatches: (_matches: Iterable<string>) => void;
-  setContentSearchLoading: (_isLoading: boolean) => void;
-  clearContentSearch: () => void;
   createSavedSearch: (_name: string, _options?: { pinned?: boolean }) => string | null;
   applySavedSearch: (_searchId: string) => void;
   updateSavedSearch: (

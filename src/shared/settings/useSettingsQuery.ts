@@ -11,6 +11,7 @@ import type { UpdateSettingsRequest } from '@/lib/bindings';
 import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/query/queryClient';
 import { LEARNING_CLAIM_REVIEW_ROOT, LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { CLOUD_MODELS_QUERY_KEY, DOWNLOADED_MODELS_QUERY_KEY, REMOTE_AUTH_STATUS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
+import { useAppearanceStore } from '@/stores/appearanceStore';
 import type { AppSettings } from '@/types/api/settings';
 
 export { SETTINGS_QUERY_KEY };
@@ -49,6 +50,7 @@ export function useUpdateSettingsMutation() {
     },
     onSuccess: (data) => {
       const previous = queryClient.getQueryData<AppSettings>(SETTINGS_QUERY_KEY);
+      const llmChanged = JSON.stringify(previous?.llm) !== JSON.stringify(data.llm);
       const checkerChanged = JSON.stringify(previous?.llm.learningModel) !== JSON.stringify(data.llm.learningModel);
       const externalDirsChanged =
         JSON.stringify(previous?.llm.externalModelDirectories) !== JSON.stringify(data.llm.externalModelDirectories);
@@ -57,6 +59,7 @@ export function useUpdateSettingsMutation() {
       // read is the repository's own answer rather than this response.
       queryClient.setQueryData(SETTINGS_QUERY_KEY, data);
       void queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
+      if (llmChanged) void queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
       if (checkerChanged) void queryClient.invalidateQueries({ queryKey: LEARNING_CLAIM_REVIEW_ROOT });
       if (externalDirsChanged) void queryClient.invalidateQueries({ queryKey: DOWNLOADED_MODELS_QUERY_KEY });
     },
@@ -73,7 +76,10 @@ export function useSettingsTransfer() {
   const queryClient = useQueryClient();
   const refreshOnSuccess = (result: { ok: boolean }) => {
     if (result.ok) {
+      useAppearanceStore.getState().reset();
       void queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: DOWNLOADED_MODELS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: LEARNING_CLAIM_REVIEW_ROOT });
       void queryClient.invalidateQueries({ queryKey: REMOTE_AUTH_STATUS_QUERY_KEY });
     }

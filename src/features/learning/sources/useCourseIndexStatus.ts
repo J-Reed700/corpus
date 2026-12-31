@@ -9,6 +9,7 @@ import type { CourseIndexStatusDto } from '@/lib/bindings';
 import { useJobStatus, type JobDto } from '@/shared/jobs/jobs';
 import { learningCourseIndexStatusKey } from '@/shared/queryKeys/learningQueryKeys';
 import { unwrapApiResult } from '@/types/api/result';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { describeIndexWait } from './courseIndexProgress';
 
@@ -72,6 +73,11 @@ export function useCourseIndexStatusEvents(programId: string | null | undefined)
 
 let desiredProgramId: string | null = null;
 
+function reportCourseIndexError(action: 'open' | 'close', programId: string, error: unknown): void {
+  diagnostics.capture(error, 'Course index lifecycle', { action, programId });
+  console.warn(`[useCourseIndexOpen] courseIndex${action === 'open' ? 'Open' : 'Close'} failed:`, error);
+}
+
 /**
  * Tells the app the course's workspace is open, so its index goes first:
  * folder builds and other courses' builds hold while it embeds. Leaving the
@@ -90,12 +96,19 @@ export function useCourseIndexOpen(programId: string | null | undefined): void {
         // `open(programId)` finished after this workspace already closed or switched:
         // reconcile so a late `open(A)` can never outlive `close(A)` or clobber `open(B)`.
         if (desiredProgramId === null) {
-          void Promise.resolve(api.courseIndexClose(programId)).catch(() => {});
+          void Promise.resolve(api.courseIndexClose(programId)).catch((error: unknown) => {
+            reportCourseIndexError('close', programId, error);
+          });
         } else if (desiredProgramId !== programId) {
-          void Promise.resolve(api.courseIndexOpen(desiredProgramId)).catch(() => {});
+          const nextProgramId = desiredProgramId;
+          void Promise.resolve(api.courseIndexOpen(nextProgramId)).catch((error: unknown) => {
+            reportCourseIndexError('open', nextProgramId, error);
+          });
         }
       },
-      () => {},
+      (error: unknown) => {
+        reportCourseIndexError('open', programId, error);
+      },
     );
 
     return () => {
@@ -103,7 +116,9 @@ export function useCourseIndexOpen(programId: string | null | undefined): void {
       if (desiredProgramId === programId) {
         desiredProgramId = null;
       }
-      void Promise.resolve(api.courseIndexClose(programId)).catch(() => {});
+      void Promise.resolve(api.courseIndexClose(programId)).catch((error: unknown) => {
+        reportCourseIndexError('close', programId, error);
+      });
     };
   }, [api, programId]);
 }

@@ -10,6 +10,7 @@ import {
   QASectionErrorBoundary,
   ReviewSectionErrorBoundary,
   SearchSectionErrorBoundary,
+  SectionErrorBoundary,
   SettingsSectionErrorBoundary,
   StudioSectionErrorBoundary,
 } from './components/ErrorBoundary';
@@ -56,15 +57,20 @@ const PageLoading = () => (
 
 interface PageProps {
   id: string;
+  sectionName?: string;
   boundary?: ComponentType<{ children: ReactNode }>;
   children: ReactNode;
 }
 
-function Page({ id, boundary: Boundary, children }: PageProps) {
+function Page({ id, sectionName, boundary: Boundary, children }: PageProps) {
   const content = <Suspense fallback={<PageLoading />}>{children}</Suspense>;
   return (
     <div key={id} className="route-enter h-full min-h-0">
-      {Boundary ? <Boundary>{content}</Boundary> : content}
+      {Boundary ? (
+        <Boundary>{content}</Boundary>
+      ) : (
+        <SectionErrorBoundary sectionName={sectionName ?? id}>{content}</SectionErrorBoundary>
+      )}
     </div>
   );
 }
@@ -80,7 +86,7 @@ export const router = createBrowserRouter([
         children: [
           // The journal is the landing surface; Home stays reachable at /home.
           { index: true, element: <Navigate to="/journals" replace /> },
-          { path: 'home', element: <Page id="home"><Dashboard /></Page> },
+          { path: 'home', element: <Page id="home" sectionName="Home"><Dashboard /></Page> },
           {
             path: 'search',
             element: <Page id="search" boundary={SearchSectionErrorBoundary}><SearchInterface /></Page>,
@@ -90,18 +96,18 @@ export const router = createBrowserRouter([
             element: <Page id="files" boundary={FilesSectionErrorBoundary}><FileTree /></Page>,
           },
           { path: 'chat', element: <Page id="chat" boundary={QASectionErrorBoundary}><ChatPage /></Page> },
-          { path: 'ingest', element: <Page id="ingest"><IngestHub /></Page> },
-          { path: 'journals', element: <Page id="journals"><JournalWorkspace /></Page> },
+          { path: 'ingest', element: <Page id="ingest" sectionName="Import"><IngestHub /></Page> },
+          { path: 'journals', element: <Page id="journals" sectionName="Journal"><JournalWorkspace /></Page> },
           { path: 'daily', element: <Navigate to="/journals" replace /> },
-          { path: 'references', element: <Page id="references"><ReferenceInbox /></Page> },
+          { path: 'references', element: <Page id="references" sectionName="References"><ReferenceInbox /></Page> },
           {
             path: 'explorer',
             element: <Page id="explorer" boundary={ExplorerSectionErrorBoundary}><ExplorerPage /></Page>,
           },
           { path: 'studio', element: <Page id="studio" boundary={StudioSectionErrorBoundary}><LearningStudioPage /></Page> },
           { path: 'review', element: <Page id="review" boundary={ReviewSectionErrorBoundary}><ReviewPage /></Page> },
-          { path: 'memory', element: <Page id="memory"><MemoryWorkspace /></Page> },
-          { path: 'compare', element: <Page id="compare"><ComparePage /></Page> },
+          { path: 'memory', element: <Page id="memory" sectionName="Memory"><MemoryWorkspace /></Page> },
+          { path: 'compare', element: <Page id="compare" sectionName="Compare"><ComparePage /></Page> },
           {
             path: 'settings',
             element: <Page id="settings" boundary={SettingsSectionErrorBoundary}><Settings /></Page>,

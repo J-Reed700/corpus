@@ -5,8 +5,10 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
+import { ACTIVE_MODELS_QUERY_KEY } from '@/lib/query/queryClient';
 import { REMOTE_AUTH_STATUS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 import { useSettingsTransfer } from '@/shared/settings/useSettingsQuery';
+import { useAppearanceStore } from '@/stores/appearanceStore';
 
 const api = { resetSettings: vi.fn(), importSettings: vi.fn() };
 
@@ -23,12 +25,17 @@ describe('useSettingsTransfer', () => {
     client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   });
 
-  it('refreshes the stored-value status after a reset', async () => {
+  it('refreshes the stored-value status, active models, and resets appearance after a reset', async () => {
+    useAppearanceStore.getState().setPreset('obsidian');
+    useAppearanceStore.getState().setVibrancy(false);
     api.resetSettings.mockResolvedValueOnce({ ok: true, data: {} });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useSettingsTransfer(), { wrapper });
     await act(async () => { await result.current.resetSettings(); });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: REMOTE_AUTH_STATUS_QUERY_KEY });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ACTIVE_MODELS_QUERY_KEY });
+    expect(useAppearanceStore.getState().preset).toBe('copper');
+    expect(useAppearanceStore.getState().vibrancy).toBe(true);
   });
 
   it('refreshes the stored-value status after an import', async () => {

@@ -20,7 +20,7 @@ export interface FileBrowserStoreState {
   searchQuery: string;
   filterByType: string | null;
   filterBySource: SourceFilter;
-  contentSearchMatches: Set<string>;
+  /** @deprecated Read `isContentSearchLoading` from `useLibraryContentSearch` or `useLibraryDocumentsQuery`. */
   isContentSearchLoading: boolean;
 
   // Data

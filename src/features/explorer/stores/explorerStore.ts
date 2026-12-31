@@ -92,6 +92,8 @@ export interface ExplorerState {
    * already was, or the person chose to leave unsaved edits behind), `false` when they chose to stay.
    */
   switchRoot: (_root: ExplorerRoot | null) => Promise<boolean>;
+  /** Updates the open folder's display name from the authoritative folders query without rewriting persistence. */
+  syncRootName: (_rootPath: string, _name: string) => void;
   toggleExpanded: (_path: string) => void;
   setExpanded: (_path: string, _open: boolean) => void;
   openFile: (_path: string) => void;
@@ -112,6 +114,35 @@ export interface ExplorerState {
   toggleWrap: () => void;
   /** Open a file and light up the lines a line reference names. */
   reveal: (_path: string, _range: ExplorerLineRange) => void;
+}
+
+function basenameOf(rootPath: string): string {
+  const trimmed = rootPath.replace(/[\\/]+$/, '');
+  const segment = trimmed.split(/[\\/]/).pop();
+  return segment || rootPath;
+}
+
+/**
+ * Persists only the canonical root path (never a cached display name that can
+ * drift after a rename). Legacy `{ root, name }` values are read by path only
+ * and derive their initial label until the folders query loads.
+ */
+function readStoredRoot(): ExplorerRoot | null {
+  const stored = read<unknown>(ROOT_KEY, null);
+  if (typeof stored === 'string' && stored.length > 0) {
+    return { root: stored, name: basenameOf(stored) };
+  }
+  if (
+    stored &&
+    typeof stored === 'object' &&
+    'root' in stored &&
+    typeof (stored as { root?: unknown }).root === 'string' &&
+    (stored as { root: string }).root.length > 0
+  ) {
+    const rootPath = (stored as { root: string }).root;
+    return { root: rootPath, name: basenameOf(rootPath) };
+  }
+  return null;
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -238,7 +269,7 @@ function afterUnsaved(state: ExplorerState, change: () => void, leaves: 'file' |
 }
 
 export const useExplorerStore = create<ExplorerState>((set, get) => ({
-  root: read<ExplorerRoot | null>(ROOT_KEY, null),
+  root: readStoredRoot(),
   expanded: new Set<string>(),
   openPath: null,
   back: [],
@@ -258,12 +289,18 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
     return afterUnsaved(
       get(),
       () => {
-        write(ROOT_KEY, root);
+        write(ROOT_KEY, root ? root.root : null);
         // Paths are relative to the root, so nothing about the old view carries over.
         set({ root, expanded: new Set(), openPath: null, back: [], forward: [], selection: null, highlight: null, aliases: {}, editing: false });
       },
       'folder',
     );
+  },
+
+  syncRootName: (rootPath, name) => {
+    const current = get().root;
+    if (!current || current.root !== rootPath || current.name === name) return;
+    set({ root: { root: current.root, name } });
   },
 
   toggleExpanded: (path) => {
