@@ -63,7 +63,13 @@ impl ChatImageService {
         };
         self.repository.insert(&row).await?;
         if let Err(error) = self.store.write(&id, image.ext, image.bytes).await {
-            let _ = self.repository.delete_ids(std::slice::from_ref(&id)).await;
+            if let Err(rollback_err) = self.repository.delete_ids(std::slice::from_ref(&id)).await {
+                tracing::warn!(
+                    image_id = %id,
+                    error = %rollback_err,
+                    "Failed to roll back attached chat image row after store write failure"
+                );
+            }
             return Err(error);
         }
         self.repository
@@ -95,7 +101,14 @@ impl ChatImageService {
                 ))
             })?;
         if let Err(error) = self.store.copy(image_id, &id, &row.ext).await {
-            let _ = self.repository.delete_ids(std::slice::from_ref(&id)).await;
+            if let Err(rollback_err) = self.repository.delete_ids(std::slice::from_ref(&id)).await {
+                tracing::warn!(
+                    image_id = %id,
+                    source_image_id = %image_id,
+                    error = %rollback_err,
+                    "Failed to roll back restaged chat image row after store copy failure"
+                );
+            }
             return Err(error);
         }
         Ok(row)

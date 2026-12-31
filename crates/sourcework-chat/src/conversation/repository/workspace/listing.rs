@@ -71,18 +71,7 @@ impl ConversationListRow {
     }
 }
 pub(super) fn build_fts_query(raw: &str) -> Option<String> {
-    let terms = raw
-        .split_whitespace()
-        .map(|term| term.trim_matches(|c: char| !c.is_alphanumeric()))
-        .filter(|term| !term.is_empty())
-        .map(|term| format!("\"{}\"*", term.replace('"', "\"\"")))
-        .collect::<Vec<_>>();
-
-    if terms.is_empty() {
-        None
-    } else {
-        Some(terms.join(" AND "))
-    }
+    sourcework_core::shared::text::fts_query::and_prefix_query(raw)
 }
 
 /// `rank` rather than `bm25()`: an auxiliary function cannot run inside `MIN`.

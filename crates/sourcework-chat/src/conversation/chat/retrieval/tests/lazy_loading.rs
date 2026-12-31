@@ -465,15 +465,17 @@ async fn kb_retrieval_skips_embedding_load_when_already_cancelled() {
                 sourcework_core::application::services::model_contract::kept::TurnNames::unstored(),
             ),
         },
-        SearchFlags {
-            force_kb_search: true,
-            ..SearchFlags::default()
+        super::super::kb_retrieval::KbRetrievalRequest {
+            search_flags: SearchFlags {
+                force_kb_search: true,
+                ..SearchFlags::default()
+            },
+            evidence_tokens: 10_000,
+            chars_per_token: 4.0,
+            tuning: &RetrievalTuningSettingsDto::default(),
+            cancel: &cancel,
+            scope_snapshot: None,
         },
-        10_000,
-        4.0,
-        &RetrievalTuningSettingsDto::default(),
-        &cancel,
-        None,
     )
     .await;
 

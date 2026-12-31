@@ -6,6 +6,9 @@ use sourcework_core::shared::text::same_text;
 use std::collections::{HashMap, VecDeque};
 
 const MIN_PASSAGES_TO_ROTATE: usize = 3;
+/// Model prompt-diversity guard: prevents a single long passage from taking
+/// more than 2 quotation slots in one authoring prompt and crowding out other
+/// sources within the context window.
 const MAX_QUOTES_PER_PASSAGE: usize = 2;
 const MIN_UNSATURATED_PASSAGES: usize = 2;
 

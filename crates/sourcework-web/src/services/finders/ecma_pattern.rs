@@ -18,13 +18,8 @@ use crate::services::web::MIN_SITE_REQUEST_INTERVAL;
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
 pub(crate) const ID: FinderId = FinderId::from_static("ecma_pattern");
 
-static ECMA_RE: LazyLock<Regex> = LazyLock::new(|| match Regex::new(r"(?i)\becma[\s-]*(\d+)\b") {
-    Ok(re) => re,
-    Err(_) => match Regex::new("$^") {
-        Ok(empty) => empty,
-        Err(_) => unreachable!(),
-    },
-});
+static ECMA_RE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?i)\becma[\s-]*(\d+)\b").ok());
 
 pub(crate) const DESCRIPTOR: FinderDescriptor = FinderDescriptor {
     id: ID,
@@ -81,10 +76,12 @@ fn extract_ecma_standards(need: &SourceNeed) -> Vec<u32> {
     };
 
     let scan_text = |text: &str, list: &mut Vec<u32>| {
-        for caps in ECMA_RE.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                if let Ok(n) = m.as_str().parse::<u32>() {
-                    add_standard(n, list);
+        if let Some(re) = ECMA_RE.as_ref() {
+            for caps in re.captures_iter(text) {
+                if let Some(m) = caps.get(1) {
+                    if let Ok(n) = m.as_str().parse::<u32>() {
+                        add_standard(n, list);
+                    }
                 }
             }
         }

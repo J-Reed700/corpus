@@ -28,7 +28,7 @@ const PUBLIC_LIST_INTERVAL: Duration = Duration::from_secs(1);
 const POLITE_LIST_INTERVAL: Duration = Duration::from_nanos(1_000_000_000 / 3);
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+use super::STANDARD_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const API: &str = "https://api.crossref.org";
 
 pub(crate) const ID: FinderId = FinderId::from_static("crossref");

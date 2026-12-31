@@ -109,10 +109,7 @@ pub(crate) fn clipped_bytes(text: &str, max_bytes: usize) -> String {
     }
     let ellipsis_bytes = '…'.len_utf8();
     let target = max_bytes.saturating_sub(ellipsis_bytes);
-    let mut end = target.min(text.len());
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
+    let end = text.floor_char_boundary(target);
     let mut cut = text.get(..end).unwrap_or_default().to_owned();
     if max_bytes >= ellipsis_bytes {
         cut.push('…');
@@ -146,27 +143,14 @@ pub(crate) fn one_line(text: &str, limit: usize) -> String {
 /// The longest start of `text` that is at most `bytes` long and ends between
 /// characters.
 pub(crate) fn within_bytes(text: &str, bytes: usize) -> &str {
-    let end = sourcework_core::shared::text::floor_char_boundary(text, bytes);
+    let end = text.floor_char_boundary(bytes);
     text.get(..end).unwrap_or_default()
 }
 
 /// `code` in a Markdown fence that no line of it can close: three backticks,
 /// or one more than the longest run inside.
 pub(crate) fn fenced(code: &str, info: &str) -> String {
-    let longest = code
-        .lines()
-        .map(|line| {
-            let run = line.trim_start().chars().take_while(|c| *c == '`').count();
-            if run >= 3 {
-                run
-            } else {
-                0
-            }
-        })
-        .max()
-        .unwrap_or(0);
-    let fence = "`".repeat(longest.saturating_add(1).max(3));
-    format!("{fence}{info}\n{code}\n{fence}")
+    sourcework_core::shared::text::wrap_code_fence(info, code)
 }
 
 #[cfg(test)]

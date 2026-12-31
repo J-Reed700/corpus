@@ -225,21 +225,15 @@ fn cut_in_two(
 /// Always returns a UTF-8 boundary strictly greater than `start`, so the tiling
 /// loop makes progress and no tile is ever dropped for being unsliceable.
 fn next_cut(content: &str, start: usize, max_bytes: usize) -> usize {
-    let mut hard = start.saturating_add(max_bytes);
+    let hard = start.saturating_add(max_bytes);
     if hard >= content.len() {
         return content.len();
     }
-    while hard > start && !content.is_char_boundary(hard) {
-        hard -= 1;
-    }
+    let hard = content.floor_char_boundary(hard);
     if hard <= start {
         // One character is wider than the whole budget. Overshooting by that
         // character is the only alternative to emitting an empty segment.
-        let mut forward = start.saturating_add(max_bytes).saturating_add(1);
-        while forward < content.len() && !content.is_char_boundary(forward) {
-            forward += 1;
-        }
-        return forward.min(content.len());
+        return content.ceil_char_boundary(start.saturating_add(max_bytes).saturating_add(1));
     }
     let Some(window) = content.get(start..hard) else {
         return hard;

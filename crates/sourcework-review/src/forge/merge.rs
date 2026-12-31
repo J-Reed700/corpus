@@ -405,10 +405,7 @@ fn body_of(theirs: &ForgeComment) -> Option<CommentBody> {
     }
     CommentBody::parse(text).ok().or_else(|| {
         let room = CommentBody::MAX_BYTES.saturating_sub(CUT_NOTE.len());
-        let mut end = room.min(text.len());
-        while end > 0 && !text.is_char_boundary(end) {
-            end -= 1;
-        }
+        let end = text.floor_char_boundary(room);
         let kept = text.get(..end).unwrap_or_default();
         CommentBody::parse(&format!("{kept}{CUT_NOTE}")).ok()
     })

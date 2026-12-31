@@ -15,6 +15,7 @@ use super::store::{Passage, PassageStore};
 use async_trait::async_trait;
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::application::ports::TextSearchPort;
+use sourcework_core::shared::text::fts_query::{quote_prefix_term, quote_term};
 use sourcework_core::shared::{AppError, Result};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -237,11 +238,10 @@ pub fn match_words(query: &str, words: WordMatch) -> Option<String> {
     let terms: Vec<String> = query_terms(query)
         .into_iter()
         .map(|term| {
-            let quoted = format!("\"{}\"", term.replace('"', "\"\""));
             if words == WordMatch::Prefix && term.chars().count() >= 4 {
-                format!("{quoted}*")
+                quote_prefix_term(&term)
             } else {
-                quoted
+                quote_term(&term)
             }
         })
         .collect();

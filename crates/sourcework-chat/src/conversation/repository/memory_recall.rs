@@ -12,6 +12,7 @@ use sourcework_core::application::ports::conversation_memory::{
 };
 use sourcework_core::domain::conversation::memory::SourceRole;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::text::fts_query::{bounded_or_query, quote_term};
 use std::str::FromStr;
 
 /// Cap on terms in one `MATCH` expression (§9.1 rule 1).
@@ -55,47 +56,13 @@ fn build_term_holder_union_sql(branch_count: usize) -> String {
     sql
 }
 
-/// An FTS5 string literal: the one form no user input can escape from.
-fn quote_fts(term: &str) -> String {
-    format!("\"{}\"", term.replace('"', "\"\""))
-}
-
 /// Build an OR `MATCH` expression from free text, or `None` when nothing in the
 /// input is searchable and the lexical branch should simply be skipped.
 ///
 /// Never interpolated into SQL: the result is bound as a parameter, so FTS5
 /// operators inside user text stay inside a quoted literal.
 pub(super) fn build_recall_match(raw: &str) -> Option<String> {
-    let mut seen = std::collections::HashSet::new();
-    let mut terms: Vec<String> = Vec::new();
-    let mut bytes = 0usize;
-    for term in raw.split(|c: char| c.is_whitespace()) {
-        let term = term.trim_matches(|c: char| !c.is_alphanumeric());
-        if term.is_empty() || !term.chars().any(char::is_alphanumeric) {
-            continue;
-        }
-        // Kept for having any alphanumeric character in any script: an
-        // ASCII-letter rule silently empties the query for `4012`, `429`, and
-        // for anything not written in Latin script.
-        let is_short = term.chars().count() < MIN_TERM_CHARS;
-        let is_numeric = term.chars().all(|c| c.is_ascii_digit());
-        if is_short && !is_numeric {
-            continue;
-        }
-        let lowered = term.to_lowercase();
-        if !seen.insert(lowered) {
-            continue;
-        }
-        let quoted = quote_fts(term);
-        // ` OR ` between terms, counted so the cap is on what is actually sent.
-        let added = quoted.len() + if terms.is_empty() { 0 } else { 4 };
-        if bytes + added > MAX_FTS_QUERY_BYTES || terms.len() >= MAX_FTS_TERMS {
-            break;
-        }
-        bytes += added;
-        terms.push(quoted);
-    }
-    (!terms.is_empty()).then(|| terms.join(" OR "))
+    bounded_or_query(raw, MIN_TERM_CHARS, MAX_FTS_TERMS, MAX_FTS_QUERY_BYTES)
 }
 
 /// Trim an excerpt to a bounded number of characters on a char boundary.
@@ -264,7 +231,7 @@ impl ConversationRepository {
             for (offset, term) in term_chunk.iter().enumerate() {
                 query = query
                     .bind((base + offset) as i64)
-                    .bind(quote_fts(term))
+                    .bind(quote_term(term))
                     .bind(conversation_id);
             }
             let rows = query

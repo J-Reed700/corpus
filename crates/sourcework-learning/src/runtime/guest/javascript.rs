@@ -30,10 +30,7 @@ impl CapturedOutput {
             &mut self.stdout
         };
         let remaining = maximum.saturating_sub(target.len());
-        let mut keep = value.len().min(remaining);
-        while !value.is_char_boundary(keep) {
-            keep = keep.saturating_sub(1);
-        }
+        let keep = value.floor_char_boundary(remaining);
         if let Some(text) = value.get(..keep) {
             target.push_str(text);
         }

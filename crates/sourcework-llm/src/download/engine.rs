@@ -492,15 +492,15 @@ impl DownloadEngine for HttpDownloadEngine {
             }
         }
 
-        self.download_with_retry_from_source(
-            &options.url,
-            &final_url,
-            &options.destination,
-            resume_from,
-            options.progress_callback,
-            options.auth_token.as_deref(),
+        self.download_with_retry_from_source(transfer::TransferRequest {
+            source_url: &options.url,
+            initial_resolved_url: &final_url,
+            destination: &options.destination,
+            initial_resume_from: resume_from,
+            progress_callback: options.progress_callback,
+            source_auth_token: options.auth_token.as_deref(),
             expected_total_bytes,
-        )
+        })
         .await
     }
 

@@ -696,15 +696,17 @@ async fn resolved_scope_snapshot_is_reused_without_querying_document_scope() {
                 sourcework_core::application::services::model_contract::kept::TurnNames::unstored(),
             ),
         },
-        SearchFlags {
-            force_kb_search: true,
-            ..SearchFlags::default()
+        super::super::kb_retrieval::KbRetrievalRequest {
+            search_flags: SearchFlags {
+                force_kb_search: true,
+                ..SearchFlags::default()
+            },
+            evidence_tokens: 10_000,
+            chars_per_token: 4.0,
+            tuning: &RetrievalTuningSettingsDto::default(),
+            cancel: &cancel,
+            scope_snapshot: Some(&none_snapshot),
         },
-        10_000,
-        4.0,
-        &RetrievalTuningSettingsDto::default(),
-        &cancel,
-        Some(&none_snapshot),
     )
     .await;
 

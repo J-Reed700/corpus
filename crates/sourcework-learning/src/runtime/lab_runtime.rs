@@ -15,8 +15,9 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_util::sync::CancellationToken;
+
+pub(super) use crate::runtime::io::bounded_read;
 
 mod command;
 mod engine_path;
@@ -42,8 +43,16 @@ pub use validation::{validate_execution_spec, validate_lab_files, validate_lab_p
 /// source and fixture input across container tmpfs staging, WASI guest memory,
 /// and the lab-runner length-prefixed JSON IPC frame (`MAX_FRAME_BYTES`).
 pub(crate) const MAX_TOTAL_BYTES: usize = 2 * 1024 * 1024;
+/// OOM & IPC frame guard (256 KiB): caps combined stdout/stderr retained from
+/// an untrusted lab container run so runaway output cannot exhaust host RAM or
+/// exceed Tauri IPC payload budgets.
 const MAX_OUTPUT_BYTES: usize = 256 * 1024;
+/// OS `ARG_MAX` & container-CLI safety guard: caps any single argv element
+/// passed to `docker run` / `podman run` at 2,000 characters.
 const MAX_ARG_CHARS: usize = 2_000;
+/// OS `ARG_MAX` & container-CLI safety guard: caps argv length passed to
+/// `docker run` / `podman run` at 64 arguments (well below Windows `CreateProcess`
+/// 32 KiB command-line and POSIX `ARG_MAX` limits).
 const MAX_ARGS: usize = 64;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
@@ -201,30 +210,6 @@ pub struct LearningLabExecutionResult {
     pub stderr: String,
     pub output_truncated: bool,
     pub duration_ms: i64,
-}
-
-pub(super) async fn bounded_read<R: AsyncRead + Unpin>(
-    mut reader: R,
-    limit: usize,
-) -> std::io::Result<(Vec<u8>, bool)> {
-    let mut output = Vec::with_capacity(limit.min(16 * 1024));
-    let mut chunk = [0u8; 8 * 1024];
-    let mut truncated = false;
-    loop {
-        let read = reader.read(&mut chunk).await?;
-        if read == 0 {
-            break;
-        }
-        let remaining = limit.saturating_sub(output.len());
-        if let Some(retained) = chunk.get(..read.min(remaining)) {
-            output.extend_from_slice(retained);
-        }
-        if read > remaining {
-            truncated = true;
-            // Keep draining so a child cannot deadlock on a full pipe.
-        }
-    }
-    Ok((output, truncated))
 }
 
 #[cfg(test)]

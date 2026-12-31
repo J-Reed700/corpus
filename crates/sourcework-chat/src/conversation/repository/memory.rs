@@ -148,17 +148,23 @@ fn parse_timestamp(raw: &str) -> DateTime<Utc> {
         .unwrap_or_else(|_| Utc::now())
 }
 
-fn related_ids_from_json(raw: &str) -> Vec<MemoryId> {
-    serde_json::from_str::<Vec<String>>(raw)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|id| MemoryId::from_string(id).ok())
-        .collect()
+fn related_ids_from_json(raw: &str) -> Result<Vec<MemoryId>> {
+    let ids: Vec<String> = serde_json::from_str(raw).map_err(|error| {
+        AppError::Database(format!(
+            "Corrupt related_item_ids JSON on memory item: {error}"
+        ))
+    })?;
+    ids.into_iter()
+        .map(MemoryId::from_string)
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(Into::into)
 }
 
-fn related_ids_to_json(ids: &[MemoryId]) -> String {
+fn related_ids_to_json(ids: &[MemoryId]) -> Result<String> {
     let ids: Vec<&str> = ids.iter().map(MemoryId::as_str).collect();
-    serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_string())
+    serde_json::to_string(&ids).map_err(|error| {
+        AppError::Serialization(format!("Failed to serialize related_item_ids: {error}"))
+    })
 }
 
 /// Assemble items from their rows plus a flat evidence list.
@@ -207,7 +213,7 @@ fn assemble_items(
                     .and_then(|id| MemoryId::from_string(id).ok()),
                 revision: row.revision,
                 review: MemoryReview::from_str(&row.review)?,
-                related_item_ids: related_ids_from_json(&row.related_item_ids),
+                related_item_ids: related_ids_from_json(&row.related_item_ids)?,
                 created_at: parse_timestamp(&row.created_at),
                 updated_at: parse_timestamp(&row.updated_at),
             })
@@ -438,5 +444,20 @@ impl ConversationRepository {
             .map_err(|e| AppError::Database(format!("Failed to finish history read: {}", e)))?;
 
         assemble_items(item_rows, evidence_rows)
+    }
+}
+
+#[cfg(test)]
+mod json_error_tests {
+    use super::*;
+
+    #[test]
+    fn related_ids_from_json_propagates_corrupt_json_error() {
+        assert_eq!(related_ids_from_json("[]").unwrap(), Vec::<MemoryId>::new());
+        let err = related_ids_from_json("{corrupt").unwrap_err();
+        assert!(
+            matches!(err, AppError::Database(_)),
+            "expected AppError::Database, got {err:?}"
+        );
     }
 }

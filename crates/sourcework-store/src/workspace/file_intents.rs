@@ -149,12 +149,18 @@ impl FileIntents {
         if ids.is_empty() {
             return Ok(());
         }
+        let batch_size =
+            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
         let mut tx = self.db.begin_write().await?;
-        for id in ids {
-            sqlx::query("DELETE FROM file_intents WHERE id = ?")
-                .bind(id)
-                .execute(&mut *tx)
-                .await?;
+        for batch in ids.chunks(batch_size) {
+            let mut qb =
+                sqlx::QueryBuilder::<sqlx::Sqlite>::new("DELETE FROM file_intents WHERE id IN (");
+            let mut separated = qb.separated(", ");
+            for id in batch {
+                separated.push_bind(*id);
+            }
+            qb.push(")");
+            qb.build().execute(&mut *tx).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -165,15 +171,21 @@ impl FileIntents {
         if names.is_empty() {
             return Ok(());
         }
+        let batch_size =
+            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
         let mut tx = self.db.begin_write().await?;
-        for name in names {
-            sqlx::query(
-                "DELETE FROM file_intents WHERE store = ? AND kind = 'release' AND name = ?",
-            )
-            .bind(store.as_str())
-            .bind(name)
-            .execute(&mut *tx)
-            .await?;
+        for batch in names.chunks(batch_size) {
+            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "DELETE FROM file_intents WHERE store = ",
+            );
+            qb.push_bind(store.as_str());
+            qb.push(" AND kind = 'release' AND name IN (");
+            let mut separated = qb.separated(", ");
+            for name in batch {
+                separated.push_bind(name);
+            }
+            qb.push(")");
+            qb.build().execute(&mut *tx).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -343,5 +355,49 @@ mod tests {
             .unwrap();
         pool.close().await;
         forget_all_in(&bare).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn batched_forget_and_forget_releases_delete_across_chunk_boundaries() {
+        let pool = migrated_pool().await;
+        let intents = FileIntents::new(Database::new(pool.clone()));
+
+        let mut import_ids = Vec::new();
+        for idx in 0..1_050 {
+            let id = intents
+                .record(FileStore::Library, IntentKind::Import, &format!("imp-{idx}"))
+                .await
+                .unwrap();
+            import_ids.push(id);
+        }
+        let keep_import = intents
+            .record(FileStore::Library, IntentKind::Import, "imp-keep")
+            .await
+            .unwrap();
+        intents.forget(&import_ids).await.unwrap();
+        let remaining = intents.pending(FileStore::Library).await.unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, keep_import);
+
+        let mut release_names = Vec::new();
+        for idx in 0..1_050 {
+            let name = format!("rel-{idx}");
+            intents
+                .record(FileStore::ChatImage, IntentKind::Release, &name)
+                .await
+                .unwrap();
+            release_names.push(name);
+        }
+        intents
+            .record(FileStore::ChatImage, IntentKind::Release, "rel-keep")
+            .await
+            .unwrap();
+        intents
+            .forget_releases(FileStore::ChatImage, &release_names)
+            .await
+            .unwrap();
+        let remaining_rel = intents.pending(FileStore::ChatImage).await.unwrap();
+        assert_eq!(remaining_rel.len(), 1);
+        assert_eq!(remaining_rel[0].name, "rel-keep");
     }
 }

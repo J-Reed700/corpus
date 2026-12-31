@@ -5,18 +5,41 @@ use super::*;
 use crate::conversation::chat::reply_text::{self, ReplyText};
 use crate::conversation::chat::source_snapshots::CitationCapture;
 
+/// Turn metadata carried into Stage 7 persistence (both completed and cancelled paths).
+pub(super) struct FinalizeContext<'a> {
+    pub(super) flags: SearchFlags,
+    pub(super) router: Option<TurnRouterDto>,
+    pub(super) user_message_id: &'a str,
+    pub(super) message_tokens: usize,
+    pub(super) flow_start: Instant,
+}
+
+/// Inputs for constructing a post-turn [`BackgroundVerification`] job.
+pub(super) struct BackgroundVerificationInput {
+    pub(super) flags: SearchFlags,
+    pub(super) grounding_mode: Option<&'static str>,
+    pub(super) message_id: String,
+    pub(super) reply: ReplyText,
+    pub(super) sources: Vec<SourceDto>,
+    pub(super) record: TurnRecordDto,
+    pub(super) started: Instant,
+}
+
 pub(super) async fn finalize_turn(
     container: &dyn ChatRuntime,
     turn: &PreparedTurn,
-    flags: SearchFlags,
+    ctx: FinalizeContext<'_>,
     generated: GeneratedAnswer,
-    router: Option<TurnRouterDto>,
-    user_message_id: &str,
-    message_tokens: usize,
     emit: &ChatEventSink,
-    flow_start: Instant,
     mut metrics: ConversationFlowTimingMetrics,
 ) -> Result<ChatResponse> {
+    let FinalizeContext {
+        flags,
+        router,
+        user_message_id,
+        message_tokens,
+        flow_start,
+    } = ctx;
     let GeneratedAnswer {
         response,
         sources,
@@ -146,13 +169,15 @@ pub(super) async fn finalize_turn(
         background_verification_for(
             container,
             turn,
-            flags,
-            grounding_mode,
-            saved.message_id.clone(),
-            reply,
-            sources,
-            record,
-            verification_start,
+            BackgroundVerificationInput {
+                flags,
+                grounding_mode,
+                message_id: saved.message_id.clone(),
+                reply,
+                sources,
+                record,
+                started: verification_start,
+            },
             emit,
         )
     });
@@ -187,16 +212,19 @@ pub(super) async fn finalize_turn(
 
 /// Persists a partial streamed reply when the user presses Stop so neither the
 /// prompt nor already-streamed tokens are lost or marked failed.
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn finalize_cancelled_turn(
     container: &dyn ChatRuntime,
     turn: &PreparedTurn,
+    ctx: FinalizeContext<'_>,
     generated: GeneratedAnswer,
-    router: Option<TurnRouterDto>,
-    user_message_id: &str,
-    flow_start: Instant,
     metrics: &ConversationFlowTimingMetrics,
 ) -> Result<()> {
+    let FinalizeContext {
+        router,
+        user_message_id,
+        flow_start,
+        ..
+    } = ctx;
     let GeneratedAnswer {
         response,
         sources,
@@ -298,19 +326,21 @@ pub(super) fn initial_verification_metadata(
 
 /// The grounding check, after the answer is saved and returned: it reports
 /// through its own event and finishes the turn's verify step when it lands.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn background_verification_for(
     container: &dyn ChatRuntime,
     turn: &PreparedTurn,
-    flags: SearchFlags,
-    grounding_mode: Option<&'static str>,
-    message_id: String,
-    reply: ReplyText,
-    sources: Vec<SourceDto>,
-    record: TurnRecordDto,
-    started: Instant,
+    input: BackgroundVerificationInput,
     emit: &ChatEventSink,
 ) -> BackgroundVerification {
+    let BackgroundVerificationInput {
+        flags,
+        grounding_mode,
+        message_id,
+        reply,
+        sources,
+        record,
+        started,
+    } = input;
     let (verifies_cited_only, drops_session_talk) = verification_policy_for(turn, flags);
     BackgroundVerification {
         conversation_repository: container.chat_records(),
@@ -514,13 +544,15 @@ mod tests {
         let result = finalize_turn(
             &runtime,
             &turn,
-            SearchFlags::from_preferences(None),
+            FinalizeContext {
+                flags: SearchFlags::from_preferences(None),
+                router: None,
+                user_message_id: &user.id,
+                message_tokens: 2,
+                flow_start: Instant::now(),
+            },
             generated,
-            None,
-            &user.id,
-            2,
             &sink,
-            Instant::now(),
             ConversationFlowTimingMetrics::default(),
         )
         .await;

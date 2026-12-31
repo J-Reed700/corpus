@@ -278,8 +278,20 @@ impl TransferWorker {
         if self.shutdown.is_cancelled() {
             if let Ok(Some(mut session)) = self.repository.get(&self.id).await {
                 if session.state().is_active() {
-                    let _ = session.pause();
-                    let _ = self.repository.update(&session).await;
+                    if let Err(error) = session.pause() {
+                        warn!(
+                            session_id = %self.id,
+                            error = %error,
+                            "Failed to transition download session to paused on shutdown"
+                        );
+                    }
+                    if let Err(error) = self.repository.update(&session).await {
+                        warn!(
+                            session_id = %self.id,
+                            error = %error,
+                            "Failed to persist paused download session on shutdown"
+                        );
+                    }
                 }
             }
         }

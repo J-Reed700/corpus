@@ -3,7 +3,7 @@ use crate::conversation::chat::prompt_settings::normalize_prompt_settings;
 use crate::conversation::chat::test_runtime::{FakeRuntime, Scripted};
 use crate::conversation::chat::turn::assemble::PlannedRequest;
 use crate::conversation::chat::turn::generate::{
-    generate_answer, generate_answer_outcome, GenerateOutcome,
+    generate_answer, generate_answer_outcome, GenerateOutcome, GenerateTurnInput,
 };
 use crate::conversation::chat::turn::message::MessageFrame;
 use sourcework_core::application::contracts::settings::LLMPromptSettingsDto;
@@ -340,10 +340,12 @@ async fn cancelling_mid_first_read_keeps_only_the_shown_sources() {
     let outcome = generate_answer_outcome(
         &runtime,
         &turn,
-        SearchFlags::from_preferences(None),
-        prompt,
-        request,
-        None,
+        GenerateTurnInput {
+            flags: SearchFlags::from_preferences(None),
+            prompt,
+            request,
+            research: None,
+        },
         &sink,
         &mut ConversationFlowTimingMetrics::default(),
     )
@@ -410,10 +412,12 @@ async fn cancelling_while_holding_read_on_prefix_persists_no_partial_answer() {
     let outcome = generate_answer_outcome(
         &runtime,
         &turn,
-        SearchFlags::from_preferences(None),
-        prompt,
-        request,
-        None,
+        GenerateTurnInput {
+            flags: SearchFlags::from_preferences(None),
+            prompt,
+            request,
+            research: None,
+        },
         &sink,
         &mut ConversationFlowTimingMetrics::default(),
     )

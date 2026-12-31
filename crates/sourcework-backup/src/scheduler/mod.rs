@@ -57,67 +57,60 @@ fn failure_backoff(consecutive_failures: u32, interval: Duration) -> Duration {
     floor.saturating_mul(factor).min(interval)
 }
 
+/// Schedule state of a single periodic backup job (local snapshot or off-device archive).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct JobScheduleState {
+    pub enabled: bool,
+    pub last_run: Option<DateTime<Utc>>,
+    pub consecutive_failures: u32,
+}
+
+impl JobScheduleState {
+    fn delay_until_next(&self, interval: Duration, now: DateTime<Utc>) -> Duration {
+        let remaining = remaining_until_due(interval, self.last_run, now);
+        if self.consecutive_failures > 0 {
+            remaining.max(failure_backoff(self.consecutive_failures, interval))
+        } else {
+            remaining
+        }
+    }
+}
+
 /// Compute how long to wait before the first scheduled tick given the latest
-/// known backup/archive timestamps and the configured `interval`.
+/// known backup/archive states and the configured `interval`.
 ///
 /// Always delays by at least `startup_grace.min(interval)` so cold launches
 /// never fire a backup synchronously at `t = 0`.
 pub(crate) fn compute_initial_delay(
     interval: Duration,
-    last_local: Option<DateTime<Utc>>,
-    last_archive: Option<DateTime<Utc>>,
-    local_enabled: bool,
-    archive_enabled: bool,
+    local: JobScheduleState,
+    archive: JobScheduleState,
     now: DateTime<Utc>,
     startup_grace: Duration,
 ) -> Duration {
     let grace = startup_grace.min(interval);
-    let next_due = compute_next_delay(
-        interval,
-        last_local,
-        last_archive,
-        local_enabled,
-        archive_enabled,
-        0,
-        0,
-        now,
-    );
-
+    let next_due = compute_next_delay(interval, local, archive, now);
     next_due.max(grace)
 }
 
 /// Compute how long to sleep until the next scheduled tick given the latest
-/// known backup/archive timestamps, enabled flags, and failure counts.
+/// known backup/archive states.
 ///
 /// Recomputed after every tick from `min(remaining_local, remaining_archive)`
 /// (with a bounded backoff floor for failing jobs) so staggered local-backup
 /// and off-device-archive schedules never drift by up to ~2× `interval`.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn compute_next_delay(
     interval: Duration,
-    last_local: Option<DateTime<Utc>>,
-    last_archive: Option<DateTime<Utc>>,
-    local_enabled: bool,
-    archive_enabled: bool,
-    local_failures: u32,
-    archive_failures: u32,
+    local: JobScheduleState,
+    archive: JobScheduleState,
     now: DateTime<Utc>,
 ) -> Duration {
-    let delay_for = |last: Option<DateTime<Utc>>, failures: u32| -> Duration {
-        let remaining = remaining_until_due(interval, last, now);
-        if failures > 0 {
-            remaining.max(failure_backoff(failures, interval))
-        } else {
-            remaining
-        }
-    };
-
-    match (local_enabled, archive_enabled) {
-        (true, true) => {
-            delay_for(last_local, local_failures).min(delay_for(last_archive, archive_failures))
-        }
-        (true, false) => delay_for(last_local, local_failures),
-        (false, true) => delay_for(last_archive, archive_failures),
+    match (local.enabled, archive.enabled) {
+        (true, true) => local
+            .delay_until_next(interval, now)
+            .min(archive.delay_until_next(interval, now)),
+        (true, false) => local.delay_until_next(interval, now),
+        (false, true) => archive.delay_until_next(interval, now),
         (false, false) => interval,
     }
 }
@@ -249,10 +242,16 @@ impl BackupScheduler {
 
             let initial_delay = compute_initial_delay(
                 interval,
-                last_local,
-                last_archive,
-                local_enabled,
-                archive_enabled,
+                JobScheduleState {
+                    enabled: local_enabled,
+                    last_run: last_local,
+                    consecutive_failures: 0,
+                },
+                JobScheduleState {
+                    enabled: archive_enabled,
+                    last_run: last_archive,
+                    consecutive_failures: 0,
+                },
                 Utc::now(),
                 STARTUP_GRACE,
             );
@@ -390,12 +389,16 @@ impl BackupScheduler {
 
                         next_delay = compute_next_delay(
                             interval,
-                            last_local,
-                            last_archive,
-                            local_enabled,
-                            archive_enabled,
-                            consecutive_failures,
-                            archive_failures,
+                            JobScheduleState {
+                                enabled: local_enabled,
+                                last_run: last_local,
+                                consecutive_failures,
+                            },
+                            JobScheduleState {
+                                enabled: archive_enabled,
+                                last_run: last_archive,
+                                consecutive_failures: archive_failures,
+                            },
                             Utc::now(),
                         );
                     }
@@ -435,6 +438,14 @@ impl BackupSchedulerPort for BackupScheduler {
 mod tests {
     use super::*;
 
+    fn job(enabled: bool, last_run: Option<DateTime<Utc>>, failures: u32) -> JobScheduleState {
+        JobScheduleState {
+            enabled,
+            last_run,
+            consecutive_failures: failures,
+        }
+    }
+
     #[test]
     fn initial_delay_respects_startup_grace_and_recent_backup_remaining_time() {
         let now = Utc::now();
@@ -443,20 +454,31 @@ mod tests {
 
         // No prior backups -> waits STARTUP_GRACE, never t = 0.
         assert_eq!(
-            compute_initial_delay(daily, None, None, true, false, now, grace),
+            compute_initial_delay(daily, job(true, None, 0), job(false, None, 0), now, grace),
             grace
         );
 
         // Local backup ran 2 hours ago -> waits ~22 hours.
         let two_hours_ago = now - chrono::Duration::hours(2);
-        let delay =
-            compute_initial_delay(daily, Some(two_hours_ago), None, true, false, now, grace);
+        let delay = compute_initial_delay(
+            daily,
+            job(true, Some(two_hours_ago), 0),
+            job(false, None, 0),
+            now,
+            grace,
+        );
         assert_eq!(delay, Duration::from_secs(22 * 60 * 60));
 
         // Local backup is overdue (30 hours ago) -> waits STARTUP_GRACE (not 0).
         let overdue = now - chrono::Duration::hours(30);
         assert_eq!(
-            compute_initial_delay(daily, Some(overdue), None, true, false, now, grace),
+            compute_initial_delay(
+                daily,
+                job(true, Some(overdue), 0),
+                job(false, None, 0),
+                now,
+                grace,
+            ),
             grace
         );
 
@@ -466,10 +488,8 @@ mod tests {
         assert_eq!(
             compute_initial_delay(
                 daily,
-                Some(one_hour_ago),
-                Some(twenty_hours_ago),
-                true,
-                true,
+                job(true, Some(one_hour_ago), 0),
+                job(true, Some(twenty_hours_ago), 0),
                 now,
                 grace,
             ),
@@ -509,7 +529,13 @@ mod tests {
         let last_local = Some(t0 - chrono::Duration::minutes(24 * 60 - 20));
 
         assert_eq!(
-            compute_initial_delay(daily, last_local, last_archive, true, true, t0, grace),
+            compute_initial_delay(
+                daily,
+                job(true, last_local, 0),
+                job(true, last_archive, 0),
+                t0,
+                grace,
+            ),
             Duration::from_secs(10 * 60)
         );
 
@@ -518,12 +544,8 @@ mod tests {
         let t_archive = t0 + chrono::Duration::minutes(10);
         let next = compute_next_delay(
             daily,
-            last_local,
-            Some(t_archive),
-            true,
-            true,
-            0,
-            0,
+            job(true, last_local, 0),
+            job(true, Some(t_archive), 0),
             t_archive,
         );
         assert_eq!(next, Duration::from_secs(10 * 60));
@@ -532,20 +554,26 @@ mod tests {
         let t_local = t_archive + chrono::Duration::minutes(10);
         let after_local = compute_next_delay(
             daily,
-            Some(t_local),
-            Some(t_archive),
-            true,
-            true,
-            0,
-            0,
+            job(true, Some(t_local), 0),
+            job(true, Some(t_archive), 0),
             t_local,
         );
         assert_eq!(after_local, Duration::from_secs((24 * 60 - 10) * 60));
 
         // Failed overdue job backs off by at least FAILURE_RETRY_FLOOR instead of spinning at 0.
-        let failed_delay = compute_next_delay(daily, None, None, true, false, 1, 0, t_local);
+        let failed_delay = compute_next_delay(
+            daily,
+            job(true, None, 1),
+            job(false, None, 0),
+            t_local,
+        );
         assert_eq!(failed_delay, FAILURE_RETRY_FLOOR);
-        let failed_twice = compute_next_delay(daily, None, None, true, false, 2, 0, t_local);
+        let failed_twice = compute_next_delay(
+            daily,
+            job(true, None, 2),
+            job(false, None, 0),
+            t_local,
+        );
         assert_eq!(failed_twice, FAILURE_RETRY_FLOOR * 2);
     }
 }

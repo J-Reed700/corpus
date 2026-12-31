@@ -18,19 +18,13 @@ use crate::services::identity;
 use crate::services::web::MIN_SITE_REQUEST_INTERVAL;
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+use super::COMPACT_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const DEFAULT_API: &str = "https://www.rfc-editor.org";
 
 pub(crate) const ID: FinderId = FinderId::from_static("rfc_index");
 
-static RFC_RE: LazyLock<Regex> =
-    LazyLock::new(|| match Regex::new(r"(?i)\brfc[\s-]*(\d{1,5})\b") {
-        Ok(re) => re,
-        Err(_) => match Regex::new("$^") {
-            Ok(empty) => empty,
-            Err(_) => unreachable!(),
-        },
-    });
+static RFC_RE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?i)\brfc[\s-]*(\d{1,5})\b").ok());
 
 pub(crate) const DESCRIPTOR: FinderDescriptor = FinderDescriptor {
     id: ID,
@@ -88,22 +82,26 @@ fn extract_rfc_numbers(need: &SourceNeed) -> Vec<u32> {
                 }
             }
         }
-        for caps in RFC_RE.captures_iter(&subject.name) {
-            if let Some(m) = caps.get(1) {
-                if let Ok(n) = m.as_str().parse::<u32>() {
-                    if !rfcs.contains(&n) {
-                        rfcs.push(n);
+        if let Some(re) = RFC_RE.as_ref() {
+            for caps in re.captures_iter(&subject.name) {
+                if let Some(m) = caps.get(1) {
+                    if let Ok(n) = m.as_str().parse::<u32>() {
+                        if !rfcs.contains(&n) {
+                            rfcs.push(n);
+                        }
                     }
                 }
             }
         }
     }
 
-    for caps in RFC_RE.captures_iter(&need.query) {
-        if let Some(m) = caps.get(1) {
-            if let Ok(n) = m.as_str().parse::<u32>() {
-                if !rfcs.contains(&n) {
-                    rfcs.push(n);
+    if let Some(re) = RFC_RE.as_ref() {
+        for caps in re.captures_iter(&need.query) {
+            if let Some(m) = caps.get(1) {
+                if let Ok(n) = m.as_str().parse::<u32>() {
+                    if !rfcs.contains(&n) {
+                        rfcs.push(n);
+                    }
                 }
             }
         }

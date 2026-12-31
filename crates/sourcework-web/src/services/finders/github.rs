@@ -18,7 +18,7 @@ use super::{answered, cause_of, clean_str, failed, rank_of, Fetched, FinderHttp}
 use crate::services::identity;
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+use super::STANDARD_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const API: &str = "https://api.github.com";
 pub(crate) const ID: FinderId = FinderId::from_static("github");
 

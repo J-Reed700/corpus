@@ -53,15 +53,18 @@ impl TurnRetrieval<'_> {
     /// time is counted, until the future is first polled.
     pub(super) async fn library_search(&self, evidence_tokens: usize) -> (KbRetrievalOutcome, u64) {
         let kb_retrieval_start = Instant::now();
+        let turn_cancel = self.cancellation.turn_token(self.turn.request_id);
         let kb_outcome = run_kb_retrieval(
             self.container,
             self.turn,
-            self.search_flags,
-            evidence_tokens,
-            self.turn.llm.chars_per_token(),
-            &self.settings.search.retrieval_tuning,
-            &self.cancellation.turn_token(self.turn.request_id),
-            self.scope_snapshot,
+            super::super::kb_retrieval::KbRetrievalRequest {
+                search_flags: self.search_flags,
+                evidence_tokens,
+                chars_per_token: self.turn.llm.chars_per_token(),
+                tuning: &self.settings.search.retrieval_tuning,
+                cancel: &turn_cancel,
+                scope_snapshot: self.scope_snapshot,
+            },
         )
         .await;
         (kb_outcome, elapsed_ms(kb_retrieval_start))

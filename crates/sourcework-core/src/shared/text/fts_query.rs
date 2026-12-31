@@ -28,6 +28,22 @@ const MIN_TERM_CHARS: usize = 3;
 /// pathological multi-thousand-word prompts cannot stall FTS5 planning.
 const MAX_TERMS: usize = 16;
 
+/// Maximum distinct terms emitted into a prefix-`AND` conversation/workspace
+/// FTS5 `MATCH` expression.
+///
+/// Resource & query-latency guard: SQLite FTS5 (`fts5ExprNew`) opens one
+/// inverted posting-list cursor per term in a `MATCH` expression. Bounding
+/// interactive prefix queries to 32 terms prevents pasted multi-kilobyte
+/// strings from stalling FTS5 planning or inflating parser memory.
+pub const MAX_AND_PREFIX_TERMS: usize = 32;
+
+/// UTF-8 byte ceiling on serialized FTS5 `MATCH` expressions built by
+/// [`and_prefix_query`].
+///
+/// Resource guard: prevents a single multi-kilobyte token from expanding the
+/// SQLite FTS5 expression buffer (`fts5ExprNew`) without bound.
+pub const MAX_QUERY_BYTES: usize = 1024;
+
 /// The trigram tokenizer emits no token for a shorter string, so a shorter term
 /// cannot use the trigram index and would only widen the query for nothing.
 const TRIGRAM_MIN_CHARS: usize = 3;
@@ -95,7 +111,7 @@ pub fn strict_tokenize(query: &str) -> Option<FtsQuery> {
 
     let match_expression = terms
         .iter()
-        .map(|term| quote(term))
+        .map(|term| quote_term(term))
         .collect::<Vec<_>>()
         .join(" OR ");
     Some(FtsQuery {
@@ -105,8 +121,87 @@ pub fn strict_tokenize(query: &str) -> Option<FtsQuery> {
 }
 
 /// An FTS5 string literal: the one form no user input can escape from.
-fn quote(term: &str) -> String {
+///
+/// Interior double quotes are doubled per SQLite FTS5 string-literal grammar
+/// so user text can never break out into `NEAR`, `*`, `:`, `AND`/`OR`/`NOT`,
+/// or parenthesis operators.
+pub fn quote_term(term: &str) -> String {
     format!("\"{}\"", term.replace('"', "\"\""))
+}
+
+/// An FTS5 prefix string literal (`"term"*`), safely escaped via [`quote_term`].
+pub fn quote_prefix_term(term: &str) -> String {
+    format!("{}*", quote_term(term))
+}
+
+/// Builds a bounded `AND`-joined prefix FTS5 `MATCH` expression (e.g.
+/// `"alpha"* AND "beta"*`) for interactive conversation/bookmark search.
+///
+/// Deduplicates terms case-insensitively and stops once [`MAX_AND_PREFIX_TERMS`]
+/// or [`MAX_QUERY_BYTES`] would be exceeded so multi-kilobyte pasted queries
+/// cannot stall SQLite FTS5 query planning.
+pub fn and_prefix_query(raw: &str) -> Option<String> {
+    let mut seen = HashSet::new();
+    let mut terms: Vec<String> = Vec::new();
+    let mut bytes = 0usize;
+    for raw_term in raw.split_whitespace() {
+        let term = raw_term.trim_matches(|c: char| !c.is_alphanumeric());
+        if term.is_empty() {
+            continue;
+        }
+        if !seen.insert(term.to_lowercase()) {
+            continue;
+        }
+        let quoted = quote_prefix_term(term);
+        // `" AND "` between terms, counted so the cap bounds the actual payload.
+        let added = quoted.len() + if terms.is_empty() { 0 } else { 5 };
+        if bytes + added > MAX_QUERY_BYTES || terms.len() >= MAX_AND_PREFIX_TERMS {
+            break;
+        }
+        bytes += added;
+        terms.push(quoted);
+    }
+    (!terms.is_empty()).then(|| terms.join(" AND "))
+}
+
+/// Builds a bounded `OR`-joined quoted FTS5 `MATCH` expression from free text,
+/// preserving numeric tokens regardless of length and filtering shorter
+/// non-numeric terms below `min_term_chars`.
+///
+/// Deduplicates case-insensitively while preserving the first seen spelling and
+/// stops before exceeding `max_terms` or `max_bytes`.
+pub fn bounded_or_query(
+    raw: &str,
+    min_term_chars: usize,
+    max_terms: usize,
+    max_bytes: usize,
+) -> Option<String> {
+    let mut seen = HashSet::new();
+    let mut terms: Vec<String> = Vec::new();
+    let mut bytes = 0usize;
+    for raw_term in raw.split(char::is_whitespace) {
+        let term = raw_term.trim_matches(|c: char| !c.is_alphanumeric());
+        if term.is_empty() || !term.chars().any(char::is_alphanumeric) {
+            continue;
+        }
+        let is_short = term.chars().count() < min_term_chars;
+        let is_numeric = term.chars().all(|c| c.is_ascii_digit());
+        if is_short && !is_numeric {
+            continue;
+        }
+        if !seen.insert(term.to_lowercase()) {
+            continue;
+        }
+        let quoted = quote_term(term);
+        // `" OR "` between terms, counted so the cap bounds what is sent.
+        let added = quoted.len() + if terms.is_empty() { 0 } else { 4 };
+        if bytes + added > max_bytes || terms.len() >= max_terms {
+            break;
+        }
+        bytes += added;
+        terms.push(quoted);
+    }
+    (!terms.is_empty()).then(|| terms.join(" OR "))
 }
 
 /// Han, Kana, Hangul and the CJK extensions: the scripts `unicode61` runs
@@ -349,7 +444,38 @@ mod tests {
 
     #[test]
     fn an_embedded_quote_is_doubled_rather_than_closing_the_literal() {
-        assert_eq!(quote("say\"hi"), "\"say\"\"hi\"");
+        assert_eq!(quote_term("say\"hi"), "\"say\"\"hi\"");
+        assert_eq!(quote_prefix_term("say\"hi"), "\"say\"\"hi\"*");
+    }
+
+    #[test]
+    fn and_prefix_query_escapes_deduplicates_and_bounds_terms_and_bytes() {
+        assert_eq!(
+            and_prefix_query("Alpha alpha a\"b NEAR*").as_deref(),
+            Some("\"Alpha\"* AND \"a\"\"b\"* AND \"NEAR\"*")
+        );
+        assert_eq!(and_prefix_query("  -- ,, "), None);
+
+        let many = (0..(MAX_AND_PREFIX_TERMS + 20))
+            .map(|i| format!("tok{i:03}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let built = and_prefix_query(&many).expect("bounded query");
+        assert_eq!(built.matches(" AND ").count(), MAX_AND_PREFIX_TERMS - 1);
+        assert!(built.len() <= MAX_QUERY_BYTES);
+
+        let huge = "x".repeat(MAX_QUERY_BYTES * 2);
+        assert_eq!(and_prefix_query(&huge), None);
+    }
+
+    #[test]
+    fn bounded_or_query_keeps_numerics_and_enforces_caps() {
+        assert_eq!(
+            bounded_or_query("Deploy deploy 429 a b staging", 3, 16, 1024).as_deref(),
+            Some("\"Deploy\" OR \"429\" OR \"staging\"")
+        );
+        let huge = "z".repeat(2048);
+        assert_eq!(bounded_or_query(&huge, 3, 16, 1024), None);
     }
 
     /// Character variety counts characters, not bytes: two terms with the same

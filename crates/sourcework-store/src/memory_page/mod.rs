@@ -22,8 +22,9 @@ pub use moved_chats::corrections_follow_chats_tx;
 
 use crate::memory_folders::MemoryFolders;
 use crate::memory_ledger::{
-    correct_memory_tx, forget_memory_tx, remember_memory_tx, restore_memory_tx, set_dates_tx,
-    set_scope_tx, verify_memory_tx, CorrectParams, RememberParams, MEMORY_EFFECTIVE_SCOPE_SQL,
+    correct_memory_tx, forget_memory_tx, remember_memory_tx, restore_memory_tx, update_dates_tx,
+    update_scope_tx, verify_memory_tx, CorrectParams, MemoryAudit, RememberParams,
+    MEMORY_EFFECTIVE_SCOPE_SQL,
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
@@ -286,15 +287,17 @@ async fn change_memory_tx(tx: &mut WriteTx, cmd: &KnowledgeCommand, now: &str) -
             // not a memory for a bulk action to skip.
             let (scope_kind, scope_key) = stored_scope_tx(tx, scope).await?;
             let owner = active_owner_tx(tx, memory_id).await?;
-            set_scope_tx(
+            update_scope_tx(
                 tx,
                 memory_id,
                 Some(scope_kind),
                 scope_key.as_deref(),
-                &[&owner],
-                now,
-                "user_scope",
-                None,
+                MemoryAudit {
+                    touch_conv_ids: &[&owner],
+                    now,
+                    operation: "user_scope",
+                    event_operation_id: None,
+                },
             )
             .await?;
             Ok(memory_id.clone())
@@ -307,15 +310,17 @@ async fn change_memory_tx(tx: &mut WriteTx, cmd: &KnowledgeCommand, now: &str) -
             let (valid_from, valid_until) =
                 normalize_validity_bounds(valid_from.as_deref(), valid_until.as_deref())?;
             let owner = active_owner_tx(tx, memory_id).await?;
-            set_dates_tx(
+            update_dates_tx(
                 tx,
                 memory_id,
                 valid_from.as_deref(),
                 valid_until.as_deref(),
-                &[&owner],
-                now,
-                "user_dates",
-                None,
+                MemoryAudit {
+                    touch_conv_ids: &[&owner],
+                    now,
+                    operation: "user_dates",
+                    event_operation_id: None,
+                },
             )
             .await?;
             Ok(memory_id.clone())

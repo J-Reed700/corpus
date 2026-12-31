@@ -1319,13 +1319,15 @@ async fn background_verification_respects_grounding_mode_and_source_policy() {
         super::finalize::background_verification_for(
             &runtime,
             turn,
-            flags,
-            mode,
-            "msg-1".into(),
-            crate::conversation::chat::reply_text::ReplyText::default(),
-            Vec::new(),
-            TurnRecordDto::default(),
-            Instant::now(),
+            super::finalize::BackgroundVerificationInput {
+                flags,
+                grounding_mode: mode,
+                message_id: "msg-1".into(),
+                reply: crate::conversation::chat::reply_text::ReplyText::default(),
+                sources: Vec::new(),
+                record: TurnRecordDto::default(),
+                started: Instant::now(),
+            },
             &sink,
         )
     };
