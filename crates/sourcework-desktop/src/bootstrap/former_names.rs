@@ -29,6 +29,9 @@ const LOCK_FILE: &str = ".sourcework.lock";
 /// In a data directory whose own path changed, until the paths saved in the
 /// library say so too.
 const RELOCATED_MARKER: &str = ".sourcework-relocated";
+/// Present inside a former folder while entries are being merged into a
+/// pre-existing destination folder, so an interrupted merge always resumes.
+const MERGING_MARKER: &str = ".sourcework-merging";
 /// The database as it was before the move, kept for the user.
 const SAFETY_COPY: &str = "before-sourcework-names.db";
 
@@ -55,44 +58,139 @@ const UNFINISHED: &str =
 /// calls this before it has a window, because the web view makes its storage
 /// folder anew as soon as one opens.
 pub async fn move_id_folders() -> Result<()> {
-    for folder in former::id_folders() {
-        move_id_folder(&folder).await?;
-    }
-    Ok(())
+    move_id_folders_in(&former::id_folders()).await
 }
 
-async fn move_id_folder(folder: &FolderMove) -> Result<()> {
+/// Moves every folder or, when one of them has to stay, none: a Lattice that is
+/// still running must not lose its web storage, and one that is needed to open
+/// the library must find all of it.
+async fn move_id_folders_in(folders: &[FolderMove]) -> Result<()> {
+    let mut moving = Vec::new();
+    for folder in folders {
+        if is_to_move(folder)? {
+            moving.push(folder);
+        }
+    }
+    if moving.is_empty() {
+        return Ok(());
+    }
+    // All of them: a library that stays may be the one Lattice has open.
+    for folder in folders {
+        refuse_while_in_use(&folder.from)?;
+    }
+    for folder in &moving {
+        if has_library(&folder.from)? {
+            // Lattice can still open what this build can't, if it is where
+            // Lattice looks for it.
+            refuse_unsupported(&database_in(&folder.from)?).await?;
+        }
+    }
+    moving
+        .into_iter()
+        .try_for_each(move_id_folder)
+        .context(UNFINISHED)
+}
+
+/// Not if the new folder is in use already: someone went back to Lattice after
+/// the move.
+fn is_to_move(folder: &FolderMove) -> Result<bool> {
     if !exists(&folder.from)? {
-        return Ok(());
+        return Ok(false);
     }
-    let library = has_library(&folder.from)?;
-    if exists(&folder.to)? && (!library || has_library(&folder.to)?) {
-        // Someone went back to Lattice after the move, and it started afresh.
-        // What is here is what is in use.
-        return Ok(());
+    if !exists(&folder.to)? || exists(&folder.from.join(MERGING_MARKER))? {
+        return Ok(true);
     }
-    refuse_while_in_use(&folder.from)?;
-    if library {
-        // Lattice can still open what this build can't, if it is where Lattice
-        // looks for it.
-        refuse_unsupported(&database_in(&folder.from)?).await?;
+    if has_library(&folder.from)? {
+        Ok(!has_library(&folder.to)?)
+    } else {
+        is_dir_empty(&folder.to)
     }
-    relocate(folder, library).context(UNFINISHED)
 }
 
-fn relocate(folder: &FolderMove, library: bool) -> Result<()> {
-    if library {
+fn move_id_folder(folder: &FolderMove) -> Result<()> {
+    if has_library(&folder.from)? {
         let marker = folder.from.join(RELOCATED_MARKER);
         std::fs::write(&marker, "").map_err(|error| failed(&marker, &error))?;
     }
-    match merge_into(&folder.from, &folder.to) {
-        // Another process of ours was quicker.
-        Err(error) if error.kind() == io::ErrorKind::NotFound && exists(&folder.to)? => Ok(()),
+    if !exists(&folder.to)? {
+        return relocate(folder);
+    }
+    let merging = folder.from.join(MERGING_MARKER);
+    std::fs::write(&merging, "").map_err(|error| failed(&merging, &error))?;
+    let merged = merge_id_folder(&folder.from, &folder.to)
+        .and_then(|()| std::fs::remove_file(&merging))
+        .and_then(|()| std::fs::remove_dir(&folder.from));
+    match merged {
+        // What the new folder has too stays behind.
+        Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(()),
+        // Another process of ours moved the rest first.
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound
+                && !exists(&folder.from)?
+                && exists(&folder.to)? =>
+        {
+            Ok(())
+        }
+        merged => merged.map_err(|error| failed(&folder.from, &error)),
+    }
+}
+
+fn relocate(folder: &FolderMove) -> Result<()> {
+    if let Some(parent) = folder.to.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| failed(parent, &error))?;
+    }
+    match std::fs::rename(&folder.from, &folder.to) {
+        // Another process of ours moved the entire folder first.
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound
+                && !exists(&folder.from)?
+                && exists(&folder.to)? =>
+        {
+            Ok(())
+        }
         renamed => renamed.map_err(|error| failed(&folder.from, &error)),
     }
 }
 
-fn has_library(data_dir: &Path) -> Result<bool> {
+/// Merges `from` into an existing `to`, moving non-database files first,
+/// SQLite WAL/SHM/journal sidecars next, and the main database file last so an
+/// interruption never opens a database without its WAL or relocation marker.
+fn merge_id_folder(from: &Path, to: &Path) -> io::Result<()> {
+    let mut regular = Vec::new();
+    let mut sidecars = Vec::new();
+    let mut databases = Vec::new();
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            regular.push(entry.path());
+            continue;
+        };
+        if name_str == MERGING_MARKER {
+            continue;
+        }
+        if name_str == FORMER_DATABASE_FILE || name_str == "sourcework.db" {
+            databases.push(entry.path());
+        } else if name_str.starts_with("lattice.db-") || name_str.starts_with("sourcework.db-") {
+            sidecars.push(entry.path());
+        } else {
+            regular.push(entry.path());
+        }
+    }
+    for path in regular.into_iter().chain(sidecars).chain(databases) {
+        if let Some(name) = path.file_name() {
+            merge_into(&path, &to.join(name))?;
+        }
+    }
+    Ok(())
+}
+
+fn is_dir_empty(dir: &Path) -> Result<bool> {
+    let mut entries = std::fs::read_dir(dir).map_err(|error| failed(dir, &error))?;
+    Ok(entries.next().is_none())
+}
+
+pub(super) fn has_library(data_dir: &Path) -> Result<bool> {
     Ok(exists(&data_dir.join(FORMER_DATABASE_FILE))? || exists(&roots::database_file(data_dir))?)
 }
 
@@ -269,9 +367,13 @@ fn lock(path: &Path) -> Result<std::fs::File> {
         .truncate(false)
         .open(path)
         .map_err(|error| failed(path, &error))?;
-    file.try_lock().map_err(|_| {
-        AppError::InvalidState("Lattice is still running. Quit it, then start Sourcework".into())
-    })?;
+    let message = if path.file_name().and_then(|n| n.to_str()) == Some(LOCK_FILE) {
+        "Sourcework is already running. Quit it, then start Sourcework again"
+    } else {
+        "Lattice is still running. Quit it, then start Sourcework"
+    };
+    file.try_lock()
+        .map_err(|_| AppError::InvalidState(message.into()))?;
     Ok(file)
 }
 

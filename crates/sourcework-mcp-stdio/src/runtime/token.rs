@@ -14,6 +14,7 @@ use thiserror::Error;
 use zeroize::Zeroizing;
 
 pub const KEYCHAIN_SERVICE: &str = "tech.sourcework.hub";
+const FORMER_KEYCHAIN_SERVICE: &str = "tech.lattice.hub";
 
 /// Maximum accepted token file size (16 KiB).
 ///
@@ -161,18 +162,47 @@ pub fn read_token_file(path: &Path) -> Result<BearerToken, TokenError> {
 }
 
 fn read_keychain_token(account: &str) -> Result<String, TokenError> {
-    let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|err| {
-        TokenError::KeychainUnavailable {
-            account: account.to_owned(),
-            reason: err.to_string(),
-        }
-    })?;
-    entry
-        .get_password()
-        .map_err(|err| TokenError::KeychainUnavailable {
-            account: account.to_owned(),
-            reason: err.to_string(),
-        })
+    read_keychain_token_with(
+        account,
+        || read_entry(KEYCHAIN_SERVICE, account),
+        || read_entry(FORMER_KEYCHAIN_SERVICE, account),
+        |token| {
+            keyring::Entry::new(KEYCHAIN_SERVICE, account)?.set_password(token)?;
+            let _ = keyring::Entry::new(FORMER_KEYCHAIN_SERVICE, account)?.delete_credential();
+            Ok(())
+        },
+    )
+}
+
+fn read_entry(service: &str, account: &str) -> Result<Option<String>, keyring::Error> {
+    match keyring::Entry::new(service, account)?.get_password() {
+        Ok(token) => Ok(Some(token)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+fn read_keychain_token_with<E: fmt::Display>(
+    account: &str,
+    read_current: impl FnOnce() -> Result<Option<String>, E>,
+    read_former: impl FnOnce() -> Result<Option<String>, E>,
+    migrate: impl FnOnce(&str) -> Result<(), E>,
+) -> Result<String, TokenError> {
+    let map_err = |err: E| TokenError::KeychainUnavailable {
+        account: account.to_owned(),
+        reason: err.to_string(),
+    };
+    if let Some(token) = read_current().map_err(map_err)? {
+        return Ok(token);
+    }
+    if let Some(token) = read_former().map_err(map_err)? {
+        let _ = migrate(&token);
+        return Ok(token);
+    }
+    Err(TokenError::KeychainUnavailable {
+        account: account.to_owned(),
+        reason: "no matching entry found in secure storage".to_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -219,6 +249,29 @@ mod tests {
             resolved.ok().map(|t| t.as_str().to_owned()),
             Some("env-token-123".to_owned())
         );
+    }
+
+    #[test]
+    fn keychain_token_falls_back_to_former_service_and_migrates() {
+        let mut migrated = None;
+        let token = read_keychain_token_with(
+            "default",
+            || Ok::<_, &str>(None),
+            || Ok(Some("former-token".to_owned())),
+            |tok| {
+                migrated = Some(tok.to_owned());
+                Ok(())
+            },
+        );
+        assert!(matches!(token.as_deref(), Ok("former-token")));
+        assert_eq!(migrated.as_deref(), Some("former-token"));
+
+        let missing =
+            read_keychain_token_with("default", || Ok::<_, &str>(None), || Ok(None), |_| Ok(()));
+        assert!(matches!(
+            missing,
+            Err(TokenError::KeychainUnavailable { .. })
+        ));
     }
 
     #[cfg(unix)]

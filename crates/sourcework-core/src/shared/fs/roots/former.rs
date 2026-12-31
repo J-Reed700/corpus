@@ -77,10 +77,42 @@ pub fn id_folders() -> Vec<FolderMove> {
 
 /// Where the app data directory at `dir` is now, if `dir` is its former place.
 pub fn id_folder_now(dir: &Path) -> Option<PathBuf> {
-    all_id_folders()
-        .into_iter()
-        .find(|folder| folder.from == dir)
-        .map(|folder| folder.to)
+    id_folder_now_in(dir, &all_id_folders())
+}
+
+fn id_folder_now_in(dir: &Path, folders: &[FolderMove]) -> Option<PathBuf> {
+    let dir_canonical = canonicalize_or_normalize(dir);
+    folders
+        .iter()
+        .find(|folder| {
+            paths_match(&folder.from, dir)
+                || folder
+                    .resolved()
+                    .is_some_and(|resolved| paths_match(&resolved.from, dir))
+                || dir_canonical.as_ref().is_some_and(|canon| {
+                    canonicalize_or_normalize(&folder.from)
+                        .as_ref()
+                        .is_some_and(|from_canon| paths_match(from_canon, canon))
+                })
+        })
+        .map(|folder| folder.to.clone())
+}
+
+fn canonicalize_or_normalize(path: &Path) -> Option<PathBuf> {
+    if let Ok(canon) = std::fs::canonicalize(path) {
+        return Some(canon);
+    }
+    let parent = path.parent()?;
+    let name = path.file_name()?;
+    let canon_parent = std::fs::canonicalize(parent).ok()?;
+    Some(canon_parent.join(name))
+}
+
+/// Windows tells no upper case from lower in a path.
+fn paths_match(a: &Path, b: &Path) -> bool {
+    a == b
+        || (cfg!(windows)
+            && matches!((a.to_str(), b.to_str()), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b)))
 }
 
 fn all_id_folders() -> Vec<FolderMove> {
@@ -130,4 +162,27 @@ pub fn logs() -> Option<FolderMove> {
         from: data.join(FORMER_SHARED_FOLDER).join("logs"),
         to: data.join(SHARED_FOLDER).join("logs"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn id_folder_now_matches_direct_and_canonical_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let former = dir.path().join(FORMER_APP_ID);
+        let current = dir.path().join(APP_ID);
+        std::fs::create_dir_all(&former).unwrap();
+        let moves = [FolderMove {
+            from: former.clone(),
+            to: current.clone(),
+        }];
+
+        assert_eq!(id_folder_now_in(&former, &moves), Some(current.clone()));
+        // Relative traversal through `.` and `..` still resolves to the former folder.
+        let dot_path = dir.path().join(".").join(FORMER_APP_ID);
+        assert_eq!(id_folder_now_in(&dot_path, &moves), Some(current.clone()));
+        assert_eq!(id_folder_now_in(&current, &moves), None);
+    }
 }

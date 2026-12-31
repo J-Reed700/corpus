@@ -4,6 +4,7 @@ use crate::infrastructure::setup::setup_database;
 use sourcework_core::shared::persistence::earlier_migrations::earlier_migrations;
 use sourcework_core::shared::persistence::Database;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use std::slice::from_ref;
 
 /// A user's home and data directory as Lattice left them.
 struct Lattice {
@@ -342,8 +343,13 @@ async fn a_data_folder_stays_when_this_build_cannot_open_its_library() {
             std::fs::rename(folder.from.join("lattice.db"), &database).unwrap();
         }
         make_too_old(&database).await;
+        let web_storage = library.folder("WebKit/tech.lattice.app", "WebKit/new");
+        write(&web_storage.from.join("storage.db"), "ui");
 
-        assert_refused(move_id_folder(&folder).await, &database);
+        let folders = [web_storage.clone(), folder.clone()];
+        assert_refused(move_id_folders_in(&folders).await, &database);
+
+        assert!(web_storage.from.exists() && !web_storage.to.exists());
 
         assert!(database.exists());
         assert!(!folder.from.join(RELOCATED_MARKER).exists());
@@ -392,7 +398,7 @@ async fn a_library_from_16_september_is_moved_and_converted() {
     std::fs::remove_file(&former).unwrap();
     library_from_16_september(&former).await;
 
-    move_id_folder(&folder).await.unwrap();
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
     library.settle().await.unwrap();
     open_and_close(&library).await;
 
@@ -438,7 +444,9 @@ async fn a_damaged_database_is_left_to_the_recovery() {
 async fn the_data_folder_moves_to_the_new_id_with_the_paths_into_it() {
     let library = Lattice::new(Some("")).await;
     library.at_its_former_id().await;
-    move_id_folder(&library.id_folder()).await.unwrap();
+    move_id_folders_in(from_ref(&library.id_folder()))
+        .await
+        .unwrap();
     assert!(!library.has("tech.lattice.app"));
     library.settle().await.unwrap();
 
@@ -453,7 +461,9 @@ async fn a_library_with_todays_names_still_follows_its_data_folder() {
     let library = Lattice::new(Some("")).await;
     library.settle().await.unwrap();
     library.at_its_former_id().await;
-    move_id_folder(&library.id_folder()).await.unwrap();
+    move_id_folders_in(from_ref(&library.id_folder()))
+        .await
+        .unwrap();
     library.settle().await.unwrap();
     assert_eq!(library.saved_paths().await.last().unwrap(), "data/models/x");
 }
@@ -465,11 +475,14 @@ async fn a_data_folder_in_use_does_not_move() {
     let folder = library.id_folder();
     for name in [FORMER_LOCK_FILE, LOCK_FILE] {
         let running = lock(&folder.from.join(name)).unwrap();
-        assert!(move_id_folder(&folder).await.is_err(), "{name}");
+        assert!(
+            move_id_folders_in(from_ref(&folder)).await.is_err(),
+            "{name}"
+        );
         assert!(folder.from.exists() && !folder.to.exists());
         drop(running);
     }
-    move_id_folder(&folder).await.unwrap();
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
     assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
 }
 
@@ -479,12 +492,12 @@ async fn a_new_data_folder_takes_the_library_in_only_if_it_has_none() {
     library.at_its_former_id().await;
     let folder = library.id_folder();
     write(&folder.to.join("crashes/one.json"), "new");
-    move_id_folder(&folder).await.unwrap();
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
     assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
     assert!(folder.to.join("crashes/one.json").exists());
 
     write(&folder.from.join(FORMER_DATABASE_FILE), "started afresh");
-    move_id_folder(&folder).await.unwrap();
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
     assert!(folder.from.join(FORMER_DATABASE_FILE).exists());
 }
 
@@ -585,4 +598,91 @@ async fn symlinked_former_folder_beside_existing_target_is_not_rewritten() {
     // Symlink stayed put, so DB paths into `.lattice` must stay pointing at it.
     assert!(library.home().join(".lattice").symlink_metadata().is_ok());
     assert_eq!(library.saved_paths().await[0], ".lattice/files/ab/a.pdf");
+}
+
+#[tokio::test]
+async fn an_interrupted_merge_resumes_and_moves_remaining_files() {
+    let library = Lattice::new(Some("")).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+
+    // Simulate a crash mid-merge after the database reached `folder.to` while
+    // settings, WAL, relocation marker, and merging marker remained in `from`.
+    std::fs::create_dir_all(&folder.to).unwrap();
+    std::fs::rename(
+        folder.from.join(FORMER_DATABASE_FILE),
+        folder.to.join(FORMER_DATABASE_FILE),
+    )
+    .unwrap();
+    write(&folder.from.join("lattice.db-wal"), "wal-bytes");
+    write(&folder.from.join(RELOCATED_MARKER), "");
+    write(&folder.from.join(MERGING_MARKER), "");
+
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
+
+    assert!(!folder.from.exists());
+    assert!(folder.to.join("settings.json").exists());
+    assert!(folder.to.join("lattice.db-wal").exists());
+    assert!(folder.to.join(RELOCATED_MARKER).exists());
+    assert!(!folder.to.join(MERGING_MARKER).exists());
+}
+
+#[tokio::test]
+async fn non_library_folder_moves_into_empty_target_but_skips_populated_target() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = FolderMove {
+        from: root.path().join("WebKit/tech.lattice.app"),
+        to: root.path().join("WebKit/tech.sourcework.desktop"),
+    };
+    write(&folder.from.join("localstorage/state.db"), "old-ui");
+    std::fs::create_dir_all(&folder.to).unwrap();
+
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
+    assert!(!folder.from.exists());
+    assert!(folder.to.join("localstorage/state.db").exists());
+
+    // Now `folder.to` is populated; a fresh `folder.from` must not overwrite it.
+    write(&folder.from.join("localstorage/other.db"), "stale");
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
+    assert!(folder.from.join("localstorage/other.db").exists());
+}
+
+#[tokio::test]
+async fn a_lock_in_the_data_folder_stops_sibling_folders_from_moving() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let data = library.id_folder();
+    let webkit = FolderMove {
+        from: library.home().join("WebKit/tech.lattice.app"),
+        to: library.home().join("WebKit/tech.sourcework.desktop"),
+    };
+    write(&webkit.from.join("storage.db"), "ui");
+
+    // Put webkit FIRST to verify the upfront lock check blocks it even when
+    // ordered ahead of the data directory.
+    let held = lock(&data.from.join(LOCK_FILE)).unwrap();
+    let error = move_id_folders_in(&[webkit.clone(), data.clone()])
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Sourcework is already running"));
+    assert!(webkit.from.exists() && !webkit.to.exists());
+    drop(held);
+
+    move_id_folders_in(&[webkit.clone(), data.clone()])
+        .await
+        .unwrap();
+    assert!(!webkit.from.exists() && webkit.to.join("storage.db").exists());
+    assert!(!data.from.exists() && data.to.join(FORMER_DATABASE_FILE).exists());
+}
+
+#[tokio::test]
+async fn a_running_lattice_stops_nothing_when_nothing_is_to_move() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+    write(&folder.to.join("sourcework.db"), "in use");
+    let _running = lock(&folder.from.join(FORMER_LOCK_FILE)).unwrap();
+
+    move_id_folders_in(from_ref(&folder)).await.unwrap();
+    assert!(folder.from.join(FORMER_DATABASE_FILE).exists());
 }
