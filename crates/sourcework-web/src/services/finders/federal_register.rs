@@ -16,7 +16,7 @@ use crate::services::identity;
 use crate::services::web::MIN_SITE_REQUEST_INTERVAL;
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+use super::STANDARD_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const API: &str = "https://www.federalregister.gov";
 
 pub(crate) const ID: FinderId = FinderId::from_static("federal_register");

@@ -119,7 +119,19 @@ struct RequestedCall {
     arguments: serde_json::Value,
 }
 
+/// Mutable sources, trace, and tool-output settings threaded through the tool loop.
+pub(super) struct ToolLoopState<'a> {
+    pub(super) tool_output_settings: &'a ToolOutputSettingsDto,
+    pub(super) sources: &'a mut Vec<SourceDto>,
+    pub(super) retrieval_trace: &'a mut Option<super::RetrievalTraceDto>,
+    pub(super) pages_already_read: FetchMemory,
+    /// The folder of an Explorer conversation; `None` for every other turn. The
+    /// folder tools are only in `request.tools` when this is set.
+    pub(super) source: Option<&'a super::TurnSource>,
+}
+
 #[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_agentic_tool_loop(
     container: &dyn ChatRuntime,
     turn: ChatTurn<'_>,
@@ -137,31 +149,33 @@ pub(super) async fn run_agentic_tool_loop(
         turn,
         sink,
         request,
-        tool_output_settings,
-        sources,
-        retrieval_trace,
-        pages_already_read,
-        source,
+        ToolLoopState {
+            tool_output_settings,
+            sources,
+            retrieval_trace,
+            pages_already_read,
+            source,
+        },
         &mut unused_partial,
     )
     .await
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_agentic_tool_loop_with_partial(
     container: &dyn ChatRuntime,
     turn: ChatTurn<'_>,
     sink: &ChatEventSink,
     request: LoopRequest<'_>,
-    tool_output_settings: &ToolOutputSettingsDto,
-    sources: &mut Vec<SourceDto>,
-    retrieval_trace: &mut Option<super::RetrievalTraceDto>,
-    pages_already_read: FetchMemory,
-    // The folder of an Explorer conversation; `None` for every other turn. The
-    // folder tools are only in `request.tools` when this is set.
-    source: Option<&super::TurnSource>,
+    state: ToolLoopState<'_>,
     partial_out: &mut Option<PartialReply>,
 ) -> Result<ToolLoopOutcome> {
+    let ToolLoopState {
+        tool_output_settings,
+        sources,
+        retrieval_trace,
+        pages_already_read,
+        source,
+    } = state;
     use sourcework_core::application::ports::llm_port::InferencePriority;
 
     let ChatTurn {

@@ -23,6 +23,9 @@ const CLOZE_SINGLE_OVERLAP_NUM: usize = 2;
 const CLOZE_SINGLE_OVERLAP_DEN: usize = 5;
 const MIN_CLOZE_EXACT_SHARED: usize = 2;
 const MIN_CLOZE_MULTI_TOKENS: usize = 2;
+/// Model prompt-budget guard: caps the number of overrepresented-topic
+/// reminders injected into the next authoring prompt so the feedback block
+/// stays compact within the model context window.
 const MAX_OVERREPRESENTED_TOPICS: usize = 4;
 const MIN_OVERREPRESENTED_OCCURRENCES: usize = 2;
 

@@ -37,7 +37,11 @@ const PROGRESSIVE_HEADER_LIMITS: [usize; 3] = [
     32 * 1024 * 1024,
     MAX_HEADER_RANGE_BYTES,
 ];
+/// Default `general.alignment` byte boundary defined by the GGUF v3 binary
+/// specification when the metadata key is omitted.
 const DEFAULT_ALIGNMENT: u64 = 32;
+/// Maximum tensor rank (`GGML_MAX_DIMS = 4`) defined by the external GGUF/ggml
+/// binary format specification; values above 4 indicate a malformed header.
 const MAX_DIMS: u32 = 4;
 
 /// Exact `(type_name, blck_size, type_size)` table from `ggml-org/llama.cpp`

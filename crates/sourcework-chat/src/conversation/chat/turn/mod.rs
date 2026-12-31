@@ -176,13 +176,15 @@ pub(super) async fn run_stages(
     let preferences = request.tool_preferences.as_ref();
     let mut turn = prepare::prepare_turn(
         container,
-        request.conversation_id.clone(),
-        &request.message,
-        request.request_id.clone(),
-        request.model.as_ref(),
-        &request.attachment_image_ids,
-        preferences,
-        parent.as_ref(),
+        prepare::PrepareTurnInput {
+            conversation_id: request.conversation_id.clone(),
+            message: &request.message,
+            request_id: request.request_id.clone(),
+            request_override: request.model.as_ref(),
+            image_ids: &request.attachment_image_ids,
+            tool_preferences: preferences,
+            parent: parent.as_ref(),
+        },
         emit,
         &mut metrics,
     )
@@ -245,10 +247,12 @@ pub(super) async fn run_stages(
                 generate::generate_answer_outcome(
                     container,
                     &turn,
-                    flags,
-                    prompt,
-                    request,
-                    None,
+                    generate::GenerateTurnInput {
+                        flags,
+                        prompt,
+                        request,
+                        research: None,
+                    },
                     emit,
                     &mut metrics,
                 )
@@ -303,13 +307,15 @@ pub(super) async fn run_stages(
             generate::generate_answer_outcome(
                 container,
                 &turn,
-                flags,
-                prompt,
-                planned,
-                Some(research::Rounds {
-                    journal,
-                    start: None,
-                }),
+                generate::GenerateTurnInput {
+                    flags,
+                    prompt,
+                    request: planned,
+                    research: Some(research::Rounds {
+                        journal,
+                        start: None,
+                    }),
+                },
                 emit,
                 &mut metrics,
             )
@@ -426,10 +432,12 @@ async fn resume_stages(
     let generated = generate::generate_answer_outcome(
         container,
         &turn,
-        flags,
-        prompt,
-        planned,
-        Some(research::Rounds { journal, start }),
+        generate::GenerateTurnInput {
+            flags,
+            prompt,
+            request: planned,
+            research: Some(research::Rounds { journal, start }),
+        },
         emit,
         &mut metrics,
     )
@@ -505,13 +513,15 @@ async fn conclude(
             finalize::finalize_turn(
                 container,
                 turn,
-                answered.flags,
+                finalize::FinalizeContext {
+                    flags: answered.flags,
+                    router: answered.router,
+                    user_message_id: &answered.user_message_id,
+                    message_tokens: answered.message_tokens,
+                    flow_start: answered.flow_start,
+                },
                 generated,
-                answered.router,
-                &answered.user_message_id,
-                answered.message_tokens,
                 emit,
-                answered.flow_start,
                 metrics,
             )
             .await
@@ -528,10 +538,14 @@ async fn conclude(
                 if let Err(persist_error) = finalize::finalize_cancelled_turn(
                     container,
                     turn,
+                    finalize::FinalizeContext {
+                        flags: answered.flags,
+                        router: answered.router,
+                        user_message_id: &answered.user_message_id,
+                        message_tokens: answered.message_tokens,
+                        flow_start: answered.flow_start,
+                    },
                     partial,
-                    answered.router,
-                    &answered.user_message_id,
-                    answered.flow_start,
                     &metrics,
                 )
                 .await

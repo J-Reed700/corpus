@@ -66,15 +66,32 @@ async fn runs_on(
         .bind(only)
         .fetch_all(&mut *connection)
         .await?;
-    let mut runs = Vec::new();
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    let run_ids: Vec<String> = rows.iter().map(|row| row.get("id")).collect();
+    let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+    let mut details_by_run: std::collections::HashMap<String, Vec<Option<String>>> =
+        std::collections::HashMap::with_capacity(run_ids.len());
+    for batch in run_ids.chunks(batch_size) {
+        let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+            "SELECT run_id, detail_json FROM learning_practical_run_checks WHERE run_id IN (",
+        );
+        let mut separated = qb.separated(", ");
+        for run_id in batch {
+            separated.push_bind(run_id);
+        }
+        qb.push(") ORDER BY run_id, ordinal");
+        for check_row in qb.build().fetch_all(&mut *connection).await? {
+            let run_id: String = check_row.get("run_id");
+            let detail: Option<String> = check_row.get("detail_json");
+            details_by_run.entry(run_id).or_default().push(detail);
+        }
+    }
+    let mut runs = Vec::with_capacity(rows.len());
     for row in rows {
         let run_id: String = row.get("id");
-        let details = sqlx::query_scalar::<_, Option<String>>(
-            "SELECT detail_json FROM learning_practical_run_checks WHERE run_id=? ORDER BY ordinal",
-        )
-        .bind(&run_id)
-        .fetch_all(&mut *connection)
-        .await?;
+        let details = details_by_run.remove(&run_id).unwrap_or_default();
         let cases = details
             .iter()
             .flatten()
@@ -218,19 +235,31 @@ impl LearningPracticalRepository {
     ) -> Result<Vec<PracticeSessionSummaryDto>> {
         uuid(program_id, "program")?;
         let mut tx = self.db.begin_read().await?;
-        let rows = sqlx::query("SELECT s.*,a.title AS title FROM learning_exercise_sessions s JOIN learning_practical_activities a ON a.id=s.activity_id WHERE s.program_id=? ORDER BY s.created_at DESC,s.id DESC")
-            .bind(program_id)
-            .fetch_all(&mut *tx)
-            .await?;
-        let mut summaries = Vec::new();
+        let rows = sqlx::query(
+            "WITH last_submits AS (\
+                SELECT e.session_id, e.payload_json, \
+                       ROW_NUMBER() OVER (PARTITION BY e.session_id ORDER BY e.ordinal DESC) AS rn \
+                FROM learning_exercise_session_events e \
+                JOIN learning_exercise_sessions s ON s.id = e.session_id \
+                WHERE s.program_id = ? \
+                  AND e.kind = 'check' \
+                  AND json_extract(e.payload_json, '$.scope') = 'all'\
+             ) \
+             SELECT s.*, a.title AS title, ls.payload_json AS last_submit_payload_json \
+             FROM learning_exercise_sessions s \
+             JOIN learning_practical_activities a ON a.id = s.activity_id \
+             LEFT JOIN last_submits ls ON ls.session_id = s.id AND ls.rn = 1 \
+             WHERE s.program_id = ? \
+             ORDER BY s.created_at DESC, s.id DESC",
+        )
+        .bind(program_id)
+        .bind(program_id)
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut summaries = Vec::with_capacity(rows.len());
         for row in rows {
             let session = parse_row(&row)?;
-            let last_submit: Option<String> = sqlx::query_scalar(
-                "SELECT payload_json FROM learning_exercise_session_events WHERE session_id=? AND kind='check' AND json_extract(payload_json,'$.scope')='all' ORDER BY ordinal DESC LIMIT 1",
-            )
-            .bind(&session.id)
-            .fetch_optional(&mut *tx)
-            .await?;
+            let last_submit: Option<String> = row.try_get("last_submit_payload_json")?;
             let counts = last_submit
                 .as_deref()
                 .map(decode::<serde_json::Value>)

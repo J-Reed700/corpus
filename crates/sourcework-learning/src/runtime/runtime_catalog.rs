@@ -4,18 +4,21 @@
 //! learner- or model-provided image names or commands are accepted here.
 
 use crate::lab_runtime::{LearningContainerEngine, LearningLabLimits};
+use crate::runtime::io::bounded_read;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt};
 
 const ENGINE_TIMEOUT: Duration = Duration::from_secs(5);
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(20);
 const PULL_TIMEOUT: Duration = Duration::from_secs(600);
 const BUILD_TIMEOUT: Duration = Duration::from_secs(600);
+/// OOM & diagnostic-capture guard (32 KiB per stream): bounds stdout/stderr
+/// buffered from `docker`/`podman` inspect/pull/build subcommands while still
+/// draining the pipe to EOF so the daemon CLI never blocks on a full buffer.
 const MAX_COMMAND_OUTPUT: usize = 32 * 1024;
 const NODE_BASE_IMAGE_REF: &str =
     "node@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c";
@@ -200,25 +203,6 @@ fn normalize_resolved_image_id(engine: LearningContainerEngine, value: &str) -> 
     Ok(normalized)
 }
 
-async fn bounded_read<R: AsyncRead + Unpin>(
-    mut reader: R,
-    limit: usize,
-) -> std::io::Result<Vec<u8>> {
-    let mut output = Vec::with_capacity(limit.min(8 * 1024));
-    let mut chunk = [0u8; 8 * 1024];
-    loop {
-        let count = reader.read(&mut chunk).await?;
-        if count == 0 {
-            break;
-        }
-        let remaining = limit.saturating_sub(output.len());
-        if let Some(retained) = chunk.get(..count.min(remaining)) {
-            output.extend_from_slice(retained);
-        }
-    }
-    Ok(output)
-}
-
 struct CommandOutput {
     success: bool,
     stdout: Vec<u8>,
@@ -267,10 +251,10 @@ async fn run_engine_command(
             )));
         }
     };
-    let stdout = stdout_task
+    let (stdout, _) = stdout_task
         .await
         .map_err(|error| AppError::InternalError(error.to_string()))??;
-    let stderr = stderr_task
+    let (stderr, _) = stderr_task
         .await
         .map_err(|error| AppError::InternalError(error.to_string()))??;
     Ok(CommandOutput {

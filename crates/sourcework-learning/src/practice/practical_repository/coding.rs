@@ -31,6 +31,14 @@ mod reads;
 /// returns it.
 pub const PROBLEM_FILE: &str = "problem/problem.json";
 
+/// Typed payload for saving a learner's coding example alongside its reference verdict.
+pub struct CodingExampleInput<'a> {
+    pub ordinal: Option<u32>,
+    pub args: &'a [String],
+    pub expected: &'a str,
+    pub check: &'a ExampleCheck,
+}
+
 /// The name a plain enum is stored under.
 fn name_of<T: Serialize>(value: &T) -> Result<String> {
     match serde_json::to_value(value) {
@@ -361,18 +369,21 @@ impl LearningPracticalRepository {
         Ok(Applied::Done(moved))
     }
 
-    /// Stores a learner's example with the reference's verdict: a new row, or the row `ordinal` names.
+    /// Stores a learner's example with the reference's verdict: a new row, or the row `input.ordinal` names.
     pub async fn save_coding_example(
         &self,
         program_id: &str,
         session_id: &str,
         op: &CodingOp<'_>,
-        ordinal: Option<u32>,
-        args: &[String],
-        expected: &str,
-        check: &ExampleCheck,
+        input: CodingExampleInput<'_>,
         at: i64,
     ) -> Result<Applied<u32>> {
+        let CodingExampleInput {
+            ordinal,
+            args,
+            expected,
+            check,
+        } = input;
         uuid(session_id, "coding session")?;
         uuid(op.operation_id, "operation")?;
         uuid(program_id, "program")?;

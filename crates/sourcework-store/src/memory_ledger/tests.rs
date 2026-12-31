@@ -1,6 +1,6 @@
 use super::{
-    correct_memory_tx, forget_memory_tx, reactivate_memory_tx, remember_memory_tx, set_dates_tx,
-    verify_memory_tx, CorrectParams, ReactivateParams, RememberParams,
+    correct_memory_tx, forget_memory_tx, reactivate_memory_tx, remember_memory_tx, update_dates_tx,
+    verify_memory_tx, CorrectParams, MemoryAudit, ReactivateParams, RememberParams,
     MEMORY_POOL_SHARED_KINDS_SQL,
 };
 use sourcework_core::domain::conversation::memory::SHARED_POOL_MEMORY_KINDS;
@@ -164,15 +164,17 @@ async fn verify_and_set_dates_return_not_found_for_missing_item() {
     drop(tx);
 
     let mut tx = db.begin_write().await.unwrap();
-    let dates_err = set_dates_tx(
+    let dates_err = update_dates_tx(
         &mut tx,
         "missing-item-id",
         Some("2026-12-01T00:00:00Z"),
         Some("2027-01-01T00:00:00Z"),
-        &[&conv_id],
-        now,
-        "test_set_dates",
-        None,
+        MemoryAudit {
+            touch_conv_ids: &[&conv_id],
+            now,
+            operation: "test_set_dates",
+            event_operation_id: None,
+        },
     )
     .await
     .unwrap_err();
@@ -211,15 +213,17 @@ async fn verify_and_set_dates_return_not_found_for_missing_item() {
     verify_memory_tx(&mut tx, &item_id, &[&conv_id], now, "test_verify", None)
         .await
         .unwrap();
-    set_dates_tx(
+    update_dates_tx(
         &mut tx,
         &item_id,
         Some("2026-12-01T00:00:00Z"),
         Some("2027-01-01T00:00:00Z"),
-        &[&conv_id],
-        now,
-        "test_set_dates",
-        None,
+        MemoryAudit {
+            touch_conv_ids: &[&conv_id],
+            now,
+            operation: "test_set_dates",
+            event_operation_id: None,
+        },
     )
     .await
     .unwrap();

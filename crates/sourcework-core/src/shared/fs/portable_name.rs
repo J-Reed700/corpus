@@ -112,9 +112,6 @@ fn trim_end(value: &str) -> &str {
 }
 
 fn prefix_within(value: &str, max_bytes: usize) -> &str {
-    let mut end = max_bytes.min(value.len());
-    while !value.is_char_boundary(end) {
-        end -= 1;
-    }
+    let end = value.floor_char_boundary(max_bytes);
     value.get(..end).unwrap_or_default()
 }

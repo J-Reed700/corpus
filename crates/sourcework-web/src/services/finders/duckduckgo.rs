@@ -17,7 +17,7 @@ use crate::services::web::MIN_SITE_REQUEST_INTERVAL;
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
 
 /// Largest decoded result page accepted.
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+use super::STANDARD_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 
 /// The endpoints in the order they are tried. A later one is tried only
 /// when an earlier one answers as if it were gone (404, 410, or a server

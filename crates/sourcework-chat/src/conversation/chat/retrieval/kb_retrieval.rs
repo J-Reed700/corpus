@@ -66,19 +66,32 @@ struct NothingToSearch {
     scope_is_linked: bool,
 }
 
+/// Per-turn inputs and tuning parameters for [`run_kb_retrieval`].
+pub(super) struct KbRetrievalRequest<'a> {
+    pub(super) search_flags: super::SearchFlags,
+    /// The turn's evidence budget in tokens.
+    pub(super) evidence_tokens: usize,
+    /// The answering model's characters per token.
+    pub(super) chars_per_token: f64,
+    pub(super) tuning: &'a RetrievalTuningSettingsDto,
+    /// The turn's stop button, which the planner's model calls carry.
+    pub(super) cancel: &'a tokio_util::sync::CancellationToken,
+    pub(super) scope_snapshot: Option<&'a crate::conversation::chat::scope::ScopeSnapshot>,
+}
+
 pub(super) async fn run_kb_retrieval(
     container: &dyn ChatRuntime,
     turn: ChatTurn<'_>,
-    search_flags: super::SearchFlags,
-    // The turn's evidence budget in tokens, and the answering model's
-    // characters per token: together, how deep the search reads.
-    evidence_tokens: usize,
-    chars_per_token: f64,
-    tuning: &RetrievalTuningSettingsDto,
-    // The turn's stop button, which the planner's model calls carry.
-    cancel: &tokio_util::sync::CancellationToken,
-    scope_snapshot: Option<&crate::conversation::chat::scope::ScopeSnapshot>,
+    request: KbRetrievalRequest<'_>,
 ) -> super::KbRetrievalOutcome {
+    let KbRetrievalRequest {
+        search_flags,
+        evidence_tokens,
+        chars_per_token,
+        tuning,
+        cancel,
+        scope_snapshot,
+    } = request;
     let kb_start = Instant::now();
     let mut timings = super::RetrievalSubTimingMetrics::default();
     let resolved =

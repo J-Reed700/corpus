@@ -4,7 +4,7 @@ use super::prepare::PreparedTurn;
 use super::research::Rounds;
 use super::*;
 use crate::conversation::chat::tool_loop::{
-    run_agentic_tool_loop_with_partial, LoopRequest, PartialReply,
+    run_agentic_tool_loop_with_partial, LoopRequest, PartialReply, ToolLoopState,
 };
 use sourcework_core::application::services::harness::turn_work_summary::TurnWorkSummary;
 
@@ -30,9 +30,18 @@ pub(super) enum GenerateOutcome {
     },
 }
 
+/// Inputs required to execute Stage 6 answer generation.
+pub(super) struct GenerateTurnInput<'a> {
+    pub(super) flags: SearchFlags,
+    pub(super) prompt: RenderedPrompt,
+    pub(super) request: PlannedRequest,
+    pub(super) research: Option<Rounds<'a>>,
+}
+
 /// `research` saves each round of a research turn, and resumes one after the
 /// rounds it saved.
 #[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn generate_answer(
     container: &dyn ChatRuntime,
     turn: &PreparedTurn,
@@ -44,7 +53,16 @@ pub(super) async fn generate_answer(
     metrics: &mut ConversationFlowTimingMetrics,
 ) -> Result<GeneratedAnswer> {
     match generate_answer_outcome(
-        container, turn, flags, prompt, request, research, emit, metrics,
+        container,
+        turn,
+        GenerateTurnInput {
+            flags,
+            prompt,
+            request,
+            research,
+        },
+        emit,
+        metrics,
     )
     .await?
     {
@@ -54,18 +72,19 @@ pub(super) async fn generate_answer(
 }
 
 /// Runs generation while capturing any partial streamed reply on user cancellation.
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn generate_answer_outcome(
     container: &dyn ChatRuntime,
     turn: &PreparedTurn,
-    flags: SearchFlags,
-    prompt: RenderedPrompt,
-    request: PlannedRequest,
-    research: Option<Rounds<'_>>,
+    input: GenerateTurnInput<'_>,
     emit: &ChatEventSink,
     metrics: &mut ConversationFlowTimingMetrics,
 ) -> Result<GenerateOutcome> {
-    let mut prompt = prompt;
+    let GenerateTurnInput {
+        flags,
+        mut prompt,
+        request,
+        research,
+    } = input;
     let PlannedRequest {
         input,
         tools,
@@ -108,11 +127,13 @@ pub(super) async fn generate_answer_outcome(
                 ),
                 research,
             },
-            &turn.settings.llm.tool_output,
-            &mut prompt.sources,
-            &mut prompt.retrieval_trace,
-            pages_read,
-            turn.source.as_ref(),
+            ToolLoopState {
+                tool_output_settings: &turn.settings.llm.tool_output,
+                sources: &mut prompt.sources,
+                retrieval_trace: &mut prompt.retrieval_trace,
+                pages_already_read: pages_read,
+                source: turn.source.as_ref(),
+            },
             &mut partial_reply,
         )
         .await

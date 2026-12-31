@@ -244,10 +244,12 @@ pub async fn recall_for_turn(
                 scope,
                 candidate,
                 request,
-                &mut claimed,
-                &mut remaining,
-                max_bytes,
-                groups.len(),
+                PackBudget {
+                    claimed: &mut claimed,
+                    remaining: &mut remaining,
+                    max_bytes,
+                    selection_rank: groups.len(),
+                },
             )
             .await?
             {
@@ -287,17 +289,26 @@ pub async fn recall_for_turn(
 /// use the room. The one exception is a passage too long for the whole recall
 /// budget that would otherwise leave recall empty: it is cut to the budget,
 /// logged, and marked in its text so the model knows it reads a part.
-#[allow(clippy::too_many_arguments)]
+struct PackBudget<'a> {
+    claimed: &'a mut Vec<String>,
+    remaining: &'a mut usize,
+    max_bytes: usize,
+    selection_rank: usize,
+}
+
 async fn pack_group(
     port: &dyn ConversationMemoryReadPort,
     scope: &HistoryToolScope,
     candidate: &RecallCandidate,
     request: &RecallRequest<'_>,
-    claimed: &mut Vec<String>,
-    remaining: &mut usize,
-    max_bytes: usize,
-    selection_rank: usize,
+    budget: PackBudget<'_>,
 ) -> Result<Option<PassageGroup>> {
+    let PackBudget {
+        claimed,
+        remaining,
+        max_bytes,
+        selection_rank,
+    } = budget;
     if claimed.contains(&candidate.message_id) {
         // Already inside a neighbouring group; a second copy of it would
         // spend budget to say the same thing twice.

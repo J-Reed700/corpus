@@ -17,7 +17,7 @@ use crate::services::web::MIN_SITE_REQUEST_INTERVAL;
 
 pub(crate) const ID: FinderId = FinderId::from_static("site_discovery");
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+use super::COMPACT_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 
 pub(crate) const DESCRIPTOR: FinderDescriptor = FinderDescriptor {
     id: ID,

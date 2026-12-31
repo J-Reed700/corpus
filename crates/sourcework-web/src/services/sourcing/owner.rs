@@ -160,7 +160,7 @@ impl OwnerResolver {
                 let origin_strs: Vec<String> = origins.iter().map(|o| o.to_string()).collect();
                 if let Ok(json) = serde_json::to_string(&origin_strs) {
                     let updated_at = now.timestamp();
-                    let _ = owner_cache_repository::upsert(
+                    if let Err(error) = owner_cache_repository::upsert(
                         database,
                         &key,
                         &subject.name,
@@ -169,7 +169,14 @@ impl OwnerResolver {
                         source.as_str(),
                         updated_at,
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::warn!(
+                            key = %key,
+                            error = %error,
+                            "Failed to persist owner resolution cache entry"
+                        );
+                    }
                 }
             }
         }

@@ -3,6 +3,7 @@
 pub mod embedded_runtime;
 #[cfg(feature = "learning-labs")]
 mod guest;
+pub(crate) mod io;
 pub mod lab_runner;
 pub mod lab_runtime;
 pub mod python_runtime;

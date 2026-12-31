@@ -183,6 +183,39 @@ pub fn trimmed_non_empty(value: Option<String>) -> Option<String> {
         .filter(|trimmed| !trimmed.is_empty())
 }
 
+/// Wraps `content` in a Markdown fenced code block with optional `info` string
+/// using a backtick fence longer than any consecutive backtick run in `content`
+/// (at least three backticks) so nothing inside `content` can close the fence.
+pub fn wrap_code_fence(info: &str, content: &str) -> String {
+    let lines: Vec<&str> = content.lines().collect();
+    let longest_run = lines
+        .iter()
+        .map(|line| longest_backtick_run(line))
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat(longest_run.saturating_add(1).max(3));
+    let mut block = format!("{fence}{info}\n");
+    for line in lines {
+        block.push_str(line);
+        block.push('\n');
+    }
+    block.push_str(&fence);
+    block
+}
+
+fn longest_backtick_run(line: &str) -> usize {
+    let (mut longest, mut run) = (0usize, 0usize);
+    for ch in line.chars() {
+        if ch == '`' {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    longest
+}
+
 /// The body of a reply that starts with a ``` fence, without the fence, its
 /// language tag or the closing fence. Text that does not start with a fence is
 /// returned unchanged.
@@ -482,15 +515,9 @@ pub fn redact_log(input: &str) -> String {
 
 /// Largest byte index `<= index` that sits on a char boundary of `text`, so a
 /// byte-budgeted prefix can be sliced without panicking inside a multibyte
-/// character. `std::str::floor_char_boundary` is still unstable.
+/// character. Delegates to [`str::floor_char_boundary`].
 pub fn floor_char_boundary(text: &str, index: usize) -> usize {
-    if index >= text.len() {
-        return text.len();
-    }
-    (0..=index)
-        .rev()
-        .find(|&i| text.is_char_boundary(i))
-        .unwrap_or(0)
+    text.floor_char_boundary(index)
 }
 
 /// The longest prefix of `text` that is at most `max_bytes` long and ends on a
@@ -602,6 +629,28 @@ mod tests {
         assert_eq!(super::floor_char_boundary(text, 5), 5);
         assert_eq!(super::floor_char_boundary(text, 99), text.len());
         assert!(text.get(..super::floor_char_boundary(text, 4)).is_some());
+    }
+
+    #[test]
+    fn wrap_code_fence_uses_fence_longer_than_inner_backticks() {
+        assert_eq!(super::wrap_code_fence("text", "a = 1"), "```text\na = 1\n```");
+        assert_eq!(
+            super::wrap_code_fence("suggestion", "let a = 2;\n"),
+            "```suggestion\nlet a = 2;\n```"
+        );
+        assert_eq!(super::wrap_code_fence("suggestion", ""), "```suggestion\n```");
+        assert_eq!(
+            super::wrap_code_fence("suggestion", "\n"),
+            "```suggestion\n\n```"
+        );
+        assert_eq!(
+            super::wrap_code_fence("", "```\ninner\n```"),
+            "````\n```\ninner\n```\n````"
+        );
+        assert_eq!(
+            super::wrap_code_fence("", "use `x` here"),
+            "```\nuse `x` here\n```"
+        );
     }
 
     use super::*;

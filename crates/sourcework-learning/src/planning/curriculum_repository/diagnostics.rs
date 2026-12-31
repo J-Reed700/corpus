@@ -131,6 +131,34 @@ impl LearningCurriculumRepository {
             .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
         let accepted: LearningCurriculumRevision = decode(&accepted_json)?;
         let program = LearningRepository::get_on(&mut tx, &request.program_id).await?;
+        let mut outcome_ids_seen = std::collections::HashSet::new();
+        let mut outcome_ids: Vec<&str> = Vec::new();
+        for module in &accepted.modules {
+            for outcome in &module.outcome_ids {
+                if outcome_ids_seen.insert(outcome.as_str()) {
+                    outcome_ids.push(outcome.as_str());
+                }
+            }
+        }
+        let mut outcome_titles: std::collections::HashMap<String, String> =
+            std::collections::HashMap::with_capacity(outcome_ids.len());
+        let batch_size =
+            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        for batch in outcome_ids.chunks(batch_size) {
+            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT id, title FROM learning_outcome_definitions WHERE program_id=",
+            );
+            qb.push_bind(&request.program_id);
+            qb.push(" AND id IN (");
+            let mut separated = qb.separated(", ");
+            for outcome_id in batch {
+                separated.push_bind(*outcome_id);
+            }
+            qb.push(")");
+            for row in qb.build().fetch_all(&mut *tx).await? {
+                outcome_titles.insert(row.get("id"), row.get("title"));
+            }
+        }
         let mut prompts = Vec::new();
         for module in &accepted.modules {
             let source_module = program.modules.iter().find(|source| source.id == module.id);
@@ -151,14 +179,7 @@ impl LearningCurriculumRepository {
                 .into_iter()
                 .collect();
             for outcome in &module.outcome_ids {
-                let title = sqlx::query_scalar::<_, String>(
-                    "SELECT title FROM learning_outcome_definitions WHERE program_id=? AND id=?",
-                )
-                .bind(&request.program_id)
-                .bind(outcome)
-                .fetch_optional(&mut *tx)
-                .await?
-                .ok_or_else(|| {
+                let title = outcome_titles.get(outcome).cloned().ok_or_else(|| {
                     AppError::InvalidState(
                         "Accepted curriculum references a missing learning outcome.".into(),
                     )

@@ -20,7 +20,7 @@ use super::{answered, cause_of, failed, rank_of, repository_origin, Fetched, Fin
 use crate::services::identity;
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+use super::COMPACT_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const API: &str = "https://crates.io";
 
 pub(crate) const ID: FinderId = FinderId::from_static("crates_io");

@@ -20,7 +20,7 @@ use crate::services::web::{read_text_bounded, MIN_SITE_REQUEST_INTERVAL};
 use sourcework_core::shared::error::WithCauses;
 
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+use super::STANDARD_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 const API: &str = "https://api.tavily.com";
 
 pub(crate) const ID: FinderId = FinderId::from_static("tavily");

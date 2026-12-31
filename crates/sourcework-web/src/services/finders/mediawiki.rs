@@ -17,7 +17,7 @@ use crate::services::identity;
 pub(crate) const RESULTS_PER_PAGE: usize = 10;
 
 /// Largest decoded API response accepted.
-pub(crate) const MAX_BODY_BYTES: usize = 1024 * 1024;
+use super::COMPACT_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 
 /// One wiki's search: its API root, the address its articles live under, and
 /// the finder that asks it.
