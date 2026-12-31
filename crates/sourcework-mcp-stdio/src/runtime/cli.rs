@@ -63,7 +63,7 @@ Options:
                            [default: http://127.0.0.1:7420/mcp]
   --token-file <path>      File containing bearer token; on Unix must be mode 0600
                            (env: SOURCEWORK_HUB_TOKEN_FILE)
-  --account <name>         OS keychain account under service tech.lattice.hub
+  --account <name>         OS keychain account under service tech.sourcework.hub
                            (env: SOURCEWORK_HUB_ACCOUNT) [default: default]
   --allow-insecure-http    Permit plain http:// to non-loopback hosts
                            (env: SOURCEWORK_HUB_ALLOW_INSECURE_HTTP=1)
@@ -72,7 +72,7 @@ Options:
 Token resolution order (never accepted on argv to avoid leaking via ps):
   1. SOURCEWORK_HUB_TOKEN environment variable
   2. --token-file / SOURCEWORK_HUB_TOKEN_FILE
-  3. OS keychain (service: tech.lattice.hub)
+  3. OS keychain (service: tech.sourcework.hub)
 "
 }
 

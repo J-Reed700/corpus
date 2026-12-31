@@ -174,7 +174,7 @@ fn main() -> Res<()> {
         .tempdir()?;
     let home = workdir.path().join("home");
     std::fs::create_dir_all(&home)?;
-    sourcework_core::shared::fs::roots::use_home_at(home.join(".lattice"));
+    sourcework_core::shared::fs::roots::use_home_at(home.join(".sourcework"));
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()

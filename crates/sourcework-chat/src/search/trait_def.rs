@@ -63,7 +63,7 @@ impl HybridSearchTrait for HybridSearchUseCase {
 /// The library's orchestrator over a passage index's own storage.
 ///
 /// Only the three stores are given: the reranker and the chunk repository
-/// are the library's and read `lattice.db`, and a passage
+/// are the library's and read `sourcework.db`, and a passage
 /// index's rows are authoritative for its own passages. Fusion, branch
 /// depth and the vector floor are the library's constants, so a folder or
 /// course is ranked the way the library is.

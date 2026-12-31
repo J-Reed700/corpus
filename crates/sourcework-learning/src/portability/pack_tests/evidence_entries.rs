@@ -107,7 +107,7 @@ async fn a_missing_or_extra_evidence_table_is_rejected() -> Result<()> {
         ("missing", missing, "missing study_reviews"),
         ("extra", extra, "unexpected table"),
     ] {
-        let file = fresh_dir.path().join(format!("{name}.lattice-learning"));
+        let file = fresh_dir.path().join(format!("{name}.sourcework-learning"));
         tokio::fs::write(&file, bytes).await?;
         let error = fresh_packs
             .preview(&preview_request(

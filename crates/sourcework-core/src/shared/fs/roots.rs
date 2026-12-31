@@ -1,26 +1,38 @@
 //! Storage roots Sourcework keeps outside the app data directory.
 //!
 //! Everything else lives under the platform app data directory that Tauri
-//! resolves (`lattice.db`, search indexes, `folder-index/`, `learning-packs/`).
+//! resolves (`sourcework.db`, search indexes, `folder-index/`, `learning-packs/`).
 //! The two roots here hold user content that a backup must carry, so every
 //! owner and the backup writer resolve them from this one place.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, PoisonError, RwLock};
 
 use crate::shared::environment;
 use crate::shared::error::{AppError, Result};
 
-/// When set and not empty, replaces `~/.lattice` as the parent of every root
-/// below, and puts the default vault at `<SOURCEWORK_HOME>/Lattice` instead of
-/// `~/Lattice`. A second copy of the app on one machine sets it to a folder of
+pub mod former;
+
+/// The app's id, as in `tauri.conf.json`: the operating system names the app
+/// data directory after it.
+pub const APP_ID: &str = "tech.sourcework.desktop";
+/// The library database's file name in the app data directory.
+const DATABASE_FILE: &str = "sourcework.db";
+/// The parent of every root below, in the user's home.
+const HOME_FOLDER: &str = ".sourcework";
+/// The vault nobody chose a folder for.
+const VAULT_FOLDER: &str = "Sourcework";
+
+/// When set and not empty, replaces `~/.sourcework` as the parent of every root
+/// below, and puts the default vault at `<SOURCEWORK_HOME>/Sourcework` instead of
+/// `~/Sourcework`. A second copy of the app on one machine sets it to a folder of
 /// its own, so neither collects or writes into the other's files.
 pub const SOURCEWORK_HOME_ENV: &str = "SOURCEWORK_HOME";
 
 enum Home {
     /// A folder of the process's own, under the system temp folder.
     Scratch,
-    /// `~/.lattice`, unless `SOURCEWORK_HOME` moves it.
+    /// `~/.sourcework`, unless `SOURCEWORK_HOME` moves it.
     Users,
     /// This folder, whatever `SOURCEWORK_HOME` says.
     At(PathBuf),
@@ -34,7 +46,7 @@ fn choose_home(home: Home) {
     *HOME.write().unwrap_or_else(PoisonError::into_inner) = home;
 }
 
-/// Let this process use `~/.lattice` when `SOURCEWORK_HOME` is not set. Only the
+/// Let this process use `~/.sourcework` when `SOURCEWORK_HOME` is not set. Only the
 /// app's own entry points call it: any other process (a test, an eval) gets a
 /// scratch home of its own, so none can write into the user's library.
 pub fn use_the_users_home() {
@@ -48,7 +60,7 @@ pub fn use_home_at(dir: PathBuf) {
     choose_home(Home::At(dir));
 }
 
-/// `$SOURCEWORK_HOME`, else `~/.lattice` for the app and a scratch home for any
+/// `$SOURCEWORK_HOME`, else `~/.sourcework` for the app and a scratch home for any
 /// other process: the parent of every root below.
 fn sourcework_home() -> Result<PathBuf> {
     if let Some(home) = moved_home() {
@@ -59,7 +71,7 @@ fn sourcework_home() -> Result<PathBuf> {
     }
     let home = dirs::home_dir()
         .ok_or_else(|| AppError::InvalidState("Cannot determine home directory".to_string()))?;
-    Ok(home.join(".lattice"))
+    Ok(home.join(HOME_FOLDER))
 }
 
 fn uses_the_users_home() -> bool {
@@ -87,33 +99,33 @@ fn scratch_home() -> &'static PathBuf {
     SCRATCH.get_or_init(|| {
         std::env::temp_dir()
             .join(format!("sourcework-scratch-home-{}", uuid::Uuid::new_v4()))
-            .join(".lattice")
+            .join(HOME_FOLDER)
     })
 }
 
 /// Holds the id of the database that owns the files in the roots below:
-/// `~/.lattice/owner`.
+/// `~/.sourcework/owner`.
 pub fn library_owner_file() -> Result<PathBuf> {
     Ok(sourcework_home()?.join("owner"))
 }
 
-/// Content-addressed copies of imported files: `~/.lattice/files/{sha256}/{name}`.
+/// Content-addressed copies of imported files: `~/.sourcework/files/{sha256}/{name}`.
 pub fn library_root() -> Result<PathBuf> {
     Ok(sourcework_home()?.join("files"))
 }
 
-/// Archived web pages that web documents and citations open: `~/.lattice/web-archive`.
+/// Archived web pages that web documents and citations open: `~/.sourcework/web-archive`.
 pub fn web_archive_root() -> Result<PathBuf> {
     Ok(sourcework_home()?.join("web-archive"))
 }
 
-/// Frozen copies of cited web pages: `~/.lattice/web-snapshots/<id>.html`.
+/// Frozen copies of cited web pages: `~/.sourcework/web-snapshots/<id>.html`.
 pub fn web_snapshots_root() -> Result<PathBuf> {
     Ok(sourcework_home()?.join("web-snapshots"))
 }
 
 /// The markdown vault: the configured path, or when the setting is empty
-/// `<SOURCEWORK_HOME>/Lattice` if that is set, else `~/Lattice` for the app and
+/// `<SOURCEWORK_HOME>/Sourcework` if that is set, else `~/Sourcework` for the app and
 /// `Sourcework` beside the scratch sourcework home for any other process.
 pub fn resolve_vault_root(configured: &str) -> Option<PathBuf> {
     let trimmed = configured.trim();
@@ -121,36 +133,40 @@ pub fn resolve_vault_root(configured: &str) -> Option<PathBuf> {
         return Some(PathBuf::from(trimmed));
     }
     if let Some(home) = moved_home() {
-        return Some(home.join("Lattice"));
+        return Some(home.join(VAULT_FOLDER));
     }
     if !uses_the_users_home() {
-        return scratch_home().parent().map(|home| home.join("Lattice"));
+        return scratch_home().parent().map(|home| home.join(VAULT_FOLDER));
     }
-    dirs::home_dir().map(|h| h.join("Lattice"))
+    dirs::home_dir().map(|h| h.join(VAULT_FOLDER))
 }
 
-/// Pictures assistant answers show inline: `~/.lattice/chat-images/<id>.<ext>`.
+/// Pictures assistant answers show inline: `~/.sourcework/chat-images/<id>.<ext>`.
 pub fn chat_images_root() -> Result<PathBuf> {
     Ok(sourcework_home()?.join("chat-images"))
 }
 
 /// The app's log folder: `<SOURCEWORK_HOME>/logs` if that is set, else
-/// `<local data dir>/lattice/logs`. Logs are not library content: no backup
+/// `<local data dir>/sourcework/logs`. Logs are not library content: no backup
 /// carries them.
 pub fn log_root() -> PathBuf {
     match moved_home() {
         Some(home) => home.join("logs"),
         None => dirs::data_local_dir()
             .unwrap_or_else(std::env::temp_dir)
-            .join("lattice")
+            .join("sourcework")
             .join("logs"),
     }
+}
+
+/// The library database in `data_dir`.
+pub fn database_file(data_dir: &Path) -> PathBuf {
+    data_dir.join(DATABASE_FILE)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     /// Set on a child copy of this test binary so that [`print_roots`] runs;
     /// [`CLAIMED`] as its value makes the child claim the user's home first, and
@@ -262,15 +278,15 @@ mod tests {
     fn the_app_that_claims_the_users_home_gets_its_vault_by_default() {
         assert_eq!(
             default_vault_of_child(CLAIMED),
-            Some(dirs::home_dir().unwrap().join("Lattice"))
+            Some(dirs::home_dir().unwrap().join("Sourcework"))
         );
     }
 
     /// A test that saves a note with no vault configured must not write into
-    /// the user's own `~/Lattice`.
+    /// the user's own `~/Sourcework`.
     #[test]
     fn a_process_that_has_not_claimed_the_users_home_gets_a_scratch_vault_by_default() {
-        let users = dirs::home_dir().unwrap().join("Lattice");
+        let users = dirs::home_dir().unwrap().join("Sourcework");
         let vault = default_vault_of_child("1").expect("a default vault");
         assert!(
             !vault.starts_with(&users),
@@ -286,7 +302,7 @@ mod tests {
         for probe in [CLAIMED, "1"] {
             assert_eq!(
                 vault_of_child(probe, Some(second.to_str().unwrap()), ""),
-                Some(second.join("Lattice")),
+                Some(second.join("Sourcework")),
                 "probe {probe}"
             );
         }
@@ -294,7 +310,7 @@ mod tests {
 
     #[test]
     fn an_empty_sourcework_home_leaves_the_default_vault_as_if_unset() {
-        let users = dirs::home_dir().unwrap().join("Lattice");
+        let users = dirs::home_dir().unwrap().join("Sourcework");
         assert_eq!(
             vault_of_child(CLAIMED, Some(""), ""),
             Some(users.clone()),
@@ -302,7 +318,7 @@ mod tests {
         );
         let vault = vault_of_child("1", Some(""), "").expect("a default vault");
         assert_ne!(vault, users);
-        assert!(vault.ends_with("Lattice"));
+        assert!(vault.ends_with("Sourcework"));
     }
 
     #[test]
@@ -348,7 +364,7 @@ mod tests {
 
     #[test]
     fn the_app_that_claims_the_users_home_gets_dot_sourcework() {
-        let users = dirs::home_dir().unwrap().join(".lattice");
+        let users = dirs::home_dir().unwrap().join(".sourcework");
         assert_eq!(roots_of_child(None, CLAIMED), all_under(&users));
         let dir = tempfile::tempdir().unwrap();
         let second = dir.path().join("second");
@@ -370,7 +386,7 @@ mod tests {
             assert_eq!(roots_of_child(configured, probe), all_under(&chosen));
             assert_eq!(
                 vault_of_child(probe, configured, ""),
-                Some(chosen.join("Lattice"))
+                Some(chosen.join("Sourcework"))
             );
         }
     }
@@ -380,7 +396,7 @@ mod tests {
     /// pointed only `HOME` at a scratch folder imported into the real one.
     #[test]
     fn a_process_that_has_not_claimed_the_users_home_gets_a_scratch_home() {
-        let users = dirs::home_dir().unwrap().join(".lattice");
+        let users = dirs::home_dir().unwrap().join(".sourcework");
         for configured in [None, Some("")] {
             let roots = roots_with(configured);
             assert_eq!(roots.len(), 6, "{configured:?}");
@@ -399,8 +415,8 @@ mod tests {
         let library = library_root().expect("home directory");
         let archive = web_archive_root().expect("home directory");
         assert_eq!(library.parent(), archive.parent());
-        assert!(library.ends_with(".lattice/files"));
-        assert!(archive.ends_with(".lattice/web-archive"));
+        assert!(library.ends_with(".sourcework/files"));
+        assert!(archive.ends_with(".sourcework/web-archive"));
     }
 
     #[test]
@@ -413,7 +429,7 @@ mod tests {
     fn resolve_vault_root_falls_back_to_default_on_empty_string() {
         let root = resolve_vault_root("");
         if let Some(p) = root {
-            assert!(p.ends_with("Lattice"));
+            assert!(p.ends_with("Sourcework"));
         }
     }
 
@@ -421,7 +437,7 @@ mod tests {
     fn resolve_vault_root_treats_whitespace_as_empty() {
         let root = resolve_vault_root("   ");
         if let Some(p) = root {
-            assert!(p.ends_with("Lattice"));
+            assert!(p.ends_with("Sourcework"));
         }
     }
 }

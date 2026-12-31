@@ -324,6 +324,8 @@ ensure_rust() {
 
 # Node.js installed by this script lives here, outside any system path.
 TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/sourcework/toolchain"
+# Where it was while the app was called Lattice; ensure_node moves it once.
+FORMER_TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/lattice/toolchain"
 
 # package.json "engines.node" when present, otherwise what Vite 8 accepts
 # (the README's "Node.js 20.19+ or 22.12+").
@@ -350,6 +352,11 @@ node_satisfies() {
 }
 
 ensure_node() {
+  if [[ "$MODE" != check && -d "$FORMER_TOOLCHAIN_DIR" && ! -e "$TOOLCHAIN_DIR" ]]; then
+    mkdir -p "$(dirname "$TOOLCHAIN_DIR")"
+    mv "$FORMER_TOOLCHAIN_DIR" "$TOOLCHAIN_DIR"
+    rmdir "$(dirname "$FORMER_TOOLCHAIN_DIR")" 2>/dev/null || true
+  fi
   local own
   own="$(ls -d "$TOOLCHAIN_DIR"/node-v"$NODE_MAJOR".*/bin 2>/dev/null | sort -V | tail -n1 || true)"
   [[ -n "$own" ]] && export PATH="$own:$PATH"
@@ -547,7 +554,20 @@ install_app() {
       local apps=/Applications
       [[ -w "$apps" ]] || apps="$HOME/Applications"
       mkdir -p "$apps"
-      osascript -e 'tell application id "tech.lattice.app" to quit' >/dev/null 2>&1 || true
+      local id
+      for id in tech.sourcework.desktop tech.lattice.app; do
+        osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
+      done
+      # Wait briefly for graceful quit so the newly launched app does not race
+      # the old process's library lock on first start.
+      local waited=0
+      while (( waited < 25 )); do
+        if ! pgrep -f '/Contents/MacOS/(sourcework|lattice)-desktop' >/dev/null 2>&1; then
+          break
+        fi
+        sleep 0.2
+        waited=$((waited + 1))
+      done
       step "Installing Sourcework.app into $apps"
       rm -rf "$apps/Sourcework.app"
       ditto "$artifact" "$apps/Sourcework.app"

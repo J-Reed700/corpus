@@ -24,7 +24,7 @@ pub const LEARNING_PACK_FORMAT: &str = "lattice.learning-pack";
 // course's deep dives, an entry of their own. Only this version imports:
 // both computers run the same build, which `schema_version` proves.
 pub const LEARNING_PACK_VERSION: u32 = 7;
-/// Physical in-memory OOM and untrusted `.lattice-learning` archive decompression-bomb
+/// Physical in-memory OOM and untrusted `.sourcework-learning` archive decompression-bomb
 /// security guards (`100,000` entries, `256 MiB` single entry, `1 GiB` total decompressed /
 /// compressed buffer), enforced symmetrically on encode and decode so every archive Sourcework
 /// exports is guaranteed to re-import cleanly.
@@ -497,7 +497,7 @@ pub fn encode_learning_pack_with_manifest(
     Ok((compressed, manifest))
 }
 
-/// Decodes an untrusted `.lattice-learning` archive, enforcing tar/zstd decompression-bomb
+/// Decodes an untrusted `.sourcework-learning` archive, enforcing tar/zstd decompression-bomb
 /// security bounds (`MAX_COMPRESSED_BYTES`, `MAX_TOTAL_BYTES`, `MAX_ENTRY_BYTES`, `MAX_ENTRIES`)
 /// before materializing entries in memory.
 pub fn decode_learning_pack(compressed: &[u8]) -> Result<DecodedLearningPack> {

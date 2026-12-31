@@ -140,7 +140,7 @@ fn main() -> Res<()> {
     std::fs::create_dir_all(&home)?;
     // Point Sourcework's storage roots at the scratch directory without mutating
     // process-wide environment variables.
-    sourcework_core::shared::fs::roots::use_home_at(home.join(".lattice"));
+    sourcework_core::shared::fs::roots::use_home_at(home.join(".sourcework"));
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()

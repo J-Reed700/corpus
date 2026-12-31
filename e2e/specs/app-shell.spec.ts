@@ -415,7 +415,7 @@ test('opens imported PDF bytes in the library and renders pages after reopening'
   const bytes = process.env.SOURCEWORK_PREVIEW_PDF
     ? Array.from(await readFile(process.env.SOURCEWORK_PREVIEW_PDF))
     : makePreviewPdf();
-  const filePath = `/home/test/.lattice/files/${'a'.repeat(64)}/preview.pdf`;
+  const filePath = `/home/test/.sourcework/files/${'a'.repeat(64)}/preview.pdf`;
   await mockCommands(page, ({ settings, bytes, filePath }) => {
     return {
       get_settings: () => settings,
@@ -474,7 +474,7 @@ test.describe('Library collections', () => {
     await mockCommands(page, settings => {
       const documents = ['Field guide.pdf', 'Interview notes.pdf', 'Planning.pdf'].map((fileName, index) => ({
         id: `collection-doc-${index}`, fileName,
-        filePath: `/home/test/.lattice/files/${String(index).repeat(64)}/${fileName}`,
+        filePath: `/home/test/.sourcework/files/${String(index).repeat(64)}/${fileName}`,
         fileType: 'pdf', category: 'Document', language: 'en', wordCount: 1200 + index * 200, web: false, typeBucket: 'PDF',
         modifiedAt: '2026-09-15T00:00:00Z', indexedAt: '2026-09-15T00:00:00Z',
       }));
@@ -663,7 +663,7 @@ test('theme text and destructive actions keep readable contrast', async ({ page 
 });
 
 test('HTML and code previews follow light and dark themes', async ({ page }, testInfo) => {
-  const fileRoot = `/home/test/.lattice/files/${'b'.repeat(64)}`;
+  const fileRoot = `/home/test/.sourcework/files/${'b'.repeat(64)}`;
   await mockCommands(page, ({ settings, fileRoot }) => {
     return {
       get_settings: () => settings,
@@ -1881,7 +1881,7 @@ test('cancels a 43-document deletion after the pending document completes', asyn
   await mockCommands(page, settings => {
     let documents = Array.from({ length: 43 }, (_, index) => ({
       id: `delete-${index}`, fileName: `Delete ${index}.pdf`,
-      filePath: `/home/test/.lattice/files/${String(index).padStart(64, '0')}/Delete ${index}.pdf`,
+      filePath: `/home/test/.sourcework/files/${String(index).padStart(64, '0')}/Delete ${index}.pdf`,
       fileType: 'pdf', category: 'Document', language: 'en', wordCount: 100, web: false, typeBucket: 'PDF',
       modifiedAt: '2026-09-15T00:00:00Z', indexedAt: '2026-09-15T00:00:00Z',
     }));

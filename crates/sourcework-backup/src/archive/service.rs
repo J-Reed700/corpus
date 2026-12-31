@@ -54,7 +54,7 @@ pub struct ArchiveService {
     restorer: Arc<ArchiveRestorer>,
     key_store: Arc<MasterKeyStore>,
     app_data_dir: PathBuf,
-    /// The folder holding `lattice.db`. Separate from `app_data_dir` because
+    /// The folder holding `sourcework.db`. Separate from `app_data_dir` because
     /// the cloud-corruption warning follows the *database file*: SQLite is
     /// what a sync client tears apart, and it is the database's own directory
     /// that has to be outside one.

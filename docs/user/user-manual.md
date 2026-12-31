@@ -307,7 +307,7 @@ If saving fails, **Retry saving** keeps the finished synthesis without running
 the model again.
 
 To keep plain Markdown copies of your notes outside Sourcework, turn on
-**Mirror notes to disk** in **Settings → Storage & Backups → Vault**. Notes go to `~/Lattice` unless
+**Mirror notes to disk** in **Settings → Storage & Backups → Vault**. Notes go to `~/Sourcework` unless
 you choose another folder. Turn on **Watch for external edits** to bring
 changes made in another editor back into Sourcework (takes effect after a
 restart).
@@ -1032,7 +1032,7 @@ models.
 
 ### Encrypted off-device backup
 
-**Set up encrypted backup** writes an encrypted archive (`.lattice-backup`) to a
+**Set up encrypted backup** writes an encrypted archive (`.sourcework-backup`) to a
 folder you choose, such as a folder synced by your cloud storage service. Setup
 takes five steps:
 
@@ -1062,15 +1062,17 @@ conversation, use **Copy conversation as Markdown** from its menu in Chat.
 
 | What | macOS | Windows | Ubuntu |
 | --- | --- | --- | --- |
-| Data folder: database (`lattice.db`), settings, backups, exports, Explorer folder indexes | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
-| Copies of imported files | `~/.lattice/files/` | `%USERPROFILE%\.lattice\files\` | `~/.lattice/files/` |
-| Downloaded models | `~/.cache/lattice/models/` | `%USERPROFILE%\.cache\lattice\models\` | `~/.cache/lattice/models/` |
-| Logs (one file per day, about a week kept) | `~/Library/Application Support/lattice/logs/` | `%LOCALAPPDATA%\lattice\logs\` | `~/.local/share/lattice/logs/` |
-| Markdown mirror of notes (if turned on) | `~/Lattice/` | `%USERPROFILE%\Lattice\` | `~/Lattice/` |
+| Data folder: database (`sourcework.db`), settings, backups, exports, Explorer folder indexes | `~/Library/Application Support/tech.sourcework.desktop/` | `%APPDATA%\tech.sourcework.desktop\` | `~/.local/share/tech.sourcework.desktop/` |
+| Copies of imported files | `~/.sourcework/files/` | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` |
+| Downloaded models | `~/.cache/sourcework/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` |
+| Logs (one file per day, about a week kept) | `~/Library/Application Support/sourcework/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/sourcework/logs/` |
+| Markdown mirror of notes (if turned on) | `~/Sourcework/` | `%USERPROFILE%\Sourcework\` | `~/Sourcework/` |
 
-Sourcework is pre-release and doesn't migrate data from earlier pre-release builds.
-If a new build can't open your database, quit Sourcework, move `lattice.db` aside,
-and start again; then restore what you need from an export or backup.
+Sourcework updates your library when a new version needs it to, and keeps a copy in
+`backups/` before the first update. It opens libraries made by Lattice, its former
+name, on or after 16 September 2026; see [Moving from Lattice](faq.md#moving-from-lattice).
+If it can't open yours, your data is still there: see
+[Troubleshooting](troubleshooting.md#sourcework-cant-open-or-update-your-library).
 
 ---
 

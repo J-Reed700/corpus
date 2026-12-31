@@ -121,9 +121,9 @@ async fn every_course_gets_one_file_and_failures_do_not_stop_the_rest() -> Resul
     assert_eq!(
         files(folder.path())?,
         [
-            "Draft chemistry.lattice-learning",
-            "Statistics (2).lattice-learning",
-            "Statistics.lattice-learning",
+            "Draft chemistry.sourcework-learning",
+            "Statistics (2).sourcework-learning",
+            "Statistics.sourcework-learning",
         ]
     );
     for row in &result.exported {
@@ -172,7 +172,7 @@ async fn a_retried_batch_replays_instead_of_writing_duplicates() -> Result<()> {
     let written = files(folder.path())?;
     assert_eq!(
         written,
-        ["Geometry.lattice-learning", "Poetry.lattice-learning"]
+        ["Geometry.sourcework-learning", "Poetry.sourcework-learning"]
     );
 
     // A batch interrupted before it was recorded replays course by course.
@@ -267,7 +267,7 @@ async fn a_retry_rewrites_a_pack_deleted_since_the_first_run() -> Result<()> {
     decode_learning_pack(&tokio::fs::read(&deleted).await?)?;
     assert_eq!(
         files(folder.path())?,
-        ["Geometry.lattice-learning", "Poetry.lattice-learning"]
+        ["Geometry.sourcework-learning", "Poetry.sourcework-learning"]
     );
     // The rewritten pack replaces the stale record rather than adding one.
     let recorded: Vec<String> =

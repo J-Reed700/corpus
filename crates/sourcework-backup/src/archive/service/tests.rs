@@ -153,7 +153,7 @@ async fn document_count(db_path: &Path) -> i64 {
     count.0
 }
 
-/// Never the real keyring and never `~/.lattice/files`: this test writes
+/// Never the real keyring and never `~/.sourcework/files`: this test writes
 /// and restores real files, and it must only ever touch its own tempdirs.
 fn isolated_key_store(app_data_dir: &Path) -> Arc<MasterKeyStore> {
     Arc::new(MasterKeyStore::with_service(
@@ -196,7 +196,7 @@ async fn archive_round_trip_restores_database() {
         .join("an-article-abc123");
     std::fs::create_dir_all(&article_dir).unwrap();
     std::fs::write(article_dir.join("page.html"), b"<html>snapshot</html>").unwrap();
-    // A frozen page copy, beside the web archive as in `~/.lattice`.
+    // A frozen page copy, beside the web archive as in `~/.sourcework`.
     let web_snapshots_root = source.path().join("web-snapshots");
     std::fs::create_dir_all(&web_snapshots_root).unwrap();
     std::fs::write(
@@ -204,7 +204,7 @@ async fn archive_round_trip_restores_database() {
         b"<html>frozen</html>",
     )
     .unwrap();
-    // A chat picture, beside the web archive as in `~/.lattice`.
+    // A chat picture, beside the web archive as in `~/.sourcework`.
     let chat_images_root = source.path().join("chat-images");
     std::fs::create_dir_all(&chat_images_root).unwrap();
     std::fs::write(
@@ -213,7 +213,7 @@ async fn archive_round_trip_restores_database() {
     )
     .unwrap();
 
-    let db_path = app_data.join("lattice.db");
+    let db_path = app_data.join("sourcework.db");
     let pool = seeded_pool(&db_path, 3).await;
     let db = Database::new(pool.clone());
     // An import in flight when the backup is taken.
@@ -312,7 +312,7 @@ async fn archive_round_trip_restores_database() {
     let target_web_archive_root = target.path().join("web-archive");
     std::fs::create_dir_all(&target_app_data).unwrap();
 
-    let target_db = target_app_data.join("lattice.db");
+    let target_db = target_app_data.join("sourcework.db");
     let target_pool = seeded_pool(&target_db, 0).await;
     let target_key_store = isolated_key_store(&target_app_data);
     let target_settings: Arc<dyn SettingsRepositoryPort> = Arc::new(MockSettingsRepository::new());
@@ -462,7 +462,7 @@ fn scratch_dir_guard_cleans_up_on_drop() {
     let dir = tempfile::tempdir().unwrap();
     let scratch = ArchiveConfig::scratch_dir(dir.path());
     std::fs::create_dir_all(&scratch).unwrap();
-    std::fs::write(scratch.join("lattice.db"), b"plaintext db").unwrap();
+    std::fs::write(scratch.join("sourcework.db"), b"plaintext db").unwrap();
 
     let guard = super::super::ScratchDirGuard::new(scratch.clone());
     assert!(scratch.exists());
@@ -479,7 +479,7 @@ fn scratch_dir_guard_disarm_preserves_directory() {
     let dir = tempfile::tempdir().unwrap();
     let scratch = ArchiveConfig::scratch_dir(dir.path());
     std::fs::create_dir_all(&scratch).unwrap();
-    std::fs::write(scratch.join("lattice.db"), b"plaintext db").unwrap();
+    std::fs::write(scratch.join("sourcework.db"), b"plaintext db").unwrap();
 
     let mut guard = super::super::ScratchDirGuard::new(scratch.clone());
     guard.disarm();
@@ -496,7 +496,7 @@ async fn scratch_dir_guard_cleanup_async_removes_directory() {
     let dir = tempfile::tempdir().unwrap();
     let scratch = ArchiveConfig::scratch_dir(dir.path());
     std::fs::create_dir_all(&scratch).unwrap();
-    std::fs::write(scratch.join("lattice.db"), b"plaintext db").unwrap();
+    std::fs::write(scratch.join("sourcework.db"), b"plaintext db").unwrap();
 
     let guard = super::super::ScratchDirGuard::new(scratch.clone());
     guard.cleanup_async("test").await;
@@ -521,7 +521,7 @@ async fn sweep_backup_scratch_removes_stale_crash_dirs() {
     let stale_b = ArchiveConfig::scratch_dir(dir.path());
     std::fs::create_dir_all(&stale_a).unwrap();
     std::fs::create_dir_all(stale_b.join("payload")).unwrap();
-    std::fs::write(stale_a.join("lattice.db"), b"crashed backup db").unwrap();
+    std::fs::write(stale_a.join("sourcework.db"), b"crashed backup db").unwrap();
     std::fs::write(stale_b.join("payload").join("doc.bin"), b"crashed restore").unwrap();
 
     let removed = super::super::sweep_backup_scratch(dir.path())

@@ -69,7 +69,7 @@ impl SystemModule {
             crate::features::settings::di::build(core.data_dir(), core.credentials().clone())
                 .await?;
 
-        let db_path = core.data_dir().join("lattice.db");
+        let db_path = sourcework_core::shared::fs::roots::database_file(core.data_dir());
         let initialization_db_path = db_path.to_string_lossy().into_owned();
         let backup = crate::features::backup::di::build(
             database.clone(),

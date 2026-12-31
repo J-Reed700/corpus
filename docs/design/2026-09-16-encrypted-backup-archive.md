@@ -6,7 +6,7 @@ Status: implemented, 2026-09-16 (on `architecture-refactor`, since merged). Rese
 ## Goal
 
 One scheduled or manual action produces a single encrypted, self-contained
-`.lattice-backup` file in a folder the user chose with a native picker. If that
+`.sourcework-backup` file in a folder the user chose with a native picker. If that
 folder is iCloud Drive, Dropbox, OneDrive, Google Drive, a NAS, or a USB stick,
 the user's data survives a dead drive. Restore works on a fresh machine given
 the file plus either the passphrase or the 24-word recovery code.
@@ -18,8 +18,8 @@ incremental archives.
 
 | Content | Source | Tar entry |
 |---|---|---|
-| Notes, tags, decks, conversations, settings rows, everything non-derivable | `VACUUM INTO` snapshot of `lattice.db` with derivable tables cleared | `db/lattice.db` |
-| Imported source files the snapshot references | content-addressed library `~/.lattice/files/{sha256}/name` | `files/{sha256}/name` |
+| Notes, tags, decks, conversations, settings rows, everything non-derivable | `VACUUM INTO` snapshot of `sourcework.db` with derivable tables cleared | `db/lattice.db` |
+| Imported source files the snapshot references | content-addressed library `~/.sourcework/files/{sha256}/name` | `files/{sha256}/name` |
 | Vault markdown | `settings.vault.vault_path` when `settings.vault.enabled` | `vault/**` |
 | Settings file | `<app_data_dir>/settings.json` | `settings.json` |
 | Manifest | generated | `manifest.json` (first entry) |
@@ -79,7 +79,7 @@ plaintext = zstd(tar(manifest.json, db/lattice.db, files/**, vault/**, settings.
 }
 ```
 
-Archives land in `<destination>/Lattice Backups/lattice-backup-<UTC ts>.lattice-backup`.
+Archives land in `<destination>/Sourcework Backups/sourcework-backup-<UTC ts>.sourcework-backup`.
 Written as `.part`, fsynced, renamed. Retention deletes only files whose name
 passes `format::is_archive_file_name` and keeps the newest `keep_count`.
 The previous archive is never overwritten.
@@ -152,7 +152,7 @@ plugin_restore_archive(request: RestoreArchiveRequestDto) -> RestoreArchiveResul
     vault_restored_to: Option<String>,   // path if written beside a non-empty vault
     files_restored: u64,
   }
-  Rust-side file picker filtered to *.lattice-backup. Order: placeholder check
+  Rust-side file picker filtered to *.sourcework-backup. Order: placeholder check
   (return not_hydrated with provider name, do not block) -> read header ->
   try keyring master key (kcv) -> else secret (auto-detect phrase vs passphrase)
   -> else needs_secret -> decrypt+extract to scratch -> validate snapshot
@@ -226,7 +226,7 @@ Differences from the plan above:
 - **A wrong secret is a command error** with the exact message
   `wrong passphrase or recovery code`, not an outcome.
 - **The files-library root is injected** into writer and restorer so tests
-  never touch `~/.lattice/files`.
+  never touch `~/.sourcework/files`.
 - **Only referenced blobs are packed.** `snapshot::referenced_blob_hashes`
   reads `SELECT DISTINCT checksum FROM documents` from the snapshot that is
   about to be archived, and the payload planner packs a top-level directory of

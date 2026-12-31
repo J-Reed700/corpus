@@ -39,7 +39,7 @@ describe('VaultTab', () => {
   it('falls back to the default folder and hides Reset', () => {
     h.settings = { data: undefined, isLoading: false };
     render(<VaultTab />);
-    expect(screen.getByText('~/Lattice')).toBeInTheDocument();
+    expect(screen.getByText('~/Sourcework')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Mirror notes to disk' })).not.toBeChecked();
   });
@@ -84,7 +84,7 @@ describe('VaultTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(h.mutation.mutate.mock.calls[0][0]).toEqual({ category: 'vault', updates: { vaultPath: '' } });
     lastCallbacks().onSuccess?.();
-    expect(h.toast.success).toHaveBeenCalledWith('Vault folder reset to default (~/Lattice)');
+    expect(h.toast.success).toHaveBeenCalledWith('Vault folder reset to default (~/Sourcework)');
     lastCallbacks().onError?.(new Error('locked'));
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't reset vault folder", { message: 'locked' });
   });

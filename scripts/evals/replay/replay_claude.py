@@ -36,7 +36,7 @@ def api_key():
 
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     cred = ctypes.POINTER(CREDENTIAL)()
-    if not advapi.CredReadW("anthropic.com.lattice.lattice", 1, 0, ctypes.byref(cred)):
+    if not advapi.CredReadW("anthropic.tech.sourcework.desktop.credentials", 1, 0, ctypes.byref(cred)):
         sys.exit("no saved Anthropic key")
     blob = bytes(cred.contents.CredentialBlob[i] for i in range(cred.contents.CredentialBlobSize))
     advapi.CredFree(cred)

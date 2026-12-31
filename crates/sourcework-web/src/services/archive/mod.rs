@@ -172,13 +172,13 @@ https://github.com/J-Reed700/sourcework
 
 /// Web archive service for managing markdown-based article archives
 pub struct WebArchiveService {
-    /// Base directory for archive (~/.lattice/web-archive)
+    /// Base directory for archive (~/.sourcework/web-archive)
     base_dir: PathBuf,
     owned: OwnedFolder,
 }
 
 impl WebArchiveService {
-    /// Creates the service over `~/.lattice/web-archive`, ensuring its README.md
+    /// Creates the service over `~/.sourcework/web-archive`, ensuring its README.md
     /// exists.
     ///
     /// # Errors
@@ -188,7 +188,7 @@ impl WebArchiveService {
         Ok(Self::with_base_dir(Self::default_root()?))
     }
 
-    /// `~/.lattice/web-archive`, where saved articles live. Backups pack and
+    /// `~/.sourcework/web-archive`, where saved articles live. Backups pack and
     /// restore this folder; both resolve it through `shared::fs::roots`.
     ///
     /// # Errors

@@ -365,7 +365,7 @@ async fn a_fresh_database_beside_another_installs_library_leaves_every_file_alon
 async fn the_library_survives_corruption_recovery_even_once_the_new_database_has_a_document() {
     let home = TempDir::new().unwrap();
     let app = TempDir::new().unwrap();
-    let db_path = app.path().join("lattice.db");
+    let db_path = app.path().join("sourcework.db");
 
     // The database that imported the library takes it at its first start.
     let database = setup_database(db_path.clone()).await.unwrap();
@@ -399,7 +399,7 @@ async fn the_library_survives_corruption_recovery_even_once_the_new_database_has
 async fn deleting_a_chat_after_corruption_recovery_leaves_the_old_snapshots_and_pictures() {
     let home = TempDir::new().unwrap();
     let app = TempDir::new().unwrap();
-    let db_path = app.path().join("lattice.db");
+    let db_path = app.path().join("sourcework.db");
 
     // The database that imported the library takes it at its first start.
     let database = setup_database(db_path.clone()).await.unwrap();

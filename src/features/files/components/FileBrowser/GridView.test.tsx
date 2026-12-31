@@ -514,12 +514,12 @@ describe('GridView', () => {
       expect(disconnect).toHaveBeenCalled();
     });
 
-    it('cleans internal .lattice/files paths into human-readable labels', () => {
+    it('cleans internal .sourcework/files paths into human-readable labels', () => {
       expect(
-        formatDisplayPath('/Users/test/.lattice/files/ab12cd34/report.pdf'),
+        formatDisplayPath('/Users/test/.sourcework/files/ab12cd34/report.pdf'),
       ).toBe('Imported');
       expect(
-        formatDisplayPath('/Users/test/.lattice/web-archive/example.org/article/index.md'),
+        formatDisplayPath('/Users/test/.sourcework/web-archive/example.org/article/index.md'),
       ).toBe('Web archive · example.org');
       expect(formatDisplayPath('https://www.example.org/docs/guide')).toBe('example.org');
     });

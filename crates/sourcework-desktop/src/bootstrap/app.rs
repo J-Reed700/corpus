@@ -62,13 +62,23 @@ pub fn initialize_app(app: &mut tauri::App) {
     let result = tauri::async_runtime::block_on(Box::pin(initialize_app_async(app_handle.clone())));
 
     if let Err(failure) = result {
-        tracing::error!(error = %failure.message, "{}", failure.title);
-        super::show_error_dialog(&app_handle, failure.title, &failure.message);
-        super::graceful_shutdown(&app_handle);
-        std::process::exit(1);
+        give_up(&app_handle, &failure);
     }
 
     tracing::info!("Application initialization complete");
+}
+
+/// Ends a start that failed before the app had a window, as [`initialize_app`]
+/// does.
+pub fn refuse_to_start(app: &AppHandle, error: AppError) -> ! {
+    give_up(app, &StartupFailure::setup(error))
+}
+
+fn give_up(app: &AppHandle, failure: &StartupFailure) -> ! {
+    tracing::error!(error = %failure.message, "{}", failure.title);
+    super::show_error_dialog(app, failure.title, &failure.message);
+    super::graceful_shutdown(app);
+    std::process::exit(1);
 }
 
 /// The order matters: each step says what it needs from the ones before it.
@@ -130,7 +140,7 @@ struct AppDirectories {
 }
 
 /// Create the app's directories and take the library's cross-process lock. The
-/// lock comes before anything opens or migrates `lattice.db`, so a running
+/// lock comes before anything opens or migrates `sourcework.db`, so a running
 /// `sourcework-hub` or another desktop process cannot share the file.
 fn claim_directories(app_handle: &AppHandle) -> Result<AppDirectories, AppError> {
     let data = setup_app_directories(app_handle)?;
@@ -147,7 +157,7 @@ async fn open_container(
     data_dir: PathBuf,
     background: &Arc<BackgroundTasks>,
 ) -> Result<Container, AppError> {
-    let connection = setup_database(data_dir.join("lattice.db")).await?;
+    let connection = setup_database(super::former_names::settle(&data_dir).await?).await?;
     let container = Container::new(
         connection.database().clone(),
         Some(app_handle.clone()),

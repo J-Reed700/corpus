@@ -3,7 +3,7 @@ import type { ConversationDto, ConversationJournalDto, DocumentMetadataDto, Inde
 import { installReferencesFixture } from './references';
 import { serveCommands, type Fixture } from './tauri';
 
-const FILES = '/home/test/.lattice/files';
+const FILES = '/home/test/.sourcework/files';
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 export const FIELD_JOURNAL: ConversationJournalDto = {

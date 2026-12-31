@@ -57,21 +57,21 @@ describe('Importing a course onto this computer', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     resetPortabilityRunStore();
-    mocks.open.mockResolvedValue('/Volumes/USB/field-biology.lattice-learning');
+    mocks.open.mockResolvedValue('/Volumes/USB/field-biology.sourcework-learning');
     mocks.flush.mockResolvedValue(true);
     respondByPolicy({});
-    mocks.apply.mockImplementation(async (request: { previewId: string }) => ok(workspace('course-1', [previewOf({ previewId: request.previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })], [{ id: 'import-1', previewId: request.previewId, importedProgramId: 'course-1', backupId: null, appliedChanges: [], importedAt: 1_790_000_000_000 }])));
-    mocks.cancel.mockImplementation(async (request: { previewId: string }) => ok(workspace('course-1', [previewOf({ previewId: request.previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' }, { status: 'cancelled' })])));
+    mocks.apply.mockImplementation(async (request: { previewId: string }) => ok(workspace('course-1', [previewOf({ previewId: request.previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })], [{ id: 'import-1', previewId: request.previewId, importedProgramId: 'course-1', backupId: null, appliedChanges: [], importedAt: 1_790_000_000_000 }])));
+    mocks.cancel.mockImplementation(async (request: { previewId: string }) => ok(workspace('course-1', [previewOf({ previewId: request.previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'cancelled' })])));
   });
 
   it('moves a course onto a fresh computer with merge_safe and lands on it', async () => {
     const user = userEvent.setup();
     const { invalidate } = renderFlow();
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
-    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, directory: false, filters: [{ name: 'Sourcework course', extensions: ['lattice-learning'] }] }));
+    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, directory: false, filters: [{ name: 'Sourcework course', extensions: ['sourcework-learning', 'lattice-learning'] }] }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
     const request = mocks.preview.mock.calls[0][0];
-    expect(request).toEqual({ sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe', operationId: expect.any(String), previewId: expect.any(String) });
+    expect(request).toEqual({ sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe', operationId: expect.any(String), previewId: expect.any(String) });
     expect(screen.getByRole('heading', { level: 2, name: 'Bring a course to this computer' })).toBeVisible();
     expect(await screen.findByRole('heading', { level: 3, name: 'Field biology' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 4, name: 'Pack privacy manifest' })).toBeVisible();
@@ -314,7 +314,7 @@ describe('Importing a course onto this computer', () => {
     const view2 = renderFlow();
     expect(screen.getByRole('button', { name: 'Checking the file…' })).toBeDisabled();
     await act(async () => {
-      previewDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.preview.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' })])));
+      previewDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.preview.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' })])));
     });
     expect(await screen.findByRole('heading', { level: 3, name: 'Field biology' })).toBeVisible();
 
@@ -326,7 +326,7 @@ describe('Importing a course onto this computer', () => {
     view2.unmount();
 
     await act(async () => {
-      applyDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.apply.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })])));
+      applyDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.apply.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })])));
     });
     expect(mocks.onImported).not.toHaveBeenCalled();
 
@@ -358,7 +358,7 @@ describe('Importing a course onto this computer', () => {
     );
 
     await act(async () => {
-      applyDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.apply.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })])));
+      applyDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.apply.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })])));
     });
 
     await waitFor(() => expect(onImportedMount2).toHaveBeenCalledWith('course-1', 'Field biology'));
@@ -436,7 +436,7 @@ describe('Importing a course onto this computer', () => {
       await waitFor(() => expect(mocks.cancel).toHaveBeenCalledTimes(1));
 
       await act(async () => {
-        cancelDeferred.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.cancel.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.lattice-learning', conflictPolicy: 'merge_safe' }, { status: 'cancelled' })])));
+        cancelDeferred.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.cancel.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'cancelled' })])));
         await Promise.resolve();
       });
 

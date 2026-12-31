@@ -746,7 +746,7 @@ describe('Learning Studio program workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Choose folder and export' }));
     expect(await screen.findByRole('button', { name: 'Exporting courses…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'All programs' })).toBeEnabled();
-    await act(async () => { exporting.resolve(ok({ outcome: 'exported', destinationDir: '/Volumes/USB', exported: [{ programId: 'program-1', title: 'A thoughtful course', path: '/Volumes/USB/A thoughtful course.lattice-learning' }], failed: [] })); });
+    await act(async () => { exporting.resolve(ok({ outcome: 'exported', destinationDir: '/Volumes/USB', exported: [{ programId: 'program-1', title: 'A thoughtful course', path: '/Volumes/USB/A thoughtful course.sourcework-learning' }], failed: [] })); });
     expect(await screen.findByText(/Exported 1 of 1 course to/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'All programs' })).toBeEnabled();
   });
@@ -770,7 +770,7 @@ describe('Learning Studio program workflow', () => {
     await user.click(await screen.findByRole('button', { name: 'Open task' }));
     expect(await screen.findByRole('textbox', { name: 'Lab scratchpad' })).toBeVisible();
 
-    await act(async () => { exporting.resolve(ok({ outcome: 'exported', destinationDir: '/Volumes/USB', exported: [{ programId: active.summary.id, title: 'A thoughtful course', path: '/Volumes/USB/A thoughtful course.lattice-learning' }], failed: [] })); });
+    await act(async () => { exporting.resolve(ok({ outcome: 'exported', destinationDir: '/Volumes/USB', exported: [{ programId: active.summary.id, title: 'A thoughtful course', path: '/Volumes/USB/A thoughtful course.sourcework-learning' }], failed: [] })); });
     await user.click(screen.getByRole('button', { name: 'All programs' }));
     const banner = await screen.findByRole('region', { name: 'Course export status' });
     expect(banner).toHaveTextContent('Exported 1 of 1 course to /Volumes/USB.');
@@ -993,7 +993,7 @@ describe('Learning Studio program workflow', () => {
       exporting.resolve(ok({
         outcome: 'exported',
         destinationDir: '/Volumes/USB',
-        exported: [{ programId: 'p1', title: 'Course One', path: '/Volumes/USB/Course One.lattice-learning' }],
+        exported: [{ programId: 'p1', title: 'Course One', path: '/Volumes/USB/Course One.sourcework-learning' }],
         failed: [],
       }));
     });

@@ -1,4 +1,4 @@
-//! What Explorer keeps in `lattice.db`: `conversations.explorer_root`, and
+//! What Explorer keeps in `sourcework.db`: `conversations.explorer_root`, and
 //! the folders list in `explorer_folders`.
 
 use sourcework_core::shared::persistence::{Database, WriteTx};

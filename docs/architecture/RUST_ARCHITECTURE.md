@@ -16,7 +16,7 @@ Sixteen Tauri-free library, engine, adapter, and transport crates sit alongside
 | `sourcework-index` | Per-directory passage indexes and USearch vector indexes | `sourcework-core` |
 | `sourcework-store` | Shared SQLite repositories (`documents`, `chunks`, `embeddings`, `file_intents`, `memory_ledger`, `mentions`, `watched_files`, `workspace_notes`) | `sourcework-core` |
 | `sourcework-audio` | On-device Whisper and Kokoro speech engines on Candle | `sourcework-core` |
-| `sourcework-backup` | Local SQLite backups, encrypted `.lattice-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
+| `sourcework-backup` | Local SQLite backups, encrypted `.sourcework-backup` archives, key store, cloud-placeholder detection, restore, export, and scheduler | `sourcework-core`, `sourcework-store` |
 | `sourcework-chat` | Conversation persistence, memory/compaction, RAG turns, hybrid search, and function-calling engine | `sourcework-core`, `sourcework-index`, `sourcework-store` |
 | `sourcework-explorer` | Confined folder browsing, search, edits, file-ref resolution, per-folder semantic indexes, and Explorer corpus adapter | `sourcework-core`, `sourcework-index`, `sourcework-store` |
 | `sourcework-indexing` | Document indexing pipeline, content extractors, chunking, watched folders, library GC, and vision OCR | `sourcework-core`, `sourcework-store` |
@@ -432,7 +432,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 ## Backup archives
 
 - `crates/sourcework-backup` (`archive/`, re-exported at `features/backup/archive`)
-  writes encrypted `.lattice-backup` files to a user-chosen folder, with the
+  writes encrypted `.sourcework-backup` files to a user-chosen folder, with the
   Tauri plugin, native file/folder pickers, commands, and DI wiring kept in
   `crates/sourcework-desktop/src/features/backup/`. Design and as-built notes:
   `docs/design/2026-09-16-encrypted-backup-archive.md`.
@@ -441,16 +441,19 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - Archives omit derivable tables (embeddings, sparse terms, clusters, chat
   starters). Restore leaves `shared::constants::REEMBED_MARKER_FILE` in the app
   data directory; search startup clears it once vector coverage is complete.
-- The schema starts with `20260916000000_init_schema.sql` and evolves through
-  dated migrations beside it (see the migration rules below).
+- A new library starts with `20261230000000_schema.sql` and evolves through dated
+  migrations beside it (see the migration rules below). That file replaced the 136
+  migrations of 2026, which `migrations/earlier/2026.sql` keeps word for word. A library
+  that began with them runs the ones it lacks and is then recorded as having begun
+  with the new file (`database/migrate.rs`); a test holds the two schemas together.
 
 ## Library blobs
 
 - Imported files are copied into a content-addressed library,
-  `~/.lattice/files/{sha256}/{filename}`, and `documents.checksum` is that same
+  `~/.sourcework/files/{sha256}/{filename}`, and `documents.checksum` is that same
   digest. Design: `docs/design/2026-09-16-library-blob-lifecycle.md`.
 - `shared/fs/roots.rs` resolves the two roots kept outside the app data
-  directory, `~/.lattice/files` and `~/.lattice/web-archive`; both hold user
+  directory, `~/.sourcework/files` and `~/.sourcework/web-archive`; both hold user
   content a backup must carry.
 - Ownership rule: Sourcework deletes a file from disk only when it owns the file.
   Library blobs are removed by hash through `ContentAddressedStoragePort`,
@@ -485,7 +488,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - `explorer/index` keeps a semantic index per folder under
   `<data_dir>/folder-index/`: a passage index
   (sourcework-index's `passage_index`), which is a `passages.db` and a vectors file
-  keyed by the embedding identity. The index lives outside `lattice.db`, so
+  keyed by the embedding identity. The index lives outside `sourcework.db`, so
   backups do not carry it; it is rebuilt from the folder. Its search is the
   library's hybrid search (`HybridSearchTrait`), built over the folder's own
   stores by the `HybridSearchFactory` port the composition root wires. A watcher follows edits while the
@@ -497,7 +500,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   folder uses its own index when it has one, else the deepest enclosing
   index, limited to its sub-tree. Nothing evicts an index; only the user
   deletes one. Design: `docs/design/2026-10-02-folder-index.md`.
-- The folder list is the `explorer_folders` table in `lattice.db`
+- The folder list is the `explorer_folders` table in `sourcework.db`
   (migration `20261002110000_explorer_folders.sql`, SQL in
   `explorer/repository.rs`, assembly in `explorer/folders.rs`). Opening an
   index upserts the folder's row, and listing adopts index directories that
@@ -536,7 +539,7 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
   live in `runtime/guest/` behind the default-on `learning-labs` cargo feature;
   without it the built-in runtimes report themselves unavailable. The compiled
   interpreter is cached under the OS cache directory
-  (`lattice/learning-python/`). Container presets (`runtime_catalog.rs`,
+  (`sourcework/learning-python/`). Container presets (`runtime_catalog.rs`,
   `lab_runtime.rs`) run fixed argv templates under Docker or Podman.
   Portability packs are stored under `<data_dir>/learning-packs/`.
 - Flashcards are part of Learning's Recall (sourcework-learning's `recall/`); there is no
@@ -593,13 +596,14 @@ Rust compiler, so they are the parts that bite a newcomer.
   same operation id does not apply a second time.
 - Add each schema change as a new dated migration,
   `crates/sourcework-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit one that has been
-  applied, the squashed init file included: sqlx stores a checksum of every
-  applied migration and startup refuses a database whose history changed. A
-  column added by `ALTER TABLE` goes only in the new file, never also in the
-  init schema, or fresh databases fail. Sourcework is pre-release and carries no
-  compatibility code for old local data; a development database that predates
-  a breaking change is deleted, not repaired. The app never resets a database
-  on its own.
+  applied, `20261230000000_schema.sql` and `earlier/2026.sql` included: sqlx stores a
+  checksum of every applied migration and startup refuses a database whose history
+  changed. A column added by `ALTER TABLE` goes only in the new file, never also in
+  the first one, or new libraries fail.
+- Libraries made on or after 16 September 2026 open. The first migration was edited in
+  place until 20 September; a library from before that edit is copied into a new
+  database (`database/older_library.rs`). The library is copied to `backups/` before
+  its first update, and the app never resets or deletes a database on its own.
 - Tests run the real migration through `sqlx::migrate!("./migrations")`. Two
   hand-rolled test schemas existed and had drifted from it, hiding trigger
   behavior and column defaults from exactly the tests that depended on them;

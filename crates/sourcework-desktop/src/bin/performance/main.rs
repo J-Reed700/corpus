@@ -141,7 +141,7 @@ async fn build(args: &Args, endpoint: &str) -> Res<Value> {
 
 async fn measure(args: &Args, endpoint: &str) -> Res<Value> {
     let built = built(&args.dir);
-    if !built.join("lattice.db").is_file() {
+    if !built.join("sourcework.db").is_file() {
         return Err(format!("{} holds no library; run build first", args.dir.display()).into());
     }
     let mut runs = Vec::new();
@@ -205,7 +205,7 @@ async fn run_measured(args: &Args, app_data: &Path, endpoint: &str) -> Res<Value
         .env(APP_DATA_ENV, app_data.canonicalize()?)
         .env("HOME", &home)
         // Windows finds the home folder without `HOME`.
-        .env(SOURCEWORK_HOME_ENV, home.join(".lattice"))
+        .env(SOURCEWORK_HOME_ENV, home.join(".sourcework"))
         // How the app knows a test run: keys stay in memory, and the
         // user's keychain is neither read nor asked about.
         .env("RUST_TEST_THREADS", "1")
@@ -241,7 +241,7 @@ fn require_own_home(dir: &Path) -> Res<()> {
 async fn open(args: &Args, app_data: &Path, endpoint: &str) -> Res<(Container, Took, Took)> {
     require_own_home(&args.dir)?;
     let watch = Stopwatch::start();
-    let connection = setup_database(app_data.join("lattice.db")).await?;
+    let connection = setup_database(app_data.join("sourcework.db")).await?;
     let database_took = watch.read();
     let watch = Stopwatch::start();
     let container = Container::new(
@@ -328,7 +328,7 @@ async fn import(args: &Args, app_data: &Path, endpoint: String) -> Res<Value> {
     report.spread("import_one_processor_ms", processor_ms(&took));
     report.value("close_seconds", closing.seconds());
     report.memory("after_import", &memory);
-    report.value("database_mib", file_mib(&app_data.join("lattice.db"))?);
+    report.value("database_mib", file_mib(&app_data.join("sourcework.db"))?);
     Ok(report.finish())
 }
 

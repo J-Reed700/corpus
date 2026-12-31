@@ -1,4 +1,4 @@
-//! The files: `~/.lattice/web-snapshots/<id>.html`, written through
+//! The files: `~/.sourcework/web-snapshots/<id>.html`, written through
 //! `<id>.html.part`, fsynced and renamed, 0600 on unix (§7).
 
 use sourcework_core::shared::error::{AppError, Result};
@@ -38,7 +38,7 @@ impl SnapshotStore {
         Self { root }
     }
 
-    /// `~/.lattice/web-snapshots`, beside `web-archive`.
+    /// `~/.sourcework/web-snapshots`, beside `web-archive`.
     pub fn default_root() -> Result<PathBuf> {
         sourcework_core::shared::fs::roots::web_snapshots_root()
     }

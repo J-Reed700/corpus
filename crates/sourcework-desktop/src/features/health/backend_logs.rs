@@ -182,11 +182,11 @@ mod tests {
     fn a_short_newest_file_is_topped_up_from_the_one_before() {
         let dir = tempfile::tempdir().unwrap();
         write_lines(
-            &dir.path().join("lattice.log.2026-10-13"),
+            &dir.path().join("sourcework.log.2026-10-13"),
             (1..=4).map(|n| format!("old {n}")),
         );
         write_lines(
-            &dir.path().join("lattice.log.2026-10-14"),
+            &dir.path().join("sourcework.log.2026-10-14"),
             (1..=2).map(|n| format!("new {n}")),
         );
         write_lines(&dir.path().join("notes.txt"), ["not a log".to_string()]);
@@ -202,7 +202,7 @@ mod tests {
     fn a_limit_keeps_the_newest_lines() {
         let dir = tempfile::tempdir().unwrap();
         write_lines(
-            &dir.path().join("lattice.log.2026-10-14"),
+            &dir.path().join("sourcework.log.2026-10-14"),
             (0..1500).map(|n| format!("line {n}")),
         );
 
@@ -219,7 +219,7 @@ mod tests {
     fn no_limit_reads_every_line_the_files_hold() {
         let dir = tempfile::tempdir().unwrap();
         write_lines(
-            &dir.path().join("lattice.log.2026-10-14"),
+            &dir.path().join("sourcework.log.2026-10-14"),
             (0..301).map(|n| format!("line {n}")),
         );
 
@@ -232,7 +232,7 @@ mod tests {
     fn a_limit_above_one_thousand_is_honoured() {
         let dir = tempfile::tempdir().unwrap();
         write_lines(
-            &dir.path().join("lattice.log.2026-10-14"),
+            &dir.path().join("sourcework.log.2026-10-14"),
             (0..1500).map(|n| format!("line {n}")),
         );
 
@@ -242,7 +242,7 @@ mod tests {
     #[test]
     fn the_size_cap_reads_only_whole_lines_from_the_end() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("lattice.log.2026-10-14");
+        let path = dir.path().join("sourcework.log.2026-10-14");
         write_lines(&path, (0..1000).map(|n| format!("line {n:04}")));
 
         // Each line is ten bytes, so 95 bytes cut the tenth line from the end.

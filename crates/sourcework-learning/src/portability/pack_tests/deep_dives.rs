@@ -225,7 +225,7 @@ async fn import_error_after(
             }
         }
     })?;
-    let changed = dir.path().join("changed.lattice-learning");
+    let changed = dir.path().join("changed.sourcework-learning");
     std::fs::write(&changed, bytes)?;
     let imported = home
         .preview(&preview_request(
@@ -324,7 +324,7 @@ async fn a_pack_without_its_deep_dives_entry_is_refused() -> Result<()> {
     let bytes = repack(&decoded, |input| {
         input.entries.retain(|entry| entry.path != DEEP_DIVES_ENTRY);
     })?;
-    let without = dir.path().join("without.lattice-learning");
+    let without = dir.path().join("without.sourcework-learning");
     std::fs::write(&without, bytes)?;
 
     let refused = home

@@ -1,4 +1,4 @@
-//! Encrypted off-device backup archives (`.lattice-backup`).
+//! Encrypted off-device backup archives (`.sourcework-backup`).
 //!
 //! Design: `docs/design/2026-09-16-encrypted-backup-archive.md`.
 //!
@@ -135,7 +135,7 @@ pub async fn sweep_backup_scratch(app_data_dir: &Path) -> std::io::Result<usize>
     Ok(removed)
 }
 
-/// Sweep stale `lattice-backup-*.lattice-backup.part` files (>24h old) left in
+/// Sweep stale `sourcework-backup-*.sourcework-backup.part` files (>24h old) left in
 /// the configured off-device archive destination by a prior crash.
 pub async fn sweep_configured_archive_parts(app_data_dir: &Path) -> usize {
     let Ok(Some(cfg)) = config::ArchiveConfig::load(app_data_dir).await else {
@@ -144,6 +144,12 @@ pub async fn sweep_configured_archive_parts(app_data_dir: &Path) -> usize {
     let Some(destination) = cfg.destination else {
         return 0;
     };
-    let out_dir = destination.join(format::ARCHIVE_SUBDIR);
-    writer::sweep_stale_archive_parts(&out_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await
+    let out_dir = writer::prepare_archive_dir(&destination);
+    let mut removed =
+        writer::sweep_stale_archive_parts(&out_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await;
+    let former_dir = destination.join(format::FORMER_ARCHIVE_SUBDIR);
+    removed +=
+        writer::sweep_stale_archive_parts(&former_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await;
+    let _ = tokio::fs::remove_dir(&former_dir).await;
+    removed
 }

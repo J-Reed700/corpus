@@ -1,9 +1,9 @@
-export const INTERNAL_FILES_PREFIX_PATTERN = /(?:^|\/)\.lattice\/files\/[^/]+(?:\/(.+))?$/i;
-export const INTERNAL_FILES_DIR_PATTERN = /(?:^|\/)\.lattice\/files(?:\/[^/]+)?$/i;
-export const INTERNAL_FILES_ROOT_PATTERN = /(?:^|\/)\.lattice\/files\//i;
-export const INTERNAL_CAS_FILE_PATTERN = /(?:^|\/)\.lattice\/files\/[a-f0-9]{64}\/[^/]+$/i;
-export const INTERNAL_WEB_ARCHIVE_PATTERN = /(?:^|\/)\.lattice\/web-archive\/([^/]+)(?:\/(.+))?$/i;
-export const INTERNAL_WEB_ARCHIVE_DIR_PATTERN = /(?:^|\/)\.lattice\/web-archive$/i;
+export const INTERNAL_FILES_PREFIX_PATTERN = /(?:^|\/)\.sourcework\/files\/[^/]+(?:\/(.+))?$/i;
+export const INTERNAL_FILES_DIR_PATTERN = /(?:^|\/)\.sourcework\/files(?:\/[^/]+)?$/i;
+export const INTERNAL_FILES_ROOT_PATTERN = /(?:^|\/)\.sourcework\/files\//i;
+export const INTERNAL_CAS_FILE_PATTERN = /(?:^|\/)\.sourcework\/files\/[a-f0-9]{64}\/[^/]+$/i;
+export const INTERNAL_WEB_ARCHIVE_PATTERN = /(?:^|\/)\.sourcework\/web-archive\/([^/]+)(?:\/(.+))?$/i;
+export const INTERNAL_WEB_ARCHIVE_DIR_PATTERN = /(?:^|\/)\.sourcework\/web-archive$/i;
 
 export function normalizeSlashPath(value: string): string {
   return value.replace(/\\/g, '/');
@@ -42,7 +42,7 @@ export function isWebArchivePath(filePath: string | undefined | null): boolean {
 }
 
 /**
- * Strips `.lattice/files/<id>/` or `.lattice/web-archive/<domain>/` prefixes so
+ * Strips `.sourcework/files/<id>/` or `.sourcework/web-archive/<domain>/` prefixes so
  * UI never leaks raw vault storage paths.
  */
 export function stripInternalSourceworkPrefix(filePath: string): string {

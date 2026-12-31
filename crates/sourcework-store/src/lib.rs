@@ -13,6 +13,7 @@ pub mod mappers;
 pub mod memory_folders;
 pub mod memory_ledger;
 pub mod memory_page;
+pub mod moved_folders;
 pub mod workspace;
 
 pub use workspace::{file_intents, mentions, watched_files, workspace_notes};

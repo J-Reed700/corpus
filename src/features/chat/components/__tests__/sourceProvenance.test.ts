@@ -14,7 +14,7 @@ const source = (overrides: Partial<SourceWithMetadata> = {}): SourceWithMetadata
   documentId: 'doc-1',
   chunkId: 'chunk-1',
   fileName: 'note.md',
-  filePath: `/Users/x/Lattice/notes/${UUID}.md`,
+  filePath: `/Users/x/Sourcework/notes/${UUID}.md`,
   mimeType: 'text/markdown',
   category: 'Documentation',
   content: 'body',
@@ -27,19 +27,19 @@ const source = (overrides: Partial<SourceWithMetadata> = {}): SourceWithMetadata
 describe('isVaultNoteSource', () => {
   it('is true for a note under an explicit vault path', () => {
     expect(
-      isVaultNoteSource(`/Users/x/Lattice/notes/${UUID}.md`, '/Users/x/Lattice')
+      isVaultNoteSource(`/Users/x/Sourcework/notes/${UUID}.md`, '/Users/x/Sourcework')
     ).toBe(true);
   });
 
   it('is true for a note when the vault path is unknown', () => {
-    // `vaultPath: ''` means the default `~/Lattice`, which the frontend cannot
+    // `vaultPath: ''` means the default `~/Sourcework`, which the frontend cannot
     // expand — the UUID basename is what identifies a written-back note.
-    expect(isVaultNoteSource(`/Users/x/Lattice/notes/${UUID}.md`, '')).toBe(true);
+    expect(isVaultNoteSource(`/Users/x/Sourcework/notes/${UUID}.md`, '')).toBe(true);
   });
 
   it('tolerates a trailing slash on the vault path', () => {
     expect(
-      isVaultNoteSource(`/Users/x/Lattice/notes/${UUID}.md`, '/Users/x/Lattice/')
+      isVaultNoteSource(`/Users/x/Sourcework/notes/${UUID}.md`, '/Users/x/Sourcework/')
     ).toBe(true);
   });
 
@@ -52,7 +52,7 @@ describe('isVaultNoteSource', () => {
   });
 
   it('is false for an empty path', () => {
-    expect(isVaultNoteSource('', '/Users/x/Lattice')).toBe(false);
+    expect(isVaultNoteSource('', '/Users/x/Sourcework')).toBe(false);
   });
 });
 

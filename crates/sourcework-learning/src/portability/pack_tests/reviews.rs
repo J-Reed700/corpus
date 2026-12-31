@@ -606,7 +606,7 @@ async fn a_pack_whose_job_table_has_only_the_portable_columns_imports() -> Resul
         }
         entry.bytes = serde_json::to_vec(&table).expect("JSON");
     })?;
-    let portable = home_dir.path().join("portable.lattice-learning");
+    let portable = home_dir.path().join("portable.sourcework-learning");
     std::fs::write(&portable, bytes)?;
 
     let fresh = pool().await?;
@@ -645,7 +645,7 @@ async fn a_pack_whose_review_job_would_run_here_is_refused() -> Result<()> {
         let text = String::from_utf8(entry.bytes.clone()).expect("JSON text");
         entry.bytes = text.replace("\"completed\"", "\"pending\"").into_bytes();
     })?;
-    let tampered = dir.path().join("tampered.lattice-learning");
+    let tampered = dir.path().join("tampered.sourcework-learning");
     std::fs::write(&tampered, bytes)?;
     let fresh = pool().await?;
     let fresh_db = Database::new(fresh.clone());

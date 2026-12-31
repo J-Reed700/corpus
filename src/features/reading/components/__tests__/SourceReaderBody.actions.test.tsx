@@ -191,7 +191,7 @@ describe('SourceReaderBody footer actions', () => {
 });
 
 describe('SourceReaderBody opening a saved web article', () => {
-  const folder = '/home/me/.lattice/web-archive/example.com/grain-1/';
+  const folder = '/home/me/.sourcework/web-archive/example.com/grain-1/';
   const textPath = `${folder}article.md`;
   const pagePath = `${folder}page.html`;
   const address = 'https://example.com/grain';

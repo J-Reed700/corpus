@@ -19,8 +19,8 @@ const result = (overrides: Record<string, unknown> = {}) => ({
   outcome: 'exported',
   destinationDir: '/Volumes/USB/Sourcework courses',
   exported: [
-    { programId: 'course-1', title: 'Field biology', path: '/Volumes/USB/Sourcework courses/Field biology.lattice-learning' },
-    { programId: 'course-2', title: 'Draft: Rust ownership', path: '/Volumes/USB/Sourcework courses/Draft Rust ownership.lattice-learning' },
+    { programId: 'course-1', title: 'Field biology', path: '/Volumes/USB/Sourcework courses/Field biology.sourcework-learning' },
+    { programId: 'course-2', title: 'Draft: Rust ownership', path: '/Volumes/USB/Sourcework courses/Draft Rust ownership.sourcework-learning' },
   ],
   failed: [{ programId: 'course-3', title: 'Statistics', error: 'Statistics is still being prepared.' }],
   ...overrides,
@@ -52,12 +52,12 @@ describe('Exporting every course', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Sourcework courses.');
     const saved = screen.getByRole('list', { name: 'Exported courses' });
     expect(within(saved).getAllByRole('listitem')).toHaveLength(2);
-    expect(saved).toHaveTextContent('/Volumes/USB/Sourcework courses/Field biology.lattice-learning');
+    expect(saved).toHaveTextContent('/Volumes/USB/Sourcework courses/Field biology.sourcework-learning');
     const failed = screen.getByRole('list', { name: 'Courses that could not be exported' });
     expect(failed).toHaveTextContent('Statistics');
     expect(failed).toHaveTextContent('Statistics is still being prepared.');
     await user.click(screen.getByRole('button', { name: 'Reveal Field biology in folder' }));
-    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/Sourcework courses/Field biology.lattice-learning');
+    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/Sourcework courses/Field biology.sourcework-learning');
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: LEARNING_PORTABILITY_ROOT }));
   });
 

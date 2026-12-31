@@ -28,7 +28,7 @@ export const nameShowsType = (doc: DocumentMetadata): boolean => {
 };
 
 /**
- * Turn raw internal `.lattice/files/<id>/...` or deep filesystem paths into a
+ * Turn raw internal `.sourcework/files/<id>/...` or deep filesystem paths into a
  * concise human-readable relative/source label. Callers should keep the raw
  * path on a `title` tooltip for power users.
  */

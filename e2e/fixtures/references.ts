@@ -3,7 +3,7 @@ import type { ConversationMessageBookmarkDto, GetConversationMessagesRequestDto,
 import { installShell, type ShellBackend } from './shell';
 import { serveCommands } from './tauri';
 
-const FILES = '/home/test/.lattice/files';
+const FILES = '/home/test/.sourcework/files';
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 /** Saved passages from two documents, on different subjects and days. */

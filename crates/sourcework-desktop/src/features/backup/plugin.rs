@@ -10,6 +10,7 @@ use crate::features::backup::dto::{
     RestoreBackupResultDto, SetArchiveKeepCountRequestDto, SetArchivePassphraseRequestDto,
 };
 use crate::interfaces::di::Container;
+use sourcework_backup::archive::format;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -215,13 +216,16 @@ async fn pick_folder<R: Runtime>(app: AppHandle<R>, title: &str) -> Option<std::
     })
 }
 
-/// Run a native file picker limited to `*.lattice-backup`.
+/// Run a native file picker limited to `*.sourcework-backup`.
 async fn pick_archive_file<R: Runtime>(app: AppHandle<R>) -> Option<std::path::PathBuf> {
     tokio::task::spawn_blocking(move || {
         app.dialog()
             .file()
             .set_title("Choose a Sourcework backup")
-            .add_filter("Sourcework backup", &["lattice-backup"])
+            .add_filter(
+                "Sourcework backup",
+                &[format::ARCHIVE_EXTENSION, format::FORMER_ARCHIVE_EXTENSION],
+            )
             .blocking_pick_file()
             .and_then(|picked| picked.into_path().ok())
     })

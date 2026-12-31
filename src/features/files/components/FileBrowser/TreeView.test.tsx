@@ -32,8 +32,8 @@ const document = (id: string, filePath: string, fileName = 'Research.pdf'): Docu
   modifiedAt: '2026-09-15T00:00:00Z',
   indexedAt: '2026-09-15T00:00:00Z',
   wordCount: 100,
-  web: filePath.startsWith('https://') || filePath.includes('/.lattice/web-archive/'),
-  typeBucket: filePath.startsWith('https://') || filePath.includes('/.lattice/web-archive/') ? 'Web' : 'PDF',
+  web: filePath.startsWith('https://') || filePath.includes('/.sourcework/web-archive/'),
+  typeBucket: filePath.startsWith('https://') || filePath.includes('/.sourcework/web-archive/') ? 'Web' : 'PDF',
 });
 
 const setDocuments = (documents: DocumentMetadata[], filteredDocuments = documents) => {
@@ -59,8 +59,8 @@ describe('TreeView storage groups', () => {
   it('shows imported filenames directly, preserving their order, identity, and opening paths', () => {
     const hash = 'a'.repeat(64);
     const documents = [
-      document('first', `/Users/test/.lattice/files/${hash}/Research.pdf`),
-      document('second', `C:\\Users\\test\\.lattice\\files\\${'b'.repeat(64)}\\Research.pdf`),
+      document('first', `/Users/test/.sourcework/files/${hash}/Research.pdf`),
+      document('second', `C:\\Users\\test\\.sourcework\\files\\${'b'.repeat(64)}\\Research.pdf`),
     ];
     setDocuments(documents);
     const onFileOpen = vi.fn();
@@ -70,7 +70,7 @@ describe('TreeView storage groups', () => {
     expect(group).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getAllByText('Research.pdf')).toHaveLength(2);
     expect(container).not.toHaveTextContent(hash);
-    expect(container).not.toHaveTextContent('.lattice');
+    expect(container).not.toHaveTextContent('.sourcework');
 
     const rows = screen.getAllByRole('button', { name: /^Select Research\.pdf/ });
     fireEvent.click(rows[1]);
@@ -94,7 +94,7 @@ describe('TreeView storage groups', () => {
   it('keeps real folders, including hash names and folders named Imported files, separate', () => {
     const hash = 'c'.repeat(64);
     setDocuments([
-      document('import', `/Users/test/.lattice/files/${hash}/Import.pdf`, 'Import.pdf'),
+      document('import', `/Users/test/.sourcework/files/${hash}/Import.pdf`, 'Import.pdf'),
       document('local', `Projects/${hash}/Local.pdf`, 'Local.pdf'),
       document('named-folder', 'Imported files/Own.pdf', 'Own.pdf'),
       document('other-storage', `Projects/files/${hash}/Other.pdf`, 'Other.pdf'),
@@ -115,7 +115,7 @@ describe('TreeView storage groups', () => {
   it('groups URLs and archived web pages under Web without exposing archive directories', () => {
     setDocuments([
       document('url', 'https://example.com/article', 'Live article'),
-      document('archive', '/Users/test/.lattice/web-archive/2026/09/15/article/index.html', 'Saved article'),
+      document('archive', '/Users/test/.sourcework/web-archive/2026/09/15/article/index.html', 'Saved article'),
     ]);
     const { container } = render(<TreeView />);
 

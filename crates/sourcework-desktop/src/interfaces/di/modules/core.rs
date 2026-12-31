@@ -49,7 +49,7 @@ impl CoreModule {
         let library_root =
             crate::infrastructure::storage::ContentAddressedStorage::default_library_root()?;
         let web_archive_root = sourcework_core::shared::fs::roots::web_archive_root()?;
-        // Never expose root `data_dir` (which holds `lattice.db`, `backup/master.key`,
+        // Never expose root `data_dir` (which holds `sourcework.db`, `backup/master.key`,
         // `settings.json`, and `credentials.json`) to file-read IPC or `asset://`.
         // Scope app-owned readable roots strictly to dedicated content directories.
         let exports_root = data_dir.join("exports");

@@ -194,7 +194,7 @@ impl VaultWatcherHandle {
         }
 
         // notify doesn't follow symlinks; canonicalize so a vault
-        // pointed at e.g. `~/Dropbox/Lattice` watches the target.
+        // pointed at e.g. `~/Dropbox/Sourcework` watches the target.
         let vault_root = match tokio::fs::canonicalize(&configured_root).await {
             Ok(canonical) => canonical,
             Err(e) => {

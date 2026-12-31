@@ -279,7 +279,7 @@ async fn variant(path: &str, edit: impl FnOnce(&mut LearningPackInput)) -> Resul
             .collect(),
     };
     edit(&mut input);
-    let target = format!("{path}.{}.lattice-learning", id());
+    let target = format!("{path}.{}.sourcework-learning", id());
     tokio::fs::write(&target, encode_learning_pack(input)?).await?;
     Ok(target)
 }

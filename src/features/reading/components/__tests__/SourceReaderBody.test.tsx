@@ -396,7 +396,7 @@ describe('SourceReaderBody saved web articles', () => {
     });
 
   it('shows the saved page of an article at a Windows path, as the archive says', async () => {
-    const folder = 'C:\\Users\\me\\.lattice\\web-archive\\example.com\\a-1\\';
+    const folder = 'C:\\Users\\me\\.sourcework\\web-archive\\example.com\\a-1\\';
     mocks.savedWebArticle.mockResolvedValue({ ok: true, data: savedArticle(folder) });
     renderBody(articleSource(`${folder}article.md`));
 
@@ -418,7 +418,7 @@ describe('SourceReaderBody saved web articles', () => {
 
   it('reads a file the archive does not claim as plain markdown, whatever its path says', async () => {
     mocks.savedWebArticle.mockResolvedValue({ ok: true, data: null });
-    const path = '/Users/me/.lattice/web-archive/id/article.md';
+    const path = '/Users/me/.sourcework/web-archive/id/article.md';
     renderBody(articleSource(path));
 
     expect(await screen.findByText('Full file at its current path')).toBeTruthy();

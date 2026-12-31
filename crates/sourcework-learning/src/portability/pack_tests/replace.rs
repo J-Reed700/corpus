@@ -201,12 +201,12 @@ async fn successful_replace_returns_a_readable_recovery_backup() -> Result<()> {
         export.id.as_str() == backup_id.as_str()
             && export
                 .destination_path
-                .ends_with(&format!("backup-{backup_id}.lattice-learning"))
+                .ends_with(&format!("backup-{backup_id}.sourcework-learning"))
     }));
     let backup_path = workspace
         .path()
         .join("learning-packs")
-        .join(format!("backup-{backup_id}.lattice-learning"));
+        .join(format!("backup-{backup_id}.sourcework-learning"));
     let backup_bytes = tokio::fs::read(&backup_path)
         .await
         .expect("reported recovery backup is present");

@@ -37,7 +37,7 @@ fn classify_with_home_recognises_every_cloud_root() {
                 "Library",
                 "CloudStorage",
                 "Dropbox",
-                "b.lattice-backup",
+                "b.sourcework-backup",
             ]),
             CloudProvider::Dropbox,
         ),
@@ -187,7 +187,7 @@ fn classify_with_home_recognises_every_cloud_root() {
 fn classify_with_home_ignores_ordinary_folders() {
     let home = home();
     let cases = vec![
-        p(&["/", "home", "u", "Documents", "b.lattice-backup"]),
+        p(&["/", "home", "u", "Documents", "b.sourcework-backup"]),
         p(&[
             "/",
             "home",
@@ -201,7 +201,7 @@ fn classify_with_home_ignores_ordinary_folders() {
         p(&["/", "home", "u", "Library", "CloudStorage"]),
         p(&["/", "home", "u", "DropboxNotReally", "b"]),
         p(&["/", "home", "u", "OneDriveArchive", "b"]),
-        p(&["/", "tmp", "b.lattice-backup"]),
+        p(&["/", "tmp", "b.sourcework-backup"]),
         p(&["/", "Volumes", "Backup Disk", "b"]),
         // Another user's Dropbox is not below this home.
         p(&["/", "home", "other", "Dropbox", "b"]),
@@ -238,7 +238,7 @@ fn classify_with_home_honours_windows_onedrive_env_vars() {
                 None
             }
         };
-        let file = root.join("Lattice Backups").join("b.lattice-backup");
+        let file = root.join("Sourcework Backups").join("b.sourcework-backup");
         assert_eq!(
             classify_with_home(&file, &home, &env),
             Some(CloudProvider::OneDrive),
@@ -339,7 +339,7 @@ fn classify_resolving_matches_through_a_linked_home(kind: LinkKind) {
         return;
     }
 
-    let file = link_home.join("Dropbox").join("b.lattice-backup");
+    let file = link_home.join("Dropbox").join("b.sourcework-backup");
     std::fs::write(&file, b"x").unwrap();
 
     // The configured home is the real directory; the path arrived via the
@@ -373,12 +373,12 @@ fn classify_resolving_matches_through_a_junctioned_home() {
 fn file_availability_reports_local_for_ordinary_files_and_directories() {
     let tmp = tempfile::tempdir().unwrap();
 
-    let file = tmp.path().join("archive.lattice-backup");
+    let file = tmp.path().join("archive.sourcework-backup");
     std::fs::write(&file, b"contents are on disk").unwrap();
     assert_eq!(file_availability(&file), FileAvailability::Local);
 
     // Zero-length is trivially local: there are no bytes to download.
-    let empty = tmp.path().join("empty.lattice-backup");
+    let empty = tmp.path().join("empty.sourcework-backup");
     std::fs::write(&empty, b"").unwrap();
     assert_eq!(file_availability(&empty), FileAvailability::Local);
 
@@ -389,7 +389,7 @@ fn file_availability_reports_local_for_ordinary_files_and_directories() {
 fn file_availability_reports_missing_for_absent_paths() {
     let tmp = tempfile::tempdir().unwrap();
     assert_eq!(
-        file_availability(&tmp.path().join("nope.lattice-backup")),
+        file_availability(&tmp.path().join("nope.sourcework-backup")),
         FileAvailability::Missing
     );
 }
@@ -400,11 +400,11 @@ fn file_availability_stats_the_symlink_target() {
     // `st_blocks == 0`, the shape of an evicted file, so the target is stated,
     // not the link.
     let tmp = tempfile::tempdir().unwrap();
-    let target = tmp.path().join("archive.lattice-backup");
+    let target = tmp.path().join("archive.sourcework-backup");
     std::fs::write(&target, b"contents are on disk").unwrap();
 
-    let link = tmp.path().join("link.lattice-backup");
-    let dangling = tmp.path().join("dangling.lattice-backup");
+    let link = tmp.path().join("link.sourcework-backup");
+    let dangling = tmp.path().join("dangling.sourcework-backup");
     if !links::link_file(&target, &link).unwrap()
         || !links::link_file(&tmp.path().join("gone"), &dangling).unwrap()
     {
@@ -419,7 +419,7 @@ fn file_availability_stats_the_symlink_target() {
 #[tokio::test]
 async fn wait_for_hydration_returns_immediately_for_a_local_file() {
     let tmp = tempfile::tempdir().unwrap();
-    let file = tmp.path().join("archive.lattice-backup");
+    let file = tmp.path().join("archive.sourcework-backup");
     std::fs::write(&file, b"local").unwrap();
 
     let mut ticks: Vec<Duration> = Vec::new();
@@ -450,7 +450,7 @@ async fn wait_for_hydration_with_succeeds_once_the_file_becomes_local() {
     {
         let mut progress = |elapsed: Duration| ticks.push(elapsed);
         wait_for_hydration_with(
-            Path::new("/nonexistent/sourcework/archive.lattice-backup"),
+            Path::new("/nonexistent/sourcework/archive.sourcework-backup"),
             Duration::from_secs(30),
             Duration::from_millis(1),
             &mut progress,
@@ -475,7 +475,7 @@ async fn wait_for_hydration_with_times_out_naming_the_provider() {
     };
     let mut progress = |_: Duration| {};
     let err = wait_for_hydration_with(
-        Path::new("/nonexistent/sourcework/archive.lattice-backup"),
+        Path::new("/nonexistent/sourcework/archive.sourcework-backup"),
         Duration::from_millis(30),
         Duration::from_millis(5),
         &mut progress,
@@ -495,7 +495,7 @@ async fn wait_for_hydration_with_falls_back_to_a_generic_provider_label() {
     let availability = |_: &Path| FileAvailability::Placeholder { provider: None };
     let mut progress = |_: Duration| {};
     let err = wait_for_hydration_with(
-        Path::new("/nonexistent/sourcework/archive.lattice-backup"),
+        Path::new("/nonexistent/sourcework/archive.sourcework-backup"),
         Duration::from_millis(10),
         Duration::from_millis(5),
         &mut progress,
@@ -516,7 +516,7 @@ async fn wait_for_hydration_with_reports_missing_and_tolerates_unknown() {
 
     let missing = |_: &Path| FileAvailability::Missing;
     let err = wait_for_hydration_with(
-        Path::new("/nonexistent/sourcework/archive.lattice-backup"),
+        Path::new("/nonexistent/sourcework/archive.sourcework-backup"),
         Duration::from_millis(10),
         Duration::from_millis(5),
         &mut progress,
@@ -532,7 +532,7 @@ async fn wait_for_hydration_with_reports_missing_and_tolerates_unknown() {
     // Unknown must not block the restore behind a guess.
     let unknown = |_: &Path| FileAvailability::Unknown;
     wait_for_hydration_with(
-        Path::new("/nonexistent/sourcework/archive.lattice-backup"),
+        Path::new("/nonexistent/sourcework/archive.sourcework-backup"),
         Duration::from_millis(10),
         Duration::from_millis(5),
         &mut progress,

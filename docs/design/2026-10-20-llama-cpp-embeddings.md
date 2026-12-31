@@ -209,8 +209,8 @@ DELETE FROM models WHERE model_type = 'embedding' AND storage_kind = 'local_dir'
 
 Run this migration once — on a backup copy first, then on the live database. Inputs: `OLD = sha256:<previous identity>` (from `SELECT embedding_artifact_identity FROM models WHERE is_active_for_embedding = 1`), `NEW = sha256:421a27e58d165478cc7acb984a688c2aa41404968b0203e7cd743ece44c54340`. Steps:
 
-1. Download `Qwen3-Embedding-0.6B-f16.gguf` and `tokenizer.json` into `~/.cache/lattice/models/qwen3-embedding-0.6b/` (the GGUF from `Qwen/Qwen3-Embedding-0.6B-GGUF` at `370f27d7…`, the tokenizer from `Qwen/Qwen3-Embedding-0.6B`); check the hash.
-2. `lattice.db`: `UPDATE embedding_generation_vectors SET model_identity = NEW WHERE model_identity = OLD; UPDATE text_embeddings SET model_name = NEW WHERE model_name = OLD;` then insert the `models` row for the GGUF (`storage_kind = 'local_file'`, `storage_path` = the file, `model_type = 'embedding'`, `architecture = 'qwen3'`, `is_active_for_embedding = 1`, `embedding_artifact_identity = NEW`) and let the migration delete the safetensors row (or delete it by hand).
+1. Download `Qwen3-Embedding-0.6B-f16.gguf` and `tokenizer.json` into `~/.cache/sourcework/models/qwen3-embedding-0.6b/` (the GGUF from `Qwen/Qwen3-Embedding-0.6B-GGUF` at `370f27d7…`, the tokenizer from `Qwen/Qwen3-Embedding-0.6B`); check the hash.
+2. `sourcework.db`: `UPDATE embedding_generation_vectors SET model_identity = NEW WHERE model_identity = OLD; UPDATE text_embeddings SET model_name = NEW WHERE model_name = OLD;` then insert the `models` row for the GGUF (`storage_kind = 'local_file'`, `storage_path` = the file, `model_type = 'embedding'`, `architecture = 'qwen3'`, `is_active_for_embedding = 1`, `embedding_artifact_identity = NEW`) and let the migration delete the safetensors row (or delete it by hand).
 3. Library index: rename `usearch-sha256-<old hex>[-<layout>].usearch` to the `NEW` spelling (`:` → `-`), and the matching `.manifest.json`; if the manifest records the generation string inside, edit it too (**unverified**: read `infrastructure/vector_index/dimension_metadata.rs` before running).
 4. Every `<data_dir>/folder-index/*/` and `<data_dir>/course-index/*/`: `UPDATE meta SET value = NEW WHERE key = 'identity' AND value = OLD` in `chunks.db`, and rename `vectors-<OLD>.usearch` → `vectors-<NEW>.usearch`.
 5. Start the app. Expected: zero re-embedding (the "What changes for you" numbers in §13 are what happens *without* this script).
@@ -278,7 +278,7 @@ In `features/embedding/llama_cpp/tests.rs`, against a wiremock `/v1/embeddings`:
 
 ## 13. Upgrade path: "What changes for you on first start"
 
-Each PR that touches storage (PR 2, PR 3) opens with this section, measured by the coordinator on a **copy** of Josh's data (`lattice.db`, `<data_dir>/folder-index/*`, `<data_dir>/course-index/*`, `~/.cache/lattice/models/`) before merge. Numbers to measure and state:
+Each PR that touches storage (PR 2, PR 3) opens with this section, measured by the coordinator on a **copy** of Josh's data (`sourcework.db`, `<data_dir>/folder-index/*`, `<data_dir>/course-index/*`, `~/.cache/sourcework/models/`) before merge. Numbers to measure and state:
 
 - `SELECT count(*) FROM chunk_sparse_terms` → rows dropped by the migration (expected 0; say so).
 - `SELECT count(*) FROM models WHERE model_type='embedding' AND storage_kind='local_dir'` → rows deleted (expected 1), and the folder's size on disk (expected ≈ 1.2 GB) that remains until removed.

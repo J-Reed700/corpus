@@ -1121,7 +1121,7 @@ async fn unknown_sync_entries_skip_cleanly_and_resolved_hub_copy_honors_forget()
 #[tokio::test]
 async fn open_existing_database_no_migrate_refuses_missing_db_without_creating_it() {
     let dir = tempfile::tempdir().unwrap();
-    let missing_db = dir.path().join("typo_dir").join("lattice.db");
+    let missing_db = dir.path().join("typo_dir").join("sourcework.db");
     assert!(
         open_existing_database_no_migrate(missing_db.clone())
             .await

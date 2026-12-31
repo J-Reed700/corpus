@@ -345,7 +345,7 @@ async fn execute_run(
 
 pub(crate) fn run_workspace(run_id: &str) -> PathBuf {
     std::env::temp_dir()
-        .join("lattice-learning-labs")
+        .join("sourcework-learning-labs")
         .join(run_id)
 }
 

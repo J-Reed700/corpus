@@ -405,7 +405,7 @@ mod tests {
     #[tokio::test]
     async fn maintenance_pass_prunes_operational_tables_and_reclaims_space() {
         let dir = tempfile::tempdir().unwrap();
-        let db_path = dir.path().join("lattice.db");
+        let db_path = dir.path().join("sourcework.db");
         let opts = SqliteConnectOptions::new()
             .filename(&db_path)
             .create_if_missing(true)

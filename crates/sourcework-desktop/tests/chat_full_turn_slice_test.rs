@@ -433,7 +433,7 @@ impl SliceHarness {
             .save_all(&settings)
             .await?;
 
-        let connection = setup_database(app_data.join("lattice.db")).await?;
+        let connection = setup_database(app_data.join("sourcework.db")).await?;
         let container = Container::new(
             connection.database().clone(),
             None,

@@ -1,6 +1,6 @@
 //! Content-addressed file storage for the library.
 //!
-//! Stores immutable copies at `~/.lattice/files/{sha256_hash}/original_filename.ext`,
+//! Stores immutable copies at `~/.sourcework/files/{sha256_hash}/original_filename.ext`,
 //! deduplicates by SHA-256 content hash, preserves original filenames for UX,
 //! and owns deletion of those copies.
 //!
@@ -39,7 +39,7 @@ pub use sourcework_core::application::ports::content_addressed_storage_port::STA
 
 /// Content-addressed file storage implementation.
 ///
-/// Stores files in `~/.lattice/files/{hash}/filename` layout.
+/// Stores files in `~/.sourcework/files/{hash}/filename` layout.
 ///
 /// # Thread Safety
 ///
@@ -51,7 +51,7 @@ pub use sourcework_core::application::ports::content_addressed_storage_port::STA
 /// Files with identical content (same SHA256) are stored only once.
 /// Subsequent imports return the existing library path.
 pub struct ContentAddressedStorage {
-    /// Root directory for library storage (~/.lattice/files/)
+    /// Root directory for library storage (~/.sourcework/files/)
     library_root: PathBuf,
     owned: OwnedFolder,
     /// Imports currently in flight, by hash.
@@ -63,7 +63,7 @@ pub struct ContentAddressedStorage {
 impl ContentAddressedStorage {
     /// Create a new content-addressed storage instance.
     ///
-    /// Uses default library root: `~/.lattice/files/`
+    /// Uses default library root: `~/.sourcework/files/`
     ///
     /// # Errors
     ///
@@ -85,7 +85,7 @@ impl ContentAddressedStorage {
 
     /// Get default library root directory.
     ///
-    /// Returns `~/.lattice/files/`
+    /// Returns `~/.sourcework/files/`
     ///
     /// # Errors
     ///

@@ -304,7 +304,7 @@ fn credential_dirs() -> Vec<PathBuf> {
 
 /// Rejects files or directories inside sensitive OS system areas, credential
 /// stores (`~/.ssh`, `~/.gnupg`, `~/.aws`, etc.), or Sourcework's own `app_data_dir`
-/// (`lattice.db`, `backup/master.key`, `settings.json`).
+/// (`sourcework.db`, `backup/master.key`, `settings.json`).
 pub fn reject_sensitive_path(path: &Path, app_data_dir: Option<&Path>) -> Result<(), AppError> {
     let resolved = resolve_for_policy(path)?;
 
@@ -504,10 +504,11 @@ mod tests {
         std::fs::write(&user_file, "hello").unwrap();
 
         assert!(reject_sensitive_path(&user_file, Some(app_data.path())).is_ok());
-        assert!(
-            reject_sensitive_path(&app_data.path().join("lattice.db"), Some(app_data.path()))
-                .is_err()
-        );
+        assert!(reject_sensitive_path(
+            &app_data.path().join("sourcework.db"),
+            Some(app_data.path())
+        )
+        .is_err());
 
         #[cfg(unix)]
         {

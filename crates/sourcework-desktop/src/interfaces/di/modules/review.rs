@@ -37,7 +37,7 @@ pub const MAX_REVIEW_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 /// imara-diff (`sourcework-git`), talking to code hosts through `sourcework-forge`
 /// with the tokens in the keychain, and reading disk/Library documents through
 /// [`SourceworkReviewDocumentAdapter`]. Files read through a host's API are cached
-/// in `<data_dir>/git-review/forge-cache/`, outside `lattice.db` (design §11.4).
+/// in `<data_dir>/git-review/forge-cache/`, outside `sourcework.db` (design §11.4).
 pub(crate) fn git_review_service(
     database: Database,
     credentials: Arc<dyn CredentialsPort>,

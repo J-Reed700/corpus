@@ -50,11 +50,11 @@ describe('readSourceBytes', () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await readSourceBytes('/home/user/.lattice/files/abc/paper.pdf');
+    const result = await readSourceBytes('/home/user/.sourcework/files/abc/paper.pdf');
 
-    expect(mocks.assetUrl).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
+    expect(mocks.assetUrl).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/paper.pdf');
     expect(fetchMock).toHaveBeenCalledWith(
-      'asset://localhost/%2Fhome%2Fuser%2F.lattice%2Ffiles%2Fabc%2Fpaper.pdf',
+      'asset://localhost/%2Fhome%2Fuser%2F.sourcework%2Ffiles%2Fabc%2Fpaper.pdf',
     );
     expect(mocks.readFileBytes).not.toHaveBeenCalled();
     expect(result).toEqual({ ok: true, data: bytes });
@@ -65,10 +65,10 @@ describe('readSourceBytes', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 403 });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await readSourceBytes('/home/user/.lattice/files/abc/paper.pdf');
+    const result = await readSourceBytes('/home/user/.sourcework/files/abc/paper.pdf');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
+    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/paper.pdf');
     expect(result).toEqual({ ok: true, data: new Uint8Array([9, 8]) });
   });
 
@@ -77,10 +77,10 @@ describe('readSourceBytes', () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('network error'));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const result = await readSourceBytes('/home/user/.lattice/files/abc/paper.pdf');
+    const result = await readSourceBytes('/home/user/.sourcework/files/abc/paper.pdf');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
+    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/paper.pdf');
     expect(result).toEqual({ ok: true, data: new Uint8Array([9, 8]) });
   });
 
@@ -88,18 +88,18 @@ describe('readSourceBytes', () => {
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    await readSourceBytes('/home/user/.lattice/files/abc/paper.pdf');
+    await readSourceBytes('/home/user/.sourcework/files/abc/paper.pdf');
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
+    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/paper.pdf');
 
     setTauriRuntime(true);
     const customApi = {
       readFileBytes: vi.fn().mockResolvedValue({ ok: true, data: new Uint8Array([7]) }),
     } as unknown as ApiClient;
 
-    const customResult = await readSourceBytes('/home/user/.lattice/files/abc/custom.docx', customApi);
+    const customResult = await readSourceBytes('/home/user/.sourcework/files/abc/custom.docx', customApi);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(customApi.readFileBytes).toHaveBeenCalledWith('/home/user/.lattice/files/abc/custom.docx');
+    expect(customApi.readFileBytes).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/custom.docx');
     expect(customResult).toEqual({ ok: true, data: new Uint8Array([7]) });
   });
 
@@ -108,10 +108,10 @@ describe('readSourceBytes', () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
-    await readSourceBytes('/home/user/.lattice/files/abc/paper.pdf');
+    await readSourceBytes('/home/user/.sourcework/files/abc/paper.pdf');
     expect(mocks.assetUrl).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.lattice/files/abc/paper.pdf');
+    expect(mocks.readFileBytes).toHaveBeenCalledWith('/home/user/.sourcework/files/abc/paper.pdf');
 
     setTauriRuntime(true);
     await readSourceBytes('/vault/paper.pdf');

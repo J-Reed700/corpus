@@ -35,4 +35,4 @@ The reranker runs the same way, on a `llama-server --reranking`
 
 Fresh installs select their embedding model through `default_embedding_model`
 in `crates/sourcework-core/src/domain/models/embedding_defaults.rs`. Catalog
-downloads are stored under `~/.cache/lattice/models/<model_id>/`.
+downloads are stored under `~/.cache/sourcework/models/<model_id>/`.

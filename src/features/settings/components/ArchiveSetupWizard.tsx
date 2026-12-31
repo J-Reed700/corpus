@@ -366,7 +366,7 @@ export function ArchiveSetupWizard({ open, mode, status, onClose }: ArchiveSetup
         {step === 'destination' ? (
           <div className="space-y-3">
             <p className="text-sm text-text-secondary">
-              Pick the folder the archives are written to. Sourcework creates a “Lattice Backups”
+              Pick the folder the archives are written to. Sourcework creates a “Sourcework Backups”
               folder inside it.
             </p>
             {shownStatus?.destination ? (

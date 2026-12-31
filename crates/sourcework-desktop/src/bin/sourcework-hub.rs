@@ -1,7 +1,7 @@
 //! Headless Memory Hub server and client management CLI.
 //!
 //! Subcommands:
-//! - `serve` (default): acquire `data_dir/.lattice.lock`, open `lattice.db` and
+//! - `serve` (default): acquire `data_dir/.sourcework.lock`, open `sourcework.db` and
 //!   run migrations, build a headless `Container`, mount the hub router, and
 //!   serve stateless Streamable HTTP `/mcp` with graceful SIGINT/SIGTERM drain.
 //! - `client create --name <name> --preset <owner|builder|spoke> [--data-dir <dir>] [--token-file <path>]`
@@ -9,9 +9,9 @@
 //! - `client list [--data-dir <dir>]`
 //! - `uplink --hub <url> --file <path> [--vault <id>] [--token-file <path>]`
 
-use sourcework::bootstrap::headless_hub::{is_default_data_dir, APP_DATA_DIR_NAME};
+use sourcework::bootstrap::headless_hub::{default_data_dir, is_default_data_dir};
 use sourcework::bootstrap::{
-    acquire_instance_lock, load_or_create_instance_id, mount_headless_hub,
+    acquire_instance_lock, former_names, load_or_create_instance_id, mount_headless_hub,
 };
 use sourcework::features::hub::pull_sync::HubPullSyncService;
 use sourcework::features::hub::repository::{
@@ -158,11 +158,37 @@ fn command_data_dir(command: &Command) -> Option<&Path> {
 
 /// Settles where this process keeps its library before anything resolves a root:
 /// beside the database for a custom `--data-dir`, and with the desktop app
-/// (`~/.lattice`, or `SOURCEWORK_HOME`) for the app's own data directory.
-fn choose_home(command: &Command) {
+/// (`~/.sourcework`, or `SOURCEWORK_HOME`) for the app's own data directory, which
+/// first gets its current name.
+async fn choose_home(command: &Command) -> Result<(), String> {
+    if matches!(command, Command::Help | Command::Uplink(_)) {
+        return Ok(());
+    }
     match command_data_dir(command) {
-        Some(dir) if !is_default_data_dir(dir) => roots::use_home_at(dir.to_path_buf()),
-        _ => roots::use_the_users_home(),
+        Some(dir) if !is_default_data_dir(dir) => {
+            if let Some(now) = roots::former::id_folder_now(dir) {
+                return Err(format!(
+                    "{} is where Lattice kept its library; Sourcework keeps it in {}. \
+                     Leave out --data-dir to use that one",
+                    dir.display(),
+                    now.display()
+                ));
+            }
+            roots::use_home_at(dir.to_path_buf());
+            Ok(())
+        }
+        _ => {
+            roots::use_the_users_home();
+            // Only commands that acquire the instance lock and open/settle the
+            // library may relocate OS app-id folders; read-only admin commands
+            // must never mutate OS folders before `open_admin_database`.
+            if matches!(command, Command::Serve(_) | Command::PullSync(_)) {
+                former_names::move_id_folders()
+                    .await
+                    .map_err(|err| err.to_string())?;
+            }
+            Ok(())
+        }
     }
 }
 
@@ -174,7 +200,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    choose_home(&command);
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -187,7 +212,11 @@ fn main() {
         }
     };
 
-    if let Err(err) = runtime.block_on(async_main(command)) {
+    let outcome = runtime.block_on(async {
+        choose_home(&command).await?;
+        async_main(command).await
+    });
+    if let Err(err) = outcome {
         eprintln!("Error: {err}");
         std::process::exit(1);
     }
@@ -220,14 +249,14 @@ async fn async_main(command: Command) -> Result<(), String> {
     }
 }
 
-/// Opens an existing migrated `lattice.db` for admin CLI commands without ever
+/// Opens an existing migrated `sourcework.db` for admin CLI commands without ever
 /// creating a new database, running migrations, or repairing a corrupt file.
 ///
 /// This guarantees a typo in `--data-dir` fails cleanly instead of creating an
 /// empty database, and allows live `client`/`proposals`/`uplink-space` commands
 /// while `sourcework-hub serve` or the desktop app is running.
 async fn open_admin_database(data_dir: &Path) -> Result<DatabaseConnection, String> {
-    let db_path = data_dir.join("lattice.db");
+    let db_path = roots::database_file(data_dir);
     if !db_path.is_file() {
         return Err(format!(
             "database not found at {}; start Sourcework or run `sourcework-hub serve --data-dir {}` first",
@@ -236,6 +265,17 @@ async fn open_admin_database(data_dir: &Path) -> Result<DatabaseConnection, Stri
         ));
     }
     open_existing_database_no_migrate(db_path)
+        .await
+        .map_err(|err| err.to_string())
+}
+
+/// Opens the library in `data_dir`, whose instance lock the caller holds, and
+/// brings it up to date.
+async fn open_library(data_dir: &Path) -> Result<DatabaseConnection, String> {
+    let database = former_names::settle(data_dir)
+        .await
+        .map_err(|err| err.to_string())?;
+    setup_database(database)
         .await
         .map_err(|err| err.to_string())
 }
@@ -265,9 +305,7 @@ async fn run_pull_sync(args: PullSyncArgs) -> Result<(), String> {
         .map_err(|err| format!("invalid --hub URL '{}': {err}", args.hub_url))?;
     let data_dir = resolve_data_dir(args.data_dir)?;
     let _instance_lock = acquire_instance_lock(&data_dir).map_err(|err| err.to_string())?;
-    let conn = setup_database(data_dir.join("lattice.db"))
-        .await
-        .map_err(|err| err.to_string())?;
+    let conn = open_library(&data_dir).await?;
 
     let token_ref = args.token_file.as_deref().and_then(Path::to_str);
     let token = EnvOrFileTokenProvider
@@ -364,10 +402,7 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
         .parse()
         .map_err(|err| format!("invalid --bind address '{}': {err}", args.bind))?;
 
-    let db_path = data_dir.join("lattice.db");
-    let conn = setup_database(db_path)
-        .await
-        .map_err(|err| err.to_string())?;
+    let conn = open_library(&data_dir).await?;
 
     let default_vault_sensitivity = match args.default_vault_sensitivity {
         Some(level) => level,
@@ -610,9 +645,7 @@ fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = explicit {
         return Ok(path);
     }
-    dirs::data_local_dir()
-        .map(|base| base.join(APP_DATA_DIR_NAME))
-        .ok_or_else(|| "could not determine default data directory; pass --data-dir".to_owned())
+    default_data_dir().map_err(|err| err.to_string())
 }
 
 fn init_tracing() {

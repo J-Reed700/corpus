@@ -374,7 +374,7 @@ async fn apply_note_index_action(
     Ok(())
 }
 
-/// Resolve vault path; empty string falls back to `<home>/Lattice`.
+/// Resolve vault path; empty string falls back to `<home>/Sourcework`.
 ///
 /// Delegates to [`sourcework_core::shared::fs::roots::resolve_vault_root`]. Kept
 /// at this path for the settings side effects, which name it here.

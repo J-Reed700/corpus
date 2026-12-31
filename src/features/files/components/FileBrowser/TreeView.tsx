@@ -57,7 +57,7 @@ const documentGroup = (doc: DocumentMetadata): { path: string; name: string } | 
   // Virtual roots use keys that cannot collide with real filesystem folders.
   if (doc.web) return { path: '\0web', name: 'Web' };
 
-  // ContentAddressedStorage keeps imports at .lattice/files/{sha256}/{filename}.
+  // ContentAddressedStorage keeps imports at .sourcework/files/{sha256}/{filename}.
   // Recognize that layout specifically; hash-named user folders are still folders.
   if (isContentAddressedImportPath(doc.filePath)) {
     return { path: '\0imports', name: 'Imported files' };

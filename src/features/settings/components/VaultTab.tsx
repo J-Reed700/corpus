@@ -52,7 +52,7 @@ export function VaultTab() {
           toast.error("Couldn't reset vault folder", { message: error.message });
         },
         onSuccess: () => {
-          toast.success('Vault folder reset to default (~/Lattice)');
+          toast.success('Vault folder reset to default (~/Sourcework)');
         },
       },
     );
@@ -96,7 +96,7 @@ export function VaultTab() {
         <SettingsRow label="Path" stacked>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-primary">
-              {vaultPath || '~/Lattice'}
+              {vaultPath || '~/Sourcework'}
             </span>
             <Button
               type="button"

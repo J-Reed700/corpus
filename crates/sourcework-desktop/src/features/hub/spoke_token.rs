@@ -14,7 +14,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-const PREFIX: &str = ".lattice-hub-spoke.";
+const PREFIX: &str = ".sourcework-hub-spoke.";
 const SUFFIX: &str = ".token";
 
 /// Writes `token` to a new file that only the owner can read, and returns where.
@@ -118,7 +118,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let kept = write_new(dir.path(), "current").unwrap();
         let left_over = write_new(dir.path(), "from a save that crashed").unwrap();
-        let unrelated = dir.path().join("lattice.db");
+        let unrelated = dir.path().join("sourcework.db");
         std::fs::write(&unrelated, "data").unwrap();
 
         // The settings may spell the folder differently from how it is opened now.

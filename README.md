@@ -20,6 +20,8 @@ Screenshots from the desktop app (dark and light Copper themes; 4 color presets 
 | **Search workbench (light theme)** | **Command Palette ⌘K (light theme)** |
 | [![Search workbench in light theme with hybrid results, highlighted excerpts, and side-by-side preview pane](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Two-pane Command Palette HUD in light theme with live document preview and Ask in Chat action](docs/screenshots/palette.png)](docs/screenshots/palette.png) |
 
+> **Used Lattice before?** Sourcework is the same app with a new name, and it opens the library you already have. See [Moving from Lattice](docs/user/faq.md#moving-from-lattice) before you remove the old app.
+
 ## Quickstart
 
 Works on **Windows 10/11 (x64)**, **macOS 13.3+ (Apple Silicon)**, and **Ubuntu 24.04 (x64)**.
@@ -168,7 +170,7 @@ Reproducible evaluation datasets (`synthetic-library-v3`, `synthetic-library-v3-
 | --- | --- | --- | --- |
 | Build tools | Visual Studio 2022 Build Tools (C++), Git, Python 3 | Xcode Command Line Tools | WebKitGTK 4.1, GTK, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), C/C++ toolchain, git, curl, python3, Vulkan loader |
 | Rust | rustup + toolchain pinned in `rust-toolchain.toml` | same | same |
-| Node.js | Node.js LTS | Node 24 in `~/.local/share/lattice/toolchain` | same |
+| Node.js | Node.js LTS | Node 24 in `~/.local/share/sourcework/toolchain` | same |
 | Project | `npm ci` + pinned `llama-server` sidecar | same | same |
 | App | NSIS installer (current user) | `Sourcework.app` in `/Applications` | `.deb` or `.rpm` |
 

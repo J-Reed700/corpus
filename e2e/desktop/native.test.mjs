@@ -348,7 +348,7 @@ test('packaged desktop: onboarding, registered learning reads, file access, jour
       // Both existing and missing paths outside allowed roots must fail with a
       // security violation rather than leaking existence as NotFound.
       for (const forbidden of [
-        path.join(dataDir, 'lattice.db'),
+        path.join(dataDir, 'sourcework.db'),
         path.join(dataDir, 'missing-outside-exports.txt'),
       ]) {
         await assert.rejects(

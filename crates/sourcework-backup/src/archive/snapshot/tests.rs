@@ -59,7 +59,7 @@ fn write_file(path: &Path, contents: &[u8]) {
 #[tokio::test]
 async fn snapshot_clears_derivable_tables_and_keeps_everything_else() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
 
     sqlx::query(
@@ -152,7 +152,7 @@ async fn snapshot_clears_derivable_tables_and_keeps_everything_else() {
 #[tokio::test]
 async fn snapshot_refuses_an_existing_destination_and_takes_sql_looking_names() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
     let db = Database::new(pool.clone());
 
@@ -201,7 +201,7 @@ fn detects_external_content_fts_tables() {
 #[tokio::test]
 async fn referenced_blobs_come_from_the_snapshot_not_the_live_database() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
 
     // Two documents on one blob, one on another (spelled in upper case,
@@ -876,7 +876,7 @@ async fn validate_snapshot_rejects_non_databases_and_truncated_files() {
     std::fs::write(&garbage, b"this is definitely not a sqlite database at all").unwrap();
     assert!(validate_snapshot(&garbage).await.is_err());
 
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
     let good = dir.path().join("good.db");
     snapshot_database(&Database::new(pool.clone()), &good)
@@ -898,7 +898,7 @@ async fn validate_snapshot_rejects_non_databases_and_truncated_files() {
 #[tokio::test]
 async fn a_snapshot_reports_the_memory_layout_it_stores_so_restore_can_refuse_it() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
     let db = Database::new(pool.clone());
 
@@ -948,7 +948,7 @@ async fn a_snapshot_reports_the_memory_layout_it_stores_so_restore_can_refuse_it
 #[tokio::test]
 async fn a_backup_without_a_memory_ledger_is_restorable_rather_than_rejected() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
     // No memory rows at all: the state every conversation is in before its
     // first compaction, and the state every pre-feature backup is in.
@@ -987,7 +987,7 @@ fn exact_reader_pads_a_shrinking_source() {
 #[tokio::test]
 async fn a_snapshot_that_fails_while_clearing_keeps_the_tables_it_cleared_first() {
     let dir = tempdir().unwrap();
-    let live = dir.path().join("lattice.db");
+    let live = dir.path().join("sourcework.db");
     let pool = migrated_pool(&live).await;
     sqlx::query(
         "INSERT INTO cluster_runs (id, ran_at, doc_count, cluster_count, noise_count, \

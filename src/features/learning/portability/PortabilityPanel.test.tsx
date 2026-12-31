@@ -25,7 +25,7 @@ vi.mock('@/lib/api/api', () => ({ default: {
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const fail = (error: string) => ({ ok: false as const, error });
 const manifest = (overrides: Record<string, unknown> = {}) => ({ format: 'lattice.learning-pack', version: 4, schemaVersion: 20261013000000, packId: 'pack-1', title: 'Evidence basics', createdAt: 1_790_000_000_000, applicationVersion: '1.0.0', rootSha256: 'root-checksum', privacy: { includesPrivateChat: false, includesCredentials: false, includesAnswerKeys: true, includesHiddenEvaluators: false, includesLearnerEvidence: true, includesPracticalArtifacts: true, includesFullSourceBodies: true, sourceBodyRedistributionConfirmed: true, omittedItems: ['Unrelated private chat', 'Hosted runtime secrets'] }, entries: [{ path: 'program.json', kind: 'program', sha256: 'sha', bytes: 42 }], ...overrides });
-const preview = (overrides: Record<string, unknown> = {}) => ({ id: 'preview-1', sourcePath: '/tmp/evidence.lattice-learning', manifest: manifest(), incomingProgramId: 'program-1', incomingProgramTitle: 'Evidence basics', conflictPolicy: 'merge_safe', conflicts: [], changes: [{ entityKind: 'program', entityId: 'program-1', action: 'import', description: 'Import Evidence basics' }], warnings: ['A historical source was truncated.'], status: 'pending', canApply: true, createdAt: 1_790_000_000_000, decidedAt: null, ...overrides });
+const preview = (overrides: Record<string, unknown> = {}) => ({ id: 'preview-1', sourcePath: '/tmp/evidence.sourcework-learning', manifest: manifest(), incomingProgramId: 'program-1', incomingProgramTitle: 'Evidence basics', conflictPolicy: 'merge_safe', conflicts: [], changes: [{ entityKind: 'program', entityId: 'program-1', action: 'import', description: 'Import Evidence basics' }], warnings: ['A historical source was truncated.'], status: 'pending', canApply: true, createdAt: 1_790_000_000_000, decidedAt: null, ...overrides });
 const notice = (overrides: Record<string, unknown> = {}) => ({ staysBehind: [], blockers: [], ...overrides });
 const workspace = (overrides: Record<string, unknown> = {}) => ({ programId: 'program-1', exports: [], importPreviews: [], imports: [], sourceWorkspace: { programId: 'program-1', sources: [] }, exportNotice: notice(), ...overrides });
 const exportRow = (destinationPath: string) => ({ id: 'export-1', programId: 'program-1', destinationPath, manifest: manifest(), createdAt: 1_790_000_000_000 });
@@ -40,10 +40,10 @@ describe('Learning Studio portable packs', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     resetPortabilityRunStore();
-    mocks.open.mockResolvedValue('/tmp/evidence.lattice-learning');
+    mocks.open.mockResolvedValue('/tmp/evidence.sourcework-learning');
     mocks.workspace.mockResolvedValue(ok(workspace()));
-    mocks.exportPack.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.lattice-learning')] })));
-    mocks.saveAs.mockResolvedValue(ok({ outcome: 'saved', export: exportRow('/Volumes/USB/evidence-basics.lattice-learning') }));
+    mocks.exportPack.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.sourcework-learning')] })));
+    mocks.saveAs.mockResolvedValue(ok({ outcome: 'saved', export: exportRow('/Volumes/USB/evidence-basics.sourcework-learning') }));
     mocks.preview.mockResolvedValue(ok(workspace({ importPreviews: [preview()] })));
     mocks.apply.mockResolvedValue(ok(workspace({ importPreviews: [preview({ status: 'applied' })], imports: [{ id: 'import-1', previewId: 'preview-1', importedProgramId: 'program-1', backupId: null, appliedChanges: [{ entityKind: 'program', entityId: 'program-1', action: 'created', description: 'Imported program.' }], importedAt: 1_790_000_000_000 }] })));
     mocks.cancel.mockResolvedValue(ok(workspace({ importPreviews: [preview({ status: 'cancelled' })] })));
@@ -81,7 +81,7 @@ describe('Learning Studio portable packs', () => {
     expect(mocks.exportPack.mock.calls[1][0]).toEqual(request);
     expect(await screen.findByRole('status')).toHaveTextContent(/^Course file saved to \/managed\/learning/);
     await user.click(screen.getByRole('button', { name: 'Reveal file' }));
-    expect(mocks.showInFolder).toHaveBeenCalledWith('/managed/learning/evidence.lattice-learning');
+    expect(mocks.showInFolder).toHaveBeenCalledWith('/managed/learning/evidence.sourcework-learning');
   });
 
   it('saves to a file the user picks, retries a failed save with the same request, and treats a closed dialog as a no-op', async () => {
@@ -102,9 +102,9 @@ describe('Learning Studio portable packs', () => {
     await user.click(screen.getByRole('button', { name: 'Retry same save' }));
     await waitFor(() => expect(mocks.saveAs).toHaveBeenCalledTimes(3));
     expect(mocks.saveAs.mock.calls[2][0]).toEqual(failed);
-    expect(await screen.findByRole('status')).toHaveTextContent('Course file saved to /Volumes/USB/evidence-basics.lattice-learning');
+    expect(await screen.findByRole('status')).toHaveTextContent('Course file saved to /Volumes/USB/evidence-basics.sourcework-learning');
     await user.click(screen.getByRole('button', { name: 'Reveal file' }));
-    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/evidence-basics.lattice-learning');
+    expect(mocks.showInFolder).toHaveBeenCalledWith('/Volumes/USB/evidence-basics.sourcework-learning');
     expect(mocks.exportPack).not.toHaveBeenCalled();
   });
 
@@ -160,7 +160,7 @@ describe('Learning Studio portable packs', () => {
     renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Choose a course file…' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
-    expect(mocks.preview.mock.calls[0][0]).toMatchObject({ sourcePath: '/tmp/evidence.lattice-learning', conflictPolicy: 'merge_safe' });
+    expect(mocks.preview.mock.calls[0][0]).toMatchObject({ sourcePath: '/tmp/evidence.sourcework-learning', conflictPolicy: 'merge_safe' });
     expect(await screen.findByText('Dry run · pending')).toBeVisible();
     expect(screen.getByRole('heading', { level: 4, name: 'Bring a course to this computer' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 5, name: 'Evidence basics' })).toBeVisible();
@@ -197,12 +197,12 @@ describe('Learning Studio portable packs', () => {
 
   it('lists earlier exports and imports and reveals an exported file', async () => {
     const user = userEvent.setup();
-    mocks.workspace.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.lattice-learning')], imports: [{ id: 'import-1', previewId: 'preview-1', importedProgramId: 'program-1', backupId: 'backup-1', appliedChanges: [], importedAt: 1_790_000_000_000 }] })));
+    mocks.workspace.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.sourcework-learning')], imports: [{ id: 'import-1', previewId: 'preview-1', importedProgramId: 'program-1', backupId: 'backup-1', appliedChanges: [], importedAt: 1_790_000_000_000 }] })));
     renderPanel();
     expect(await screen.findByText('1 exports · 1 imports')).toBeVisible();
     expect(screen.getByText(/backup backup-1/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Reveal Evidence basics in folder' }));
-    expect(mocks.showInFolder).toHaveBeenCalledWith('/managed/learning/evidence.lattice-learning');
+    expect(mocks.showInFolder).toHaveBeenCalledWith('/managed/learning/evidence.sourcework-learning');
   });
 
   it('preserves single-course export progress, completion, and errors across unmount and remount', async () => {
@@ -219,13 +219,13 @@ describe('Learning Studio portable packs', () => {
     expect(await screen.findByRole('button', { name: 'Creating course file…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save to…' })).toBeDisabled();
     await act(async () => {
-      exporting.resolve(ok(workspace({ exports: [exportRow('/managed/learning/evidence.lattice-learning')] })));
+      exporting.resolve(ok(workspace({ exports: [exportRow('/managed/learning/evidence.sourcework-learning')] })));
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('Course file saved to /managed/learning/evidence.lattice-learning');
+    expect(await screen.findByRole('status')).toHaveTextContent('Course file saved to /managed/learning/evidence.sourcework-learning');
     view2.unmount();
 
     renderPanel();
-    expect(await screen.findByText('Course file saved to /managed/learning/evidence.lattice-learning')).toBeVisible();
+    expect(await screen.findByText('Course file saved to /managed/learning/evidence.sourcework-learning')).toBeVisible();
     expect(mocks.exportPack).toHaveBeenCalledTimes(1);
   });
 });

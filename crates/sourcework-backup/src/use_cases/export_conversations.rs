@@ -163,7 +163,7 @@ fn timestamp_slug() -> String {
 
 pub struct ExportConversationsUseCase {
     repo: Arc<ExportRepository>,
-    /// Where chat pictures are stored (`~/.lattice/chat-images`); `None`
+    /// Where chat pictures are stored (`~/.sourcework/chat-images`); `None`
     /// exports answers with their image links but no picture files.
     chat_images_root: Option<PathBuf>,
 }

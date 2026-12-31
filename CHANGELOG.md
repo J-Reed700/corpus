@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Libraries from Lattice open in Sourcework**, including those from 16 to 20 September 2026, which are converted at the first start. Libraries from before that are refused with an explanation
+  - A copy of the library is kept in `backups/` before the first update: `before-first-update.db`, or `before-conversion.db` for a converted library
+  - The 136 migrations of 2026 are one file, `20261230000000_schema.sql`, which makes a new library start faster. A library made before it still goes through the migrations it lacks, kept in `migrations/earlier/2026.sql`
+  - When a library can't be opened or updated, the message says where it is and that it is unchanged, and no longer suggests deleting it
+  - A one-time notice explains the new name and how to remove the old app without erasing the library
 - **Memory** (`/memory`, ⌘9): one page for everything Sourcework remembers. Add, search, check, correct, forget and restore memories, see the words each came from and its earlier versions, and change which chats use it. Restoring a memory never shares it more widely than before, and memories suggested by connected apps wait in **Proposals** for you to accept
   - Migrations `20261223180000_memory_control_plane.sql`, `20261223190000_memory_forget_requested_here.sql`
 - **Memory Hub settings** (**Settings → Storage & Backups → Memory Hub**): run the Hub inside the app, connect to a Hub on another machine, set each space's sensitivity, create and revoke tokens for AI apps with a preview of what each can read, and read the access log. A saved Hub token is only ever sent to the Hub it was saved for

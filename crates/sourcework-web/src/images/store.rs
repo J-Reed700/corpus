@@ -1,4 +1,4 @@
-//! The files: `~/.lattice/chat-images/<id>.<ext>`, written through
+//! The files: `~/.sourcework/chat-images/<id>.<ext>`, written through
 //! `<id>.<ext>.part`, fsynced and renamed, 0600 on unix (§7.5). A copy of the
 //! snapshot store with the extension carried, since a picture's format is
 //! only known once its bytes are sniffed.
@@ -46,7 +46,7 @@ impl ImageStore {
         Self { root }
     }
 
-    /// `~/.lattice/chat-images`, beside `web-snapshots`.
+    /// `~/.sourcework/chat-images`, beside `web-snapshots`.
     pub fn default_root() -> Result<PathBuf> {
         sourcework_core::shared::fs::roots::chat_images_root()
     }

@@ -221,7 +221,7 @@ if [[ -f $DIR/done/build ]] && ! (cd $DIR/bin && shasum -a 256 -s -c SHA256SUMS)
   exit 2
 fi
 
-EMB=$HOME/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
+EMB=$HOME/.cache/sourcework/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf
 V3=evals/retrieval/datasets/synthetic-library-v3.json
 TERSE=evals/retrieval/datasets/synthetic-library-v3-terse.json
 CHAT_RECIPE=evals/retrieval/recipes/shipped-path-recipe-9b-local.json
@@ -547,7 +547,7 @@ EOF
 
 step_claims() {
   need_judge window || return 2
-  local source=${SOURCEWORK_APP_SETTINGS:-$HOME/Library/Application Support/tech.lattice.app/settings.json}
+  local source=${SOURCEWORK_APP_SETTINGS:-$HOME/Library/Application Support/tech.sourcework.desktop/settings.json}
   need_path $source "the settings file to copy (set SOURCEWORK_APP_SETTINGS)" || return 2
   local checker=$JUDGE_TAG-lesson-judge
   local results=evals/grounding/results/$DATE-lesson-w1-$checker.jsonl

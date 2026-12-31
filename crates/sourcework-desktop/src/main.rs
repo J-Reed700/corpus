@@ -3,6 +3,7 @@
 // Import from the library crate
 use sourcework::bootstrap;
 use sourcework::infrastructure::setup;
+use sourcework_core::shared::fs::roots::APP_ID;
 
 #[cfg(feature = "desktop-e2e")]
 mod desktop_e2e;
@@ -11,24 +12,45 @@ mod desktop_e2e;
 
 fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     use tauri::Manager;
-    let builder = tauri::Builder::default().on_page_load(setup::renderer_watchdog::on_page_load);
+    let mut context = tauri::generate_context!();
+    // A test bundle has an id of its own, and no folders from another time.
+    let folders = if context.config().identifier == APP_ID {
+        tauri::async_runtime::block_on(bootstrap::former_names::move_id_folders())
+    } else {
+        Ok(())
+    };
+    if folders.is_err() {
+        // A window would make the web view's storage anew where it is to go.
+        context.config_mut().app.windows.clear();
+    }
+    let mut builder =
+        tauri::Builder::default().on_page_load(setup::renderer_watchdog::on_page_load);
     #[cfg(target_os = "macos")]
-    let builder = builder.on_web_content_process_terminate(
-        setup::renderer_watchdog::on_web_content_process_terminate,
-    );
+    {
+        builder = builder.on_web_content_process_terminate(
+            setup::renderer_watchdog::on_web_content_process_terminate,
+        );
+    }
     #[cfg(feature = "desktop-e2e")]
-    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    builder
-        // First, so a second launch hands over to the running app before any
-        // of its own setup runs: that setup would reap the first instance's
-        // llama-server mid-turn and sweep and migrate the same database.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+    {
+        builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    }
+    // Before the other plugins, so a second launch hands over to the running app
+    // before any of its own setup runs: that setup would reap the first
+    // instance's llama-server mid-turn and sweep and migrate the same database.
+    // Only claim the single-instance lock when startup will proceed; a launch
+    // parked on the "Lattice is still running" dialog has no main window and
+    // must not swallow a fresh launch after the user quits Lattice.
+    if folders.is_ok() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(setup::window_material::plugin())
@@ -67,6 +89,9 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         .setup(|app| {
             // Tracing requires the Tokio runtime available inside this hook.
             setup::setup_tracing();
+            if let Err(error) = folders {
+                bootstrap::refuse_to_start(app.handle(), error);
+            }
 
             // Register before the webview can announce readiness. On macOS
             // this also routes AppKit's Cmd-Q/Dock Quit through the save gate.
@@ -101,7 +126,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
 
             Ok(())
         })
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(|app_handle, event| {
             match &event {
                 // Cmd-Q on macOS, system-shutdown on Windows/Linux,
@@ -160,7 +185,7 @@ fn main() {
     if sourcework::features::learning::lab_runner::is_runner_invocation() {
         std::process::exit(sourcework::features::learning::lab_runner::run_child());
     }
-    // The app, and only the app, keeps its files in the user's ~/.lattice;
+    // The app, and only the app, keeps its files in the user's ~/.sourcework;
     // a test or an eval gets a scratch home unless it sets SOURCEWORK_HOME.
     sourcework_core::shared::fs::roots::use_the_users_home();
     // SAFETY: both set environment variables, which is only sound here while

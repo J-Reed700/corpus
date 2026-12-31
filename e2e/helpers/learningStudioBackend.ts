@@ -2852,7 +2852,7 @@ export async function installLearningStudioBackend(page: Page) {
           id: `export-e2e-${state.portabilityWorkspace.exports.length + 1}`,
           programId: String(request.programId),
           // Rust names the file from the course title; the request carries no name.
-          destinationPath: `/Downloads/${program.summary.title}.lattice-learning`,
+          destinationPath: `/Downloads/${program.summary.title}.sourcework-learning`,
           manifest: {
             format: "lattice-learning",
             version: 4,
@@ -2876,11 +2876,11 @@ export async function installLearningStudioBackend(page: Page) {
         return {
           outcome: "exported",
           destinationDir: "/Downloads/Sourcework courses",
-          exported: [{ programId: program.summary.id, title: program.summary.title, path: `/Downloads/Sourcework courses/${program.summary.title}.lattice-learning` }],
+          exported: [{ programId: program.summary.id, title: program.summary.title, path: `/Downloads/Sourcework courses/${program.summary.title}.sourcework-learning` }],
           failed: [{ programId: "program-draft-e2e", title: "Statistics draft", error: "This course is still being prepared. Export or replace it after its lessons finish generating." }],
         } satisfies ExportAllLearningPacksResultDto;
       },
-      'dialog|open': () => "/Downloads/studio-e2e.lattice-learning",
+      'dialog|open': () => "/Downloads/studio-e2e.sourcework-learning",
     };
   }, makeAppSettings());
   return { quizGrading };

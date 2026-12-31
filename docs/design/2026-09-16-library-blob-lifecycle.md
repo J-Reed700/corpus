@@ -5,7 +5,7 @@ Status: implemented (2026-09-16); verified with the full Rust and frontend suite
 ## Problem
 
 Imported files are copied into the content-addressed library at
-`~/.lattice/files/{sha256}/{filename}`, and `documents.file_path` points at
+`~/.sourcework/files/{sha256}/{filename}`, and `documents.file_path` points at
 that copy. `documents.checksum` is the same SHA-256, so the blob directory name
 and the document checksum agree. Deleting a document is supposed to remove the
 copy. Today:
@@ -39,7 +39,7 @@ Sourcework deletes a file from disk only when it owns the file:
 - Library blobs under the content-addressed root. Removed by hash, never by
   arbitrary path, and only when no document references the hash and no import
   holds a lease on it.
-- Web archive articles under `~/.lattice/web-archive`. Removed through
+- Web archive articles under `~/.sourcework/web-archive`. Removed through
   `WebArchiveServiceTrait::delete_article`.
 - Anything else (a vault note, a user file indexed in place) is left alone and
   logged.

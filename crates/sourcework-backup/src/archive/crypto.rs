@@ -1,4 +1,4 @@
-//! Key envelope and streaming AEAD for `.lattice-backup` archives.
+//! Key envelope and streaming AEAD for `.sourcework-backup` archives.
 //!
 //! Two independent pieces live here.
 //!

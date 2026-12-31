@@ -5,7 +5,7 @@
 //! dedicated Library vault surface, while this adapter exposes user local
 //! watched folders from `FileLibraryPort::indexed_folders()` into the unified
 //! source catalog with honest capability flags:
-//! - Excludes internal `.lattice/files`, `web-archive`, and `web-snapshots`
+//! - Excludes internal `.sourcework/files`, `web-archive`, and `web-snapshots`
 //!   directories (and any path owned by `ArticleArchive`) from
 //!   `open_in_explorer` and `root_path`.
 //! - Performs all filesystem canonicalization and existence checks on
@@ -102,7 +102,7 @@ fn has_internal_sourcework_segment(path: &Path) -> bool {
             {
                 return true;
             }
-            prev_sourcework = name == ".lattice";
+            prev_sourcework = name == ".sourcework";
         } else {
             prev_sourcework = false;
         }
@@ -235,9 +235,9 @@ mod tests {
         let canonical_temp = std::fs::canonicalize(temp.path()).unwrap();
 
         let user_dir = canonical_temp.join("notes");
-        let internal_files = canonical_temp.join(".lattice").join("files");
-        let internal_archive = canonical_temp.join(".lattice").join("web-archive");
-        let internal_snapshots = canonical_temp.join(".lattice").join("web-snapshots");
+        let internal_files = canonical_temp.join(".sourcework").join("files");
+        let internal_archive = canonical_temp.join(".sourcework").join("web-archive");
+        let internal_snapshots = canonical_temp.join(".sourcework").join("web-snapshots");
         let custom_archive = canonical_temp.join("custom-archive");
         let missing_dir = canonical_temp.join("deleted-folder");
 
@@ -294,7 +294,7 @@ mod tests {
         assert!(user.capabilities.supports_spaces);
         assert!(user.capabilities.supports_neighborhood);
 
-        // 2. Internal `.lattice/*` and `ArticleArchive`-owned folders: never exposed to Explorer.
+        // 2. Internal `.sourcework/*` and `ArticleArchive`-owned folders: never exposed to Explorer.
         for internal in &sources[1..5] {
             assert!(internal.exists);
             assert!(internal.root_path.is_none());

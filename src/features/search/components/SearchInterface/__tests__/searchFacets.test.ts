@@ -38,7 +38,7 @@ describe('searchFacets', () => {
     expect(inferSearchResultType(result({ path: '/lib/unknown', title: 'unknown' }))).toBe('Other');
     expect(inferSearchResultType(result({ path: 'https://example.org/post' }))).toBe('Web');
     expect(
-      inferSearchResultType(result({ path: '/Users/test/.lattice/web-archive/example.org/a/index.md' })),
+      inferSearchResultType(result({ path: '/Users/test/.sourcework/web-archive/example.org/a/index.md' })),
     ).toBe('Web');
     expect(
       inferSearchResultType(result({ path: '/lib/doc.txt', metadata: { typeBucket: 'Word' } })),
@@ -46,8 +46,8 @@ describe('searchFacets', () => {
   });
 
   it('cleans and describes internal storage and web archive paths consistently', () => {
-    const imported = '/Users/test/.lattice/files/ab12cd34/report.pdf';
-    const archive = '/Users/test/.lattice/web-archive/example.org/article/index.md';
+    const imported = '/Users/test/.sourcework/files/ab12cd34/report.pdf';
+    const archive = '/Users/test/.sourcework/web-archive/example.org/article/index.md';
     expect(cleanSearchPath(imported)).toBe('report.pdf');
     expect(cleanSearchPath(archive)).toBe('article/index.md');
     expect(describeSearchLocation(imported)).toBe('Imported');

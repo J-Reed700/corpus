@@ -28,11 +28,11 @@ from pathlib import Path
 
 DISPLAY = ":99"
 SCREEN = (1440, 960)
-APP_ID = "tech.lattice.app"
+APP_ID = "tech.sourcework.desktop"
 DATA_DIR = Path.home() / ".local/share" / APP_ID
-DB_PATH = DATA_DIR / "lattice.db"
+DB_PATH = DATA_DIR / "sourcework.db"
 # FilesystemModelStorage keeps downloads here, outside the app data directory.
-MODELS_DIR = Path.home() / ".cache/lattice/models"
+MODELS_DIR = Path.home() / ".cache/sourcework/models"
 QUESTION = "Reply with one word: what colour is a clear daytime sky?"
 
 parser = argparse.ArgumentParser()
