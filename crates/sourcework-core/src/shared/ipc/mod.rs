@@ -9,6 +9,7 @@ use crate::shared::error::{ApplicationError, DomainError};
 use serde::{Deserialize, Serialize};
 
 mod conversions;
+pub(crate) use conversions::{application_error_to_api, domain_error_to_api};
 
 /// API result wrapper for IPC gateway responses.
 ///

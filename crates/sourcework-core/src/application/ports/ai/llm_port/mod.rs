@@ -825,36 +825,8 @@ pub fn first_token_logprobs(logprobs: &serde_json::Value) -> Option<Vec<(String,
     Some(alternatives)
 }
 
-/// The work a model is asked for. A role is not part of a loaded model's
-/// identity: two roles that resolve to the same model share one instance.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ModelRole {
-    Chat,
-    Utility,
-    Router,
-    Learning,
-    Maintenance,
-    /// The final grounded audit of a lesson's claims before it publishes
-    /// (lesson claim review §14). The one role that may name a cloud model.
-    Verifier,
-}
-
-/// Why a turn or job runs on the model it runs on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ModelOrigin {
-    /// The chat model set in Settings.
-    Default,
-    /// The chat's own choice.
-    ChatOverride,
-    /// This request only; nothing is persisted.
-    RequestOverride,
-    /// The Learning model set in Settings.
-    LearningRole,
-    /// The Verifier model set in Settings.
-    VerifierRole,
-}
+mod role;
+pub use role::{ModelOrigin, ModelRole, RoleSpec};
 
 /// Whether the work needs the model to call tools.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

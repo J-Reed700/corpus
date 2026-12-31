@@ -19,18 +19,6 @@ impl ModelActivity {
     }
 }
 
-/// What a role loads its model for.
-fn role_words(role: ModelRole) -> &'static str {
-    match role {
-        ModelRole::Chat => "for chat",
-        ModelRole::Utility => "for quick tasks",
-        ModelRole::Router => "for routing questions",
-        ModelRole::Learning => "for Learning",
-        ModelRole::Maintenance => "for upkeep",
-        ModelRole::Verifier => "for checking statements",
-    }
-}
-
 fn loading_item(loading: &LoadingModel) -> ActivityItem {
     ActivityItem::new(
         format!("model.loading:{}:{:?}", loading.name, loading.role),
@@ -39,7 +27,10 @@ fn loading_item(loading: &LoadingModel) -> ActivityItem {
         ActivityState::Running,
     )
     .subject(loading.name.clone())
-    .detail(format!("Starting the model {}", role_words(loading.role)))
+    .detail(format!(
+        "Starting the model {}",
+        loading.role.spec().activity_phrase
+    ))
 }
 
 /// "2 requests running, 3 queued (1 from a chat)".
