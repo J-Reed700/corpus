@@ -1,6 +1,6 @@
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::fs::held_files::rename_closed_file;
-use sourcework_runtime::persistence::Database;
+use sourcework_runtime::persistence::{db_err, Database};
 pub use sourcework_runtime::persistence::{open_to_change, open_to_read};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use std::path::{Path, PathBuf};
@@ -135,6 +135,7 @@ impl DatabaseConnection {
         let fk_enabled: (i32,) = sqlx::query_as("PRAGMA foreign_keys")
             .fetch_one(&mut *read)
             .await
+            .map_err(db_err)
             .context("Failed to check foreign key status")?;
         read.commit()
             .await
@@ -245,9 +246,12 @@ impl DatabaseConnection {
                             tracing::info!("Creating fresh database at: {}", db_path.display());
 
                             let (fresh_reader, fresh_writer) =
-                                Self::open_pools_once(&connect_options).await.context(
-                                    "Failed to create fresh database after corruption recovery",
-                                )?;
+                                Self::open_pools_once(&connect_options)
+                                    .await
+                                    .map_err(db_err)
+                                    .context(
+                                        "Failed to create fresh database after corruption recovery",
+                                    )?;
                             Ok((fresh_reader, fresh_writer, Some(backup_path)))
                         }
                         Err(rename_err) => {

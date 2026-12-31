@@ -23,8 +23,8 @@ use crate::infrastructure::{
 use crate::tests::common::migrated_database;
 use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingPort;
-use sourcework_core::shared::fs::SweepGate;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::fs::SweepGate;
 use sourcework_runtime::jobs::{JobRuntime, JobStatus, JobStore, NewJob};
 use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};

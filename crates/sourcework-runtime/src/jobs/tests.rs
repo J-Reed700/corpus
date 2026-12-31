@@ -1,5 +1,5 @@
 use super::*;
-use crate::persistence::{Database, Page};
+use crate::persistence::{db_err, Database, Page};
 use serde_json::json;
 use sourcework_core::shared::error::{AppError, ErrorClass, Result};
 use std::sync::{Arc, Mutex};
@@ -683,7 +683,7 @@ impl JobHandler for BusyAtTheEnd {
         let connection = loop {
             match self.pool.acquire().await {
                 Err(sqlx::Error::PoolTimedOut) => continue,
-                other => break other?,
+                other => break other.map_err(db_err)?,
             }
         };
         let hold = self.hold;

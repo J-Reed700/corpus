@@ -3,7 +3,7 @@
 
 use super::instances::{LlmInstances, LoadedInstance, LoadingModel};
 use async_trait::async_trait;
-use sourcework_core::application::ports::llm_port::{ModelRole, RequestLoad};
+use sourcework_core::application::ports::llm_port::RequestLoad;
 use sourcework_core::application::ports::{ActivityItem, ActivitySource, ActivityState};
 use sourcework_core::shared::Result;
 use std::sync::Arc;

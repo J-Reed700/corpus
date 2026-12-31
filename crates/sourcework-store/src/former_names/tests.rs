@@ -503,7 +503,8 @@ async fn a_new_data_folder_takes_the_library_in_only_if_it_has_none() {
 
 #[test]
 fn the_app_id_is_the_bundles() {
-    let config: Value = serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
+    let config: Value =
+        serde_json::from_str(include_str!("../../../sourcework-desktop/tauri.conf.json")).unwrap();
     assert_eq!(config["identifier"], roots::APP_ID);
 }
 
