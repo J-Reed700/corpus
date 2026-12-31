@@ -47,7 +47,8 @@ pub(super) async fn require_exportable(
 pub(super) async fn schema_version(connection: &mut SqliteConnection) -> Result<i64> {
     let version: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
         .fetch_one(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     version
         .ok_or_else(|| AppError::Database("This database has no recorded schema version.".into()))
 }

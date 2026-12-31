@@ -276,7 +276,8 @@ async fn outline_stage(
     let mut read = database.begin_read().await?;
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM learning_programs")
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     if ids.len() > 1 {
         return Err(refuse("the run database holds more than one course"));
@@ -628,7 +629,8 @@ async fn lesson_stage(
     .bind(program_id)
     .bind(&lesson.id)
     .fetch_optional(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let report: Option<Value> = report.as_deref().map(serde_json::from_str).transpose()?;
     // The lesson's questions are bank items now; the quiz stage records them with their keys.

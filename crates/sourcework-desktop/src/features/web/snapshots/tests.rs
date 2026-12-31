@@ -267,11 +267,7 @@ impl JobHandler for PanicsOnce {
         self.real.run(context).await
     }
 
-    async fn failed_by_runtime(
-        &self,
-        record: &sourcework_runtime::jobs::JobRecord,
-        code: &str,
-    ) {
+    async fn failed_by_runtime(&self, record: &sourcework_runtime::jobs::JobRecord, code: &str) {
         self.real.failed_by_runtime(record, code).await;
     }
 }

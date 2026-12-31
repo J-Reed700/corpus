@@ -4,8 +4,8 @@ use super::job::KIND;
 use super::WebPageSnapshotService;
 use async_trait::async_trait;
 use sourcework_core::application::ports::{ActivityItem, ActivitySource, ActivityTarget};
-use sourcework_runtime::jobs::JobRecord;
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::JobRecord;
 
 /// "Saving a copy of example.com", with the chat that cited it.
 fn capture_item(job: &JobRecord) -> ActivityItem {

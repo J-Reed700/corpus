@@ -15,8 +15,8 @@ use sourcework_core::domain::learning::claim_review::{
     LessonReview, LessonReviewState, Revision, TrustVerdict, UserAction,
 };
 use sourcework_core::domain::provenance::ClaimKind;
-use sourcework_runtime::edits::{ContentEdits, Uncommitted};
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::edits::{ContentEdits, Uncommitted};
 use sourcework_runtime::persistence::Database;
 use tokio::sync::OnceCell;
 

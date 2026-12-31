@@ -9,14 +9,14 @@ use chrono::Utc;
 use sha2::{Digest, Sha256};
 use sourcework_core::domain::knowledge_command::KnowledgeCommand;
 use sourcework_core::shared::error::AppError;
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     AcceptedChange, Capability, CapabilitySet, ClientId, Denied, FactKind, FactScope, Grant,
     HubError, InstanceId, OperationId, Principal, Proposal, ProposalId, ProposalPayload,
     ProposalState, Provenance, Trust, Validity, VaultId, VaultSelector,
 };
 use sourcework_hub::policy::{Policy, Stage, WriteScope};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sqlx::SqlitePool;
 
 async fn db() -> (Database, SqlitePool) {

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::edits::{
     Change, ContentKind, EditRegistry, Editability, FieldProblem, FieldSpec, Loaded, TextFormat,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::{Reading, WriteTx};
 
 use super::keys;

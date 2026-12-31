@@ -57,11 +57,11 @@ use sourcework_core::domain::models::downloaded::DownloadedModel;
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::domain::repositories::DownloadedModelRepository;
 use sourcework_core::domain::value_objects::ArtifactIdentity;
-use sourcework_runtime::edits::ContentEdits;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::edits::ContentEdits;
 use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 
 /// Narrow state for the `conversation` plugin and commands.
 #[derive(Clone)]

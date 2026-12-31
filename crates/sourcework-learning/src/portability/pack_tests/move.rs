@@ -60,7 +60,8 @@ async fn resume_state(pool: &SqlitePool, program_id: &str) -> Result<ResumeState
         sqlx::query_scalar("SELECT current_lesson_id FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_one(pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let lessons = sqlx::query_as("SELECT id,completed,curriculum_state,replacement_lesson_id FROM learning_lessons WHERE program_id=? ORDER BY id")
         .bind(program_id).fetch_all(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let attempts = sqlx::query_as("SELECT s.form_id,f.scope_kind,s.score,s.passed,s.submitted_at FROM learning_assessment_submissions s JOIN learning_assessment_forms f ON f.id=s.form_id WHERE s.program_id=? ORDER BY s.form_id")
@@ -153,7 +154,8 @@ async fn studied_course(pool: &SqlitePool, db: &Database) -> Result<String> {
     .bind(&id)
     .bind(&lessons[3])
     .execute(pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     submit(db, &id, 0, Some(0)).await?;
     submit(db, &id, 0, None).await?;
     // The note creates the course's notebook and flashcard deck.
@@ -162,7 +164,8 @@ async fn studied_course(pool: &SqlitePool, db: &Database) -> Result<String> {
     let deck: String = sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
         .bind(&id)
         .fetch_one(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for card in ["card-a", "card-b"] {
         let card_id = format!("{id}-{card}");
         sqlx::query("INSERT INTO study_cards(id,deck_id,question,answer,options_json,correct_index,explanation,source_json,topic,due_at,interval_days,review_count,lapses,format) VALUES(?,?,'Why?','Because','[]',0,'Explained','{}','topic',0,0,0,1,'question_answer')")
@@ -324,7 +327,8 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
         sqlx::query_scalar("SELECT journal_id FROM learning_memory WHERE program_id=?")
             .bind(&course)
             .fetch_one(&home)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(journal.is_some());
     let outbound = export_pack(&home_packs, &course).await?;
 
@@ -389,13 +393,15 @@ async fn replace_moves_newer_progress_back_and_keeps_the_lesson_note() -> Result
         sqlx::query_scalar("SELECT journal_id FROM learning_memory WHERE program_id=?")
             .bind(&course)
             .fetch_one(&home)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(restored_journal, journal);
     let note_body: String =
         sqlx::query_scalar("SELECT content FROM daily_notes_workspace WHERE id=?")
             .bind(&note[0].1)
             .fetch_one(&home)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(note_body, "My own words");
 
     // The replaced copy was saved first and still reads as a pack.
@@ -426,7 +432,8 @@ async fn add_job(pool: &SqlitePool, program_id: &str) -> Result<String> {
         .bind(&job)
         .bind(program_id)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(job)
 }
 
@@ -467,7 +474,8 @@ async fn replace_and_export_wait_for_a_pending_generation_job() -> Result<()> {
     sqlx::query("UPDATE jobs SET status='completed',finished_at=2,result_ref='done' WHERE id=?")
         .bind(&job)
         .execute(&home)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let request = preview_request(&pack, LearningPackConflictPolicy::ReplaceAfterBackup);
     let previewed = home_packs.preview(&request).await?;
     let preview = preview_for(&previewed, &request);
@@ -490,11 +498,13 @@ async fn replace_and_export_wait_for_a_pending_generation_job() -> Result<()> {
     let job_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_jobs WHERE job_id=?")
         .bind(&late_job)
         .fetch_one(&home)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(job_rows, 1);
     let imports: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM learning_pack_imports")
         .fetch_one(&home)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(imports, 0);
     Ok(())
 }

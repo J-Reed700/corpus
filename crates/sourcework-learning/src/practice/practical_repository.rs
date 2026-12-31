@@ -253,7 +253,8 @@ impl LearningPracticalRepository {
         let row = sqlx::query("SELECT status,revision FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if row.get::<String, _>("status") != "active" {
             return Err(invalid(

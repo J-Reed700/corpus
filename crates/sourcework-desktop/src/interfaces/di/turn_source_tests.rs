@@ -42,7 +42,8 @@ async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Contain
         .bind(root)
         .bind(course)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok((container, db))
@@ -209,7 +210,8 @@ async fn a_course_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("DROP TABLE learning_tangents")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container
@@ -228,7 +230,8 @@ async fn a_folder_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("ALTER TABLE conversations RENAME COLUMN explorer_root TO moved_root")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container

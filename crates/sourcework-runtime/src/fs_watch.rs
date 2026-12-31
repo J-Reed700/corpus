@@ -8,11 +8,11 @@
 //! building one walks the whole tree, ignored directories included, and an
 //! owner reads each path's state from the disk anyway.
 
-use sourcework_core::shared::{AppError, Result};
 use notify_debouncer_full::notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use notify_debouncer_full::{
     new_debouncer_opt, DebounceEventResult, DebouncedEvent, Debouncer, NoCache,
 };
+use sourcework_core::shared::{AppError, Result};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;

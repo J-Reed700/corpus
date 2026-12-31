@@ -388,8 +388,7 @@ impl MentionBacklinkReader for MentionRepository {
 #[async_trait]
 impl MentionSearchPort for MentionRepository {
     async fn search_mentions(&self, query: &str, page: Page) -> Result<Vec<MentionData>, AppError> {
-        let search_pattern =
-            sourcework_runtime::persistence::sql_like::contains_pattern(query);
+        let search_pattern = sourcework_runtime::persistence::sql_like::contains_pattern(query);
 
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query(

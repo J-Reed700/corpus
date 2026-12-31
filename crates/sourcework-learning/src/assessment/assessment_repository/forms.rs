@@ -124,7 +124,8 @@ impl LearningAssessmentRepository {
                 sqlx::query_scalar("SELECT program_id FROM learning_assessment_forms WHERE id=?")
                     .bind(parent)
                     .fetch_optional(&mut *tx)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if belongs.as_deref() != Some(req.program_id.as_str()) {
                 return Err(AppError::NotFound(
                     "The quiz being retaken was not found.".into(),
@@ -168,7 +169,8 @@ impl LearningAssessmentRepository {
             sqlx::query_scalar("SELECT model_name FROM learning_programs WHERE id=?")
                 .bind(&req.program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut frozen_sources = desired.source_version_ids.clone();
         for item in &form.items {
             frozen_sources.extend(item.source_version_ids.clone());
@@ -257,7 +259,8 @@ impl LearningAssessmentRepository {
         let h = sqlx::query("SELECT * FROM learning_assessment_forms WHERE id=?")
             .bind(form_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Quiz not found".into()))?;
         let status = parse_form_status(h.get("status"))?;
         let mode = parse_mode(h.get("mode"))?;
@@ -433,7 +436,8 @@ impl LearningAssessmentRepository {
         let Some(r) = sqlx::query("SELECT * FROM learning_assessment_submissions WHERE form_id=?")
             .bind(form_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         else {
             return Ok(None);
         };
@@ -544,7 +548,8 @@ impl LearningAssessmentRepository {
         .bind(&req.form_id)
         .bind(&req.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Quiz not found".into()))?;
         // Answering a paused quiz resumes it.
         if h.get::<String, _>("status") == "submitted" {

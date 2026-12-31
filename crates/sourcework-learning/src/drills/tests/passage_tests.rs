@@ -44,9 +44,9 @@ use sourcework_core::domain::learning::drills::{
     Severity, SourceVerdict,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobContext, JobOutcome, JobStore};
 use sourcework_core::shared::text::segmentation::sentences;
+use sourcework_runtime::jobs::{JobContext, JobOutcome, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -189,7 +189,8 @@ async fn at(pool: &SqlitePool, id: &str, created_at: i64) -> Result<()> {
         .bind(created_at)
         .bind(id)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -829,7 +830,10 @@ async fn assert_not_fitting(pool: &SqlitePool, program: &str, lesson: &str) -> R
     .bind(lesson)
     .fetch_all(pool)
     .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let basis = crate::drills::schedules::fit_basis_in(&mut connection, program, lesson).await?;
     assert_eq!(recorded, [(0, basis)]);
     Ok(())
@@ -1112,7 +1116,8 @@ async fn a_place_that_does_not_teach_the_lesson_gives_way_to_the_next_place_in_t
     )
     .bind(&places.lesson)
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(reasons, [NOT_TEACHES_REASON, TEACHES_REASON]);
     Ok(())
 }
@@ -1161,7 +1166,8 @@ async fn a_verdict_made_on_another_basis_is_asked_again() -> Result<()> {
     first?;
     sqlx::query("UPDATE learning_drill_passage_checks SET basis='stale'")
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let (model, second) = clean_with(
         &database,
@@ -1213,7 +1219,8 @@ async fn changing_the_lessons_objective_asks_again() -> Result<()> {
         .bind(&changed)
         .bind(&places.lesson)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let (model, second) = clean_with(
         &database,
@@ -2014,7 +2021,10 @@ async fn a_passage_drill_builds_end_to_end_and_is_stored_with_its_source() -> Re
         "four clean sentences, two for each proof"
     );
 
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::oldest_ready_on(
         &mut connection,
         Shelf::of(&spec)?,
@@ -2429,7 +2439,10 @@ async fn a_passage_drill_comes_back_as_it_went_in() -> Result<()> {
     let source = spacing_passage();
     let lesson = lesson_titled(&pool, &program, SPACING_LESSON).await?;
     drilled(&database, "passage", &program, &lesson, &source).await?;
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, "passage")
         .await?
         .expect("the drill");
@@ -2447,7 +2460,8 @@ async fn a_passage_drill_comes_back_as_it_went_in() -> Result<()> {
     let (material, language): (String, Option<String>) =
         sqlx::query_as("SELECT material,language FROM learning_drills WHERE id='passage'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(material, "passage");
     assert_eq!(language, None);
     assert_eq!(
@@ -2520,13 +2534,15 @@ async fn the_table_holds_a_language_for_code_and_a_source_for_a_passage() -> Res
         "SELECT \"notnull\" FROM pragma_table_info('learning_drills') WHERE name='language'",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(null, 0, "a passage has no language");
     let index: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='learning_drills_shelf'",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(index, 1);
     assert!(raw(&pool, "code", "code", Some("python"), None)
         .await
@@ -2581,7 +2597,10 @@ async fn a_code_drill_stored_before_passages_still_reads() -> Result<()> {
         .bind(encode(&evidence)?)
         .execute(&pool)
         .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, "old")
         .await?
         .expect("the old drill");
@@ -3068,7 +3087,8 @@ async fn a_stored_passage_drill_records_that_the_lesson_fits_passages() -> Resul
         "SELECT fits,basis FROM learning_drill_lesson_fits WHERE material='passage'",
     )
     .fetch_all(&harness.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(fits, [(1, "basis-1".to_owned())]);
     Ok(())
 }

@@ -355,7 +355,8 @@ async fn practical_activity_replay_is_safe_and_hidden_checks_never_reach_the_ren
     )
     .bind(&activity_id)
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(hidden, 1);
 
     let replay = repository
@@ -456,7 +457,8 @@ async fn practical_draft_is_revision_scoped_idempotent_and_rejects_private_files
     sqlx::query("UPDATE learning_practical_activities SET revision=1 WHERE id=?")
         .bind(&activity_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     crate::tests::assert_conflict(repository.get_draft(&scope).await);
     let mut old_activity = request.clone();
     old_activity.operation_id = id();
@@ -507,7 +509,8 @@ async fn practical_draft_survives_closing_and_reopening_file_backed_database() -
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options())
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool.clone());
     let (_, program_id, lesson_id, _) = fixture_on_pool(pool, &database).await?;
     let repository = LearningPracticalRepository::new(database.clone());
@@ -531,7 +534,8 @@ async fn practical_draft_survives_closing_and_reopening_file_backed_database() -
         SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(options())
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     );
     let restored = LearningPracticalRepository::new(reopened.clone())
         .get_draft(&GetLearningPracticalDraftRequestDto {
@@ -824,7 +828,8 @@ async fn a_database_error_while_settling_runs_at_startup_does_not_fail_setup() -
     let repository = LearningPracticalRepository::new(database.clone());
     sqlx::query("ALTER TABLE learning_practical_runs RENAME TO learning_practical_runs_away")
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         crate::practical_runs::recover_running_runs(&repository)
             .await

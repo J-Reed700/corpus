@@ -10,8 +10,8 @@ use sourcework_core::domain::conversation::memory::{
     compute_digest, MemoryId, MemoryItem, MemoryKind, MEMORY_SCHEMA_VERSION,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_core::shared::stored_references::text_without_references;
+use sourcework_runtime::persistence::WriteTx;
 use std::str::FromStr;
 
 impl ConversationRepository {
@@ -503,7 +503,8 @@ impl ConversationRepository {
         .bind(now)
         .bind(now)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Self::replace_evidence(tx, item).await?;
         Ok(())
     }
@@ -529,7 +530,8 @@ impl ConversationRepository {
         .bind(item.id.as_str())
         .bind(source)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query(
             "UPDATE conversation_memory_state SET memory_revision = memory_revision + 1, \
              updated_at = ? WHERE conversation_id = ?",
@@ -537,11 +539,13 @@ impl ConversationRepository {
         .bind(now)
         .bind(source)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("DELETE FROM conversation_summaries WHERE conversation_id = ?")
             .bind(source)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -569,7 +573,8 @@ impl ConversationRepository {
         .bind(item.id.as_str())
         .bind(&item.conversation_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Self::replace_evidence(tx, item).await?;
         Ok(())
     }
@@ -587,7 +592,8 @@ impl ConversationRepository {
         sqlx::query("DELETE FROM conversation_memory_evidence WHERE item_id = ?")
             .bind(item.id.as_str())
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, span) in item.evidence.iter().enumerate() {
             sqlx::query(
                 "INSERT INTO conversation_memory_evidence \
@@ -605,7 +611,8 @@ impl ConversationRepository {
             .bind(&span.content_digest)
             .bind(span.purpose.as_str())
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }

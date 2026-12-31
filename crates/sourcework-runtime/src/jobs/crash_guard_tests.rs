@@ -2,9 +2,9 @@
 //! does to the count, a panic while stopping, and the feature's own word when
 //! the runtime fails a job itself.
 use super::*;
-use sourcework_core::shared::error::Result;
 use crate::persistence::Database;
 use serde_json::json;
+use sourcework_core::shared::error::Result;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
@@ -14,9 +14,7 @@ const KIND: &str = "test.work";
 const WAIT: Duration = Duration::from_secs(30);
 
 async fn pool() -> sqlx::SqlitePool {
-    crate::testing::sqlite::migrated_in_memory()
-        .await
-        .unwrap()
+    crate::testing::sqlite::migrated_in_memory().await.unwrap()
 }
 
 async fn database() -> Database {

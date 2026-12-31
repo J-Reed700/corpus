@@ -1,8 +1,8 @@
 //! What Explorer keeps in `sourcework.db`: `conversations.explorer_root`, and
 //! the folders list in `explorer_folders`.
 
-use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_store::memory_page::corrections_follow_chats_tx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;

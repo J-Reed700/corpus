@@ -1,11 +1,11 @@
 //! Atomic SQLite persistence for adopting staged hub blobs into the library.
 
 use crate::scope::{now_utc_millis, vault_ids_json};
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, Denied, HubError, HubResult, InstanceId, Trust, VaultId, VaultSelector,
 };
 use sourcework_hub::policy::WriteScope;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 /// Returns `true` only for hub-grantable sensitivities (`public`, `personal`,

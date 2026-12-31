@@ -253,7 +253,8 @@ impl DocumentRepositoryPort for SqliteDocumentRepository {
         let mut read = self.db.begin_read().await?;
         let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM documents")
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count.0)
     }
@@ -262,7 +263,8 @@ impl DocumentRepositoryPort for SqliteDocumentRepository {
         let mut read = self.db.begin_read().await?;
         let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM text_chunks")
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count.0)
     }

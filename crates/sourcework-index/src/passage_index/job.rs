@@ -2,8 +2,8 @@
 //! configured, and how its progress is saved without writing the job row on
 //! every batch.
 
-use sourcework_runtime::jobs::{JobContext, JobKindConfig, RecoveryPolicy};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobContext, JobKindConfig, RecoveryPolicy};
 use std::time::{Duration, Instant};
 
 /// The saved progress moves at most this often while counts move; a change

@@ -42,7 +42,8 @@ impl LearningRepository {
         .bind(program_id)
         .bind(lesson_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             tx.commit().await?;
             return Ok((note_id, false));
@@ -91,7 +92,9 @@ impl LearningRepository {
                 .bind(uuid::Uuid::new_v4().to_string()).bind(program_id).bind(lesson_id).bind(&draft.question).bind(&draft.answer).bind(&draft.explanation).bind(json(&draft.source_ids)?).bind(now).bind(now)
                 .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn save_manual_draft(
@@ -153,14 +156,17 @@ impl LearningRepository {
             .bind(draft_id)
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if status.as_deref() != Some("discarded") {
                 return Err(AppError::NotFound(
                     "Pending learning card draft not found.".into(),
                 ));
             }
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn accept_card_draft(&self, program_id: &str, draft_id: &str) -> Result<String> {
@@ -171,7 +177,9 @@ impl LearningRepository {
             .ok_or_else(|| AppError::NotFound("Learning card draft not found.".into()))?;
         let status: String = row.get("status");
         if status == "accepted" {
-            let card_id: Option<String> = row.try_get("accepted_card_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let card_id: Option<String> = row
+                .try_get("accepted_card_id")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let card_id = card_id
                 .ok_or_else(|| AppError::NotFound("Accepted Study card was deleted.".into()))?;
             tx.commit().await?;
@@ -206,7 +214,12 @@ impl LearningRepository {
                     separated.push_bind(source_id);
                 }
                 qb.push(")");
-                for source in qb.build().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+                for source in qb
+                    .build()
+                    .fetch_all(&mut *tx)
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                {
                     let id: String = source.get("id");
                     sources_by_id.insert(
                         id,
@@ -253,7 +266,12 @@ impl LearningRepository {
                     separated.push_bind(doc_id);
                 }
                 qb.push(")");
-                for doc in qb.build().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+                for doc in qb
+                    .build()
+                    .fetch_all(&mut *tx)
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                {
                     file_paths.insert(doc.get("id"), doc.get("file_path"));
                 }
             }
@@ -333,18 +351,22 @@ impl LearningRepository {
         let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Learning program not found.".into()));
         }
         let root = sqlx::query("SELECT journal_id,deck_id FROM learning_memory WHERE program_id=?")
             .bind(program_id)
             .fetch_optional(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let (journal_id, deck_id) = match root {
             Some(r) => (
-                r.try_get::<Option<String>, _>("journal_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-                r.try_get::<Option<String>, _>("deck_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                r.try_get::<Option<String>, _>("journal_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                r.try_get::<Option<String>, _>("deck_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
             ),
             None => (None, None),
         };
@@ -432,8 +454,7 @@ async fn validate_draft_sources(
     if source_ids.is_empty() {
         return Ok(());
     }
-    let exists_batch_size =
-        sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 1);
+    let exists_batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 1);
     let mut existing = std::collections::HashSet::with_capacity(source_ids.len());
     for batch in source_ids.chunks(exists_batch_size) {
         let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
@@ -446,7 +467,11 @@ async fn validate_draft_sources(
             separated.push_bind(source_id);
         }
         qb.push(")");
-        let found: Vec<String> = qb.build_query_scalar().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let found: Vec<String> = qb
+            .build_query_scalar()
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         existing.extend(found);
     }
     if existing.len() != source_ids.len() {
@@ -455,8 +480,7 @@ async fn validate_draft_sources(
         ));
     }
     if generated {
-        let ref_batch_size =
-            sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 2);
+        let ref_batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 2);
         let mut referenced = std::collections::HashSet::with_capacity(source_ids.len());
         for batch in source_ids.chunks(ref_batch_size) {
             let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
@@ -471,7 +495,11 @@ async fn validate_draft_sources(
                 separated.push_bind(source_id);
             }
             qb.push(")");
-            let found: Vec<String> = qb.build_query_scalar().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let found: Vec<String> = qb
+                .build_query_scalar()
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             referenced.extend(found);
         }
         if referenced.len() != source_ids.len() {
@@ -494,7 +522,8 @@ pub(crate) async fn ensure_memory_resources(
         sqlx::query("SELECT title,goal,status,model_name FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found.".into()))?;
     if LearningProgramStatus::parse(&program.get::<String, _>("status"))?
         != LearningProgramStatus::Active
@@ -507,11 +536,15 @@ pub(crate) async fn ensure_memory_resources(
     let root = sqlx::query("SELECT journal_id,deck_id FROM learning_memory WHERE program_id=?")
         .bind(program_id)
         .fetch_one(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let base_title: String = program.get("title");
     let safe_id: String = program_id.chars().take(8).collect();
 
-    let journal_id: String = match root.try_get::<Option<String>, _>("journal_id").map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+    let journal_id: String = match root
+        .try_get::<Option<String>, _>("journal_id")
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    {
         Some(id) => id,
         None => {
             let id = format!("journal_learning_{program_id}");
@@ -525,17 +558,22 @@ pub(crate) async fn ensure_memory_resources(
                     .bind(&id)
                     .bind(&name)
                     .fetch_one(&mut **tx)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query("UPDATE learning_memory SET journal_id=? WHERE program_id=?")
                 .bind(&canonical_id)
                 .bind(program_id)
                 .execute(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             canonical_id
         }
     };
 
-    let deck_id: String = match root.try_get::<Option<String>, _>("deck_id").map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+    let deck_id: String = match root
+        .try_get::<Option<String>, _>("deck_id")
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    {
         Some(id) => id,
         None => {
             let id = format!("learning-studio-{program_id}");
@@ -553,7 +591,8 @@ pub(crate) async fn ensure_memory_resources(
                 .bind(&id)
                 .bind(program_id)
                 .execute(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             id
         }
     };

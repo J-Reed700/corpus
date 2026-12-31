@@ -13,10 +13,10 @@ use crate::{
     tests::{fixture, pool},
 };
 use serde_json::json;
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::edits::{
     ContentEditRequest, EditOp, EditSource, Editability, FieldSpec, RevertContentEditRequest,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::Database;
 
 const OUTLINE_DRAFT_REASON: &str =
@@ -67,12 +67,14 @@ async fn a_corrected_title_reaches_the_row_and_a_new_accepted_snapshot() -> Resu
     )
     .bind(&earlier_id)
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let earlier_resume: Option<String> =
         sqlx::query_scalar("SELECT resume_lesson_id FROM learning_curriculum_revisions WHERE id=?")
             .bind(&earlier_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let lesson_id = program.modules[0].lessons[0].id.clone();
     let edits = content_edits(&db)?;
@@ -95,7 +97,8 @@ async fn a_corrected_title_reaches_the_row_and_a_new_accepted_snapshot() -> Resu
     let stored_title: String = sqlx::query_scalar("SELECT title FROM learning_lessons WHERE id=?")
         .bind(&lesson_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_title, "Clarified lesson title");
 
     let accepted_count: i64 = sqlx::query_scalar(
@@ -110,14 +113,16 @@ async fn a_corrected_title_reaches_the_row_and_a_new_accepted_snapshot() -> Resu
         sqlx::query_scalar("SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(total_count, 2);
 
     let earlier_status: String =
         sqlx::query_scalar("SELECT status FROM learning_curriculum_revisions WHERE id=?")
             .bind(&earlier_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(earlier_status, "superseded");
 
     let accepted_row = sqlx::query(
@@ -151,7 +156,8 @@ async fn a_corrected_title_reaches_the_row_and_a_new_accepted_snapshot() -> Resu
         sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(program_revision, program.summary.revision + 1);
     Ok(())
 }
@@ -216,7 +222,8 @@ async fn a_corrected_title_survives_the_next_accepted_plan_revision() -> Result<
     let stored_title: String = sqlx::query_scalar("SELECT title FROM learning_lessons WHERE id=?")
         .bind(&lesson_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_title, "Surviving lesson title");
     Ok(())
 }
@@ -284,7 +291,8 @@ async fn a_corrected_title_survives_a_draft_made_before_it() -> Result<()> {
     let stored_title: String = sqlx::query_scalar("SELECT title FROM learning_lessons WHERE id=?")
         .bind(&lesson_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_title, "Corrected while draft stood");
     Ok(())
 }
@@ -298,7 +306,8 @@ async fn a_course_without_a_snapshot_gets_one_before_the_correction() -> Result<
         sqlx::query_scalar("SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(initial_rows, 0);
 
     let lesson_id = program.modules[0].lessons[0].id.clone();
@@ -347,13 +356,15 @@ async fn a_title_edit_moves_the_outline_revision_and_a_section_edit_does_not() -
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
         .bind(&lesson_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let initial_outline: i64 =
         sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let edits = content_edits(&db)?;
     let opened_section = edits.open(&section_ref(&lesson_id, 0)).await;
@@ -375,7 +386,8 @@ async fn a_title_edit_moves_the_outline_revision_and_a_section_edit_does_not() -
         sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(after_section, initial_outline);
 
     let opened_lesson = edits.open(&lesson_ref(&lesson_id)).await;
@@ -397,7 +409,8 @@ async fn a_title_edit_moves_the_outline_revision_and_a_section_edit_does_not() -
         sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(after_lesson > after_section);
     Ok(())
 }
@@ -412,7 +425,8 @@ async fn minutes_are_not_offered_for_a_completed_lesson() -> Result<()> {
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&lesson_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let edits = content_edits(&db)?;
     let opened = edits.open(&lesson_ref(&lesson_id)).await;
@@ -477,7 +491,8 @@ async fn a_module_summary_is_the_snapshots_purpose() -> Result<()> {
         sqlx::query_scalar("SELECT summary FROM learning_modules WHERE id=?")
             .bind(&module_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_summary, "Clarified module purpose.");
 
     let plan = LearningCurriculumRepository::new(db)
@@ -530,14 +545,16 @@ async fn reverting_a_title_writes_another_snapshot() -> Result<()> {
     let stored_title: String = sqlx::query_scalar("SELECT title FROM learning_lessons WHERE id=?")
         .bind(&lesson_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored_title, original_title);
 
     let total_count: i64 =
         sqlx::query_scalar("SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(total_count, 3);
     let accepted_count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=? AND status='accepted'",
@@ -596,7 +613,8 @@ async fn a_draft_courses_outline_is_not_editable() -> Result<()> {
         sqlx::query_scalar("SELECT count(*) FROM learning_curriculum_revisions WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(revision_rows, 0);
     Ok(())
 }

@@ -82,7 +82,8 @@ impl LearningCurriculumRepository {
         .bind(diagnostic_id)
         .bind(program_id)
         .fetch_optional(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Diagnostic not found".into()))?;
         decode(&encoded)
     }
@@ -119,7 +120,8 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Active learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -154,7 +156,12 @@ impl LearningCurriculumRepository {
                 separated.push_bind(*outcome_id);
             }
             qb.push(")");
-            for row in qb.build().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+            for row in qb
+                .build()
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            {
                 outcome_titles.insert(row.get("id"), row.get("title"));
             }
         }
@@ -264,7 +271,8 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -348,7 +356,8 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Active learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -373,7 +382,8 @@ impl LearningCurriculumRepository {
         let row = sqlx::query("SELECT * FROM learning_diagnostic_attempts WHERE id=?")
             .bind(id)
             .fetch_optional(connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Diagnostic attempt not found".into()))?;
         decode_diagnostic_row(&row)
     }

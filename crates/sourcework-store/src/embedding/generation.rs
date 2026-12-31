@@ -40,7 +40,8 @@ pub async fn prepared_hashes(
     .bind(dimension as i64)
     .bind(ids_json)
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.into_iter().collect())
 }
@@ -82,7 +83,8 @@ pub async fn store_prepared_batch(
         )
         .bind(ids_json)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
 
@@ -121,7 +123,10 @@ pub async fn store_prepared_batch(
                     .push_bind(dimension);
             },
         );
-        qb.build().execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        qb.build()
+            .execute(&mut *tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -152,7 +157,8 @@ pub async fn count_chunks_with_content(db: &Database) -> Result<i64> {
     let mut read = db.begin_read().await?;
     let count = sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE content != ''")
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(count)
 }
@@ -183,7 +189,8 @@ pub async fn prune_superseded_batch(
     .bind(active_identity)
     .bind(batch_size)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .rows_affected();
     tx.commit().await?;
     Ok(deleted)

@@ -8,8 +8,8 @@ pub mod vaults;
 use crate::dto::{HubBulkAcceptProposalsDto, HubProposalDecisionDto, HubProposalPageDto};
 use crate::repository::{control_store, proposal_store};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::HubError;
+use sourcework_runtime::persistence::Database;
 
 fn is_busy_database_message(msg: &str) -> bool {
     let lower = msg.to_ascii_lowercase();

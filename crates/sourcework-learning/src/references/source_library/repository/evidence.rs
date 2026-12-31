@@ -93,7 +93,8 @@ pub(in super::super) async fn set_snapshot_hash(
         .bind(program_id)
         .bind(version_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }

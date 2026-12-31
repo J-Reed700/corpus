@@ -14,8 +14,8 @@ pub mod section;
 use std::sync::Arc;
 
 use sourcework_core::domain::learning::claim_review::LessonReviewState;
-use sourcework_runtime::edits::{ContentEdits, EditRegistry, Editability};
 use sourcework_core::shared::error::Result;
+use sourcework_runtime::edits::{ContentEdits, EditRegistry, Editability};
 use sourcework_runtime::persistence::Database;
 
 pub const BEING_PREPARED: &str =

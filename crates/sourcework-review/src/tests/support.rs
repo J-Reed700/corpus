@@ -20,8 +20,8 @@ use sourcework_core::domain::git_review::{
     FileMode, HeadState, LineChange, LineMap, LineSpan, ObjectFormat, RefName, RepoPath, RevSpec,
     ReviewId, SnapshotId, TextDiff, TreeId, Whitespace,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};

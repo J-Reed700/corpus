@@ -3,8 +3,8 @@
 use super::*;
 use crate::lessons::ready_lesson::ensure_accepted;
 use async_trait::async_trait;
-use sourcework_runtime::conversation_copies::ConversationCopies;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::conversation_copies::ConversationCopies;
 use std::sync::Arc;
 
 #[derive(sqlx::FromRow)]
@@ -85,7 +85,8 @@ impl LearningRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| {
             AppError::NotFound(format!("Learning program {} not found", request.program_id))
         })?;
@@ -102,7 +103,8 @@ impl LearningRepository {
         .bind(&request.module_id)
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| {
             AppError::NotFound(format!("Learning module {} not found", request.module_id))
         })?;
@@ -119,7 +121,8 @@ impl LearningRepository {
         .bind(&request.program_id)
         .bind(&request.module_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| {
             AppError::NotFound(format!("Learning lesson {} not found", request.lesson_id))
         })?;
@@ -138,7 +141,8 @@ impl LearningRepository {
             .bind(&request.lesson_id)
             .bind(idx)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             block_title
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
@@ -155,7 +159,8 @@ impl LearningRepository {
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM conversation_spaces WHERE id = ?")
                 .bind(&space_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 > 0;
 
         if !space_exists {
@@ -165,7 +170,8 @@ impl LearningRepository {
             )
             .bind(&base_name)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 > 0;
 
             let space_name = if name_taken {
@@ -194,7 +200,8 @@ impl LearningRepository {
             .bind(&now_iso)
             .bind(&now_iso)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
 
         sqlx::query(
@@ -207,7 +214,8 @@ impl LearningRepository {
         .bind(&now_iso)
         .bind(&now_iso)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         sqlx::query(
             r#"
@@ -220,7 +228,8 @@ impl LearningRepository {
         .bind(&now_iso)
         .bind(&now_iso)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let conversation_id = uuid::Uuid::new_v4().to_string();
 
@@ -252,7 +261,8 @@ impl LearningRepository {
         .bind(&now_iso)
         .bind(trimmed)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let message_id = uuid::Uuid::new_v4().to_string();
         let quoted_selection = trimmed
@@ -306,7 +316,8 @@ impl LearningRepository {
         .bind(trimmed)
         .bind(now_epoch)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         tx.commit().await?;
 
@@ -370,7 +381,8 @@ impl LearningRepository {
         .bind(pid)
         .bind(pid)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows.into_iter().map(LearningTangentDto::from).collect())
     }

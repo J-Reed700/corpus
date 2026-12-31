@@ -316,9 +316,7 @@ async fn reindex_evicts_stale_vectors_and_adds_new_ones() {
         .chunks()
         .iter()
         .map(|c| {
-            sourcework_runtime::persistence::embedding_encoding::vector_key(
-                &c.id().to_string(),
-            )
+            sourcework_runtime::persistence::embedding_encoding::vector_key(&c.id().to_string())
         })
         .collect();
     assert!(!stale_keys.is_empty(), "fixture must start with chunks");

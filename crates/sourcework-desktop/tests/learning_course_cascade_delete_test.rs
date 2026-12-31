@@ -42,7 +42,8 @@ async fn test_course_cascade_deletion_with_all_assessment_and_revisions_data(
     // Ensure foreign keys are active
     let fk_status: i64 = sqlx::query_scalar("PRAGMA foreign_keys;")
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         fk_status, 1,
         "Foreign keys must be enabled on SQLite connection"
@@ -56,7 +57,8 @@ async fn test_course_cascade_deletion_with_all_assessment_and_revisions_data(
     // Verify both courses exist
     let course_count: i64 = sqlx::query_scalar("SELECT count(*) FROM learning_programs;")
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(course_count, 2);
 
     // Delete Course A via production LearningRepository
@@ -68,7 +70,8 @@ async fn test_course_cascade_deletion_with_all_assessment_and_revisions_data(
     let remaining_courses: Vec<String> =
         sqlx::query("SELECT id FROM learning_programs ORDER BY id;")
             .fetch_all(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| r.get("id"))
             .collect();
@@ -84,28 +87,32 @@ async fn test_course_cascade_deletion_with_all_assessment_and_revisions_data(
         "SELECT count(*) FROM learning_assessment_candidates WHERE program_id = 'course_a';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count_cand, 0);
 
     let count_forms: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_assessment_forms WHERE program_id = 'course_a';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count_forms, 0);
 
     let count_curriculum: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_curriculum_revisions WHERE program_id = 'course_a';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count_curriculum, 0);
 
     let count_sessions: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_practice_sessions WHERE program_id = 'course_a';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(count_sessions, 0);
 
     // Verify Course B data is completely intact
@@ -113,20 +120,23 @@ async fn test_course_cascade_deletion_with_all_assessment_and_revisions_data(
         "SELECT count(*) FROM learning_practice_sessions WHERE program_id = 'course_b';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(b_sessions, 2);
 
     let b_curriculum: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_curriculum_revisions WHERE program_id = 'course_b';",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(b_curriculum, 2);
 
     // 3. Verify PRAGMA foreign_key_check is completely clean
     let fk_violations = sqlx::query("PRAGMA foreign_key_check;")
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         fk_violations.is_empty(),
         "Expected 0 FK violations after cascade delete, got {} violations",
@@ -143,7 +153,8 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let migrator = sqlx::migrate!("./migrations");
     assert!(
         migrator
@@ -154,7 +165,10 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
 
     // Bring the database to the schema just before the migration under test.
     {
-        let mut conn = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let mut conn = pool
+            .acquire()
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         conn.ensure_migrations_table("_sqlx_migrations").await?;
         for migration in migrator.iter().filter(|m| {
             m.version < DELETE_CASCADES_VERSION && !m.migration_type.is_down_migration()
@@ -213,14 +227,16 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
             "SELECT format FROM \"{table}\";"
         )))
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(formats, ["single_choice", "single_choice"], "{table}");
     }
     let keys: Vec<String> = sqlx::query_scalar(
         "SELECT key_json FROM learning_assessment_answer_keys ORDER BY candidate_id;",
     )
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(keys, [r#"{"kind":"choice","value":0}"#; 2]);
     let responses: Vec<String> = sqlx::query_scalar(
         "SELECT selected_indices_json FROM learning_assessment_response_revisions ORDER BY form_id;",
@@ -231,14 +247,16 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
 
     let fk_status: i64 = sqlx::query_scalar("PRAGMA foreign_keys;")
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         fk_status, 1,
         "foreign keys must stay enabled after the migration"
     );
     let violations = sqlx::query("PRAGMA foreign_key_check;")
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         violations.is_empty(),
         "migration left {} FK violations",
@@ -279,7 +297,8 @@ async fn learning_row_counts(
             "SELECT count(*) FROM \"{table}\";"
         )))
         .fetch_one(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         counts.insert(table, count);
     }
     Ok(counts)
@@ -380,7 +399,8 @@ async fn seed_course(
     .bind(&cand_id)
     .bind(&outcome_id)
     .execute(pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // 4. Form
     let form_id = format!("form_{}", course_id);
@@ -414,7 +434,8 @@ async fn seed_course(
     .bind(&form_id)
     .bind(&outcome_id)
     .execute(pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // Submission
     sqlx::query(

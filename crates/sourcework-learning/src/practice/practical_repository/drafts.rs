@@ -28,7 +28,8 @@ impl LearningPracticalRepository {
         .bind(&request.program_id)
         .bind(&request.activity_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Practical activity not found".into()))?;
         let current_revision: i64 = activity.get("revision");
         if current_revision != request.activity_revision {
@@ -138,7 +139,8 @@ impl LearningPracticalRepository {
         .bind(&request.program_id)
         .bind(&request.activity_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Practical activity not found".into()))?;
         if activity.get::<i64, _>("revision") != request.activity_revision {
             return Err(AppError::Conflict(

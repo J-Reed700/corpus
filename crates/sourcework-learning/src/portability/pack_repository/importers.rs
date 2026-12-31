@@ -48,7 +48,11 @@ macro_rules! batch_insert {
             for chunk in rows.chunks(batch_size) {
                 let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new($prefix);
                 query.push_values(chunk, |mut $b, $row| $body);
-                query.build().execute(&mut **$tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                query
+                    .build()
+                    .execute(&mut **$tx)
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
         }
     }};

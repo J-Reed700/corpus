@@ -1210,7 +1210,8 @@ async fn researched_answers_are_captured_hidden_and_frozen_with_each_attempt() -
         .bind(&request.activity_id)
         .bind(INTERVIEW_ANSWERS_FILE_PATH)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (frozen, frozen_sources) = repository
         .simulation_session_generation_context(program_id, &start.session_id)
         .await?;

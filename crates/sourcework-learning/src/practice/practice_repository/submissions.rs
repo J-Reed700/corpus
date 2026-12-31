@@ -39,7 +39,8 @@ impl LearningPracticeRepository {
         )
         .bind(&req.session_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let assistance = assistance_rows
             .into_iter()
             .map(|r| {

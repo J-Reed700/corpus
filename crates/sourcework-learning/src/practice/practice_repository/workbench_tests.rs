@@ -33,7 +33,10 @@ fn assert_not_found<T: std::fmt::Debug>(result: Result<T>) {
 
 async fn fk_pool() -> Result<SqlitePool> {
     let pool = tests::pool().await?;
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("PRAGMA foreign_keys=ON")
+        .execute(&pool)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -51,7 +54,8 @@ async fn setup(pool: &SqlitePool, database: &Database) -> Result<(LearningProgra
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE program_id=?")
         .bind(&program.summary.id)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let ready = repo.get(&program.summary.id).await?;
     let lesson = ready.modules[0].lessons[0].id.clone();
     Ok((ready, lesson))
@@ -242,7 +246,8 @@ async fn starting_needs_an_active_program_a_ready_lesson_and_owned_sources() -> 
     sqlx::query("UPDATE learning_lessons SET preparation='outline' WHERE id=?")
         .bind(&outline_lesson)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_invalid(
         repo.start(
             &start_request(&program, &outline_lesson, LearningPracticeMode::Practice),
@@ -818,7 +823,8 @@ async fn get_session_hydrates_saved_source_citations_with_utf8_byte_spans_and_ci
         .bind(&full_text)
         .bind(&version_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let start = start_request(&program, &lesson_id, LearningPracticeMode::Explore);
     let session = repo.start(&start, "start").await?.sessions.remove(0);

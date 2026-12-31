@@ -70,7 +70,8 @@ pub(super) async fn acknowledge(db: &Database, write: &PendingWrite) -> Result<(
         .bind(&write.note_id)
         .bind(&write.revision)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -87,7 +88,8 @@ async fn backfill_missing_text_hashes_in_tx(tx: &mut WriteTx) -> Result<()> {
            )",
     )
     .fetch_all(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (note_id, title, content) in missing {
         let text_sha256 = note_text_sha256(&title, &content);
         sqlx::query(
@@ -98,7 +100,8 @@ async fn backfill_missing_text_hashes_in_tx(tx: &mut WriteTx) -> Result<()> {
         .bind(&text_sha256)
         .bind(&note_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -141,14 +144,16 @@ pub(super) async fn mark_mirrored_with_conflict(
     .bind(&write.note_id)
     .bind(&write.revision)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match synced {
         Some(synced) => record_baseline(&mut tx, &write.note_id, synced).await?,
         None => {
             sqlx::query("DELETE FROM vault_mirror_state WHERE note_id = ?")
                 .bind(&write.note_id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     if let Some(conflict) = conflict {
@@ -177,7 +182,8 @@ pub(super) async fn begin_mirror(
     .bind(writing_sha256)
     .bind(note_id)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -244,7 +250,8 @@ pub(super) async fn upsert_from_vault_if_unqueued(
         )
         .bind(note.id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         record_baseline(
             &mut tx,
             note.id,
@@ -276,7 +283,8 @@ pub(super) async fn reconcile_external_note_and_mark_mirrored(
     .bind(note.id)
     .bind(&write.revision)
     .fetch_one(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if !queued {
         tx.commit().await?;
         return Ok(Reconciled::Superseded);
@@ -286,7 +294,8 @@ pub(super) async fn reconcile_external_note_and_mark_mirrored(
         .bind(note.id)
         .try_map(note_from_row)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut conflict = None;
     if let Some(row) = row {
         let same_text = (
@@ -358,7 +367,8 @@ pub(super) async fn reconcile_external_note_and_mark_mirrored(
     .bind(&write.revision)
     .bind(note.id)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     record_baseline(
         &mut tx,
         note.id,
@@ -394,7 +404,8 @@ async fn record_conflict_in_tx(tx: &mut WriteTx, conflict: &VaultConflictDto) ->
             .bind(copy_title)
             .bind(&created_at)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         VaultConflictDto::SetAside {
             id,
@@ -413,7 +424,8 @@ async fn record_conflict_in_tx(tx: &mut WriteTx, conflict: &VaultConflictDto) ->
             .bind(set_aside_path)
             .bind(&created_at)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     Ok(())
@@ -427,20 +439,30 @@ pub(crate) async fn list_vault_conflicts(db: &Database) -> Result<Vec<VaultConfl
          FROM vault_conflicts ORDER BY rowid ASC",
     )
     .try_map(|row: sqlx::sqlite::SqliteRow| {
-        let id: String = row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-        let kind: String = row.try_get("kind").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-        let note_id: String = row.try_get("note_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-        let note_title: String = row.try_get("note_title").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let id: String = row
+            .try_get("id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let kind: String = row
+            .try_get("kind")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let note_id: String = row
+            .try_get("note_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let note_title: String = row
+            .try_get("note_title")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         match kind.as_str() {
             "keptCopy" => Ok(VaultConflictDto::KeptCopy {
                 id,
                 note_id,
                 note_title,
                 copy_id: row
-                    .try_get::<Option<String>, _>("copy_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                    .try_get::<Option<String>, _>("copy_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .unwrap_or_default(),
                 copy_title: row
-                    .try_get::<Option<String>, _>("copy_title").map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                    .try_get::<Option<String>, _>("copy_title")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .unwrap_or_default(),
             }),
             "setAside" => Ok(VaultConflictDto::SetAside {
@@ -448,7 +470,8 @@ pub(crate) async fn list_vault_conflicts(db: &Database) -> Result<Vec<VaultConfl
                 note_id,
                 note_title,
                 set_aside_path: row
-                    .try_get::<Option<String>, _>("set_aside_path").map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                    .try_get::<Option<String>, _>("set_aside_path")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                     .unwrap_or_default(),
             }),
             other => Err(sqlx::Error::Decode(Box::new(std::io::Error::new(
@@ -458,7 +481,8 @@ pub(crate) async fn list_vault_conflicts(db: &Database) -> Result<Vec<VaultConfl
         }
     })
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(conflicts)
 }
@@ -472,7 +496,8 @@ pub(crate) async fn dismiss_vault_conflicts(db: &Database, ids: &[String]) -> Re
         sqlx::query("DELETE FROM vault_conflicts WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -485,7 +510,8 @@ pub(crate) async fn find_note_document_id(db: &Database, note_id: &str) -> Resul
     )
     .bind(note_id)
     .fetch_optional(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(doc_id)
 }
@@ -503,7 +529,8 @@ pub(crate) async fn upsert_note_document_id(
     .bind(note_id)
     .bind(document_id)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -513,7 +540,8 @@ pub(crate) async fn delete_note_document_mapping(db: &Database, note_id: &str) -
     sqlx::query("DELETE FROM vault_note_documents WHERE note_id = ?")
         .bind(note_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -533,7 +561,8 @@ pub(super) async fn has_pending(db: &Database, id: &str) -> Result<bool> {
     )
     .bind(id)
     .fetch_one(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(pending)
 }
@@ -544,10 +573,12 @@ pub(super) async fn begin_rescan(db: &Database) -> Result<(String, i64)> {
     let mut tx = db.begin_write().await?;
     sqlx::query("DELETE FROM vault_rescan_seen")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM daily_notes_workspace")
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok((uuid::Uuid::new_v4().to_string(), total))
 }
@@ -569,7 +600,8 @@ pub(super) async fn mark_rescan_seen_batch(
                 .bind(run_id)
                 .bind(note_id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
     }
@@ -602,7 +634,8 @@ pub(super) async fn finish_rescan(db: &Database, run_id: &str) -> Result<()> {
     sqlx::query("DELETE FROM vault_rescan_seen WHERE run_id = ?")
         .bind(run_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -616,9 +649,8 @@ mod tests {
     async fn outbox_replays_after_reopen_and_rolls_back_with_the_note() {
         use sqlx::sqlite::SqlitePoolOptions;
         let directory = tempfile::tempdir().unwrap();
-        let options = sourcework_runtime::testing::sqlite::file_options(
-            directory.path().join("notes.db"),
-        );
+        let options =
+            sourcework_runtime::testing::sqlite::file_options(directory.path().join("notes.db"));
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(options.clone())

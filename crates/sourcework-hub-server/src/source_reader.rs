@@ -2,12 +2,12 @@
 
 use crate::repository::source_repo;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Cursor, HubResult, InstanceId, ListPage, Sensitivity, SourceRef, SourceText,
 };
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::SourceReader;
+use sourcework_runtime::persistence::Database;
 
 /// Reads document chunks under `EffectiveScope`, always returning
 /// `HubError::NotFound` for out-of-scope or missing IDs.

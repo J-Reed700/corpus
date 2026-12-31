@@ -402,7 +402,8 @@ async fn deck_cards_without_a_recall_profile_join_recall_with_their_schedule() -
         sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let card_id = id();
     sqlx::query("INSERT INTO study_cards(id,deck_id,question,answer,options_json,correct_index,explanation,source_json,topic,due_at,review_count,format) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)")
         .bind(&card_id).bind(&deck_id).bind("Accepted question").bind("Yes")
@@ -425,7 +426,8 @@ async fn deck_cards_without_a_recall_profile_join_recall_with_their_schedule() -
     let preserved: i64 = sqlx::query_scalar("SELECT count(*) FROM study_reviews WHERE id=?")
         .bind(review_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(preserved, 1);
     Ok(())
 }
@@ -749,7 +751,8 @@ async fn an_accepted_deck_card_with_a_long_option_joins_recall() -> Result<()> {
         sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let wrong = "An option that restates the condition in full. "
         .repeat(15)
         .trim()

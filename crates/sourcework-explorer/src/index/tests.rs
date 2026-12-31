@@ -18,8 +18,6 @@ use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::application::ports::TextSearchPort;
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use sourcework_core::shared::Result;
 use sourcework_index::passage_index::chunking::lines::{
     self as chunker, chunk_text, Chunk, MAX_CHUNK_CHARS, MAX_CHUNK_LINES,
@@ -28,6 +26,8 @@ use sourcework_index::passage_index::testing::{BatchGate, FakeEmbedder, DIM};
 use sourcework_index::passage_index::vectors::vectors_path;
 use sourcework_index::passage_index::{EmbedderSource, PassageStore, Vectors};
 use sourcework_index::vector_index::USearchVectorIndex;
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;

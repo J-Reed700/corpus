@@ -4,8 +4,8 @@
 use sourcework_core::domain::learning::claim_review::{
     ClaimActionKind, ClaimEvent, ClaimLedgerEntry, UnitKind, UserAction,
 };
-use sourcework_runtime::edits::NewestEdit;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::edits::NewestEdit;
 
 use super::published_restore::{ended_by_section_edit, undoable_in_published};
 

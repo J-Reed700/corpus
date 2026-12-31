@@ -3,10 +3,10 @@
 
 use crate::repository::memory_sync_repo;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{ClientId, HubResult, MemorySyncPage, MemorySyncQuery};
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::MemorySyncFeed;
+use sourcework_runtime::persistence::Database;
 
 /// Database-backed [`MemorySyncFeed`] enforcing full vault/sensitivity/personal
 /// scope rules plus `conversation_memory_state` readiness checks.

@@ -14,8 +14,8 @@ use super::{
     check_idempotency, load_editable, push_unique, write_step, StepContext, StepState, WriteStep,
     CONFLICT_MESSAGE,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::{AppError, Result};
 
 fn list_path_of(path: &str) -> String {
     path.rsplit_once('/')

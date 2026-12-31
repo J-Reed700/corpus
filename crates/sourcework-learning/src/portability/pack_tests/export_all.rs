@@ -90,7 +90,8 @@ async fn every_course_gets_one_file_and_failures_do_not_stop_the_rest() -> Resul
         .bind(&job)
         .bind(&busy.summary.id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut empty = fixture();
     empty.summary.title = "Not outlined yet".into();
     empty.summary.current_lesson_id = None;
@@ -274,7 +275,8 @@ async fn a_retry_rewrites_a_pack_deleted_since_the_first_run() -> Result<()> {
         sqlx::query_scalar("SELECT destination_path FROM learning_pack_exports WHERE program_id=?")
             .bind(&geometry.summary.id)
             .fetch_all(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(recorded, [deleted]);
     Ok(())
 }

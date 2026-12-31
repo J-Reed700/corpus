@@ -22,7 +22,8 @@ impl StartedWork {
         )
         .bind(program_id)
         .fetch_all(&mut *conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
         let outcomes = sqlx::query_as::<_, (Option<String>, Option<String>)>(

@@ -157,9 +157,8 @@ mod tests {
             .await
             .expect("read embedding");
 
-        let decoded =
-            sourcework_runtime::persistence::embedding_encoding::decode_embedding(&blob)
-                .expect("embedding must decode");
+        let decoded = sourcework_runtime::persistence::embedding_encoding::decode_embedding(&blob)
+            .expect("embedding must decode");
         assert_eq!(decoded, vec![0.5, 0.6, 0.7, 0.8]);
     }
 

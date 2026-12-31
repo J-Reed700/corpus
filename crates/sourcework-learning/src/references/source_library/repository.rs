@@ -18,7 +18,8 @@ pub(super) async fn active_program_exists(
         sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=? AND status='active'")
             .bind(program_id)
             .fetch_optional(connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.is_some())
 }
 
@@ -63,7 +64,9 @@ pub(super) async fn backfill_legacy(database: &Database, program_id: &str) -> Re
         sqlx::query("UPDATE learning_source_versions SET content_sha256=?,word_count=? WHERE program_id=? AND id=? AND extraction_version=? AND content_sha256='' ")
             .bind(sha256_hex(&text)).bind(words(&text) as i64).bind(program_id).bind(id).bind(LEGACY_EXTRACTION).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
-    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the active program exists and is now locked by this transaction.
@@ -72,7 +75,8 @@ pub(super) async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> R
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(result.rows_affected() == 1)
 }
 

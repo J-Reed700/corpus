@@ -2,8 +2,8 @@ use super::super::{Backoff, Deferral, JobRecord, JobStatus};
 use super::{
     count, decode, encode, not_found, now, parse_status, record_event, JobStore, ERROR_LIMIT,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::{AppError, Result};
 use sqlx::Row;
 
 impl JobStore {
@@ -45,7 +45,8 @@ impl JobStore {
         )
         .bind(id)
         .fetch_optional(&mut *tx)
-        .await.map_err(crate::persistence::PersistenceError::from)?
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?
         .ok_or_else(not_found)?;
         let status = parse_status(row.get::<String, _>("status").as_str())?;
         if status != JobStatus::Running {
@@ -90,7 +91,8 @@ impl JobStore {
             .bind(now())
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .rows_affected()
             == 1;
         tx.commit().await?;
@@ -112,7 +114,8 @@ impl JobStore {
             .bind(encoded)
             .bind(id)
             .execute(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .rows_affected();
         if updated != 1 {
             return Err(not_found());
@@ -133,7 +136,8 @@ impl JobStore {
                 .bind(prefix)
                 .bind(prefix)
                 .execute(&mut **tx)
-                .await.map_err(crate::persistence::PersistenceError::from)?
+                .await
+                .map_err(crate::persistence::PersistenceError::from)?
                 .rows_affected(),
         )
     }
@@ -167,7 +171,8 @@ impl JobStore {
                 .bind(id)
                 .bind(key)
                 .fetch_optional(&mut *read)
-                .await.map_err(crate::persistence::PersistenceError::from)?;
+                .await
+                .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         saved.as_deref().map(decode).transpose()
     }
@@ -318,7 +323,8 @@ impl JobStore {
         let row = sqlx::query("SELECT status,retry_count FROM jobs WHERE id=?")
             .bind(id)
             .fetch_optional(&mut *tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .ok_or_else(not_found)?;
         let status = parse_status(row.get::<String, _>("status").as_str())?;
         if status != JobStatus::Running {

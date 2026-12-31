@@ -13,12 +13,12 @@ use crate::scope::{
     decode_sync_seq_cursor, encode_sync_seq_cursor, parse_sensitivity, required_timestamp,
     sound_row,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ContentDigest, GrantableSensitivity, HubError, HubResult, ImportFilename, InstanceId, ListPage,
     ManifestEntry, ManifestQuery, Sensitivity, VaultId, VaultSelector, VaultSummary,
 };
 use sourcework_hub::policy::EffectiveScope;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 use std::collections::HashMap;

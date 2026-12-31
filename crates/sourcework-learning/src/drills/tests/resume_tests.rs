@@ -152,7 +152,8 @@ async fn progress_is_reported_for_each_stage() -> Result<()> {
     )
     .bind(&harness.job)
     .fetch_all(&harness.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         messages,
         [
@@ -337,7 +338,8 @@ async fn a_job_saved_after_the_prove_stage_resumes_at_the_lesson_check() -> Resu
     let fits: Vec<(i64, String)> =
         sqlx::query_as("SELECT fits,basis FROM learning_drill_lesson_fits WHERE material='code'")
             .fetch_all(&harness.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(fits.is_empty(), "a code drill records no fit: {fits:?}");
     Ok(())
 }

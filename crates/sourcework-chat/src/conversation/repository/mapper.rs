@@ -8,8 +8,8 @@ use sourcework_core::domain::conversation::{
     MessageRole,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 use sourcework_core::shared::types::ConversationId;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 use std::str::FromStr;
 
 /// Database model for conversations, mirroring the schema. Must not leak

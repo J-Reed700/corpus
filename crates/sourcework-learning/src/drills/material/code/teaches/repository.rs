@@ -52,5 +52,7 @@ pub(super) async fn record(database: &Database, verdict: &Verdict<'_>) -> Result
     .execute(&mut *tx)
     .await
     .map(drop)?;
-    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }

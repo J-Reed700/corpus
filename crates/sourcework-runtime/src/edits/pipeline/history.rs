@@ -12,8 +12,8 @@ use super::super::types::{
 use super::apply::{extract_edited_field_paths, extract_paths};
 use super::revert::{matches_revision, standing_edits, unbroken_from};
 use super::{push_unique, require_kind, MISSING_ENTITY};
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::Reading;
+use sourcework_core::shared::error::{AppError, Result};
 
 pub(super) async fn edited_paths_at(
     unit: &mut Reading<'_>,

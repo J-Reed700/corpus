@@ -26,7 +26,8 @@ pub(in super::super) async fn insert_practical_snapshot(
             sqlx::query_scalar::<_, i64>("SELECT 1 FROM learning_runtime_profiles WHERE id=?")
                 .bind(profile)
                 .fetch_optional(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .is_some()
         } else {
             false

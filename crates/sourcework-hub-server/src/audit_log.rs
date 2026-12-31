@@ -6,9 +6,9 @@
 
 use crate::repository::audit_store;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::AuditEntry;
 use sourcework_hub::ports::AuditLog;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};

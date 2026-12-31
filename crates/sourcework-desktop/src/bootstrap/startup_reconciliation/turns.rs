@@ -2,8 +2,8 @@
 
 use crate::features::conversation::chat::resumable_research_questions;
 use sourcework_core::shared::error::AppError;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
 
 /// Close out grounding checks the last run never finished.
 ///

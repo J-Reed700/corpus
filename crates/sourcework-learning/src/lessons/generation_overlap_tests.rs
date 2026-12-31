@@ -10,8 +10,8 @@ use crate::{
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobRuntime, JobStatus, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::sync::Mutex;
 
@@ -627,8 +627,7 @@ async fn the_lesson_worker_runs_inside_its_jobs_rank() -> Result<()> {
             Arc::new(move || {
                 let loads = loads.clone();
                 Box::pin(async move {
-                    let rank = sourcework_runtime::jobs::current_rank()
-                        .map(|ticket| ticket.rank());
+                    let rank = sourcework_runtime::jobs::current_rank().map(|ticket| ticket.rank());
                     loads.send_modify(|seen| seen.push(rank));
                     std::future::pending().await
                 })

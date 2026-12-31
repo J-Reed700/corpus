@@ -12,10 +12,10 @@ use crate::assessment_repository::{
     CandidateReviewStatus,
 };
 use crate::edits::keys::{self, affected, section_key};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::edits::{
     Change, Consequence, ContentRef, EditReactor, EditRegistry, Reaction, RelatedContent,
 };
-use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::{Reading, WriteTx};
 
 struct QuizBankReactor;

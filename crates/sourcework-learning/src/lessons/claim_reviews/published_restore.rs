@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use sourcework_core::domain::learning::claim_review::{
     span_of, Actor, ClaimEvent, ClaimId, ClaimLedgerEntry, EventProvenance, UserAction,
 };
-use sourcework_runtime::edits::{EditOrigin, NewestEdit};
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::edits::{EditOrigin, NewestEdit};
 use sourcework_runtime::persistence::WriteTx;
 
 use super::actions::{in_section_body, ONLY_SECTION};

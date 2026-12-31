@@ -119,7 +119,8 @@ async fn a_pack_written_before_the_mark_imports_by_the_migrations_rule() -> Resu
         .bind(&course)
         .bind(origin)
         .execute(&home)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let home_dir = tempfile::tempdir()?;
     let path = exported(&packs(&home_db, home_dir.path()), &course).await?;

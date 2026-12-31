@@ -1,7 +1,7 @@
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::shared::error::Result;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::text::fts_query::{FtsIndex, FtsQuery};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqliteConnection;
 use std::collections::HashSet;
 
@@ -135,10 +135,12 @@ pub(super) async fn clear_chunk_indexes(db: &Database) -> Result<()> {
     let mut tx = db.begin_write().await?;
     sqlx::query("DELETE FROM chunks_fts")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("DELETE FROM chunks_trigram")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -148,7 +150,8 @@ pub(super) async fn chunk_index_count(db: &Database) -> Result<usize> {
     let mut read = db.begin_read().await?;
     let row = sqlx::query("SELECT COUNT(*) as count FROM chunks_fts")
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row.get::<i64, _>("count") as usize)
 }

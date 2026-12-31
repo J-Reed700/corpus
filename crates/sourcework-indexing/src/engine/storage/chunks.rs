@@ -74,7 +74,8 @@ pub(super) async fn upsert_document_row(
     .bind(indexed_at)
     .bind(checksum)
     .fetch_one(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     Ok(actual_id)
 }
@@ -117,7 +118,11 @@ pub(super) async fn insert_embeddings_in_tx(
                 .push_bind(embedding.len() as i32)
                 .push_bind(created_at);
         });
-        query.build().execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        query
+            .build()
+            .execute(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -234,7 +239,8 @@ async fn insert_document_in_tx(tx: &mut WriteTx, prepared: &PreparedDocument) ->
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
         .bind(&doc_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let chunk_ids: Vec<String> = (0..prepared.chunks.len())
         .map(|_| Uuid::new_v4().to_string())
@@ -259,7 +265,11 @@ async fn insert_document_in_tx(tx: &mut WriteTx, prepared: &PreparedDocument) ->
                 .push_bind(chunk.start_idx as i32)
                 .push_bind(chunk.end_idx as i32);
         });
-        query.build().execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        query
+            .build()
+            .execute(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
 
     insert_embeddings_in_tx(

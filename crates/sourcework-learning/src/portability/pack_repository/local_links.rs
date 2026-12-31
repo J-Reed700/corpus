@@ -133,7 +133,8 @@ pub(super) async fn snapshot(
     )
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .flatten();
     let deck_target = sqlx::query_scalar::<_, i64>(
         "SELECT t.target_at FROM study_deck_targets t JOIN learning_memory m ON m.deck_id=t.deck_id WHERE m.program_id=?",
@@ -159,7 +160,8 @@ pub(super) async fn snapshot(
     let tutor_chats = sqlx::query_as("SELECT id,lesson_id FROM conversations WHERE program_id=?")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let verifier = sqlx::query_as(
         "SELECT verifier_audit,verifier_web_search,verifier_consent_at,verifier_consent_provider FROM learning_programs WHERE id=?",
     )
@@ -181,7 +183,8 @@ pub(super) async fn snapshot(
     let drills = sqlx::query_as("SELECT id,lesson_id FROM learning_drills WHERE program_id=?")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let lab_drafts = sqlx::query_as(
         "SELECT activity_id,activity_revision,draft_revision,files_json,updated_at FROM learning_practical_drafts WHERE program_id=?",
     )

@@ -53,7 +53,8 @@ pub(super) async fn upsert(
     .bind(resolved_by)
     .bind(updated_at)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -81,7 +82,8 @@ pub async fn prune_expired_batch(
     .bind(cutoff_unix_secs)
     .bind(batch_size)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(result.rows_affected())
 }

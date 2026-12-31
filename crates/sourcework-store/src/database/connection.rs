@@ -285,7 +285,10 @@ impl DatabaseConnection {
             .pragma("cache_size", WRITER_CACHE_SIZE_KIB)
             .pragma("optimize", "0x10002")
             .optimize_on_close(true, Some(ANALYSIS_LIMIT));
-        let writer_pool = writer_pool_options().connect_with(writer_options).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let writer_pool = writer_pool_options()
+            .connect_with(writer_options)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let reader_options = connect_options
             .clone()
             .pragma("cache_size", READER_CACHE_SIZE_KIB)

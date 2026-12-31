@@ -490,9 +490,7 @@ pub(super) fn attach_app_handle_and_build_corpus(
         let events = handle.clone();
         jobs.observe(move |job| {
             use tauri::Emitter;
-            if let Err(error) =
-                events.emit(sourcework_runtime::jobs::STATUS_EVENT, job)
-            {
+            if let Err(error) = events.emit(sourcework_runtime::jobs::STATUS_EVENT, job) {
                 tracing::debug!(%error, "Could not publish a job status to the window");
             }
         });

@@ -67,7 +67,8 @@ async fn a_multi_megabyte_evidence_table_round_trips_in_its_own_entry() -> Resul
         sqlx::query_scalar("SELECT result_json FROM learning_operations WHERE operation_id=?")
             .bind(&operation_id)
             .fetch_one(&fresh)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(restored, large);
     Ok(())
 }

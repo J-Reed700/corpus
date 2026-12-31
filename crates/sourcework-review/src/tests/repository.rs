@@ -14,8 +14,8 @@ use sourcework_core::domain::git_review::{
     FileChange, FileMode, GeneratedReason, HeadKind, LineSpan, LineStats, RepoPath, ReviewId,
     ReviewState, Side, SnapshotId,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::AppError;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 fn review_id(text: &str) -> ReviewId {

@@ -130,7 +130,8 @@ pub(in super::super) async fn preparable_in(
         .bind(program_id)
         .bind(ids_json)
         .fetch_all(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows.into_iter().collect())
 }
 
@@ -151,7 +152,8 @@ pub(in super::super) async fn job_scope(
     )
     .bind(job_id)
     .fetch_optional(connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .as_ref()
     .map(job_scope_row))
 }

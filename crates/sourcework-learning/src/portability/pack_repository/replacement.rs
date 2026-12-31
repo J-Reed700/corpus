@@ -44,7 +44,8 @@ async fn require_pending_preview(
     )
     .bind(preview_id)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if pending.is_none() {
         return Err(invalid("Pack preview changed while it was being applied."));
     }
@@ -72,7 +73,8 @@ pub(super) async fn prepare_apply(
         let mut tx = database.begin_write().await?;
         sqlx::query("PRAGMA defer_foreign_keys=ON")
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if let Err(err) = require_pending_preview(&mut tx, preview_id).await {
             let _ = tx.rollback().await;
             cleanup_stale_backup(backup.as_ref()).await;
@@ -91,7 +93,8 @@ pub(super) async fn prepare_apply(
         let exists_now = sqlx::query_scalar::<_, i64>("SELECT 1 FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .is_some();
         if exists_now {
             if let Err(err) = require_recoverable_on(&mut tx, program_id).await {
@@ -140,7 +143,8 @@ pub(super) async fn delete_replaced_program(tx: &mut WriteTx, program_id: &str) 
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(program_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -189,7 +193,8 @@ pub(super) async fn unrecoverable_reason(
         if sqlx::query_scalar::<_, i64>(sql)
             .bind(program_id)
             .fetch_one(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             > 0
         {
             return Ok(Some(format!("Replace was blocked because the target has {label} that this pack version cannot restore. The existing program was left unchanged.")));
@@ -215,7 +220,8 @@ pub(super) async fn replace_warnings(
     )
     .bind(program_id)
     .fetch_one(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match unfinished {
         0 => {}
         1 => warnings.push("Replacing discards 1 unfinished lesson review on this computer; that lesson will need preparing again.".into()),
@@ -301,7 +307,8 @@ async fn capture_backup_outside_write_tx(
     let exists = sqlx::query_scalar::<_, i64>("SELECT 1 FROM learning_programs WHERE id=?")
         .bind(program_id)
         .fetch_optional(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists.is_none() {
         read.commit().await?;
         return Ok((None, None));

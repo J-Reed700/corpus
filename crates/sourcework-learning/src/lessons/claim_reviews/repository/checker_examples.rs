@@ -13,7 +13,9 @@ pub(in crate::lessons::claim_reviews) async fn insert(
 ) -> Result<()> {
     let mut tx = database.begin_write().await?;
     insert_in(&mut tx, example).await?;
-    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::lessons::claim_reviews) async fn insert_in(
@@ -46,7 +48,9 @@ pub(in crate::lessons::claim_reviews) async fn delete_for_claim(
 ) -> Result<()> {
     let mut tx = database.begin_write().await?;
     delete_for_claim_in(&mut tx, claim_id, source).await?;
-    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::lessons::claim_reviews) async fn delete_for_claim_in(
@@ -58,7 +62,8 @@ pub(in crate::lessons::claim_reviews) async fn delete_for_claim_in(
         .bind(claim_id)
         .bind(source.as_str())
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

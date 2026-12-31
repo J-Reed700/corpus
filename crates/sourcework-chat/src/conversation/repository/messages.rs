@@ -8,8 +8,8 @@ use chrono::Utc;
 use sourcework_core::domain::conversation::memory::compute_digest;
 use sourcework_core::domain::conversation::{ConversationMessage, MessageRole};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_core::shared::types::ConversationId;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::str::FromStr;
 

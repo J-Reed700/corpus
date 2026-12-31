@@ -50,14 +50,16 @@ pub async fn replace_file(tx: &mut WriteTx, id: &str, file_path: &str) -> Result
         sqlx::query_scalar("SELECT checksum FROM documents WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if replaced.is_some() {
         record_blob_release(tx, id).await?;
         sqlx::query("UPDATE documents SET file_path = ? WHERE id = ?")
             .bind(file_path)
             .bind(id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(replaced)
 }
@@ -235,7 +237,8 @@ pub async fn rename(tx: &mut WriteTx, id: &str, name: &str) -> Result<()> {
     .bind(name)
     .bind(id)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() == 0 {
         return Err(AppError::NotFound(format!("Document not found: {id}")));
     }

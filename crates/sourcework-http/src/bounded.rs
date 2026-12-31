@@ -1,7 +1,7 @@
 //! Bounded HTTP response body readers to prevent OOM / decompression-bomb DoS.
 
-use sourcework_core::shared::error::{AppError, Result, WithCauses};
 use serde::de::DeserializeOwned;
+use sourcework_core::shared::error::{AppError, Result, WithCauses};
 
 /// Default upper bound (5 MiB) for untrusted web/API response bodies read whole into memory
 /// to prevent OOM and gzip/brotli decompression-bomb exhaustion.

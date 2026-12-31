@@ -1,11 +1,11 @@
 //! Edits plugin: unified IPC commands backed by `ContentEdits`.
 
 use crate::interfaces::di::states::EditsState;
+use sourcework_core::shared::ipc::ApiError;
 use sourcework_runtime::edits::{
     ContentEditHistory, ContentEditOutcome, ContentEditPreview, ContentEditQuery,
     ContentEditRequest, ContentEditSummary, ContentRef, EditableContent, RevertContentEditRequest,
 };
-use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Runtime, State,

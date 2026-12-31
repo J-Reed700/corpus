@@ -11,8 +11,8 @@ use super::types::{
     ContentEditRequest, ContentEditSummary, ContentRef, EditableContent, NewestEdit, ReadMark,
     RevertContentEditRequest, Uncommitted,
 };
-use sourcework_core::shared::error::Result;
 use crate::persistence::{Database, Reading, WriteTx};
+use sourcework_core::shared::error::Result;
 
 #[derive(Clone)]
 pub struct ContentEdits {

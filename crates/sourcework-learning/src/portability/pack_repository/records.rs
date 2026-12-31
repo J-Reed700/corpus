@@ -136,7 +136,8 @@ pub(super) async fn record_export(
     sqlx::query("DELETE FROM learning_pack_exports WHERE operation_id=?")
         .bind(&req.operation_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     pack_operation(&req.operation_id, "export", payload)
         .forget(&mut tx)
         .await?;
@@ -187,7 +188,8 @@ async fn export_notice(
         let count: i64 = sqlx::query_scalar(sql)
             .bind(program_id)
             .fetch_one(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if count > 0 {
             stays_behind.push(LearningPackStaysBehindDto {
                 kind,
@@ -231,7 +233,8 @@ pub(super) async fn workspace(
     )
     .bind(program_id)
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .map(|r| -> Result<_> {
         let status = match r.get::<String, _>("status").as_str() {
@@ -271,7 +274,8 @@ pub(super) async fn workspace(
     )
     .bind(program_id)
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .map(|r| -> Result<_> {
         Ok(LearningPackImportResultDto {
@@ -303,7 +307,8 @@ pub(super) async fn preview_program(database: &Database, preview_id: &str) -> Re
         sqlx::query_scalar("SELECT program_id FROM learning_pack_import_previews WHERE id=?")
             .bind(preview_id)
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(program_id)
 }
@@ -353,7 +358,8 @@ pub(super) async fn pending_preview(
     let row = sqlx::query("SELECT * FROM learning_pack_import_previews WHERE id=?")
         .bind(preview_id)
         .fetch_optional(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let row = row.ok_or_else(|| AppError::NotFound("Pack preview not found".into()))?;
     if row.get::<String, _>("status") != "pending" {
@@ -402,7 +408,8 @@ pub(super) async fn record_import(
     .bind(timestamp)
     .bind(&req.preview_id)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     pack_operation(&req.operation_id, "apply_import", payload)
         .record(tx, &result_id)
         .await

@@ -14,8 +14,8 @@
 //! left beside it would put old vectors behind new passages.
 
 use super::chunking::NewPassage;
-use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::pool::PoolConnection;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Row, Sqlite, SqliteConnection, SqlitePool};
@@ -54,7 +54,8 @@ async fn read_counts(
     )))
     .bind(prefix)
     .fetch_one(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let passages = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) AS total, COALESCE(SUM(d.embedded), 0) AS embedded
          FROM passages p JOIN index_documents d ON d.key = p.document WHERE {}",
@@ -62,7 +63,8 @@ async fn read_counts(
     )))
     .bind(prefix)
     .fetch_one(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let as_u32 = |value: i64| u32::try_from(value).unwrap_or(u32::MAX);
     Ok(Counts {
         documents_total: as_u32(documents.get("total")),
@@ -77,7 +79,8 @@ async fn read_meta(
 ) -> std::result::Result<HashMap<String, String>, sqlx::Error> {
     let rows = sqlx::query("SELECT key, value FROM meta")
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|row| (row.get("key"), row.get("value")))

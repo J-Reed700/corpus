@@ -79,7 +79,9 @@ impl ClaimReviewRepository {
     ) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         Self::show_passages_in(&mut tx, lesson_id, claim_id, passages).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// [`Self::show_passages`] inside the caller's unit of work.
@@ -96,7 +98,8 @@ impl ClaimReviewRepository {
         .bind(&claim_id.0)
         .bind(lesson_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -108,7 +111,8 @@ impl ClaimReviewRepository {
             sqlx::query_scalar("SELECT updated_at FROM learning_lesson_reviews WHERE lesson_id=?")
                 .bind(lesson_id)
                 .fetch_optional(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(written)
     }
@@ -121,7 +125,8 @@ impl ClaimReviewRepository {
                 .bind(lesson_id)
                 .bind(i64::try_from(ordinal).unwrap_or(i64::MAX))
                 .fetch_optional(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(body)
     }
@@ -208,7 +213,8 @@ pub(super) async fn hold_in(
     .bind(now())
     .bind(lesson_id)
     .fetch_optional(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(revision.map(Revision))
 }
 
@@ -221,7 +227,8 @@ pub(super) async fn shown_passages_in(
         sqlx::query("SELECT claim_id,evidence_json FROM learning_lesson_claims WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     rows.iter()
         .map(|row| {
             Ok((
@@ -248,7 +255,8 @@ pub(super) async fn check_revision(
         sqlx::query_scalar("SELECT revision FROM learning_lesson_reviews WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let revision = revision.ok_or_else(|| {
         AppError::InvalidState("This lesson has no statement review to record into.".into())
     })?;
@@ -266,7 +274,8 @@ pub(crate) async fn revision_in(
         sqlx::query_scalar("SELECT revision FROM learning_lesson_reviews WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(revision.map(Revision))
 }
 
@@ -297,7 +306,8 @@ pub(super) async fn append_in(
         sqlx::query_scalar("SELECT lesson_id FROM learning_lesson_claims WHERE claim_id=?")
             .bind(&claim_id.0)
             .fetch_optional(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if owner.as_deref().is_some_and(|owner| owner != lesson_id) {
         return Err(AppError::InvalidInput(
             "That statement belongs to another lesson.".into(),
@@ -444,7 +454,8 @@ pub(crate) async fn ledgers_in(
     )))
     .bind(scope.id())
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let event_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT e.claim_id,e.ordinal,e.actor,e.payload_json,e.job_id,e.at \
          FROM learning_lesson_claim_events e \
@@ -454,7 +465,8 @@ pub(crate) async fn ledgers_in(
     )))
     .bind(scope.id())
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut claim_ids_by_lesson: HashMap<String, Vec<String>> = HashMap::new();
     for row in &claim_rows {
         claim_ids_by_lesson

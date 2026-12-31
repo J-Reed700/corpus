@@ -198,7 +198,8 @@ async fn prepare_lesson(
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (ordinal, block) in lesson.blocks.iter().enumerate() {
         let cited: Vec<&String> = block
             .sources
@@ -302,7 +303,8 @@ pub async fn read_back(db: &Database, seeded: &Seeded) -> Res<Value> {
             sqlx::query("SELECT rating FROM study_reviews WHERE card_id=? ORDER BY rowid")
                 .bind(&card.id)
                 .fetch_all(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .iter()
                 .map(|row| row.get("rating"))
                 .collect();

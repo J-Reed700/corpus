@@ -717,7 +717,10 @@ async fn clean_with(
 }
 
 async fn fits_code(pool: &SqlitePool, spec: &DrillSpec) -> Result<bool> {
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::lesson_fits_in(
         &mut connection,
         spec.course().expect("a course"),
@@ -770,7 +773,8 @@ async fn before_the_code_is_written_the_lesson_is_asked_whether_it_teaches_what_
         sqlx::query_scalar("SELECT basis FROM learning_drill_code_checks WHERE lesson_id=?")
             .bind(&lesson)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!basis.trim().is_empty());
     assert!(fits_code(&pool, &spec).await?);
     Ok(())
@@ -798,7 +802,10 @@ async fn a_lesson_that_teaches_nothing_code_can_show_gives_no_drill_and_writes_n
         [(0, CODE_NOT_TEACHES_REASON.to_owned(), MODEL.to_owned())]
     );
     assert!(!fits_code(&pool, &spec).await?);
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let states =
         schedules::lesson_states_in(&mut connection, &program, &spec.material, None).await?;
     let state = states
@@ -869,7 +876,8 @@ async fn a_verdict_made_on_another_basis_is_asked_again() -> Result<()> {
     first.unwrap_err();
     sqlx::query("UPDATE learning_drill_code_checks SET basis='stale'")
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let (model, second) = clean_with(
         &database,
@@ -884,7 +892,8 @@ async fn a_verdict_made_on_another_basis_is_asked_again() -> Result<()> {
         sqlx::query_as("SELECT teaches,basis FROM learning_drill_code_checks WHERE lesson_id=?")
             .bind(&lesson)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(row.0, 1, "the old row was replaced");
     assert_ne!(row.1, "stale");
     Ok(())
@@ -909,7 +918,8 @@ async fn changing_the_lessons_objective_asks_again() -> Result<()> {
         .bind(&changed)
         .bind(&lesson)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let (model, second) = clean_with(
         &database,

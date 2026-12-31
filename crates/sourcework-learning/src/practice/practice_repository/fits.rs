@@ -31,14 +31,16 @@ impl LearningPracticeRepository {
         let title: String = sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let modules: Vec<(String, String)> = sqlx::query_as(
             "SELECT id,title FROM learning_modules WHERE program_id=? ORDER BY ordinal",
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let lessons: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT l.module_id,l.title,l.objective FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? ORDER BY m.ordinal,l.ordinal",
         )
@@ -96,7 +98,8 @@ impl LearningPracticeRepository {
         sqlx::query("DELETE FROM learning_practice_fits WHERE program_id=?")
             .bind(program_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for verdict in verdicts {
             sqlx::query(
                 "INSERT INTO learning_practice_fits(program_id,kind,basis,fits,reason,model,decided_at) SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE EXISTS(SELECT 1 FROM learning_programs WHERE id=?1)",
@@ -111,6 +114,8 @@ impl LearningPracticeRepository {
             .execute(&mut *tx)
             .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }

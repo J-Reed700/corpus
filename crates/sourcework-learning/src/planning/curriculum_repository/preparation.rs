@@ -84,7 +84,9 @@ impl LearningCurriculumRepository {
                 "Lesson preparation is no longer running or the lesson changed.".into(),
             ));
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn publish_prepared_lessons(
@@ -133,7 +135,8 @@ impl LearningCurriculumRepository {
             sqlx::query("SELECT revision,content_revision FROM learning_programs WHERE id=?")
                 .bind(&program_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let current_revision: i64 = program.get("revision");
         // Completion and grading may advance the UI's concurrency token while
         // this job runs. Only unchanged teaching inputs can publish across that
@@ -258,7 +261,9 @@ impl LearningCurriculumRepository {
             crate::content_verification::review_outcome(held)
         };
         JobStore::complete_in(&mut tx, id, &result_ref, &message).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 

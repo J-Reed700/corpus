@@ -16,10 +16,10 @@ use crate::quiz_bank_jobs::ModelLoader;
 use async_trait::async_trait;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 
 pub const DRILL_BUILD: &str = "learning.drill_build";
 pub const DRILL_GRADING: &str = "learning.drill_grading";

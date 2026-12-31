@@ -11,9 +11,9 @@ use repository::lesson_titles;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivityResource, ActivitySource, ActivityState, ActivityTarget,
 };
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::sync::Arc;
 

@@ -25,7 +25,8 @@ async fn setup() -> Result<(
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool.clone());
     let program = fixture();
     LearningRepository::new(database.clone())
@@ -94,13 +95,16 @@ async fn replacement_keeps_other_writers_out_until_after_delete_or_rollback() ->
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&program.summary.id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tokio::select! {
         result = &mut write => panic!("A writer escaped the replacement transaction: {result:?}"),
         _ = tokio::time::sleep(Duration::from_millis(100)) => {},
     }
     // A failed restoration leaves the old program intact, then releases writers.
-    tx.rollback().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(write.await?.rows_affected(), 1);
     assert_eq!(
         LearningRepository::new(database.clone())
@@ -117,11 +121,15 @@ async fn replacement_keeps_other_writers_out_until_after_delete_or_rollback() ->
 #[tokio::test]
 async fn replacement_captures_prior_writer_even_without_a_program_revision_bump() -> Result<()> {
     let (directory, pool, database, program, preview_id) = setup().await?;
-    let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut writer = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_programs SET title='Saved while import was starting' WHERE id=?")
         .bind(&program.summary.id)
         .execute(&mut *writer)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let begin = async {
         prepare_apply(
             &database,
@@ -137,12 +145,17 @@ async fn replacement_captures_prior_writer_even_without_a_program_revision_bump(
         _ = &mut begin => panic!("Backup started before the prior writer committed"),
         _ = tokio::time::sleep(Duration::from_millis(100)) => {},
     }
-    writer.commit().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    writer
+        .commit()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (tx, backup) = begin.await?;
     let saved = backup_program(&backup.expect("durable backup")).await?;
     assert_eq!(saved.summary.title, "Saved while import was starting");
     assert_eq!(saved.summary.revision, program.summary.revision);
-    tx.rollback().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     pool.close().await;
     Ok(())
 }
@@ -338,7 +351,8 @@ async fn replacement_puts_the_learners_records_back() -> Result<()> {
         sqlx::query_scalar("SELECT details FROM learning_practice_profiles WHERE program_id=?")
             .bind(program_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(details, "Rust interview");
     let reviews: i64 = sqlx::query_scalar(
         "SELECT review_count FROM learning_drill_lesson_schedules WHERE program_id=? AND lesson_id=?",
@@ -352,14 +366,16 @@ async fn replacement_puts_the_learners_records_back() -> Result<()> {
         sqlx::query_as("SELECT program_id,lesson_id FROM learning_drills WHERE id=?")
             .bind(&drill_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(drill, (Some(program_id.clone()), Some(lesson_id.clone())));
     let drafts: Vec<(String, String)> = sqlx::query_as(
         "SELECT activity_id,files_json FROM learning_practical_drafts WHERE program_id=?",
     )
     .bind(program_id)
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(drafts, [(activity_id, "[\"half done\"]".to_string())]);
     assert_eq!(
         findings(&pool, lesson_id).await?,
@@ -370,7 +386,8 @@ async fn replacement_puts_the_learners_records_back() -> Result<()> {
         sqlx::query_scalar("SELECT COUNT(*) FROM learning_practice_fits WHERE program_id=?")
             .bind(program_id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(fits, 0, "whether practice fits is decided again");
     pool.close().await;
     Ok(())
@@ -398,11 +415,13 @@ async fn replacement_lets_go_of_findings_and_a_plan_for_what_the_pack_changes() 
     sqlx::query("UPDATE learning_blocks SET body='Rewritten here' WHERE lesson_id=? AND ordinal=0")
         .bind(lesson_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_lessons SET title='Renamed here' WHERE id=?")
         .bind(lesson_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     edited_plan(&pool, program_id, lesson_id).await?;
     teaching_findings(&pool, lesson_id).await?;
 
@@ -473,7 +492,8 @@ async fn an_in_place_edit_during_the_backup_forces_a_new_backup() -> Result<()> 
     .bind(&program.summary.id)
     .bind(&deck_id)
     .execute(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO study_cards(id,deck_id,question,answer,options_json,correct_index,explanation,source_json,topic,due_at) VALUES(?,?,'Why?','Because','[]',0,'Explained','{}','topic',0)")
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(&deck_id)
@@ -481,11 +501,15 @@ async fn an_in_place_edit_during_the_backup_forces_a_new_backup() -> Result<()> 
         .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // An update adds no row, so only the content tells the two states apart.
-    let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut writer = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE study_cards SET suspended=1 WHERE deck_id=?")
         .bind(&deck_id)
         .execute(&mut *writer)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let begin = prepare_apply(
         &database,
         directory.path(),
@@ -498,7 +522,10 @@ async fn an_in_place_edit_during_the_backup_forces_a_new_backup() -> Result<()> 
         _ = &mut begin => panic!("Replacement started before the prior writer committed"),
         _ = tokio::time::sleep(Duration::from_millis(100)) => {},
     }
-    writer.commit().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    writer
+        .commit()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (tx, backup) = begin.await?;
     let bytes = tokio::fs::read(backup.expect("durable backup").destination_path).await?;
     let decoded = decode_learning_pack(&bytes)?;
@@ -508,7 +535,9 @@ async fn an_in_place_edit_during_the_backup_forces_a_new_backup() -> Result<()> 
     );
     let cards: serde_json::Value = serde_json::from_slice(&decoded.entries[&path])?;
     assert_eq!(cards["rows"][0]["suspended"], 1);
-    tx.rollback().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     pool.close().await;
     Ok(())
 }
@@ -529,11 +558,13 @@ async fn replacement_preserves_local_study_deck_target_date() -> Result<()> {
     .bind(&program.summary.id)
     .bind(&deck_id)
     .execute(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO study_deck_targets(deck_id,target_at) VALUES(?,1900000000)")
         .bind(&deck_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let packs = LearningPackRepository::new(
         database.clone(),
@@ -579,7 +610,8 @@ async fn replacement_preserves_local_study_deck_target_date() -> Result<()> {
         sqlx::query_scalar("SELECT target_at FROM study_deck_targets WHERE deck_id=?")
             .bind(&deck_id)
             .fetch_optional(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(restored_target, Some(1900000000));
     pool.close().await;
     Ok(())

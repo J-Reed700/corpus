@@ -18,9 +18,9 @@ use crate::{
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_runtime::persistence::{Database, WriteTx};
 #[cfg(test)]
 use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::Row;
 use std::collections::HashMap;
 
@@ -128,7 +128,9 @@ impl LearningCurriculumRepository {
         }
         let mut tx = self.db.begin_write().await?;
         Self::seed_on(&mut tx, program_id).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     async fn accepted_count(conn: &mut sqlx::SqliteConnection, program_id: &str) -> Result<i64> {
@@ -143,7 +145,8 @@ impl LearningCurriculumRepository {
         let p = sqlx::query("SELECT id,current_lesson_id FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut **conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let current: Option<String> = p.get("current_lesson_id");
         let started = StartedWork::of(conn, program_id).await?;
@@ -152,7 +155,8 @@ impl LearningCurriculumRepository {
             sqlx::query("SELECT * FROM learning_modules WHERE program_id=? ORDER BY ordinal")
                 .bind(program_id)
                 .fetch_all(&mut **conn)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for m in module_rows {
             let module_id: String = m.get("id");
             let outcome_labels: Vec<String> = decode(m.get("outcomes_json"))?;
@@ -291,7 +295,8 @@ impl LearningCurriculumRepository {
         .bind(at)
         .bind(at)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -325,7 +330,8 @@ impl LearningCurriculumRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .map(|(id, completed, module_id)| (id, (completed != 0, module_id)))
         .collect();
@@ -372,7 +378,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_one(&mut *conn)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let accepted = Self::accepted_on(&mut *conn, program_id).await?;
         let protected_lesson_ids = curriculum::protected_lesson_ids(&accepted.revision);
         let draft_row = sqlx::query("SELECT snapshot_json,required_lesson_count,resume_lesson_id,id FROM learning_curriculum_revisions WHERE program_id=? AND status='draft' ORDER BY created_at DESC LIMIT 1")
@@ -475,7 +482,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
                 .bind(&request.program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if program_revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -503,12 +511,14 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if let Some(id) = existing_draft {
             sqlx::query("DELETE FROM learning_curriculum_revisions WHERE id=?")
                 .bind(id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         result.revision.revision_number =
             Self::next_curriculum_revision_number(&mut tx, &request.program_id).await?;
@@ -520,7 +530,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT current_lesson_id FROM learning_programs WHERE id=?")
                 .bind(&request.program_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let resume = curriculum::apply_curriculum_revision(
             &base,
             cursor.as_deref(),
@@ -575,7 +586,8 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -623,7 +635,8 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -650,11 +663,13 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
     sqlx::query("UPDATE learning_modules SET ordinal=ordinal+1000000 WHERE program_id=?")
         .bind(&revision.program_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("UPDATE learning_lessons SET ordinal=ordinal+1000000 WHERE program_id=?")
         .bind(&revision.program_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (mi, module) in revision.modules.iter().enumerate() {
         let mut outcome_labels = Vec::new();
         for outcome_id in &module.outcome_ids {
@@ -671,7 +686,8 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
                 .bind(&lesson.id)
                 .bind(&revision.program_id)
                 .fetch_optional(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if old.is_none() {
                 sqlx::query("INSERT INTO learning_lessons(id,program_id,module_id,ordinal,title,objective,estimated_minutes,preparation,completed,curriculum_state,replacement_lesson_id) VALUES(?,?,?,?,?,?,?,'outline',0,?,?)")
                     .bind(&lesson.id).bind(&revision.program_id).bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
@@ -680,7 +696,8 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
                     sqlx::query_scalar("SELECT completed FROM learning_lessons WHERE id=?")
                         .bind(&lesson.id)
                         .fetch_one(&mut **tx)
-                        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 if protected == 0 && !lesson.assessment_started {
                     sqlx::query("UPDATE learning_lessons SET module_id=?,ordinal=?,title=?,objective=?,estimated_minutes=?,curriculum_state=?,replacement_lesson_id=? WHERE id=? AND program_id=?")
                     .bind(&module.id).bind(li as i64).bind(&lesson.title).bind(&lesson.objective).bind(lesson.estimated_minutes as i64).bind(state_name(lesson.state)).bind(&lesson.replacement_lesson_id).bind(&lesson.id).bind(&revision.program_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
@@ -692,7 +709,8 @@ async fn materialize(tx: &mut WriteTx, revision: &LearningCurriculumRevision) ->
                     .bind(&lesson.id)
                     .bind(&revision.program_id)
                     .execute(&mut **tx)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 }
             }
         }

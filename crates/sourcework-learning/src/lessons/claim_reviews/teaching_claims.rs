@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use sourcework_core::domain::learning::claim_review::{
     span_of, Actor, ClaimLedgerEntry, ClaimState, Ledger,
 };
-use sourcework_runtime::edits::NewestEdit;
 use sourcework_core::shared::error::Result;
+use sourcework_runtime::edits::NewestEdit;
 
 use super::actions::in_section_body;
 use super::published_edit::placed;

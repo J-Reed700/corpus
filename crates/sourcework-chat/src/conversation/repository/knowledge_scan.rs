@@ -220,7 +220,8 @@ impl ConversationRepository {
             .bind(cursor_id)
             .bind(opts.page_size as i64 + 1)
             .fetch_all(&mut *conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let has_more = rows.len() > opts.page_size;
         rows.truncate(opts.page_size);
         let next_cursor = if has_more {

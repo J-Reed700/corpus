@@ -13,8 +13,8 @@ use sourcework_backup::archive::restore::{ArchiveRestorer, RestoreOutcome};
 use sourcework_backup::archive::writer::ArchiveWriter;
 use sourcework_core::application::ports::settings_port::MockSettingsRepository;
 use sourcework_core::application::ports::SettingsRepositoryPort;
-use sourcework_runtime::persistence::Database;
 use sourcework_indexing::library_owner::{may_sweep, LibraryFiles};
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 #[tokio::test]

@@ -9,8 +9,8 @@ use super::PlannedLesson;
 use crate::curriculum_repository::LearningCurriculumRepository;
 use crate::persistence::now;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_runtime::jobs::{JobRecord, JobStatus, JobStore};
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
@@ -22,7 +22,8 @@ pub(super) async fn content_revision(
     sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
         .bind(program_id)
         .fetch_optional(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Learning program not found".into()))
 }
 

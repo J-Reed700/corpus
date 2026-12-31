@@ -44,7 +44,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
             .bind(document_id)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Document not found".into()));
         }
@@ -62,7 +63,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         .bind(document_id)
         .bind(&now)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         tx.commit().await?;
         Ok(())
@@ -90,7 +92,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         )
         .bind(page.sql_limit())
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
 
         Ok(results
@@ -119,7 +122,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
                 date
             )
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         } else {
             // Clear all history if no date specified
             sqlx::query!(
@@ -128,7 +132,8 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
                     "#
             )
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         };
         tx.commit().await?;
 

@@ -4,9 +4,9 @@
 use crate::mappers::{ChunkMapper, ChunkModel};
 use sourcework_core::domain::entities::chunk::Chunk;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::types::TagId;
 use sourcework_runtime::persistence::bind_limit::rows_per_statement;
 use sourcework_runtime::persistence::WriteTx;
-use sourcework_core::shared::types::TagId;
 use sqlx::{QueryBuilder, SqliteConnection};
 use std::time::Instant;
 use tracing::{info, instrument};

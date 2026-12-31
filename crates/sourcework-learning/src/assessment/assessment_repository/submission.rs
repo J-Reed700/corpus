@@ -251,7 +251,8 @@ impl LearningAssessmentRepository {
         .bind(&req.form_id)
         .bind(&req.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Quiz not found".into()))?;
         if h.get::<String, _>("status") == "submitted" {
             return Err(invalid("This quiz was already submitted."));
@@ -283,7 +284,8 @@ impl LearningAssessmentRepository {
         )
         .bind(&req.form_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .map(|row| (row.get::<i64, _>("ordinal"), row))
         .collect();
@@ -470,9 +472,12 @@ impl LearningAssessmentRepository {
             .bind(grader_model)
             .bind(form_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Self::finalize_in(&mut tx, form_id).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Recompute a submission from its item results: score (an overridden
@@ -486,7 +491,8 @@ impl LearningAssessmentRepository {
             sqlx::query_scalar("SELECT passing_score FROM learning_assessment_forms WHERE id=?")
                 .bind(form_id)
                 .fetch_one(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut earned = 0.0;
         let mut earned_without = 0.0;
         let mut possible = 0.0;
@@ -598,7 +604,10 @@ impl LearningAssessmentRepository {
             "Operation ID was reused with different follow-up data.",
         );
         if operation.seen(&mut tx).await? {
-            return tx.commit().await.map_err(sourcework_runtime::persistence::db_err);
+            return tx
+                .commit()
+                .await
+                .map_err(sourcework_runtime::persistence::db_err);
         }
         Self::active_program(&mut tx, &req.program_id).await?;
         let status = if accept { "accepted" } else { "dismissed" };
@@ -607,7 +616,9 @@ impl LearningAssessmentRepository {
             return Err(AppError::NotFound("Pending follow-up not found".into()));
         }
         operation.record(&mut tx, &req.follow_up_id).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Evidence for an item the learner overrode: never `observed`.

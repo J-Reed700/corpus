@@ -52,7 +52,8 @@ pub(in crate::lessons::claim_reviews) async fn source_versions(
     .bind(program_id)
     .bind(source_id)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .collect())
 }
@@ -80,7 +81,8 @@ pub(in crate::lessons::claim_reviews) async fn deleted_versions_in(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .collect())
 }
@@ -95,7 +97,8 @@ pub(in crate::lessons::claim_reviews) async fn mark_needs_review(
         .bind(at)
         .bind(lesson_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -111,7 +114,8 @@ pub(in crate::lessons::claim_reviews) async fn weighed_lessons(
          WHERE e.kind = 'standing_assessed' ORDER BY c.lesson_id",
     )
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.iter()
         .map(|row| {

@@ -22,7 +22,8 @@ impl ConversationNames for ConversationRepository {
         )
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter()
             .map(|row| {
@@ -64,7 +65,9 @@ impl ConversationNames for ConversationRepository {
             .execute(&mut *tx)
             .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 

@@ -22,9 +22,6 @@ use crate::uplink::SpokeTokenProvider;
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::NamedBlobAdoption;
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobRuntime, JobStatus, NewJob};
-use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     ClientId, Grant, GrantableSensitivity, InstanceId, PassageQuery, SearchPage, Sensitivity,
     VaultSelector,
@@ -35,6 +32,9 @@ use sourcework_hub::ports::{
 };
 use sourcework_hub::{Hub, HubSettings, ReadPorts, SyncPorts};
 use sourcework_mcp::{BearerTokens, OriginHostPolicy};
+use sourcework_runtime::jobs::{JobRuntime, JobStatus, NewJob};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_store::cas::ContentAddressedStorage;
 use sqlx::SqlitePool;
 use std::path::Path;

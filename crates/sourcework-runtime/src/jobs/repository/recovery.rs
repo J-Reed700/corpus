@@ -3,8 +3,8 @@ use super::{
     now, record_event, JobStore, Recovered, RESUMING, STOPPED_BY_RESTART, STOPPED_THE_APP,
     STOPPED_THE_APP_MESSAGE, SUSPENDED,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::{AppError, Result};
 
 impl JobStore {
     /// Returns a running job to pending, recording why, so it runs again at
@@ -104,7 +104,8 @@ impl JobStore {
                     )
                     .bind(id)
                     .execute(&mut *tx)
-                    .await.map_err(crate::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(crate::persistence::PersistenceError::from)?;
                     resumed
                 }
                 RecoveryPolicy::Interrupt => Self::interrupt_in(&mut tx, id).await?,

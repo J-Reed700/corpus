@@ -20,8 +20,8 @@ use crate::plan_dto::{
 };
 use crate::planning::preparation_request::PreparationRequest;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_runtime::jobs::{JobStore, NewJob};
+use sourcework_runtime::persistence::WriteTx;
 use std::collections::HashSet;
 
 /// What a new job is checked against. Read once for all the jobs of a request.
@@ -136,7 +136,8 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_programs WHERE id=?)")
                 .bind(&request.program_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !exists {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -210,7 +211,8 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let content_revision = check_program_open(&mut tx, program_id, revision).await?;
         let module_ordinal: i64 = sqlx::query_scalar(
@@ -227,7 +229,8 @@ impl LearningCurriculumRepository {
         .bind(program_id)
         .bind(module_ordinal)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let candidates: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT l.id FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? AND m.ordinal IN (?,?) AND {PREPARABLE_LESSON} AND {NOT_HELD_FOR_REVIEW} ORDER BY m.ordinal,l.ordinal"
         )))

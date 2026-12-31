@@ -164,9 +164,7 @@ async fn migrated_pool() -> (tempfile::TempDir, sqlx::SqlitePool) {
         .await
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     (directory, pool)

@@ -252,7 +252,8 @@ async fn fetch_card(conn: &mut SqliteConnection, card_id: &str) -> Result<StudyC
     )
     .bind(card_id)
     .fetch_one(conn)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     card(&row)
 }
 
@@ -316,7 +317,8 @@ pub(crate) async fn record_review(
     )
     .bind(review.review_id)
     .fetch_optional(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let Some(existing) = existing {
         let matches = existing.get::<String, _>("card_id") == review.card_id
             && existing.get::<String, _>("rating") == rating_name(review.rating)
@@ -442,7 +444,8 @@ async fn deck_in(conn: &mut SqliteConnection, id: &str) -> Result<StudyDeckDto> 
     )
     .bind(id)
     .fetch_all(&mut *conn)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(StudyDeckDto {
         id: row.get("id"),
         title: row.get("title"),
@@ -468,7 +471,8 @@ pub(crate) async fn set_target_in(
     let exists = sqlx::query("SELECT 1 FROM study_decks WHERE id=?")
         .bind(deck_id)
         .fetch_optional(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists.is_none() {
         return Ok(false);
     }
@@ -484,13 +488,15 @@ pub(crate) async fn set_target_in(
                 .bind(deck_id)
                 .bind(target.saturating_sub(FINAL_WINDOW_MS))
                 .execute(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         None => {
             sqlx::query("DELETE FROM study_deck_targets WHERE deck_id=?")
                 .bind(deck_id)
                 .execute(&mut **tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     Ok(true)
@@ -534,7 +540,8 @@ impl StudyRepository {
         let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM conversations WHERE id=?")
             .bind(conversation_id)
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Conversation no longer exists".into()));
         }
@@ -607,7 +614,9 @@ impl StudyRepository {
     pub async fn save(&self, deck: &StudyDeckDto) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         save_deck_in(&mut tx, deck).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The interview deck for `deck.id`: saved when it is new, with `target_at`
@@ -681,7 +690,9 @@ impl StudyRepository {
         if !set_target_in(&mut tx, deck_id, target_at, now).await? {
             return Err(AppError::NotFound("Study deck no longer exists".into()));
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn review(
@@ -693,7 +704,8 @@ impl StudyRepository {
         let row = sqlx::query("SELECT * FROM study_cards WHERE id=?")
             .bind(&request.card_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Study card no longer exists".into()))?;
         let current = card(&row)?;
         if current.format == StudyCardFormat::QuestionAnswer && request.selected_option.is_some() {
@@ -742,7 +754,8 @@ impl StudyRepository {
         sqlx::query("DELETE FROM study_decks WHERE id=?")
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -753,7 +766,8 @@ impl StudyRepository {
         let deck_exists = sqlx::query("SELECT 1 FROM study_decks WHERE id=?")
             .bind(&card_dto.deck_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if deck_exists.is_none() {
             return Err(AppError::NotFound("Study deck no longer exists".into()));
         }
@@ -770,7 +784,8 @@ impl StudyRepository {
         let result = sqlx::query("DELETE FROM study_cards WHERE id=?")
             .bind(card_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if result.rows_affected() == 0 {
             return Err(AppError::NotFound("Study card no longer exists".into()));
         }
@@ -854,7 +869,8 @@ impl StudyRepository {
             .bind(i64::from(suspended))
             .bind(card_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if result.rows_affected() == 0 {
             return Err(AppError::NotFound("Study card no longer exists".into()));
         }
@@ -869,7 +885,8 @@ impl StudyRepository {
         let exists = sqlx::query("SELECT 1 FROM study_cards WHERE id=?")
             .bind(card_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Study card no longer exists".into()));
         }
@@ -877,7 +894,8 @@ impl StudyRepository {
         sqlx::query("DELETE FROM study_reviews WHERE card_id=?")
             .bind(card_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query(
             "UPDATE study_cards \
              SET stability=?, difficulty=?, last_reviewed_at=?, due_at=?, interval_days=?, review_count=?, lapses=? \
@@ -897,7 +915,8 @@ impl StudyRepository {
             .bind(now)
             .bind(card_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let saved = fetch_card(&mut tx, card_id).await?;
         tx.commit().await?;
         Ok(saved)
@@ -918,7 +937,8 @@ pub(crate) async fn deck_metadata(
     let Some(row) = sqlx::query("SELECT title, focus, study_goal FROM study_decks WHERE id=?")
         .bind(deck_id)
         .fetch_optional(conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(None);
     };
@@ -943,7 +963,8 @@ pub(crate) async fn write_deck_metadata(
         .bind(study_goal)
         .bind(deck_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() == 0 {
         return Err(AppError::NotFound("Study deck no longer exists".into()));
     }

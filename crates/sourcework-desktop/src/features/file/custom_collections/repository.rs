@@ -25,22 +25,41 @@ impl CustomCollectionsRepository {
             .fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut docs = std::collections::HashMap::<String, Vec<String>>::new();
         for row in memberships {
-            docs.entry(row.try_get("collection_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?)
-                .or_default()
-                .push(row.try_get("document_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?);
+            docs.entry(
+                row.try_get("collection_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            )
+            .or_default()
+            .push(
+                row.try_get("document_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            );
         }
         let result: Vec<CustomCollectionDto> = rows
             .into_iter()
             .map(|row| -> Result<CustomCollectionDto> {
-                let id: String = row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                let id: String = row
+                    .try_get("id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok(CustomCollectionDto {
                     document_ids: docs.remove(&id).unwrap_or_default(),
                     id,
-                    name: row.try_get("name").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-                    kind: parse_kind(&row.try_get::<String, _>("kind").map_err(sourcework_runtime::persistence::PersistenceError::from)?)?,
-                    parent_id: row.try_get("parent_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-                    created_at: row.try_get("created_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-                    updated_at: row.try_get("updated_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    name: row
+                        .try_get("name")
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    kind: parse_kind(
+                        &row.try_get::<String, _>("kind")
+                            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    )?,
+                    parent_id: row
+                        .try_get("parent_id")
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    created_at: row
+                        .try_get("created_at")
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    updated_at: row
+                        .try_get("updated_at")
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -108,7 +127,8 @@ impl CustomCollectionsRepository {
         sqlx::query("DELETE FROM custom_collections WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -119,7 +139,8 @@ impl CustomCollectionsRepository {
             sqlx::query_scalar::<_, String>("SELECT kind FROM custom_collections WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound(format!("Collection '{id}' not found")))?;
         if kind == "snapshot" {
             return Err(AppError::InvalidInput(
@@ -137,7 +158,8 @@ impl CustomCollectionsRepository {
             .bind(Utc::now().to_rfc3339())
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -148,7 +170,8 @@ impl CustomCollectionsRepository {
             sqlx::query_scalar::<_, String>("SELECT kind FROM custom_collections WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound(format!("Collection '{id}' not found")))?;
         if kind == "snapshot" {
             return Err(AppError::InvalidInput(
@@ -162,7 +185,8 @@ impl CustomCollectionsRepository {
             .bind(Utc::now().to_rfc3339())
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }

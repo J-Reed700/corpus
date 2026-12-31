@@ -58,7 +58,8 @@ pub async fn targets_in(
     )
     .bind(problem_material(language))
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut ranked: Vec<(Standing, Option<i64>, usize, &'static ProblemPattern)> = PROBLEM_PATTERNS
         .iter()
         .enumerate()
@@ -147,7 +148,8 @@ pub async fn practice_due_in(
                 .bind(program_id)
                 .bind(&standing.lesson_id)
                 .fetch_optional(&mut *connection)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some(title) = title else {
             continue;
         };

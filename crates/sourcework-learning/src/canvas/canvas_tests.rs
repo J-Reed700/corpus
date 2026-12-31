@@ -34,8 +34,12 @@ async fn persistent_pool(path: std::path::PathBuf) -> Result<SqlitePool> {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("PRAGMA foreign_keys=ON")
+        .execute(&pool)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -178,7 +182,10 @@ fn excalidraw_validation_checks_shape_and_disallows_unmanaged_files() {
 async fn canvas_revisions_operations_snapshots_and_restore_are_transactional() -> Result<()> {
     let pool = crate::tests::pool().await?;
     let db = Database::new(pool.clone());
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("PRAGMA foreign_keys=ON")
+        .execute(&pool)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let program = active_program(&db).await?;
     let lesson_id = program
         .modules
@@ -349,7 +356,8 @@ async fn canvas_revisions_operations_snapshots_and_restore_are_transactional() -
         sqlx::query_scalar("SELECT count(*) FROM learning_canvases WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(remaining, 0);
     Ok(())
 }

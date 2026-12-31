@@ -10,7 +10,8 @@ impl LearningPracticeRepository {
         let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -156,7 +157,8 @@ impl LearningPracticeRepository {
         )
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.into_iter()
             .map(|r| {
                 Ok(LearningPracticeAssistanceEventDto {
@@ -179,7 +181,8 @@ impl LearningPracticeRepository {
         )
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.into_iter()
             .map(|r| {
                 Ok(LearningPracticeTutorTurnDto {
@@ -208,7 +211,8 @@ impl LearningPracticeRepository {
         )
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.into_iter()
             .map(|r| {
                 Ok(LearningPracticeProposalDto {
@@ -243,7 +247,8 @@ impl LearningPracticeRepository {
             sqlx::query_scalar("SELECT program_id FROM learning_practice_sessions WHERE id=?")
                 .bind(session_id)
                 .fetch_optional(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         if owner.as_deref() != Some(program_id) {
             return Err(AppError::NotFound("Practice session not found".into()));
@@ -270,7 +275,8 @@ impl LearningPracticeRepository {
             sqlx::query_scalar("SELECT program_id FROM learning_practice_sessions WHERE id=?")
                 .bind(session_id)
                 .fetch_optional(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if owner.as_deref() != Some(program_id) {
             return Err(AppError::NotFound("Practice session not found".into()));
         }
@@ -278,7 +284,8 @@ impl LearningPracticeRepository {
             sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         if program_status.as_deref() != Some(crate::dto::LearningProgramStatus::Active.as_str()) {
             return Err(invalid(

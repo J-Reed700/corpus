@@ -384,7 +384,8 @@ pub async fn find_metadata_by_ids(
         let models = query
             .build_query_as::<DocumentModel>()
             .fetch_all(&mut *conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for model in models {
             documents.push(DocumentMapper::to_entity(&model)?);
         }

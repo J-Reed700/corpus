@@ -2,11 +2,11 @@
 
 use crate::repository::{ledger_apply, proposal_store};
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     AcceptedChange, ClientId, HubResult, InstanceId, MemoryFact, OperationId,
 };
 use sourcework_hub::ports::MemoryWriter;
+use sourcework_runtime::persistence::Database;
 
 /// Commits auto-accepted space-scoped memory additions through the shared
 /// typed `KnowledgeCommand` ledger helper.

@@ -120,7 +120,8 @@ pub(crate) async fn write_card_text(
         )
         .bind(card_id)
         .fetch_optional(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Recall card profile not found.".into()))?;
         let format = parse_format(&profile_row.get::<String, _>("format"))?;
         let source_version_ids: Vec<String> =
@@ -140,7 +141,8 @@ pub(crate) async fn write_card_text(
         .bind(at)
         .bind(card_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         CardVersion {
             card_id,
             revision: next_revision,
@@ -169,13 +171,15 @@ pub(crate) async fn write_card_format(
         .bind(study_format.as_str())
         .bind(card_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let Some(format) = profile_format {
         sqlx::query("UPDATE learning_recall_card_profiles SET format=? WHERE card_id=?")
             .bind(format_name(format))
             .bind(card_id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -211,7 +215,8 @@ impl NewCardProfile<'_> {
         .bind(self.at)
         .bind(self.at)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 }
@@ -246,7 +251,8 @@ impl CardVersion<'_> {
         .bind(self.change_reason)
         .bind(self.at)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 }

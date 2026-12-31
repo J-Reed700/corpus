@@ -8,8 +8,8 @@ use crate::persistence::{decode, encode, hash, now};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_runtime::jobs::{JobStore, NewJob};
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 
 /// Opens an attempt `id` on a drill.
@@ -138,24 +138,48 @@ pub(super) async fn find_in(
 }
 
 fn read(row: &SqliteRow) -> Result<Attempt> {
-    let regrades: i64 = row.try_get("regrades").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let regrades: i64 = row
+        .try_get("regrades")
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(Attempt {
-        id: row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        drill_id: row.try_get("drill_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        mode: AttemptMode::parse(&row.try_get::<String, _>("mode").map_err(sourcework_runtime::persistence::PersistenceError::from)?)?,
-        started_at: row.try_get("started_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        submitted_at: row.try_get("submitted_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        time_spent_ms: row.try_get("time_spent_ms").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        id: row
+            .try_get("id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        drill_id: row
+            .try_get("drill_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        mode: AttemptMode::parse(
+            &row.try_get::<String, _>("mode")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        )?,
+        started_at: row
+            .try_get("started_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        submitted_at: row
+            .try_get("submitted_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        time_spent_ms: row
+            .try_get("time_spent_ms")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         findings: stored(row, "findings_json")?,
         fix_files: stored(row, "fix_files_json")?,
-        status: AttemptStatus::parse(&row.try_get::<String, _>("status").map_err(sourcework_runtime::persistence::PersistenceError::from)?)?,
+        status: AttemptStatus::parse(
+            &row.try_get::<String, _>("status")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        )?,
         assessment: stored(row, "assessment_json")?,
         score: stored(row, "score_json")?,
         ratings: stored(row, "ratings_json")?,
         fix: stored(row, "fix_json")?,
-        grader_model: row.try_get("grader_model").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        graded_at: row.try_get("graded_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        error: row.try_get("grading_error").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        grader_model: row
+            .try_get("grader_model")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        graded_at: row
+            .try_get("graded_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        error: row
+            .try_get("grading_error")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         regrades: u32::try_from(regrades).map_err(|_| {
             AppError::Database("An attempt has an impossible regrade count.".into())
         })?,
@@ -164,7 +188,8 @@ fn read(row: &SqliteRow) -> Result<Attempt> {
 
 /// A JSON column that may be null.
 fn stored<T: DeserializeOwned>(row: &SqliteRow, column: &str) -> Result<Option<T>> {
-    row.try_get::<Option<String>, _>(column).map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    row.try_get::<Option<String>, _>(column)
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .as_deref()
         .map(decode::<T>)
         .transpose()

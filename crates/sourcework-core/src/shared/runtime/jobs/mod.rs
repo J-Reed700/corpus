@@ -349,5 +349,3 @@ impl From<&JobRecord> for JobDto {
         }
     }
 }
-
-

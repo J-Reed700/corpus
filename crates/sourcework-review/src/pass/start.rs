@@ -16,8 +16,8 @@ use sha2::{Digest, Sha256};
 use sourcework_core::application::contracts::git_review::{AiPassDto, AiPassModeDto};
 use sourcework_core::domain::git_review::filter::Filter;
 use sourcework_core::domain::git_review::ReviewId;
-use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
 use std::sync::Arc;
 
 impl GitReviewService {

@@ -494,7 +494,8 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             )
             .bind(note_id)
             .fetch_optional(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             read.commit().await?;
             Ok(id)
         }
@@ -508,7 +509,8 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             .bind(note_id)
             .bind(document_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await?;
             Ok(())
         }
@@ -518,7 +520,8 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             sqlx::query("DELETE FROM vault_note_documents WHERE note_id = ?")
                 .bind(note_id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await?;
             Ok(())
         }

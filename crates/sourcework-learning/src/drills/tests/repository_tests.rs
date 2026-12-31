@@ -65,7 +65,8 @@ async fn the_tables_and_their_indexes_exist() -> Result<()> {
         "SELECT name FROM sqlite_master WHERE name LIKE 'learning_drill%' ORDER BY name",
     )
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for name in [
         "learning_drill_code_checks",
         "learning_drill_lesson_fits",
@@ -94,7 +95,10 @@ async fn a_drill_comes_back_as_it_went_in_with_a_row_for_each_pattern() -> Resul
     let pool = pool().await?;
     let database = Database::new(pool.clone());
     add(&database, "drill", None).await?;
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, "drill")
         .await?
         .expect("the drill");
@@ -135,7 +139,8 @@ async fn deleting_a_drill_deletes_its_pattern_rows() -> Result<()> {
     add(&database, "kept", None).await?;
     sqlx::query("DELETE FROM learning_drills WHERE id='gone'")
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         scalar(
             &pool,
@@ -168,17 +173,20 @@ async fn deleting_a_course_leaves_its_drills_with_no_course() -> Result<()> {
     let before: Option<String> =
         sqlx::query_scalar("SELECT program_id FROM learning_drills WHERE id='about-the-course'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(before.as_deref(), Some(id.as_str()));
 
     sqlx::query("DELETE FROM learning_programs WHERE id=?")
         .bind(&id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let after: Option<String> =
         sqlx::query_scalar("SELECT program_id FROM learning_drills WHERE id='about-the-course'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(after, None);
     assert_eq!(
         scalar(&pool, "SELECT count(*) FROM learning_drills").await?,
@@ -195,7 +203,8 @@ async fn a_course_that_is_not_there_is_not_kept() -> Result<()> {
     let program: Option<String> =
         sqlx::query_scalar("SELECT program_id FROM learning_drills WHERE id='orphan'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(program, None);
     Ok(())
 }

@@ -11,8 +11,8 @@ use crate::tests::common::{setup_test_container, TestContainer};
 use sourcework_core::application::ports::turn_source::{TurnSourcePolicy, TurnSourcePort};
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_runtime::persistence::Database;
 use sourcework_learning::dto::{CreateLearningTangentRequestDto, LearningProgramStatus};
+use sourcework_runtime::persistence::Database;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

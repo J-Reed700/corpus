@@ -1,8 +1,8 @@
 //! Schema, row types, directory cleanup, and file-identity helpers for the
 //! passage store. Contains no SQLite pool or connection openers.
 
-use sourcework_runtime::persistence::{PersistenceError, PersistenceErrorKind};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{PersistenceError, PersistenceErrorKind};
 use std::path::Path;
 
 pub const DB_FILE: &str = "passages.db";

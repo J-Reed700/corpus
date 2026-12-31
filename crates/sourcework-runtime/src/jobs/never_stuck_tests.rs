@@ -1,9 +1,9 @@
 //! A job never hangs the learner or the app: a handler that panics fails its
 //! job, and a job that keeps ending the process stops being resumed.
 use super::*;
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::Database;
 use serde_json::json;
+use sourcework_core::shared::error::{AppError, Result};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
@@ -17,9 +17,7 @@ const INTERNAL_ERROR: &str = "Sourcework hit an internal error while working on 
 const STOPPED_THE_APP: &str = "Sourcework closed unexpectedly twice while this was running, so it was not resumed. Retry it to try again.";
 
 async fn pool() -> sqlx::SqlitePool {
-    crate::testing::sqlite::migrated_in_memory()
-        .await
-        .unwrap()
+    crate::testing::sqlite::migrated_in_memory().await.unwrap()
 }
 
 async fn database() -> Database {

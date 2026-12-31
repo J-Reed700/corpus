@@ -43,7 +43,8 @@ pub(crate) async fn require_accepted_course(
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let status = status
         .as_deref()
         .map(parse_status)
@@ -82,7 +83,8 @@ async fn program_row(connection: &mut SqliteConnection, id: &str) -> Result<Sqli
     sqlx::query("SELECT * FROM learning_programs WHERE id=?")
         .bind(id)
         .fetch_optional(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Learning program not found".into()))
 }
 
@@ -105,7 +107,8 @@ async fn blocks_in(
     sqlx::query("SELECT * FROM learning_blocks WHERE lesson_id=? ORDER BY ordinal")
         .bind(lesson_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(block_of)
         .collect()
@@ -208,7 +211,9 @@ impl LearningRepository {
         if let Some(draft) = draft {
             super::outline_draft_repository::insert(&mut tx, program, draft).await?;
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn list(&self) -> Result<Vec<LearningProgramSummaryDto>> {
@@ -240,7 +245,8 @@ impl LearningRepository {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_sources WHERE program_id=?)")
                 .bind(program_id)
                 .fetch_one(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(found)
     }
@@ -264,7 +270,8 @@ impl LearningRepository {
         )
         .bind(id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         // Batch children once per program instead of issuing two queries per lesson.
         let mut blocks_by_lesson: HashMap<String, Vec<LearningBlockDto>> = HashMap::new();
         for b in sqlx::query(
@@ -274,7 +281,8 @@ impl LearningRepository {
         )
         .bind(id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             blocks_by_lesson
                 .entry(b.get("lesson_id"))
@@ -287,7 +295,8 @@ impl LearningRepository {
         for m in sqlx::query("SELECT * FROM learning_modules WHERE program_id=? ORDER BY ordinal")
             .bind(id)
             .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         {
             let mid: String = m.get("id");
             let mut ls = Vec::new();
@@ -325,7 +334,8 @@ impl LearningRepository {
         let sources = sqlx::query(sqlx::AssertSqlSafe(sources_query))
             .bind(id)
             .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| LearningSourceDto {
                 id: r.get("id"),
@@ -374,7 +384,8 @@ impl LearningRepository {
         sqlx::query("DELETE FROM learning_programs WHERE id=?")
             .bind(id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }

@@ -27,7 +27,8 @@ async fn open(path: std::path::PathBuf) -> sourcework_core::shared::error::Resul
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -593,7 +594,8 @@ async fn decks_reviews_edits_and_deletion_persist_atomically() -> anyhow::Result
         .bind(serde_json::to_string(&c.source)?)
         .bind(&c.id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         repo.get(&d.id).await?.cards[0].citations.len(),
         1,
@@ -677,7 +679,8 @@ async fn decks_reviews_edits_and_deletion_persist_atomically() -> anyhow::Result
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM study_reviews")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         0
     );
     Ok(())
@@ -794,7 +797,8 @@ async fn conversation_claims_keep_verified_answers_and_resolve_their_citations(
     sqlx::query("INSERT INTO conversations (id,title) VALUES (?,'Research notes')")
         .bind(&conversation_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let source = |number: i64, name: &str, content: &str| {
         json!({
             "documentId": format!("document-{number}"),
@@ -929,7 +933,8 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect(":memory:")
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     sqlx::migrate::Migrator::new(earlier.as_path())
         .await?
@@ -970,13 +975,15 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
     let reviews: i64 =
         sqlx::query_scalar("SELECT count(*) FROM study_reviews WHERE card_id='expanding'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(reviews, 2);
     let scheduler_columns: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM pragma_table_info('study_cards') WHERE name='scheduler_version'",
     )
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(scheduler_columns, 0);
 
     let reviewed = StudyRepository::new(db.clone())

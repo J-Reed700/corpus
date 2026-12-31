@@ -8,8 +8,8 @@ use sqlx::{sqlite::SqliteRow, QueryBuilder, Row, Sqlite, SqliteConnection};
 use super::types::{
     ContentAddress, ContentEditOutcome, ContentEditQuery, ContentRef, EditOp, EditOrigin,
 };
-use sourcework_core::shared::error::Result;
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::Result;
 
 #[derive(Debug, Clone)]
 pub(super) struct StoredEditRow {
@@ -99,7 +99,8 @@ pub(super) async fn find_edit_by_id(
     let row = sqlx::query(SELECT_BY_ID)
         .bind(id)
         .fetch_optional(connection)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     row.as_ref().map(parse_row).transpose()
 }
 
@@ -111,7 +112,8 @@ pub(super) async fn load_entity_edits(
         .bind(&content.kind)
         .bind(&content.key)
         .fetch_all(connection)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     rows.iter().map(parse_row).collect()
 }
 
@@ -143,7 +145,8 @@ pub(super) async fn insert_edit(tx: &mut WriteTx, row: &NewEditRow<'_>) -> Resul
     .bind(row.app_version)
     .bind(row.created_at)
     .execute(&mut **tx)
-    .await.map_err(crate::persistence::PersistenceError::from)?;
+    .await
+    .map_err(crate::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -157,7 +160,8 @@ pub(super) async fn set_outcome(
         .bind(outcome_json)
         .bind(edit_id)
         .execute(&mut **tx)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -175,7 +179,8 @@ pub(super) async fn insert_receipt(
     .bind(reactor)
     .bind(receipt_json)
     .execute(&mut **tx)
-    .await.map_err(crate::persistence::PersistenceError::from)?;
+    .await
+    .map_err(crate::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -187,7 +192,8 @@ pub(super) async fn receipts_for_edit(
         sqlx::query("SELECT reactor, receipt_json FROM content_edit_receipts WHERE edit_id = ?")
             .bind(edit_id)
             .fetch_all(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
     let mut receipts = HashMap::with_capacity(rows.len());
     for row in rows {
         let reactor: String = row.get("reactor");
@@ -208,7 +214,8 @@ pub(super) async fn receipt_for_edit_and_reactor(
     .bind(edit_id)
     .bind(reactor)
     .fetch_optional(connection)
-    .await.map_err(crate::persistence::PersistenceError::from)?;
+    .await
+    .map_err(crate::persistence::PersistenceError::from)?;
     json_text
         .as_deref()
         .map(serde_json::from_str)
@@ -248,6 +255,10 @@ pub(super) async fn query_edits(
     }
 
     builder.push(" ORDER BY created_at DESC, seq DESC, rowid DESC");
-    let rows = builder.build().fetch_all(connection).await.map_err(crate::persistence::PersistenceError::from)?;
+    let rows = builder
+        .build()
+        .fetch_all(connection)
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     rows.iter().map(parse_row).collect()
 }

@@ -103,7 +103,8 @@ impl FileIntents {
         .bind(name)
         .bind(run_id())
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(id)
     }
@@ -116,7 +117,8 @@ impl FileIntents {
         )
         .bind(store.as_str())
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -140,7 +142,8 @@ impl FileIntents {
         .bind(store.as_str())
         .bind(name)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids)
     }
@@ -159,7 +162,10 @@ impl FileIntents {
                 separated.push_bind(*id);
             }
             qb.push(")");
-            qb.build().execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            qb.build()
+                .execute(&mut *tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(())
@@ -182,7 +188,10 @@ impl FileIntents {
                 separated.push_bind(name);
             }
             qb.push(")");
-            qb.build().execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            qb.build()
+                .execute(&mut *tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(())
@@ -196,11 +205,13 @@ pub async fn forget_all(db: &Database) -> Result<()> {
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'file_intents')",
     )
     .fetch_one(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists {
         sqlx::query("DELETE FROM file_intents")
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -282,9 +293,7 @@ mod tests {
             .unwrap();
         let pool = SqlitePoolOptions::new()
             .max_connections(5)
-            .connect_with(sourcework_runtime::testing::sqlite::file_options(
-                &path,
-            ))
+            .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
             .await
             .unwrap();
 

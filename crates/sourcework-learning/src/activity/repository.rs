@@ -1,5 +1,5 @@
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 use std::collections::HashMap;
 
@@ -37,7 +37,8 @@ async fn titles(db: &Database, sql: &str, ids: &[String]) -> Result<HashMap<Stri
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(ids)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .iter()

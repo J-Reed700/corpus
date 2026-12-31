@@ -96,7 +96,8 @@ async fn insert_chunks_embeddings_and_mentions(
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
         .bind(doc_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     if !chunks.is_empty() {
         if embeddings.len() != chunks.len() {
@@ -128,7 +129,10 @@ async fn insert_chunks_embeddings_and_mentions(
                     .push_bind(chunk.start_idx as i32)
                     .push_bind(chunk.end_idx as i32);
             });
-            qb.build().execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            qb.build()
+                .execute(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
 
         insert_embeddings_in_tx(tx, &chunk_ids, embeddings, model_name, created_at).await?;

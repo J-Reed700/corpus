@@ -16,9 +16,7 @@ async fn database() -> (SqlitePool, Database, tempfile::TempDir) {
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());

@@ -11,11 +11,11 @@ use crate::repository::LearningRepository;
 use serde_json::json;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{
     Backoff, JobContext, JobHandler, JobKindConfig, JobOutcome, JobStatus, JobStore, NewJob,
     RecoveryPolicy,
 };
+use sourcework_runtime::persistence::Database;
 
 pub const COURSE_PLAN: &str = "learning.course_plan";
 

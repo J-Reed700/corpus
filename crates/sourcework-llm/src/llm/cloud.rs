@@ -514,12 +514,9 @@ async fn classify_refusal(
 ) -> (Verdict, AppError) {
     let status = response.status();
     let reply = if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        sourcework_http::read_json_bounded::<Value>(
-            response,
-            sourcework_http::MAX_ERROR_BODY_BYTES,
-        )
-        .await
-        .unwrap_or(Value::Null)
+        sourcework_http::read_json_bounded::<Value>(response, sourcework_http::MAX_ERROR_BODY_BYTES)
+            .await
+            .unwrap_or(Value::Null)
     } else {
         Value::Null
     };

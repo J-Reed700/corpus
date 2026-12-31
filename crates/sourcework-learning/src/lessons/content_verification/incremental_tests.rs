@@ -247,7 +247,8 @@ async fn research_reopens_one_of_170_checks_and_resume_reuses_all_completed_deci
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job, lesson) = batch_scheduler_tests::setup(&db).await?;
     let mut sources = references(170);
@@ -270,7 +271,8 @@ async fn research_reopens_one_of_170_checks_and_resume_reuses_all_completed_deci
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())

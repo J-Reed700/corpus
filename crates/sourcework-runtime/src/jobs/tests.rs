@@ -1,7 +1,7 @@
 use super::*;
-use sourcework_core::shared::error::{AppError, ErrorClass, Result};
 use crate::persistence::{Database, Page};
 use serde_json::json;
+use sourcework_core::shared::error::{AppError, ErrorClass, Result};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, Semaphore};
 
@@ -10,9 +10,7 @@ const ONCE: &str = "test.once";
 const WAIT: Duration = Duration::from_secs(5);
 
 async fn pool() -> sqlx::SqlitePool {
-    crate::testing::sqlite::migrated_in_memory()
-        .await
-        .unwrap()
+    crate::testing::sqlite::migrated_in_memory().await.unwrap()
 }
 
 async fn database() -> Database {
@@ -722,9 +720,7 @@ async fn a_job_that_ends_while_the_database_is_busy_is_still_recorded() -> Resul
     // write meets the busy store.
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("jobs.db");
-    crate::testing::sqlite::write_migrated(&path)
-        .await
-        .unwrap();
+    crate::testing::sqlite::write_migrated(&path).await.unwrap();
     let options = crate::testing::sqlite::file_options(&path);
     let setup = sqlx::sqlite::SqlitePoolOptions::new()
         .connect_with(options.clone())
@@ -1178,9 +1174,7 @@ async fn observers_see_each_transition_of_a_job() -> Result<()> {
 async fn startup_recovery_waits_for_a_concurrent_writer() -> Result<()> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("startup-recovery.sqlite");
-    crate::testing::sqlite::write_migrated(&path)
-        .await
-        .unwrap();
+    crate::testing::sqlite::write_migrated(&path).await.unwrap();
     let options = crate::testing::sqlite::file_options(&path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
@@ -1383,9 +1377,7 @@ async fn deleting_a_finished_job_takes_its_earlier_attempts_and_refuses_live_one
 async fn a_locked_sqlite_database_defers_the_job() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("jobs.db");
-    crate::testing::sqlite::write_migrated(&path)
-        .await
-        .unwrap();
+    crate::testing::sqlite::write_migrated(&path).await.unwrap();
     let options = crate::testing::sqlite::file_options(&path);
     let setup = sqlx::sqlite::SqlitePoolOptions::new()
         .connect_with(options.clone())
@@ -1649,9 +1641,7 @@ async fn a_heartbeat_recorded_behind_a_long_write_waits_its_turn_and_lands() -> 
     let busy_timeout = Duration::from_millis(100);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("heartbeat-behind-writer.sqlite");
-    crate::testing::sqlite::write_migrated(&path)
-        .await
-        .unwrap();
+    crate::testing::sqlite::write_migrated(&path).await.unwrap();
     let options = crate::testing::sqlite::file_options(&path).busy_timeout(busy_timeout);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
@@ -1825,11 +1815,8 @@ async fn cancelling_many_jobs_under_heavy_write_load_completes_promptly_without_
 ) -> Result<()> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("cancel-storm.sqlite");
-    crate::testing::sqlite::write_migrated(&path)
-        .await
-        .unwrap();
-    let base =
-        crate::testing::sqlite::file_options(&path).busy_timeout(Duration::from_secs(2));
+    crate::testing::sqlite::write_migrated(&path).await.unwrap();
+    let base = crate::testing::sqlite::file_options(&path).busy_timeout(Duration::from_secs(2));
     let writer_pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(base.clone())

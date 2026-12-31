@@ -16,6 +16,7 @@ pub async fn record_accesses(tx: &mut WriteTx, document_ids: &[String]) -> Resul
     .bind(chrono::Utc::now().to_rfc3339())
     .bind(serde_json::to_string(document_ids)?)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

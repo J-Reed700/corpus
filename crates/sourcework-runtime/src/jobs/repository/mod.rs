@@ -13,9 +13,9 @@ mod worker_state;
 mod tests;
 
 use super::{JobRecord, JobStatus, StagedResult};
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::columns::count;
 use crate::persistence::{Database, WriteTx};
+use sourcework_core::shared::error::{AppError, Result};
 use sqlx::{sqlite::SqliteRow, Row};
 
 const SUSPENDED: &str = "Saved; resumes when the app opens";

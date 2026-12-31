@@ -211,7 +211,8 @@ impl SqliteClusterRepository {
         )
         .bind(run_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         let mut members: HashMap<String, Vec<String>> = HashMap::new();
         for (cluster_id, document_id) in member_rows {

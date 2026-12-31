@@ -106,7 +106,8 @@ pub(super) async fn snapshot(
         sqlx::query_scalar("SELECT state_json FROM learning_outline_drafts WHERE program_id=?")
             .bind(program_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let outline = outline.map(|json| parse(json.as_bytes())).transpose()?;
     let rows = sqlx::query("SELECT revision,state_json,created_at FROM learning_outline_checkpoints WHERE program_id=? ORDER BY revision")
         .bind(program_id).fetch_all(&mut *connection).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
@@ -174,7 +175,8 @@ pub(super) async fn restore(
             .bind(program_id)
             .bind(json_string(draft)?)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for mut checkpoint in snapshot.outline_checkpoints {
         remap_outline(&mut checkpoint.draft, ids);

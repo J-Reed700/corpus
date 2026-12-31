@@ -57,7 +57,8 @@ pub(in crate::references::trust) async fn site_outcome_counts(
     )
     .bind(serde_json::to_string(sites)?)
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(counts)
 }

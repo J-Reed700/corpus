@@ -25,11 +25,11 @@ use sourcework_core::domain::learning::claim_review::{
     Actor, ClaimEvent, ClaimId, ClaimLedgerEntry, ClaimLocation, ClaimState, EventProvenance,
     Ledger, UnitKind, UnverifiedReason,
 };
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::edits::{
     ContentEditOutcome, ContentEditPreview, ContentEditRequest, ContentRef, EditActionName, EditOp,
     EditOrigin, EditSource,
 };
-use sourcework_core::shared::error::Result;
 use uuid::Uuid;
 
 const NEW: &str = "DictReader keeps field-name whitespace exactly as the header row writes it.";
@@ -79,7 +79,8 @@ async fn section_body(course: &Course, ordinal: usize) -> Result<String> {
     .bind(&course.lesson_id)
     .bind(i64::try_from(ordinal).unwrap())
     .fetch_one(&course.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn stored_report(course: &Course) -> Result<(String, String)> {
@@ -402,7 +403,8 @@ async fn a_claim_removal_is_one_edit_of_the_section() -> Result<()> {
     .bind(keys::SECTION)
     .bind(&key)
     .fetch_all(&course.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(origins.len(), 1, "{origins:?}");
     let origin: EditOrigin = serde_json::from_str(&origins[0])?;
     assert_eq!(
@@ -731,7 +733,8 @@ async fn editing_a_disputed_question_syncs_its_bank_status_across_partial_edits_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&question_id)
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(initial_status, "disputed");
 
     // Replacing only prompt leaves explanation claim reopened -> question remains disputed.
@@ -748,7 +751,8 @@ async fn editing_a_disputed_question_syncs_its_bank_status_across_partial_edits_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&question_id)
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(partial_status, "disputed");
 
     // Replacing explanation resolves the last unverified claim -> question agrees again.
@@ -765,7 +769,8 @@ async fn editing_a_disputed_question_syncs_its_bank_status_across_partial_edits_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&question_id)
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(agreed_status, "agreed");
 
     // Reverting the second edit reopens the explanation claim -> question returns to disputed.
@@ -782,7 +787,8 @@ async fn editing_a_disputed_question_syncs_its_bank_status_across_partial_edits_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&question_id)
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(reverted_status, "disputed");
     Ok(())
 }

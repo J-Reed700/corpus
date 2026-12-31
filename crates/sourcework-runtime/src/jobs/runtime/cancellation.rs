@@ -119,8 +119,8 @@ impl JobRuntime {
 mod tests {
     use super::super::super::arrivals::poll_once;
     use super::*;
-    use crate::persistence::Database;
     use crate::jobs::{JobStatus, NewJob};
+    use crate::persistence::Database;
 
     #[tokio::test]
     async fn dropping_cancel_mid_flight_releases_cancelling_guard() {

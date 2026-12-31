@@ -6,9 +6,9 @@ use crate::features::search::engine::vector_search::read_source_stamp;
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::VectorSearchPort;
 use sourcework_core::shared::error::Result;
-use sourcework_runtime::persistence::Database;
 use sourcework_index::vector_index::USearchVectorIndex;
 use sourcework_index::vector_index::{manifest_path_for, VectorIndexCompression};
+use sourcework_runtime::persistence::Database;
 use sourcework_store::embedding::generation::RestorePage;
 use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
@@ -142,7 +142,8 @@ async fn startup_rebuild_streams_bounded_pages_and_keeps_text_out_of_index() {
             )
             .bind(&cursor)
             .fetch_all(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let next = ids.last().cloned().unwrap_or_default();
             let entries = ids
                 .into_iter()

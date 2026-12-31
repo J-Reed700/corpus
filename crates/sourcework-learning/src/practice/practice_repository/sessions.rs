@@ -29,7 +29,8 @@ impl LearningPracticeRepository {
             sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
                 .bind(&req.program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if program_revision != Some(req.expected_program_revision) {
             return Err(conflict("Program changed; reload and retry."));
         }
@@ -39,7 +40,8 @@ impl LearningPracticeRepository {
         .bind(&req.program_id)
         .bind(&req.lesson_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Lesson not found in this program".into()))?;
         if LearningPreparation::parse(&lesson.get::<String, _>("preparation"))?
             != LearningPreparation::Ready
@@ -60,7 +62,8 @@ impl LearningPracticeRepository {
             .bind(&req.program_id)
             .bind(version_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid(
                     "Lesson source references must resolve to immutable versions owned by this program.",

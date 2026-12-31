@@ -111,7 +111,8 @@ impl ConversationRepository {
         )
         .bind(conversation)
         .fetch_optional(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Conversation not found".into()))?;
         // In the order a turn reads them: a folder, then a course.
         let Some(root) = root else {
@@ -122,7 +123,8 @@ impl ConversationRepository {
                     name: sqlx::query_scalar("SELECT title FROM learning_programs WHERE id = ?")
                         .bind(&course)
                         .fetch_optional(&mut *connection)
-                        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                     key: course,
                     shares: true,
                 },

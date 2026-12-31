@@ -343,14 +343,16 @@ async fn candidates_in(
     .bind(program_id)
     .bind(&scope)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let links: Vec<(String, String)> = sqlx::query_as(
         "SELECT candidate_id,outcome_id FROM learning_assessment_candidate_outcomes
          WHERE candidate_id IN (SELECT value FROM json_each(?)) ORDER BY outcome_id",
     )
     .bind(&scope)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut outcomes: HashMap<String, Vec<String>> = HashMap::new();
     for (id, outcome) in links {
         outcomes.entry(id).or_default().push(outcome);
@@ -404,7 +406,8 @@ impl LearningAssessmentRepository {
         .bind(form_id)
         .bind(candidate_id)
         .fetch_optional(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| invalid("That question is not part of this quiz."))?;
         drawn_candidate(&bank, &item)
     }
@@ -443,7 +446,8 @@ impl LearningAssessmentRepository {
             sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *connection)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if status.as_deref() != Some(LearningProgramStatus::Active.as_str()) {
             return Err(invalid("Quizzes need an active course."));
         }

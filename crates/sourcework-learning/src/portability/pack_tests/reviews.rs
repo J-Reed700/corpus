@@ -121,7 +121,8 @@ async fn tangent(
     sqlx::query("INSERT INTO conversations (id,title) VALUES (?,'Tangent')")
         .bind(&conversation)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_tangents(conversation_id,program_id,module_id,lesson_id,section_index,section_title,selected_text,context_message_count,created_at) VALUES(?,?,?,?,1,'Boiling','boils at 100 C',3,5)")
         .bind(&conversation)
         .bind(program_id)
@@ -139,7 +140,8 @@ async fn tutor_chat(pool: &SqlitePool, program_id: &str, lesson_id: &str) -> Res
         .bind(program_id)
         .bind(lesson_id)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -155,7 +157,8 @@ async fn count(pool: &SqlitePool, sql: &str, bind: &str) -> Result<i64> {
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(bind)
         .fetch_one(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// A course with a published lesson's review, a failed lesson's unfinished
@@ -214,14 +217,16 @@ async fn a_published_lessons_review_moves_and_an_unfinished_one_stays_behind() -
     )
     .bind(&course)
     .fetch_one(&fresh)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(review, (lesson.clone(), job.clone(), "ready".into()));
     let history: Vec<(String, String)> = sqlx::query_as(
         "SELECT actor,kind FROM learning_lesson_claim_events WHERE claim_id=? ORDER BY ordinal",
     )
     .bind(&claim)
     .fetch_all(&fresh)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         history,
         [
@@ -258,7 +263,8 @@ async fn a_published_lessons_review_moves_and_an_unfinished_one_stays_behind() -
     let unfinished_jobs: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE status<>'completed'")
             .fetch_one(&fresh)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(unfinished_jobs, 0);
     assert_eq!(
         count(
@@ -300,7 +306,8 @@ async fn a_copy_gives_every_review_record_its_own_identity() -> Result<()> {
         sqlx::query_as("SELECT lesson_id,job_id FROM learning_lesson_reviews WHERE program_id=?")
             .bind(&copy)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_ne!(copy_lesson, lesson);
     assert_eq!(count_lesson(&pool, &copy, &copy_lesson).await?, 1);
     assert_ne!(copy_job, job);
@@ -308,7 +315,8 @@ async fn a_copy_gives_every_review_record_its_own_identity() -> Result<()> {
         sqlx::query_as("SELECT requested_json,result_ref,operation_id FROM jobs WHERE id=?")
             .bind(&copy_job)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     // The lesson is named inside JSON held in a string; it follows too.
     assert!(requested.contains(&copy_lesson) && requested.contains(&copy));
     assert!(!requested.contains(&lesson) && !requested.contains(&course));
@@ -316,16 +324,25 @@ async fn a_copy_gives_every_review_record_its_own_identity() -> Result<()> {
     let original_operation: String = sqlx::query_scalar("SELECT operation_id FROM jobs WHERE id=?")
         .bind(&job)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_ne!(operation, original_operation);
     let copy_claim: String =
         sqlx::query_scalar("SELECT claim_id FROM learning_lesson_claims WHERE lesson_id=?")
             .bind(&copy_lesson)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_ne!(copy_claim, claim);
     // The copy's history replays under its own identity, as the learner left it.
-    let ledger = load_in(&mut *pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?, &copy_lesson).await?;
+    let ledger = load_in(
+        &mut *pool
+            .acquire()
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        &copy_lesson,
+    )
+    .await?;
     let [copied] = ledger.claims.as_slice() else {
         panic!("one claim in the copy: {:?}", ledger.claims);
     };
@@ -363,7 +380,8 @@ async fn a_copy_gives_every_review_record_its_own_identity() -> Result<()> {
         sqlx::query_scalar("SELECT batches_json FROM learning_lesson_audits WHERE lesson_id=?")
             .bind(&copy_lesson)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(batches.contains(&copy_claim));
     // The original's records are untouched.
     assert_eq!(
@@ -393,7 +411,8 @@ async fn count_lesson(pool: &SqlitePool, program_id: &str, lesson_id: &str) -> R
             .bind(program_id)
             .bind(lesson_id)
             .fetch_one(pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     )
 }
 
@@ -438,13 +457,15 @@ async fn a_replace_warns_about_unfinished_reviews_and_keeps_what_lives_here() ->
         sqlx::query_scalar("SELECT lesson_id FROM learning_tangents WHERE program_id=?")
             .bind(&course)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(tangent_lesson, lesson);
     let tutor_lesson: Option<String> =
         sqlx::query_scalar("SELECT lesson_id FROM conversations WHERE program_id=?")
             .bind(&course)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         tutor_lesson.as_deref(),
         Some(lesson.as_str()),
@@ -505,12 +526,14 @@ async fn a_replace_keeps_a_tutor_chat_a_tutor_chat_and_a_tangent_a_tangent() -> 
     let listed: Vec<String> = sqlx::query_scalar("SELECT id FROM conversations WHERE program_id=?")
         .bind(&course)
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let tangents: Vec<String> =
         sqlx::query_scalar("SELECT conversation_id FROM learning_tangents WHERE program_id=?")
             .bind(&course)
             .fetch_all(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let ([tutor], [tangent]) = (listed.as_slice(), tangents.as_slice()) else {
         panic!("one tutor chat {listed:?} and one tangent {tangents:?} survive the replace");
     };
@@ -576,7 +599,8 @@ async fn a_pack_carries_no_job_counters_and_still_imports() -> Result<()> {
     let imported: (i64, i64, i64) =
         sqlx::query_as("SELECT saved_work,recovery_mark,unsaved_starts FROM jobs")
             .fetch_one(&fresh)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(imported, (0, 0, 0), "this computer starts the count itself");
     Ok(())
 }
@@ -620,7 +644,8 @@ async fn a_pack_whose_job_table_has_only_the_portable_columns_imports() -> Resul
     .await?;
     let imported: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE status='completed'")
         .fetch_one(&fresh)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(imported, 1);
     Ok(())
 }

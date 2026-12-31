@@ -736,11 +736,12 @@ async fn read_folder_entry(
 /// Streams a binary file through SHA-256 in 64 KiB chunks without loading it
 /// whole into RAM, refusing symlinks and non-regular files via `O_NOFOLLOW`.
 fn hash_file_streaming(path: &Path) -> Result<BlobId> {
-    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path)
-        .map_err(|error| AppError::FileRead {
+    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path).map_err(|error| {
+        AppError::FileRead {
             path: path.display().to_string(),
             reason: error.to_string(),
-        })?;
+        }
+    })?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; STREAM_HASH_CHUNK_BYTES];
     loop {
@@ -764,11 +765,12 @@ fn hash_file_streaming(path: &Path) -> Result<BlobId> {
 /// capture while still detecting head/tail/size edits. Refuses symlinks and
 /// non-regular files via `O_NOFOLLOW`.
 fn hash_oversized_file(path: &Path, size: u64) -> Result<BlobId> {
-    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path)
-        .map_err(|error| AppError::FileRead {
+    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path).map_err(|error| {
+        AppError::FileRead {
             path: path.display().to_string(),
             reason: error.to_string(),
-        })?;
+        }
+    })?;
     let mut hasher = Sha256::new();
     hasher.update(b"oversized-v1\0");
     hasher.update(size.to_le_bytes());

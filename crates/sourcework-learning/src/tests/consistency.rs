@@ -83,7 +83,10 @@ async fn program_read_keeps_header_and_children_in_the_same_snapshot() -> Result
     repo.create(&program).await?;
     // Queue the reader, then a writer: the writer must not commit between the
     // program header and its lesson rows.
-    let held = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let held = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut read = Box::pin(repo.get(&program.summary.id));
     assert!(futures::poll!(&mut read).is_pending());
     let mut writer = Box::pin(pool.acquire());
@@ -92,15 +95,20 @@ async fn program_read_keeps_header_and_children_in_the_same_snapshot() -> Result
     let write = async {
         let mut connection = writer.await?;
         use sqlx::Connection;
-        let mut tx = connection.begin().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let mut tx = connection
+            .begin()
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
             .bind(&program.summary.id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
             .bind(&program.modules[0].lessons[0].id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await
     };
     let (read, written) = tokio::join!(read, write);

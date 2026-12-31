@@ -8,8 +8,8 @@ use super::*;
 use crate::features::learning::tests;
 use crate::infrastructure::passage_index::build::BATCH_SIZE;
 use crate::infrastructure::passage_index::testing::{BatchGate, FakeEmbedder, FixedEmbedders};
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::Result;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::path::Path;
@@ -26,7 +26,8 @@ pub(super) async fn pool(dir: &Path) -> Result<SqlitePool> {
     let pool = SqlitePoolOptions::new()
         .max_connections(4)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 

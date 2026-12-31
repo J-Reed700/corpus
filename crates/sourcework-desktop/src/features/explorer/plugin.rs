@@ -519,8 +519,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_runtime::persistence::Database;
     use sourcework_core::shared::ErrorCode;
+    use sourcework_runtime::persistence::Database;
 
     #[tokio::test]
     async fn explorer_known_scope_rejects_unopened_and_app_data_and_allows_known_folder() {

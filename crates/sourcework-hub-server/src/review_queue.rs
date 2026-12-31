@@ -2,12 +2,12 @@
 
 use crate::repository::proposal_store;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, HubResult, OperationId, Proposal, ProposalId, ProposalPayload, QueueReceipt,
     WithdrawReceipt,
 };
 use sourcework_hub::ports::{ReviewQueue, WithdrawableReviewQueue};
+use sourcework_runtime::persistence::Database;
 
 /// Persists memory proposals idempotently keyed on `(client_id, operation_id)`.
 pub struct SqlReviewQueue {

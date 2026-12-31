@@ -1,8 +1,8 @@
 use crate::features::search::engine::vector_search::runtime_index::*;
 use sourcework_core::application::ports::{EmbeddingPort, SearchServiceTrait, VectorSearchPort};
 use sourcework_core::shared::error::Result;
-use sourcework_runtime::persistence::Database;
 use sourcework_index::vector_index::{USearchVectorIndex, VectorIndexCompression};
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 struct Model(&'static str, usize);

@@ -45,7 +45,8 @@ pub(crate) async fn section_row(
     .bind(lesson_id)
     .bind(unit_ordinal)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     row.map(|row| {
         Ok(SectionRow {
             program_id: row.get("program_id"),
@@ -82,7 +83,8 @@ pub(crate) async fn write_section(
         .bind(lesson_id)
         .bind(ordinal(unit))
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -94,7 +96,8 @@ pub(in crate::lessons::claim_reviews) async fn section_bodies_in(
     let rows = sqlx::query("SELECT ordinal, body FROM learning_blocks WHERE lesson_id=?")
         .bind(lesson_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .iter()
         .filter_map(|row| {

@@ -254,7 +254,8 @@ impl LearningPackRepository {
             sqlx::query("SELECT program_id,status FROM learning_pack_import_previews WHERE id=?")
                 .bind(&req.preview_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Pack preview not found".into()))?;
         if row.get::<String, _>("status") != "pending" {
             return Err(invalid("Only a pending pack preview can be cancelled."));
@@ -365,7 +366,8 @@ impl LearningPackRepository {
             sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
                 .bind(&preview.target_id)
                 .fetch_optional(&mut *connection)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if preview.policy.on_existing() == ExistingAction::Block && existing.is_some() {
             return Err(invalid(
                 "Merge-safe import is blocked because the incoming program ID already exists.",

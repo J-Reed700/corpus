@@ -13,12 +13,12 @@
 use crate::scope::{
     parse_sensitivity, parse_trust, required_timestamp, sensitivity_rank, vault_ids_json,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, GrantableSensitivity, HubError, HubResult, InstanceId, Provenance, Sensitivity,
     Trust, VaultId, VaultSelector,
 };
 use sourcework_hub::policy::EffectiveScope;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite};
 use std::collections::{HashMap, HashSet};

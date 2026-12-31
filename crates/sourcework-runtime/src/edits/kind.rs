@@ -7,8 +7,8 @@ use super::types::{
     Consequence, ContentAddress, ContentRef, EditOp, EditOrigin, EditScope, Editability,
     FieldProblem, FieldSpec,
 };
-use sourcework_core::shared::error::Result;
 use crate::persistence::{Reading, WriteTx};
+use sourcework_core::shared::error::Result;
 
 /// One entity loaded by a `ContentKind`, with its form and current JSON document.
 #[derive(Debug, Clone)]

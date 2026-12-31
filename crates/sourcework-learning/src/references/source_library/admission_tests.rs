@@ -70,7 +70,8 @@ async fn cite(pool: &SqlitePool, program_id: &str, version_id: &str) -> Result<(
     )
     .bind(program_id)
     .fetch_one(pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let report = serde_json::json!({"findings": [{"evidence": [{"source_id": version_id}]}]});
     sqlx::query("INSERT INTO learning_lesson_verifications(lesson_id,program_id,policy,content_sha256,report_json,checked_at) VALUES(?,?,?,?,?,?)")
         .bind(lesson)
@@ -283,7 +284,8 @@ async fn a_research_source_a_lesson_block_cites_is_not_listed_as_unused() -> Res
     )
     .bind(&program_id)
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json) VALUES(?,0,'explanation','A block','Its text.',?)")
         .bind(&lesson)
         .bind(serde_json::json!([cited]).to_string())

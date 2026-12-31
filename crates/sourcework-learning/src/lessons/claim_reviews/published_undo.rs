@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use sourcework_core::domain::learning::claim_review::{ClaimEvent, ClaimId, ClaimLedgerEntry};
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::edits::{
     ContentEdits, EditOrigin, NewestEdit, RevertContentEditRequest, Uncommitted,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::WriteTx;
 use uuid::Uuid;
 

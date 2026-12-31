@@ -15,7 +15,7 @@ pub use runtime::{
     JobContext, JobHandler, JobKindRegistration, JobRuntime, RegistrationFailure, REPEATED_FAILURE,
 };
 pub use sourcework_core::shared::runtime::jobs::{
-    admission, current_observer, current_rank, observing, rank, Admitted, AdmissionObserver,
+    admission, current_observer, current_rank, observing, rank, AdmissionObserver, Admitted,
     Backoff, Deferral, HeldSlot, JobDto, JobFailure, JobKindConfig, JobOutcome, JobRecord,
     JobStatus, NewJob, QueueExit, QueuedRequest, RankScope, RankTicket, RankWatcher,
     RecoveryPolicy, StagedResult, STATUS_EVENT,

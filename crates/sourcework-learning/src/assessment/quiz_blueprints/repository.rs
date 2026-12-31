@@ -64,7 +64,8 @@ pub(super) async fn quiz_settings_in(
     let row = sqlx::query("SELECT * FROM learning_quiz_settings WHERE program_id=?")
         .bind(program_id)
         .fetch_optional(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|row| LearningQuizSettingsDto {
         quiz_pass: row.get("quiz_pass"),
         test_pass: row.get("test_pass"),
@@ -101,7 +102,8 @@ pub(super) async fn lesson_heading_in(
     .bind(lesson_id)
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|lesson| {
         (
             lesson.get::<String, _>("title"),
@@ -174,7 +176,8 @@ pub(super) async fn modules_in(
         sqlx::query("SELECT id,title FROM learning_modules WHERE program_id=? ORDER BY ordinal")
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|row| (row.get("id"), row.get("title")))

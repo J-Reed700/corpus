@@ -39,7 +39,8 @@ pub(crate) async fn policies_in(
     )))
     .bind(scope.id())
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let reports: HashMap<String, String> = reports.into_iter().collect();
     let lessons: HashSet<&String> = ledgers.keys().chain(reports.keys()).collect();
     lessons
@@ -146,7 +147,8 @@ mod tests {
         sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
             .bind(lesson_id)
             .execute(pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, block) in blocks.iter().enumerate() {
             sqlx::query(
                 "INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json,rubric_json) \

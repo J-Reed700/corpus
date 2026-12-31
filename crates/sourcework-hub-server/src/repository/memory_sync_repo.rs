@@ -24,13 +24,13 @@ use crate::scope::{
     decode_sync_seq_cursor, encode_sync_seq_cursor, parse_timestamp, required_timestamp,
     sensitivity_rank, sound_row,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, FactKind, FactScope, GrantableSensitivity, HubError, HubResult, MemoryId,
     MemorySyncEntry, MemorySyncPage, MemorySyncQuery, MemorySyncScopeSummary, MemorySyncStatus,
     OperationId, Validity, VaultId,
 };
 use sourcework_hub::policy::EffectiveScope;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::memory_ledger::MEMORY_STATE_READY_FILTER_SQL;
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};

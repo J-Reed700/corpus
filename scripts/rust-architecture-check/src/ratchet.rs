@@ -2462,7 +2462,10 @@ fn run() {
         );
         // Core, and the other library crates, may not either.
         assert_eq!(adapter_imports("", "domain/x.rs", text).len(), 5);
-        assert_eq!(adapter_imports("sourcework-index/", "lib.rs", text).len(), 5);
+        assert_eq!(
+            adapter_imports("sourcework-index/", "lib.rs", text).len(),
+            5
+        );
         assert!(adapter_imports("sourcework-git/", "repo.rs", text).is_empty());
         assert!(adapter_imports("sourcework-git/", "lib.rs", text).is_empty());
     }
@@ -3326,7 +3329,9 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
         assert_eq!(
             reexports,
             vec![
-                format!("sourcework_core {at}:2 sourcework_core::application::contracts::settings::*"),
+                format!(
+                    "sourcework_core {at}:2 sourcework_core::application::contracts::settings::*"
+                ),
                 format!("sourcework_core {at}:3 sourcework_core::domain::Model"),
                 format!("sourcework_core {at}:3 sourcework_core::domain::Role"),
                 format!("features::llm {at}:4 crate::features::llm::dto::LlmDto"),
@@ -3920,11 +3925,15 @@ mod tests {
     fn state_container_is_held_at_zero() {
         assert!(ZERO_RULES.contains(&STATE_CONTAINER));
         assert!(RULES.contains(&STATE_CONTAINER));
-        let err = parse_baseline("state-container features/x/plugin.rs State<Container> 1")
-            .unwrap_err();
+        let err =
+            parse_baseline("state-container features/x/plugin.rs State<Container> 1").unwrap_err();
         assert!(err.contains("held at zero"), "{err}");
         let rendered = render_baseline(&Counts::from([(
-            Key::new(STATE_CONTAINER, "features/x/plugin.rs", STATE_CONTAINER_TARGET),
+            Key::new(
+                STATE_CONTAINER,
+                "features/x/plugin.rs",
+                STATE_CONTAINER_TARGET,
+            ),
             1,
         )]));
         assert!(

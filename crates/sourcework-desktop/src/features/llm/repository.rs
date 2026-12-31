@@ -9,7 +9,8 @@ pub async fn chat_model_row(
     let row = sqlx::query_as("SELECT model_choice, title FROM conversations WHERE id = ?")
         .bind(conversation_id)
         .fetch_optional(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row)
 }

@@ -293,7 +293,8 @@ pub(in crate::lessons::claim_reviews) async fn mark_part_changed(
     .bind(site)
     .bind(i64::try_from(unit_index).unwrap_or(i64::MAX))
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

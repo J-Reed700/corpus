@@ -17,8 +17,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sourcework_runtime::edits::ContentAddress;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::edits::ContentAddress;
 use sourcework_runtime::persistence::Database;
 
 use super::repository::teaching_findings::{self as table, FindingWrite, Settle, StoredFinding};

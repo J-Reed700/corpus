@@ -84,20 +84,23 @@ struct Dependencies<'a> {
     aliases: Vec<String>,
 }
 impl Dependencies<'_> {
-    fn check(&mut self, segments: &[String]) {
-        if (segments.first().is_some_and(|s| s == "crate")
+    fn check(&mut self, segments: &[String], allow_single: bool) {
+        let forbidden_layer = segments.first().is_some_and(|s| s == "crate")
             && segments
                 .get(1)
-                .is_some_and(|s| self.forbidden.contains(&s.as_str())))
-            || self.drivers.iter().any(|driver| {
-                let prefix: Vec<_> = driver.split("::").collect();
-                segments.len() >= prefix.len()
-                    && segments
-                        .iter()
-                        .zip(prefix)
-                        .all(|(actual, expected)| actual == expected)
-            })
-        {
+                .is_some_and(|s| self.forbidden.contains(&s.as_str()));
+        let forbidden_driver = self.drivers.iter().any(|driver| {
+            let prefix: Vec<_> = driver.split("::").collect();
+            if prefix.len() == 1 && !allow_single && segments.len() < 2 {
+                return false;
+            }
+            segments.len() >= prefix.len()
+                && segments
+                    .iter()
+                    .zip(prefix)
+                    .all(|(actual, expected)| actual == expected)
+        });
+        if forbidden_layer || forbidden_driver {
             self.violations.push(segments.join("::"));
         }
     }
@@ -114,13 +117,13 @@ impl Dependencies<'_> {
             }
             UseTree::Name(n) => {
                 prefix.push(n.ident.to_string());
-                self.check(&prefix);
+                self.check(&prefix, true);
             }
             UseTree::Rename(n) => {
                 prefix.push(n.ident.to_string());
-                self.check(&prefix);
+                self.check(&prefix, true);
             }
-            UseTree::Glob(_) => self.check(&prefix),
+            UseTree::Glob(_) => self.check(&prefix, true),
         }
     }
 }
@@ -137,6 +140,7 @@ impl<'ast> Visit<'ast> for Dependencies<'_> {
                             .iter()
                             .map(|s| s.ident.to_string())
                             .collect::<Vec<_>>(),
+                        path.leading_colon.is_some(),
                     );
                 }
             }
@@ -148,6 +152,9 @@ impl<'ast> Visit<'ast> for Dependencies<'_> {
             visit::visit_item(self, item);
         }
     }
+    fn visit_item_extern_crate(&mut self, item: &'ast syn::ItemExternCrate) {
+        self.check(&[item.ident.to_string()], true);
+    }
     fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
         self.use_tree(&item.tree, Vec::new());
     }
@@ -158,6 +165,7 @@ impl<'ast> Visit<'ast> for Dependencies<'_> {
                 .iter()
                 .map(|s| s.ident.to_string())
                 .collect::<Vec<_>>(),
+            path.leading_colon.is_some(),
         );
         visit::visit_path(self, path);
     }
@@ -927,6 +935,41 @@ mod tests {
     }
 
     #[test]
+    fn single_segment_local_identifiers_do_not_match_external_drivers() {
+        let (clean, _) = inspect_with_drivers(
+            r#"
+            use crate::shared::text::segmentation::windows;
+            fn f(windows: &[u8]) -> usize {
+                let _ = windows(1);
+                windows.len()
+            }
+        "#,
+            &[],
+            &["windows"],
+        )
+        .unwrap();
+        assert!(
+            clean.is_empty(),
+            "local identifiers must not match: {clean:?}"
+        );
+
+        let (bad, _) = inspect_with_drivers(
+            r#"
+            extern crate windows;
+            use windows as win;
+            fn g() { let _ = windows::Win32::Foundation::HANDLE; }
+        "#,
+            &[],
+            &["windows"],
+        )
+        .unwrap();
+        assert_eq!(
+            bad,
+            vec!["windows", "windows", "windows::Win32::Foundation::HANDLE"]
+        );
+    }
+
+    #[test]
     fn rejects_empty_test_bodies_but_keeps_exercised_contracts() {
         assert_eq!(empty_tests("#[tokio::test] async fn stub() -> Result<()> { Ok(()) } #[test] fn empty() {} #[test] fn real() { exercise().unwrap(); }").unwrap(), vec!["stub", "empty"]);
     }
@@ -1064,8 +1107,10 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let base =
-            std::env::temp_dir().join(format!("sourcework-lib-tests-{}-{unique}", std::process::id()));
+        let base = std::env::temp_dir().join(format!(
+            "sourcework-lib-tests-{}-{unique}",
+            std::process::id()
+        ));
         let no_tests_src = base.join("no-tests/src");
         let with_tests_src = base.join("with-tests/src");
         let with_tests_dir = base.join("with-tests/tests/helpers");

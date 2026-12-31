@@ -18,16 +18,36 @@ const REFERENCE_COLUMNS: &str = r#"
 /// not depend on the database driver, so it cannot derive `sqlx::FromRow`.
 fn reference_from_row(row: SqliteRow) -> std::result::Result<PassageReferenceRecord, sqlx::Error> {
     Ok(PassageReferenceRecord {
-        id: row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        document_id: row.try_get("document_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        chunk_id: row.try_get("chunk_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        file_path: row.try_get("file_path").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        file_name: row.try_get("file_name").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        locator: row.try_get("locator").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        text: row.try_get("text").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        title: row.try_get("title").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        note: row.try_get("note").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        created_at: row.try_get("created_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        id: row
+            .try_get("id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        document_id: row
+            .try_get("document_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        chunk_id: row
+            .try_get("chunk_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        file_path: row
+            .try_get("file_path")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        file_name: row
+            .try_get("file_name")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        locator: row
+            .try_get("locator")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        text: row
+            .try_get("text")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        title: row
+            .try_get("title")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        note: row
+            .try_get("note")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        created_at: row
+            .try_get("created_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     })
 }
 

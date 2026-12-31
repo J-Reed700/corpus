@@ -3,8 +3,8 @@ use super::super::{Admitted, JobStatus, NewJob};
 use super::{
     encode, not_found, now, parse_status, record_event, reused_operation, JobStore, STILL_RUNNING,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::{AppError, Result};
 use sqlx::{Row, SqliteConnection};
 
 impl JobStore {
@@ -79,7 +79,8 @@ impl JobStore {
         .bind(finished_before_ms)
         .bind(batch_size)
         .execute(&mut *tx)
-        .await.map_err(crate::persistence::PersistenceError::from)?
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?
         .rows_affected();
         tx.commit().await?;
         Ok(deleted)
@@ -118,7 +119,8 @@ impl JobStore {
         if let Some(row) = sqlx::query("SELECT id,kind,payload_hash FROM jobs WHERE operation_id=?")
             .bind(&job.operation_id)
             .fetch_optional(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
         {
             if row.get::<String, _>("kind") != job.kind
                 || row.get::<String, _>("payload_hash") != job.payload_hash
@@ -156,7 +158,8 @@ impl JobStore {
             .bind(rank)
             .bind(id)
             .execute(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .rows_affected();
         if updated != 1 {
             return Err(not_found());
@@ -171,7 +174,8 @@ impl JobStore {
         let row = sqlx::query("SELECT kind,subject_id,rank FROM jobs WHERE id=?")
             .bind(id)
             .fetch_optional(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .ok_or_else(not_found)?;
         let kind: String = row.get("kind");
         let subject_id: Option<String> = row.get("subject_id");
@@ -218,7 +222,8 @@ impl JobStore {
         let raw_status: String = sqlx::query_scalar("SELECT status FROM jobs WHERE id=?")
             .bind(id)
             .fetch_optional(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .ok_or_else(not_found)?;
         parse_status(&raw_status)
     }
@@ -263,7 +268,8 @@ impl JobStore {
         let row = sqlx::query("SELECT status,error_code FROM jobs WHERE id=?")
             .bind(id)
             .fetch_optional(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .ok_or_else(not_found)?;
         let prev_status = parse_status(row.get::<String, _>("status").as_str())?;
         let prev_error_code: Option<String> = row.get("error_code");
@@ -281,7 +287,8 @@ impl JobStore {
         sqlx::query("DELETE FROM job_checkpoints WHERE job_id=?")
             .bind(id)
             .execute(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         Ok(prev_status)
     }
 
@@ -340,7 +347,8 @@ impl JobStore {
         if let Some(row) = sqlx::query("SELECT id,retry_of_job_id FROM jobs WHERE operation_id=?")
             .bind(operation_id)
             .fetch_optional(&mut **tx)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
         {
             if row.get::<Option<String>, _>("retry_of_job_id").as_deref() != Some(id) {
                 return Err(reused_operation());

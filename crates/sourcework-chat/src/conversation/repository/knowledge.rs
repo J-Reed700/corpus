@@ -94,7 +94,8 @@ impl ConversationRepository {
             .bind(page_size as i64 + 1)
             .bind(offset.max(0))
             .fetch_all(&mut *conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let has_more = rows.len() > page_size;
         rows.truncate(page_size);
         let mut message_cache = HashMap::new();
@@ -188,9 +189,13 @@ impl ConversationRepository {
                     owner = owner.bind(value);
                 }
             }
-            owner.fetch_optional(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?.ok_or_else(|| {
-                AppError::NotFound("Open the source conversation to change this memory".into())
-            })
+            owner
+                .fetch_optional(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .ok_or_else(|| {
+                    AppError::NotFound("Open the source conversation to change this memory".into())
+                })
         }
 
         match command {

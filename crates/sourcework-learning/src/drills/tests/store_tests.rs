@@ -55,7 +55,11 @@ async fn a_finished_drill_is_stored_with_its_patterns_and_the_job_completes_with
     assert_eq!(job.status, JobStatus::Completed);
     assert_eq!(job.result_ref, Some(format!("drill:{}", code.drill_id)));
 
-    let mut connection = harness.pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = harness
+        .pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, &code.drill_id)
         .await?
         .expect("the drill is in the bank");
@@ -80,7 +84,8 @@ async fn a_finished_drill_is_stored_with_its_patterns_and_the_job_completes_with
     )
     .bind(&code.drill_id)
     .fetch_all(&harness.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(patterns, [OPERATOR, LITERALS]);
     Ok(())
 }
@@ -109,7 +114,11 @@ async fn without_a_runner_no_suite_or_runner_is_stored() -> Result<()> {
             },
         )
         .await?;
-    let mut connection = harness.pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = harness
+        .pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, &code.drill_id)
         .await?
         .expect("the drill is in the bank");
@@ -285,7 +294,11 @@ async fn lesson_fits_code(harness: &Harness, stored: &StoredDrill) -> Result<boo
     else {
         return Err(AppError::InternalError("The drill has no lesson.".into()));
     };
-    let mut connection = harness.pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = harness
+        .pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     schedules::lesson_fits_in(&mut connection, program, lesson, &Material::code("python")).await
 }
 
@@ -330,7 +343,11 @@ async fn stored_on(
         )
         .await?;
     assert_eq!(outcome, JobOutcome::Committed);
-    let mut connection = harness.pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = harness
+        .pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let stored = repository::find_in(&mut connection, &code.drill_id)
         .await?
         .expect("the drill is in the bank");
@@ -408,7 +425,8 @@ async fn a_drill_whose_lesson_is_gone_by_the_store_is_stored_without_it_and_reco
         .bind(spec.program_id.as_deref())
         .bind(spec.lesson_id.as_deref())
         .execute(&harness.pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(gone.rows_affected(), 1);
     let checked = LessonChecked {
         links: vec![lesson_brief().link(&[1]), None],
@@ -426,7 +444,8 @@ async fn a_drill_whose_lesson_is_gone_by_the_store_is_stored_without_it_and_reco
         sqlx::query_as("SELECT program_id,lesson_id FROM learning_drills WHERE id=?")
             .bind(&stored.drill.id)
             .fetch_one(&harness.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(course, (program_id, None));
     assert!(fits_of(&harness, "code").await?.is_empty());
     Ok(())

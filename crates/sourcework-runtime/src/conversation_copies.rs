@@ -1,8 +1,8 @@
 //! State a conversation's copy keeps, owned by the feature that owns the state.
 
-use sourcework_core::shared::error::Result;
 use crate::persistence::WriteTx;
 use async_trait::async_trait;
+use sourcework_core::shared::error::Result;
 
 /// Per-conversation state kept outside the conversation's own tables that a
 /// copy of the conversation carries over.

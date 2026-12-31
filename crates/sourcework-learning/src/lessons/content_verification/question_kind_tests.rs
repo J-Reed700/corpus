@@ -21,10 +21,10 @@ use crate::dto::{
 use crate::edits::keys;
 use crate::repository::LearningRepository;
 use serde_json::json;
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::edits::{
     ContentEditRequest, EditOp, EditSource, Editability, FieldSpec, RevertContentEditRequest,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::Database;
 use uuid::Uuid;
 
@@ -222,7 +222,8 @@ async fn a_question_is_edited_by_the_id_quizzes_use() -> Result<()> {
         sqlx::query_scalar("SELECT prompt FROM learning_assessment_candidates WHERE id=?")
             .bind(&ids[0])
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         stored,
         "What happens to spaces inside header names in DictReader?"
@@ -311,7 +312,8 @@ async fn a_true_false_answer_and_its_reason_are_stored_together() -> Result<()> 
     )
     .bind(&ids[2])
     .fetch_one(&course.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let key: LearningAssessmentKey = serde_json::from_str(&key_json)?;
     assert_eq!(key, LearningAssessmentKey::Choice(0));
     assert_eq!(explanation, "Changed explanation matching True.");
@@ -534,7 +536,8 @@ async fn a_dropped_question_returns_to_the_bank_and_a_revert_drops_it_again() ->
     sqlx::query("UPDATE learning_assessment_candidates SET review_status='dropped' WHERE id=?")
         .bind(&ids[0])
         .execute(&course.pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let content = keys::question_ref(&ids[0]);
     let opened = course.edits().open(&content).await;
@@ -559,7 +562,8 @@ async fn a_dropped_question_returns_to_the_bank_and_a_revert_drops_it_again() ->
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&ids[0])
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status_after, "agreed");
 
     let reverted = course
@@ -577,7 +581,8 @@ async fn a_dropped_question_returns_to_the_bank_and_a_revert_drops_it_again() ->
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&ids[0])
             .fetch_one(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status_reverted, "dropped");
     Ok(())
 }
@@ -590,7 +595,8 @@ async fn a_section_edit_names_the_bank_questions_written_from_removed_text() -> 
         .bind(body)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut bank_hit = single_choice(
         &outcome,

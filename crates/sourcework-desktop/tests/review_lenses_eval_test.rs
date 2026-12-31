@@ -33,9 +33,9 @@ use sourcework_core::domain::git_review::{
     DocumentSource, RepoPath, ReviewId, ReviewLens, ReviewLensKind, ReviewSourceKind, SnapshotId,
 };
 use sourcework_core::domain::learning::drills::pattern;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use sourcework_git::{GixOpener, ImaraDiff};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -320,7 +320,8 @@ async fn seed_and_bind_conversation(
         .bind(conversation_id)
         .bind(review_root)
         .execute(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     service
         .bind_conversation(conversation_id, review_id)
         .await?;

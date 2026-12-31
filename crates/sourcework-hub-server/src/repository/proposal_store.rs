@@ -15,12 +15,12 @@ use crate::dto::{HubProposalDecisionDto, HubProposalDto, HubProposalPageDto};
 use crate::scope::{decode_recall_cursor, encode_recall_cursor, now_utc_millis, parse_trust};
 use chrono::{SecondsFormat, Utc};
 use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     AcceptedChange, ClientId, Denied, EvidenceRef, FactKind, FactScope, HubError, HubResult,
     InstanceId, MemoryFact, MemoryId, OperationId, Proposal, ProposalId, ProposalPayload,
     ProposalState, Provenance, QueueReceipt, RevisionAction, WithdrawReceipt,
 };
+use sourcework_runtime::persistence::Database;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 use std::collections::HashMap;
 use std::str::FromStr;

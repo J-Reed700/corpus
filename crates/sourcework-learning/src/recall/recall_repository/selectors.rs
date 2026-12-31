@@ -112,7 +112,8 @@ impl LearningRecallRepository {
                 .bind(program_id)
                 .bind(selector_id)
                 .fetch_optional(connection)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Source selector not found.".into()))?;
         parse_selector(&row).map(SourceSelectorRecord::dto)
     }

@@ -46,10 +46,20 @@ pub(in crate::references::trust) async fn claim_context(
         return Ok(None);
     };
     Ok(Some(ClaimContext {
-        statement: row.try_get("statement").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        unit_index: row.try_get("unit_index").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        sections: row.try_get("sections").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        lesson_title: row.try_get("lesson_title").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        goal: row.try_get("goal").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        statement: row
+            .try_get("statement")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        unit_index: row
+            .try_get("unit_index")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        sections: row
+            .try_get("sections")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        lesson_title: row
+            .try_get("lesson_title")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        goal: row
+            .try_get("goal")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     }))
 }

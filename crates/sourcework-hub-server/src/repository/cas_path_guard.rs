@@ -6,8 +6,8 @@
 //! same `{library_root}/{sha256}/` directory and tracks whether it newly
 //! created that file so callers can unlink it on dedup or rollback.
 
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{HubError, HubResult};
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 
 /// Returns `(effective_path, newly_created_alias)` for a Library/Hub write at

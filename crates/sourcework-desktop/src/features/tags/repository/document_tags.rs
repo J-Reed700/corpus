@@ -5,8 +5,8 @@ use sqlx::Row;
 use crate::features::tags::persistence_mapper::{TagMapper, TagModel};
 use sourcework_core::domain::entities::Tag as TagEntity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::bind_limit::rows_per_statement;
 use sourcework_core::shared::types::TagName;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
 
 use super::TagRepository;
 
@@ -157,13 +157,15 @@ impl TagRepository {
         sqlx::query("DELETE FROM document_tags WHERE document_id = ?")
             .bind(document_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for name in names {
             let existing =
                 sqlx::query_scalar::<_, String>("SELECT id FROM tags WHERE LOWER(name) = LOWER(?)")
                     .bind(name.as_str())
                     .fetch_optional(&mut *tx)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let tag_id = if let Some(id) = existing {
                 id
             } else {
@@ -179,7 +181,8 @@ impl TagRepository {
                 .bind(document_id)
                 .bind(tag_id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(())

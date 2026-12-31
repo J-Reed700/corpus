@@ -5,8 +5,8 @@
 use super::*;
 use crate::{folders, repository};
 use sourcework_core::domain::conversation::memory::compute_digest;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::AppError;
+use sourcework_runtime::persistence::Database;
 
 async fn database() -> Database {
     let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()

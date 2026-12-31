@@ -17,8 +17,6 @@ use sourcework_core::application::ports::{
     DenyFilteredVectorSearch, EmbeddingPort, TextSearchPort, VectorSearchPort,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     AuditEntry, AuditOutcome, CapabilitySet, ClientId, Degradation, FactKind, FactScope, Grant,
     GrantableSensitivity, HubError, InstanceId, PassageId, PassageQuery, Principal, RecallQuery,
@@ -26,6 +24,8 @@ use sourcework_hub::domain::{
 };
 use sourcework_hub::policy::{Policy, Recall, Search};
 use sourcework_hub::ports::{AuditLog, GrantStore, MemoryRecall, PassageSearch, SourceReader};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sqlx::{Row, SqlitePool};
 use std::collections::HashSet;
 use std::sync::Arc;

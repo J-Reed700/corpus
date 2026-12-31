@@ -731,11 +731,9 @@ async fn overlapping_captures_share_one_note_and_preserve_both_additions() {
         .await
         .unwrap();
     let db = Database::new(
-        SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
-        .await
-        .unwrap(),
+        SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
+            .await
+            .unwrap(),
     );
     let left = DailyNotesRepository::new(db.clone());
     let (first, second) = tokio::join!(

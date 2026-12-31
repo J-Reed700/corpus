@@ -23,8 +23,8 @@ use crate::features::learning::assessment_repository::{
 };
 use crate::features::learning::grade_rationale;
 use crate::features::learning::{quiz_bank_jobs, quiz_blueprints};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobRuntime, JobStore, RecoveryPolicy};
+use sourcework_runtime::persistence::Database;
 
 #[path = "live_course_eval_quiz_grading.rs"]
 mod grading;

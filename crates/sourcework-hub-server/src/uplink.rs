@@ -6,12 +6,12 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
+use sourcework_hub::domain::{ContentDigest, ImportFilename, ImportMeta, InstanceId, VaultId};
 use sourcework_runtime::jobs::{
     JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, JobRecord, JobRuntime,
     JobStatus, NewJob, RecoveryPolicy,
 };
-use sourcework_hub::domain::{ContentDigest, ImportFilename, ImportMeta, InstanceId, VaultId};
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::Arc;

@@ -71,10 +71,9 @@ impl PipelineHarness {
         std::fs::create_dir_all(&library_root)?;
 
         sourcework_runtime::testing::sqlite::write_migrated(&db_path).await?;
-        let pool = SqlitePool::connect_with(
-            sourcework_runtime::testing::sqlite::file_options(&db_path),
-        )
-        .await?;
+        let pool =
+            SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&db_path))
+                .await?;
         let database = Database::new(pool.clone());
 
         let cas = Arc::new(ContentAddressedStorage::with_root(library_root));
@@ -182,7 +181,10 @@ impl PipelineHarness {
             "chunks_trigram" => "SELECT COUNT(*) FROM chunks_trigram",
             other => return Err(anyhow!("unsupported table_count target: {other}")),
         };
-        Ok(sqlx::query_scalar(sql).fetch_one(&self.pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+        Ok(sqlx::query_scalar(sql)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
     }
 }
 
@@ -495,7 +497,8 @@ async fn multi_format_ingest_populates_all_stores_and_achieves_top1_precision() 
          VALUES ('space_earth', 'Earth Science', 'Ocean and glacier corpus')",
     )
     .execute(&harness.pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for doc_id in [&md_res.document_id, &pdf_res.document_id] {
         sqlx::query(
             "INSERT INTO document_space_memberships (document_id, space_id) VALUES (?, 'space_earth')",
@@ -589,13 +592,15 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
         sqlx::query_scalar("SELECT id FROM text_chunks WHERE document_id = ?")
             .bind(&doc_id)
             .fetch_all(&harness.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!old_chunk_ids.is_empty());
 
     let before_hit = harness
         .hybrid_search
         .execute(SearchRequestDto::hybrid("zephyrine astrolabe meridian", 5))
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         before_hit
             .results
@@ -620,17 +625,20 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
         let chunk_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE id = ?")
             .bind(old_id)
             .fetch_one(&harness.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let emb_left: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM text_embeddings WHERE chunk_id = ?")
                 .bind(old_id)
                 .fetch_one(&harness.pool)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let fts_left: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM chunk_fts_rowids WHERE chunk_id = ?")
                 .bind(old_id)
                 .fetch_one(&harness.pool)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(chunk_left, 0, "stale chunk {old_id} should be removed");
         assert_eq!(
             emb_left, 0,
@@ -758,12 +766,14 @@ async fn delete_slice_cleans_up_db_fts_vectors_and_library_blob() -> Result<()> 
     let deleted_doc_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
         .bind(&drop_res.document_id)
         .fetch_one(&harness.pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let deleted_chunks: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE document_id = ?")
             .bind(&drop_res.document_id)
             .fetch_one(&harness.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(deleted_doc_rows, 0);
     assert_eq!(deleted_chunks, 0);
 

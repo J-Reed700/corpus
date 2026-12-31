@@ -705,7 +705,8 @@ mod tests {
             .bind(&program.sources[0].excerpt)
             .bind(&program.sources[0].id)
             .execute(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let evidence = get(&db, &program.summary.id).await?.unwrap();
         assert_eq!(evidence.citations.len(), 1);

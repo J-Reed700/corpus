@@ -28,7 +28,8 @@ async fn capture_target(
             .bind(id)
             .try_map(note_from_row)
             .fetch_optional(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         // A removed explicit destination must not silently send the capture elsewhere.
         return row
             .map(row_to_dto)
@@ -42,7 +43,8 @@ async fn capture_target(
         .bind(journal_id)
         .try_map(note_from_row)
         .fetch_optional(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     {
         return Ok((row_to_dto(row)?, false));
     }

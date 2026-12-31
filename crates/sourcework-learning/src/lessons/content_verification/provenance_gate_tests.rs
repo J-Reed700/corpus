@@ -769,7 +769,8 @@ async fn a_unit_profiled_before_another_unit_fails_keeps_its_profiles() -> Resul
     assert!(result.is_err(), "the second unit's call failed");
     let saved: Vec<String> = sqlx::query_scalar("SELECT input_sha256 FROM claim_profiles")
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let first = sourcework_core::application::services::source_trust::claim_profile_key(
         claims[0].1,
         &[],

@@ -2,20 +2,16 @@
 
 use super::super::{Backoff, Deferral, JobStatus, NewJob, StagedResult};
 use super::{JobStore, ERROR_LIMIT, JOB_COLUMNS};
-use sourcework_core::shared::error::Result;
 use crate::persistence::Database;
 use serde_json::json;
+use sourcework_core::shared::error::Result;
 use sqlx::Row;
 use std::collections::BTreeSet;
 
 const KIND: &str = "test.repo";
 
 async fn database() -> Database {
-    Database::new(
-        crate::testing::sqlite::migrated_in_memory()
-            .await
-            .unwrap(),
-    )
+    Database::new(crate::testing::sqlite::migrated_in_memory().await.unwrap())
 }
 
 fn job(operation: &str, subject: Option<&str>) -> NewJob {
@@ -36,7 +32,8 @@ async fn job_columns_stay_aligned_with_jobs_table_schema() -> Result<()> {
     let mut read = db.begin_read().await?;
     let rows = sqlx::query("PRAGMA table_info(jobs)")
         .fetch_all(&mut *read)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     let actual: BTreeSet<String> = rows.iter().map(|r| r.get::<String, _>("name")).collect();
@@ -94,7 +91,8 @@ async fn reset_in_clears_work_records_event_once_and_returns_prior_status() -> R
     let events_before: i64 = sqlx::query_scalar("SELECT count(*) FROM job_events WHERE job_id=?")
         .bind(&id)
         .fetch_one(&mut *read)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     let mut tx = db.begin_write().await?;
@@ -107,7 +105,8 @@ async fn reset_in_clears_work_records_event_once_and_returns_prior_status() -> R
     let events_after: i64 = sqlx::query_scalar("SELECT count(*) FROM job_events WHERE job_id=?")
         .bind(&id)
         .fetch_one(&mut *read)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(events_before, events_after);
     Ok(())
@@ -231,9 +230,7 @@ async fn fail_and_defer_preserve_multiline_diagnostics_past_2000_chars_up_to_64_
 #[tokio::test]
 async fn prune_terminal_batch_removes_old_terminal_jobs_and_preserves_active_retry_chains(
 ) -> Result<()> {
-    let pool = crate::testing::sqlite::migrated_in_memory()
-        .await
-        .unwrap();
+    let pool = crate::testing::sqlite::migrated_in_memory().await.unwrap();
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&pool)
         .await

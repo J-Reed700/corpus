@@ -93,7 +93,8 @@ impl FileLibraryPort for SqliteFileLibrary {
         let rows = sqlx::query_as::<_, FolderRow>(FOLDERS)
             .bind(folders)
             .fetch_all(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -120,7 +121,8 @@ impl FileLibraryPort for SqliteFileLibrary {
         .bind(scope.start)
         .bind(scope.end)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(documents)
     }

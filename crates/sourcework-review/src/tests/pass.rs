@@ -22,8 +22,8 @@ use sourcework_core::application::services::model_contract::shape::Schema;
 use sourcework_core::domain::git_review::filter::Filter;
 use sourcework_core::domain::git_review::{ComparisonSpec, RevSpec, ReviewId};
 use sourcework_core::domain::models::model_ref::ModelRef;
-use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

@@ -900,7 +900,8 @@ async fn a_repair_may_add_a_lesson_and_keeps_every_saved_identity_in_order() -> 
     )
     .bind(&repaired.modules[0].id)
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>(),
         after

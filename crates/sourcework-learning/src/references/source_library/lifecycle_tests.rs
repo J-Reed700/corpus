@@ -615,7 +615,8 @@ async fn capture_validates_metadata_and_keeps_only_a_meaningful_selection_note()
         .bind(&program_id)
         .bind(&source_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         noted.push(stored);
     }
     assert_eq!(
@@ -734,7 +735,8 @@ async fn shown_title_and_publisher(
     let row = sqlx::query("SELECT title,publisher FROM learning_source_versions WHERE id=?")
         .bind(version_id)
         .fetch_one(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok((row.get("title"), row.get("publisher")))
 }
 

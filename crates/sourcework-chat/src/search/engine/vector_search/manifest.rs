@@ -193,8 +193,8 @@ pub fn write_manifest(index_path: &Path, manifest: &IndexManifest) -> Result<()>
 mod tests {
     use super::super::repository::read_source_stamp;
     use super::*;
-    use sourcework_runtime::persistence::Database;
     use sourcework_index::vector_index::compression::{VectorIndexCompression, VectorQuantization};
+    use sourcework_runtime::persistence::Database;
     use sqlx::SqlitePool;
     use std::path::PathBuf;
 

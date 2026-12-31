@@ -119,7 +119,8 @@ impl LearningCanvasRepository {
         let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Learning program not found.".into()));
         }
@@ -128,7 +129,8 @@ impl LearningCanvasRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if rows.is_empty() {
             tx.commit().await?;
             return Ok(LearningCanvasWorkspaceDto {
@@ -192,7 +194,8 @@ impl LearningCanvasRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_canvases WHERE id=?")
                 .bind(&request.canvas_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if canvas_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Canvas ID is already in use.".into(),
@@ -217,7 +220,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn save(
@@ -278,7 +283,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn create_snapshot(
@@ -323,7 +330,8 @@ impl LearningCanvasRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_canvas_snapshots WHERE id=?")
                 .bind(&request.snapshot_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if snapshot_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Snapshot ID is already in use.".into(),
@@ -353,7 +361,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn restore(&self, request: &RestoreLearningCanvasSnapshotRequestDto) -> Result<()> {
@@ -403,13 +413,15 @@ impl LearningCanvasRepository {
         .bind(&request.canvas_id)
         .bind(&request.snapshot_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Canvas snapshot not found.".into()))?;
         let pre_snapshot_exists: i64 =
             sqlx::query_scalar("SELECT count(*) FROM learning_canvas_snapshots WHERE id=?")
                 .bind(&request.pre_restore_snapshot_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if pre_snapshot_exists != 0 {
             return Err(AppError::InvalidInput(
                 "Pre-restore snapshot ID is already in use.".into(),
@@ -452,7 +464,9 @@ impl LearningCanvasRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 
@@ -465,7 +479,8 @@ async fn validate_active_program(
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match status.as_deref() {
         None => return Err(AppError::NotFound("Learning program not found.".into())),
         Some("active") => {}
@@ -481,7 +496,8 @@ async fn validate_active_program(
                 .bind(program_id)
                 .bind(lesson_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound(
                 "Lesson does not belong to this learning program.".into(),
@@ -498,7 +514,8 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() == 1 {
         return Ok(());
     }
@@ -506,7 +523,8 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match status.as_deref() {
         None => Err(AppError::NotFound("Learning program not found.".into())),
         Some(_) => Err(AppError::InvalidInput(
@@ -551,7 +569,8 @@ async fn canvas_for_update(
         .bind(program_id)
         .bind(canvas_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Canvas not found in this program.".into()))
 }
 

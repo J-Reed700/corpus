@@ -175,7 +175,8 @@ impl LearningPracticalRepository {
             .bind(&request.program_id)
             .bind(practice_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid("Practice session does not belong to this program."));
             }
@@ -238,7 +239,8 @@ impl LearningPracticalRepository {
         .bind(&request.session_id)
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Simulation not found".into()))?;
         if session.get::<String, _>("status") != "active" {
             return Err(invalid("Only active simulations accept turns."));
@@ -253,7 +255,8 @@ impl LearningPracticalRepository {
         )
         .bind(&request.session_id)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let timestamp = now();
         let learner_turn_id = uuid::Uuid::new_v4().to_string();
         sqlx::query("INSERT INTO learning_simulation_turns(id,program_id,session_id,operation_id,payload_hash,ordinal,speaker,content,citations_json,model_name,created_at) VALUES(?,?,?,?,?,?,'learner',?,'[]',NULL,?)")
@@ -307,7 +310,8 @@ impl LearningPracticalRepository {
                 .bind(&request.session_id)
                 .bind(&request.program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Simulation not found".into()))?;
         if session.get::<String, _>("status") != "active" {
             return Err(invalid("Only active simulations can be submitted."));
@@ -330,7 +334,8 @@ impl LearningPracticalRepository {
         )
         .bind(&request.session_id)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let timestamp = now();
         let feedback_id = uuid::Uuid::new_v4().to_string();
         sqlx::query("INSERT INTO learning_simulation_turns(id,program_id,session_id,operation_id,payload_hash,ordinal,speaker,content,citations_json,model_name,created_at) VALUES(?,?,?,?,?,?,'coach',?,?,?,?)")

@@ -3,8 +3,8 @@ use async_trait::async_trait;
 use sourcework_core::application::contracts::search::engine::BM25Result;
 use sourcework_core::application::ports::BM25SearchTrait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::text::fts_query::{strict_tokenize, FtsQuery};
+use sourcework_runtime::persistence::Database;
 use tracing::warn;
 
 /// Ranked lexical retrieval over the chunk FTS5 indexes.

@@ -14,8 +14,12 @@ fn covered_rows(rows: &[sqlx::sqlite::SqliteRow]) -> Result<Vec<CoveredRow>> {
     rows.iter()
         .map(|row| {
             Ok(CoveredRow {
-                version_id: row.try_get("version_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-                added_by: row.try_get("added_by").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                version_id: row
+                    .try_get("version_id")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                added_by: row
+                    .try_get("added_by")
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
             })
         })
         .collect()

@@ -13,14 +13,14 @@ use super::sync::{self, CourseProgress};
 use super::{IndexMode, COURSE_INDEX};
 use crate::source_library::LearningSourceLibraryRepository;
 use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
 use sourcework_core::shared::{AppError, Result};
 use sourcework_index::passage_index::job::build_job_config;
 use sourcework_index::passage_index::{
     registry, Claim, EmbedTurns, EmbedderSource, LiveIndex, LiveIndexes,
 };
+use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
+use sourcework_runtime::persistence::Database;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

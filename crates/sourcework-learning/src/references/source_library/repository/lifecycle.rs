@@ -84,7 +84,8 @@ pub(in super::super) async fn deletion_state(
     .bind(program_id)
     .bind(source_id)
     .fetch_optional(connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|r| DeletionState {
         revision: r.get("revision"),
         deleted_at: r.get("deleted_at"),
@@ -145,7 +146,8 @@ pub(in super::super) async fn source_row(
         .bind(program_id)
         .bind(source_id)
         .fetch_optional(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|r| SourceRow {
         revision: r.get("revision"),
         deleted_at: r.get("deleted_at"),
@@ -179,7 +181,8 @@ pub(in super::super) async fn stored_version(
     .bind(source_id)
     .bind(version_id)
     .fetch_optional(connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|r| StoredVersion {
         id: r.get("id"),
         title: r.get("title"),
@@ -201,7 +204,8 @@ pub(in super::super) async fn version_id_in_use(
             .bind(program_id)
             .bind(version_id)
             .fetch_optional(connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(collision.is_some())
 }
 

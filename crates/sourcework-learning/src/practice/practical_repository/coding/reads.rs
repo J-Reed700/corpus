@@ -40,7 +40,8 @@ async fn examples_on(
     sqlx::query("SELECT * FROM learning_coding_examples WHERE session_id=? ORDER BY ordinal")
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(|row| {
             Ok(StoredExample {
@@ -82,7 +83,12 @@ async fn runs_on(
             separated.push_bind(run_id);
         }
         qb.push(") ORDER BY run_id, ordinal");
-        for check_row in qb.build().fetch_all(&mut *connection).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+        for check_row in qb
+            .build()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        {
             let run_id: String = check_row.get("run_id");
             let detail: Option<String> = check_row.get("detail_json");
             details_by_run.entry(run_id).or_default().push(detail);
@@ -128,7 +134,8 @@ async fn scorecard_on(
     let rows = sqlx::query("SELECT * FROM learning_scorecards WHERE session_id=? ORDER BY ordinal")
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if rows.is_empty() {
         return Ok(None);
     }
@@ -187,7 +194,8 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let activity: InternalActivitySnapshot = decode(&snapshot)?;
         let bundle = SessionBundle {
             problem: problem_of(&activity)?,
@@ -255,11 +263,14 @@ impl LearningPracticalRepository {
         .bind(program_id)
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut summaries = Vec::with_capacity(rows.len());
         for row in rows {
             let session = parse_row(&row)?;
-            let last_submit: Option<String> = row.try_get("last_submit_payload_json").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let last_submit: Option<String> = row
+                .try_get("last_submit_payload_json")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let counts = last_submit
                 .as_deref()
                 .map(decode::<serde_json::Value>)

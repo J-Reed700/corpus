@@ -19,7 +19,8 @@ pub(super) async fn lesson_in_program(
             .bind(lesson_id)
             .bind(program_id)
             .fetch_optional(&mut *conn)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(owned.is_some())
 }
 
@@ -51,7 +52,8 @@ pub(super) async fn insert_tutor_chat(
     .bind(program_id)
     .bind(lesson_id)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -212,7 +214,8 @@ pub(super) async fn card_due_at(database: &Database, card_id: &str) -> Result<i6
     let due_at = sqlx::query_scalar("SELECT due_at FROM study_cards WHERE id=?")
         .bind(card_id)
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(due_at)
 }
@@ -230,7 +233,8 @@ pub(super) async fn source_text(
     .bind(program_id)
     .bind(version_id)
     .fetch_optional(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row.map(|row| (row.get("title"), row.get("full_text"))))
 }
@@ -253,7 +257,9 @@ pub(super) async fn record_asking(
     .bind(at)
     .execute(&mut *tx)
     .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the tutor asked `card_id` in this chat since the card's last review.
@@ -271,7 +277,8 @@ pub(super) async fn was_asked(
     .bind(card_id)
     .bind(review_count)
     .fetch_optional(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(asked.is_some())
 }

@@ -1,5 +1,5 @@
-use sourcework_core::shared::error::Result;
 use crate::testing::sqlite::migrated_in_memory;
+use sourcework_core::shared::error::Result;
 
 #[tokio::test]
 async fn the_schema_has_the_edit_log() -> Result<()> {
@@ -38,16 +38,19 @@ async fn a_courses_history_leaves_with_the_course() -> Result<()> {
 
     sqlx::query("DELETE FROM learning_programs WHERE id='program-1'")
         .execute(&pool)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
 
     let remaining_edits: i64 =
         sqlx::query_scalar("SELECT count(*) FROM content_edits WHERE scope_container='program-1'")
             .fetch_one(&pool)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
     let remaining_receipts: i64 =
         sqlx::query_scalar("SELECT count(*) FROM content_edit_receipts WHERE edit_id='edit-1'")
             .fetch_one(&pool)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
     assert_eq!(remaining_edits, 0);
     assert_eq!(remaining_receipts, 0);
     Ok(())

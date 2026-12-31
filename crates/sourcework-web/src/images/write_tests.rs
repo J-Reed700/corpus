@@ -37,9 +37,7 @@ async fn a_picture_claimed_by_another_message_meanwhile_leaves_the_numbering_unb
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     sqlx::query(

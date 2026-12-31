@@ -28,7 +28,8 @@ pub async fn waiting_documents(db: &Database) -> Result<Vec<WaitingDocument>> {
          ORDER BY d.updated_at, d.id",
     )
     .fetch_all(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Records that a waiting document's file cannot be indexed, so later launches
@@ -44,7 +45,8 @@ pub async fn mark_failed(db: &Database, document_id: &str, reason: &AppError) ->
     .bind(now_utc_millis())
     .bind(document_id)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }

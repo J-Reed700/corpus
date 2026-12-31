@@ -30,7 +30,8 @@ pub(in super::super) async fn set_selection_note(
         .bind(program_id)
         .bind(source_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

@@ -92,7 +92,8 @@ pub async fn corrections_follow_chats_tx(
     .bind(chats)
     .bind(space_id)
     .fetch_all(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if left_behind.is_empty() {
         return Ok(());
     }
@@ -114,7 +115,8 @@ pub async fn corrections_follow_chats_tx(
             )
             .bind(&memory.id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         } else if had_the_chats_audience {
             update_scope_tx(
                 tx,

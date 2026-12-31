@@ -11,8 +11,8 @@ use crate::persistence::now;
 use crate::quiz_bank_jobs::QUIZ_BANK;
 use crate::quiz_blueprints::{self, BlueprintProbe, BlueprintRef, CourseFacts, DesiredBlueprint};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::WriteTx;
 use sourcework_runtime::jobs::JobStatus;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashSet;
 
@@ -227,7 +227,8 @@ impl LearningAssessmentRepository {
         let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -487,7 +488,10 @@ impl LearningAssessmentRepository {
             "Operation ID was reused with different settings.",
         );
         if operation.seen(&mut tx).await? {
-            return tx.commit().await.map_err(sourcework_runtime::persistence::db_err);
+            return tx
+                .commit()
+                .await
+                .map_err(sourcework_runtime::persistence::db_err);
         }
         Self::active_program(&mut tx, &req.program_id).await?;
         sqlx::query("INSERT INTO learning_quiz_settings(program_id,quiz_pass,test_pass,exam_pass,written_answers,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(program_id) DO UPDATE SET quiz_pass=excluded.quiz_pass,test_pass=excluded.test_pass,exam_pass=excluded.exam_pass,written_answers=excluded.written_answers,updated_at=excluded.updated_at")
@@ -500,7 +504,9 @@ impl LearningAssessmentRepository {
             .execute(&mut *tx)
             .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &()).await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The course's module outcomes, created from the modules' outcome lists

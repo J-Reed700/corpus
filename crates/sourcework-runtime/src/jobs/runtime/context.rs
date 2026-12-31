@@ -1,7 +1,7 @@
 use super::super::{JobDto, JobFailure, JobOutcome, JobRecord, JobStore};
 use super::{until_cancelled, Observer};
-use sourcework_core::shared::error::{AppError, Result};
 use async_trait::async_trait;
+use sourcework_core::shared::error::{AppError, Result};
 use std::{
     future::Future,
     sync::{Arc, PoisonError, RwLock},

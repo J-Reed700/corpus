@@ -54,7 +54,8 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let activity: InternalActivitySnapshot = decode(&snapshot)?;
         let mut active_ms = row.active_ms;
         if let Some(opened) = row.opened_at {
@@ -74,7 +75,8 @@ impl LearningPracticalRepository {
         )
         .bind(program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .flatten();
         let ratings = patterns::record_ratings_in(
             &mut tx,
@@ -133,7 +135,8 @@ impl LearningPracticalRepository {
             sqlx::query_scalar("SELECT count(*) FROM learning_evidence_events WHERE source_id=?")
                 .bind(session_id)
                 .fetch_one(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(count)
     }

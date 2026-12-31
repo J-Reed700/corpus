@@ -10,8 +10,8 @@ use super::{
     check_idempotency, load_editable, write_step, StepContext, StepState, WriteStep,
     CONFLICT_MESSAGE,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::WriteTx;
+use sourcework_core::shared::error::{AppError, Result};
 
 const REPLACED_MESSAGE: &str =
     "This was replaced after that change, so the change can't be undone.";

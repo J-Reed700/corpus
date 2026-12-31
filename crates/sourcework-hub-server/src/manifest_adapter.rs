@@ -2,12 +2,12 @@
 
 use crate::repository::manifest_repo;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     HubResult, InstanceId, ListPage, ManifestEntry, ManifestQuery, Sensitivity,
 };
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::DocumentManifest;
+use sourcework_runtime::persistence::Database;
 
 /// Paginates readable non-chat documents with granted-only `VaultSummary` projections.
 pub struct SqlDocumentManifest {

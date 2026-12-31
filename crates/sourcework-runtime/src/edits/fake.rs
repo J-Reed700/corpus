@@ -14,9 +14,9 @@ use super::types::{
     Consequence, ContentRef, EditOp, EditOrigin, EditScope, Editability, FieldProblem, FieldSpec,
     TextFormat,
 };
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::{Database, Reading, WriteTx};
 use crate::testing::sqlite::migrated_in_memory;
+use sourcework_core::shared::error::{AppError, Result};
 
 pub(super) const FAKE_KIND: &str = "test.note";
 pub(super) const FAKE_REACTOR: &str = "test.reactor";
@@ -133,7 +133,8 @@ impl ContentKind for FakeNoteKind {
             sqlx::query("SELECT title, body, tags_json, level, count FROM fake_notes WHERE id = ?")
                 .bind(key)
                 .fetch_optional(&mut **unit)
-                .await.map_err(crate::persistence::PersistenceError::from)?;
+                .await
+                .map_err(crate::persistence::PersistenceError::from)?;
         let Some(row) = row else {
             return Ok(None);
         };
@@ -361,7 +362,8 @@ impl Harness {
             sqlx::query("SELECT title, body, tags_json, level, count FROM fake_notes WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&self.pool)
-                .await.map_err(crate::persistence::PersistenceError::from)?;
+                .await
+                .map_err(crate::persistence::PersistenceError::from)?;
         Ok(row.map(|r| StoredNote {
             title: r.get("title"),
             body: r.get("body"),
@@ -374,10 +376,12 @@ impl Harness {
     pub(super) async fn counts(&self) -> Result<(i64, i64)> {
         let edits: i64 = sqlx::query_scalar("SELECT count(*) FROM content_edits")
             .fetch_one(&self.pool)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         let receipts: i64 = sqlx::query_scalar("SELECT count(*) FROM content_edit_receipts")
             .fetch_one(&self.pool)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         Ok((edits, receipts))
     }
 }

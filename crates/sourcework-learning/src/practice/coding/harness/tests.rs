@@ -504,7 +504,8 @@ async fn a_coding_run_writes_no_evidence_events() -> Result<()> {
         sqlx::query_scalar("SELECT COUNT(*) FROM learning_evidence_events WHERE source_id=?")
             .bind(&prepared.dto.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(events, 0);
     Ok(())
 }
@@ -596,7 +597,8 @@ async fn each_coding_run_gets_its_own_nonce_and_records_its_session_and_scope() 
         )
         .bind(&request.run_id)
         .fetch_one(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(session.as_deref(), Some(setup.session_id.as_str()));
         let expected = match start.scope {
             CodingRunScope::Shown => "shown",

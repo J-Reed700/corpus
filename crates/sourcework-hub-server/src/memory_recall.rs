@@ -2,10 +2,10 @@
 
 use crate::repository::memory_repo;
 use async_trait::async_trait;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{HubResult, InstanceId, ListPage, MemoryFact, MemoryId, RecallQuery};
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::MemoryRecall;
+use sourcework_runtime::persistence::Database;
 
 /// Recalls scoped memory facts with deterministic `(created_at, id)` keyset
 /// pagination and scope-safe single-item lookup.

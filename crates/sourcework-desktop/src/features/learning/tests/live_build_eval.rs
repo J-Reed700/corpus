@@ -639,7 +639,8 @@ async fn eval_courses(
         let title: String = sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(id)
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let lessons = offered
             .modules
@@ -1020,7 +1021,8 @@ async fn copied_database(path: &str) -> Result<Database> {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool);
     let mut migrator = sqlx::migrate!("./migrations");
     migrator.set_ignore_missing(true);
@@ -1047,7 +1049,8 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::new(pool);
     crate::infrastructure::persistence::database::run_migrations(&database).await?;
     database.close().await;
@@ -1071,12 +1074,14 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let changed = sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
         .bind(other)
         .bind(migration.version)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected();
     assert_eq!(changed, 1);
     pool.close().await;
@@ -1087,7 +1092,8 @@ async fn a_copy_migrated_with_the_other_line_endings_still_opens() -> Result<()>
         sqlx::query_scalar("SELECT checksum FROM _sqlx_migrations WHERE version = ?")
             .bind(migration.version)
             .fetch_one(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(stored.as_slice(), &*migration.checksum);
     Ok(())

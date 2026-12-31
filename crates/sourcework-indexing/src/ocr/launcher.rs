@@ -19,8 +19,8 @@ use super::model::OcrModel;
 use super::server::{RunningServer, ServerLauncher, ServerProcess};
 use sourcework_core::application::ports::OcrError;
 use sourcework_core::shared::error::WithCauses;
-use sourcework_runtime::process::BoundCommand;
 use sourcework_core::shared::security::new_api_token;
+use sourcework_runtime::process::BoundCommand;
 
 /// Context per request: the page image costs about 1,250 tokens at the
 /// projector's default pixel cap, and a dense page reads back in about 900.

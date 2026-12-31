@@ -19,9 +19,7 @@ async fn the_library_conversation_follows_a_space_replaced_meanwhile() {
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -63,9 +61,7 @@ async fn sweep_does_not_delete_a_failed_snapshot_that_was_retried_concurrently()
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     sqlx::query(

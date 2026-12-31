@@ -34,28 +34,60 @@ pub const NOTE_COLUMNS: &str = r#"
 /// in this adapter crate.
 pub fn note_from_row(row: SqliteRow) -> std::result::Result<WorkspaceNoteRecord, sqlx::Error> {
     Ok(WorkspaceNoteRecord {
-        id: row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        revision: row.try_get("revision").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        title: row.try_get("title").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        journal_id: row.try_get("journal_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        content: row.try_get("content").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        linked_document_ids: row.try_get("linked_document_ids").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        linked_conversation_ids: row.try_get("linked_conversation_ids").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        highlights_json: row.try_get("highlights_json").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        sticky_notes_json: row.try_get("sticky_notes_json").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        conversation_snapshots_json: row.try_get("conversation_snapshots_json").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        sources_json: row.try_get("sources_json").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        created_at: row.try_get("created_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        updated_at: row.try_get("updated_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        id: row
+            .try_get("id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        revision: row
+            .try_get("revision")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        title: row
+            .try_get("title")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        journal_id: row
+            .try_get("journal_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        content: row
+            .try_get("content")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        linked_document_ids: row
+            .try_get("linked_document_ids")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        linked_conversation_ids: row
+            .try_get("linked_conversation_ids")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        highlights_json: row
+            .try_get("highlights_json")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        sticky_notes_json: row
+            .try_get("sticky_notes_json")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        conversation_snapshots_json: row
+            .try_get("conversation_snapshots_json")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        sources_json: row
+            .try_get("sources_json")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        created_at: row
+            .try_get("created_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        updated_at: row
+            .try_get("updated_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     })
 }
 
 /// Decodes an `id, updated_at, created_at` row.
 pub fn timestamp_from_row(row: SqliteRow) -> std::result::Result<NoteTimestampRecord, sqlx::Error> {
     Ok(NoteTimestampRecord {
-        id: row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        updated_at: row.try_get("updated_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        created_at: row.try_get("created_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        id: row
+            .try_get("id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        updated_at: row
+            .try_get("updated_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        created_at: row
+            .try_get("created_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     })
 }
 
@@ -351,7 +383,8 @@ impl DailyNotesRepository {
             .bind(&note.id)
             .try_map(note_from_row)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(saved)
     }
@@ -391,7 +424,8 @@ impl DailyNotesRepository {
             )
             .bind(&note.id)
             .fetch_one(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             return Err(if exists {
                 AppError::InvalidState("This page changed elsewhere. Your draft is still here; reload the saved page before merging your edits.".into())
             } else {

@@ -30,7 +30,11 @@ pub(super) async fn hydrate_many(
         .bind(&scope)
         .fetch(&mut *conn);
         let mut chunks: HashMap<_, Vec<_>> = HashMap::new();
-        while let Some(model) = models.try_next().await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
+        while let Some(model) = models
+            .try_next()
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        {
             let chunk = ChunkMapper::to_entity(&model)?;
             chunks
                 .entry(chunk.document_id().as_str().to_owned())
@@ -44,7 +48,8 @@ pub(super) async fn hydrate_many(
         )
         .bind(&scope)
         .fetch_all(&mut *conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut tags: HashMap<_, Vec<_>> = HashMap::new();
         for (document_id, tag_id) in rows {
             let tag = TagId::from_string(tag_id).map_err(|error| {

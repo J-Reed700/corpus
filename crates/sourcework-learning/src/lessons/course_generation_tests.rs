@@ -8,13 +8,13 @@ use crate::{
     repository::LearningRepository, service,
 };
 use serde_json::json;
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobContext, JobStore};
 use sourcework_core::{
     application::ports::llm_port::{CompletionRequest, CompletionResponse},
     application::ports::LLMPort,
     shared::error::{AppError, Result},
 };
+use sourcework_runtime::jobs::{JobContext, JobStore};
+use sourcework_runtime::persistence::Database;
 
 pub(crate) struct Model(pub(crate) String);
 #[async_trait::async_trait]
@@ -445,7 +445,8 @@ I measured the outcome before comparing the groups."
         sqlx::query_scalar("SELECT id FROM learning_card_drafts WHERE program_id=? LIMIT 1")
             .bind(&prepared.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!repo
         .accept_card_draft(&prepared.summary.id, &draft_id)
         .await?
@@ -456,7 +457,8 @@ I measured the outcome before comparing the groups."
     )
     .bind(&lesson_id)
     .fetch_one(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(banked > 0);
     Ok(())
 }
@@ -2038,7 +2040,8 @@ async fn outline_repair_preserves_completed_module_edits_when_later_call_fails()
         sqlx::query_scalar("SELECT count(*) FROM learning_outline_checkpoints WHERE program_id=?")
             .bind(&saved.summary.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(checkpoints >= 4);
     Ok(())
 }

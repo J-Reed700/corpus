@@ -46,7 +46,8 @@ pub(super) async fn read(
     .bind(program_id)
     .bind(lesson_id)
     .fetch_optional(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let report = raw
         .as_deref()
         .map(LessonVerificationReport::from_saved)

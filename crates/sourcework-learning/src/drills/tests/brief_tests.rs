@@ -178,7 +178,8 @@ async fn an_outline_lesson_takes_no_more_than_its_planned_minutes_take_to_read_b
     sqlx::query("UPDATE learning_lessons SET estimated_minutes=0 WHERE id=?")
         .bind(&context.lesson_id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let context = LessonContext::load(&database, &context.program_id, &context.lesson_id).await?;
     assert_eq!(context.estimated_minutes, 0);
     let none_planned = lesson_brief(&none(), &database, &context, usize::MAX).await?;

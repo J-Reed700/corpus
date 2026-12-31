@@ -14,8 +14,8 @@ use super::{bind_size, db_error, integer, text};
 use crate::errors::unreadable;
 use crate::kept::{eviction_protecting, Held, KeptBlob, KeptTexts};
 use sourcework_core::domain::git_review::{BlobId, ReviewId, SnapshotId};
-use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use std::collections::HashSet;
 
 fn save_error(error: impl std::fmt::Display) -> AppError {

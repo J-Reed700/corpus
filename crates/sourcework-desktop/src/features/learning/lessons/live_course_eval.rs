@@ -497,9 +497,7 @@ async fn probe(
     let connection = &settings.llama_cpp;
     let base = connection.validated_base_url()?;
     let headers = match header {
-        Some(header) => {
-            sourcework_http::auth_header_map(&header.name, &header.value)?
-        }
+        Some(header) => sourcework_http::auth_header_map(&header.name, &header.value)?,
         None => reqwest::header::HeaderMap::new(),
     };
     let network = |e: reqwest::Error| AppError::Network(e.to_string());

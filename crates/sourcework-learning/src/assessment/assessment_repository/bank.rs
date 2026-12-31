@@ -65,7 +65,8 @@ pub(crate) async fn candidate_review_status_in(
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(candidate_id)
             .fetch_optional(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     raw.as_deref().map(CandidateReviewStatus::parse).transpose()
 }
 
@@ -78,7 +79,8 @@ pub(crate) async fn set_candidate_review_status_in(
         .bind(status.as_str())
         .bind(candidate_id)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -94,7 +96,8 @@ pub(crate) async fn mark_candidate_reported_in(
     .bind(candidate_id)
     .bind(program_id)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -153,26 +156,24 @@ pub(crate) async fn lesson_questions_in(
     scope: LessonQuestionScope<'_>,
 ) -> Result<Vec<LessonQuestionRow>> {
     let rows: Vec<(String, String, String)> = match scope {
-        LessonQuestionScope::Program(program_id) => {
-            sqlx::query_as(
-                "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
+        LessonQuestionScope::Program(program_id) => sqlx::query_as(
+            "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
              WHERE program_id=? AND origin IN ('lesson','migrated') AND lesson_id IS NOT NULL \
              ORDER BY rowid",
-            )
-            .bind(program_id)
-            .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
-        }
-        LessonQuestionScope::Lesson(lesson_id) => {
-            sqlx::query_as(
-                "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
+        )
+        .bind(program_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        LessonQuestionScope::Lesson(lesson_id) => sqlx::query_as(
+            "SELECT id, lesson_id, review_status FROM learning_assessment_candidates \
              WHERE lesson_id=? AND origin IN ('lesson','migrated') \
              ORDER BY rowid",
-            )
-            .bind(lesson_id)
-            .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
-        }
+        )
+        .bind(lesson_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     };
     let mut seen: HashMap<String, usize> = HashMap::new();
     rows.into_iter()
@@ -208,7 +209,8 @@ pub(crate) async fn lesson_question_source_ids_in(
     .bind(lesson_id)
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     {
         let ids: Vec<String> = decode(row.get("source_ids_json"))?;
         source_ids.extend(ids);
@@ -292,7 +294,8 @@ pub(crate) async fn insert_bank_items_in(
         .bind(program_id)
         .bind(&item.id)
         .fetch_optional(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if id_taken.is_some() {
             continue;
         }
@@ -302,7 +305,8 @@ pub(crate) async fn insert_bank_items_in(
         .bind(program_id)
         .bind(&hash)
         .fetch_optional(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let origin = CandidateOrigin::parse(entry.origin)?;
         if repeated.is_some() {
             if !origin.is_lesson_own() {
@@ -765,7 +769,8 @@ pub(crate) async fn quoted_questions_in(
     )
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|row| QuotedQuestion {

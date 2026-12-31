@@ -1,7 +1,7 @@
 use super::super::{JobRecord, JobStatus};
 use super::{full_columns, not_found, now, parse, summary_columns, JobStore, STOPPED_THE_APP};
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::Page;
+use sourcework_core::shared::error::{AppError, Result};
 use sqlx::SqliteConnection;
 
 /// Result of a single collapsed dispatcher sweep across all registered job kinds.
@@ -35,7 +35,8 @@ impl JobStore {
         sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .as_ref()
             .map(parse)
             .transpose()
@@ -50,7 +51,8 @@ impl JobStore {
         sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .as_ref()
             .map(parse)
             .transpose()
@@ -77,7 +79,8 @@ impl JobStore {
             .bind(kind)
             .bind(subject_id)
             .fetch_all(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .iter()
             .map(parse)
             .collect()
@@ -97,7 +100,8 @@ impl JobStore {
             .bind(kind)
             .bind(subject_id)
             .fetch_all(connection)
-            .await.map_err(crate::persistence::PersistenceError::from)?
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?
             .iter()
             .map(parse)
             .collect()
@@ -115,7 +119,8 @@ impl JobStore {
             .bind(JobStatus::Pending.as_str())
             .bind(JobStatus::Running.as_str())
             .fetch_all(&mut *read)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(parse).collect()
     }
@@ -135,7 +140,8 @@ impl JobStore {
             .bind(page.sql_limit())
             .bind(page.offset())
             .fetch_all(&mut *read)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(parse).collect()
     }
@@ -154,7 +160,8 @@ impl JobStore {
             .bind(JobStatus::Pending.as_str())
             .bind(now())
             .fetch_all(&mut *read)
-            .await.map_err(crate::persistence::PersistenceError::from)?;
+            .await
+            .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(parse).collect()
     }
@@ -182,7 +189,8 @@ impl JobStore {
                 .bind(JobStatus::Pending.as_str())
                 .bind(JobStatus::Running.as_str())
                 .fetch_one(&mut *read)
-                .await.map_err(crate::persistence::PersistenceError::from)?;
+                .await
+                .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(exists != 0)
     }
@@ -213,7 +221,8 @@ impl JobStore {
         .bind(JobStatus::Pending.as_str())
         .bind(stamp)
         .fetch_all(&mut *read)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
         let next_retry_not_before_ms: Option<i64> = sqlx::query_scalar(
             "SELECT MIN(retry_not_before) FROM jobs \
              WHERE kind IN (SELECT value FROM json_each(?)) \
@@ -224,7 +233,8 @@ impl JobStore {
         .bind(JobStatus::Pending.as_str())
         .bind(stamp)
         .fetch_one(&mut *read)
-        .await.map_err(crate::persistence::PersistenceError::from)?;
+        .await
+        .map_err(crate::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(DueSweep {
             due_ids,

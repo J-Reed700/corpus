@@ -48,7 +48,8 @@ impl LearningPracticalRepository {
             sqlx::query_scalar("SELECT 1 FROM learning_runtime_profiles WHERE id=?")
                 .bind(&request.profile_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_some() {
             return Err(invalid(
                 "This runtime profile already exists; refresh the available environments.",
@@ -256,7 +257,8 @@ impl LearningPracticalRepository {
         .bind(&request.lesson_id)
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let module_id =
             module_id.ok_or_else(|| AppError::NotFound("Learning lesson not found".into()))?;
         let outcome_ids = sqlx::query_scalar::<_, String>("SELECT id FROM learning_outcome_definitions WHERE program_id=? AND (lesson_id=? OR (lesson_id IS NULL AND module_id=?)) ORDER BY ordinal,id")
@@ -269,7 +271,8 @@ impl LearningPracticalRepository {
             .bind(&request.program_id)
             .bind(source_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid(
                     "Practical activity source version is outside this program.",
@@ -283,7 +286,8 @@ impl LearningPracticalRepository {
                     sqlx::query("SELECT * FROM learning_runtime_profiles WHERE id=? AND enabled=1")
                         .bind(profile_id)
                         .fetch_optional(&mut *tx)
-                        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                        .await
+                        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                         .ok_or_else(|| invalid("Selected runtime profile is unavailable."))?;
                 (
                     "container",
@@ -353,7 +357,8 @@ impl LearningPracticalRepository {
             )
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .flatten(),
         };
         let row = match wanted {
@@ -434,7 +439,8 @@ impl LearningPracticalRepository {
         )
         .bind(activity_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut interview_plan = None;
         let mut interview_answers = None;
         let mut files = Vec::new();

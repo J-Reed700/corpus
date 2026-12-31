@@ -68,7 +68,8 @@ pub(crate) async fn place_of(
     .bind(candidate_id)
     .bind(candidate_id)
     .fetch_one(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(QuestionPlace {
         on_a_submitted_quiz: row.get::<i64, _>("on_submitted") != 0,
         in_open_quiz: row.get::<i64, _>("in_open") != 0,
@@ -91,7 +92,8 @@ pub(crate) async fn lesson_questions(
     )
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(ids.into_iter().map(|id| LessonQuestion { id }).collect())
 }
 
@@ -129,7 +131,8 @@ pub(crate) async fn write_question(
     .bind(token)
     .bind(candidate_id)
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

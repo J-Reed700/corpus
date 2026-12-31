@@ -14,14 +14,14 @@ use sourcework_core::domain::conversation::memory::{
     effective_shareable_scope, ShareableMemoryScope,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{
-    JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, RecoveryPolicy,
-};
 use sourcework_hub::domain::{
     ErrorCode, FactKind, FactScope, InstanceId, MemoryId, OperationId, ProposeRequest,
     ReviseRequest, RevisionAction, Validity, VaultId,
 };
+use sourcework_runtime::jobs::{
+    JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, RecoveryPolicy,
+};
+use sourcework_runtime::persistence::Database;
 use std::str::FromStr;
 use std::sync::Arc;
 use url::Url;

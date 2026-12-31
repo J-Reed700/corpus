@@ -11,9 +11,9 @@ use super::repository::PassageReferenceRepository;
 use crate::interfaces::di::states::ReferencesState;
 use sourcework_core::application::contracts::references::PassageReferenceRecord;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::text::trimmed_non_empty;
 use sourcework_runtime::persistence::timestamps::now_db_timestamp;
 use sourcework_runtime::persistence::Page;
-use sourcework_core::shared::text::trimmed_non_empty;
 use uuid::Uuid;
 
 fn required_field(value: &str, field: &str) -> Result<String> {

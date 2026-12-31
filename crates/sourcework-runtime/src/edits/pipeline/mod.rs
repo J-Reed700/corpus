@@ -16,9 +16,9 @@ use super::types::{
     Consequence, ContentAddress, ContentEditPreview, ContentEditRequest, ContentRef, EditOp,
     EditOrigin, Editability, EditableContent, Uncommitted,
 };
+use crate::persistence::{Reading, WriteTx};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use crate::persistence::{Reading, WriteTx};
 
 mod apply;
 mod history;

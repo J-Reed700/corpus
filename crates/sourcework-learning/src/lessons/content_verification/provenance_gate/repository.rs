@@ -28,10 +28,20 @@ pub(super) async fn version_row(
     .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(VersionRow {
-        source_id: row.try_get("source_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        full_text: row.try_get("full_text").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        acquired_at: row.try_get("acquired_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        added_by: row.try_get("added_by").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        selection_note: row.try_get("selection_note").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        source_id: row
+            .try_get("source_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        full_text: row
+            .try_get("full_text")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        acquired_at: row
+            .try_get("acquired_at")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        added_by: row
+            .try_get("added_by")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        selection_note: row
+            .try_get("selection_note")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     })
 }

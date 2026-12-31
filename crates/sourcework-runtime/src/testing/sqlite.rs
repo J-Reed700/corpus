@@ -39,8 +39,8 @@ pub async fn migrated_in_memory() -> Result<SqlitePool> {
         .connect(":memory:")
         .await
         .map_err(PersistenceError::from)?;
-    let image = SqliteOwnedBuf::try_from(migrated_image().await?)
-        .map_err(PersistenceError::from)?;
+    let image =
+        SqliteOwnedBuf::try_from(migrated_image().await?).map_err(PersistenceError::from)?;
     pool.acquire()
         .await
         .map_err(PersistenceError::from)?

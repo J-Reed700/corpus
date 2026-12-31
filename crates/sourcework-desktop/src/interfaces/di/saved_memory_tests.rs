@@ -48,7 +48,8 @@ async fn a_memory_saved_on_the_memory_page_is_found_by_meaning() -> anyhow::Resu
     let mut tx = db.begin_write().await?;
     sqlx::query("INSERT INTO conversations (id, title) VALUES ('chat', 'chat')")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let saved = memory_create_impl(
@@ -107,7 +108,8 @@ async fn accepted_hub_proposals_are_indexed_for_semantic_recall() -> anyhow::Res
     let mut tx = db.begin_write().await?;
     sqlx::query("INSERT INTO conversations (id, title) VALUES ('chat', 'chat')")
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let client = grant_store::create_client(&db, "Spoke", &Grant::owner_default()).await?;

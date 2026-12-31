@@ -940,9 +940,7 @@ async fn concurrent_retries_of_one_memory_operation_serialize_idempotently() {
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     setup_schema(&pool).await;

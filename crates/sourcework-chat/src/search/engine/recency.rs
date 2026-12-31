@@ -95,8 +95,7 @@ impl RecencyScorer {
 
         let mut timestamps = HashMap::new();
         for (id, updated_at) in rows {
-            match sourcework_runtime::persistence::timestamps::parse_db_timestamp(&updated_at)
-            {
+            match sourcework_runtime::persistence::timestamps::parse_db_timestamp(&updated_at) {
                 Ok(datetime) => {
                     timestamps.insert(id, datetime);
                 }
@@ -214,8 +213,7 @@ mod tests {
     #[test]
     fn test_parse_sqlite_datetime() {
         let datetime_str = "2024-01-15 10:30:45";
-        let result =
-            sourcework_runtime::persistence::timestamps::parse_db_timestamp(datetime_str);
+        let result = sourcework_runtime::persistence::timestamps::parse_db_timestamp(datetime_str);
         assert!(result.is_ok());
 
         let datetime_str_iso = "2024-01-15T10:30:45";

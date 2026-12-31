@@ -19,9 +19,7 @@ async fn fixture() -> (SqlitePool, Arc<ChatImageService>, tempfile::TempDir) {
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     sqlx::query(

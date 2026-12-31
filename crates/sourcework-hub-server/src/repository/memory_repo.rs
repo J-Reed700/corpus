@@ -14,12 +14,12 @@ use crate::scope::{
     decode_recall_cursor, encode_recall_cursor, parse_timestamp, required_timestamp,
     sensitivity_rank, sound_row, vault_ids_json,
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, FactKind, FactScope, GrantableSensitivity, HubError, HubResult, InstanceId, ListPage,
     MemoryFact, MemoryId, Provenance, RecallQuery, Trust, Validity, VaultId, VaultSelector,
 };
 use sourcework_hub::policy::EffectiveScope;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::memory_ledger::{
     MEMORY_POOL_SHARED_KINDS_SQL, MEMORY_POOL_SPACE_CHAT_FILTER_SQL, MEMORY_STATE_READY_FILTER_SQL,
 };

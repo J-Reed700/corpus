@@ -16,7 +16,9 @@ impl LearningRepository {
                 "Program changed or is no longer a draft; reload and retry.".into(),
             ));
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn prepare(
@@ -32,7 +34,8 @@ impl LearningRepository {
                 .bind(lesson_id)
                 .bind(program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Lesson not found in this program".into()))?;
         if LearningPreparation::parse(&row.get::<String, _>("preparation"))?
             == LearningPreparation::Ready
@@ -57,7 +60,8 @@ impl LearningRepository {
             .bind(lesson_id)
             .bind(program_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let outcome_id =
             crate::quiz_blueprints::ensure_lesson_outcome_in(&mut tx, program_id, lesson_id, None)
                 .await?;
@@ -74,7 +78,9 @@ impl LearningRepository {
             },
         )
         .await?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     pub async fn complete(&self, req: &CompleteLearningLessonRequestDto) -> Result<()> {
@@ -96,7 +102,10 @@ impl LearningRepository {
             .bind(next)
             .bind(&req.program_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }

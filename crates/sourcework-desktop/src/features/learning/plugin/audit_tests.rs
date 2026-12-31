@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use sourcework_core::domain::learning::claim_review::{LessonReview, LessonReviewState};
-use sourcework_runtime::persistence::Database;
 use sourcework_learning::repository::LearningRepository;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 use super::*;
@@ -63,9 +63,7 @@ async fn a_new_draft_written_while_the_hold_waits_for_the_write_lock_is_kept() {
         .unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_runtime::testing::sqlite::file_options(
-            &path,
-        ))
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(&path))
         .await
         .unwrap();
     let db = Database::new(pool.clone());

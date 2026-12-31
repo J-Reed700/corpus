@@ -75,7 +75,8 @@ pub async fn table_exists(connection: &mut SqliteConnection, table: &str) -> Res
         sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?")
             .bind(table)
             .fetch_one(connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(count > 0)
 }
 
@@ -102,7 +103,8 @@ pub async fn column_exists(
     let names: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info(?)")
         .bind(table)
         .fetch_all(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(names.iter().any(|name| name == column))
 }
 
@@ -125,7 +127,8 @@ pub async fn clear_table(tx: &mut WriteTx, table: &str) -> Result<()> {
     let quoted = quote_sqlite_identifier(table)?;
     sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {quoted}")))
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -147,7 +150,8 @@ pub async fn rebuild_fts5_index(tx: &mut WriteTx, table: &str) -> Result<()> {
         "INSERT INTO {quoted}({quoted}) VALUES('rebuild')"
     )))
     .execute(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -177,7 +181,8 @@ pub async fn distinct_checksums(connection: &mut SqliteConnection) -> Result<Vec
 pub async fn document_count(connection: &mut SqliteConnection) -> Result<i64> {
     let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM documents")
         .fetch_one(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(count)
 }
 
@@ -186,7 +191,8 @@ pub async fn has_schema_version_table(connection: &mut SqliteConnection) -> Resu
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='schema_version'",
     )
     .fetch_one(connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(count != 0)
 }
 

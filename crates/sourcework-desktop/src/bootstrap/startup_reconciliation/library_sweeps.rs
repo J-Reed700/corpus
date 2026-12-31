@@ -12,8 +12,8 @@ use crate::features::web::snapshots::WebPageSnapshotService;
 use sourcework_core::application::ports::ChatImagesPort;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::persistence::Database;
 
 /// Decide, once per start, whether the database behind `database` owns the files
 /// `files` names, and open `gate` if it does. Every cleanup that deletes a file

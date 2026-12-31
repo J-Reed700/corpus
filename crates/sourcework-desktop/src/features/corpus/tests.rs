@@ -24,9 +24,9 @@ use sourcework_core::domain::corpus::{
     CorpusCapabilities, CorpusEntryKind, CorpusIndexState, CorpusListMode, CorpusSearchMatchKind,
     CorpusSourceId,
 };
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::JobRuntime;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;

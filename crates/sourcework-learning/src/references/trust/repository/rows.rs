@@ -178,7 +178,10 @@ pub(in crate::references::trust) async fn delete_override(
     for bind in &binds {
         query = query.bind(bind);
     }
-    let done = query.execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let done = query
+        .execute(&mut **tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(done.rows_affected() > 0)
 }
 
@@ -241,7 +244,10 @@ pub(in crate::references::trust) async fn write_override(
             .bind(note)
             .bind(set_at),
     };
-    query.execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    query
+        .execute(&mut **tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

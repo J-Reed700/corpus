@@ -55,7 +55,11 @@ impl BatchItems {
                     .push_bind(target)
                     .push_bind("pending");
             });
-            query_builder.build().execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            query_builder
+                .build()
+                .execute(&mut **tx)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }
@@ -68,7 +72,8 @@ impl BatchItems {
         sqlx::query("SELECT * FROM batch_import_items WHERE job_id=? ORDER BY position")
             .bind(job_id)
             .fetch_all(connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .iter()
             .map(parse)
             .collect()
@@ -122,7 +127,8 @@ impl BatchItems {
         )
         .bind(job_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -147,7 +153,8 @@ impl BatchItems {
         )
         .bind(&item.id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         item.state = ItemState::Processing;
         Ok(Some(item))
@@ -182,7 +189,8 @@ impl BatchItems {
             .bind(state.as_str())
             .bind(item_id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -205,7 +213,8 @@ impl BatchItems {
             .bind(to_job)
             .bind(from_job)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 

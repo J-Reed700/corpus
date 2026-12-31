@@ -16,8 +16,8 @@ use sourcework_core::domain::learning::drills::{
     PatternRating, Score, Severity,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobStatus, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 async fn scalar(pool: &SqlitePool, sql: &str) -> Result<i64> {
@@ -76,7 +76,8 @@ async fn the_table_and_its_index_exist() -> Result<()> {
         "SELECT name FROM sqlite_master WHERE name LIKE 'learning_drill_attempts%' ORDER BY name",
     )
     .fetch_all(&pool)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         names,
         ["learning_drill_attempts", "learning_drill_attempts_drill"]
@@ -115,7 +116,8 @@ async fn a_row_must_agree_with_its_status() -> Result<()> {
     for (name, sql, accepted) in cases {
         sqlx::query("DELETE FROM learning_drill_attempts")
             .execute(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let result = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .execute(&pool)
             .await;
@@ -135,7 +137,8 @@ async fn deleting_a_drill_deletes_its_attempts() -> Result<()> {
     );
     sqlx::query("DELETE FROM learning_drills WHERE id='drill'")
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         scalar(&pool, "SELECT count(*) FROM learning_drill_attempts").await?,
         1

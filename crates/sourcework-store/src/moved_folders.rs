@@ -92,7 +92,8 @@ async fn text_columns(tx: &mut SqliteConnection) -> Result<Vec<(String, String)>
     )
     .bind(PROSE_COLUMN)
     .fetch_all(tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// One pass over a column that most often holds no such path, in place of
@@ -115,7 +116,10 @@ async fn mentions_any(
     for name in names {
         query = query.bind(name);
     }
-    Ok(query.fetch_one(tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+    Ok(query
+        .fetch_one(tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn update_column(
@@ -134,7 +138,8 @@ async fn update_column(
     .bind(to)
     .bind(MAIN_SEPARATOR.to_string())
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .rows_affected();
     for end in [MAIN_SEPARATOR, '"'] {
         changed += sqlx::query(AssertSqlSafe(format!(
@@ -144,7 +149,8 @@ async fn update_column(
         .bind(json_start(from, end)?)
         .bind(json_start(to, end)?)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected();
     }
     Ok(changed)

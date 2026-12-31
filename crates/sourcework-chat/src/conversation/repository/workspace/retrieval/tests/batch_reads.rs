@@ -1,6 +1,6 @@
 use super::*;
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::testing::query_counts::count_reads;
+use sourcework_runtime::persistence::Database;
 
 async fn fixture() -> ConversationRepository {
     fixture_with_pool().await.1

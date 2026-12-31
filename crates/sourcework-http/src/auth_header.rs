@@ -1,8 +1,8 @@
 //! Credentials on a request: the authentication header of a remote model
 //! server, and whether a redirect may keep one.
 
-use sourcework_core::shared::error::AppError;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use sourcework_core::shared::error::AppError;
 use url::Url;
 
 /// Request headers carrying one authentication header. The value is marked

@@ -16,11 +16,11 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_DIM;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 use sourcework_index::vector_index::{
     USearchVectorIndex, VectorIndexCompression, VectorQuantization,
 };
+use sourcework_runtime::persistence::Database;
 use sourcework_store::embedding::{generation, prepare};
 use std::{
     collections::HashSet,

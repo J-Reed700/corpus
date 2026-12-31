@@ -127,7 +127,8 @@ mod tests {
                 sqlx::query("DELETE FROM documents WHERE id = ?")
                     .bind(id)
                     .execute(&pool)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok::<(), AppError>(())
             }
         };
@@ -160,7 +161,8 @@ mod tests {
                 sqlx::query("DELETE FROM documents WHERE id = ?")
                     .bind(id)
                     .execute(&pool)
-                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok::<(), AppError>(())
             }
         };

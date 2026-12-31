@@ -7,11 +7,11 @@ use super::{
     lock_unpoisoned, panic_text, until_cancelled, JobContext, JobRuntime, Kind, Subjects,
     INTERNAL_ERROR, INTERNAL_ERROR_MESSAGE, REPEATED_FAILURE, WAITING_TURN,
 };
+use futures::FutureExt;
 use sourcework_core::shared::{
     error::{AppError, ErrorClass, Result},
     ipc::ErrorCode,
 };
-use futures::FutureExt;
 use std::{
     collections::HashMap,
     future::Future,

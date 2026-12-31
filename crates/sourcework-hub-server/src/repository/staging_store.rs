@@ -11,9 +11,9 @@
 use crate::scope::vault_ids_json;
 use chrono::Utc;
 use sha2::{Digest, Sha256};
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{ClientId, HubError, HubResult, VaultSelector};
 use sourcework_hub::policy::WriteScope;
+use sourcework_runtime::persistence::Database;
 use sqlx::{QueryBuilder, Row, Sqlite};
 use std::collections::HashSet;
 

@@ -1211,7 +1211,8 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
             sqlx::query_scalar("SELECT retry_not_before FROM jobs WHERE id=?")
                 .bind(&job.id)
                 .fetch_one(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let wait = not_before
             .map(|at| at - chrono::Utc::now().timestamp_millis())
@@ -1234,7 +1235,8 @@ async fn live_retry_saved_lesson_through_publication() -> Result<()> {
     )
     .bind(&job.id)
     .fetch_all(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     for lesson in &held {
         let review =

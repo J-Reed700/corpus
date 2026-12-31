@@ -67,7 +67,8 @@ pub(super) async fn schedule_in(
     .bind(key.0)
     .bind(key.1)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.as_ref().map(schedule_of))
 }
 

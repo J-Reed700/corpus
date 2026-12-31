@@ -58,7 +58,10 @@ pub async fn run_migrations_reporting(db: &Database) -> Result<bool> {
 
     // Migrations may create or change indexes; let SQLite refresh only the
     // planner statistics that its bounded optimizer considers useful.
-    sqlx::query("PRAGMA optimize").execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("PRAGMA optimize")
+        .execute(&mut *tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     for version in reconciled {
@@ -82,7 +85,8 @@ async fn migrations_up_to_date(db: &Database, migrator: &Migrator) -> Result<boo
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
     )
     .fetch_one(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if has_table == 0 {
         read.commit().await?;
         return Ok(false);
@@ -91,7 +95,8 @@ async fn migrations_up_to_date(db: &Database, migrator: &Migrator) -> Result<boo
     let rows: Vec<(i64, Vec<u8>, bool)> =
         sqlx::query_as("SELECT version, checksum, success FROM _sqlx_migrations")
             .fetch_all(&mut *read)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     let mut stored: HashMap<i64, (Vec<u8>, bool)> = HashMap::with_capacity(rows.len());
@@ -128,7 +133,8 @@ pub(crate) async fn reconcile_line_endings(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
     )
     .fetch_one(&mut **tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if has_table == 0 {
         return Ok(Vec::new());
     }
@@ -136,7 +142,8 @@ pub(crate) async fn reconcile_line_endings(
     let stored: HashMap<i64, Vec<u8>> =
         sqlx::query_as::<_, (i64, Vec<u8>)>("SELECT version, checksum FROM _sqlx_migrations")
             .fetch_all(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .collect();
 
@@ -161,7 +168,8 @@ pub(crate) async fn reconcile_line_endings(
         .bind(migration.version)
         .bind(checksum.as_slice())
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if updated.rows_affected() == 1 {
             reconciled.push(migration.version);
         }

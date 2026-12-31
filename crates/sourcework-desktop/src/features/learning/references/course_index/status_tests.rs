@@ -6,9 +6,9 @@ use super::tests::{builds, course, indexes, pages};
 use super::*;
 use crate::features::learning::tests;
 use crate::infrastructure::passage_index::testing::{FakeEmbedder, FixedEmbedders};
-use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{JobStatus, JobStore};
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::{JobStatus, JobStore};
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 #[tokio::test]

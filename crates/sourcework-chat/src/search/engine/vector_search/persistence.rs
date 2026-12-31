@@ -18,8 +18,8 @@ use super::repository::read_source_stamp;
 use sourcework_core::application::ports::VectorSearchPort;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_runtime::persistence::Database;
 use sourcework_index::vector_index::USearchVectorIndex;
+use sourcework_runtime::persistence::Database;
 
 /// Backoff after a failed background flush so an I/O error never busy-spins.
 const FLUSH_ERROR_BACKOFF: Duration = Duration::from_secs(5);
@@ -301,9 +301,10 @@ async fn hydrate_content(
         };
         cursor = last.clone();
         filled +=
-            index.hydrate_content(rows.into_iter().map(|id| {
-                sourcework_runtime::persistence::embedding_encoding::vector_key(&id)
-            }));
+            index
+                .hydrate_content(rows.into_iter().map(|id| {
+                    sourcework_runtime::persistence::embedding_encoding::vector_key(&id)
+                }));
     }
     read.commit().await?;
     Ok(filled)

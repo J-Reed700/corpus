@@ -26,7 +26,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(exists)
     }
@@ -37,7 +38,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(exists)
     }
@@ -92,7 +94,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(document_id)
         .fetch_optional(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .flatten();
         read.commit().await?;
         Ok(owner)
@@ -105,7 +108,8 @@ impl DocumentScopePort for SqliteDocumentScope {
         )
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(owned)
     }
@@ -121,7 +125,8 @@ impl DocumentScopePort for SqliteDocumentScope {
              ORDER BY d.rowid",
         )
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(orphaned)
     }
@@ -143,7 +148,8 @@ async fn assign_documents_in(
         .bind(&now)
         .bind(scope)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -162,7 +168,8 @@ async fn set_conversation_owner_in(
         .bind(conversation_id)
         .bind(scope)
         .execute(&mut **tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

@@ -1229,7 +1229,10 @@ sourcework-mcp = { path = "../sourcework-mcp" }
                 .into_iter()
                 .map(|(_, pkg)| pkg)
                 .collect();
-        assert_eq!(found, vec!["sourcework-core", "sourcework-hub", "sourcework-mcp"]);
+        assert_eq!(
+            found,
+            vec!["sourcework-core", "sourcework-hub", "sourcework-mcp"]
+        );
     }
 
     #[test]

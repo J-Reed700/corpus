@@ -82,7 +82,8 @@ impl LearningRecallRepository {
             sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .flatten();
         let Some(deck_id) = deck_id else {
             tx.commit().await?;
@@ -101,14 +102,16 @@ impl LearningRecallRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
         let valid_versions: std::collections::HashSet<String> =
             sqlx::query_scalar("SELECT id FROM learning_source_versions WHERE program_id=?")
                 .bind(program_id)
                 .fetch_all(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .into_iter()
                 .collect();
         for row in rows {
@@ -165,7 +168,9 @@ impl LearningRecallRepository {
             .insert_in(&mut tx)
             .await?;
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 }
 
@@ -174,7 +179,8 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() != 1 {
         return Err(AppError::NotFound(
             "Active learning program not found.".into(),

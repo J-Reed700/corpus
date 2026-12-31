@@ -24,8 +24,8 @@ use sourcework_core::domain::learning::drills::{
     LessonSentence, Material, Origin, PatternRating, Proof, LANGUAGES,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 /// The text as it reads inside a JSON string.
@@ -303,7 +303,8 @@ async fn the_drill_names_the_lesson_it_was_built_from_while_the_lesson_is_there(
     sqlx::query("UPDATE learning_lessons SET title='Sleep, renamed' WHERE id=?")
         .bind(&lessons[1])
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         review::result(&database, &attempt_id).await?.drill.lesson,
         named("Sleep, renamed")
@@ -313,7 +314,8 @@ async fn the_drill_names_the_lesson_it_was_built_from_while_the_lesson_is_there(
         .bind(&program)
         .bind(&lessons[1])
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         review::result(&database, &attempt_id).await?.drill.lesson,
         None

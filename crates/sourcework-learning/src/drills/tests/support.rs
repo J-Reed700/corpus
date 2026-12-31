@@ -32,8 +32,8 @@ use sourcework_core::domain::learning::drills::{
     LessonBrief, LessonSentence, LineSpan, Material, PatternDue, Proof, Severity,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobContext, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -1080,11 +1080,15 @@ pub(super) async fn stock_on(db: &Database, id: &str, spec: &DrillSpec) -> Resul
 pub(super) async fn built_drill(pool: &SqlitePool) -> Result<Option<StoredDrill>> {
     let id: Option<String> = sqlx::query_scalar("SELECT id FROM learning_drills")
         .fetch_optional(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let Some(id) = id else {
         return Ok(None);
     };
-    let mut connection = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     repository::find_in(&mut connection, &id).await
 }
 

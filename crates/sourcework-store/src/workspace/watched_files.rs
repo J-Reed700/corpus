@@ -43,7 +43,8 @@ impl WatchedFileRepository {
         )
         .bind(serde_json::to_string(paths)?)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -72,7 +73,8 @@ impl WatchedFileRepository {
         )
         .bind(document_id)
         .fetch_optional(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let sources = match in_app {
             Some(in_app) => OtherSources {
                 files: sqlx::query_scalar(
@@ -81,7 +83,8 @@ impl WatchedFileRepository {
                 .bind(document_id)
                 .bind(path)
                 .fetch_all(&mut *read)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                 in_app,
             },
             None => OtherSources::default(),
@@ -105,7 +108,8 @@ impl WatchedFileRepository {
         .bind(file.stamp.modified_ms)
         .bind(&file.document_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }

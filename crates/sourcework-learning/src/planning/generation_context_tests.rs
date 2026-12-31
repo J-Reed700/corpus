@@ -11,8 +11,8 @@ use crate::{
     lesson_drafts,
     tests::{fixture, pool},
 };
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::RecoveryPolicy;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 fn prepared(lesson: &str) -> PreparedLearningLesson {
@@ -327,7 +327,8 @@ impl Course {
         sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(id)
             .execute(&self.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -504,7 +505,8 @@ async fn a_lesson_whose_own_row_stopped_being_an_outline_lesson_is_refused() -> 
             .bind(completed)
             .bind(&target)
             .execute(&course.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert!(
             course.publish(&job, &target).await.is_err(),
             "{state} with completed={completed} was published"
@@ -513,7 +515,8 @@ async fn a_lesson_whose_own_row_stopped_being_an_outline_lesson_is_refused() -> 
             sqlx::query_scalar("SELECT preparation FROM learning_lessons WHERE id=?")
                 .bind(&target)
                 .fetch_one(&course.pool)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(preparation, "outline");
     }
     Ok(())

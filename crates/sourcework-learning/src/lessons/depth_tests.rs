@@ -84,7 +84,8 @@ impl Seeded {
             sqlx::query_scalar("SELECT content_revision FROM learning_programs WHERE id=?")
                 .bind(&self.program_id)
                 .fetch_one(&self.pool)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         )
     }
 
@@ -94,7 +95,8 @@ impl Seeded {
             .bind(status)
             .bind(&self.program_id)
             .execute(&self.pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 

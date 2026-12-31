@@ -154,7 +154,8 @@ impl LearningPracticalRepository {
             .bind(&request.program_id)
             .bind(session_id)
             .fetch_optional(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid("Practice session does not belong to this program."));
             }
@@ -445,7 +446,8 @@ impl LearningPracticalRepository {
                 .bind(&request.run_id)
                 .bind(&request.program_id)
                 .fetch_optional(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Practical run not found".into()));
         }
@@ -466,7 +468,8 @@ impl LearningPracticalRepository {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         cleanup_record(&row)
     }

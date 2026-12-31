@@ -130,8 +130,8 @@ mod tests {
     use sourcework_core::domain::entities::Document;
     use sourcework_core::domain::value_objects::checksum::Checksum;
     use sourcework_core::shared::error::Result;
-    use sourcework_runtime::persistence::Page;
     use sourcework_core::shared::types::{DocumentId, ValidatedFilePath};
+    use sourcework_runtime::persistence::Page;
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;

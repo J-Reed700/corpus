@@ -27,13 +27,13 @@ use sourcework_core::shared::constants::{
     DEFAULT_KEYWORD_FUSION_WEIGHT, DEFAULT_VECTOR_FUSION_WEIGHT,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Degradation, GrantableSensitivity, HubError, HubResult, InstanceId, Passage, PassageQuery,
     SearchPage, Sensitivity, VaultId, VaultSelector,
 };
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::PassageSearch;
+use sourcework_runtime::persistence::Database;
 use std::collections::{BTreeSet, HashSet};
 use std::num::NonZeroUsize;
 use std::sync::Arc;

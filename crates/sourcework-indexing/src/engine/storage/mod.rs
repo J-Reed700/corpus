@@ -195,7 +195,8 @@ impl IndexStorageTrait for IndexStorage {
         )
         .bind(document_id)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids)
     }

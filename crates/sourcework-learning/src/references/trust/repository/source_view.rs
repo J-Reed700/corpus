@@ -15,10 +15,16 @@ pub(in crate::references::trust) struct Version {
 }
 
 fn version(row: &sqlx::sqlite::SqliteRow) -> Result<Version> {
-    let added_by: String = row.try_get("added_by").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let added_by: String = row
+        .try_get("added_by")
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(Version {
-        source_id: row.try_get("source_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-        version_id: row.try_get("version_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        source_id: row
+            .try_get("source_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        version_id: row
+            .try_get("version_id")
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         added_by: AddedBy::from_column(&added_by).ok_or_else(|| {
             AppError::InternalError(format!("Unknown source origin \"{added_by}\"."))
         })?,
@@ -80,7 +86,10 @@ async fn latest<T: serde::de::DeserializeOwned>(
         query = query.bind(*value);
     }
     let mut read = database.begin_read().await?;
-    let row = query.fetch_optional(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let row = query
+        .fetch_optional(&mut *read)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     row.map(|row| from_json(&row.get::<String, _>("judgement"), column))
         .transpose()
@@ -116,7 +125,8 @@ pub(in crate::references::trust) async fn version_of(
     .bind(program_id)
     .bind(version_id)
     .fetch_optional(&mut *read)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     row.as_ref().map(version).transpose()
 }

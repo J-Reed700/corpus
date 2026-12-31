@@ -11,7 +11,8 @@ pub async fn mark_interrupted_verifications(db: &Database) -> Result<u64, AppErr
            AND json_extract(metadata, '$.verification.pending') = 1",
     )
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(result.rows_affected())
 }
@@ -25,7 +26,8 @@ pub async fn fail_unfinished_turns(db: &Database, resuming_json: String) -> Resu
     )
     .bind(resuming_json)
     .execute(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(result.rows_affected())
 }

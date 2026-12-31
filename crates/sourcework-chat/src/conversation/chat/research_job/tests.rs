@@ -10,8 +10,8 @@ use sourcework_core::application::ports::llm_port::{
 };
 use sourcework_core::domain::conversation::{ChatModelChoice, MessageRole};
 use sourcework_core::domain::models::model_ref::ModelRef;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
 use std::time::Duration;
 use tokio::sync::Notify;
 
@@ -38,10 +38,7 @@ async fn until(mut done: impl FnMut() -> bool) {
     .expect("waited too long");
 }
 
-async fn finished(
-    jobs: &JobRuntime,
-    id: &str,
-) -> sourcework_runtime::jobs::JobRecord {
+async fn finished(jobs: &JobRuntime, id: &str) -> sourcework_runtime::jobs::JobRecord {
     tokio::time::timeout(WAIT, async {
         loop {
             let job = jobs.store().get(id).await.unwrap();

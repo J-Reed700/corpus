@@ -18,10 +18,8 @@ use sourcework_core::application::ports::llm_port::{CompletionRequest, Completio
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::learning::drills::Proof;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_runtime::jobs::{Backoff, JobRuntime, JobStatus, JobStore, NewJob, RecoveryPolicy};
 use sourcework_runtime::persistence::Database;
-use sourcework_runtime::jobs::{
-    Backoff, JobRuntime, JobStatus, JobStore, NewJob, RecoveryPolicy,
-};
 use sqlx::SqlitePool;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;

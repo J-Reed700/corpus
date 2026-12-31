@@ -87,7 +87,8 @@ impl ConversationRepository {
         .bind(CATALOG_HEADINGS)
         .bind(&scope)
         .fetch_all(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let mut catalog = Vec::new();
         for (id, name, opening, source_context, headings) in rows {
@@ -130,7 +131,8 @@ impl ConversationRepository {
         )
         .bind(scope)
         .fetch_one(&mut *read)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let (Some(chars), Some(chunks)) = (chars, chunks) else {
             return Ok(None);
@@ -239,7 +241,11 @@ impl ConversationRepository {
                 .push_bind(&scope)
                 .push("))) WHERE tier = 0 OR body_hit ORDER BY tier, ROW_NUMBER() OVER (PARTITION BY document_id, tier ORDER BY chunk_index, id), document_id LIMIT ")
                 .push_bind(per_identifier as i64);
-            let rows: Vec<PassageRow> = q.build_query_as().fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let rows: Vec<PassageRow> = q
+                .build_query_as()
+                .fetch_all(&mut *read)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             passages.extend(
                 rows.into_iter()
                     .filter(|row| seen.insert(row.0.clone()))
@@ -320,7 +326,8 @@ impl ConversationRepository {
             sqlx::query_scalar("SELECT space_id FROM conversations WHERE id = ?")
                 .bind(conversation_id)
                 .fetch_optional(&mut *conn)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some(space_id) = space_id.filter(|id| !id.trim().is_empty()) else {
             return Ok(None);
         };
@@ -337,7 +344,8 @@ impl ConversationRepository {
         )
         .bind(conversation_id)
         .fetch_all(&mut *conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         ids.extend(attachments);
         Ok(Some((space_id, ids)))
     }
@@ -374,7 +382,8 @@ impl ConversationRepository {
         .bind(space_id)
         .bind(space_id)
         .fetch_all(connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(ids.into_iter().collect())
     }
 
@@ -437,7 +446,12 @@ impl ConversationRepository {
             // gives a stable order rather than whatever SQLite happens to emit.
             qb.push(" ORDER BY d.modified_at DESC, d.file_name ASC LIMIT ")
                 .push_bind(i64::try_from(limit).unwrap_or(i64::MAX));
-            rows.extend(qb.build_query_as().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?);
+            rows.extend(
+                qb.build_query_as()
+                    .fetch_all(&mut *tx)
+                    .await
+                    .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            );
         }
         tx.commit().await?;
 
@@ -481,8 +495,11 @@ impl ConversationRepository {
                 separated.push_bind(id);
             }
             query.push(")");
-            let rows: Vec<PassageLocationRow> =
-                query.build_query_as().fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let rows: Vec<PassageLocationRow> = query
+                .build_query_as()
+                .fetch_all(&mut *read)
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             for (id, document_name, section, page, from_ocr) in rows {
                 let location = PassageLocation {
                     document_name,

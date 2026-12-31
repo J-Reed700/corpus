@@ -11,8 +11,8 @@ use sourcework_core::domain::git_review::{
     CommitId, ComparisonSpec, FileChange, GeneratedReason, RepoPath, ReviewId, ReviewState,
     SnapshotId,
 };
-use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use std::collections::HashMap;
 
 fn save_error(error: impl std::fmt::Display) -> AppError {

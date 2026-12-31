@@ -8,8 +8,8 @@ use crate::{
 };
 use serde_json::json;
 use sourcework_core::shared::error::ErrorClass;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobStore, RecoveryPolicy};
+use sourcework_runtime::persistence::Database;
 
 /// Records an outage the way the runtime does after a failed attempt.
 async fn defer(db: &Database, id: &str, error: AppError) -> Result<()> {
@@ -145,7 +145,8 @@ async fn outage_schedule_and_checkpoints_survive_reopen_and_cancellation_wins() 
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job) = repository_tests::queued_job(&db).await;
     let program = LearningRepository::new(db.clone())
@@ -171,7 +172,8 @@ async fn outage_schedule_and_checkpoints_survive_reopen_and_cancellation_wins() 
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())
@@ -188,7 +190,8 @@ async fn outage_schedule_and_checkpoints_survive_reopen_and_cancellation_wins() 
     sqlx::query("UPDATE jobs SET retry_not_before=0 WHERE id=?")
         .bind(&job.id)
         .execute(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(JobStore::new(db.clone())
         .due(LESSON_PREPARATION)
         .await?
@@ -236,7 +239,8 @@ async fn outage_schedule_and_checkpoints_survive_reopen_and_cancellation_wins() 
         sqlx::query("UPDATE jobs SET retry_not_before=0 WHERE id=?")
             .bind(&job.id)
             .execute(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert!(JobStore::new(db.clone()).claim(&job.id).await?.is_some());
     }
     defer(
@@ -330,7 +334,8 @@ async fn source_limit_failure_retries_after_restart_without_losing_saved_checks(
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job) = repository_tests::queued_job(&db).await;
     let program = LearningRepository::new(db.clone())
@@ -390,7 +395,8 @@ async fn source_limit_failure_retries_after_restart_without_losing_saved_checks(
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     let retry = repo

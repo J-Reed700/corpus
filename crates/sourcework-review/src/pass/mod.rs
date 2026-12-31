@@ -33,8 +33,8 @@ pub use job::{PassRequest, KIND};
 
 use futures::future::BoxFuture;
 use sourcework_core::application::ports::llm_port::PinnedModel;
-use sourcework_runtime::jobs::JobRuntime;
 use sourcework_core::shared::Result;
+use sourcework_runtime::jobs::JobRuntime;
 use std::sync::{Arc, OnceLock};
 
 /// The model a pass reads with: the one the review's chat runs on, pinned for

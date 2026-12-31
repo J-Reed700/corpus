@@ -76,7 +76,8 @@ async fn ordinal_of(
     .bind(form_id)
     .bind(item_id)
     .fetch_optional(&mut *connection)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| invalid("That question is not part of this quiz."))
 }
 
@@ -88,7 +89,8 @@ impl LearningAssessmentRepository {
         let rows = sqlx::query("SELECT * FROM learning_assessment_grade_contests WHERE form_id=?")
             .bind(form_id)
             .fetch_all(&mut *connection)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut contests = HashMap::new();
         for row in rows {
             let first: KeptGrade = decode(row.get("first_results_json")).unwrap_or_default();
@@ -294,7 +296,9 @@ impl LearningAssessmentRepository {
                 }
             }
         }
-        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
+        tx.commit()
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Count an item as right after its regrade was upheld. Labelled, kept
@@ -383,7 +387,8 @@ impl LearningAssessmentRepository {
         .bind(&req.form_id)
         .bind(ordinal)
         .fetch_one(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !parse_format(&format)?.is_keyed() {
             return Err(invalid(
                 "Written answers are contested, not reported: use “I think I was right”.",

@@ -29,11 +29,10 @@ mod tests {
         sourcework_runtime::testing::sqlite::write_migrated(&db_path)
             .await
             .unwrap();
-        let pool = SqlitePool::connect_with(
-            sourcework_runtime::testing::sqlite::file_options(&db_path),
-        )
-        .await
-        .unwrap();
+        let pool =
+            SqlitePool::connect_with(sourcework_runtime::testing::sqlite::file_options(&db_path))
+                .await
+                .unwrap();
 
         // Production enables foreign keys (database/connection.rs); without
         // it these tests would not observe cascade or constraint behaviour.

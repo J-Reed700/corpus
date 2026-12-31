@@ -38,7 +38,9 @@ pub(crate) async fn snapshot(
     let mut tx = database.begin_read().await?;
     guards::require_exportable(&mut tx, program_id).await?;
     let input = snapshot_on(&mut tx, program_id, options).await?;
-    tx.commit().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.commit()
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(input)
 }
 
@@ -224,7 +226,8 @@ pub(super) async fn source_library(
         sqlx::query("SELECT id,full_text FROM learning_source_versions WHERE program_id=?")
             .bind(program_id)
             .fetch_all(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let source_bodies: HashMap<String, String> = source_rows
         .into_iter()
         .map(|row| (row.get("id"), row.get("full_text")))
@@ -353,7 +356,10 @@ mod tests {
                 source_body_redistribution_confirmed: true,
             },
         };
-        let held = pool.acquire().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let held = pool
+            .acquire()
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut read = Box::pin(snapshot(&db, &request.program_id, &request.options));
         assert!(futures::poll!(&mut read).is_pending());
         let mut writer = Box::pin(pool.acquire());
@@ -361,17 +367,22 @@ mod tests {
         drop(held);
         let write = async {
             let mut connection = writer.await?;
-            let mut tx = connection.begin().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            let mut tx = connection
+                .begin()
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
                 .bind(&program.summary.id)
                 .execute(&mut *tx)
-                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .await
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             sqlx::query(
                 "UPDATE learning_lessons SET completed=1,curriculum_state='completed' WHERE id=?",
             )
             .bind(&program.modules[0].lessons[0].id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await
         };
         let (read, written) = tokio::join!(read, write);
@@ -450,7 +461,8 @@ mod tests {
             .bind(&job)
             .bind(&program.summary.id)
             .execute(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let error = snapshot(
             &db,
             &program.summary.id,
@@ -467,7 +479,8 @@ mod tests {
         sqlx::query("UPDATE jobs SET status='failed',finished_at=2 WHERE id=?")
             .bind(&job)
             .execute(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert!(snapshot(
             &db,
             &program.summary.id,

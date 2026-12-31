@@ -5,11 +5,11 @@ use crate::scope::{
 };
 use async_trait::async_trait;
 use chrono::Utc;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, Grant, GrantableSensitivity, HubError, HubResult, TokenDigest,
 };
 use sourcework_hub::ports::GrantStore;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 use std::str::FromStr;
 

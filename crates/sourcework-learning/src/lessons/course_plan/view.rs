@@ -8,8 +8,8 @@ use super::repository::{
 use super::PlannedLesson;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::Result;
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::JobStatus;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "snake_case")]

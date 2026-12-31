@@ -80,7 +80,8 @@ impl LearningPracticeRepository {
         .bind(&req.source_id)
         .bind(&req.version_id)
         .fetch_optional(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if found.is_none() {
             return Err(AppError::NotFound("Frozen source version not found".into()));
         }

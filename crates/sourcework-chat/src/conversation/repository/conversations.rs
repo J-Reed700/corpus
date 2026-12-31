@@ -12,9 +12,9 @@ use sourcework_core::domain::conversation::{
     ChatModelChoice, CompactionRecord, Conversation, ConversationAggregate,
 };
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::types::ConversationId;
 use sourcework_runtime::persistence::Page;
 use sourcework_runtime::persistence::WriteTx;
-use sourcework_core::shared::types::ConversationId;
 use sourcework_store::file_intents::{record_releases_sql, run_id, FileStore};
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;

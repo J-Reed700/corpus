@@ -7,7 +7,8 @@ async fn require_program(connection: &mut SqliteConnection, program_id: &str) ->
     let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
         .bind(program_id)
         .fetch_optional(&mut *connection)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     match exists {
         Some(_) => Ok(()),
         None => Err(AppError::NotFound("Learning program not found".into())),
@@ -109,12 +110,24 @@ pub(crate) async fn profile_in(
     row.map(|row| {
         Ok::<_, AppError>(LearningPracticeProfileDto {
             program_id: program_id.to_owned(),
-            details: row.try_get("details").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-            language: row.try_get("language").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-            interview_at: row.try_get("interview_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-            company: row.try_get("company").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-            role: row.try_get("role").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
-            revision: row.try_get("revision").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            details: row
+                .try_get("details")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            language: row
+                .try_get("language")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            interview_at: row
+                .try_get("interview_at")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            company: row
+                .try_get("company")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            role: row
+                .try_get("role")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            revision: row
+                .try_get("revision")
+                .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         })
     })
     .transpose()

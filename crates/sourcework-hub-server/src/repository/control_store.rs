@@ -11,11 +11,11 @@ use crate::scope::{
     parse_sensitivity,
 };
 use chrono::Utc;
-use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     AuditOutcomeClass, ClientId, Grant, GrantableSensitivity, HubError, HubResult, MemoryExposure,
     MemoryVisibilityTarget, Sensitivity, VaultId, VaultMeta,
 };
+use sourcework_runtime::persistence::Database;
 use sourcework_store::memory_ledger::{
     memory_shared_space_sql, MEMORY_CURRENT_FILTER_SQL, MEMORY_STATE_READY_FILTER_SQL,
 };

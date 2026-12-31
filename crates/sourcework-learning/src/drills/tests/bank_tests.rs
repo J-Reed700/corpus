@@ -15,8 +15,8 @@ use crate::tests::pool;
 use serde_json::json;
 use sourcework_core::domain::learning::drills::{targets, Drill, Material, PatternDue};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobRecord, JobStatus, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 /// A ready drill for the bank: code in python, of a course and a lesson of it, built at a time.
@@ -91,7 +91,8 @@ impl<'a> Ready<'a> {
             .bind(self.at)
             .bind(self.id)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -238,7 +239,8 @@ async fn the_oldest_ready_drill_of_the_shelf_built_from_a_lesson_is_taken_and_ma
     let taken_at: Option<i64> =
         sqlx::query_scalar("SELECT taken_at FROM learning_drills WHERE id='older'")
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(taken_at, one.drill.taken_at);
 
     let two = take(&database, shelf, None)

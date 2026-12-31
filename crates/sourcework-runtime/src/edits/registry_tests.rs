@@ -6,8 +6,8 @@ use serde_json::Value;
 use super::kind::{Change, ContentKind, EditReactor, Loaded, Reaction};
 use super::registry::EditRegistry;
 use super::types::{Consequence, FieldProblem};
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::{Reading, WriteTx};
+use sourcework_core::shared::error::{AppError, Result};
 
 struct FakeKind(&'static str);
 

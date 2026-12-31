@@ -290,9 +290,7 @@ impl Container {
                 })),
         );
 
-        let jobs = sourcework_runtime::jobs::JobRuntime::new(
-            modules.core.database().clone(),
-        );
+        let jobs = sourcework_runtime::jobs::JobRuntime::new(modules.core.database().clone());
         let content_edits = sourcework_learning::edits::content_edits(modules.core.database())?;
         let web_snapshot_events = Arc::new(crate::features::web::snapshots::AppEvents::default());
         let web_page_snapshots = crate::features::web::di::build_page_snapshots(

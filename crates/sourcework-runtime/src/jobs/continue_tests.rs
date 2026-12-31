@@ -2,14 +2,12 @@
 //! attempt for what is left, with its saved work; a retry still admits only
 //! failed, interrupted or cancelled jobs.
 use super::*;
-use sourcework_core::shared::error::{AppError, Result};
 use crate::persistence::Database;
 use serde_json::json;
+use sourcework_core::shared::error::{AppError, Result};
 
 async fn pool() -> sqlx::SqlitePool {
-    crate::testing::sqlite::migrated_in_memory()
-        .await
-        .unwrap()
+    crate::testing::sqlite::migrated_in_memory().await.unwrap()
 }
 
 async fn continued(

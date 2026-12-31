@@ -35,7 +35,8 @@ fn assert_not_found<T: std::fmt::Debug>(result: Result<T>) {
 async fn programs(pool: &SqlitePool) -> Result<i64> {
     Ok(sqlx::query_scalar("SELECT COUNT(*) FROM learning_programs")
         .fetch_one(pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Creates a program, exports it and returns the pack path.
@@ -166,7 +167,8 @@ async fn only_a_pending_preview_can_be_cancelled_or_applied() -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_pack_import_previews WHERE id=?")
             .bind(&pending.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status, "applied");
     assert_invalid(packs.apply(&apply_request(&pending)).await);
     assert_eq!(programs(&pool).await?, before + 1);
@@ -195,7 +197,8 @@ async fn a_pack_rewritten_after_preview_is_not_applied() -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_pack_import_previews WHERE id=?")
             .bind(&previewed.id)
             .fetch_one(&pool)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         status, "pending",
         "a refused apply leaves the preview pending"

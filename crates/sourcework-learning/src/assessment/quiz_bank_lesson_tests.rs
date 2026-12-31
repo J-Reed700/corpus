@@ -14,8 +14,8 @@ use crate::{
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_runtime::persistence::Database;
 use sourcework_runtime::jobs::{JobContext, JobHandler, JobOutcome, JobStore};
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
@@ -742,7 +742,8 @@ async fn unverified_claims_are_stripped_from_material_and_exclude_seed_and_bank_
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_blocks WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     )
     .unwrap();
     assert!(block_count > 0);
@@ -750,7 +751,8 @@ async fn unverified_claims_are_stripped_from_material_and_exclude_seed_and_bank_
         sqlx::query_scalar("SELECT body FROM learning_blocks WHERE lesson_id=? AND ordinal=0")
             .bind(lesson_id)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let poisoned_sentence = "The recommended access token lifetime is 300 seconds.";
     let clean_sentence = "Verified systems separate public configuration from private keys.";
     let new_body = format!("{clean_sentence} {poisoned_sentence}");
@@ -758,7 +760,8 @@ async fn unverified_claims_are_stripped_from_material_and_exclude_seed_and_bank_
         .bind(&new_body)
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let _ = block0_body;
 
     // Seed claim ledger review row + unverified claim on block 0 and seed question 0.
@@ -937,7 +940,8 @@ async fn unverified_material_checks_span_quotes_unlinked_bank_items_and_partial_
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_blocks WHERE lesson_id=?")
             .bind(lesson_id)
             .fetch_one(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     )
     .unwrap();
     let verified_first = "Verified systems rotate client keys using explicit kid headers.";
@@ -948,7 +952,8 @@ async fn unverified_material_checks_span_quotes_unlinked_bank_items_and_partial_
         .bind(&new_body)
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     sqlx::query(
         "INSERT OR REPLACE INTO learning_lesson_reviews(lesson_id,program_id,job_id,state,revision,draft_sha256,checker_model,opened_at,updated_at) VALUES(?,?,?,'ready',1,'sha','m',?,?)",
@@ -1148,7 +1153,8 @@ async fn unverified_material_checks_span_quotes_unlinked_bank_items_and_partial_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&seed0_id)
             .fetch_one(&mut *tx2)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status_partial, "disputed");
 
     // Confirming `c-q-expl` restores `'agreed'`, and reopening flips back to `'disputed'`.
@@ -1170,7 +1176,8 @@ async fn unverified_material_checks_span_quotes_unlinked_bank_items_and_partial_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&seed0_id)
             .fetch_one(&mut *tx2)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status_agreed, "agreed");
 
     crate::lessons::claim_reviews::repository::append_for_test_in(
@@ -1188,7 +1195,8 @@ async fn unverified_material_checks_span_quotes_unlinked_bank_items_and_partial_
         sqlx::query_scalar("SELECT review_status FROM learning_assessment_candidates WHERE id=?")
             .bind(&seed0_id)
             .fetch_one(&mut *tx2)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status_reopened, "disputed");
     tx2.commit().await?;
     Ok(())
@@ -1217,7 +1225,8 @@ async fn lesson_material_strips_code_fences_and_preserves_verbatim_contiguous_ru
         .bind(&raw_body)
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let now = 1_700_000_000_000i64;
     sqlx::query(
         "INSERT OR REPLACE INTO learning_lesson_reviews(lesson_id,program_id,job_id,state,revision,draft_sha256,checker_model,opened_at,updated_at) VALUES(?,?,?,'ready',1,'sha','m',?,?)",
@@ -1366,7 +1375,8 @@ async fn block_dominated_by_no_source_claims_excludes_orphan_scenario_and_taints
         .bind(&block0_body)
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut clean_ordinal = None;
     let blocks: Vec<(i64,)> = sqlx::query_as(
@@ -1374,7 +1384,8 @@ async fn block_dominated_by_no_source_claims_excludes_orphan_scenario_and_taints
     )
     .bind(lesson_id)
     .fetch_all(&mut *tx)
-    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let Some((ord,)) = blocks.first() {
         clean_ordinal = Some(*ord);
         let clean_claim_text =
@@ -1384,7 +1395,8 @@ async fn block_dominated_by_no_source_claims_excludes_orphan_scenario_and_taints
             .bind(lesson_id)
             .bind(ord)
             .execute(&mut *tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let cid = ClaimId("c-clean".into());
         crate::lessons::claim_reviews::repository::append_for_test_in(
             &mut tx,
@@ -1550,7 +1562,8 @@ async fn consistent_claims_count_as_grounded_against_minority_unverified_claims(
         .bind(&body0)
         .bind(lesson_id)
         .execute(&mut *tx)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let prov = EventProvenance {
         actor: Actor::Machine,

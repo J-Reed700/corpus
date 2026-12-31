@@ -17,7 +17,8 @@ pub(in crate::references::trust) async fn delete_for_labels_in(
             .bind(claim_id)
             .bind(label.as_str())
             .execute(&mut **tx)
-            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -44,7 +45,8 @@ pub(in crate::references::trust) async fn provenance_in(
     sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(source_version_id)
         .fetch_optional(&mut *conn)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .as_ref()
         .map(provenance_from_row)
         .transpose()

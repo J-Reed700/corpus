@@ -158,10 +158,6 @@ pub(super) fn generation_worker(
 mod tests {
     use super::cancel_generation_job;
     use sourcework_core::shared::error::Result;
-    use sourcework_runtime::persistence::Database;
-    use sourcework_runtime::jobs::{
-        JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
-    };
     use sourcework_learning::curriculum::{LearningGenerationJobKind, LearningGenerationJobStatus};
     use sourcework_learning::curriculum_repository::{
         LearningCurriculumRepository, LESSON_PREPARATION,
@@ -171,6 +167,10 @@ mod tests {
         LearningGenerationJobActionRequestDto, StartLearningGenerationJobRequestDto,
     };
     use sourcework_learning::repository::LearningRepository;
+    use sourcework_runtime::jobs::{
+        JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
+    };
+    use sourcework_runtime::persistence::Database;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::{mpsc, Notify};
@@ -206,7 +206,8 @@ mod tests {
         )
         .bind(&program.summary.id)
         .fetch_all(&pool)
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(lesson_ids.len(), 2);
 
         let repo = LearningCurriculumRepository::new(db.clone());

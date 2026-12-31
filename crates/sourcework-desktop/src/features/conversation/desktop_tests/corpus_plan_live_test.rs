@@ -45,8 +45,7 @@ async fn live_corpus_retrieval_and_answer() {
     for row in rows.iter().step_by((rows.len() / 12).max(1)).take(12) {
         let fresh = embedding.embed_single(&row.4).await.unwrap();
         let stored =
-            sourcework_runtime::persistence::embedding_encoding::decode_embedding(&row.1)
-                .unwrap();
+            sourcework_runtime::persistence::embedding_encoding::decode_embedding(&row.1).unwrap();
         let cosine: f32 = fresh.iter().zip(&stored).map(|(a, b)| a * b).sum();
         minimum_cosine = minimum_cosine.min(cosine);
         assert!(
