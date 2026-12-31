@@ -23,24 +23,31 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         // A window would make the web view's storage anew where it is to go.
         context.config_mut().app.windows.clear();
     }
-    let builder = tauri::Builder::default().on_page_load(setup::renderer_watchdog::on_page_load);
+    let mut builder =
+        tauri::Builder::default().on_page_load(setup::renderer_watchdog::on_page_load);
     #[cfg(target_os = "macos")]
-    let builder = builder.on_web_content_process_terminate(
-        setup::renderer_watchdog::on_web_content_process_terminate,
-    );
+    {
+        builder = builder.on_web_content_process_terminate(
+            setup::renderer_watchdog::on_web_content_process_terminate,
+        );
+    }
     #[cfg(feature = "desktop-e2e")]
-    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    builder
-        // First, so a second launch hands over to the running app before any
-        // of its own setup runs: that setup would reap the first instance's
-        // llama-server mid-turn and sweep and migrate the same database.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+    {
+        builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    }
+    // Only claim the single-instance lock when startup will proceed; a launch
+    // parked on the "Lattice is still running" dialog has no main window and
+    // must not swallow a fresh launch after the user quits Lattice.
+    if folders.is_ok() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(setup::window_material::plugin())
@@ -77,11 +84,13 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             },
         )
         .setup(|app| {
-            // Tracing requires the Tokio runtime available inside this hook.
-            setup::setup_tracing();
+            // Refuse before initializing tracing/file logs so a running Lattice
+            // instance never has its log folder touched when startup is rejected.
             if let Err(error) = folders {
                 bootstrap::refuse_to_start(app.handle(), error);
             }
+            // Tracing requires the Tokio runtime available inside this hook.
+            setup::setup_tracing();
 
             // Register before the webview can announce readiness. On macOS
             // this also routes AppKit's Cmd-Q/Dock Quit through the save gate.

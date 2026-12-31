@@ -558,6 +558,16 @@ install_app() {
       for id in tech.sourcework.desktop tech.lattice.app; do
         osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
       done
+      # Wait briefly for graceful quit so the newly launched app does not race
+      # the old process's library lock on first start.
+      local waited=0
+      while (( waited < 25 )); do
+        if ! pgrep -x "sourcework-desktop" >/dev/null 2>&1 && ! pgrep -x "lattice-desktop" >/dev/null 2>&1; then
+          break
+        fi
+        sleep 0.2
+        waited=$((waited + 1))
+      done
       step "Installing Sourcework.app into $apps"
       rm -rf "$apps/Sourcework.app"
       ditto "$artifact" "$apps/Sourcework.app"

@@ -76,6 +76,7 @@ pub fn refuse_to_start(app: &AppHandle, error: AppError) -> ! {
 
 fn give_up(app: &AppHandle, failure: &StartupFailure) -> ! {
     tracing::error!(error = %failure.message, "{}", failure.title);
+    eprintln!("{}: {}", failure.title, failure.message);
     super::show_error_dialog(app, failure.title, &failure.message);
     super::graceful_shutdown(app);
     std::process::exit(1);

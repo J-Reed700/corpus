@@ -27,9 +27,9 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Returns whether `data_dir` matches the platform default desktop app data
-/// directory (`dirs::data_local_dir()/<APP_ID>`).
+/// directory (`dirs::data_dir()/<APP_ID>`, matching Tauri's `app_data_dir()`).
 pub fn is_default_data_dir(data_dir: &Path) -> bool {
-    let Some(default_dir) = dirs::data_local_dir().map(|base| base.join(APP_ID)) else {
+    let Some(default_dir) = dirs::data_dir().map(|base| base.join(APP_ID)) else {
         return false;
     };
     if data_dir == default_dir {
@@ -330,5 +330,14 @@ mod tests {
         );
         assert_eq!(state(database, "not-from-a-hub").await.0, "pending");
         assert!(settled.is_ok());
+    }
+
+    #[test]
+    fn default_data_dir_matches_roaming_app_data_dir_and_rejects_former_id() {
+        let Some(base) = dirs::data_dir() else {
+            return;
+        };
+        assert!(is_default_data_dir(&base.join(APP_ID)));
+        assert!(!is_default_data_dir(&base.join("tech.lattice.app")));
     }
 }

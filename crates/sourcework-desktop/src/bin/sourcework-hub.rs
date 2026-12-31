@@ -179,7 +179,13 @@ fn choose_home(command: &Command) -> Result<(), String> {
         }
         _ => {
             roots::use_the_users_home();
-            former_names::move_id_folders().map_err(|err| err.to_string())
+            // Only commands that acquire the instance lock and open/settle the
+            // library may relocate OS app-id folders; read-only admin commands
+            // must never mutate OS folders before `open_admin_database`.
+            if matches!(command, Command::Serve(_) | Command::PullSync(_)) {
+                former_names::move_id_folders().map_err(|err| err.to_string())?;
+            }
+            Ok(())
         }
     }
 }
@@ -637,7 +643,7 @@ fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(path) = explicit {
         return Ok(path);
     }
-    dirs::data_local_dir()
+    dirs::data_dir()
         .map(|base| base.join(roots::APP_ID))
         .ok_or_else(|| "could not determine default data directory; pass --data-dir".to_owned())
 }
