@@ -109,8 +109,9 @@ until the renderer has finished its pending repository writes:
 ## Error messages
 
 Setup functions return `String` errors written for end users: what failed and
-where, a "Possible causes" list, a "Suggested actions" list, then the original
-error.
+where, what to try, then the original error. The library's own
+(`infrastructure/setup/database.rs`) say that the data is still there, and never
+suggest deleting it.
 
 ## Testing
 

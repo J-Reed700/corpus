@@ -5,18 +5,18 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MIGRATIONS = ROOT / "crates/sourcework-desktop/migrations"
 sys.path.insert(0, str(ROOT / "scripts" / "checks"))
 import sqlx_migrations  # noqa: E402
-TARGET = MIGRATIONS / "20261025120000_fts_rowid_maintenance.sql"
+TARGET = "20261025120000_fts_rowid_maintenance"
+BEFORE = [m for m in sqlx_migrations.every_migration() if m.name < TARGET]
+REST = [m for m in sqlx_migrations.every_migration() if m.name >= TARGET]
 
 
 class FtsMaintenanceTest(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys=ON")
-        before = sorted(p for p in MIGRATIONS.glob("*.sql") if p.name < TARGET.name)
-        for migration in before:
+        for migration in BEFORE:
             sqlx_migrations.apply(self.db, migration)
         self.db.execute("INSERT INTO documents(id,file_path,file_name,size_bytes,modified_at,checksum) VALUES('d','/d','d',1,'now','x')")
         self.db.execute("INSERT INTO text_chunks(id,document_id,content,context_prefix,chunk_index) VALUES('c1','d','alpha original','Heading',0)")
@@ -25,7 +25,7 @@ class FtsMaintenanceTest(unittest.TestCase):
         self.db.execute("INSERT INTO conversation_messages(id,conversation_id,role,content) VALUES('m1','v1','user','message original')")
         self.db.execute("INSERT INTO conversation_message_bookmarks(id,conversation_id,message_id,title,note) VALUES('b1','v1','m1','bookmark original','note')")
         self.db.commit()
-        for migration in sorted(p for p in MIGRATIONS.glob("*.sql") if p.name >= TARGET.name):
+        for migration in REST:
             sqlx_migrations.apply(self.db, migration)
 
     def tearDown(self):
@@ -107,7 +107,7 @@ class FtsMaintenanceTest(unittest.TestCase):
         def scaled_database(size):
             db = sqlite3.connect(":memory:")
             db.execute("PRAGMA foreign_keys=ON")
-            for migration in sorted(p for p in MIGRATIONS.glob("*.sql") if p.name < TARGET.name):
+            for migration in BEFORE:
                 sqlx_migrations.apply(db, migration)
             db.execute("INSERT INTO documents(id,file_path,file_name,size_bytes,modified_at,checksum) VALUES('d','/d','d',1,'now','x')")
             db.execute("INSERT INTO conversations(id,title) VALUES('v','scale')")
@@ -124,7 +124,7 @@ class FtsMaintenanceTest(unittest.TestCase):
                 ((f'c{i}',) for i in range(size)),
             )
             db.commit()
-            for migration in sorted(p for p in MIGRATIONS.glob("*.sql") if p.name >= TARGET.name):
+            for migration in REST:
                 sqlx_migrations.apply(db, migration)
             return db
 

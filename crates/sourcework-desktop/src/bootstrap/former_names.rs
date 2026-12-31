@@ -8,6 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::infrastructure::persistence::database::connection::{move_database, reports_corruption};
+use crate::infrastructure::setup::refuse_unsupported;
 use serde_json::Value;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::fs::roots::{
@@ -49,14 +50,14 @@ const UNFINISHED: &str =
 /// Renames the folders the system names after the app's id. The desktop app
 /// calls this before it has a window, because the web view makes its storage
 /// folder anew as soon as one opens.
-pub fn move_id_folders() -> Result<()> {
-    former::id_folders()
-        .iter()
-        .try_for_each(move_id_folder)
-        .context(UNFINISHED)
+pub async fn move_id_folders() -> Result<()> {
+    for folder in former::id_folders() {
+        move_id_folder(&folder).await?;
+    }
+    Ok(())
 }
 
-fn move_id_folder(folder: &FolderMove) -> Result<()> {
+async fn move_id_folder(folder: &FolderMove) -> Result<()> {
     if !exists(&folder.from)? {
         return Ok(());
     }
@@ -67,6 +68,15 @@ fn move_id_folder(folder: &FolderMove) -> Result<()> {
         return Ok(());
     }
     refuse_while_in_use(&folder.from)?;
+    if library {
+        // Lattice can still open what this build can't, if it is where Lattice
+        // looks for it.
+        refuse_unsupported(&database_in(&folder.from)?).await?;
+    }
+    relocate(folder, library).context(UNFINISHED)
+}
+
+fn relocate(folder: &FolderMove, library: bool) -> Result<()> {
     if library {
         let marker = folder.from.join(RELOCATED_MARKER);
         std::fs::write(&marker, "").map_err(|error| failed(&marker, &error))?;
@@ -80,6 +90,16 @@ fn move_id_folder(folder: &FolderMove) -> Result<()> {
 
 fn has_library(data_dir: &Path) -> Result<bool> {
     Ok(exists(&data_dir.join(FORMER_DATABASE_FILE))? || exists(&roots::database_file(data_dir))?)
+}
+
+/// The database of the library in `data_dir`, under the name it has now.
+fn database_in(data_dir: &Path) -> Result<PathBuf> {
+    let database = roots::database_file(data_dir);
+    Ok(if exists(&database)? {
+        database
+    } else {
+        data_dir.join(FORMER_DATABASE_FILE)
+    })
 }
 
 /// The locks are let go again before the folder moves: Windows renames no
@@ -104,10 +124,27 @@ pub async fn settle(data_dir: &Path) -> Result<PathBuf> {
         former::default_vault(),
     )
     .await
-    .context(UNFINISHED)
 }
 
 async fn settle_with(
+    data_dir: &Path,
+    app_folders: Vec<FolderMove>,
+    id_folders: Vec<FolderMove>,
+    vault: Option<FolderMove>,
+) -> Result<PathBuf> {
+    // Held until the end, so a copy of the old app cannot open what is moving.
+    let mut _former_app = None;
+    let database = database_in(data_dir)?;
+    if database.ends_with(FORMER_DATABASE_FILE) && exists(&database)? {
+        _former_app = Some(keep_former_app_out(data_dir)?);
+        refuse_unsupported(&database).await?;
+    }
+    rename_library(data_dir, app_folders, id_folders, vault)
+        .await
+        .context(UNFINISHED)
+}
+
+async fn rename_library(
     data_dir: &Path,
     app_folders: Vec<FolderMove>,
     id_folders: Vec<FolderMove>,
@@ -155,8 +192,6 @@ async fn move_library(
     vault: Option<FolderMove>,
 ) -> Result<()> {
     tracing::info!(data_dir = %data_dir.display(), "Renaming a library made as Lattice");
-    // Held until the end, so a copy of the old app cannot open what is moving.
-    let _former_app = keep_former_app_out(data_dir)?;
     keep_safety_copy(data_dir, former_database).await?;
 
     let mut moved = relocated;

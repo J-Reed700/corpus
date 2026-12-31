@@ -160,7 +160,7 @@ fn command_data_dir(command: &Command) -> Option<&Path> {
 /// beside the database for a custom `--data-dir`, and with the desktop app
 /// (`~/.sourcework`, or `SOURCEWORK_HOME`) for the app's own data directory, which
 /// first gets its current name.
-fn choose_home(command: &Command) -> Result<(), String> {
+async fn choose_home(command: &Command) -> Result<(), String> {
     if matches!(command, Command::Help | Command::Uplink(_)) {
         return Ok(());
     }
@@ -179,7 +179,9 @@ fn choose_home(command: &Command) -> Result<(), String> {
         }
         _ => {
             roots::use_the_users_home();
-            former_names::move_id_folders().map_err(|err| err.to_string())
+            former_names::move_id_folders()
+                .await
+                .map_err(|err| err.to_string())
         }
     }
 }
@@ -192,10 +194,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    if let Err(err) = choose_home(&command) {
-        eprintln!("Error: {err}");
-        std::process::exit(1);
-    }
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -208,7 +206,11 @@ fn main() {
         }
     };
 
-    if let Err(err) = runtime.block_on(async_main(command)) {
+    let outcome = runtime.block_on(async {
+        choose_home(&command).await?;
+        async_main(command).await
+    });
+    if let Err(err) = outcome {
         eprintln!("Error: {err}");
         std::process::exit(1);
     }

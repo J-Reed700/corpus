@@ -15,7 +15,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     let mut context = tauri::generate_context!();
     // A test bundle has an id of its own, and no folders from another time.
     let folders = if context.config().identifier == APP_ID {
-        bootstrap::former_names::move_id_folders()
+        tauri::async_runtime::block_on(bootstrap::former_names::move_id_folders())
     } else {
         Ok(())
     };

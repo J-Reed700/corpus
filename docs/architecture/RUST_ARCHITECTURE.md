@@ -441,8 +441,11 @@ Design and as-built notes: `docs/design/2026-09-19-conversation-memory.md`.
 - Archives omit derivable tables (embeddings, sparse terms, clusters, chat
   starters). Restore leaves `shared::constants::REEMBED_MARKER_FILE` in the app
   data directory; search startup clears it once vector coverage is complete.
-- The schema starts with `20260916000000_init_schema.sql` and evolves through
-  dated migrations beside it (see the migration rules below).
+- A new library starts with `20261230000000_schema.sql` and evolves through dated
+  migrations beside it (see the migration rules below). That file replaced the 136
+  migrations of 2026, which `migrations/earlier/2026.sql` keeps word for word. A library
+  that began with them runs the ones it lacks and is then recorded as having begun
+  with the new file (`database/migrate.rs`); a test holds the two schemas together.
 
 ## Library blobs
 
@@ -593,13 +596,14 @@ Rust compiler, so they are the parts that bite a newcomer.
   same operation id does not apply a second time.
 - Add each schema change as a new dated migration,
   `crates/sourcework-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit one that has been
-  applied, the squashed init file included: sqlx stores a checksum of every
-  applied migration and startup refuses a database whose history changed. A
-  column added by `ALTER TABLE` goes only in the new file, never also in the
-  init schema, or fresh databases fail. Sourcework is pre-release and carries no
-  compatibility code for old local data; a development database that predates
-  a breaking change is deleted, not repaired. The app never resets a database
-  on its own.
+  applied, `20261230000000_schema.sql` and `earlier/2026.sql` included: sqlx stores a
+  checksum of every applied migration and startup refuses a database whose history
+  changed. A column added by `ALTER TABLE` goes only in the new file, never also in
+  the first one, or new libraries fail.
+- Libraries made on or after 16 September 2026 open. The first migration was edited in
+  place until 20 September; a library from before that edit is copied into a new
+  database (`database/older_library.rs`). The library is copied to `backups/` before
+  its first update, and the app never resets or deletes a database on its own.
 - Tests run the real migration through `sqlx::migrate!("./migrations")`. Two
   hand-rolled test schemas existed and had drifted from it, hiding trigger
   behavior and column defaults from exactly the tests that depended on them;
