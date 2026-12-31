@@ -94,6 +94,10 @@ pub struct VectorSpace {
     pub identity: Option<String>,
     /// Opens the active model for the backfill. Present whenever `identity` is.
     pub backfill_model: Option<BackfillModelLoader>,
+    /// The active model's id, which decides how its vectors may be compressed.
+    pub model_id: Option<String>,
+    /// The width in the active model's header. `None` when it can't be read.
+    pub dimension: Option<usize>,
 }
 
 /// Configuration and dependencies required to construct [`SearchDi`].
@@ -102,8 +106,6 @@ pub struct SearchBuildConfig {
     pub usearch_index_path: std::path::PathBuf,
     pub models_path: std::path::PathBuf,
     pub embedding: Arc<dyn EmbeddingPort>,
-    pub active_model_id: Option<String>,
-    pub active_embedding_dimension: Option<usize>,
     pub compression: VectorIndexCompression,
     pub settings_repo: Arc<dyn SettingsRepositoryPort>,
     pub vector_space: VectorSpace,
@@ -125,8 +127,6 @@ pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchD
         usearch_index_path,
         models_path,
         embedding,
-        active_model_id,
-        active_embedding_dimension,
         compression,
         settings_repo,
         vector_space,
@@ -136,6 +136,8 @@ pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchD
     let VectorSpace {
         identity,
         backfill_model,
+        model_id,
+        dimension,
     } = vector_space;
     // Every vector space has its own index files. A model switch cannot wipe its
     // predecessor — and neither can a compression switch, which reshapes the
@@ -159,7 +161,7 @@ pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchD
     // point. If the active model is unset (or its header can't be read), fall
     // back to the persisted index dimension — that way we keep an existing
     // index intact until a model load actually proves its dimension.
-    let dimension = active_embedding_dimension
+    let dimension = dimension
         .or_else(|| crate::infrastructure::vector_index::read_dimension(&usearch_index_path))
         .unwrap_or(DEFAULT_EMBEDDING_DIM);
 
@@ -186,7 +188,7 @@ pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchD
             Arc::clone(&background),
         )
         .with_settings_repo(settings_repo)
-        .with_model_id(active_model_id),
+        .with_model_id(model_id),
     );
 
     if let Some(startup_identity) = identity {

@@ -113,7 +113,6 @@ export function useSettingsTransfer() {
   const queryClient = useQueryClient();
   const refreshOnSuccess = (result: { ok: boolean }) => {
     if (result.ok) {
-      useAppearanceStore.getState().reset();
       void queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: DOWNLOADED_MODELS_QUERY_KEY });
@@ -121,7 +120,15 @@ export function useSettingsTransfer() {
       void queryClient.invalidateQueries({ queryKey: REMOTE_AUTH_STATUS_QUERY_KEY });
     }
   };
-  const reset = useMutation({ mutationFn: () => api.resetSettings(), onSuccess: refreshOnSuccess });
+  const reset = useMutation({
+    mutationFn: () => api.resetSettings(),
+    onSuccess: (result) => {
+      // The palette is kept on this device and is not in a settings file, so
+      // only a reset touches it; an import has nothing to put in its place.
+      if (result.ok) useAppearanceStore.getState().reset();
+      refreshOnSuccess(result);
+    },
+  });
   const importJson = useMutation({
     mutationFn: (json: string) => api.importSettings(json, false),
     onSuccess: refreshOnSuccess,

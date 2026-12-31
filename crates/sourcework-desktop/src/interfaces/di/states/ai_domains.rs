@@ -302,6 +302,7 @@ pub struct ModelManagementState {
     pub reranker: Arc<LlamaReranker>,
     pub query_cache: Arc<QueryCache>,
     summary_tier: Arc<SummaryTier>,
+    background: Arc<sourcework_core::shared::runtime::background::BackgroundTasks>,
     pub speech: Arc<KokoroSpeech>,
     pub transcription_port: Arc<dyn TranscriptionPort>,
 }
@@ -333,6 +334,7 @@ impl ModelManagementState {
             reranker: container.reranker(),
             query_cache: Arc::clone(container.query_cache()),
             summary_tier: Arc::clone(container.summary_tier()),
+            background: Arc::clone(container.core.background()),
             speech: container.speech(),
             transcription_port: container.transcription_port(),
         }
@@ -437,6 +439,37 @@ impl ModelManagementState {
             self.runtime_index.identity(),
         )
         .await;
+    }
+
+    /// Bind the vector index to the model just made active, then refresh what
+    /// was built on the old one.
+    ///
+    /// The switch is saved, so it neither waits for this nor fails with it: a
+    /// bind waits for running imports to pause. The first use of the model
+    /// binds it too, before any search asks the index.
+    pub fn bind_index_in_background(&self, model: Box<dyn EmbeddingPort>) {
+        let runtime_index = Arc::clone(&self.runtime_index);
+        let query_cache = Arc::clone(&self.query_cache);
+        let settings_repository = Arc::clone(&self.settings_repository);
+        let app_handle = self.app_handle.clone();
+        let summary_tier = Arc::clone(&self.summary_tier);
+        self.background.spawn(async move {
+            if let Err(error) = runtime_index.bind_first(model.as_ref()).await {
+                tracing::warn!(
+                    %error,
+                    "Could not bind the vector index to the new embedding model yet"
+                );
+                return;
+            }
+            query_cache.invalidate_corpus();
+            refresh_summary_tier_with(
+                settings_repository.as_ref(),
+                app_handle,
+                summary_tier.as_ref(),
+                runtime_index.identity(),
+            )
+            .await;
+        });
     }
 
     pub fn machine_profile_probe(&self) -> Arc<dyn MachineProfileProbe> {

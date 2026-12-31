@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import { clearSettledMutations, hasPendingMutation, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import type { CoursePlanViewDto } from '@/lib/bindings';
 import { failureToError } from '@/lib/errors/errorHandling';
 import { learningCoursePlanKey } from '@/shared/queryKeys/learningQueryKeys';
@@ -90,6 +90,7 @@ export function useTopicsChange(programId: string) {
 
   const mutation = useMutation<unknown, unknown, TopicsChangeVariables>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async ({ action }) => action(),
   });

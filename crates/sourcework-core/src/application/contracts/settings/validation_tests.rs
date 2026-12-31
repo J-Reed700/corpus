@@ -113,3 +113,21 @@ fn infinite_float_settings_are_rejected() {
         .iter()
         .any(|m| m.contains("repeat_penalty")));
 }
+
+/// A value an older version left invalid must not block saving the rest, and
+/// must not hide a new problem in its own category.
+#[test]
+fn only_problems_a_change_brings_in_count_as_introduced() {
+    let mut old = SettingsDto::default();
+    old.search.max_results = 0;
+    let mut same = old.clone();
+    same.indexing.chunk_size = SettingsDto::default().indexing.chunk_size + 1;
+    assert!(!same.validate().valid);
+    assert!(same.validate().introduced_since(&old.validate()).is_empty());
+
+    let mut worse = old.clone();
+    worse.search.retrieval_tuning.sufficiency_min_top_score = f32::NAN;
+    let introduced = worse.validate().introduced_since(&old.validate());
+    assert_eq!(introduced.len(), 1, "{introduced:?}");
+    assert!(introduced[0].starts_with("search: "));
+}

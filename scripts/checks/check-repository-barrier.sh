@@ -40,6 +40,7 @@ is_high_level_file() {
     [[ "$file" == */plugin/* ]] ||
     [[ "$file" == */repository/* ]] ||
     [[ "$file" == */service/* ]] ||
+    [[ "$file" == */services/* ]] ||
     [[ "$file" == */watcher/* ]] ||
     [[ "$base" == commands*.rs ]] ||
     [[ "$base" == plugin*.rs ]] ||

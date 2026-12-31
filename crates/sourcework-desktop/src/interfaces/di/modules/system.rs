@@ -152,10 +152,6 @@ impl SystemModule {
         &self.backup.startup_auto_backup_use_case
     }
 
-    pub fn backup_scheduler(&self) -> &Arc<crate::features::backup::scheduler::BackupScheduler> {
-        &self.backup.backup_scheduler
-    }
-
     /// The backup port itself, for reads that have no use case
     /// (`plugin_list_backups`).
     pub fn backup_port(&self) -> &Arc<dyn BackupPort> {

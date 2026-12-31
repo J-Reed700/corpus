@@ -275,14 +275,16 @@ impl Container {
                     credentials: Arc::clone(modules.core.credentials()),
                 }))
                 .with_observer(Arc::new(SearchAndSummaryObserver {
+                    settings_repository: modules.system.settings_repo().clone(),
                     runtime_index: modules.search.runtime_index(),
                     query_cache: Arc::clone(&boot.query_cache),
                     summary_tier: Arc::clone(&boot.summary_tier),
                     app_handle: app_handle.clone(),
+                    background: Arc::clone(modules.core.background()),
+                    compression_turn: Arc::default(),
                 }))
                 .with_observer(Arc::new(BackupScheduleObserver {
-                    backup_scheduler: Arc::clone(modules.system.backup_scheduler())
-                        as Arc<dyn sourcework_core::application::ports::BackupSchedulerPort>,
+                    backup_schedule: Arc::clone(modules.system.startup_auto_backup_use_case()),
                 }))
                 .with_observer(Arc::new(LlmAndCustomToolsObserver {
                     llm_instances: boot.llm_instances.clone(),

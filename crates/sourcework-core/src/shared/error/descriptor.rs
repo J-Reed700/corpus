@@ -364,6 +364,9 @@ impl AppError {
                 },
                 None,
             ),
+            AppError::ForUser(msg) => {
+                AppErrorDescriptor::new(ErrorCode::InternalError, msg.clone(), None)
+            }
             AppError::InternalError(_) | AppError::Other(_) => {
                 AppErrorDescriptor::new(ErrorCode::InternalError, "Internal error", None)
                     .sanitize_log(SanitizeLog::Error(

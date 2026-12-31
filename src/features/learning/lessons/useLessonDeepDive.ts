@@ -4,6 +4,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 
 import { useApi } from '@/contexts/ApiContext';
 import { invalidateLearningSourcesAdded } from '@/features/learning/api/learningInvalidation';
+import { clearSettledMutations, KEPT_FOR_SESSION } from '@/features/learning/api/mutationCache';
 import type { DeepenLearningSectionResultDto } from '@/lib/bindings';
 import { failureToError } from '@/lib/errors/errorHandling';
 import { learningSectionDeepDiveKey } from '@/shared/queryKeys/learningQueryKeys';
@@ -29,6 +30,7 @@ export function useLessonDeepDive(programId: string, lessonId: string, sectionIn
   const mutationKey = learningSectionDeepDiveKey(programId, lessonId, sectionIndex);
   const { mutate } = useMutation({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     mutationFn: async (focus: string | null): Promise<DeepenLearningSectionResultDto> => {
       const result = await api.deepenLearningSection({ programId, lessonId, sectionIndex, focus });
       if (!result.ok) throw failureToError(result);
@@ -40,7 +42,9 @@ export function useLessonDeepDive(programId: string, lessonId: string, sectionIn
   const isPending = latest?.status === 'pending';
   const error = latest?.error ?? null;
   const deepen = useCallback((focus: string | null, onSaved: () => void) => {
-    if (!isPending) mutate(focus, { onSuccess: onSaved });
-  }, [isPending, mutate]);
+    if (isPending) return;
+    clearSettledMutations(client, learningSectionDeepDiveKey(programId, lessonId, sectionIndex));
+    mutate(focus, { onSuccess: onSaved });
+  }, [client, isPending, lessonId, mutate, programId, sectionIndex]);
   return { deepen, isPending, error };
 }

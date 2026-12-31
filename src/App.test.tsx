@@ -12,7 +12,10 @@ vi.mock('./hooks/app/useAppInitialization', () => ({ useAppInitialization: () =>
 vi.mock('./hooks/app/useNativeShutdown', () => ({ useNativeShutdown: () => startup.shutdown }));
 vi.mock('./hooks/app/useApplyTheme', () => ({ useApplyTheme: () => {} }));
 vi.mock('./features/model/hooks/useDownloadedModels', () => ({ useDownloadedModelsListener: () => {} }));
-vi.mock('./features/files/shell', () => ({ useIndexingProgressListener: () => {} }));
+vi.mock('./features/files/shell', () => ({
+  useIndexingProgressListener: () => {},
+  useLibraryRefreshDuringImports: () => {},
+}));
 vi.mock('./features/learning/api/useCourseTurnEndListener', () => ({ useCourseTurnEndListener: () => {} }));
 vi.mock('./features/model/hooks/useDownloads', () => ({ useDownloadsListener: () => {} }));
 vi.mock('./features/model/hooks/useModelWarmupListener', () => ({ useModelWarmupListener: () => {} }));

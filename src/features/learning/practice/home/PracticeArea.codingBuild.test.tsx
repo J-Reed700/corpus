@@ -44,6 +44,11 @@ vi.mock('@/shared/jobs/jobs', () => ({
   useJobStatus: (subscriber: (job: Wire.JobDto) => void) => {
     mocks.subscribers.add(subscriber);
   },
+  onJobStatus: (subscriber: (job: Wire.JobDto) => void) => {
+    mocks.subscribers.add(subscriber);
+    return () => mocks.subscribers.delete(subscriber);
+  },
+  newerJob: (existing: Wire.JobDto, incoming: Wire.JobDto) => (incoming.revision >= existing.revision ? incoming : existing),
 }));
 vi.mock('@/features/learning/practice/kinds/program/programApi', () => ({
   programApi: { startBuild: mocks.startBuild, cancelBuild: mocks.cancelBuild },
@@ -263,5 +268,39 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + TanStack Query
     expect(mocks.cancelBuild).toHaveBeenCalledWith('job-abandoned', expect.anything());
     expect(mocks.startBuild).toHaveBeenCalledTimes(2);
     expect(getCodingBuildHandle(client, 'course-1')?.jobId).toBe('job-fresh');
+  });
+
+  it('records a build that finishes while no practice screen is open, and ignores a late older report', async () => {
+    const client = new QueryClient();
+    mocks.startBuild.mockResolvedValueOnce({ jobId: 'job-1' });
+    await ensureCodingBuild(client, 'course-1', { form: 'build', language: 'python', difficulty: 'easy', setting: 'coached' });
+    expect(getCodingBuildHandle(client, 'course-1')?.phase.kind).toBe('building');
+
+    publishJob(buildJob({ id: 'job-1', progressCurrent: 2, revision: 3 }));
+    publishJob(buildJob({ id: 'job-1', progressCurrent: 1, revision: 2 }));
+    expect(getCodingBuildHandle(client, 'course-1')?.step).toBe(2);
+
+    publishJob(buildJob({ id: 'job-1', status: 'completed', resultRef: 'activity-1', revision: 4 }));
+    expect(getCodingBuildHandle(client, 'course-1')).toMatchObject({ phase: { kind: 'built' }, activityId: 'activity-1' });
+    expect(mocks.subscribers.size).toBe(0);
+  });
+
+  it('starts a third build after two were cancelled in a row before either had started', async () => {
+    const client = new QueryClient();
+    let settleFirst!: (value: { jobId: string }) => void;
+    mocks.startBuild
+      .mockImplementationOnce(() => new Promise<{ jobId: string }>((resolve) => { settleFirst = resolve; }))
+      .mockResolvedValue({ jobId: 'job-third' });
+    const choice = { form: 'build' as const, language: 'python', difficulty: 'easy' as const, setting: 'coached' as const };
+    const first = ensureCodingBuild(client, 'course-1', choice);
+    await waitFor(() => expect(mocks.startBuild).toHaveBeenCalledTimes(1));
+    discardCodingBuild(client, 'course-1');
+    const second = ensureCodingBuild(client, 'course-1', choice);
+    await Promise.resolve();
+    discardCodingBuild(client, 'course-1');
+    const third = ensureCodingBuild(client, 'course-1', choice);
+    settleFirst({ jobId: 'job-first' });
+    await Promise.all([first, second, third]);
+    expect(getCodingBuildHandle(client, 'course-1')?.jobId).toBe('job-third');
   });
 });

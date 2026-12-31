@@ -7,6 +7,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_http::public_only::validate_instance_endpoint_url;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use url::Url;
@@ -44,9 +45,12 @@ impl UpdateSettingsUseCase {
 
     pub async fn execute(&self, request: UpdateSettingsRequestDto) -> Result<SettingsDto> {
         // Validate before merge so hostile values never reach the repository.
-        validate_security_constraints(&request, self.app_data_dir.as_deref())?;
-
         let preflight_previous = self.repository.get_all().await.ok();
+        let known_folders = preflight_previous
+            .as_ref()
+            .map_or(&[][..], |settings| &settings.indexing.indexed_paths);
+        validate_security_constraints(&request, self.app_data_dir.as_deref(), known_folders)?;
+
         let preflight_vault_enabled = preflight_previous
             .as_ref()
             .map(|s| s.vault.enabled)
@@ -120,6 +124,7 @@ impl UpdateSettingsUseCase {
 fn validate_security_constraints(
     request: &UpdateSettingsRequestDto,
     app_data_dir: Option<&Path>,
+    known_folders: &[String],
 ) -> Result<()> {
     match request.category {
         Some(SettingsCategory::Llm) => {
@@ -152,7 +157,7 @@ fn validate_security_constraints(
         }
         Some(SettingsCategory::Indexing) => {
             if let Some(value) = request.updates.get("indexedPaths") {
-                validate_indexed_paths_payload(value, app_data_dir)?;
+                validate_indexed_paths_payload(value, app_data_dir, known_folders)?;
             }
         }
         Some(SettingsCategory::Vault) => {
@@ -178,7 +183,7 @@ fn validate_security_constraints(
             }
             if let Some(indexing) = request.updates.get("indexing") {
                 if let Some(paths) = indexing.get("indexedPaths") {
-                    validate_indexed_paths_payload(paths, app_data_dir)?;
+                    validate_indexed_paths_payload(paths, app_data_dir, known_folders)?;
                 }
             }
             if let Some(vault) = request.updates.get("vault") {
@@ -265,9 +270,13 @@ fn validate_vault_path_payload(
     Ok(())
 }
 
+/// Checks the folders an update adds. One already in the settings passes:
+/// refusing it would block every other change to the list. A protected folder
+/// stays closed either way, because the allowed roots leave it out.
 fn validate_indexed_paths_payload(
     value: &serde_json::Value,
     app_data_dir: Option<&Path>,
+    known_folders: &[String],
 ) -> Result<()> {
     let arr = value.as_array().ok_or_else(|| {
         AppError::InvalidInput("indexedPaths must be an array of absolute path strings".to_string())
@@ -278,6 +287,9 @@ fn validate_indexed_paths_payload(
         let path_str = entry.as_str().ok_or_else(|| {
             AppError::InvalidInput("indexedPaths entries must be strings".to_string())
         })?;
+        if known_folders.iter().any(|known| known == path_str) {
+            continue;
+        }
         validator
             .validate_directory_path_with_app_data(path_str, false, app_data_dir)
             .map_err(|e| AppError::InvalidInput(format!("Invalid path in indexedPaths: {e}")))?;
@@ -326,51 +338,11 @@ fn validate_custom_tools_endpoints(value: &serde_json::Value) -> Result<()> {
         if trimmed.is_empty() {
             continue;
         }
-        validate_custom_tool_endpoint(trimmed).map_err(AppError::InvalidInput)?;
+        let url =
+            Url::parse(trimmed).map_err(|e| AppError::InvalidInput(format!("Invalid URL: {e}")))?;
+        validate_instance_endpoint_url(&url)?;
     }
     Ok(())
-}
-
-fn validate_custom_tool_endpoint(url_str: &str) -> std::result::Result<(), String> {
-    validate_http_url(url_str)?;
-    let url = Url::parse(url_str).map_err(|e| format!("Invalid URL: {e}"))?;
-    let host = url.host_str().ok_or("URL must have a valid host")?;
-    let lower = host.trim_end_matches('.').to_ascii_lowercase();
-    if lower == "metadata.google.internal" || lower == "metadata.goog" {
-        return Err("Custom tool endpoint cannot target cloud metadata hosts".to_string());
-    }
-    let bare = lower
-        .strip_prefix('[')
-        .and_then(|h| h.strip_suffix(']'))
-        .unwrap_or(&lower);
-    if let Ok(ip) = bare.parse::<std::net::IpAddr>() {
-        if is_blocked_custom_tool_ip(ip) {
-            return Err(
-                "Custom tool endpoint cannot target link-local, metadata, or unspecified addresses"
-                    .to_string(),
-            );
-        }
-    }
-    Ok(())
-}
-
-fn is_blocked_custom_tool_ip(ip: std::net::IpAddr) -> bool {
-    match ip {
-        std::net::IpAddr::V4(v4) => {
-            let [first, ..] = v4.octets();
-            v4.is_link_local() || v4.is_unspecified() || first == 0
-        }
-        std::net::IpAddr::V6(v6) => {
-            if let Some(mapped) = v6.to_ipv4_mapped() {
-                return is_blocked_custom_tool_ip(std::net::IpAddr::V4(mapped));
-            }
-            let [first, ..] = v6.segments();
-            // Unspecified (::), link-local (fe80::/10), AWS IPv6 IMDS (fd00:ec2::254)
-            v6.is_unspecified()
-                || (first & 0xffc0) == 0xfe80
-                || v6 == std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254)
-        }
-    }
 }
 
 #[cfg(test)]
@@ -952,5 +924,26 @@ mod tests {
                 "global update must reject customTools endpoint: {bad_endpoint}"
             );
         }
+    }
+
+    /// The page sends the whole list, so a folder an older version accepted
+    /// must not stop the user adding or removing another one.
+    #[tokio::test]
+    async fn a_folder_already_in_the_list_is_not_judged_again() {
+        let mut settings = SettingsDto::default();
+        settings.indexing.indexed_paths = vec!["Documents/old".to_string()];
+        let use_case =
+            UpdateSettingsUseCase::new(Arc::new(MockSettingsRepository::with_settings(settings)));
+        let save = |folders: serde_json::Value| {
+            let updates = HashMap::from([("indexedPaths".to_string(), folders)]);
+            use_case.update_category(SettingsCategory::Indexing, updates)
+        };
+
+        let added = test_paths::abs_str("Users/example/Documents");
+        let saved = save(json!(["Documents/old", added])).await.unwrap();
+        assert_eq!(saved.indexing.indexed_paths.len(), 2);
+        assert!(save(json!(["Documents/old", "Documents/new"]))
+            .await
+            .is_err());
     }
 }

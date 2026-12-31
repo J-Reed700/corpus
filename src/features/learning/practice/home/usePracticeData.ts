@@ -8,7 +8,6 @@ import {
   isCodingBuildSubject,
   listActivePracticeBuildJob,
   PRACTICE_BUILD_JOB_KIND,
-  recordCodingBuildJobEvent,
 } from '@/features/learning/practice/kinds/program/useCodingBuild';
 import { usePracticalWorkspace } from '@/features/learning/practice/practical/usePracticalWorkspace';
 import { useLearningPracticeWorkspace } from '@/features/learning/practice/useLearningPractice';
@@ -82,7 +81,6 @@ export function usePracticeBuildJob(programId: string) {
   });
   useJobStatus((job) => {
     if (programId && job.kind === PRACTICE_BUILD_JOB_KIND && isCodingBuildSubject(job.subjectId, programId)) {
-      recordCodingBuildJobEvent(client, programId, job);
       void client.invalidateQueries({ queryKey: learningPracticeBuildJobsKey(programId) });
     }
   });

@@ -219,3 +219,52 @@ async fn reconfigure_compression_rebinds_ready_matryoshka_index_when_settings_ch
     // Calling again with identical settings is a no-op.
     assert!(!runtime.reconfigure_compression(&next_search).await.unwrap());
 }
+
+/// Two models chosen in quick succession: the first one's slow preparation must
+/// not put its index back over the second's.
+#[tokio::test]
+async fn a_model_superseded_while_it_was_prepared_does_not_take_the_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
+        .await
+        .unwrap();
+    let initial = Arc::new(
+        USearchVectorIndex::with_compression(4, None, VectorIndexCompression::None).unwrap(),
+    );
+    let index = Arc::new(RuntimeVectorIndex::new(
+        initial,
+        None,
+        dir.path().join("usearch_index.usearch"),
+        VectorIndexCompression::None,
+        None,
+        Database::new(pool),
+        Arc::new(BackgroundTasks::default()),
+    ));
+    let model = |identity: &str| TestEmbedder {
+        identity: identity.to_owned(),
+        model_id: None,
+        dim: 4,
+    };
+
+    let preparing = index.prepare_lock.lock().await;
+    let first = tokio::spawn({
+        let (index, model) = (Arc::clone(&index), model("first:v1"));
+        async move { index.bind_first(&model).await }
+    });
+    while !index.wants("first:v1") {
+        tokio::task::yield_now().await;
+    }
+    let second = tokio::spawn({
+        let (index, model) = (Arc::clone(&index), model("second:v1"));
+        async move { index.bind_first(&model).await }
+    });
+    while !index.wants("second:v1") {
+        tokio::task::yield_now().await;
+    }
+    drop(preparing);
+
+    assert!(matches!(first.await.unwrap(), Err(AppError::Cancelled(_))));
+    second.await.unwrap().unwrap();
+    assert_eq!(index.identity().as_deref(), Some("second:v1"));
+    assert!(index.is_ready());
+}

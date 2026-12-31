@@ -7,8 +7,8 @@
 //! never apply in reverse order.
 
 use std::sync::Arc;
-use std::time::Duration;
 
+use crate::features::backup::use_cases::StartupAutoBackupUseCase;
 use crate::features::function_calling::FunctionExecutorTrait;
 use crate::features::indexing::watched_folders::WatchedFolders;
 use crate::features::llm::instances::LlmInstances;
@@ -23,9 +23,10 @@ use sourcework_core::application::contracts::settings::{SettingsCategory, Settin
 use sourcework_core::application::ports::llm_port::InvalidationCause;
 use sourcework_core::application::ports::settings_side_effects_port::SettingsTransitionHints;
 use sourcework_core::application::ports::{
-    BackupSchedulerPort, CredentialsPort, SettingsRepositoryPort, SettingsSideEffectsPort,
+    CredentialsPort, SettingsRepositoryPort, SettingsSideEffectsPort,
 };
 use sourcework_core::shared::error::Result;
+use sourcework_core::shared::runtime::background::BackgroundTasks;
 use sourcework_runtime::persistence::Database;
 
 /// Committed settings update event dispatched to each matching [`SettingsObserver`]
@@ -245,13 +246,56 @@ impl SettingsObserver for WebSourcesObserver {
     }
 }
 
-/// Reconfigures vector index compression, invalidates query cache on layout
-/// changes, and toggles the live summary tier when search settings change.
+/// Reconfigures vector index compression in the background, invalidates query
+/// cache on layout changes, and toggles the live summary tier when search
+/// settings change.
 pub(crate) struct SearchAndSummaryObserver {
+    pub(crate) settings_repository: Arc<dyn SettingsRepositoryPort>,
     pub(crate) runtime_index: Arc<RuntimeVectorIndex>,
     pub(crate) query_cache: Arc<QueryCache>,
     pub(crate) summary_tier: Arc<SummaryTier>,
     pub(crate) app_handle: Option<tauri::AppHandle>,
+    pub(crate) background: Arc<BackgroundTasks>,
+    pub(crate) compression_turn: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl SearchAndSummaryObserver {
+    /// Rebuild the vector index in the compression the settings ask for.
+    ///
+    /// In the background: a rebuild reads every stored vector and waits for
+    /// running imports to pause, which saving a setting must not. One runs at
+    /// a time and reads the settings when its turn comes, so the last change
+    /// wins.
+    fn reconfigure_compression(&self) {
+        let turn = Arc::clone(&self.compression_turn);
+        let settings_repository = Arc::clone(&self.settings_repository);
+        let runtime_index = Arc::clone(&self.runtime_index);
+        let query_cache = Arc::clone(&self.query_cache);
+        self.background.spawn(async move {
+            let _turn = turn.lock().await;
+            let rebuilt = match settings_repository.get_all().await {
+                Ok(settings) => {
+                    runtime_index
+                        .reconfigure_compression(&settings.search)
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            match rebuilt {
+                Ok(true) => {
+                    query_cache.invalidate_corpus();
+                    tracing::info!(
+                        "Reconfigured vector index compression and invalidated query cache"
+                    );
+                }
+                Ok(false) => {}
+                Err(error) => tracing::warn!(
+                    %error,
+                    "Failed to reconfigure vector index compression after search settings update"
+                ),
+            }
+        });
+    }
 }
 
 #[async_trait::async_trait]
@@ -265,26 +309,10 @@ impl SettingsObserver for SearchAndSummaryObserver {
     }
 
     async fn on_settings_updated(&self, event: &SettingsUpdateEvent<'_>) {
+        self.reconfigure_compression();
         let Some(settings) = event.settings else {
             return;
         };
-        match self
-            .runtime_index
-            .reconfigure_compression(&settings.search)
-            .await
-        {
-            Ok(true) => {
-                self.query_cache.invalidate_corpus();
-                tracing::info!("Reconfigured vector index compression and invalidated query cache");
-            }
-            Ok(false) => {}
-            Err(error) => {
-                tracing::warn!(
-                    %error,
-                    "Failed to reconfigure vector index compression after search settings update"
-                );
-            }
-        }
         let summary_enabled = settings.search.summary_index_enabled;
         if let Some(app) = self.app_handle.clone() {
             if let Err(error) = crate::features::summaries::di::register(app, summary_enabled).await
@@ -307,20 +335,11 @@ impl SettingsObserver for SearchAndSummaryObserver {
     }
 }
 
-fn parse_backup_schedule_interval(schedule: &str) -> Option<Duration> {
-    match schedule.to_lowercase().as_str() {
-        "hourly" => Some(Duration::from_secs(60 * 60)),
-        "daily" => Some(Duration::from_secs(60 * 60 * 24)),
-        "weekly" => Some(Duration::from_secs(60 * 60 * 24 * 7)),
-        "monthly" => Some(Duration::from_secs(60 * 60 * 24 * 30)),
-        _ => None,
-    }
-}
-
-/// Starts, reschedules, or stops the live backup scheduler when backup
-/// settings change.
+/// Starts, reschedules, or stops the live backup ticker via
+/// [`StartupAutoBackupUseCase`] when backup settings change so turning local
+/// backup off preserves any active off-device archive schedule.
 pub(crate) struct BackupScheduleObserver {
-    pub(crate) backup_scheduler: Arc<dyn BackupSchedulerPort>,
+    pub(crate) backup_schedule: Arc<StartupAutoBackupUseCase>,
 }
 
 #[async_trait::async_trait]
@@ -333,31 +352,11 @@ impl SettingsObserver for BackupScheduleObserver {
         matches!(category, Some(SettingsCategory::Backup) | None)
     }
 
-    async fn on_settings_updated(&self, event: &SettingsUpdateEvent<'_>) {
-        let Some(settings) = event.settings else {
-            return;
-        };
-        if settings.backup.auto_backup_enabled {
-            if let Some(interval) =
-                parse_backup_schedule_interval(&settings.backup.backup_frequency)
-            {
-                if let Err(error) = self.backup_scheduler.start(interval).await {
-                    tracing::warn!(
-                        %error,
-                        frequency = %settings.backup.backup_frequency,
-                        "Failed to update backup scheduler after backup settings change"
-                    );
-                }
-            } else {
-                tracing::warn!(
-                    frequency = %settings.backup.backup_frequency,
-                    "Ignoring unrecognized backup frequency during side-effect update"
-                );
-            }
-        } else if let Err(error) = self.backup_scheduler.stop().await {
+    async fn on_settings_updated(&self, _event: &SettingsUpdateEvent<'_>) {
+        if let Err(error) = self.backup_schedule.execute().await {
             tracing::warn!(
                 %error,
-                "Failed to stop backup scheduler after disabling auto-backup"
+                "Failed to update the backup schedule after a backup settings change"
             );
         }
     }

@@ -7,12 +7,13 @@ import {
   clearSettledMutations,
   createClientUiState,
   hasPendingMutation,
+  KEPT_FOR_SESSION,
 } from '@/features/learning/api/mutationCache';
 import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type * as Wire from '@/lib/bindings';
 import { newId } from '@/lib/contracts/apiResult';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
-import { listJobs, useJobStatus } from '@/shared/jobs/jobs';
+import { listJobs, newerJob, onJobStatus, useJobStatus } from '@/shared/jobs/jobs';
 import { unwrapApiResult } from '@/types/api/result';
 
 import { programApi } from './programApi';
@@ -115,11 +116,50 @@ function jobEventsOf(client: QueryClient, programId: string): Record<string, Wir
   return codingBuildJobEvents.get(client)[programId] ?? EMPTY_JOB_EVENTS;
 }
 
-export function recordCodingBuildJobEvent(client: QueryClient, programId: string, job: Wire.JobDto): void {
-  codingBuildJobEvents.set(client, (all) => ({
-    ...all,
-    [programId]: { ...(all[programId] ?? {}), [job.id]: job },
-  }));
+/** Keeps the newest status of a program's build job; an older one arriving late changes nothing. */
+export function recordCodingBuildJob(client: QueryClient, programId: string, job: Wire.JobDto): void {
+  codingBuildJobEvents.set(client, (all) => {
+    const jobs = all[programId] ?? EMPTY_JOB_EVENTS;
+    const known = jobs[job.id];
+    if (known && newerJob(known, job) === known) return all;
+    return { ...all, [programId]: { ...jobs, [job.id]: job } };
+  });
+}
+
+/** Stops following the running build of each program. */
+const buildWatches = new WeakMap<QueryClient, Map<string, () => void>>();
+
+function stopWatchingBuild(client: QueryClient, programId: string): void {
+  const watches = buildWatches.get(client);
+  watches?.get(programId)?.();
+  watches?.delete(programId);
+}
+
+function stopWatchingSettledBuild(client: QueryClient, programId: string): void {
+  if (getCodingBuildHandle(client, programId)?.phase.kind !== 'building') {
+    stopWatchingBuild(client, programId);
+  }
+}
+
+/**
+ * Follows a build until it finishes, whether or not a screen is showing it: a
+ * status published while the learner is elsewhere is not published again.
+ */
+function watchBuild(client: QueryClient, programId: string): void {
+  let watches = buildWatches.get(client);
+  if (!watches) {
+    watches = new Map();
+    buildWatches.set(client, watches);
+  }
+  if (watches.has(programId)) return;
+  watches.set(
+    programId,
+    onJobStatus((job) => {
+      if (job.kind !== PRACTICE_BUILD_JOB_KIND || !isCodingBuildSubject(job.subjectId, programId)) return;
+      recordCodingBuildJob(client, programId, job);
+      stopWatchingSettledBuild(client, programId);
+    }),
+  );
 }
 
 function coordOf(client: QueryClient, programId: string): ProgramBuildCoordination {
@@ -137,12 +177,12 @@ function patchCoord(
   }));
 }
 
+/**
+ * Waits for the starts abandoned so far. One abandoned later may be the very
+ * start that is waiting here, so it is not waited for.
+ */
 async function awaitPendingDiscardStarts(client: QueryClient, programId: string): Promise<void> {
-  while (true) {
-    const pending = coordOf(client, programId).pendingDiscardStarts;
-    if (!pending.length) return;
-    await Promise.all([...pending]);
-  }
+  await Promise.all(coordOf(client, programId).pendingDiscardStarts);
 }
 
 /** Stops an abandoned build on the backend; one that already finished is left alone. */
@@ -330,13 +370,13 @@ export function attachCodingBuildJob(
 ): void {
   const existing = getCodingBuildHandle(client, programId);
   if (existing?.jobId === job.id) return;
-  recordCodingBuildJobEvent(client, programId, job);
+  recordCodingBuildJob(client, programId, job);
   const token = coordOf(client, programId).token;
   const startKey = codingBuildStartMutationKey(programId);
   removeAllMutations(client, startKey);
   client.getMutationCache().build(
     client,
-    { mutationKey: startKey },
+    { mutationKey: startKey, ...KEPT_FOR_SESSION },
     {
       context: undefined,
       data: { jobId: job.id, attachedJob: job } satisfies StartBuildResult,
@@ -354,6 +394,8 @@ export function attachCodingBuildJob(
       } satisfies StartBuildVariables,
     },
   );
+  watchBuild(client, programId);
+  stopWatchingSettledBuild(client, programId);
 }
 
 /** Clears the coding build handle for `programId` without cancelling any backend job. */
@@ -361,6 +403,7 @@ export function clearCodingBuildHandle(client: QueryClient, programId: string): 
   patchCoord(client, programId, (cur) => ({ ...cur, token: cur.token + 1 }));
   removeAllMutations(client, codingBuildStartMutationKey(programId));
   removeAllMutations(client, codingBuildSessionMutationKey(programId));
+  stopWatchingBuild(client, programId);
 }
 
 /** Discards the coding build for `programId`, cancelling any running/in-flight backend build. */
@@ -398,6 +441,7 @@ export function discardCodingBuild(
   }
   removeAllMutations(client, codingBuildStartMutationKey(programId));
   removeAllMutations(client, codingBuildSessionMutationKey(programId));
+  stopWatchingBuild(client, programId);
 }
 
 /** Ensures a coding build is started (or reattached) for `programId` in `QueryClient`. */
@@ -431,6 +475,9 @@ export async function ensureCodingBuild(
   });
   clearSettledMutations(client, startKey);
   clearSettledMutations(client, codingBuildSessionMutationKey(programId));
+  // What earlier builds reported is not this one's progress.
+  codingBuildJobEvents.set(client, (all) => ({ ...all, [programId]: EMPTY_JOB_EVENTS }));
+  watchBuild(client, programId);
 
   const operationId = newId();
   const startOperationId = newId();
@@ -446,6 +493,7 @@ export async function ensureCodingBuild(
     client,
     {
       mutationKey: startKey,
+      ...KEPT_FOR_SESSION,
       retry: false,
       mutationFn: async () => {
         try {
@@ -455,7 +503,7 @@ export async function ensureCodingBuild(
               return { jobId: '' };
             }
             if (runningJob) {
-              recordCodingBuildJobEvent(client, programId, runningJob);
+              recordCodingBuildJob(client, programId, runningJob);
               return { jobId: runningJob.id, attachedJob: runningJob };
             }
           }
@@ -496,14 +544,16 @@ export async function ensureCodingBuild(
   } finally {
     if (coordOf(client, programId).token !== token) {
       client.getMutationCache().remove(built);
+    } else {
+      stopWatchingSettledBuild(client, programId);
     }
   }
 }
 
 /**
- * Observes and drives coding problem builds via TanStack Query's
- * `MutationCache` and `useJobStatus` (zero Zustand store, zero global job
- * listener, zero module-level Maps/Sets).
+ * Observes and drives coding problem builds. The start and the session live in
+ * TanStack Query's `MutationCache`, the job's progress in client-scoped state
+ * that `watchBuild` keeps current while no screen is mounted.
  */
 export function useCodingBuild(programId: string) {
   const api = useApi();
@@ -514,7 +564,7 @@ export function useCodingBuild(programId: string) {
   useJobStatus((job) => {
     if (job.kind !== PRACTICE_BUILD_JOB_KIND) return;
     if (!isCodingBuildSubject(job.subjectId, programId)) return;
-    recordCodingBuildJobEvent(client, programId, job);
+    recordCodingBuildJob(client, programId, job);
   });
 
   const jobEvents = codingBuildJobEvents.useSelector(
@@ -571,6 +621,7 @@ export function useCodingBuild(programId: string) {
       client,
       {
         mutationKey: sessionKey,
+        ...KEPT_FOR_SESSION,
         retry: false,
         mutationFn: async (input) =>
           unwrapApiResult(

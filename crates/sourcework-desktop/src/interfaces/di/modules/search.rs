@@ -38,14 +38,13 @@ pub(crate) async fn build_search_di(
         Some(model) => active_facts(model, embedding_starter.as_ref()).await,
         None => None,
     };
-    let active_dim = facts.as_ref().map(|facts| facts.dimension);
-    let active_model_id = active.as_ref().map(|model| model.model_id().to_owned());
+    let space = vector_space(active.as_ref(), facts.as_ref(), &embedding_starter);
     let search_settings = read_search_settings(settings_repo.as_ref()).await;
     let compression =
         crate::features::search::engine::vector_search::runtime_index::resolve_vector_compression(
-            active_model_id.as_deref(),
+            space.model_id.as_deref(),
             &search_settings,
-            active_dim,
+            space.dimension,
         );
     crate::features::search::di::build_with_compression(
         crate::features::search::di::SearchBuildConfig {
@@ -53,11 +52,9 @@ pub(crate) async fn build_search_di(
             usearch_index_path,
             models_path,
             embedding,
-            active_model_id,
-            active_embedding_dimension: active_dim,
             compression,
             settings_repo,
-            vector_space: vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
+            vector_space: space,
             rerank_starter,
             background: Arc::clone(core.background()),
         },
@@ -119,10 +116,14 @@ fn vector_space(
     facts: Option<&EmbeddingModelFacts>,
     starter: &Arc<dyn EmbeddingServerStarter>,
 ) -> VectorSpace {
+    let model_id = active.map(|model| model.model_id().to_owned());
+    let dimension = facts.map(|facts| facts.dimension);
     let (Some(model), Some(facts)) = (active, facts) else {
         return VectorSpace {
             identity: None,
             backfill_model: None,
+            model_id,
+            dimension,
         };
     };
     let (starter, loaded, artifact) = (Arc::clone(starter), model.clone(), facts.identity.clone());
@@ -136,6 +137,8 @@ fn vector_space(
     VectorSpace {
         identity: Some(index_identity(model, facts)),
         backfill_model: Some(backfill_model),
+        model_id,
+        dimension,
     }
 }
 

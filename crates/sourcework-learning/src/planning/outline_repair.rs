@@ -102,7 +102,7 @@ async fn judge(
     match judged.judgment {
         ClaimJudgment::Judged(outcome) => Ok((outcome, judged.shown)),
         ClaimJudgment::Failed(error) => Err(error),
-        ClaimJudgment::Unusable => Err(AppError::Other(
+        ClaimJudgment::Unusable => Err(AppError::ForUser(
             "The statement check returned no usable verdict. The finding is kept; Repair can try again."
                 .into(),
         )),

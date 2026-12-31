@@ -11,6 +11,7 @@ import {
   clearSettledMutations,
   createClientUiState,
   hasPendingMutation,
+  KEPT_FOR_SESSION,
 } from '@/features/learning/api/mutationCache';
 import { failureLine } from '@/features/learning/lessons/review/claimReviewCopy';
 import type {
@@ -125,6 +126,7 @@ export function useSourceProgramOperations(programId: string) {
 
   const mutation = useMutation<SourceOperationResult, unknown, SourceOperationVariables>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async ({ item, checkWaiting }) => {
       const onProgress = (update: ClaimAttachProgressDto) => {
@@ -342,6 +344,7 @@ export function useLessonAttachMutation(programId: string, lessonId: string) {
 
   const mutation = useMutation<LessonAttachMutationResult, Error, LessonAttachMutationVariables>({
     mutationKey,
+    ...KEPT_FOR_SESSION,
     retry: false,
     mutationFn: async ({ token, variables, describeBanner }) => {
       const { expectedRevision, evidence } = variables;

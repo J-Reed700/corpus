@@ -38,12 +38,14 @@ describe('useSettingsTransfer', () => {
     expect(useAppearanceStore.getState().vibrancy).toBe(true);
   });
 
-  it('refreshes the stored-value status after an import', async () => {
+  it('refreshes the stored-value status after an import and keeps the palette', async () => {
+    useAppearanceStore.getState().setPreset('obsidian');
     api.importSettings.mockResolvedValueOnce({ ok: true, data: {} });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useSettingsTransfer(), { wrapper });
     await act(async () => { await result.current.importSettings('{}'); });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: REMOTE_AUTH_STATUS_QUERY_KEY });
+    expect(useAppearanceStore.getState().preset).toBe('obsidian');
   });
 
   it('leaves the stored-value status alone when the reset fails', async () => {

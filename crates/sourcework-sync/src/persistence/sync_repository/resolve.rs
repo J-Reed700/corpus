@@ -133,7 +133,7 @@ impl PgSyncRepository {
             &mut tx,
             user_id,
             conflict_id,
-            &resolution,
+            resolution,
             validated_merged.as_deref(),
         )
         .await?;
@@ -194,7 +194,7 @@ impl PgSyncRepository {
         tx: &mut Transaction<'_, Postgres>,
         user_id: i64,
         conflict_id: i64,
-        resolution: &ConflictResolution,
+        resolution: ConflictResolution,
         merged_content: Option<&str>,
     ) -> AppResult<LockedConflictRow> {
         let conflict = sqlx::query_as::<_, LockedConflictRow>(LOCK_CONFLICT_FOR_RESOLVE_SQL)

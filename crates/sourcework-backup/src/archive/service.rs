@@ -314,7 +314,8 @@ impl ArchiveService {
             let store_result =
                 tokio::task::spawn_blocking(move || key_store.store(&master_to_store))
                     .await
-                    .map_err(|e| AppError::InternalError(format!("key store task failed: {e}")))?;
+                    .map_err(|e| AppError::InternalError(format!("key store task failed: {e}")))
+                    .and_then(|stored| stored.map_err(AppError::from));
             if let Err(err) = store_result {
                 match previous_config {
                     Some(prev) => {
@@ -330,7 +331,7 @@ impl ArchiveService {
                             tokio::fs::remove_file(ArchiveConfig::path(&self.app_data_dir)).await;
                     }
                 }
-                return Err(AppError::from(err));
+                return Err(err);
             }
             info!(
                 has_passphrase = passphrase.is_some(),

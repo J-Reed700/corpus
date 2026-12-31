@@ -21,6 +21,7 @@ use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::entities::Embedding;
 use sourcework_core::domain::value_objects::chunking_strategy::ChunkingStrategy;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::ipc::ApiError;
 use sourcework_runtime::memory_admission::{
     check_indexing_admission, MemoryOperation, MemoryProbe, SysinfoMemoryProbe,
 };
@@ -287,8 +288,9 @@ impl ReindexDocumentUseCase {
         .map_err(|e| AppError::Other(format!("Search indexing task failed: {e}")))?;
         self.invalidate_query_cache();
         publication.map_err(|e| {
-            AppError::Other(format!(
-                "Document saved, but search indexing failed: {e}. Retry reindexing this document."
+            AppError::ForUser(format!(
+                "Document saved, but search indexing failed: {}. Retry reindexing this document.",
+                ApiError::sanitized_reason(e)
             ))
         })?;
 

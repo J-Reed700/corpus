@@ -230,7 +230,7 @@ impl GitReviewService {
                 tracing::debug!(%error, "A submitted review could not read its threads again");
             }
         } else if unwritten > 0 {
-            return Err(AppError::InternalError(format!(
+            return Err(AppError::ForUser(format!(
                 "Part of the review reached {host}, but Sourcework could not write down where. Look at {host} before submitting again, so nothing is posted twice.",
                 host = linked.cr.host
             )));

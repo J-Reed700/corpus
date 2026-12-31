@@ -5,6 +5,7 @@ use std::sync::Arc;
 use crate::application::ports::vector_search_port::VectorIndexEntry;
 use crate::application::ports::{SearchResultCachePort, VectorSearchPort};
 use crate::shared::error::{AppError, Result};
+use crate::shared::ipc::ApiError;
 
 /// One committed chunk ready for the live vector index.
 pub struct PublishedChunk {
@@ -39,7 +40,7 @@ pub async fn publish_chunks_to_live_index(
     // HNSW updates and disk serialization must not block async DB/chat work.
     tokio::task::spawn_blocking(move || search.publish_embeddings(entries)).await
         .map_err(|error| AppError::Other(format!("Search indexing task failed: {error}")))?
-        .map_err(|error| AppError::Other(format!("Document saved, but search indexing failed: {error}. Retry this file to finish indexing.")))?;
+        .map_err(|error| AppError::ForUser(format!("Document saved, but search indexing failed: {}. Retry this file to finish indexing.", ApiError::sanitized_reason(error))))?;
     if let Some(cache) = query_cache {
         cache.invalidate_corpus();
     }

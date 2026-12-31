@@ -157,7 +157,7 @@ impl GithubForge {
             .await?;
         match data.payload.and_then(|payload| payload.thread) {
             Some(thread) if thread.is_resolved == resolved => Ok(()),
-            Some(_) => Err(AppError::Other(
+            Some(_) => Err(AppError::ForUser(
                 "GitHub didn't change the thread. You may not be allowed to resolve it.".into(),
             )),
             None => Err(self.client.status_error(StatusCode::NOT_FOUND, None, true)),

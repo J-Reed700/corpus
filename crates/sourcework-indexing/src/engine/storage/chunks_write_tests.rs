@@ -75,15 +75,12 @@ async fn reindex_updates_file_metadata_and_contextualized_store_persists_mention
         ) -> sourcework_core::shared::error::Result<()> {
             Ok(())
         }
-
         fn owns(&self, _path: &std::path::Path) -> bool {
             false
         }
-
         fn is_saved_article(&self, _path: &std::path::Path) -> bool {
             false
         }
-
         async fn saved_article(&self, _path: &std::path::Path) -> Option<SavedArticle> {
             None
         }

@@ -1,5 +1,6 @@
 //! Setting, clearing and reading the active chat, utility and embedding models.
 use super::*;
+use sourcework_core::application::ports::EmbeddingPort;
 
 /// Set the active chat model
 ///
@@ -241,10 +242,9 @@ pub async fn set_active_embedding_model_impl(
             info!(model_id = %validated_model_id, "Active embedding model set");
 
             state.invalidate_embedding_cache();
-            state.runtime_index.bind_first(model.as_ref()).await?;
             state.query_cache.invalidate_corpus();
-            state.refresh_summary_tier().await;
-            info!("Embedding cache invalidated, vector index rebound, and caches refreshed");
+            state.bind_index_in_background(model);
+            info!("Embedding cache invalidated; the vector index follows");
             Ok(())
         }
         Err(e) => Err(embedding_activation_failed(&validated_model_id, e)),

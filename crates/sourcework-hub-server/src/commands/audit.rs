@@ -99,7 +99,7 @@ pub async fn hub_export_audit_jsonl_impl(
     let io_failed = |context: &'static str| {
         move |error: std::io::Error| {
             tracing::warn!(%error, context, "Audit log export I/O failed");
-            AppError::InternalError(
+            AppError::ForUser(
                 "Couldn't write the audit log export file. Check the destination folder \
                  permissions and free disk space."
                     .into(),
@@ -108,7 +108,7 @@ pub async fn hub_export_audit_jsonl_impl(
     };
     let join_failed = |error: tokio::task::JoinError| {
         tracing::warn!(%error, "Audit log export worker task failed");
-        AppError::InternalError("Couldn't export the audit log.".into())
+        AppError::ForUser("Couldn't export the audit log.".into())
     };
     let mut filter = audit_filter(query.unwrap_or_default(), None, MAX_AUDIT_PAGE_SIZE)?;
     let (gathered, std_file) = tokio::task::spawn_blocking(move || -> std::io::Result<_> {
@@ -130,7 +130,7 @@ pub async fn hub_export_audit_jsonl_impl(
         for entry in page.entries {
             serde_json::to_writer(&mut lines, &audit_entry_dto(entry)).map_err(|error| {
                 tracing::warn!(%error, "Failed to serialize audit log entry");
-                AppError::InternalError("Couldn't export an audit entry.".into())
+                AppError::ForUser("Couldn't export an audit entry.".into())
             })?;
             lines.push(b'\n');
             exported = exported.saturating_add(1);

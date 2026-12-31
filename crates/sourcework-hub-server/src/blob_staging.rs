@@ -557,6 +557,8 @@ impl Drop for InFlightReservation {
 #[cfg(test)]
 mod sweep_lock_tests {
     use super::*;
+    use crate::features::hub::repository::grant_store;
+    use sourcework_hub::domain::{Grant, VaultSelector};
 
     #[tokio::test]
     async fn sweep_respects_commit_lock_and_preserves_concurrently_re_staged_blob() {
@@ -568,7 +570,14 @@ mod sweep_lock_tests {
         let config = BlobStagingConfig::for_data_dir(dir.path());
         let staging = FsBlobStaging::new(db.clone(), config.clone());
 
-        let client = ClientId::new("client-alpha").unwrap();
+        let client = grant_store::create_client(
+            &db,
+            "client-alpha",
+            &Grant::spoke_write_only(VaultSelector::all()),
+        )
+        .await
+        .unwrap()
+        .id;
         let payload = b"fresh re-uploaded payload";
         let digest = ContentDigest::from_bytes(Sha256::digest(payload).into());
         let hex = digest.to_hex();

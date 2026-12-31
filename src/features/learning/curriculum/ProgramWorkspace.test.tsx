@@ -7,10 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProgramWorkspace } from '@/features/learning/curriculum/ProgramWorkspace';
 import { review, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
-import { IMPORT_APPLY_MUTATION_KEY } from '@/features/learning/portability/usePortabilityOperations';
+import { applyLearningPackImportWorkflow } from '@/features/learning/portability/usePortabilityOperations';
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import { quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
-import type { LearningGenerationJob, LearningLessonDto, LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
+import type { ApiClient } from '@/lib/api/api';
+import type {
+  LearningGenerationJob,
+  LearningLessonDto,
+  LearningModuleDto,
+  LearningPackImportPreviewDto,
+  LearningProgramDto,
+} from '@/lib/bindings';
 import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
 
@@ -802,29 +809,13 @@ describe('The course progress line', () => {
         preparation={{ onPrepare: vi.fn(), pending: false }} completion={{ onComplete: vi.fn(), pending: false }} />
     </QueryClientProvider>);
 
-    act(() => {
-      client.getMutationCache().build(
-        client,
-        { mutationKey: IMPORT_APPLY_MUTATION_KEY },
-        {
-          context: undefined,
-          data: {
-            scope: 'program-1',
-            programId: 'imported-copy',
-            title: 'Imported copy',
-            preview: null,
-            notice: '“Imported copy” is ready on this computer.',
-          },
-          error: null,
-          failureCount: 0,
-          failureReason: null,
-          isPaused: false,
-          status: 'success',
-          submittedAt: Date.now(),
-          variables: undefined,
-        },
-      );
-    });
+    const importApi = {
+      applyLearningPackImport: async () => ({ ok: true, data: { programId: 'imported-copy', importPreviews: [] } }),
+    } as unknown as ApiClient;
+    const preview = {
+      id: 'preview-1', canApply: true, incomingProgramTitle: 'Imported copy', manifest: { rootSha256: 'root' },
+    } as LearningPackImportPreviewDto;
+    await act(async () => { await applyLearningPackImportWorkflow(importApi, client, preview); });
 
     await waitFor(() => expect(onOpenProgram).toHaveBeenCalledWith('imported-copy'));
   });

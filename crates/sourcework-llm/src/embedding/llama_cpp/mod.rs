@@ -307,9 +307,13 @@ impl LlamaEmbeddingService {
 
     /// Atomically stop the backing GPU server if idle under `restart.gate` and
     /// `self.live`, waiting for process exit before returning.
+    ///
+    /// Never waits for the gate: a restart holds it while its own admission
+    /// asks every idle server to make room, this one included, so waiting here
+    /// would be waiting for ourselves. A server being replaced is not idle.
     pub async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
         let _gate = match &self.restart {
-            Some(restart) => Some(restart.gate.lock().await),
+            Some(restart) => Some(restart.gate.try_lock().ok()?),
             None => None,
         };
         let (process, bytes) = {

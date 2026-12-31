@@ -21,6 +21,10 @@ export function createVaultAPIMock() {
   const mockSettings = makeAppSettings();
 
   const api = {
+    // Background jobs and the review's folder watch, which pages start as they mount.
+    gitReviewWatch: vi.fn<VaultClients['gitReviewWatch']>().mockResolvedValue({ ok: true, data: null }),
+    gitReviewUnwatch: vi.fn<VaultClients['gitReviewUnwatch']>().mockResolvedValue({ ok: true, data: null }),
+
     // File operations
     indexFile: vi.fn<VaultClients['indexFile']>().mockResolvedValue({
       ok: true,

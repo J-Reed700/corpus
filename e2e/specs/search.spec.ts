@@ -46,7 +46,7 @@ test('searching finds passages across documents, groups them per document, switc
 
 test('a search with no matches says so, and a recent search can be picked again', async ({ page, backend }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('lattice-command-palette', JSON.stringify({ recentSearches: [{ id: 'recent-1', label: 'sourdough hydration' }] }));
+    localStorage.setItem('lattice-command-palette', JSON.stringify({ recentSearches: [{ id: 'recent-1', label: 'sourdough hydration', timestamp: 1 }] }));
   });
   await page.goto('/search');
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();

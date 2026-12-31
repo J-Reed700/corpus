@@ -9,6 +9,7 @@ import {
   clearSettledMutations,
   createClientUiState,
   hasPendingMutation,
+  KEPT_FOR_SESSION,
 } from '@/features/learning/api/mutationCache';
 import { DEFAULT_CONFLICT_POLICY } from '@/features/learning/portability/conflictPolicies';
 import { failureMessage, nextRetryEntry, type RetryEntry } from '@/features/learning/portability/requestRetry';
@@ -44,6 +45,16 @@ export async function promptChooseCourseFile(): Promise<string | null> {
 }
 
 interface ImportFlowUiState {
+  /**
+   * The preview on screen. It is what the learner last did with one, not the
+   * last mutation that returned one: closing the file picker leaves it, while
+   * cancelling or dismissing takes it away.
+   */
+  preview: LearningPackImportPreviewDto | null;
+  /** The last finished import, until it is dismissed. */
+  lastImported: { programId: string; title: string } | null;
+  /** Goes up with every finished import, so each one is acted on once. */
+  importSeq: number;
   scope: string | null;
   applyConfirm: boolean;
   mountedCount: number;
@@ -53,6 +64,9 @@ interface ImportFlowUiState {
 }
 
 const importFlowUi = createClientUiState<ImportFlowUiState>(() => ({
+  preview: null,
+  lastImported: null,
+  importSeq: 0,
   scope: null,
   applyConfirm: false,
   mountedCount: 0,
@@ -96,6 +110,13 @@ export interface ImportApplyResult {
   notice: string;
 }
 
+/** Forgets how earlier steps ended: the step about to run says how it went. */
+function clearSettledImportSteps(client: QueryClient): void {
+  clearSettledMutations(client, IMPORT_PREVIEW_MUTATION_KEY);
+  clearSettledMutations(client, IMPORT_CANCEL_MUTATION_KEY);
+  clearSettledMutations(client, IMPORT_APPLY_MUTATION_KEY);
+}
+
 function isImportBusy(client: QueryClient): boolean {
   return (
     hasPendingMutation(client, IMPORT_PREVIEW_MUTATION_KEY) ||
@@ -121,15 +142,14 @@ export async function applyLearningPackImportWorkflow(
     { previewId: targetPreview.id, expectedRootSha256: targetPreview.manifest.rootSha256 },
     (id) => ({ operationId: id() }),
   );
-  for (const m of client.getMutationCache().findAll({ mutationKey: IMPORT_APPLY_MUTATION_KEY, exact: true })) {
-    if (m.state.status === 'error') client.getMutationCache().remove(m);
-  }
+  clearSettledImportSteps(client);
   importFlowUi.set(client, (cur) => ({ ...cur, scope, finishedWhileAway: false }));
 
   const built = client.getMutationCache().build<ImportApplyResult, unknown, ImportApplyVariables, unknown>(
     client,
     {
       mutationKey: IMPORT_APPLY_MUTATION_KEY,
+      ...KEPT_FOR_SESSION,
       retry: false,
       mutationFn: async (vars) => {
         if (!(await flushPendingSaves())) {
@@ -160,7 +180,14 @@ export async function applyLearningPackImportWorkflow(
       entry,
       incomingTitle: targetPreview.incomingProgramTitle,
     });
-    return { programId: result.programId, title: result.title };
+    const imported = { programId: result.programId, title: result.title };
+    importFlowUi.set(client, (cur) => ({
+      ...cur,
+      preview: result.preview,
+      lastImported: imported,
+      importSeq: cur.importSeq + 1,
+    }));
+    return imported;
   } catch {
     return null;
   } finally {
@@ -213,22 +240,6 @@ export function useImportCourseStatus() {
 
   const latest = all[all.length - 1];
 
-  let preview: LearningPackImportPreviewDto | null = null;
-  for (const item of all) {
-    if (item.state.status !== 'success') continue;
-    if (item.kind === 'preview') {
-      const data = item.state.data as ImportPreviewResult | undefined;
-      if (data && !data.cancelledOnly) {
-        preview = data.preview;
-      }
-    } else if (item.kind === 'cancel') {
-      preview = null;
-    } else if (item.kind === 'apply') {
-      const data = item.state.data as ImportApplyResult | undefined;
-      if (data?.preview) preview = data.preview;
-    }
-  }
-
   let failure: ImportFailure | null = null;
   let retryPreview: RetryEntry<PreviewLearningPackImportRequestDto> | null = null;
   let retryApply: RetryEntry<ApplyLearningPackImportRequestDto> | null = null;
@@ -264,17 +275,6 @@ export function useImportCourseStatus() {
     }
   }
 
-  const successfulApplies = applyStates.filter((s) => s.status === 'success');
-  const latestApply = successfulApplies.reduce<(typeof successfulApplies)[number] | undefined>(
-    (best, state) => (!best || state.submittedAt >= best.submittedAt ? state : best),
-    undefined,
-  );
-  const latestApplyData = latestApply?.data as ImportApplyResult | undefined;
-  const lastImported = latestApplyData
-    ? { programId: latestApplyData.programId, title: latestApplyData.title }
-    : null;
-  const importSeq = successfulApplies.length;
-
   const dismissBanner = useCallback(() => {
     importFlowUi.set(client, (cur) => ({ ...cur, finishedWhileAway: false }));
   }, [client]);
@@ -282,14 +282,14 @@ export function useImportCourseStatus() {
   return {
     scope: ui.scope,
     pendingAction,
-    preview,
+    preview: ui.preview,
     applyConfirm: ui.applyConfirm,
     failure,
     notice,
     retryPreview,
     retryApply,
-    lastImported,
-    importSeq,
+    lastImported: ui.lastImported,
+    importSeq: ui.importSeq,
     mountedCount: ui.mountedCount,
     finishedWhileAway: ui.finishedWhileAway,
     dismissBanner,
@@ -300,12 +300,6 @@ export function useImportCourseFlow() {
   const api = useApi();
   const client = useQueryClient();
   const status = useImportCourseStatus();
-
-  const clearImportHistory = useCallback(() => {
-    clearSettledMutations(client, IMPORT_PREVIEW_MUTATION_KEY);
-    clearSettledMutations(client, IMPORT_CANCEL_MUTATION_KEY);
-    clearSettledMutations(client, IMPORT_APPLY_MUTATION_KEY);
-  }, [client]);
 
   const markMounted = useCallback(
     (mounted: boolean) => {
@@ -320,17 +314,14 @@ export function useImportCourseFlow() {
 
   const dismissFeedback = useCallback(() => {
     if (isImportBusy(client)) return;
-    const clearAppliedPreview = status.preview?.status === 'applied';
-    for (const key of [IMPORT_CANCEL_MUTATION_KEY, IMPORT_APPLY_MUTATION_KEY]) {
-      clearSettledMutations(client, key);
-    }
-    for (const m of client.getMutationCache().findAll({ mutationKey: IMPORT_PREVIEW_MUTATION_KEY, exact: true })) {
-      if (m.state.status === 'error' || (clearAppliedPreview && m.state.status !== 'pending')) {
-        client.getMutationCache().remove(m);
-      }
-    }
-    importFlowUi.set(client, (cur) => ({ ...cur, finishedWhileAway: false }));
-  }, [client, status.preview?.status]);
+    clearSettledImportSteps(client);
+    importFlowUi.set(client, (cur) => ({
+      ...cur,
+      finishedWhileAway: false,
+      lastImported: null,
+      preview: cur.preview?.status === 'applied' ? null : cur.preview,
+    }));
+  }, [client]);
 
   const setApplyConfirm = useCallback(
     (applyConfirm: boolean) => {
@@ -350,12 +341,17 @@ export function useImportCourseFlow() {
         client,
         {
           mutationKey: IMPORT_PREVIEW_MUTATION_KEY,
+          ...KEPT_FOR_SESSION,
           retry: false,
           mutationFn: async (currentVars) => {
             try {
-              return await work((entry) => {
+              const result = await work((entry) => {
                 currentVars.retryEntry = entry;
               });
+              if (!result.cancelledOnly) {
+                importFlowUi.set(client, (cur) => ({ ...cur, preview: result.preview }));
+              }
+              return result;
             } finally {
               importFlowUi.set(client, (cur) => ({ ...cur, phase: null }));
             }
@@ -373,6 +369,8 @@ export function useImportCourseFlow() {
           variables: vars,
         },
       );
+      // After the new step is in the cache as pending, so the flow never looks idle in between.
+      clearSettledImportSteps(client);
       try {
         await built.execute(vars);
       } catch {
@@ -387,22 +385,13 @@ export function useImportCourseFlow() {
       if (isImportBusy(client)) return;
       const currentScope = importFlowUi.get(client).scope;
       const scopeChanged = currentScope !== null && currentScope !== scope;
-      if (scopeChanged) {
-        clearImportHistory();
-      } else {
-        for (const key of [IMPORT_CANCEL_MUTATION_KEY, IMPORT_APPLY_MUTATION_KEY]) {
-          clearSettledMutations(client, key);
-        }
-        for (const m of client.getMutationCache().findAll({ mutationKey: IMPORT_PREVIEW_MUTATION_KEY, exact: true })) {
-          if (m.state.status === 'error') client.getMutationCache().remove(m);
-        }
-      }
       importFlowUi.set(client, (cur) => ({
         ...cur,
         scope,
         applyConfirm: false,
         phase: 'choosing',
         retryCancel: null,
+        ...(scopeChanged ? { preview: null, lastImported: null } : {}),
       }));
 
       await runPreviewMutation(scope, async (setRetryEntry) => {
@@ -426,16 +415,13 @@ export function useImportCourseFlow() {
         return { scope, preview };
       });
     },
-    [api, clearImportHistory, client, runPreviewMutation, status.retryPreview],
+    [api, client, runPreviewMutation, status.retryPreview],
   );
 
   const retryPreview = useCallback(async () => {
     if (isImportBusy(client) || !status.retryPreview) return;
     const entry = status.retryPreview;
     const scope = importFlowUi.get(client).scope ?? 'standalone';
-    for (const m of client.getMutationCache().findAll({ mutationKey: IMPORT_PREVIEW_MUTATION_KEY, exact: true })) {
-      if (m.state.status === 'error') client.getMutationCache().remove(m);
-    }
     importFlowUi.set(client, (cur) => ({ ...cur, applyConfirm: false, phase: 'preview' }));
     await runPreviewMutation(scope, async (setRetryEntry) => {
       setRetryEntry(entry);
@@ -474,6 +460,8 @@ export function useImportCourseFlow() {
                 ...current,
                 status: 'cancelled',
               };
+            const cancelled = current;
+            importFlowUi.set(client, (cur) => ({ ...cur, preview: cancelled }));
           } catch (cause) {
             importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: cancelEntry }));
             throw new Error(failureMessage(cause, 'The preview could not be cancelled.'));
@@ -507,15 +495,17 @@ export function useImportCourseFlow() {
       { previewId: targetPreview.id },
       (id) => ({ operationId: id() }),
     );
+    clearSettledImportSteps(client);
     const built = client.getMutationCache().build<ImportCancelResult, unknown, ImportCancelVariables, unknown>(
       client,
       {
         mutationKey: IMPORT_CANCEL_MUTATION_KEY,
+        ...KEPT_FOR_SESSION,
         retry: false,
         mutationFn: async (vars) => {
           try {
             const updated = unwrap(await api.cancelLearningPackImportPreview(vars.entry.request));
-            importFlowUi.set(client, (cur) => ({ ...cur, retryCancel: null }));
+            importFlowUi.set(client, (cur) => ({ ...cur, preview: null, retryCancel: null }));
             client.setQueryData(learningPortabilityKey(updated.programId), updated);
             return { scope: vars.scope, notice: 'Preview cancelled. Nothing was imported.' };
           } catch (cause) {

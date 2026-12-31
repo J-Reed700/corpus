@@ -60,11 +60,11 @@ export function useIndexing(): UseIndexingReturn {
 
   const updateOperations = useCallback(
     (updater: (prev: Map<string, IndexingOperation>) => Map<string, IndexingOperation>) => {
-      setOperations((prev) => {
-        const next = updater(prev);
-        operationsRef.current = next;
-        return next;
-      });
+      // Run now rather than when React next renders: callers read what the
+      // updater decided, and the next update builds on this one.
+      const next = updater(operationsRef.current);
+      operationsRef.current = next;
+      setOperations(next);
     },
     []
   );

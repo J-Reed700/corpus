@@ -47,6 +47,11 @@ pub enum AppError {
     /// A lesson was held back for review; the text says why.
     LessonHeld(String),
 
+    /// An internal failure whose text was written for the person using the
+    /// app, and so reaches them as it is. The text of [`Self::InternalError`]
+    /// and [`Self::Other`] is only logged: put no path, SQL or credential here.
+    ForUser(String),
+
     /// No Learning model is set; the text says where to choose one
     LearningModelNotSet(String),
 
@@ -334,7 +339,7 @@ impl fmt::Display for AppError {
                 "Configuration error: {}. Please check your settings.",
                 e
             ),
-            AppError::Cancelled(e) | AppError::LessonHeld(e) => write!(f, "{}", e),
+            AppError::Cancelled(e) | AppError::LessonHeld(e) | AppError::ForUser(e) => write!(f, "{}", e),
             AppError::LearningModelNotSet(e) => write!(f, "{}", e),
             AppError::ModelServerCannotStart(e) => write!(f, "{}", e),
             AppError::DatabaseBusy(e) => write!(f, "Database busy: {}", e),

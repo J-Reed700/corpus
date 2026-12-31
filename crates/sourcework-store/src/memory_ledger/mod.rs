@@ -873,34 +873,6 @@ pub async fn update_scope_tx(
     bump_many_tx(tx, item_id, audit, false).await
 }
 
-/// Legacy positional wrapper for [`update_scope_tx`]; prefer [`update_scope_tx`]
-/// with [`MemoryAudit`].
-#[allow(clippy::too_many_arguments)]
-pub async fn set_scope_tx(
-    tx: &mut WriteTx,
-    item_id: &str,
-    scope_kind: Option<&str>,
-    scope_key: Option<&str>,
-    touch_conv_ids: &[&str],
-    now: &str,
-    operation: &str,
-    event_operation_id: Option<&str>,
-) -> Result<()> {
-    update_scope_tx(
-        tx,
-        item_id,
-        scope_kind,
-        scope_key,
-        MemoryAudit {
-            touch_conv_ids,
-            now,
-            operation,
-            event_operation_id,
-        },
-    )
-    .await
-}
-
 /// Updates an existing item's temporal validity bounds, advances `updated_at`,
 /// and bumps state on `audit.touch_conv_ids`.
 pub async fn update_dates_tx(
@@ -927,34 +899,6 @@ pub async fn update_dates_tx(
         )));
     }
     bump_many_tx(tx, item_id, audit, false).await
-}
-
-/// Legacy positional wrapper for [`update_dates_tx`]; prefer [`update_dates_tx`]
-/// with [`MemoryAudit`].
-#[allow(clippy::too_many_arguments)]
-pub async fn set_dates_tx(
-    tx: &mut WriteTx,
-    item_id: &str,
-    valid_from: Option<&str>,
-    valid_until: Option<&str>,
-    touch_conv_ids: &[&str],
-    now: &str,
-    operation: &str,
-    event_operation_id: Option<&str>,
-) -> Result<()> {
-    update_dates_tx(
-        tx,
-        item_id,
-        valid_from,
-        valid_until,
-        MemoryAudit {
-            touch_conv_ids,
-            now,
-            operation,
-            event_operation_id,
-        },
-    )
-    .await
 }
 
 #[cfg(test)]

@@ -139,7 +139,7 @@ pub struct AckResponse {
     pub last_acked_seq: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConflictResolution {
     ResolvedLocal,

@@ -494,7 +494,7 @@ mod tests {
 
     /// Whether a freshly started app would find `key` here.
     fn holds(store: &MasterKeyStore, key: &MasterKey) -> bool {
-        lock_unpoisoned(&store.cached).entry = None;
+        *lock_unpoisoned(&store.cached) = CachedState::default();
         finds(store, key)
     }
 

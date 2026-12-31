@@ -8,7 +8,7 @@ import {
   codingBuildSessionMutationKey,
   codingBuildStartMutationKey,
   getCodingBuildHandle,
-  recordCodingBuildJobEvent,
+  recordCodingBuildJob,
 } from '@/features/learning/practice/kinds/program/useCodingBuild';
 import type * as Wire from '@/lib/bindings';
 
@@ -221,7 +221,7 @@ describe('PracticeHome', () => {
   it('surfaces a failed coding build banner and lets the learner dismiss it', async () => {
     const user = userEvent.setup();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
-    recordCodingBuildJobEvent(client, 'course-1', {
+    recordCodingBuildJob(client, 'course-1', {
       id: 'job-1',
       kind: 'learning.practice_build',
       subjectId: 'course-1:coding',

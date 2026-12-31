@@ -45,6 +45,8 @@ fn rejects_malformed_or_truncated_json_and_trailing_text() {
     assert!(parse_json::<serde_json::Value>("{\"modules\":[").is_err());
     assert!(parse_json::<serde_json::Value>("{} trailing").is_err());
     assert!(parse_json::<serde_json::Value>("```json\n{}\n```").is_ok());
+    assert!(parse_json::<serde_json::Value>("```json {} ```").is_ok());
+    assert!(parse_json::<serde_json::Value>("```{}```").is_ok());
     assert!(parse_json::<serde_json::Value>("Here it is:\n```json\n{}\n```").is_err());
     assert!(parse_json::<serde_json::Value>("```json\n{}\n```\nDone.").is_err());
     assert!(parse_json::<serde_json::Value>("```json\n{}").is_err());

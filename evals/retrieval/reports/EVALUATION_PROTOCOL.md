@@ -84,7 +84,7 @@ The judge's endpoint and model are independent of the answering model (`score
 --endpoint URL --model NAME`), and the scored manifest records its identity under
 `settings.judge.identity`: the model name requested, what the server lists at
 `/v1/models`, and whether it is the model that wrote the answers. A judge server
-that wants a key reads it from `LATTICE_JUDGE_AUTH` as `Header-Name: value`; it is
+that wants a key reads it from `SOURCEWORK_JUDGE_AUTH` as `Header-Name: value`; it is
 sent only to the judge and never written to a result. No time limit cuts a grade
 off, since a shared remote may queue it behind other work. A judge grading
 its own answers is the weakest setup. Greedy grading gives one verdict per turn;
@@ -168,7 +168,7 @@ streaming, desktop tools, workspace authorization, extraction, or answer
 verification. It must not be advertised as an end-to-end product benchmark.
 A future application adapter must export actual supplied evidence and complete
 execution traces; do not substitute whole documents for the retrieved passages. That adapter now exists for chat:
-`crates/lattice-desktop/examples/shipped_path_eval` runs the desktop turn headlessly and
+`crates/sourcework-desktop/examples/shipped_path_eval` runs the desktop turn headlessly and
 exports the evidence each turn supplied, every model request, the turn record
 and the grounding verdicts. See
 [`2026-10-12-SHIPPED-PATH-BASELINE.md`](2026-10-12-SHIPPED-PATH-BASELINE.md).
@@ -201,7 +201,7 @@ turn several times as costly, and a held window keeps runs comparable to each ot
 
 The desktop reads the provider's key as it always does (`ANTHROPIC_API_KEY`, else
 the key saved in Settings). The run starts the same recording proxy and points the
-desktop's client at it through `LATTICE_ANTHROPIC_BASE_URL`, so every request is
+desktop's client at it through `SOURCEWORK_ANTHROPIC_BASE_URL`, so every request is
 still kept verbatim. The run manifest's `answering_model` names the model requested
 and every name its replies were served under. No weights hash applies to a cloud model.
 
@@ -224,7 +224,7 @@ The harness only needs an OpenAI-compatible base URL, so the bundled
 shared single-slot remote. Same flags the app uses, plus a fixed port:
 
 ```sh
-crates/lattice-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin \
+crates/sourcework-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin \
   -m ~/.cache/lattice/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf \
   --port 8089 --host 127.0.0.1 --no-webui -ngl 99 --ctx-size 16384 --jinja &
 python3 scripts/evals/runners/chat_rag_eval.py evals/retrieval/datasets/synthetic-library-v1.json \
@@ -245,7 +245,7 @@ against the same weights hash; a 9B score is not a 27B regression signal.
 Answer runs are kept as one history per model under `results/chat/`:
 `qwen3.8-27b-remote/` and `qwen3.5-9b-local/`. Put a new run in the folder for
 the weights it used, never across folders, and keep the `.manifest.json` beside
-it. The conversation-memory suite (`crates/lattice-desktop/tests/conversation_memory_evals.rs`)
+it. The conversation-memory suite (`crates/sourcework-desktop/tests/conversation_memory_evals.rs`)
 keeps the same split under `evals/conversation-memory/results/`; only the
 printed summary goes there, since its traces carry conversation text.
 

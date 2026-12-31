@@ -8,6 +8,7 @@ import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
+import { jobsApi } from '@/shared/jobs/client';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
@@ -25,10 +26,16 @@ import type { ReviewThreads } from '../useReviewThread';
 
 const mocks = vi.hoisted(() => ({
   store: { sendMessage: vi.fn() },
+  apiCall: vi.fn(),
   listeners: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
   useConversationsStore: (select: (state: typeof mocks.store) => unknown) => select(mocks.store),
+}));
+// The passes the jobs runtime holds are read through the transport, as every list of jobs is.
+vi.mock('@/shared/ipc/transport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/ipc/transport')>()),
+  apiCall: mocks.apiCall,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {
@@ -75,7 +82,6 @@ const backend = {
   gitReviewComposeAiPass: vi.fn(),
   gitReviewStartAiPass: vi.fn(),
   gitReviewCancelAiPass: vi.fn(),
-  listJobs: vi.fn(),
 };
 
 /** What the backend says of a change that fits one turn: nothing was started. */
@@ -106,13 +112,13 @@ const saveUserMessage = (content: string, overrides: Record<string, unknown> = {
 beforeEach(() => {
   vi.resetAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  api = createTestApi(backend);
+  api = createTestApi({ ...jobsApi, ...backend });
   backend.gitReviewComposeHandoff.mockResolvedValue(ok(HANDOFF));
   backend.gitReviewMarkSent.mockResolvedValue(ok(null));
   backend.gitReviewComposeAiPass.mockResolvedValue(ok('Review the 3 files shown…'));
   backend.gitReviewStartAiPass.mockResolvedValue(ok(TURN));
   backend.gitReviewCancelAiPass.mockResolvedValue(ok(null));
-  backend.listJobs.mockResolvedValue(ok([]));
+  mocks.apiCall.mockResolvedValue(ok([]));
   mocks.listeners.clear();
   mocks.store.sendMessage.mockResolvedValue('answered');
   useReviewViewStore.setState(initialView, true);
@@ -466,11 +472,11 @@ describe('Review with AI', () => {
 
     it('says how a pass from an earlier visit ended, which this page did not start', async () => {
       const reading = jobFixture({ id: 'earlier', kind: 'git_review.pass', subjectId: 'r1', progressMessage: 'Read 8 of 45 files' });
-      backend.listJobs.mockResolvedValue(ok([reading]));
+      mocks.apiCall.mockResolvedValue(ok([reading]));
       renderChat();
       await waitFor(() => expect(client.getQueryData(passJobsKey)).toHaveLength(1));
       await act(async () => {});
-      expect(backend.listJobs).toHaveBeenCalledWith(['git_review.pass']);
+      expect(mocks.apiCall).toHaveBeenCalledWith('list_jobs', { kinds: ['git_review.pass'] });
       emitJob({ id: 'earlier', status: 'completed', progressMessage: 'Read 45 files in 12 model calls.' });
       await waitFor(() =>
         expect(toasts()).toEqual([{ title: 'Review with AI finished', message: 'Read 45 files in 12 model calls.' }]),

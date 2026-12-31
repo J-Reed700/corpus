@@ -636,15 +636,17 @@ async fn bug3_hard_delete_conv_delete_and_unshare_emit_tombstones() {
         .unwrap();
 
     let mut tx = hub_db.begin_write().await.unwrap();
-    memory_ledger::set_scope_tx(
+    memory_ledger::update_scope_tx(
         &mut tx,
         "m_unshare",
         Some("conversation"),
         None,
-        &["c_keep"],
-        "2026-12-02T00:00:00.000Z",
-        "set_scope",
-        None,
+        memory_ledger::MemoryAudit {
+            touch_conv_ids: &["c_keep"],
+            now: "2026-12-02T00:00:00.000Z",
+            operation: "set_scope",
+            event_operation_id: None,
+        },
     )
     .await
     .unwrap();
@@ -1143,27 +1145,31 @@ async fn resolved_status_updated_at_bumps_unindexed_reimport_and_client_evidence
             "verify" => memory_ledger::verify_memory_tx(&mut tx, "m_goal", &["c1"], ts, "v", None)
                 .await
                 .unwrap(),
-            "scope" => memory_ledger::set_scope_tx(
+            "scope" => memory_ledger::update_scope_tx(
                 &mut tx,
                 "m_goal",
                 Some("space"),
                 Some("sp_work"),
-                &["c1"],
-                ts,
-                "s",
-                None,
+                memory_ledger::MemoryAudit {
+                    touch_conv_ids: &["c1"],
+                    now: ts,
+                    operation: "s",
+                    event_operation_id: None,
+                },
             )
             .await
             .unwrap(),
-            _ => memory_ledger::set_dates_tx(
+            _ => memory_ledger::update_dates_tx(
                 &mut tx,
                 "m_goal",
                 Some("2026-12-01T00:00:00Z"),
                 Some("2026-12-31T00:00:00Z"),
-                &["c1"],
-                ts,
-                "d",
-                None,
+                memory_ledger::MemoryAudit {
+                    touch_conv_ids: &["c1"],
+                    now: ts,
+                    operation: "d",
+                    event_operation_id: None,
+                },
             )
             .await
             .unwrap(),

@@ -21,7 +21,7 @@ const SUFFIX: &str = ".token";
 pub fn write_new(data_dir: &Path, token: &str) -> Result<PathBuf> {
     let failed = |error: std::io::Error| {
         tracing::error!(%error, "Failed to save Hub spoke token file");
-        AppError::InternalError("Couldn't save the Hub token.".into())
+        AppError::ForUser("Couldn't save the Hub token.".into())
     };
     std::fs::create_dir_all(data_dir).map_err(failed)?;
     let path = data_dir.join(format!("{PREFIX}{}{SUFFIX}", Uuid::new_v4().simple()));
@@ -40,7 +40,7 @@ pub async fn write_new_async(data_dir: &Path, token: &str) -> Result<PathBuf> {
         .await
         .map_err(|error| {
             tracing::error!(%error, "Token file write task failed");
-            AppError::InternalError("Couldn't save the Hub token.".into())
+            AppError::ForUser("Couldn't save the Hub token.".into())
         })?
 }
 

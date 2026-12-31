@@ -597,8 +597,8 @@ impl<'a> LoopRun<'a> {
             total_ms = elapsed_ms(self.started),
             "Tool calling loop exhausted iterations"
         );
-        AppError::Other(
-            "Tool calling loop exceeded maximum iterations without producing a final response"
+        AppError::ForUser(
+            "The model kept calling tools without reaching an answer. Try again, or ask for less at once."
                 .into(),
         )
     }
