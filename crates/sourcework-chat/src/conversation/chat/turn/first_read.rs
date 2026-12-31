@@ -40,23 +40,36 @@ pub(super) fn plan_first_read(
     prompt: &RenderedPrompt,
     plan: &ContextPlan,
 ) -> Option<FirstRead> {
-    if flags.deep_research_mode || turn.source.is_some() {
+    if flags.deep_research_mode || flags.force_web_search || turn.source.is_some() {
         return None;
     }
     shorter_request(prompt.message.as_ref()?, plan)
 }
 
 fn shorter_request(message: &TurnMessage, plan: &ContextPlan) -> Option<FirstRead> {
+    // Web results rank below library passages, so keeping only the best
+    // documents would hide every web page fetched for the turn.
+    if message.has_web_results() {
+        return None;
+    }
+    // The list of pages linked to the conversation ranks below them too, but
+    // it is one short list on every turn of such a conversation: it goes
+    // along, and is not among the passages counted as shown or waiting.
+    let linked: Vec<usize> = message
+        .linked_pages()
+        .filter(|index| plan.kept_document_evidence_indices.contains(index))
+        .into_iter()
+        .collect();
     let closing = plan.closing.as_ref()?;
-    let found = closing.documents();
+    let found = closing.documents().saturating_sub(linked.len());
     if found <= FIRST_READ_DOCUMENTS {
         return None;
     }
-    let shorter = closing.with_best_documents(FIRST_READ_DOCUMENTS, |kept| {
+    let shorter = closing.with_best_documents(FIRST_READ_DOCUMENTS, &linked, |kept| {
         format!(
             "{}{}",
             message.render_first_read_frame(kept).trim_end(),
-            read_on_instruction(kept.len(), found)
+            read_on_instruction(kept.len().saturating_sub(linked.len()), found)
         )
     });
     let (whole, before) = plan.messages.split_last()?;

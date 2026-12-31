@@ -18,7 +18,7 @@ async fn before_pools() -> (SqlitePool, Migrator) {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let migrator: Migrator = sqlx::migrate!("../sourcework-desktop/migrations");
+    let migrator: Migrator = sourcework_core::shared::testing::sqlite::every_migration();
     {
         let mut connection = pool.acquire().await.unwrap();
         connection

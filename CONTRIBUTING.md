@@ -201,9 +201,12 @@ Missing step 3 or 4 still compiles and is rejected at runtime;
 
 Schema changes go in a new dated migration,
 `crates/sourcework-desktop/migrations/YYYYMMDDHHMMSS_name.sql`. Never edit a migration that
-has been applied, including the squashed `20260916000000_init_schema.sql`;
-sqlx checksums applied migrations and startup refuses a changed history.
-Sourcework is pre-release, so don't add compatibility code for old local data.
+has been applied, including `20261230000000_schema.sql`, the whole schema a new library
+starts with; sqlx checksums applied migrations and startup refuses a changed history.
+`migrations/earlier/2026.sql` holds the 136 migrations that file replaced. Only libraries
+that began with them run it, so never edit it either.
+A new build has to open every library made since 16 September 2026, when the app was
+called Lattice. Migrations do that; don't add other compatibility code for old local data.
 Full workspace-note edits must include the revision read by the editor. Captures
 append inside a repository transaction; do not implement read/modify/write of a
 whole note in the renderer. A conflict must retain the draft and surface an error.

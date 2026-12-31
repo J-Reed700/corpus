@@ -20,7 +20,7 @@ const CLAIM_REVIEWS: i64 = 20_261_017_150_000;
 const _: () = assert!(SOURCE_TRUST > CLAIM_REVIEWS);
 
 fn migrator() -> Migrator {
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_core::shared::testing::sqlite::every_migration()
 }
 
 async fn memory_pool() -> SqlitePool {

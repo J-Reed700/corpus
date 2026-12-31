@@ -151,10 +151,15 @@ fn delete_cached_with(
     key_name: &str,
     deleter: impl FnOnce(&str) -> Result<()>,
 ) -> Result<()> {
-    deleter(key_name)?;
+    let deleted = deleter(key_name);
     let mut guard = lock_unpoisoned(cache);
-    guard.insert(key_name.to_string(), None);
-    Ok(())
+    if deleted.is_ok() {
+        guard.insert(key_name.to_string(), None);
+    } else {
+        // It may be gone from one of its two places: ask the keyring again.
+        guard.remove(key_name);
+    }
+    deleted
 }
 
 impl SecureStorage {

@@ -262,9 +262,8 @@ mod tests {
                 migrated = Some(tok.to_owned());
                 Ok(())
             },
-        )
-        .unwrap();
-        assert_eq!(token, "former-token");
+        );
+        assert!(matches!(token.as_deref(), Ok("former-token")));
         assert_eq!(migrated.as_deref(), Some("former-token"));
 
         let missing =

@@ -3,6 +3,7 @@
 //! Keeps `interfaces::di::Container` inside the composition root (`bootstrap/`)
 //! so `bin/sourcework-hub` satisfies the `container-import` architecture rule.
 
+use super::former_names::has_library;
 use crate::features::hub::di::ContainerReindexAdapter;
 use crate::features::hub::ingestor::{resume_indexing, AdoptedDocumentIndexer};
 use crate::features::hub::memory_forwarding::{
@@ -19,29 +20,72 @@ use crate::infrastructure::storage::content_addressed_storage::{
     ContentAddressedStorage, STALE_CAS_TMP_AGE,
 };
 use crate::interfaces::di::Container;
-use sourcework_core::shared::fs::roots::APP_ID;
+use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::fs::roots::{
+    former::{self, FolderMove},
+    APP_ID,
+};
 use sourcework_core::shared::persistence::Database;
 use sourcework_hub::domain::InstanceId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
-/// Returns whether `data_dir` matches the platform default desktop app data
-/// directory (`dirs::data_dir()/<APP_ID>`, matching Tauri's `app_data_dir()`).
-pub fn is_default_data_dir(data_dir: &Path) -> bool {
-    let Some(default_dir) = dirs::data_dir().map(|base| base.join(APP_ID)) else {
-        return false;
+/// The desktop app's data directory, which a Hub serves unless told otherwise.
+///
+/// On Windows the Hub used to keep a library of its own beside the web view's
+/// storage, in the local folder. Whoever has one there chooses, so that a Hub
+/// never starts serving another library than it did.
+pub fn default_data_dir() -> Result<PathBuf> {
+    let (Some(app), Some(local)) = (dirs::data_dir(), dirs::data_local_dir()) else {
+        return Err(AppError::InvalidState(
+            "Could not determine the default data directory; pass --data-dir".into(),
+        ));
     };
-    if data_dir == default_dir {
-        return true;
+    default_data_dir_in(app.join(APP_ID), &local.join(APP_ID), &former::id_folders())
+}
+
+fn default_data_dir_in(app: PathBuf, local: &Path, moves: &[FolderMove]) -> Result<PathBuf> {
+    if local == app {
+        return Ok(app);
     }
-    match (
-        std::fs::canonicalize(data_dir),
-        std::fs::canonicalize(&default_dir),
-    ) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
+    let former = moves.iter().find(|folder| folder.to == local);
+    for dir in former
+        .map(|folder| folder.from.as_path())
+        .into_iter()
+        .chain([local])
+    {
+        if has_library(dir)? {
+            return Err(AppError::InvalidState(format!(
+                "This Hub has kept its library in {}, and the Sourcework app keeps its own in {}. \
+                 Choose one: pass --data-dir \"{}\" for the Hub's, or --data-dir \"{}\" for the app's",
+                dir.display(),
+                app.display(),
+                local.display(),
+                app.display()
+            )));
+        }
     }
+    Ok(app)
+}
+
+/// Whether `data_dir` is a folder the system names after the app's id: the
+/// desktop app's data directory, or the local one a Hub used on Windows.
+pub fn is_default_data_dir(data_dir: &Path) -> bool {
+    [dirs::data_dir(), dirs::data_local_dir()]
+        .into_iter()
+        .flatten()
+        .map(|base| base.join(APP_ID))
+        .any(|default_dir| {
+            data_dir == default_dir
+                || matches!(
+                    (
+                        std::fs::canonicalize(data_dir),
+                        std::fs::canonicalize(&default_dir),
+                    ),
+                    (Ok(a), Ok(b)) if a == b
+                )
+        })
 }
 
 /// Registers the durable `hub.uplink`, `hub.memory_forward`, and `hub.pull_sync`
@@ -339,5 +383,37 @@ mod tests {
         };
         assert!(is_default_data_dir(&base.join(APP_ID)));
         assert!(!is_default_data_dir(&base.join("tech.lattice.app")));
+    }
+
+    #[test]
+    fn a_hub_with_a_library_of_its_own_asks_which_one_to_serve() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Roaming/new");
+        let folder = FolderMove {
+            from: dir.path().join("Local/old"),
+            to: dir.path().join("Local/new"),
+        };
+        let chosen = || {
+            default_data_dir_in(app.clone(), &folder.to, std::slice::from_ref(&folder))
+                .map_err(|error| error.to_string())
+        };
+        std::fs::create_dir_all(&folder.to).unwrap();
+        assert_eq!(chosen(), Ok(app.clone()));
+
+        for (place, file) in [(&folder.from, "lattice.db"), (&folder.to, "sourcework.db")] {
+            std::fs::create_dir_all(place).unwrap();
+            std::fs::write(place.join(file), "").unwrap();
+            let refusal = chosen().unwrap_err();
+            for named in [place, &folder.to, &app] {
+                assert!(refusal.contains(&named.display().to_string()), "{refusal}");
+            }
+            std::fs::remove_file(place.join(file)).unwrap();
+        }
+
+        std::fs::write(folder.to.join("sourcework.db"), "").unwrap();
+        assert_eq!(
+            default_data_dir_in(folder.to.clone(), &folder.to, &[]).unwrap(),
+            folder.to
+        );
     }
 }

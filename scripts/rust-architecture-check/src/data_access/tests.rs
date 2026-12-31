@@ -685,9 +685,32 @@ fn data_modules_are_matched_by_segment_or_stem() {
         "crates/sourcework-learning/src/lessons/store_things.rs",
         "crates/sourcework-learning/src/lessons/repository_helpers.rs",
         "crates/sourcework-desktop/src/interfaces/di/memory.rs",
+        "crates/sourcework-core/src/application/ports/storage/document_repository_port.rs",
+        "crates/sourcework-core/src/application/ports/storage/ingested_document_store.rs",
     ] {
         assert!(!is_data_module(path), "{path}");
     }
+}
+
+#[test]
+fn application_storage_ports_are_checked_as_non_data_modules() {
+    let port = "crates/sourcework-core/src/application/ports/storage/document_repository_port.rs";
+    let sql_source = r#"async fn load(tx: &mut ReadTx) {
+    sqlx::query("SELECT 1").fetch_one(&mut **tx).await.unwrap();
+}
+"#;
+    assert_eq!(
+        found(port, sql_source),
+        vec![sql(port, 2, "sqlx::query"), names(port, 2, "sqlx::query"),]
+    );
+
+    let handout_repo = "crates/sourcework-core/src/application/ports/storage/repository.rs";
+    assert!(!is_data_module(handout_repo));
+    let scope: Vec<String> = ["application", "ports", "storage"]
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    assert!(!handouts::data_scope(&scope));
 }
 
 #[test]

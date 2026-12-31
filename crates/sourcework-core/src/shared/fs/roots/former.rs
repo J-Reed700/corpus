@@ -54,6 +54,7 @@ pub fn app_folders() -> Vec<FolderMove> {
     let model_caches = ["HOME", "USERPROFILE"]
         .into_iter()
         .filter_map(std::env::var_os)
+        .filter(|home| !home.is_empty())
         .map(|home| PathBuf::from(home).join(".cache"));
     for cache in model_caches.chain(dirs::cache_dir()) {
         let shared = FolderMove::within(&cache, FORMER_SHARED_FOLDER, SHARED_FOLDER);
@@ -107,15 +108,11 @@ fn canonicalize_or_normalize(path: &Path) -> Option<PathBuf> {
     Some(canon_parent.join(name))
 }
 
+/// Windows tells no upper case from lower in a path.
 fn paths_match(a: &Path, b: &Path) -> bool {
-    if a == b {
-        return true;
-    }
-    #[cfg(windows)]
-    if let (Some(a), Some(b)) = (a.to_str(), b.to_str()) {
-        return a.eq_ignore_ascii_case(b);
-    }
-    false
+    a == b
+        || (cfg!(windows)
+            && matches!((a.to_str(), b.to_str()), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b)))
 }
 
 fn all_id_folders() -> Vec<FolderMove> {

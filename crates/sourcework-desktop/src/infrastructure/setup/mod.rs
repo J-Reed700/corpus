@@ -14,6 +14,6 @@ pub mod window_material;
 #[cfg(test)]
 mod tests;
 
-pub use database::setup_database;
+pub use database::{refuse_unsupported, setup_database};
 pub use directories::{setup_app_directories, setup_model_directory};
 pub use observability::setup_tracing;

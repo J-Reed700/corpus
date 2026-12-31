@@ -15,7 +15,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     let mut context = tauri::generate_context!();
     // A test bundle has an id of its own, and no folders from another time.
     let folders = if context.config().identifier == APP_ID {
-        bootstrap::former_names::move_id_folders()
+        tauri::async_runtime::block_on(bootstrap::former_names::move_id_folders())
     } else {
         Ok(())
     };
@@ -35,6 +35,9 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
+    // Before the other plugins, so a second launch hands over to the running app
+    // before any of its own setup runs: that setup would reap the first
+    // instance's llama-server mid-turn and sweep and migrate the same database.
     // Only claim the single-instance lock when startup will proceed; a launch
     // parked on the "Lattice is still running" dialog has no main window and
     // must not swallow a fresh launch after the user quits Lattice.
@@ -84,13 +87,11 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             },
         )
         .setup(|app| {
-            // Refuse before initializing tracing/file logs so a running Lattice
-            // instance never has its log folder touched when startup is rejected.
+            // Tracing requires the Tokio runtime available inside this hook.
+            setup::setup_tracing();
             if let Err(error) = folders {
                 bootstrap::refuse_to_start(app.handle(), error);
             }
-            // Tracing requires the Tokio runtime available inside this hook.
-            setup::setup_tracing();
 
             // Register before the webview can announce readiness. On macOS
             // this also routes AppKit's Cmd-Q/Dock Quit through the save gate.

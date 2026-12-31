@@ -144,6 +144,12 @@ pub async fn sweep_configured_archive_parts(app_data_dir: &Path) -> usize {
     let Some(destination) = cfg.destination else {
         return 0;
     };
-    let out_dir = writer::archive_dir(&destination);
-    writer::sweep_stale_archive_parts(&out_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await
+    let out_dir = writer::prepare_archive_dir(&destination);
+    let mut removed =
+        writer::sweep_stale_archive_parts(&out_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await;
+    let former_dir = destination.join(format::FORMER_ARCHIVE_SUBDIR);
+    removed +=
+        writer::sweep_stale_archive_parts(&former_dir, writer::STALE_ARCHIVE_PART_MAX_AGE).await;
+    let _ = tokio::fs::remove_dir(&former_dir).await;
+    removed
 }

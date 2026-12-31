@@ -190,6 +190,12 @@ function BrainDump({
     return { covered, missed, percent };
   }, [checkpoints, dumpText]);
 
+  useEffect(() => {
+    if (copiedConceptId === null) return;
+    const timer = setTimeout(() => setCopiedConceptId(null), 2500);
+    return () => clearTimeout(timer);
+  }, [copiedConceptId]);
+
   const handleTurnIntoCard = useCallback(async (concept: ConceptCheckpoint) => {
     if (savingConceptId === concept.id) return;
     setDraftErrors((current) => {
@@ -211,9 +217,6 @@ function BrainDump({
       }
     }
     setCopiedConceptId(concept.id);
-    setTimeout(() => {
-      setCopiedConceptId((current) => (current === concept.id ? null : current));
-    }, 2500);
   }, [onDraftMissedConcept, savingConceptId]);
 
   const formatTimer = (seconds: number) => {

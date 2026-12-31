@@ -182,17 +182,27 @@ Most `DATABASE_ERROR` messages go away after you quit and reopen Sourcework. If 
 
 1. Make sure your disk isn't full.
 2. If the data folder is inside a cloud-synced folder, move it out (see above).
-3. If Sourcework still can't read the database, restore a backup, or start over (below).
+3. If Sourcework still can't read the database, restore a backup.
+
+### Sourcework can't open or update your library
+
+If this happens when the app starts, your data is still on disk, and the message shows where. Don't delete `sourcework.db`: it is your library.
+
+- **"Could not open" or "could not update":** quit any other copy of Sourcework or Lattice, free some disk space, and start Sourcework again. An update that fails leaves the library as it was.
+- **"Last used by a newer version":** install the latest Sourcework.
+- **"From before 16 September 2026":** Sourcework can't open these libraries yet. [Open an issue](https://github.com/J-Reed700/sourcework/issues) to ask for help moving yours over.
+
+Before Sourcework changes a library for the first time, it saves a copy in `backups/` in the [data folder](#where-sourcework-keeps-things): `before-first-update.db`, `before-sourcework-names.db` or `before-conversion.db`.
 
 ---
 
 ## Starting over
 
-Use this when the database won't open, or after an update that can't use your old data. This deletes your notes, conversations, imported documents, flashcards and Studio work, unless you restore a backup afterwards.
+This gives you an empty library, without your notes, conversations, imported documents, flashcards and Studio work. If Sourcework can't open the library you have, try [the steps above](#sourcework-cant-open-or-update-your-library) first.
 
 1. Quit Sourcework.
 2. Open the app data folder (see [Where Sourcework keeps things](#where-sourcework-keeps-things)).
-3. Move `sourcework.db`, `sourcework.db-wal` and `sourcework.db-shm` out of the folder or to the Trash.
+3. Move `sourcework.db`, and `sourcework.db-wal` and `sourcework.db-shm` if they are there, to another folder. Keep them together, and don't delete them: they are your old library. To go back to it, quit Sourcework and put them back.
 4. Open Sourcework. It creates a new, empty database.
 
 What survives:
@@ -202,9 +212,9 @@ What survives:
 - Backups in `backups/` and any off-device archives.
 - Your original files, wherever they are on disk.
 
-What doesn't: Sourcework's copies of imported files in `~/.sourcework/files/` are cleaned up the next time it starts, because nothing refers to them anymore.
+Sourcework's copies of imported files stay in `~/.sourcework/files/`, but the new library doesn't list them.
 
-To get your data back, restore an off-device backup archive with **Restore from file** in **Settings → Storage & Backups → Vault**. Archives include your imported files. A local **Back up now** copy holds only the database. **Restore from file** appears only once off-device backup is set up on this computer. If it isn't, click **Set up encrypted backup** first. When the restore asks, enter the passphrase or recovery code of the archive you are restoring.
+If you no longer have the old library, you can still get your data back: restore an off-device backup archive with **Restore from file** in **Settings → Storage & Backups → Vault**. Archives include your imported files. A local **Back up now** copy holds only the database. **Restore from file** appears only once off-device backup is set up on this computer. If it isn't, click **Set up encrypted backup** first. When the restore asks, enter the passphrase or recovery code of the archive you are restoring.
 
 To reset only your settings, use **Reset all** at the bottom of the Settings sidebar.
 
