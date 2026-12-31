@@ -71,8 +71,8 @@ Production mode only: embedding mode has no passages to carry. Each row lists th
 `--top-k` for the hits, at twice `--top-k` for what the prompt would carry:
 
 ```sh
-cd crates/lattice-desktop
-LATTICE_EMBED_GGUF=~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf \
+cd crates/sourcework-desktop
+SOURCEWORK_EMBED_GGUF=~/.cache/lattice/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-f16.gguf \
 SQLX_OFFLINE=true cargo run --release --example retrieval_eval -- --mode production \
   --top-k 10 ../../evals/retrieval/datasets/section-context-v1.json > /tmp/sc-prod.jsonl
 cd ../..

@@ -324,6 +324,7 @@ impl PageCache {
             warn!(%error, "Could not create the page cache directory; not caching");
             return;
         }
+        // repository-barrier-allow: disk page cache file size accounting.
         let previous_len = tokio::fs::metadata(&path).await.ok().map(|meta| meta.len());
         if let Err(error) = tokio::fs::write(&path, &encoded).await {
             warn!(url, %error, "Could not write a page cache entry");
@@ -355,6 +356,7 @@ impl PageCache {
     }
 
     async fn remove_tracked(&self, path: &Path) {
+        // repository-barrier-allow: disk page cache file size accounting.
         let removed_len = tokio::fs::metadata(path).await.ok().map(|meta| meta.len());
         if remove_quietly(path).await {
             let mut guard = self.usage.lock();
@@ -392,6 +394,7 @@ impl PageCache {
 /// Delete the oldest entries in `dir` until it holds at most `bounds.entries`
 /// entries and `bounds.bytes` bytes, returning the post-sweep directory usage.
 fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) -> Option<CacheUsage> {
+    // repository-barrier-allow: disk page cache LRU pruning scans the cache directory.
     let listing = match std::fs::read_dir(dir) {
         Ok(listing) => listing,
         Err(error) => {
@@ -403,6 +406,7 @@ fn sweep(dir: &Path, just_written: &Path, bounds: Bounds) -> Option<CacheUsage> 
     let mut ages: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
     // The just-written entry is not in the list but does occupy a slot.
     let mut count = 1usize;
+    // repository-barrier-allow: disk page cache file size accounting.
     let mut bytes = std::fs::metadata(just_written).map_or(0, |meta| meta.len());
     for entry in listing.flatten() {
         let path = entry.path();

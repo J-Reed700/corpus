@@ -97,6 +97,7 @@ impl WebArchiveServiceTrait for WebArchiveService {
 
     async fn load_article(&self, path: &Path) -> Result<CleanArticle> {
         // Determine if this is a directory (new format) or file (legacy format)
+        // repository-barrier-allow: filesystem-backed web archive store distinguishes folder vs legacy file layout.
         let article_md_path = if path.is_dir() {
             // New format: path/article.md
             path.join("article.md")
@@ -123,6 +124,7 @@ impl WebArchiveServiceTrait for WebArchiveService {
         let mut articles = Vec::new();
 
         // Ensure directory exists
+        // repository-barrier-allow: filesystem-backed web archive store lists archived files on disk.
         if !self.base_dir.exists() {
             return Ok(articles);
         }
@@ -146,6 +148,7 @@ impl WebArchiveServiceTrait for WebArchiveService {
             }
 
             // If it's a directory (domain directory like github.com/)
+            // repository-barrier-allow: filesystem-backed web archive store traverses domain directories.
             if path.is_dir() {
                 let mut domain_entries = fs::read_dir(&path).await.map_err(|e| AppError::Io {
                     message: format!("Failed to read domain directory: {}", e),
@@ -163,8 +166,10 @@ impl WebArchiveServiceTrait for WebArchiveService {
                 {
                     let article_path = domain_entry.path();
 
+                    // repository-barrier-allow: filesystem-backed web archive store checks article bundle layout.
                     if article_path.is_dir() {
                         let article_md = article_path.join("article.md");
+                        // repository-barrier-allow: filesystem-backed web archive store checks article.md presence.
                         if article_md.exists() {
                             articles.push(article_md);
                         }
