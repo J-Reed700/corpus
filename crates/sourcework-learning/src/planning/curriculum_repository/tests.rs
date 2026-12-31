@@ -542,9 +542,7 @@ async fn a_job_an_update_ended_says_so_and_another_does_not() -> Result<()> {
         "Ended by update",
     )
     .await?;
-    tx.commit()
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.commit().await?;
     let other = repo
         .start_lesson_job(&start(&program.modules[0].lessons[0].id))
         .await?;

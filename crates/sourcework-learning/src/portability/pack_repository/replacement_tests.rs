@@ -102,9 +102,7 @@ async fn replacement_keeps_other_writers_out_until_after_delete_or_rollback() ->
         _ = tokio::time::sleep(Duration::from_millis(100)) => {},
     }
     // A failed restoration leaves the old program intact, then releases writers.
-    tx.rollback()
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback().await?;
     assert_eq!(
         write
             .await
@@ -159,9 +157,7 @@ async fn replacement_captures_prior_writer_even_without_a_program_revision_bump(
     let saved = backup_program(&backup.expect("durable backup")).await?;
     assert_eq!(saved.summary.title, "Saved while import was starting");
     assert_eq!(saved.summary.revision, program.summary.revision);
-    tx.rollback()
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback().await?;
     pool.close().await;
     Ok(())
 }
@@ -541,9 +537,7 @@ async fn an_in_place_edit_during_the_backup_forces_a_new_backup() -> Result<()> 
     );
     let cards: serde_json::Value = serde_json::from_slice(&decoded.entries[&path])?;
     assert_eq!(cards["rows"][0]["suspended"], 1);
-    tx.rollback()
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.rollback().await?;
     pool.close().await;
     Ok(())
 }

@@ -38,9 +38,7 @@ pub(crate) async fn snapshot(
     let mut tx = database.begin_read().await?;
     guards::require_exportable(&mut tx, program_id).await?;
     let input = snapshot_on(&mut tx, program_id, options).await?;
-    tx.commit()
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.commit().await?;
     Ok(input)
 }
 
