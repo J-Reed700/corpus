@@ -356,7 +356,7 @@ impl ProductionIndex {
             Arc::clone(&index) as Arc<dyn VectorSearchPort>,
             Arc::new(SqliteTextSearch::new(db.clone()).with_header_weight(fts_header.weight())),
         )
-        .with_deny_filtered_vector_search(Arc::clone(&index))
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&index))
         .with_chunk_repository(Arc::new(ChunkRepository::new(db.clone())))
         .with_rrf_k(rrf_k)
         .with_fusion_strategy(fusion_strategy);

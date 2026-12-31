@@ -135,7 +135,7 @@ impl TestContext {
         );
 
         let hybrid_search = HybridSearchUseCase::new(embedder, vector_port, text_search)
-            .with_deny_filtered_vector_search(Arc::clone(&vector_index))
+            .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&vector_index))
             .with_chunk_repository(chunk_repo);
 
         Ok(Self {
@@ -549,11 +549,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
             .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!chunk_ids.is_empty(), "Should have chunks before deletion");
 
-    let deleted = ctx
-        .delete_document
-        .execute(doc_id.clone())
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let deleted = ctx.delete_document.execute(doc_id.clone()).await?;
     assert_eq!(deleted.status, "deleted");
 
     let doc_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
@@ -602,8 +598,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
     let search_after_delete = ctx
         .hybrid_search
         .execute(SearchRequestDto::hybrid("paleobotany archival document", 5))
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     assert!(
         search_after_delete.results.is_empty(),
         "Search should return no hits after document deletion"

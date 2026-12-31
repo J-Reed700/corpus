@@ -141,7 +141,7 @@ impl PipelineHarness {
             vector_port,
             text_search,
         )
-        .with_deny_filtered_vector_search(Arc::clone(&vector_index))
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&vector_index))
         .with_chunk_repository(chunk_repo);
 
         Ok(Self {
@@ -599,8 +599,7 @@ async fn reindex_slice_replaces_old_terms_and_evicts_stale_chunks_and_vectors() 
     let before_hit = harness
         .hybrid_search
         .execute(SearchRequestDto::hybrid("zephyrine astrolabe meridian", 5))
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     assert_eq!(
         before_hit
             .results

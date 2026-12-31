@@ -976,9 +976,7 @@ async fn related_source_rebuild_preserves_identity_context_order_and_failed_inde
     .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     assert_eq!(original_chunks, kept_chunks);
-    harness
-        .execute("DROP TRIGGER fail_context_rebuild")
-        .await?;
+    harness.execute("DROP TRIGGER fail_context_rebuild").await?;
     let failed = status.items.iter().find(|i| i.status == "failed").unwrap();
     let replacement = dir.path().join("replacement.md");
     std::fs::copy(&paths[1], &replacement)?;
@@ -1106,9 +1104,7 @@ async fn attaching_an_already_indexed_file_follows_the_owner_rule() -> anyhow::R
             .await?,
         0
     );
-    harness
-        .execute("DROP TRIGGER fail_owner_stamp")
-        .await?;
+    harness.execute("DROP TRIGGER fail_owner_stamp").await?;
     let (attempt, _) = harness.imports.retry(&job_id, None, None).await?;
     let status = harness.wait(&attempt).await?;
     assert_eq!(status.completed_items, 1);
@@ -1164,9 +1160,7 @@ async fn a_refused_space_assignment_keeps_the_attachment_private_and_the_retry_f
         0
     );
 
-    harness
-        .execute("DROP TRIGGER refuse_space")
-        .await?;
+    harness.execute("DROP TRIGGER refuse_space").await?;
     let (attempt, _) = harness.imports.retry(&job_id, None, None).await?;
     let status = harness.wait(&attempt).await?;
     assert_eq!(status.completed_items, 1);

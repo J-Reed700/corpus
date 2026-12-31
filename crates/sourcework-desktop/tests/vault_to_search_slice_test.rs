@@ -252,7 +252,7 @@ impl VaultHarness {
             vector_port,
             text_search,
         )
-        .with_deny_filtered_vector_search(Arc::clone(&vector_index))
+        .with_deny_filtered_vector_search(Arc::<USearchVectorIndex>::clone(&vector_index))
         .with_chunk_repository(chunk_repo);
 
         let mut settings_dto = SettingsDto::default();
@@ -715,8 +715,7 @@ async fn vault_sync_ignores_hidden_unsupported_untracked_and_conflict_files() ->
                 threshold: None,
                 mode: SearchModeDto::BM25,
             })
-            .await
-            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await?;
         assert!(
             hit.results.is_empty(),
             "ignored file token '{ignored_query}' must not enter the search index"
@@ -797,8 +796,7 @@ async fn vault_watcher_indexes_dropped_markdown_note_end_to_end() -> Result<()> 
             "stratospheric noctilucent mesosphere",
             5,
         ))
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let top = response
         .results
         .first()
