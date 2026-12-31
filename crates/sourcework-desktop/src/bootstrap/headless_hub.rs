@@ -330,7 +330,7 @@ mod tests {
     /// The Hub has models of its own: what a spoke sends is searchable without
     /// the app ever opening the library.
     #[tokio::test]
-    async fn a_headless_hub_indexes_what_it_was_sent_and_finds_it() {
+    async fn a_headless_hub_indexes_what_it_was_sent_and_finds_it_by_meaning() {
         let data = tempfile::tempdir().unwrap();
         let connection = migrated_database(data.path().join("app.db")).await.unwrap();
         let database = connection.database();
@@ -355,6 +355,12 @@ mod tests {
             .get_or_load(|| async { Ok(Arc::new(OneMeaning) as Arc<dyn EmbeddingPort>) })
             .await
             .unwrap();
+        container
+            .search
+            .runtime_index()
+            .bind_first(&OneMeaning)
+            .await
+            .unwrap();
         let hub = mount_on(container, HubConfig::default()).await.unwrap();
 
         let settled = tokio::time::timeout(Duration::from_secs(30), async {
@@ -370,7 +376,10 @@ mod tests {
         let page = hub
             .handle
             .hub
-            .search(&owner, PassageQuery::new("otters", VaultSelector::all()))
+            .search(
+                &owner,
+                PassageQuery::new("marine mammals resting", VaultSelector::all()),
+            )
             .await
             .unwrap();
         hub.shutdown().await;
