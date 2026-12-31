@@ -96,7 +96,22 @@ pub struct VectorSpace {
     pub backfill_model: Option<BackfillModelLoader>,
 }
 
-/// Open the vector index for `vector_space` with an explicit storage
+/// Configuration and dependencies required to construct [`SearchDi`].
+pub struct SearchBuildConfig {
+    pub database: Database,
+    pub usearch_index_path: std::path::PathBuf,
+    pub models_path: std::path::PathBuf,
+    pub embedding: Arc<dyn EmbeddingPort>,
+    pub active_model_id: Option<String>,
+    pub active_embedding_dimension: Option<usize>,
+    pub compression: VectorIndexCompression,
+    pub settings_repo: Arc<dyn SettingsRepositoryPort>,
+    pub vector_space: VectorSpace,
+    pub rerank_starter: Arc<dyn RerankServerStarter>,
+    pub background: Arc<BackgroundTasks>,
+}
+
+/// Open the vector index for `config.vector_space` with an explicit storage
 /// configuration, and build the search services over it.
 ///
 /// See [`VectorIndexCompression`] for what the non-default configurations cost
@@ -104,19 +119,20 @@ pub struct VectorSpace {
 /// path and the persisted sidecar both carry the configuration, so the old
 /// index is left untouched on disk and a fresh one is rebuilt from the
 /// f32 vectors SQLite already holds.
-pub async fn build_with_compression(
-    database: Database,
-    usearch_index_path: std::path::PathBuf,
-    models_path: std::path::PathBuf,
-    embedding: Arc<dyn EmbeddingPort>,
-    active_model_id: Option<String>,
-    active_embedding_dimension: Option<usize>,
-    compression: VectorIndexCompression,
-    settings_repo: Arc<dyn SettingsRepositoryPort>,
-    vector_space: VectorSpace,
-    rerank_starter: Arc<dyn RerankServerStarter>,
-    background: Arc<BackgroundTasks>,
-) -> Result<SearchDi> {
+pub async fn build_with_compression(config: SearchBuildConfig) -> Result<SearchDi> {
+    let SearchBuildConfig {
+        database,
+        usearch_index_path,
+        models_path,
+        embedding,
+        active_model_id,
+        active_embedding_dimension,
+        compression,
+        settings_repo,
+        vector_space,
+        rerank_starter,
+        background,
+    } = config;
     let VectorSpace {
         identity,
         backfill_model,

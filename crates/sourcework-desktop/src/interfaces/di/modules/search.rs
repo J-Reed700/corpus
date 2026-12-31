@@ -48,17 +48,19 @@ pub(crate) async fn build_search_di(
             active_dim,
         );
     crate::features::search::di::build_with_compression(
-        database,
-        usearch_index_path,
-        models_path,
-        embedding,
-        active_model_id,
-        active_dim,
-        compression,
-        settings_repo,
-        vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
-        rerank_starter,
-        Arc::clone(core.background()),
+        crate::features::search::di::SearchBuildConfig {
+            database,
+            usearch_index_path,
+            models_path,
+            embedding,
+            active_model_id,
+            active_embedding_dimension: active_dim,
+            compression,
+            settings_repo,
+            vector_space: vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
+            rerank_starter,
+            background: Arc::clone(core.background()),
+        },
     )
     .await
 }
