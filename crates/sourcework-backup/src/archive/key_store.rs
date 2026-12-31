@@ -494,7 +494,7 @@ mod tests {
 
     /// Whether a freshly started app would find `key` here.
     fn holds(store: &MasterKeyStore, key: &MasterKey) -> bool {
-        *lock_unpoisoned(&store.cached) = None;
+        lock_unpoisoned(&store.cached).entry = None;
         finds(store, key)
     }
 
@@ -871,7 +871,7 @@ mod tests {
             Box::new(backend),
         ));
         let key_new = MasterKey::from_bytes([7u8; 32]);
-        let env_new = envelope_for(&key_new);
+        let env_new = envelope_of(&key_new);
 
         let reader_store = Arc::clone(&store);
         let writer_store = Arc::clone(&store);

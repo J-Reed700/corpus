@@ -226,12 +226,12 @@ impl SettingsSideEffectsPort for ContainerSettingsSideEffects {
             }
         }
 
-        // Backup schedule settings (`auto_backup`, `backup_frequency`):
+        // Backup schedule settings (`auto_backup_enabled`, `backup_frequency`):
         // start, reschedule, or stop the live backup scheduler.
         if matches!(category, Some(SettingsCategory::Backup) | None) {
             match self.settings_repository.get_all().await {
                 Ok(settings) => {
-                    if settings.backup.auto_backup {
+                    if settings.backup.auto_backup_enabled {
                         if let Some(interval) =
                             parse_backup_schedule_interval(&settings.backup.backup_frequency)
                         {

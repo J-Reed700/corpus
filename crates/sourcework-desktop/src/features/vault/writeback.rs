@@ -560,7 +560,7 @@ async fn mirror_note_to_disk(
         .await
         .map_err(|error| error.to_string())?;
     suppression
-        .mark_written_hash(target.to_path_buf(), new_sha256)
+        .mark_written_hash(target.to_path_buf(), new_sha256.clone())
         .await;
     super::repository::mark_mirrored_with_conflict(
         database,

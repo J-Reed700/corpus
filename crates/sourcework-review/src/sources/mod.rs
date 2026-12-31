@@ -84,20 +84,7 @@ pub struct FolderBaselineInput<'a> {
 /// RAM and per-transaction SQLite WAL growth stay bounded regardless of total
 /// folder size, while every file under [`MAX_FOLDER_FILE_BYTES`] still receives
 /// deterministic extraction and retained baseline text.
-#[cfg(any(test, feature = "test-support"))]
 pub async fn capture_non_git(
-    spec: &ComparisonSpec,
-    documents: &dyn ReviewDocumentPort,
-    diff: Arc<dyn TextDiffPort>,
-    previous_baseline: Option<FolderBaselineInput<'_>>,
-    sink: BlobSink,
-) -> Result<NonGitCapture> {
-    capture_non_git_with_data_dir(spec, documents, diff, previous_baseline, sink, None).await
-}
-
-/// Like [`capture_non_git`], also enforcing `app_data_dir` confinement on
-/// folder review roots and entries.
-pub async fn capture_non_git_with_data_dir(
     spec: &ComparisonSpec,
     documents: &dyn ReviewDocumentPort,
     diff: Arc<dyn TextDiffPort>,

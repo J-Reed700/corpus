@@ -154,10 +154,7 @@ fn related_ids_from_json(raw: &str) -> Result<Vec<MemoryId>> {
             "Corrupt related_item_ids JSON on memory item: {error}"
         ))
     })?;
-    ids.into_iter()
-        .map(MemoryId::from_string)
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(Into::into)
+    ids.into_iter().map(MemoryId::from_string).collect()
 }
 
 fn related_ids_to_json(ids: &[MemoryId]) -> Result<String> {
