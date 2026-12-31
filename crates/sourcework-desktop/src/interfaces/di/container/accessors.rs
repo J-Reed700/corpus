@@ -79,6 +79,16 @@ impl Container {
         self.services().folder_index.as_ref()
     }
 
+    /// Whether `canonical_root` is recorded in `explorer_folders`. Exposed on
+    /// `Container` so sibling features (such as `git_review`) can check folder
+    /// authorization without creating a direct feature-to-feature import edge.
+    pub async fn is_known_explorer_folder(
+        &self,
+        canonical_root: &str,
+    ) -> sourcework_core::shared::Result<bool> {
+        crate::features::explorer::folders::is_known(self.database(), canonical_root).await
+    }
+
     /// Every course's evidence index; `None` in test fixtures.
     pub fn course_indexes(
         &self,

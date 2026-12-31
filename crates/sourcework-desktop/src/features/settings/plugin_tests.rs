@@ -208,10 +208,36 @@ async fn custom_tool_probe_appends_the_query_passes_the_limit_through_and_previe
         .details
         .as_deref()
         .is_some_and(|details| details.contains("404")));
+    // Raw upstream non-2xx body must never be echoed into the error.
+    assert!(
+        !missing
+            .details
+            .as_deref()
+            .unwrap_or_default()
+            .contains("no such tool"),
+        "non-2xx body leaked: {missing:?}"
+    );
 }
 
 #[tokio::test]
-async fn custom_tool_probe_does_not_follow_redirects_and_strips_url_credentials() {
+async fn custom_tool_probe_blocks_metadata_link_local_redirects_and_url_credentials() {
+    for blocked in [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://0.0.0.0/search",
+        "http://[fe80::1]/search",
+        "http://[fd00:ec2::254]/latest/meta-data/",
+        "http://[::ffff:169.254.169.254]/latest/meta-data/",
+        "http://metadata.google.internal/computeMetadata/v1/",
+    ] {
+        let err = test_custom_tool(tool(blocked, "q", "test"))
+            .await
+            .expect_err("metadata/link-local target must be refused pre-send");
+        assert!(
+            matches!(err.code, ErrorCode::InvalidInput),
+            "{blocked}: {err:?}"
+        );
+    }
+
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/redirect"))
@@ -240,22 +266,28 @@ async fn custom_tool_probe_does_not_follow_redirects_and_strips_url_credentials(
         "redirect target must never be requested"
     );
 
+    // Embedded credentials in URL must be rejected pre-send before any request hits the wire.
     let with_creds = server.uri().replacen("http://", "http://alice:hunter2@", 1);
-    let response = test_custom_tool(tool(&format!("{with_creds}/secret"), "q", "test"))
+    let cred_err = test_custom_tool(tool(&format!("{with_creds}/secret"), "q", "test"))
         .await
-        .unwrap();
-    assert!(!response.final_url.contains("alice"));
-    assert!(!response.final_url.contains("hunter2"));
+        .expect_err("URL userinfo must be refused pre-send");
+    assert!(
+        matches!(cred_err.code, ErrorCode::InvalidInput),
+        "{cred_err:?}"
+    );
+    let received_after = server.received_requests().await.unwrap();
+    assert!(
+        received_after.iter().all(|req| req.url.path() != "/secret"),
+        "credentialed URL must never send a network request"
+    );
 
-    // Network errors must also strip URLs so embedded credentials and API-key
-    // query params never leak into returned error messages.
+    // Network errors must also strip URLs so API-key query params never leak
+    // into returned error messages.
     let closed_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_port = closed_listener.local_addr().unwrap().port();
     drop(closed_listener);
     let net_err = test_custom_tool(tool(
-        &format!(
-            "http://alice:supersecretpass@127.0.0.1:{closed_port}/search?api_key=tok_live_secret123"
-        ),
+        &format!("http://127.0.0.1:{closed_port}/search?api_key=tok_live_secret123"),
         "q",
         "test",
     ))
@@ -263,7 +295,7 @@ async fn custom_tool_probe_does_not_follow_redirects_and_strips_url_credentials(
     .expect_err("connection to closed port must fail");
     let rendered = format!("{net_err:?}");
     assert!(
-        !rendered.contains("supersecretpass") && !rendered.contains("tok_live_secret123"),
-        "network error must not leak URL credentials or API keys: {rendered}"
+        !rendered.contains("tok_live_secret123"),
+        "network error must not leak API keys: {rendered}"
     );
 }

@@ -237,18 +237,6 @@ pub async fn get_file_metadata_impl(
     Ok(response)
 }
 
-/// Legacy Tauri shim - Retrieves file metadata (size and modification time) for a given path
-#[tauri::command]
-#[specta::specta]
-pub async fn get_file_metadata(
-    path: String,
-    container: State<'_, Container>,
-) -> Result<FileMetadataDto, ApiError> {
-    get_file_metadata_impl(&container, path)
-        .await
-        .map_err(ApiError::from)
-}
-
 /// Core implementation - Reveals a file in the system file explorer
 ///
 /// # Security

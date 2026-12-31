@@ -73,9 +73,9 @@ describe('backupApi', () => {
 
   it('activates restore lockout when restoreBackup or restoreArchive fails after closing the database pool', async () => {
     mockIPC.mockRejectedValueOnce({
-      code: 'FILE_SYSTEM_ERROR',
+      code: 'RESTART_REQUIRED',
       message: 'Failed to rename restored database',
-      details: 'restart_required',
+      details: 'EBUSY',
     });
     const backupRes = await backupApi.restoreBackup('/backups/bad-swap.db');
     expect(backupRes.ok).toBe(false);
@@ -84,9 +84,9 @@ describe('backupApi', () => {
 
     useRestoreLockoutStore.getState().resetRestoreLockout();
     mockIPC.mockRejectedValueOnce({
-      code: 'FILE_SYSTEM_ERROR',
+      code: 'RESTART_REQUIRED',
       message: 'Vault restore failed after DB swap',
-      details: 'restart_required',
+      details: 'EACCES',
     });
     const archiveRes = await backupApi.restoreArchive('secret');
     expect(archiveRes.ok).toBe(false);

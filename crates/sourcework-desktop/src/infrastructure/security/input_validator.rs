@@ -232,36 +232,6 @@ impl InputValidator {
         }
     }
 
-    /// Validate and sanitize HTML content
-    pub fn sanitize_html(html: &str) -> String {
-        let mut sanitized = html.to_string();
-        sanitized = sanitized.replace("<script", "&lt;script");
-        sanitized = sanitized.replace("</script>", "&lt;/script&gt;");
-
-        let event_handlers = [
-            "onload",
-            "onerror",
-            "onclick",
-            "onmouseover",
-            "onmouseout",
-            "onkeydown",
-            "onkeyup",
-            "onfocus",
-            "onblur",
-            "onchange",
-        ];
-
-        for handler in &event_handlers {
-            sanitized = sanitized.replace(handler, "data-disabled");
-        }
-
-        sanitized = sanitized.replace("javascript:", "");
-        sanitized = sanitized.replace("data:", "");
-        sanitized = sanitized.replace("vbscript:", "");
-
-        sanitized
-    }
-
     /// Validate email address
     pub fn validate_email(email: &str) -> Result<String> {
         if email.is_empty() {

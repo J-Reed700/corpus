@@ -114,3 +114,42 @@ async fn release_and_restage_reach_the_picture_store() {
         ]
     );
 }
+
+#[tokio::test]
+async fn sensitive_paths_and_symlinks_are_refused() {
+    let (runtime, images) = runtime();
+    let app_data = tempfile::tempdir().unwrap();
+    let secret = app_data.path().join("secret.png");
+    std::fs::write(&secret, b"secret bytes").unwrap();
+
+    let err = attach_message_images_with_data_dir(
+        &runtime,
+        Some(app_data.path()),
+        "conv".into(),
+        vec![secret.to_string_lossy().into_owned()],
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, AppError::Security(_)), "{err:?}");
+    assert!(images.calls().is_empty());
+
+    #[cfg(unix)]
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("real.png");
+        let link = dir.path().join("link.png");
+        std::fs::write(&target, b"real bytes").unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let err = attach_message_images_with_data_dir(
+            &runtime,
+            Some(app_data.path()),
+            "conv".into(),
+            vec![link.to_string_lossy().into_owned()],
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, AppError::InvalidInput(_)), "{err:?}");
+        assert!(images.calls().is_empty());
+    }
+}

@@ -25,6 +25,7 @@ use sourcework_core::domain::git_review::{
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 /// Physical memory guard for a single file read during a folder review (16 MiB).
@@ -83,6 +84,7 @@ pub struct FolderBaselineInput<'a> {
 /// RAM and per-transaction SQLite WAL growth stay bounded regardless of total
 /// folder size, while every file under [`MAX_FOLDER_FILE_BYTES`] still receives
 /// deterministic extraction and retained baseline text.
+#[cfg(any(test, feature = "test-support"))]
 pub async fn capture_non_git(
     spec: &ComparisonSpec,
     documents: &dyn ReviewDocumentPort,
@@ -90,18 +92,35 @@ pub async fn capture_non_git(
     previous_baseline: Option<FolderBaselineInput<'_>>,
     sink: BlobSink,
 ) -> Result<NonGitCapture> {
+    capture_non_git_with_data_dir(spec, documents, diff, previous_baseline, sink, None).await
+}
+
+/// Like [`capture_non_git`], also enforcing `app_data_dir` confinement on
+/// folder review roots and entries.
+pub async fn capture_non_git_with_data_dir(
+    spec: &ComparisonSpec,
+    documents: &dyn ReviewDocumentPort,
+    diff: Arc<dyn TextDiffPort>,
+    previous_baseline: Option<FolderBaselineInput<'_>>,
+    sink: BlobSink,
+    app_data_dir: Option<&Path>,
+) -> Result<NonGitCapture> {
     match spec {
         ComparisonSpec::Document { head } => document::capture_single(head, documents, diff).await,
         ComparisonSpec::DocumentComparison { base, head } => {
             document::capture_comparison(base, head, documents, diff).await
         }
         ComparisonSpec::FolderBaseline { root } => {
-            folder::capture_baseline(root, documents, diff, previous_baseline, sink).await
+            folder::capture_baseline(root, documents, diff, previous_baseline, sink, app_data_dir)
+                .await
         }
         ComparisonSpec::FolderComparison {
             base_root,
             head_root,
-        } => folder::capture_comparison(base_root, head_root, documents, diff, sink).await,
+        } => {
+            folder::capture_comparison(base_root, head_root, documents, diff, sink, app_data_dir)
+                .await
+        }
         _ => Err(AppError::InternalError(
             "capture_non_git was called with a Git comparison.".to_owned(),
         )),

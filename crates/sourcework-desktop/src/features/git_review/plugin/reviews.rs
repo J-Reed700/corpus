@@ -8,9 +8,243 @@ use sourcework_core::application::contracts::git_review::{
     CommitSummaryDto, ComparisonSpecDto, GitRepositoryDto, GitReviewDto, GitReviewSummaryDto,
     RefSummaryDto, RefreshOutcomeDto, ReviewLensDto, ReviewStateDto,
 };
-use sourcework_core::domain::git_review::{ComparisonSpec, ReviewLens};
+use sourcework_core::domain::git_review::{ComparisonSpec, DocumentSource, ReviewLens};
+use sourcework_core::shared::error::AppError;
+use sourcework_core::shared::fs::CanonicalRoot;
 use sourcework_core::shared::ipc::ApiError;
-use tauri::State;
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+
+async fn canonicalize_safe_file(raw: &str, data_dir: PathBuf) -> Result<PathBuf, ApiError> {
+    let path = PathBuf::from(raw.trim());
+    tokio::task::spawn_blocking(move || -> sourcework_core::shared::Result<PathBuf> {
+        sourcework_core::shared::fs::confinement::reject_sensitive_path(&path, Some(&data_dir))?;
+        let canonical = std::fs::canonicalize(&path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                AppError::NotFound(format!("File not found: {}", path.display()))
+            } else {
+                AppError::InvalidInput(format!("Could not open {}: {error}", path.display()))
+            }
+        })?;
+        sourcework_core::shared::fs::confinement::reject_sensitive_path(
+            &canonical,
+            Some(&data_dir),
+        )?;
+        Ok(canonical)
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "Review file validation task failed: {error}"
+        )))
+    })?
+    .map_err(ApiError::from)
+}
+
+async fn canonicalize_safe_folder(raw: &str, data_dir: PathBuf) -> Result<PathBuf, ApiError> {
+    let path = PathBuf::from(raw.trim());
+    tokio::task::spawn_blocking(move || -> sourcework_core::shared::Result<PathBuf> {
+        sourcework_core::shared::fs::confinement::reject_sensitive_root(&path, Some(&data_dir))?;
+        let canonical = std::fs::canonicalize(&path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                AppError::NotFound(format!("Folder not found: {}", path.display()))
+            } else {
+                AppError::InvalidInput(format!("Could not open {}: {error}", path.display()))
+            }
+        })?;
+        sourcework_core::shared::fs::confinement::reject_sensitive_root(
+            &canonical,
+            Some(&data_dir),
+        )?;
+        Ok(canonical)
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "Review folder validation task failed: {error}"
+        )))
+    })?
+    .map_err(ApiError::from)
+}
+
+async fn is_known_explorer_folder(
+    container: &Container,
+    canonical: &Path,
+) -> Result<bool, ApiError> {
+    let key = CanonicalRoot::from_canonical_path(canonical).into_string();
+    container
+        .is_known_explorer_folder(&key)
+        .await
+        .map_err(ApiError::from)
+}
+
+async fn require_authorized_review_folder(
+    container: &Container,
+    raw: &str,
+) -> Result<PathBuf, ApiError> {
+    let canonical =
+        match canonicalize_safe_folder(raw, container.core.data_dir().to_path_buf()).await {
+            Ok(canonical) => canonical,
+            Err(err) if err.code == sourcework_core::shared::ipc::ErrorCode::SecurityViolation => {
+                return Err(err);
+            }
+            Err(_) => {
+                return Err(ApiError::from(AppError::PermissionDenied(
+                    "Choose this folder through the folder picker before reviewing it.".to_string(),
+                )));
+            }
+        };
+    let key = CanonicalRoot::from_canonical_path(&canonical).into_string();
+    let authorized = container.git_review().is_picked_folder(&canonical)
+        || is_known_explorer_folder(container, &canonical).await?
+        || container
+            .git_review()
+            .has_review_for_root(&key)
+            .await
+            .map_err(ApiError::from)?
+        || container.file_access_config().validate_path(&canonical).is_ok();
+    if !authorized {
+        return Err(ApiError::from(AppError::PermissionDenied(
+            "Choose this folder through the folder picker before reviewing it.".to_string(),
+        )));
+    }
+    Ok(canonical)
+}
+
+async fn require_authorized_review_file(
+    container: &Container,
+    raw: &str,
+) -> Result<PathBuf, ApiError> {
+    let canonical = match canonicalize_safe_file(raw, container.core.data_dir().to_path_buf()).await
+    {
+        Ok(canonical) => canonical,
+        Err(err) if err.code == sourcework_core::shared::ipc::ErrorCode::SecurityViolation => {
+            return Err(err);
+        }
+        Err(_) => {
+            return Err(ApiError::from(AppError::PermissionDenied(
+                "Choose this file through the file picker before reviewing it.".to_string(),
+            )));
+        }
+    };
+    let authorized = container.git_review().is_picked_file(&canonical)
+        || container.git_review().is_picked_folder(&canonical)
+        || container.file_access_config().validate_path(&canonical).is_ok();
+    if !authorized {
+        return Err(ApiError::from(AppError::PermissionDenied(
+            "Choose this file through the file picker before reviewing it.".to_string(),
+        )));
+    }
+    Ok(canonical)
+}
+
+async fn require_authorized_comparison(
+    container: &Container,
+    comparison: &ComparisonSpec,
+) -> Result<(), ApiError> {
+    match comparison {
+        ComparisonSpec::Document { head } => {
+            if let DocumentSource::File { path } = head {
+                let _ = require_authorized_review_file(container, path).await?;
+            }
+        }
+        ComparisonSpec::DocumentComparison { base, head } => {
+            if let DocumentSource::File { path } = base {
+                let _ = require_authorized_review_file(container, path).await?;
+            }
+            if let DocumentSource::File { path } = head {
+                let _ = require_authorized_review_file(container, path).await?;
+            }
+        }
+        ComparisonSpec::FolderBaseline { root } => {
+            let _ = require_authorized_review_folder(container, root).await?;
+        }
+        ComparisonSpec::FolderComparison {
+            base_root,
+            head_root,
+        } => {
+            let _ = require_authorized_review_folder(container, base_root).await?;
+            let _ = require_authorized_review_folder(container, head_root).await?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Opens the native OS file picker from Rust, validates the chosen file against
+/// sensitive-path rules, authorizes it for Review in this session, and returns
+/// its canonical path (`None` when cancelled).
+#[tauri::command]
+#[specta::specta]
+pub async fn git_review_pick_file<R: Runtime>(
+    app: AppHandle<R>,
+    container: State<'_, Container>,
+) -> Result<Option<String>, ApiError> {
+    let picked = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose a file to review")
+            .blocking_pick_file()
+            .and_then(|picked| picked.into_path().ok())
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "File picker task failed: {error}"
+        )))
+    })?;
+
+    let Some(picked_path) = picked else {
+        return Ok(None);
+    };
+    let canonical = canonicalize_safe_file(
+        &picked_path.to_string_lossy(),
+        container.core.data_dir().to_path_buf(),
+    )
+    .await?;
+    container
+        .git_review()
+        .authorize_picked_file(canonical.clone());
+    Ok(Some(canonical.to_string_lossy().into_owned()))
+}
+
+/// Opens the native OS folder picker from Rust, validates the chosen folder
+/// against sensitive-root rules, authorizes it for Review in this session, and
+/// returns its canonical path (`None` when cancelled).
+#[tauri::command]
+#[specta::specta]
+pub async fn git_review_pick_folder<R: Runtime>(
+    app: AppHandle<R>,
+    container: State<'_, Container>,
+) -> Result<Option<String>, ApiError> {
+    let picked = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose a folder to review")
+            .blocking_pick_folder()
+            .and_then(|picked| picked.into_path().ok())
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "Folder picker task failed: {error}"
+        )))
+    })?;
+
+    let Some(picked_path) = picked else {
+        return Ok(None);
+    };
+    let canonical = canonicalize_safe_folder(
+        &picked_path.to_string_lossy(),
+        container.core.data_dir().to_path_buf(),
+    )
+    .await?;
+    container
+        .git_review()
+        .authorize_picked_folder(canonical.clone());
+    Ok(Some(canonical.to_string_lossy().into_owned()))
+}
 
 /// Opens the repository containing `path`, and keeps it open for the commands
 /// that follow.
@@ -20,7 +254,11 @@ pub async fn git_review_open_repository(
     path: String,
     container: State<'_, Container>,
 ) -> Result<GitRepositoryDto, ApiError> {
-    Ok(container.git_review().open_repository(&path).await?)
+    let canonical = require_authorized_review_folder(container.inner(), &path).await?;
+    Ok(container
+        .git_review()
+        .open_repository(&canonical.to_string_lossy())
+        .await?)
 }
 
 /// Branches, remote branches and tags matching `query`, each counted against
@@ -74,6 +312,10 @@ pub async fn git_review_create(
 ) -> Result<GitReviewDto, ApiError> {
     let comparison = ComparisonSpec::try_from(comparison)?;
     let lens = lens.map(ReviewLens::try_from).transpose()?;
+    if let Some(root_path) = root.as_deref() {
+        let _ = require_authorized_review_folder(container.inner(), root_path).await?;
+    }
+    require_authorized_comparison(container.inner(), &comparison).await?;
     Ok(container
         .git_review()
         .snapshots()
@@ -114,6 +356,7 @@ pub async fn git_review_set_comparison(
 ) -> Result<RefreshOutcomeDto, ApiError> {
     let id = args::review_id(&review_id)?;
     let comparison = ComparisonSpec::try_from(comparison)?;
+    require_authorized_comparison(container.inner(), &comparison).await?;
     Ok(container
         .git_review()
         .snapshots()
@@ -174,4 +417,63 @@ pub async fn git_review_delete(
         .git_review()
         .delete(container.inner(), &id, with_conversations)
         .await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::common::setup_test_container;
+    use sourcework_core::shared::ipc::ErrorCode;
+
+    #[tokio::test]
+    async fn review_authorization_rejects_unpicked_and_sensitive_paths_and_allows_picked() {
+        let container = setup_test_container().await.expect("test container");
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("draft.md");
+        std::fs::write(&file, "# Draft").unwrap();
+
+        // Unpicked file and folder must be refused with PermissionDenied.
+        let file_err = require_authorized_review_file(&container, file.to_str().unwrap())
+            .await
+            .unwrap_err();
+        assert_eq!(file_err.code, ErrorCode::PermissionDenied);
+
+        let folder_err =
+            require_authorized_review_folder(&container, folder.path().to_str().unwrap())
+                .await
+                .unwrap_err();
+        assert_eq!(folder_err.code, ErrorCode::PermissionDenied);
+
+        // App data dir must be refused with SecurityViolation.
+        let app_err = require_authorized_review_folder(
+            &container,
+            container.core.data_dir().to_str().unwrap(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(app_err.code, ErrorCode::SecurityViolation);
+
+        // Once authorized via Rust-side native picker helpers, both succeed.
+        let canonical_file = std::fs::canonicalize(&file).unwrap();
+        container
+            .git_review()
+            .authorize_picked_file(canonical_file.clone());
+        assert_eq!(
+            require_authorized_review_file(&container, file.to_str().unwrap())
+                .await
+                .unwrap(),
+            canonical_file
+        );
+
+        let canonical_folder = std::fs::canonicalize(folder.path()).unwrap();
+        container
+            .git_review()
+            .authorize_picked_folder(canonical_folder.clone());
+        assert_eq!(
+            require_authorized_review_folder(&container, folder.path().to_str().unwrap())
+                .await
+                .unwrap(),
+            canonical_folder
+        );
+    }
 }

@@ -214,7 +214,7 @@ impl From<AppError> for ApiError {
             },
             AppError::WindowTooSmall(ref details) => ApiError {
                 code,
-                message: "Invalid configuration".to_string(),
+                message: "Context window is too small".to_string(),
                 details: Some(details.clone()),
             },
 
@@ -320,11 +320,14 @@ impl From<AppError> for ApiError {
                 message: "Database error".to_string(),
                 details: Some(sanitize_database_error(msg)),
             },
-            AppError::Migration(ref msg) => ApiError {
-                code,
-                message: "Database migration failed".to_string(),
-                details: Some(msg.clone()),
-            },
+            AppError::Migration(ref msg) => {
+                tracing::error!(error = %msg, "Database migration error sanitized at IPC boundary");
+                ApiError {
+                    code,
+                    message: "Database migration failed".to_string(),
+                    details: Some(sanitize_database_error(msg)),
+                }
+            }
 
             // Network errors
             AppError::Network(ref msg) => ApiError {
@@ -466,11 +469,19 @@ impl From<AppError> for ApiError {
             },
 
             // Security errors
-            AppError::Security(ref msg) | AppError::KeyringError(ref msg) => ApiError {
+            AppError::Security(ref msg) => ApiError {
                 code,
                 message: "Security error".to_string(),
                 details: Some(msg.clone()),
             },
+            AppError::KeyringError(ref msg) => {
+                tracing::warn!(error = %msg, "Keyring error sanitized at IPC boundary");
+                ApiError {
+                    code,
+                    message: "Credential storage error".to_string(),
+                    details: None,
+                }
+            }
 
             // Generic errors
             AppError::InvalidData(ref msg) => ApiError {
@@ -492,11 +503,14 @@ impl From<AppError> for ApiError {
                 },
                 details: None,
             },
-            AppError::InternalError(ref msg) | AppError::Other(ref msg) => ApiError {
-                code,
-                message: "Internal error".to_string(),
-                details: Some(msg.clone()),
-            },
+            AppError::InternalError(ref msg) | AppError::Other(ref msg) => {
+                tracing::error!(error = %msg, "Internal error sanitized at IPC boundary");
+                ApiError {
+                    code,
+                    message: "Internal error".to_string(),
+                    details: None,
+                }
+            }
         }
     }
 }
@@ -567,10 +581,11 @@ impl From<DomainError> for ApiError {
 /// Convert anyhow::Error to ApiError
 impl From<anyhow::Error> for ApiError {
     fn from(err: anyhow::Error) -> Self {
+        tracing::error!(error = %format!("{:#}", err), "Unhandled error sanitized at IPC boundary");
         ApiError {
             code: ErrorCode::InternalError,
             message: "Internal error".to_string(),
-            details: Some(format!("{:#}", err)),
+            details: None,
         }
     }
 }

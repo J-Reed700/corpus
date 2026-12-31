@@ -100,7 +100,7 @@ async fn attach_restart_required_if_closed(
     container: &Container,
 ) -> ApiError {
     if !container.database().is_reachable().await {
-        api_error.details = Some("restart_required".to_string());
+        api_error.code = sourcework_core::shared::ipc::ErrorCode::RestartRequired;
     }
     api_error
 }
@@ -442,17 +442,29 @@ mod tests {
 
     #[tokio::test]
     async fn attach_restart_required_only_marks_closed_database_errors() {
+        use sourcework_core::shared::ipc::ErrorCode;
         let container = setup_test_container().await.expect("test container");
 
         let open_err =
             attach_restart_required_if_closed(ApiError::internal("corrupt backup"), &container)
                 .await;
+        assert_eq!(open_err.code, ErrorCode::InternalError);
         assert_eq!(open_err.details, None);
 
         container.database().close().await;
-        let closed_err =
-            attach_restart_required_if_closed(ApiError::internal("rename failed"), &container)
-                .await;
-        assert_eq!(closed_err.details.as_deref(), Some("restart_required"));
+        let closed_err = attach_restart_required_if_closed(
+            ApiError {
+                code: ErrorCode::FileSystemError,
+                message: "rename failed".to_string(),
+                details: Some("original diagnostic preserved".to_string()),
+            },
+            &container,
+        )
+        .await;
+        assert_eq!(closed_err.code, ErrorCode::RestartRequired);
+        assert_eq!(
+            closed_err.details.as_deref(),
+            Some("original diagnostic preserved")
+        );
     }
 }

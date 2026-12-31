@@ -4,7 +4,6 @@
 //! indexing feature's command implementations. The file plugin registers
 //! them, so their invoke names keep the `plugin:file|` prefix.
 
-use crate::features::file::plugin::commands::IndexingStatus;
 use crate::features::indexing::commands as indexing_commands;
 use crate::features::indexing::dto::{IndexFileResponseDto, IndexingStatsDto};
 use crate::features::indexing::use_cases::rename_document::RenameDocumentResponseDto;
@@ -65,19 +64,6 @@ pub async fn remove_indexed_file(
         // Idempotent success
         Ok(())
     }
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn get_indexing_status(
-    container: State<'_, Container>,
-) -> Result<IndexingStatus, ApiError> {
-    let result = indexing_commands::get_index_progress_impl(&container).await;
-    let progress = unwrap_api_result(result)?;
-    Ok(IndexingStatus {
-        active: progress.is_indexing,
-        progress: progress.percent_complete.unwrap_or(0.0),
-    })
 }
 
 #[tauri::command]

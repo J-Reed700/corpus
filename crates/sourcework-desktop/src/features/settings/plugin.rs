@@ -17,13 +17,17 @@ use sourcework_core::application::services::credentials::remote_auth::{self, Sto
 use sourcework_core::domain::models::model_ref::CloudProvider;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::WithCauses;
+use sourcework_core::shared::http::public_only::{
+    validate_instance_endpoint_url, NoMetadataResolver,
+};
 use sourcework_core::shared::http::{auth_header_map, reqwest_client_builder};
 use sourcework_core::shared::ipc::ApiError;
 use std::collections::HashMap;
 use std::str::FromStr;
+use std::sync::Arc;
 use tauri::{
     plugin::{Builder, TauriPlugin},
-    AppHandle, Runtime, State, Theme,
+    AppHandle, Runtime, State,
 };
 use url::Url;
 
@@ -238,15 +242,9 @@ pub async fn test_custom_tool(
             endpoint, error
         )))
     })?;
-    match url.scheme() {
-        "http" | "https" => {}
-        scheme => {
-            return Err(ApiError::from(AppError::InvalidInput(format!(
-                "Unsupported URL scheme '{}'. Use http or https.",
-                scheme
-            ))));
-        }
-    }
+    // Enforce scheme, pre-send userinfo rejection, and unconditional blocking
+    // of cloud-metadata / link-local / unspecified addresses before connecting.
+    validate_instance_endpoint_url(&url).map_err(ApiError::from)?;
 
     let query = request.query.trim();
     if query.is_empty() {
@@ -271,11 +269,14 @@ pub async fn test_custom_tool(
         }
     }
 
-    // Match runtime `custom_tool_client`: disable redirects so probes cannot
-    // follow cross-origin redirects or pass Test only to fail at runtime.
+    // Match runtime `custom_tool_client`: disable proxies so DNS checks cannot
+    // be bypassed, disable redirects, and guard DNS resolution against cloud
+    // metadata / link-local / unspecified IP ranges.
     let client = reqwest_client_builder()
         .timeout(std::time::Duration::from_secs(20))
+        .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(Arc::new(NoMetadataResolver))
         .build()
         .map_err(|error| {
             let sanitized = error.without_url();
@@ -294,6 +295,14 @@ pub async fn test_custom_tool(
     })?;
 
     let status = response.status();
+    if !status.is_success() {
+        // Never echo raw non-2xx upstream response bodies into errors.
+        return Err(ApiError::from(AppError::Network(format!(
+            "Custom tool endpoint returned HTTP {}.",
+            status
+        ))));
+    }
+
     let content_type = response
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -320,13 +329,6 @@ pub async fn test_custom_tool(
     let mut body_preview = body.chars().take(2000).collect::<String>();
     if truncated_bytes || body.chars().count() > 2000 {
         body_preview.push('…');
-    }
-
-    if !status.is_success() {
-        return Err(ApiError::from(AppError::Network(format!(
-            "Custom tool endpoint returned {}. {}",
-            status, body_preview
-        ))));
     }
 
     let mut sanitized_url = url;
@@ -391,26 +393,6 @@ pub async fn save_remote_auth_header_value(
         .await?;
     container.invalidate_llm_instances(InvalidationCause::RemoteAuthChanged { server });
     Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn get_settings_category(
-    category: String,
-    container: State<'_, Container>,
-) -> Result<HashMap<String, serde_json::Value>, ApiError> {
-    let category = parse_category(&category).map_err(ApiError::from)?;
-    let value = container
-        .get_settings_use_case()
-        .get_category(category)
-        .await
-        .map_err(ApiError::from)?;
-    match value {
-        serde_json::Value::Object(fields) => Ok(fields.into_iter().collect()),
-        _ => Err(ApiError::from(AppError::InvalidData(
-            "Settings category must serialize to an object".into(),
-        ))),
-    }
 }
 
 #[tauri::command]
@@ -555,28 +537,6 @@ pub async fn open_text_file<R: Runtime>(
     text_files::open(&NativeDialogs::new(app), &filters)
         .await
         .map_err(ApiError::from)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn get_system_theme<R: Runtime>(window: tauri::Window<R>) -> Result<String, ApiError> {
-    let theme_value = match window.theme() {
-        Ok(Theme::Dark) => "dark",
-        Ok(Theme::Light) => "light",
-        _ => "system",
-    };
-
-    Ok(theme_value.to_string())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn validate_folder_path(
-    path: String,
-    container: State<'_, Container>,
-) -> Result<bool, ApiError> {
-    let use_case = container.validate_settings_use_case();
-    Ok(use_case.validate_folder_path(&path))
 }
 
 /// Adds a folder to the indexed-paths watch list.
@@ -725,15 +685,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             crate::interfaces::commands::cloud_models::get_model_limits,
             set_cloud_api_key,
             get_settings,
-            get_settings_category,
             update_settings,
             reset_settings,
             export_settings,
             import_settings,
             save_text_file,
             open_text_file,
-            get_system_theme,
-            validate_folder_path,
             test_ollama_connection,
             save_remote_auth_header_value,
             get_remote_auth_header_status,
