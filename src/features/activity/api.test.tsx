@@ -4,9 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '@/contexts/ApiContext';
+import { createTestApi } from '@/tests/helpers/apiClient';
 import { deferred } from '@/tests/helpers/deferred';
 
 import { ACTIVITY_REFRESH_EVENTS, activityKeys, useActivitySnapshot } from './api';
+import { activityApi } from './api/client';
 
 const events = vi.hoisted(() => ({
   handlers: new Map<string, () => void>(),
@@ -14,10 +17,10 @@ const events = vi.hoisted(() => ({
   failing: new Set<string>(),
   jobSubscriber: null as null | (() => void),
   stopJobs: vi.fn(),
-  invoke: vi.fn(),
+  apiCall: vi.fn(),
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: events.invoke }));
+vi.mock('@/shared/ipc/transport', () => ({ apiCall: events.apiCall }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: () => void) => {
     if (events.failing.has(name)) return Promise.reject(new Error('no event bus'));
@@ -32,12 +35,19 @@ vi.mock('@/shared/jobs/jobs', () => ({
   },
 }));
 
+const api = createTestApi(activityApi);
+
 function setup(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ApiProvider client={api}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </ApiProvider>
+  );
   return renderHook(() => useActivitySnapshot(), { wrapper });
 }
 
 const snapshot = (n: number) => ({ entries: [{ id: `job-${n}` }] });
+const okSnapshot = (n: number) => ({ ok: true as const, data: snapshot(n) });
 
 beforeEach(() => {
   events.handlers.clear();
@@ -45,14 +55,14 @@ beforeEach(() => {
   events.unlisten.mockReset();
   events.stopJobs.mockReset();
   events.jobSubscriber = null;
-  events.invoke.mockReset().mockResolvedValue(snapshot(1));
+  events.apiCall.mockReset().mockResolvedValue(okSnapshot(1));
 });
 
 describe('useActivitySnapshot', () => {
   it('reads the snapshot on mount', async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(1)));
-    expect(events.invoke).toHaveBeenCalledWith('plugin:activity|activity_snapshot', {});
+    expect(events.apiCall).toHaveBeenCalledWith('activity_snapshot');
     expect(result.current.failed).toBe(false);
     expect(result.current.readAt).toBeGreaterThan(0);
   });
@@ -60,7 +70,7 @@ describe('useActivitySnapshot', () => {
   it('reads again on mount over a snapshot cached while nothing was listening', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(activityKeys.snapshot, snapshot(1));
-    events.invoke.mockResolvedValue(snapshot(2));
+    events.apiCall.mockResolvedValue(okSnapshot(2));
 
     const { result } = setup(client);
 
@@ -73,11 +83,11 @@ describe('useActivitySnapshot', () => {
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(1)));
     await waitFor(() => expect([...events.handlers.keys()]).toEqual([...ACTIVITY_REFRESH_EVENTS]));
 
-    events.invoke.mockResolvedValue(snapshot(2));
+    events.apiCall.mockResolvedValue(okSnapshot(2));
     act(() => events.handlers.get('download:completed')!());
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(2)));
 
-    events.invoke.mockResolvedValue(snapshot(3));
+    events.apiCall.mockResolvedValue(okSnapshot(3));
     act(() => events.jobSubscriber!());
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(3)));
   });
@@ -86,7 +96,7 @@ describe('useActivitySnapshot', () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(1)));
     const first = deferred<unknown>();
-    events.invoke.mockReset().mockReturnValueOnce(first.promise).mockResolvedValue(snapshot(3));
+    events.apiCall.mockReset().mockReturnValueOnce(first.promise).mockResolvedValue(okSnapshot(3));
 
     let refreshed!: Promise<void>;
     act(() => { refreshed = result.current.refresh(); });
@@ -95,15 +105,15 @@ describe('useActivitySnapshot', () => {
       events.handlers.get('activity://changed')!();
       void result.current.refresh();
     });
-    expect(events.invoke).toHaveBeenCalledTimes(1);
+    expect(events.apiCall).toHaveBeenCalledTimes(1);
 
-    await act(async () => { first.resolve(snapshot(2)); await refreshed; });
-    expect(events.invoke).toHaveBeenCalledTimes(2);
+    await act(async () => { first.resolve(okSnapshot(2)); await refreshed; });
+    expect(events.apiCall).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(result.current.snapshot).toEqual(snapshot(3)));
   });
 
   it('reports a failed read', async () => {
-    events.invoke.mockRejectedValue(new Error('scheduler unavailable'));
+    events.apiCall.mockResolvedValue({ ok: false, error: 'scheduler unavailable' });
     const { result } = setup();
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.snapshot).toBeUndefined();
@@ -126,23 +136,23 @@ describe('useActivitySnapshot', () => {
 
     vi.useFakeTimers();
     try {
-      events.invoke.mockClear();
-      events.invoke.mockResolvedValue(snapshot(2));
+      events.apiCall.mockClear();
+      events.apiCall.mockResolvedValue(okSnapshot(2));
 
       act(() => {
         events.handlers.get('download:progress')!();
         events.handlers.get('indexing://progress')!();
         events.handlers.get('download:progress')!();
       });
-      expect(events.invoke).not.toHaveBeenCalled();
+      expect(events.apiCall).not.toHaveBeenCalled();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(500);
       });
-      expect(events.invoke).toHaveBeenCalledTimes(1);
+      expect(events.apiCall).toHaveBeenCalledTimes(1);
 
       act(() => events.handlers.get('activity://changed')!());
-      expect(events.invoke).toHaveBeenCalledTimes(2);
+      expect(events.apiCall).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

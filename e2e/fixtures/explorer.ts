@@ -93,6 +93,13 @@ export async function installExplorerFixture(page: Page) {
       if (folder) folder.lastThreadId = String(args.conversationId);
       return null;
     },
+    explorer_pick_folder: () => {
+      if (!state.picker) return null;
+      if (state.failOpen) throw new Error('Folder permission denied');
+      const folder = folders.find(item => item.root === state.picker);
+      if (!folder) throw new Error('Folder does not exist');
+      return { root: folder.root, name: folder.name };
+    },
     explorer_resolve_root: (args) => {
       if (state.failOpen) throw new Error('Folder permission denied');
       const folder = folders.find(item => item.root === args.path);

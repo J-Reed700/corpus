@@ -4,8 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '@/contexts/ApiContext';
 import { jobFixture } from '@/tests/fixtures/jobs';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
+import { jobsApi } from './client';
 import { JOB_STATUS_EVENT, onJobStatus, upsertJob, useJobs } from './jobs';
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +27,12 @@ function report(payload: unknown) {
 }
 
 let client: QueryClient;
-const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const api = createTestApi(jobsApi);
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <ApiProvider client={api}>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  </ApiProvider>
+);
 
 beforeEach(() => {
   vi.clearAllMocks();
