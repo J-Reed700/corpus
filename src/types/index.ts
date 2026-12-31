@@ -15,8 +15,6 @@ export type DocumentMetadata = import('../lib/bindings').DocumentMetadataDto;
 
 export type { IndexProgress } from '../lib/bindings';
 
-export type IndexStatus = 'idle' | 'scanning' | 'processing' | 'complete' | 'error' | 'cancelled';
-
 export type IndexingStats = import('../lib/bindings').IndexingStatsDto;
 
 export type { IndexedFolder, IndexingActivity, IndexFileResponse } from './api/files';

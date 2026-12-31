@@ -2,8 +2,8 @@ import { Check, CheckCheck, Inbox, ShieldAlert, X } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui';
-import { useHubProposalDecisions, useHubProposalsQuery } from '@/features/chat/hooks/useHubProposals';
-import { useHubControlMutations } from '@/features/hub/api/queries';
+import { useHubProposalDecisions, useHubProposalsQuery } from '@/features/chat';
+import { useHubControlMutations } from '@/features/hub';
 import { formatMemoryKind, formatShortDate } from '@/shared/memory/formatters';
 import {
   ProposalDates,

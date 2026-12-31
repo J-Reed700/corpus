@@ -6,7 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuditLessonNow, LessonAuditLine } from '@/features/learning/lessons/review/LessonAudit';
-import { resetLessonAuditStore } from '@/features/learning/lessons/review/lessonAuditStore';
 import type { LearningLessonAuditDto, LearningLessonAuditResultDto, LearningPlanDto } from '@/lib/bindings';
 import { learningClaimReviewKey, learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
 import { deferred } from '@/tests/helpers/deferred';
@@ -42,7 +41,6 @@ const optIn = {
 describe('LessonAudit persistence and polling', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetLessonAuditStore();
     api.verifier.mockResolvedValue(ok(optIn));
     api.lessonAudit.mockResolvedValue(ok(null));
   });

@@ -1,155 +1,41 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquarePlus, PanelLeft } from 'lucide-react';
-import { useLocation, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/ui';
-import { useApi } from '@/contexts/ApiContext';
 import { ArtifactPane } from '@/features/chat/components/ArtifactPane';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { ConversationSidebar } from '@/features/chat/components/ConversationSidebar';
 import { ConversationSpotlight } from '@/features/chat/components/ConversationSpotlight';
 import type { CreateFlashcardsAction } from '@/features/chat/components/sidebar/ConversationList';
-import { fetchDocumentFileName, useLinkDocumentToSpaceMutation } from '@/features/chat/hooks/useDocumentLinkRequest';
-import { readTangentParent, showConversation } from '@/features/chat/hooks/useOpenConversation';
-import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
+import { useChatDeepLinks, type NewConversationOutcome } from '@/features/chat/hooks/useChatDeepLinks';
 import { useDownloadedModels } from '@/features/model';
 import { useReaderRoom } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
-import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { useStopSpeechOnChange } from '@/features/speech';
-import { useAppNavigate } from '@/hooks/app/useAppNavigate';
-import { isBoundChat } from '@/shared/conversations/boundChats';
-import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
+import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
-import { toast } from '@/stores/toastStore';
-import type { Conversation } from '@/types/domain/conversation';
-import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
 import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 
 const SIDEBAR_COLLAPSED_KEY = 'chat.sidebar.collapsed';
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSidebarCollapsed(value: boolean): void {
-  try {
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, value ? '1' : '0');
-  } catch {
-    // Preference only.
-  }
-}
-
-function formatQuotedDraft(quote: string): string {
-  const quoted = quote
-    .split('\n')
-    .map((line) => `> ${line}`)
-    .join('\n');
-  return `${quoted}\n\n`;
-}
-
-interface PendingConversationRequest {
-  requestId: number;
-  awaitingCreate: boolean;
-  skipConversationId: string | null;
-  targetConversationId: string | null;
-}
-
-function isRequestReady(request: PendingConversationRequest, activeConversationId: string | null): boolean {
-  if (request.awaitingCreate || !activeConversationId) return false;
-  if (request.targetConversationId !== null) {
-    return activeConversationId === request.targetConversationId;
-  }
-  if (request.skipConversationId !== null && request.skipConversationId === activeConversationId) {
-    return false;
-  }
-  return true;
-}
 
 interface ChatViewProps {
   createFlashcards: CreateFlashcardsAction;
 }
 
 export function ChatView({ createFlashcards }: ChatViewProps) {
-  const api = useApi();
-  const queryClient = useQueryClient();
   const loadConversations = useConversationsStore((state) => state.loadConversations);
   const loadSpaces = useConversationsStore((state) => state.loadSpaces);
-  const setSelectedSpace = useConversationsStore((state) => state.setSelectedSpace);
-  const selectConversation = useConversationsStore((state) => state.selectConversation);
   const createConversation = useConversationsStore((state) => state.createConversation);
   const activeConversationId = useConversationsStore((state) => state.activeConversationId);
-  const conversations = useConversationsStore((state) => state.conversations);
-  const setComposerDraft = useConversationsStore((state) => state.setComposerDraft);
-  const loadConversationLinkedDocuments = useConversationsStore(
-    (state) => state.loadConversationLinkedDocuments,
-  );
   useStopSpeechOnChange(activeConversationId);
   const { fetchDownloadedModels } = useDownloadedModels();
-  const { mutateAsync: linkDocumentToSpace } = useLinkDocumentToSpaceMutation();
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useAppNavigate();
-  /**
-   * The bound chat a link here was sent on to. It is sent once, and the link
-   * then stays as it is: tidying the address would navigate back to Chat.
-   */
-  const sentOnRef = useRef<string | null>(null);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-  const sendOn = useCallback(
-    (conversation: Conversation) => {
-      // A chat that finished loading after the reader left must not pull them away.
-      if (!mountedRef.current || sentOnRef.current === conversation.id) return;
-      sentOnRef.current = conversation.id;
-      const show = (parent: Conversation | null) => showConversation(conversation, parent, navigate, { replace: true });
-      const parentId = conversation.tangentParentId;
-      const known = parentId && queryClient.getQueryData<Conversation>(conversationKeys.detail(parentId));
-      if (!parentId || known) {
-        show(known || null);
-        return;
-      }
-      void readTangentParent(api, conversation).then((parent) => {
-        if (!mountedRef.current) return;
-        if (parent !== undefined) {
-          show(parent);
-          return;
-        }
-        // That it failed has been said. The link leaves the address, so it is
-        // not tried again when another chat is picked, but is when followed again.
-        sentOnRef.current = null;
-        setSearchParams(
-          (prev) => {
-            if (prev.get('conversationId') !== conversation.id) return prev;
-            const next = new URLSearchParams(prev);
-            next.delete('conversationId');
-            next.delete('messageId');
-            return next;
-          },
-          { replace: true },
-        );
-      });
-    },
-    [api, navigate, queryClient, setSearchParams],
-  );
-  const selectingConversationRef = useRef<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorageFlag(SIDEBAR_COLLAPSED_KEY);
   const creatingRef = useRef(false);
-  const pendingRequestIdRef = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
+
   /**
    * How much room the chat and the docked reader have between them: the row
    * minus the conversation sidebar, which is its first child.
@@ -159,14 +45,6 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     (element) => element.firstElementChild?.getBoundingClientRect().width ?? 0,
     [sidebarCollapsed],
   );
-  /** A `?documentId=` request waiting for the conversation it belongs to. */
-  const [pendingDocumentLink, setPendingDocumentLink] = useState<(PendingConversationRequest & {
-    documentId: string;
-  }) | null>(null);
-  /** A `location.state.quote` waiting for a `?new=1` conversation to land. */
-  const [pendingQuote, setPendingQuote] = useState<(PendingConversationRequest & {
-    draft: string;
-  }) | null>(null);
 
   const loadData = useEffectEvent(async () => {
     await Promise.all([loadSpaces(), fetchDownloadedModels()]);
@@ -177,35 +55,15 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     void loadData();
   }, []); // Load once on mount only
 
-  useEffect(() => {
-    writeSidebarCollapsed(sidebarCollapsed);
-  }, [sidebarCollapsed]);
-
-  // Chat never shows a bound chat: an Explorer thread would be continued
-  // without its folder, and a tutor chat lives in its course. A link to one is
-  // sent on to where it lives; coming back lands on the newest Chat
-  // conversation instead, or on none.
-  const activeConversation =
-    conversations.find((conversation) => conversation.id === activeConversationId) ??
-    (activeConversationId
-      ? queryClient.getQueryData<Conversation>(conversationKeys.detail(activeConversationId))
-      : undefined);
-  const activeIsBound = Boolean(activeConversation && isBoundChat(activeConversation));
-  const linkedConversationId = searchParams.get('conversationId');
-  useEffect(() => {
-    if (!activeConversation || !activeIsBound) return;
-    if (linkedConversationId === activeConversation.id) sendOn(activeConversation);
-    const next = conversations.find((conversation) => !isBoundChat(conversation));
-    if (next) void selectConversation(next.id);
-    else conversationUiStore.setState({ activeConversationId: null });
-  }, [activeConversation, activeIsBound, conversations, linkedConversationId, selectConversation, sendOn]);
-
-  const handleNewConversation = useCallback(async (): Promise<{ ok: boolean; conversationId?: string }> => {
+  const handleNewConversation = useCallback(async (): Promise<NewConversationOutcome> => {
     if (creatingRef.current) return { ok: false };
     creatingRef.current = true;
     try {
       const conversationId = await createConversation(createDefaultConversationTitle());
-      return { ok: true, conversationId: typeof conversationId === 'string' && conversationId ? conversationId : undefined };
+      return {
+        ok: true,
+        conversationId: typeof conversationId === 'string' && conversationId ? conversationId : undefined,
+      };
     } catch {
       // Errors surface through the conversations store.
       return { ok: false };
@@ -213,6 +71,8 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
       creatingRef.current = false;
     }
   }, [createConversation]);
+
+  useChatDeepLinks({ handleNewConversation });
 
   // ⌘N (RootLayout) and `?new=1` deep links both start a conversation here.
   useEffect(() => {
@@ -222,149 +82,6 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
     window.addEventListener(NEW_ITEM_EVENT, onNew);
     return () => window.removeEventListener(NEW_ITEM_EVENT, onNew);
   }, [handleNewConversation]);
-
-  useEffect(() => {
-    const requestedSpaceId = searchParams.get('spaceId');
-    if (!requestedSpaceId) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('spaceId');
-    setSearchParams(next, { replace: true });
-    const targetSpaceId = requestedSpaceId === 'all' ? null : requestedSpaceId;
-    setSelectedSpace(targetSpaceId);
-    void loadConversations({ spaceId: targetSpaceId });
-  }, [loadConversations, searchParams, setSearchParams, setSelectedSpace]);
-
-  // `?new=1`, `?documentId=` and the `quote` in router state — the contract for
-  // "Ask about this" from the Library and reading surfaces both open
-  // conversations here.
-  // Reading the params and acting on them are two steps on purpose. `?new=1`
-  // starts a conversation asynchronously, so at the moment the params are read
-  // `activeConversationId` is still the *previous* conversation (or null).
-  // Writing the quote or linking immediately would clobber the previous thread's
-  // draft, drop the quote, or attach the document to the wrong thread — so both
-  // requests are parked until the new conversation resolves and becomes active,
-  // and cleared if creation fails so they never hijack a later click.
-  useEffect(() => {
-    const startedNewConversation = searchParams.get('new') === '1';
-    const requestedDocumentId = searchParams.get('documentId');
-    const state: unknown = location.state;
-    const requestedQuote =
-      state && typeof state === 'object' && 'quote' in state && typeof state.quote === 'string' && state.quote
-        ? state.quote
-        : null;
-    const requestedDraft =
-      state && typeof state === 'object' && 'draft' in state && typeof state.draft === 'string' && state.draft
-        ? state.draft
-        : null;
-    if (!startedNewConversation && !requestedDocumentId && !requestedQuote && !requestedDraft) return;
-
-    const next = new URLSearchParams(searchParams);
-    next.delete('new');
-    next.delete('documentId');
-    // Both effects start from the same params, and the later write wins: left
-    // in, this one would put back the space the effect above just took out.
-    next.delete('spaceId');
-    setSearchParams(next, (requestedQuote || requestedDraft) ? { replace: true, state: null } : { replace: true });
-
-    const formattedQuote = requestedQuote?.trim()
-      ? formatQuotedDraft(requestedQuote)
-      : requestedDraft?.trim()
-        ? requestedDraft.trim()
-        : null;
-    const requestId = ++pendingRequestIdRef.current;
-
-    if (!startedNewConversation) {
-      if (formattedQuote) {
-        setComposerDraft(formattedQuote);
-      }
-      if (requestedDocumentId) {
-        setPendingDocumentLink({
-          documentId: requestedDocumentId,
-          requestId,
-          awaitingCreate: false,
-          skipConversationId: null,
-          targetConversationId: null,
-        });
-      }
-      return;
-    }
-
-    const skipConversationId = activeConversationId ?? null;
-    if (formattedQuote) {
-      setPendingQuote({
-        draft: formattedQuote,
-        requestId,
-        awaitingCreate: true,
-        skipConversationId,
-        targetConversationId: null,
-      });
-    }
-    if (requestedDocumentId) {
-      setPendingDocumentLink({
-        documentId: requestedDocumentId,
-        requestId,
-        awaitingCreate: true,
-        skipConversationId,
-        targetConversationId: null,
-      });
-    }
-
-    void handleNewConversation().then((outcome) => {
-      if (!outcome.ok) {
-        setPendingQuote((current) => (current?.requestId === requestId ? null : current));
-        setPendingDocumentLink((current) => (current?.requestId === requestId ? null : current));
-        return;
-      }
-      const targetConversationId = outcome.conversationId ?? null;
-      setPendingQuote((current) =>
-        current?.requestId === requestId ? { ...current, awaitingCreate: false, targetConversationId } : current,
-      );
-      setPendingDocumentLink((current) =>
-        current?.requestId === requestId ? { ...current, awaitingCreate: false, targetConversationId } : current,
-      );
-    });
-  }, [activeConversationId, handleNewConversation, location.state, searchParams, setComposerDraft, setSearchParams]);
-
-  useEffect(() => {
-    if (!pendingQuote || !isRequestReady(pendingQuote, activeConversationId)) return;
-    const { draft } = pendingQuote;
-    setPendingQuote(null);
-    setComposerDraft(draft);
-  }, [activeConversationId, pendingQuote, setComposerDraft]);
-
-  useEffect(() => {
-    if (!pendingDocumentLink || !activeConversationId || !isRequestReady(pendingDocumentLink, activeConversationId)) return;
-
-    const { documentId } = pendingDocumentLink;
-    // Cleared first: this effect re-runs on `conversations`, and the work
-    // must happen exactly once.
-    setPendingDocumentLink(null);
-
-    void (async () => {
-      const conversationId = activeConversationId;
-      const conversation =
-        conversations.find((item) => item.id === conversationId) ??
-        queryClient.getQueryData<Conversation>(conversationKeys.detail(conversationId));
-      const spaceId = conversation?.spaceId ?? GENERAL_SPACE_ID;
-
-      // Space membership is the one scoping lever the backend enforces, so
-      // that is what we set. No space is created here: silently narrowing
-      // every future answer in a thread is not something a URL should do.
-      const linked = await linkDocumentToSpace({ documentId, spaceId });
-      if (!linked.ok) {
-        toast.error("Couldn't attach that document", { message: linked.error });
-        return;
-      }
-      await loadConversationLinkedDocuments(conversationId);
-
-      const fileName = await fetchDocumentFileName(documentId, api);
-      if (!fileName) return;
-      // Only claim scoping when retrieval really is scoped.
-      toast.success(
-        spaceId === GENERAL_SPACE_ID ? `Asking about ${fileName}.` : `Scoped to ${fileName}.`
-      );
-    })();
-  }, [activeConversationId, api, conversations, linkDocumentToSpace, loadConversationLinkedDocuments, pendingDocumentLink, queryClient]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -383,90 +100,7 @@ export function ChatView({ createFlashcards }: ChatViewProps) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    const requestedConversationId = searchParams.get('conversationId');
-    if (!requestedConversationId) return;
-    const knownRequested =
-      conversations.find((conversation) => conversation.id === requestedConversationId) ??
-      queryClient.getQueryData<Conversation>(conversationKeys.detail(requestedConversationId));
-    if (knownRequested && isBoundChat(knownRequested)) {
-      sendOn(knownRequested);
-      return;
-    }
-    if (activeConversationId === requestedConversationId) return;
-    if (selectingConversationRef.current === requestedConversationId) return;
-
-    selectingConversationRef.current = requestedConversationId;
-    void selectConversation(requestedConversationId).finally(() => {
-      const detail = queryClient.getQueryData<Conversation>(conversationKeys.detail(requestedConversationId));
-      if (detail && isBoundChat(detail)) {
-        sendOn(detail);
-      } else if (detail?.tangentParentId) {
-        const parentId = detail.tangentParentId;
-        setSearchParams(
-          (prev) => {
-            if (prev.get('conversationId') !== requestedConversationId) return prev;
-            const nextParams = new URLSearchParams(prev);
-            nextParams.set('conversationId', parentId);
-            return nextParams;
-          },
-          { replace: true },
-        );
-      }
-      if (selectingConversationRef.current === requestedConversationId) {
-        selectingConversationRef.current = null;
-      }
-    });
-  }, [activeConversationId, conversations, queryClient, searchParams, selectConversation, sendOn, setSearchParams]);
-
-  useEffect(() => {
-    const requestedConversationId = searchParams.get('conversationId');
-    const requestedMessageId = searchParams.get('messageId');
-    if (!requestedConversationId || requestedMessageId || sentOnRef.current === requestedConversationId) return;
-    if (activeConversationId !== requestedConversationId) return;
-
-    setSearchParams(
-      (prev) => {
-        if (prev.get('conversationId') !== requestedConversationId || prev.get('messageId')) return prev;
-        const nextParams = new URLSearchParams(prev);
-        nextParams.delete('conversationId');
-        return nextParams;
-      },
-      { replace: true },
-    );
-  }, [activeConversationId, searchParams, setSearchParams]);
-
-  useEffect(() => {
-    const requestedConversationId = searchParams.get('conversationId');
-    const requestedMessageId = searchParams.get('messageId');
-    if (!requestedConversationId || !requestedMessageId || sentOnRef.current === requestedConversationId) return;
-    if (activeConversationId !== requestedConversationId) return;
-
-    // The deep link is consumed either way: left in the URL, a back-navigation
-    // or a re-render would jump the reader away from wherever they have since
-    // scrolled to.
-    return scrollToMessage(requestedMessageId, {
-      onSettled: () => {
-        setSearchParams(
-          (prev) => {
-            if (
-              prev.get('conversationId') !== requestedConversationId ||
-              prev.get('messageId') !== requestedMessageId
-            ) {
-              return prev;
-            }
-            const nextParams = new URLSearchParams(prev);
-            nextParams.delete('conversationId');
-            nextParams.delete('messageId');
-            return nextParams;
-          },
-          { replace: true },
-        );
-      },
-    });
-  }, [activeConversationId, searchParams, setSearchParams]);
+  }, [setSidebarCollapsed]);
 
   return (
     <div ref={rowRef} className="flex h-full min-h-0 w-full min-w-0 overflow-hidden">

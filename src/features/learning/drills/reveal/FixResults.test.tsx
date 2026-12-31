@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { FIXES, ISSUES } from '@/features/learning/drills/reveal/__tests__/revealTestData';
 import { FixResults } from '@/features/learning/drills/reveal/FixResults';
 import { rankIssues } from '@/features/learning/drills/reveal/revealPresentation';
-import { FIXES, ISSUES } from '@/features/learning/drills/reveal/revealTestData';
 import type { IssueFix, SuiteVerdict } from '@/lib/bindings';
 
 const ranked = rankIssues(ISSUES);

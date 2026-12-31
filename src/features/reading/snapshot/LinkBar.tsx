@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, X } from 'lucide-react';
 
+import { useApi } from '@/contexts/ApiContext';
+import VaultAPI from '@/lib/api/api';
 import { EventSchemas, listenValidated, TauriEventNames } from '@/types/runtime/events';
 import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
@@ -47,6 +49,7 @@ const barButton =
   'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 export function LinkBar({ conversationId, snapshotId, onOpenFrozenCopy }: LinkBarProps) {
+  const api = useApi();
   const [link, setLink] = useState<ClickedLink | null>(null);
 
   useEffect(() => {
@@ -77,7 +80,7 @@ export function LinkBar({ conversationId, snapshotId, onOpenFrozenCopy }: LinkBa
   const target = activeLink ? normalizeSnapshotUrl(activeLink.url) : null;
   const snapshotsQuery = useQuery({
     queryKey: webPageSnapshotListQueryKey(conversationId),
-    queryFn: () => listWebPageSnapshots(conversationId),
+    queryFn: () => (api === VaultAPI ? listWebPageSnapshots(conversationId) : listWebPageSnapshots(conversationId, api)),
     enabled: target !== null && conversationId.trim().length > 0,
     retry: false,
     staleTime: 0,

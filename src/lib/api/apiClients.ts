@@ -6,6 +6,7 @@
  * dynamic loader (`CLIENT_LOADERS`) so startup only loads the domains it calls
  * (e.g. `health`, `settings`, `vault`).
  */
+import type { activityApi } from '@/features/activity/api/client';
 import type { backupApi } from '@/features/backup/api/client';
 import type { batchApi } from '@/features/batch/api/client';
 import type { cacheApi } from '@/features/cache/api/client';
@@ -26,6 +27,7 @@ import type { memoryVaultClient } from '@/features/memory/api/client';
 import type { mentionApi } from '@/features/mention/api/client';
 import type { modelApi } from '@/features/model/api/client';
 import type { qaApi } from '@/features/qa/api/client';
+import type { readingApi } from '@/features/reading/api/client';
 import type { referencesApi } from '@/features/references/api/client';
 import type { searchApi } from '@/features/search/api/client';
 import type { settingsApi } from '@/features/settings/api/client';
@@ -35,10 +37,12 @@ import type { transcriptionApi } from '@/features/transcription/api/client';
 import type { updatesApi } from '@/features/updates/api/client';
 import type { vaultApi } from '@/features/vault/api/client';
 import type { webApi } from '@/features/web/api/client';
+import type { jobsApi } from '@/shared/jobs/client';
 
 export type ClientMethod = (...args: unknown[]) => Promise<unknown>;
 
 export type DomainClients = {
+  activity: typeof activityApi;
   backup: typeof backupApi;
   batch: typeof batchApi;
   cache: typeof cacheApi;
@@ -53,12 +57,14 @@ export type DomainClients = {
   health: typeof healthApi;
   hub: typeof hubVaultClient;
   huggingface: typeof huggingfaceApi;
+  jobs: typeof jobsApi;
   journal: typeof journalApi;
   learning: typeof learningApi;
   memory: typeof memoryVaultClient;
   mention: typeof mentionApi;
   model: typeof modelApi;
   qa: typeof qaApi;
+  reading: typeof readingApi;
   references: typeof referencesApi;
   search: typeof searchApi;
   settings: typeof settingsApi;
@@ -100,6 +106,9 @@ export type DisjointMerge<Map extends Record<string, object>> =
     : { readonly __duplicateVaultApiMethod: OverlappingKeys<Map> };
 
 export const DOMAIN_METHODS = {
+  activity: [
+    'getActivitySnapshot',
+  ],
   backup: [
     'createBackup', 'listBackups', 'restoreBackup', 'exportMarkdown', 'exportJson', 'getArchiveStatus',
     'beginArchiveSetup', 'confirmArchiveSetup', 'chooseArchiveDestination', 'setArchiveKeepCount',
@@ -197,9 +206,14 @@ export const DOMAIN_METHODS = {
   huggingface: [
     'setHuggingFaceToken', 'getHuggingFaceTokenStatus', 'deleteHuggingFaceToken',
   ],
+  jobs: [
+    'listJobs',
+  ],
   journal: [
     'quickCapture', 'listWorkspaceNotes', 'createWorkspaceNote', 'captureReference', 'updateWorkspaceNote',
-    'deleteWorkspaceNote',
+    'deleteWorkspaceNote', 'synthesizeJournalEntries', 'getJournalSynthesisResult',
+    'markJournalSynthesisApplied', 'dismissJournalSynthesis', 'retryJournalSynthesis',
+    'listJournalSyntheses',
   ],
   learning: [
     'listLearningPrograms', 'getLearningPlan', 'previewLearningCurriculumRevision',
@@ -244,6 +258,11 @@ export const DOMAIN_METHODS = {
     'searchLearningSourcesSemantically', 'getLearningRecallWorkspace', 'saveLearningRecallCard',
     'decideLearningRecallDuplicate', 'reviewLearningRecallCard', 'createLearningTangent',
     'listLearningTangents', 'createTutorChat', 'deepenLearningSection', 'critiqueLessonResponse',
+    'practiceStartSession', 'practiceGetSession', 'practiceMoveStage', 'practiceCheckPiece',
+    'practiceAskHint', 'practiceSendTurn', 'practiceRespond', 'practiceObserveDraft',
+    'practiceSetClock', 'practiceSetSetting', 'practiceRevealSolution', 'practiceFinishSession',
+    'practiceStartBuild', 'practiceCancelBuild', 'practiceCheckCodingExample',
+    'practiceRemoveCodingExample', 'practiceRunCodingInput',
   ],
   memory: [
     'memoryListCatalog', 'memoryGetSummaryCounts', 'memoryListTargets', 'memoryGetDetail', 'memoryCreate',
@@ -265,6 +284,9 @@ export const DOMAIN_METHODS = {
   ],
   qa: [
     'generateChatStarters',
+  ],
+  reading: [
+    'getWebPageSnapshot', 'captureWebPageSnapshot', 'listWebPageSnapshots',
   ],
   references: [
     'createPassageReference', 'listPassageReferences', 'updatePassageReference', 'deletePassageReference',
@@ -325,6 +347,7 @@ const asClientRecord = (client: object) => client as unknown as Record<string, C
 
 /** Per-domain lazy loaders so cold boot only downloads the domains it invokes. */
 export const CLIENT_LOADERS: Record<ApiDomain, () => Promise<Record<string, ClientMethod>>> = {
+  activity: async () => asClientRecord((await import('@/features/activity/api/client')).activityApi),
   backup: async () => asClientRecord((await import('@/features/backup/api/client')).backupApi),
   batch: async () => asClientRecord((await import('@/features/batch/api/client')).batchApi),
   cache: async () => asClientRecord((await import('@/features/cache/api/client')).cacheApi),
@@ -339,12 +362,14 @@ export const CLIENT_LOADERS: Record<ApiDomain, () => Promise<Record<string, Clie
   health: async () => asClientRecord((await import('@/features/health/api/client')).healthApi),
   hub: async () => asClientRecord((await import('@/features/hub/api/client')).hubVaultClient),
   huggingface: async () => asClientRecord((await import('@/features/huggingface/api/client')).huggingfaceApi),
+  jobs: async () => asClientRecord((await import('@/shared/jobs/client')).jobsApi),
   journal: async () => asClientRecord((await import('@/features/journal/api/client')).journalApi),
   learning: async () => asClientRecord((await import('@/features/learning/api/client')).learningApi),
   memory: async () => asClientRecord((await import('@/features/memory/api/client')).memoryVaultClient),
   mention: async () => asClientRecord((await import('@/features/mention/api/client')).mentionApi),
   model: async () => asClientRecord((await import('@/features/model/api/client')).modelApi),
   qa: async () => asClientRecord((await import('@/features/qa/api/client')).qaApi),
+  reading: async () => asClientRecord((await import('@/features/reading/api/client')).readingApi),
   references: async () => asClientRecord((await import('@/features/references/api/client')).referencesApi),
   search: async () => asClientRecord((await import('@/features/search/api/client')).searchApi),
   settings: async () => asClientRecord((await import('@/features/settings/api/client')).settingsApi),

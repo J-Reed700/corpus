@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/coursePlanFixtures';
+import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/__tests__/coursePlanFixtures';
 import {
   useChangeCoursePlanEntries,
   useCoursePlan,

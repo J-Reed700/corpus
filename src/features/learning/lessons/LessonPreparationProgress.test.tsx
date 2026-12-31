@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useLearningPlan } from '@/features/learning/curriculum/useLearningPlan';
 import { LessonPreparationStatus, type ReviewOpener } from '@/features/learning/lessons/LessonPreparationProgress';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import type { ErrorCode, LearningGenerationJob } from '@/lib/bindings';
 import { learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 import { expectPlainError, findAlertWith } from '@/tests/helpers/plainErrors';

@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ContentAddress, LessonClaimReviewDto } from '@/lib/bindings';
 import { closeEditor, useEditorStore } from '@/shared/edits/editorStore';
 

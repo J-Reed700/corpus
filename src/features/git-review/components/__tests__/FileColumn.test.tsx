@@ -17,6 +17,7 @@ import { lineStats } from '../../model/format';
 import { useDiscussionViewStore } from '../../stores/discussionViewStore';
 import { useEditViewStore } from '../../stores/editViewStore';
 import { explorerLink, FileColumn, type FileColumnProps } from '../FileColumn';
+import { ReviewColumnProvider, type ReviewColumnContextValue } from '../ReviewColumnContext';
 
 const state = vi.hoisted(() => ({
   query: {} as Record<string, unknown>,
@@ -131,34 +132,50 @@ const loaded = (over: Partial<Wire.FileDiffDto> = {}) => {
   };
 };
 
-function column(over: Partial<FileColumnProps> = {}) {
+function column(over: Partial<FileColumnProps & ReviewColumnContextValue> = {}) {
+  const context: ReviewColumnContextValue = {
+    reviewId: over.reviewId ?? 'r1',
+    snapshotId: over.snapshotId ?? 's1',
+    root: over.root === undefined ? ROOT : over.root,
+    round: over.round ?? { headKind: 'worktree', headCommit: 'h'.repeat(40), baseCommit: 'b'.repeat(40) },
+    openUnchanged: over.openUnchanged ?? false,
+    mode: over.mode ?? 'unified',
+    wrap: over.wrap ?? false,
+    options: over.options ?? { whitespace: 'ignoreTrailing', eol: 'normalize' },
+    load: over.load ?? true,
+    latestRound: over.latestRound,
+    onAction: over.onAction,
+    onSelect: over.onSelect ?? vi.fn(),
+    onMemory: over.onMemory,
+    onChoices: over.onChoices,
+    onToggleViewed: over.onToggleViewed ?? vi.fn(),
+    onToggleCollapse: over.onToggleCollapse ?? vi.fn(),
+    onResize: over.onResize ?? vi.fn(),
+    onFocus: over.onFocus ?? vi.fn(),
+    onDiffHandle: over.onDiffHandle,
+  };
   const props: FileColumnProps = {
-    file: fileFixture('src/a.rs', { added: 9, removed: 9 }),
-    reviewId: 'r1',
-    snapshotId: 's1',
-    root: ROOT,
-    round: { headKind: 'worktree', headCommit: 'h'.repeat(40), baseCommit: 'b'.repeat(40) },
-    width: 760,
-    collapsed: false,
-    focused: false,
-    mode: 'unified',
-    wrap: false,
-    options: { whitespace: 'ignoreTrailing', eol: 'normalize' },
-    selection: null,
-    onSelect: vi.fn(),
-    onToggleViewed: vi.fn(),
-    onToggleCollapse: vi.fn(),
-    onResize: vi.fn(),
-    onFocus: vi.fn(),
-    ...over,
+    file: over.file ?? fileFixture('src/a.rs', { added: 9, removed: 9 }),
+    index: over.index,
+    width: over.width ?? 760,
+    collapsed: over.collapsed ?? false,
+    focused: over.focused ?? false,
+    viewMode: over.viewMode,
+    selection: over.selection ?? null,
+    memory: over.memory,
+    choices: over.choices,
+    discussions: over.discussions,
+    diffRef: over.diffRef,
   };
   const user = userEvent.setup();
   const rendered = renderWithApi(
     <TooltipProvider>
-      <FileColumn {...props} />
+      <ReviewColumnProvider value={context}>
+        <FileColumn {...props} />
+      </ReviewColumnProvider>
     </TooltipProvider>,
   );
-  return { props, user, ...rendered };
+  return { context, props, user, ...rendered };
 }
 
 const initialDiscussions = useDiscussionViewStore.getInitialState();
@@ -230,18 +247,18 @@ describe('FileColumn’s header', () => {
   });
 
   it('has a viewed checkbox that is checked once viewed, and tells the strip when it is pressed', async () => {
-    const { props, user } = column({ file: fileFixture('src/a.rs', { viewed: 'yes' }) });
+    const { context, user } = column({ file: fileFixture('src/a.rs', { viewed: 'yes' }) });
     const box = screen.getByRole('checkbox', { name: 'Viewed: src/a.rs' });
     expect(box).toBeChecked();
     await user.click(box);
-    expect(props.onToggleViewed).toHaveBeenCalledTimes(1);
+    expect(context.onToggleViewed).toHaveBeenCalledTimes(1);
   });
 
   it('marks the focused column, and tells the strip when the reader works in it', async () => {
-    const { props, user } = column({ focused: true });
+    const { context, user } = column({ focused: true });
     expect(screen.getByRole('group', { name: 'src/a.rs, modified' })).toHaveAttribute('data-focused', 'true');
     await user.click(screen.getByTestId('diff'));
-    expect(props.onFocus).toHaveBeenCalled();
+    expect(context.onFocus).toHaveBeenCalled();
   });
 });
 
@@ -282,9 +299,9 @@ describe('FileColumn’s menu', () => {
   });
 
   it('collapses the column', async () => {
-    const { props, user } = column();
+    const { context, user } = column();
     await choose(user, 'Collapse column');
-    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1);
+    expect(context.onToggleCollapse).toHaveBeenCalledTimes(1);
   });
 
   it('shows the whole file, and folds it again', async () => {
@@ -394,7 +411,7 @@ describe('what the reader chose in a FileColumn', () => {
     const onChoices = vi.fn();
     const { user, unmount } = column({ onChoices });
     await user.click(screen.getByRole('button', { name: 'Load anyway' }));
-    expect(onChoices).toHaveBeenLastCalledWith({ extended: true, wholeFile: false, pointer: false, since: null });
+    expect(onChoices).toHaveBeenLastCalledWith('s1|src/a.rs', { extended: true, wholeFile: false, pointer: false, since: null });
     unmount();
 
     state.calls.length = 0;
@@ -405,13 +422,16 @@ describe('what the reader chose in a FileColumn', () => {
 
   it('is about one round’s text: a column that outlives a refresh starts the next round without it', async () => {
     loaded({ head: side({ text: null, tooLarge: true, size: 3_000_000 }) });
-    const { user, rerender, props } = column();
+    const { user, rerender, context, props } = column();
     await user.click(screen.getByRole('button', { name: 'Load anyway' }));
     expect(state.calls.at(-1)).toMatchObject({ snapshotId: 's1', extended: true });
 
+    const nextContext = { ...context, snapshotId: 's2' };
     rerender(
       <TooltipProvider>
-        <FileColumn {...props} snapshotId="s2" />
+        <ReviewColumnProvider value={nextContext}>
+          <FileColumn {...props} />
+        </ReviewColumnProvider>
       </TooltipProvider>,
     );
     expect(state.calls.at(-1)).toMatchObject({ snapshotId: 's2', extended: false });
@@ -434,38 +454,38 @@ describe('a FileColumn the strip is moving past', () => {
 
 describe('a collapsed FileColumn', () => {
   it('is a tab with the file’s name, reads no diff, and opens when pressed', async () => {
-    const { props, user } = column({ collapsed: true, width: 36 });
+    const { context, user } = column({ collapsed: true, width: 36 });
     expect(state.calls.at(-1)).toMatchObject({ enabled: false });
     expect(screen.queryByTestId('diff')).toBeNull();
     const tab = screen.getByRole('button', { name: 'Expand src/a.rs' });
     expect(tab).toHaveTextContent('a.rs');
     expect(screen.getByRole('group', { name: 'src/a.rs, modified' })).toHaveStyle({ width: '36px' });
     await user.click(tab);
-    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1);
+    expect(context.onToggleCollapse).toHaveBeenCalledTimes(1);
   });
 
   it('is marked when it is the current column, and tells the strip when focus reaches it', async () => {
-    const { props, user } = column({ collapsed: true, width: 36, focused: true });
+    const { context, user } = column({ collapsed: true, width: 36, focused: true });
     const group = screen.getByRole('group', { name: 'src/a.rs, modified' });
     expect(group).toHaveAttribute('data-path', 'src/a.rs');
     expect(group).toHaveAttribute('data-focused', 'true');
     await user.tab();
-    expect(props.onFocus).toHaveBeenCalled();
+    expect(context.onFocus).toHaveBeenCalled();
   });
 });
 
 describe('FileColumn’s edge', () => {
   it('is a separator that reports a dragged width and takes the arrow keys', async () => {
-    const { props, user } = column();
+    const { context, user } = column();
     const edge = screen.getByRole('separator', { name: 'Width of src/a.rs' });
     expect(edge).toHaveAttribute('aria-valuenow', '760');
     expect(edge).toHaveAttribute('aria-valuemin', '420');
     expect(edge).toHaveAttribute('aria-valuemax', '2400');
     edge.focus();
     await user.keyboard('{ArrowRight}');
-    expect(props.onResize).toHaveBeenLastCalledWith(840, true);
+    expect(context.onResize).toHaveBeenLastCalledWith('src/a.rs', 840, true);
     await user.keyboard('{ArrowLeft}');
-    expect(props.onResize).toHaveBeenLastCalledWith(680, true);
+    expect(context.onResize).toHaveBeenLastCalledWith('src/a.rs', 680, true);
   });
 });
 
@@ -591,7 +611,7 @@ describe('FileColumn comparing with another round', () => {
     const { user } = column({ latestRound: 3, onChoices });
     expect(state.interdiffCalls.at(-1)).toMatchObject({ enabled: false });
     await choose(user, 'Compare with round 2');
-    expect(onChoices).toHaveBeenLastCalledWith({ extended: false, wholeFile: false, pointer: false, since: 2 });
+    expect(onChoices).toHaveBeenLastCalledWith('s1|src/a.rs', { extended: false, wholeFile: false, pointer: false, since: 2 });
     expect(state.interdiffCalls.at(-1)).toEqual({
       reviewId: 'r1',
       path: 'src/a.rs',

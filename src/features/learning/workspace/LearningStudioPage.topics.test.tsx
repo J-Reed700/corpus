@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyPlan } from '@/features/learning/curriculum/coursePlan/coursePlanFixtures';
-import { quizOverview } from '@/features/learning/quizzes/quizTestData';
+import { emptyPlan } from '@/features/learning/curriculum/coursePlan/__tests__/coursePlanFixtures';
+import { quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 import { ok, program } from '@/tests/fixtures/learningStudioFixtures';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 const SIDEBAR_COLLAPSED_KEY = 'journal.sidebar.collapsed';
@@ -11,22 +12,6 @@ interface PinnedHighlightsState {
   spaceId: string | null;
   byNote: PinnedHighlightsByNote;
   dirty: boolean;
-}
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSidebarCollapsed(value: boolean): void {
-  try {
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, value ? '1' : '0');
-  } catch {
-    // Ignore
-  }
 }
 
 function readPinnedNoteHighlights(spaceId: string | null): PinnedHighlightsByNote {
@@ -68,14 +53,7 @@ function noteBelongsToJournal(note: WorkspaceNote | null, spaceId: string | null
 
 /** Whether the journal sidebar is collapsed, remembered across sessions. */
 export function useSidebarCollapsed() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-
-  // Persist sidebar collapsed state
-  useEffect(() => {
-    writeSidebarCollapsed(sidebarCollapsed);
-  }, [sidebarCollapsed]);
-
-  return [sidebarCollapsed, setSidebarCollapsed] as const;
+  return useLocalStorageFlag(SIDEBAR_COLLAPSED_KEY, false);
 }
 
 /** The active page's pinned highlights, remembered per page inside each journal. */

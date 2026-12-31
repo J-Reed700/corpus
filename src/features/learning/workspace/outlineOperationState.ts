@@ -1,7 +1,7 @@
+import { createClientUiState } from '@/features/learning/api/mutationCache';
 import type { LearningCourseDepth, LearningOutlineProgressDto } from '@/lib/bindings';
 
 import type { QueryClient } from '@tanstack/react-query';
-
 
 /** What the window knows of one outline operation, which the backend may be running on its behalf. */
 export type OutlineOperationState = {
@@ -14,7 +14,6 @@ export type OutlineOperationState = {
   finishedProgramId: string | null;
   goal: string | null;
   courseDepth: LearningCourseDepth | null;
-  builderFocused: boolean;
   hasLiveChannel: boolean;
 };
 
@@ -27,9 +26,14 @@ export const idleOutlineOperation: OutlineOperationState = {
   finishedProgramId: null,
   goal: null,
   courseDepth: null,
-  builderFocused: false,
   hasLiveChannel: false,
 };
+
+/**
+ * UI-only focus flag for whether the learner is currently focused on the
+ * course outline builder (kept out of TanStack Query server cache).
+ */
+export const builderFocusState = createClientUiState<boolean>(() => false);
 
 const acknowledged = new WeakMap<QueryClient, Set<string>>();
 

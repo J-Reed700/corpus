@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import type { LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto } from '@/lib/bindings';
 import type { EditableProps } from '@/shared/edits/Editable';
 import { useEditMode } from '@/shared/edits/editMode';

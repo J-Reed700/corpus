@@ -7,11 +7,12 @@ import type * as Wire from '@/lib/bindings';
 import { cn } from '@/lib/dom/utils';
 import { toast } from '@/stores/toastStore';
 
+import { useReviewColumnContext } from './ReviewColumnContext';
 import { StatusBadge } from './StatusBadge';
 import { lineStats, plural } from '../model/format';
 import { explorerPath } from '../model/selectionActions';
 
-import type { ColumnChoices } from './FileColumnBody';
+import type { ColumnChoices } from './columnTypes';
 
 /** Explorer at the repository, showing the file unless this change deleted it (then there is no file to show). */
 export function explorerLink(root: string, file: Wire.FileChangeDto, line: number | null = null): string {
@@ -36,19 +37,24 @@ export interface ColumnFlag {
 
 export interface FileColumnHeaderProps {
   file: Wire.FileChangeDto;
-  root: string | null;
-  added: number | null;
-  removed: number | null;
-  tangentCount: number;
-  dirty: boolean;
-  saving: boolean;
-  onSave: () => void;
-  hasText: boolean;
-  oneSided: string | null;
-  wholeFile: boolean;
-  comparing: boolean;
-  earlierRounds: readonly number[];
-  flags: readonly ColumnFlag[];
+  stats: {
+    added: number | null;
+    removed: number | null;
+    tangentCount: number;
+  };
+  edit: {
+    dirty: boolean;
+    saving: boolean;
+    onSave: () => void;
+  };
+  view: {
+    hasText: boolean;
+    oneSided: string | null;
+    wholeFile: boolean;
+    comparing: boolean;
+    earlierRounds: readonly number[];
+    flags: readonly ColumnFlag[];
+  };
   onToggleViewed: () => void;
   onToggleCollapse: () => void;
   onChoose: (choice: Partial<ColumnChoices>) => void;
@@ -56,23 +62,14 @@ export interface FileColumnHeaderProps {
 
 export function FileColumnHeader({
   file,
-  root,
-  added,
-  removed,
-  tangentCount,
-  dirty,
-  saving,
-  onSave,
-  hasText,
-  oneSided,
-  wholeFile,
-  comparing,
-  earlierRounds,
-  flags,
+  stats: { added, removed, tangentCount },
+  edit: { dirty, saving, onSave },
+  view: { hasText, oneSided, wholeFile, comparing, earlierRounds, flags },
   onToggleViewed,
   onToggleCollapse,
   onChoose,
 }: FileColumnHeaderProps) {
+  const { root } = useReviewColumnContext();
   const navigate = useNavigate();
 
   return (

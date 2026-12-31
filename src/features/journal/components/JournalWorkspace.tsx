@@ -14,6 +14,7 @@ import {
 import { useJournalsQuery } from '@/features/journal/api/queries';
 import { EntryEditor } from '@/features/journal/components/EntryEditor';
 import { EntryList } from '@/features/journal/components/EntryList';
+import { JournalEditorProvider, type JournalEditorContextValue } from '@/features/journal/components/JournalEditorContext';
 import {
   CollapsedJournalSidebar,
   JournalEmptyState,
@@ -248,6 +249,101 @@ export function JournalWorkspace() {
   const pinnedEntryCount = [...pinnedIds].length;
   const deckCount = Math.min(entries.length, RECENT_DECK_SIZE);
 
+  const handleSaveNow = useCallback(() => {
+    void saveNow();
+  }, [saveNow]);
+
+  const handleRenameActivePage = useCallback(
+    (title: string) => {
+      if (activeNote) void handleRenamePage(activeNote.id, title);
+    },
+    [activeNote, handleRenamePage],
+  );
+
+  const handleJumpToEntry = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+    },
+    [setSelectedId],
+  );
+
+  const activePageTitle = activeNote ? displayPageTitle(activeNote) : null;
+  const editorContextValue = useMemo<JournalEditorContextValue>(
+    () => ({
+      note: {
+        activeNote,
+        isLoadingNote,
+        loadError: noteLoadError,
+        saveError,
+        hasPendingChanges,
+        isSaving: isSavingNow,
+        onSaveNow: handleSaveNow,
+        onUpdateNoteContent: handleUpdateNoteContent,
+      },
+      highlights: {
+        pinnedHighlightIds: pinnedNoteHighlightIds,
+        onAddHighlight: handleAddHighlight,
+        onRemoveHighlight: handleRemoveHighlight,
+        onTogglePinnedHighlight: handleTogglePinnedHighlight,
+      },
+      page: {
+        journalName,
+        pageTitle: activePageTitle,
+        isDefaultPage: activePageTitle === UNTITLED_PAGE,
+        autoFocusTitle: Boolean(pageToName === activeNote?.id),
+        onRenamePage: handleRenameActivePage,
+        onOpenPage: handleSelectPage,
+      },
+      entries: {
+        selectedEntry,
+        selectedEntryMessages,
+        selectedEntryLoading,
+        pinnedEntryCount,
+        deckCount,
+        crossEntrySources: sourcesState.summaries,
+        crossEntryLoading: sourcesState.isLoading,
+        scannedConversationCount: sourcesState.scannedConversationCount,
+        onJumpToEntry: handleJumpToEntry,
+        onSynthesize: handleSynthesize,
+        weekCandidates,
+      },
+      onNotify: notify,
+      openContextRequest,
+    }),
+    [
+      activeNote,
+      activePageTitle,
+      deckCount,
+      handleAddHighlight,
+      handleJumpToEntry,
+      handleRemoveHighlight,
+      handleRenameActivePage,
+      handleSaveNow,
+      handleSelectPage,
+      handleSynthesize,
+      handleTogglePinnedHighlight,
+      handleUpdateNoteContent,
+      hasPendingChanges,
+      isLoadingNote,
+      isSavingNow,
+      journalName,
+      noteLoadError,
+      notify,
+      openContextRequest,
+      pageToName,
+      pinnedEntryCount,
+      pinnedNoteHighlightIds,
+      saveError,
+      selectedEntry,
+      selectedEntryLoading,
+      selectedEntryMessages,
+      sourcesState.isLoading,
+      sourcesState.scannedConversationCount,
+      sourcesState.summaries,
+      weekCandidates,
+    ],
+  );
+
   if (topLevelError) {
     return <JournalLoadError error={topLevelError} onRetry={retryJournalLoad} />;
   }
@@ -296,41 +392,9 @@ export function JournalWorkspace() {
         />
       )}
 
-      <EntryEditor
-        activeNote={activeNote}
-        isLoadingNote={isLoadingNote}
-        loadError={noteLoadError}
-        saveError={saveError}
-        hasPendingChanges={hasPendingChanges}
-        isSaving={isSavingNow}
-        onSaveNow={() => void saveNow()}
-        onUpdateNoteContent={handleUpdateNoteContent}
-        onAddHighlight={handleAddHighlight}
-        onRemoveHighlight={handleRemoveHighlight}
-        pinnedHighlightIds={pinnedNoteHighlightIds}
-        onTogglePinnedHighlight={handleTogglePinnedHighlight}
-        journalName={journalName}
-        pageTitle={activeNote ? displayPageTitle(activeNote) : null}
-        isDefaultPage={activeNote ? displayPageTitle(activeNote) === UNTITLED_PAGE : false}
-        autoFocusTitle={Boolean(pageToName === activeNote?.id)}
-        onRenamePage={(title) => {
-          if (activeNote) void handleRenamePage(activeNote.id, title);
-        }}
-        onOpenPage={handleSelectPage}
-        selectedEntry={selectedEntry}
-        selectedEntryMessages={selectedEntryMessages}
-        selectedEntryLoading={selectedEntryLoading}
-        pinnedEntryCount={pinnedEntryCount}
-        deckCount={deckCount}
-        crossEntrySources={sourcesState.summaries}
-        crossEntryLoading={sourcesState.isLoading}
-        scannedConversationCount={sourcesState.scannedConversationCount}
-        onJumpToEntry={(id) => setSelectedId(id)}
-        onSynthesize={handleSynthesize}
-        weekCandidates={weekCandidates}
-        onNotify={notify}
-        openContextRequest={openContextRequest}
-      />
+      <JournalEditorProvider value={editorContextValue}>
+        <EntryEditor />
+      </JournalEditorProvider>
 
       {notice && <JournalNoticeToast notice={notice} onDismiss={() => setNotice(null)} />}
 

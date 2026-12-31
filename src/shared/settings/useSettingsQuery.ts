@@ -7,7 +7,7 @@ import {
 
 import { useApi } from '@/contexts/ApiContext';
 import VaultAPI, { type ApiClient } from '@/lib/api/api';
-import type { UpdateSettingsRequest } from '@/lib/bindings';
+import type { JsonValue, UpdateSettingsRequest } from '@/lib/bindings';
 import { ACTIVE_MODELS_QUERY_KEY, SETTINGS_QUERY_KEY } from '@/lib/query/queryClient';
 import { LEARNING_CLAIM_REVIEW_ROOT, LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { CLOUD_MODELS_QUERY_KEY, DOWNLOADED_MODELS_QUERY_KEY, REMOTE_AUTH_STATUS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
@@ -33,14 +33,51 @@ export function useSettingsQuery() {
   return useQuery(settingsQueryOptions(api));
 }
 
-export type UpdateSettingsArgs = Pick<UpdateSettingsRequest, 'updates'> & Partial<Pick<UpdateSettingsRequest, 'category'>>;
+function toJsonValue(value: unknown): JsonValue | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const out: JsonValue[] = [];
+    for (const item of value) {
+      const converted = toJsonValue(item);
+      if (converted !== undefined) out.push(converted);
+    }
+    return out;
+  }
+  if (typeof value === 'object') {
+    return toJsonRecord(value);
+  }
+  return undefined;
+}
+
+/** Convert a typed settings patch object to a wire `Record<string, JsonValue>` without unsafe casts. */
+export function toJsonRecord(value: object): Record<string, JsonValue> {
+  const out: Record<string, JsonValue> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const converted = toJsonValue(entry);
+    if (converted !== undefined) {
+      out[key] = converted;
+    }
+  }
+  return out;
+}
+
+export type UpdateSettingsArgs = {
+  category?: UpdateSettingsRequest['category'];
+  updates: object;
+};
 
 export function useUpdateSettingsMutation() {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation<AppSettings, Error, UpdateSettingsArgs>({
     mutationFn: async (args) => {
-      const payload: UpdateSettingsRequest = { category: args.category ?? null, updates: args.updates };
+      const payload: UpdateSettingsRequest = {
+        category: args.category ?? null,
+        updates: toJsonRecord(args.updates),
+      };
       const result = await api.updateSettings(payload);
       if (!result.ok) {
         throw new Error(result.error);

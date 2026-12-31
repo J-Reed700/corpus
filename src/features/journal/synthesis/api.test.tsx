@@ -4,18 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '@/contexts/ApiContext';
 import type { JournalSynthesisDto } from '@/lib/bindings';
 import type { JobDto } from '@/shared/jobs/jobs';
 import { jobFixture } from '@/tests/fixtures/jobs';
+import { createTestApi } from '@/tests/helpers/apiClient';
 
 import { JOURNAL_SYNTHESIS_JOB, mergeSyntheses, rememberSynthesis, synthesisKeys, useJournalSyntheses } from './api';
 
 const mocks = vi.hoisted(() => ({
-  apiCall: vi.fn(),
+  listJournalSyntheses: vi.fn(),
   listen: vi.fn(),
   handlers: new Set<(event: { payload: unknown }) => void>(),
 }));
-vi.mock('@/shared/ipc/transport', () => ({ apiCall: mocks.apiCall }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
 
 function job(overrides: Partial<JobDto>): JobDto {
@@ -40,7 +41,11 @@ function report(payload: unknown) {
 }
 
 let client: QueryClient;
-const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <ApiProvider client={createTestApi({ listJournalSyntheses: mocks.listJournalSyntheses })}>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  </ApiProvider>
+);
 
 function cachedJob() {
   return client.getQueryData<JournalSynthesisDto[]>(synthesisKeys.list)?.[0]?.job;
@@ -60,7 +65,7 @@ beforeEach(() => {
 
 describe('the synthesis list', () => {
   it("keeps a synthesis's newer status when an older event arrives after it", async () => {
-    mocks.apiCall.mockResolvedValue({ ok: true, data: [synthesis(job({ status: 'running', revision: 1 }))] });
+    mocks.listJournalSyntheses.mockResolvedValue({ ok: true, data: [synthesis(job({ status: 'running', revision: 1 }))] });
     const { result } = renderHook(() => useJournalSyntheses(), { wrapper });
     await waitFor(() => expect(result.current.data).toHaveLength(1));
     await waitFor(() => expect(mocks.handlers.size).toBe(1));
@@ -72,18 +77,18 @@ describe('the synthesis list', () => {
   });
 
   it('keeps a finished synthesis finished when a list read from before it finished lands after its completion event', async () => {
-    mocks.apiCall.mockResolvedValueOnce({ ok: true, data: [synthesis(job({ status: 'running', revision: 1 }))] });
+    mocks.listJournalSyntheses.mockResolvedValueOnce({ ok: true, data: [synthesis(job({ status: 'running', revision: 1 }))] });
     const { result } = renderHook(() => useJournalSyntheses(), { wrapper });
     await waitFor(() => expect(result.current.data).toHaveLength(1));
     await waitFor(() => expect(mocks.handlers.size).toBe(1));
 
     let release: (value: unknown) => void = () => {};
-    mocks.apiCall.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+    mocks.listJournalSyntheses.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
     let refetch: Promise<void> = Promise.resolve();
     act(() => {
       refetch = client.invalidateQueries({ queryKey: synthesisKeys.list });
     });
-    expect(mocks.apiCall).toHaveBeenCalledTimes(2);
+    expect(mocks.listJournalSyntheses).toHaveBeenCalledTimes(2);
     report(job({ status: 'completed', revision: 2, finishedAt: 2 }));
     await act(async () => {
       release({ ok: true, data: [synthesis(job({ status: 'running', revision: 1 }))] });

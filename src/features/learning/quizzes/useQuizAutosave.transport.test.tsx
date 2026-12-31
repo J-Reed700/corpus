@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
-import { formItem, quizForm } from '@/features/learning/quizzes/quizTestData';
+import { formItem, quizForm } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { useQuizAutosave } from '@/features/learning/quizzes/useQuizAutosave';
 
 const first = formItem('short_answer', { id: 'first' });

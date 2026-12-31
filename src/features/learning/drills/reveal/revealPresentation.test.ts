@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  cleanLinesOf,
-  contrastPaths,
-  issuesNamed,
-  leadingLine,
-  matchLabel,
-  numberOf,
-  rankIssues,
-  suiteSummary,
-} from '@/features/learning/drills/reveal/revealPresentation';
-import {
   CLEAN_FILES,
   FINDINGS,
   ISSUES,
@@ -20,7 +10,17 @@ import {
   UNBOUNDED_GROWTH,
   WRONG_OPERATOR,
   revealOf,
-} from '@/features/learning/drills/reveal/revealTestData';
+} from '@/features/learning/drills/reveal/__tests__/revealTestData';
+import {
+  cleanLinesOf,
+  contrastPaths,
+  issuesNamed,
+  leadingLine,
+  matchLabel,
+  numberOf,
+  rankIssues,
+  suiteSummary,
+} from '@/features/learning/drills/reveal/revealPresentation';
 import type { CodeReviewFileDto, DiffLine, RevealedIssueDto } from '@/lib/bindings';
 
 const ranked = rankIssues(ISSUES);

@@ -70,4 +70,32 @@ export const journalApi = {
    */
   deleteWorkspaceNote: async (noteId: string): Promise<ApiResult<null>> =>
     apiCall('delete_workspace_note', { request: { noteId } }),
+
+  synthesizeJournalEntries: (
+    request: Wire.StartJournalSynthesisRequestDto,
+  ): Promise<ApiResult<Wire.JournalSynthesisDto>> =>
+    apiCall('synthesize_journal_entries', { request }),
+
+  getJournalSynthesisResult: (
+    jobId: string,
+  ): Promise<ApiResult<Wire.SynthesizeJournalEntriesResponseDto>> =>
+    apiCall('get_journal_synthesis_result', { jobId }),
+
+  markJournalSynthesisApplied: (
+    jobId: string,
+  ): Promise<ApiResult<boolean>> =>
+    apiCall('mark_journal_synthesis_applied', { jobId }),
+
+  dismissJournalSynthesis: (
+    jobId: string,
+  ): Promise<ApiResult<null>> =>
+    apiCall('dismiss_journal_synthesis', { jobId }),
+
+  retryJournalSynthesis: (
+    jobId: string,
+  ): Promise<ApiResult<Wire.JournalSynthesisDto>> =>
+    apiCall('retry_journal_synthesis', { jobId }),
+
+  listJournalSyntheses: (): Promise<ApiResult<Wire.JournalSynthesisDto[]>> =>
+    apiCall('list_journal_syntheses'),
 };

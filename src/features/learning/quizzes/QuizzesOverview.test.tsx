@@ -5,10 +5,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { quizForm, quizOverview, quizStatus } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { LessonQuizCallout } from '@/features/learning/quizzes/LessonQuizCallout';
 import { percent } from '@/features/learning/quizzes/quizCopy';
-import { resetQuizLauncherStore } from '@/features/learning/quizzes/quizLauncherStore';
-import { quizForm, quizOverview, quizStatus } from '@/features/learning/quizzes/quizTestData';
 import { QuizzesOverview } from '@/features/learning/quizzes/QuizzesOverview';
 import type { LearningLessonDto, LearningProgramDto, LearningQuizOverviewDto } from '@/lib/bindings';
 
@@ -44,7 +43,6 @@ function withLesson(quiz: Partial<LearningQuizOverviewDto['modules'][number]['le
 describe('Quizzes overview', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetQuizLauncherStore();
   });
 
   it('lists the exam, each module test and every lesson quiz with its verdict in words', async () => {
@@ -172,7 +170,6 @@ describe('Quizzes overview', () => {
 describe('lesson quiz callout', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetQuizLauncherStore();
   });
   const enzyme = program.modules[0].lessons[0];
 

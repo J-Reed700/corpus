@@ -7,13 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalWorkspace } from '@/features/journal/components/JournalWorkspace';
 
-const { listJournals, createJournal, deleteJournal } = vi.hoisted(() => ({
+const { listJournals, createJournal, deleteJournal, listJournalSyntheses } = vi.hoisted(() => ({
   listJournals: vi.fn(),
   createJournal: vi.fn(),
   deleteJournal: vi.fn(),
+  listJournalSyntheses: vi.fn().mockResolvedValue({ ok: true, data: [] }),
 }));
 
-vi.mock('@/lib/api/api', () => ({ default: { listJournals, createJournal, deleteJournal }, VaultAPI: { listJournals, createJournal, deleteJournal } }));
+vi.mock('@/lib/api/api', () => ({
+  default: { listJournals, createJournal, deleteJournal, listJournalSyntheses },
+  VaultAPI: { listJournals, createJournal, deleteJournal, listJournalSyntheses },
+}));
 vi.mock('@/features/journal/hooks/useWeeklySynthesisCandidatesQuery', () => ({
   useWeeklySynthesisCandidatesQuery: () => ({ data: { total: 0 }, refetch: vi.fn() }),
 }));

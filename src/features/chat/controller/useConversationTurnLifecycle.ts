@@ -6,6 +6,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import type { ChatResponse, ChatStreamEventDto } from '@/lib/bindings';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { GenerationOutcome, RegenerateOptions } from '@/shared/conversations/conversationsStore.types';
@@ -310,7 +311,7 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
       return ownsTurn() ? 'answered' : 'cancelled';
     } catch (error) {
       streamBatcher.flush();
-      settleOptimisticMessages(error instanceof Error ? error.message : String(error));
+      settleOptimisticMessages(getErrorMessage(error));
       return 'failed';
     } finally {
       streamBatcher.cancel();

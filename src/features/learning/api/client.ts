@@ -6,6 +6,7 @@ import type { ApiResult } from '@/types';
 import { generationJobsApi } from './generationJobs';
 import { learningCall } from './learningCall';
 import { lessonReviewApi } from './lessonReview';
+import { practiceEngineApi } from './practiceEngine';
 
 /** Whether a newly added source is checked against the course's waiting claims, and how that check reports. */
 export interface WaitingClaimsCheck {
@@ -717,6 +718,8 @@ export const learningApi = {
     request: Wire.CritiqueLessonResponseRequestDto,
   ): Promise<ApiResult<Wire.LessonResponseCritiqueDto>> =>
     learningCall('critique_lesson_response', { request }),
+
+  ...practiceEngineApi,
 };
 
 export type {

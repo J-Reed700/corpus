@@ -8,10 +8,9 @@ import {
   normalizeHexColor,
   parseSpaceToolPreferences,
 } from '@/features/spaces/model/spaces';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import { toast } from '@/stores/toastStore';
-
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Creates spaces and edits the one selected in Chat: its name, look, prompt
@@ -105,7 +104,7 @@ export function useSpaceEditor() {
         sortOrder: null,
       });
     } catch (error) {
-      toast.error('Could not update space', { message: errorMessage(error) });
+      toast.error('Could not update space', { message: getErrorMessage(error) });
     }
   };
 
@@ -119,7 +118,7 @@ export function useSpaceEditor() {
         await loadConversations({ spaceId: null });
       }
     } catch (error) {
-      toast.error('Could not update space', { message: errorMessage(error) });
+      toast.error('Could not update space', { message: getErrorMessage(error) });
     }
   };
 
@@ -127,7 +126,7 @@ export function useSpaceEditor() {
     try {
       await mutations.archive.mutateAsync({ spaceId, archived: false });
     } catch (error) {
-      toast.error('Could not update space', { message: errorMessage(error) });
+      toast.error('Could not update space', { message: getErrorMessage(error) });
     }
   };
 

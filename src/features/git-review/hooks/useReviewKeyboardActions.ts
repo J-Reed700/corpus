@@ -9,7 +9,7 @@ import { useForgePublishStore } from '../stores/forgePublishStore';
 import { useReviewViewStore, type ColumnViewMode } from '../stores/reviewViewStore';
 
 import type { DomainComparisonSpecDto } from '../api/reviewTypes';
-import type { ColumnStripHandle } from '../components/ColumnStrip';
+import type { ColumnStripHandle } from '../components/columnTypes';
 import type { FilterEditRequest } from '../components/FilterBar';
 import type { ReviewActionHandlers } from '../model/keymap';
 import type { ZoomLevel } from '../model/zoom';

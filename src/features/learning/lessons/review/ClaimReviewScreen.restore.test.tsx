@@ -3,8 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ review: vi.fn(), resolve: vi.fn(), resolveMany: vi.fn(), audit: vi.fn(), plan: vi.fn(), trust: vi.fn() }));

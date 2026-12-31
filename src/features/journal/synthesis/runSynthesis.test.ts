@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VaultAPI } from '@/lib/api/api';
 import type { JournalSynthesisDto } from '@/lib/bindings';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
-import { apiCall } from '@/shared/ipc/transport';
 import { jobFixture } from '@/tests/fixtures/jobs';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
@@ -13,12 +12,18 @@ import { applySynthesis, runSynthesis } from './runSynthesis';
 import { useSynthesisPanel } from './synthesisPanel';
 
 vi.mock('@/lib/api/api', () => {
-  const api = { quickCapture: vi.fn(), listWorkspaceNotes: vi.fn(), updateWorkspaceNote: vi.fn(), createWorkspaceNote: vi.fn() };
+  const api = {
+    quickCapture: vi.fn(),
+    listWorkspaceNotes: vi.fn(),
+    updateWorkspaceNote: vi.fn(),
+    createWorkspaceNote: vi.fn(),
+    listJournalSyntheses: vi.fn(),
+    synthesizeJournalEntries: vi.fn(),
+    getJournalSynthesisResult: vi.fn(),
+    markJournalSynthesisApplied: vi.fn(),
+  };
   return { VaultAPI: api, default: api };
 });
-vi.mock('@/shared/ipc/transport', () => ({ apiCall: vi.fn() }));
-
-const apiCallMock = vi.mocked(apiCall as unknown as (command: string, args?: unknown) => Promise<unknown>);
 
 const result = { synthesis: 'Decisions from the discussion.', entryCount: 2, chunkCount: 3, scope: 'conversation', conversationIds: ['first', 'second'], citations: [], sources: [] };
 const options = { title: 'Research', heading: 'Research', request: { conversationIds: ['first', 'second'], scope: 'conversation' }, destination: { kind: 'capture' as const } };
@@ -35,18 +40,14 @@ function synthesis(overrides: Partial<JournalSynthesisDto> = {}, job: Parameters
 
 /** The backend's synthesis commands, with what each was asked. */
 function backend(list: JournalSynthesisDto[] = []) {
-  apiCallMock.mockImplementation(async (command: string, args?: unknown) => {
-    switch (command) {
-      case 'list_journal_syntheses': return { ok: true, data: list };
-      case 'synthesize_journal_entries': return { ok: true, data: synthesis({}, { id: 'started', status: 'pending', finishedAt: null, resultRef: null }) };
-      case 'get_journal_synthesis_result': return { ok: true, data: result };
-      case 'mark_journal_synthesis_applied': return { ok: true, data: true };
-      default: throw new Error(`unexpected ${command} ${JSON.stringify(args)}`);
-    }
+  vi.mocked(VaultAPI.listJournalSyntheses).mockResolvedValue({ ok: true, data: list });
+  vi.mocked(VaultAPI.synthesizeJournalEntries).mockResolvedValue({
+    ok: true,
+    data: synthesis({}, { id: 'started', status: 'pending', finishedAt: null, resultRef: null }),
   });
+  vi.mocked(VaultAPI.getJournalSynthesisResult).mockResolvedValue({ ok: true, data: result });
+  vi.mocked(VaultAPI.markJournalSynthesisApplied).mockResolvedValue({ ok: true, data: true });
 }
-
-const calls = (command: string) => apiCallMock.mock.calls.filter(([name]) => name === command);
 
 describe('synthesis workflow', () => {
   beforeEach(() => {
@@ -61,13 +62,18 @@ describe('synthesis workflow', () => {
 
     expect(await runSynthesis(options, queries)).toBe(true);
 
-    expect(calls('synthesize_journal_entries')[0][1]).toEqual({ request: { request: options.request, destination: { kind: 'capture' }, title: 'Research', heading: 'Research' } });
+    expect(VaultAPI.synthesizeJournalEntries).toHaveBeenCalledWith({
+      request: options.request,
+      destination: { kind: 'capture' },
+      title: 'Research',
+      heading: 'Research',
+    });
     expect(useSynthesisPanel.getState().autoSave).toEqual(['started']);
     expect(queries.getQueryData<JournalSynthesisDto[]>(synthesisKeys.list)?.map(item => item.job.id)).toEqual(['started']);
     useSynthesisPanel.setState({ minimized: true });
     expect(await runSynthesis(options, queries)).toBe(false);
     expect(useSynthesisPanel.getState().minimized).toBe(false);
-    expect(calls('synthesize_journal_entries')).toHaveLength(1);
+    expect(VaultAPI.synthesizeJournalEntries).toHaveBeenCalledTimes(1);
   });
 
   it('saves a finished synthesis once, then marks it applied', async () => {
@@ -80,7 +86,7 @@ describe('synthesis workflow', () => {
     expect([first, second]).toEqual([true, false]);
     expect(VaultAPI.quickCapture).toHaveBeenCalledOnce();
     expect(vi.mocked(VaultAPI.quickCapture).mock.calls[0][0]).toContain('Decisions from the discussion.');
-    expect(calls('mark_journal_synthesis_applied')).toEqual([['mark_journal_synthesis_applied', { jobId: 'synthesis-1' }]]);
+    expect(VaultAPI.markJournalSynthesisApplied).toHaveBeenCalledWith('synthesis-1');
     expect(queries.getQueryData(synthesisKeys.list)).toEqual([]);
     expect(useSynthesisPanel.getState().saved).toMatchObject({ jobId: 'synthesis-1', noteId: 'saved', noteTitle: 'Today' });
   });
@@ -94,9 +100,10 @@ describe('synthesis workflow', () => {
       chunkIndex: null, chunkExcerpts: null, webSnapshot: null,
     }));
     backend([synthesis()]);
-    apiCallMock.mockImplementation(async (command: string) => command === 'get_journal_synthesis_result'
-      ? { ok: true, data: { ...result, synthesis: 'First claim [1]. Last claim [25].', conversationIds: ['conversation-1'], sources } }
-      : { ok: true, data: true });
+    vi.mocked(VaultAPI.getJournalSynthesisResult).mockResolvedValue({
+      ok: true,
+      data: { ...result, synthesis: 'First claim [1]. Last claim [25].', conversationIds: ['conversation-1'], sources },
+    });
 
     expect(await applySynthesis(synthesis(), client())).toBe(true);
 
@@ -114,10 +121,10 @@ describe('synthesis workflow', () => {
     expect(await applySynthesis(synthesis(), queries)).toBe(false);
 
     expect(useSynthesisPanel.getState().saving).toEqual({ 'synthesis-1': { error: 'Disk full' } });
-    expect(calls('mark_journal_synthesis_applied')).toHaveLength(0);
+    expect(VaultAPI.markJournalSynthesisApplied).not.toHaveBeenCalled();
     expect(queries.getQueryData<JournalSynthesisDto[]>(synthesisKeys.list)).toHaveLength(1);
     expect(await applySynthesis(synthesis(), queries)).toBe(true);
-    expect(calls('get_journal_synthesis_result')).toHaveLength(2);
+    expect(VaultAPI.getJournalSynthesisResult).toHaveBeenCalledTimes(2);
   });
 
   it('flushes edits and appends to the original destination using its fresh revision', async () => {
@@ -141,7 +148,7 @@ describe('synthesis workflow', () => {
     const unregister = registerPendingSave(async () => false);
     expect(await applySynthesis(synthesis(), client())).toBe(false);
     expect(VaultAPI.quickCapture).not.toHaveBeenCalled();
-    expect(calls('mark_journal_synthesis_applied')).toHaveLength(0);
+    expect(VaultAPI.markJournalSynthesisApplied).not.toHaveBeenCalled();
     unregister();
     expect(await applySynthesis(synthesis(), client())).toBe(true);
   });
@@ -150,14 +157,9 @@ describe('synthesis workflow', () => {
     const job = synthesis({}, { id: 'synthesis-retry-mark' });
     backend([job]);
     let failMark = true;
-    apiCallMock.mockImplementation(async (command: string) => {
-      if (command === 'get_journal_synthesis_result') return { ok: true, data: result };
-      if (command === 'mark_journal_synthesis_applied') {
-        if (failMark) return { ok: false, error: 'sqlite busy' };
-        return { ok: true, data: true };
-      }
-      return { ok: true, data: true };
-    });
+    vi.mocked(VaultAPI.markJournalSynthesisApplied).mockImplementation(async () =>
+      failMark ? { ok: false, error: 'sqlite busy' } : { ok: true, data: true },
+    );
     const queries = client();
     const invalidateSpy = vi.spyOn(queries, 'invalidateQueries');
     queries.setQueryData(synthesisKeys.list, [job]);
@@ -173,18 +175,17 @@ describe('synthesis workflow', () => {
     expect(await applySynthesis(job, queries)).toBe(true);
     // Must only retry mark_journal_synthesis_applied, never re-append to the note.
     expect(VaultAPI.quickCapture).toHaveBeenCalledTimes(1);
-    expect(calls('mark_journal_synthesis_applied')).toHaveLength(2);
+    expect(VaultAPI.markJournalSynthesisApplied).toHaveBeenCalledTimes(2);
     expect(queries.getQueryData(synthesisKeys.list)).toEqual([]);
   });
 
   it('does not append a synthesis twice however many other saved syntheses wait to be marked applied', async () => {
     const first = synthesis({}, { id: 'synthesis-first' });
+    backend([first]);
     let failMark = true;
-    apiCallMock.mockImplementation(async (command: string) => {
-      if (command === 'get_journal_synthesis_result') return { ok: true, data: result };
-      if (command === 'mark_journal_synthesis_applied') return failMark ? { ok: false, error: 'sqlite busy' } : { ok: true, data: true };
-      return { ok: true, data: true };
-    });
+    vi.mocked(VaultAPI.markJournalSynthesisApplied).mockImplementation(async () =>
+      failMark ? { ok: false, error: 'sqlite busy' } : { ok: true, data: true },
+    );
     const queries = client();
     expect(await applySynthesis(first, queries)).toBe(false);
     for (let i = 0; i < 64; i += 1) {
@@ -199,14 +200,12 @@ describe('synthesis workflow', () => {
 
   it('prevents duplicate synthesis starts when runSynthesis is invoked concurrently', async () => {
     let resolveList!: (value: { ok: true; data: JournalSynthesisDto[] }) => void;
-    apiCallMock.mockImplementation((command: string) => {
-      if (command === 'list_journal_syntheses') {
-        return new Promise((resolve) => { resolveList = resolve; });
-      }
-      if (command === 'synthesize_journal_entries') {
-        return Promise.resolve({ ok: true, data: synthesis({}, { id: 'started-once', status: 'pending', finishedAt: null, resultRef: null }) });
-      }
-      return Promise.resolve({ ok: true, data: [] });
+    vi.mocked(VaultAPI.listJournalSyntheses).mockImplementation(
+      () => new Promise((resolve) => { resolveList = resolve; }),
+    );
+    vi.mocked(VaultAPI.synthesizeJournalEntries).mockResolvedValue({
+      ok: true,
+      data: synthesis({}, { id: 'started-once', status: 'pending', finishedAt: null, resultRef: null }),
     });
     const queries = client();
 
@@ -215,6 +214,6 @@ describe('synthesis workflow', () => {
     resolveList({ ok: true, data: [] });
 
     expect(await Promise.all([first, second])).toEqual([true, false]);
-    expect(calls('synthesize_journal_entries')).toHaveLength(1);
+    expect(VaultAPI.synthesizeJournalEntries).toHaveBeenCalledTimes(1);
   });
 });

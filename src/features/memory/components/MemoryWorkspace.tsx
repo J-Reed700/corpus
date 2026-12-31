@@ -19,7 +19,7 @@ import {
   useHubHostStatusQuery,
   useHubPendingProposalCountQuery,
   useHubSpokeStatusQuery,
-} from '@/features/hub/api/queries';
+} from '@/features/hub';
 import {
   useIsMemoryCommandRunning,
   useMemoryCatalogInfiniteQuery,

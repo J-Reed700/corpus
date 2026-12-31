@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { formatDistanceToNow } from 'date-fns';
-
 import { Button } from '@/components/ui/primitives/button';
 import {
   useIndexingActivitiesQuery,
@@ -9,21 +7,12 @@ import {
 } from '@/features/files/hooks/useIndexingStatusQuery';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { INDEXING_SETTINGS_PATH } from '@/lib/dom/settingsLinks';
+import { basename } from '@/shared/formatting/path';
 import type { IndexingSnapshot } from '@/types/api/indexing';
+import { formatDistanceFromNow } from '@/utils/formatting/dateUtils';
 
 import { FailedItemsList } from './FailedItemsList';
 import { formatFailureLine, formatIndexingLine } from './formatIndexingStatus';
-
-function basename(path: string): string {
-  const parts = path.split(/[\\/]/);
-  return parts[parts.length - 1] || path;
-}
-
-function relativeTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return formatDistanceToNow(date, { addSuffix: true });
-}
 
 export interface IndexingStatusPopoverProps {
   snapshot: IndexingSnapshot;
@@ -152,7 +141,7 @@ export function IndexingStatusPopover({ snapshot, open, onClose }: IndexingStatu
                 {basename(activity.filePath)}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                {relativeTime(activity.timestamp)}
+                {formatDistanceFromNow(activity.timestamp)}
               </span>
             </div>
           ))}

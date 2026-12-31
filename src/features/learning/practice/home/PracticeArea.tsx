@@ -7,7 +7,7 @@ import { invalidatePracticeSessions } from '@/features/learning/api/learningInva
 import { CourseDrillsPanel } from '@/features/learning/drills/CourseDrillsPanel';
 import { FeynmanTechniquePanel } from '@/features/learning/practice/FeynmanTechniquePanel';
 import { CodingEntry, kinds, type CodingBuildChoice } from '@/features/learning/practice/kinds';
-import { isCodingBuildActive, sameCodingBuildChoice, useCodingBuildStore } from '@/features/learning/practice/kinds/program/codingBuildStore';
+import { isCodingBuildActive, sameCodingBuildChoice, useCodingBuild } from '@/features/learning/practice/kinds/program/useCodingBuild';
 import { PracticalWorkbenchPanel } from '@/features/learning/practice/practical/PracticalWorkbenchPanel';
 import { PracticeWorkbenchPanel } from '@/features/learning/practice/PracticeWorkbenchPanel';
 import { PracticeSession } from '@/features/learning/practice/session/PracticeSession';
@@ -46,9 +46,11 @@ export function PracticeArea({ program, currentLesson, currentModule, view }: Pr
   const [startError, setStartError] = useState<string | null>(null);
   const kind = view.view.kind;
   const subView = kind === 'attempt' || kind === 'activity' || kind === 'drill';
-  const codingBuild = useCodingBuildStore((store) => store.handles[programId]);
-  const clearCodingBuild = useCodingBuildStore((store) => store.clearHandle);
-  const discardCodingBuild = useCodingBuildStore((store) => store.discardBuild);
+  const {
+    handle: codingBuild,
+    clearHandle: clearCodingBuild,
+    discardBuild: discardCodingBuild,
+  } = useCodingBuild(programId);
 
   const openOrReattachCodingBuild = useCallback(
     (choice: CodingBuildChoice) => {
@@ -62,14 +64,14 @@ export function PracticeArea({ program, currentLesson, currentModule, view }: Pr
       }
       if (codingBuild) {
         if (isCodingBuildActive(codingBuild)) {
-          discardCodingBuild(programId);
+          discardCodingBuild();
         } else {
-          clearCodingBuild(programId);
+          clearCodingBuild();
         }
       }
       view.openCodingBuild(choice);
     },
-    [clearCodingBuild, codingBuild, discardCodingBuild, programId, view],
+    [clearCodingBuild, codingBuild, discardCodingBuild, view],
   );
 
   const start = useCallback(
@@ -253,7 +255,7 @@ export function PracticeArea({ program, currentLesson, currentModule, view }: Pr
           choice={view.view.choice}
           onReady={view.openCoding}
           onCancel={() => {
-            discardCodingBuild(programId);
+            discardCodingBuild();
             view.openHome();
           }}
         />

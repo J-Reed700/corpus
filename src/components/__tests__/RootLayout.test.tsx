@@ -2,15 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useRestoreLockoutStore } from '@/features/backup/restoreLockoutStore';
 import { useJournalShortcuts } from '@/features/journal/hooks/useJournalCommands';
 import { useJournalPageActions } from '@/features/journal/hooks/useJournalPageActions';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
 import { useEditMode } from '@/shared/edits/editMode';
 import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
+import { RootLayout } from '@/shell/RootLayout';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
-
-import { RootLayout } from '../Layout/RootLayout';
 
 const mocks = vi.hoisted(() => ({
   syntheses: { data: [] as unknown[] },
@@ -25,7 +24,7 @@ vi.mock('@/features/journal/synthesis/synthesisPanel', () => ({
 }));
 vi.mock('@/features/journal/synthesis/SynthesisProgress', () => ({ SynthesisProgress: () => <p>Synthesis in progress</p> }));
 vi.mock('@/features/chat/hooks/useDeepResearchJobs', () => ({ useDeepResearchJobs: mocks.deepResearch }));
-vi.mock('@/features/palette/components/CommandPalette', () => ({ CommandPalette: () => null }));
+vi.mock('@/features/palette', () => ({ CommandPalette: () => null }));
 vi.mock('@/utils/ui/clipboard', () => ({ readClipboardText: mocks.readClipboardText }));
 vi.mock('@/features/journal/components/QuickCaptureDialog', () => ({
   QuickCaptureDialog: ({ open, clipboard, onClose, onOpenPage }: { open: boolean; clipboard: string | null; onClose: () => void; onOpenPage: (id: string) => void }) =>

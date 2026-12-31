@@ -1,4 +1,5 @@
 import { apiCall } from '@/shared/ipc/transport';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import type {
   ApiResult,
   BackupInfo,
@@ -11,8 +12,6 @@ import type {
   RestoreArchiveResult,
   WordConfirmation,
 } from '@/types';
-
-import { useRestoreLockoutStore } from '../restoreLockoutStore';
 
 export const backupApi = {
   /**

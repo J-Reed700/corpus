@@ -8,6 +8,8 @@
 
 import { create } from 'zustand';
 
+import { basename } from '@/shared/formatting/path';
+
 export const NEW_CONVERSATION_STAGED_KEY = '__new__';
 
 export interface StagedFile {
@@ -18,12 +20,6 @@ export interface StagedFile {
 export function stagedFilesKey(conversationId?: string | null): string {
   return conversationId || NEW_CONVERSATION_STAGED_KEY;
 }
-
-const basename = (path: string): string => {
-  const normalized = path.replace(/\\/g, '/');
-  const name = normalized.slice(normalized.lastIndexOf('/') + 1);
-  return name || path;
-};
 
 interface StagedFilesState {
   byConversation: Readonly<Record<string, readonly StagedFile[]>>;

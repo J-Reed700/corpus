@@ -3,8 +3,7 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { ArrowRight, Bot, Code2, FileSearch, Loader2, MessageSquare, Sparkles, Users, type LucideIcon } from 'lucide-react';
 
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
-import { useCodingBuildStore } from '@/features/learning/practice/kinds/program/codingBuildStore';
-import type { CodingBuildChoice } from '@/features/learning/practice/kinds/program/CodingEntry';
+import { useCodingBuild, type CodingBuildChoice } from '@/features/learning/practice/kinds/program/useCodingBuild';
 import { StatusLine } from '@/features/learning/practice/shared/StatusLine';
 import type * as Wire from '@/lib/bindings';
 
@@ -170,12 +169,14 @@ export function PracticeHome({ programId, goal, lessonId, onStart, onOpenTarget,
   const fitStatus = usePracticeFit(programId);
   const due = usePracticeDue(programId);
   const history = usePracticeHistory(programId);
-  const codingBuild = useCodingBuildStore((store) => store.handles[programId]);
-  const ignoredJobs = useCodingBuildStore((store) => store.ignoredJobIds[programId]);
-  const attachBackendJob = useCodingBuildStore((store) => store.attachBackendJob);
-  const clearCodingBuild = useCodingBuildStore((store) => store.clearHandle);
+  const {
+    handle: codingBuild,
+    ignoredJobIds: ignoredJobs,
+    attachBackendJob,
+    clearHandle: clearCodingBuild,
+  } = useCodingBuild(programId);
   const activeBuildJob = usePracticeBuildJob(programId);
-  const visibleActiveBuildJob = activeBuildJob && !ignoredJobs?.[activeBuildJob.id] ? activeBuildJob : null;
+  const visibleActiveBuildJob = activeBuildJob && !ignoredJobs[activeBuildJob.id] ? activeBuildJob : null;
 
   const fit = fitState(fitStatus.fit, PROGRAM_KIND_ID);
   const profile = profileState.profile ?? null;
@@ -228,7 +229,7 @@ export function PracticeHome({ programId, goal, lessonId, onStart, onOpenTarget,
                 type="button"
                 onClick={() => {
                   if (visibleActiveBuildJob && !codingBuild) {
-                    attachBackendJob(programId, visibleActiveBuildJob, fallbackChoice);
+                    attachBackendJob(visibleActiveBuildJob, fallbackChoice);
                     onResumeBuild?.(fallbackChoice);
                   } else if (codingBuild) {
                     onResumeBuild?.(codingBuild.choice);
@@ -250,7 +251,7 @@ export function PracticeHome({ programId, goal, lessonId, onStart, onOpenTarget,
                 </button>
                 <button
                   type="button"
-                  onClick={() => clearCodingBuild(programId)}
+                  onClick={clearCodingBuild}
                   className="inline-flex h-8 items-center rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-secondary shadow-control hover:border-border-strong hover:bg-surface-raised hover:text-text-primary"
                 >
                   Dismiss
@@ -268,7 +269,7 @@ export function PracticeHome({ programId, goal, lessonId, onStart, onOpenTarget,
                 </button>
                 <button
                   type="button"
-                  onClick={() => clearCodingBuild(programId)}
+                  onClick={clearCodingBuild}
                   className="inline-flex h-8 items-center rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-secondary shadow-control hover:border-border-strong hover:bg-surface-raised hover:text-text-primary"
                 >
                   Dismiss

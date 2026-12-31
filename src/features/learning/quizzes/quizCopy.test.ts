@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { itemResult, quizForm, quizStatus, submission } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { freshnessWords, itemVerdict, passMarkWords, percent, quizStatusWords, shownScore, submissionHeadline } from '@/features/learning/quizzes/quizCopy';
-import { itemResult, quizForm, quizStatus, submission } from '@/features/learning/quizzes/quizTestData';
 
 const attempt = (score: number, extra: Partial<{ formId: string; overriddenItems: number; pendingItems: number }> = {}) => ({
   formId: 'f', score, passed: score >= 0.7, gradeStatus: 'deterministic' as const, submittedAt: 0, retakeOfFormId: null, overriddenItems: 0, pendingItems: 0, attemptNumber: 1, ...extra,

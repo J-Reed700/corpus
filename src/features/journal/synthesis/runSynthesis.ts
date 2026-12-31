@@ -36,14 +36,18 @@ let startingSynthesis = false;
  * window saves it to its destination as soon as it finishes. False when one
  * is already running: the panel is shown instead.
  */
-export async function runSynthesis(options: SynthesisRequest, client: QueryClient): Promise<boolean> {
+export async function runSynthesis(
+  options: SynthesisRequest,
+  client: QueryClient,
+  api: ApiClient = VaultAPI,
+): Promise<boolean> {
   if (startingSynthesis) {
     useSynthesisPanel.setState({ minimized: false });
     return false;
   }
   startingSynthesis = true;
   try {
-    const syntheses = await client.ensureQueryData(synthesesQueryOptions());
+    const syntheses = await client.ensureQueryData(synthesesQueryOptions(api));
     if (syntheses.some(isSynthesisLive)) {
       useSynthesisPanel.setState({ minimized: false });
       return false;
@@ -53,7 +57,7 @@ export async function runSynthesis(options: SynthesisRequest, client: QueryClien
       destination: options.destination,
       title: options.title,
       heading: options.heading,
-    });
+    }, api);
     useSynthesisPanel.setState((panel) => ({
       minimized: false,
       saved: null,
@@ -99,7 +103,7 @@ export async function applySynthesis(synthesis: JournalSynthesisDto, client: Que
       if (!(await flushPendingSaves())) {
         throw new Error('Some edits could not be saved. Save them, then retry saving this synthesis.');
       }
-      const result = await synthesisResult(jobId);
+      const result = await synthesisResult(jobId, api);
       const block = buildSynthesisBlock({
         heading: synthesis.heading, entryCount: result.entryCount,
         synthesis: result.synthesis, citations: result.citations,
@@ -112,7 +116,7 @@ export async function applySynthesis(synthesis: JournalSynthesisDto, client: Que
       void client.invalidateQueries({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
       return savedRecord;
     })();
-    await markSynthesisApplied(jobId);
+    await markSynthesisApplied(jobId, api);
     savedDestinations.delete(jobId);
     // Saving succeeded. Cache refresh failures must never offer to save again.
     client.setQueryData<JournalSynthesisDto[]>(synthesisKeys.list, (list) => list?.filter(item => item.job.id !== jobId));

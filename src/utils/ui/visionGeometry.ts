@@ -42,38 +42,27 @@ export const CONSERVATIVE_DEFAULT: VisionGeometry = {
   overhead_tokens: 2,
 };
 
+const PRESET_GEOMETRIES: Record<VisionPreset, VisionGeometry> = {
+  qwen3_vl: { kind: 'grid', token_side: 32, min_pixels: 64 * 32 * 32, max_pixels: 2048 * 32 * 32, overhead_tokens: 2 },
+  qwen25_vl: { kind: 'grid', token_side: 28, min_pixels: 4 * 28 * 28, max_pixels: 1280 * 28 * 28, overhead_tokens: 2 },
+  gemma_siglip: { kind: 'fixed', side: 896, tokens: 256 },
+  open_ai: { kind: 'tiles', tile_side: 512, tokens_per_tile: 170, base_tokens: 85, max_tiles: 16, max_side: 2048 },
+  anthropic: { kind: 'grid', token_side: 27, min_pixels: 0, max_pixels: 1568 * 1568, overhead_tokens: 0 },
+  gemini: { kind: 'tiles', tile_side: 768, tokens_per_tile: 258, base_tokens: 0, max_tiles: 6, max_side: 3072 },
+};
+
 /** The named geometries Settings offers, in the backend's `VisionPreset::ALL` order. */
 export const VISION_PRESETS: ReadonlyArray<{ id: VisionPreset; label: string; geometry: VisionGeometry }> = [
-  {
-    id: 'qwen3_vl',
-    label: 'Qwen 3.5–3.8 VL',
-    geometry: { kind: 'grid', token_side: 32, min_pixels: 64 * 32 * 32, max_pixels: 2048 * 32 * 32, overhead_tokens: 2 },
-  },
-  {
-    id: 'qwen25_vl',
-    label: 'Qwen 2.5 VL',
-    geometry: { kind: 'grid', token_side: 28, min_pixels: 4 * 28 * 28, max_pixels: 1280 * 28 * 28, overhead_tokens: 2 },
-  },
-  { id: 'gemma_siglip', label: 'Gemma 3/4', geometry: { kind: 'fixed', side: 896, tokens: 256 } },
-  {
-    id: 'open_ai',
-    label: 'OpenAI',
-    geometry: { kind: 'tiles', tile_side: 512, tokens_per_tile: 170, base_tokens: 85, max_tiles: 16, max_side: 2048 },
-  },
-  {
-    id: 'anthropic',
-    label: 'Anthropic',
-    geometry: { kind: 'grid', token_side: 27, min_pixels: 0, max_pixels: 1568 * 1568, overhead_tokens: 0 },
-  },
-  {
-    id: 'gemini',
-    label: 'Gemini',
-    geometry: { kind: 'tiles', tile_side: 768, tokens_per_tile: 258, base_tokens: 0, max_tiles: 6, max_side: 3072 },
-  },
+  { id: 'qwen3_vl', label: 'Qwen 3.5–3.8 VL', geometry: PRESET_GEOMETRIES.qwen3_vl },
+  { id: 'qwen25_vl', label: 'Qwen 2.5 VL', geometry: PRESET_GEOMETRIES.qwen25_vl },
+  { id: 'gemma_siglip', label: 'Gemma 3/4', geometry: PRESET_GEOMETRIES.gemma_siglip },
+  { id: 'open_ai', label: 'OpenAI', geometry: PRESET_GEOMETRIES.open_ai },
+  { id: 'anthropic', label: 'Anthropic', geometry: PRESET_GEOMETRIES.anthropic },
+  { id: 'gemini', label: 'Gemini', geometry: PRESET_GEOMETRIES.gemini },
 ];
 
 export function presetGeometry(preset: VisionPreset): VisionGeometry {
-  return VISION_PRESETS.find((p) => p.id === preset)!.geometry;
+  return PRESET_GEOMETRIES[preset];
 }
 
 export function sameGeometry(a: VisionGeometry, b: VisionGeometry): boolean {

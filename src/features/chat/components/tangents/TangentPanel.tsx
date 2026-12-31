@@ -6,7 +6,6 @@ import { MessageSquarePlus, Trash2 } from 'lucide-react';
 import { CodeExcerpt } from '@/components/CodeExcerpt/CodeExcerpt';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IconButton } from '@/components/ui/controls/IconButton';
-import type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
 import { usePromoteTangentMutation } from '@/features/chat/hooks/useConversationTangents';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import type { CodeAnchorDto, ConversationTangentDto } from '@/lib/bindings';
@@ -16,6 +15,8 @@ import { toast } from '@/stores/toastStore';
 import { describeLineRange, quotedLines, shortRevision } from '@/utils/formatting/codeRange';
 
 import { TangentConversation } from './TangentConversation';
+
+import type { ChatPanelProps } from './types';
 
 const STARTERS_NOTE = 'Ask about this passage. You can return to the main conversation whenever you’re ready.';
 const CODE_STARTERS_NOTE = 'Ask about these lines. You can return to the code whenever you’re ready.';

@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { gradedResult, revealOf } from '@/features/learning/drills/reveal/__tests__/revealTestData';
 import { DrillReveal } from '@/features/learning/drills/reveal/DrillReveal';
 import { plainText } from '@/features/learning/drills/reveal/plainText';
-import { gradedResult, revealOf } from '@/features/learning/drills/reveal/revealTestData';
 import { quotePieces } from '@/features/learning/drills/reveal/sourceQuotes';
 import type { CodeReviewResultDto, IssueFix, RevealedIssueDto } from '@/lib/bindings';
 

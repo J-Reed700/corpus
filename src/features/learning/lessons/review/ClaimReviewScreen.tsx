@@ -20,8 +20,8 @@ import { useClaimReviewSession } from '@/features/learning/lessons/review/useCla
 import { useResumeLearningLessonReview, useSettleTeachingFindings } from '@/features/learning/lessons/review/useLessonClaimReview';
 import { useReviewDrop, type DroppedSource } from '@/features/learning/lessons/review/useReviewDrop';
 import { useReviewSelection } from '@/features/learning/lessons/review/useReviewSelection';
-import { EMPTY_LESSON_ATTACH_RUN, lessonAttachRunKey, useSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import { useEvidenceWaitsForIndex } from '@/features/learning/sources/useCourseIndexStatus';
+import { useLessonAttachStatus } from '@/features/learning/sources/useSourceOperations';
 import { useKeyboardShortcuts } from '@/hooks/ui/useKeyboardShortcuts';
 import type { ClaimSupportDto, ContentAddress, TeachingFindingDto } from '@/lib/bindings';
 import { openEditor, useEditorStore } from '@/shared/edits/editorStore';
@@ -76,9 +76,7 @@ export function ClaimReviewScreen({ programId, lessonId, lessonTitle, courseRevi
   const [reader, setReader] = useState<ReaderRequest | null>(null);
   const [legend, setLegend] = useState(false);
   const [narrowView, setNarrowView] = useState<'queue' | 'claim'>('queue');
-  const attachKey = lessonAttachRunKey(programId, lessonId);
-  const attachRun = useSourceRecheckStore((store) => store.attachRuns[attachKey] ?? EMPTY_LESSON_ATTACH_RUN);
-  const clearAttachBanner = useSourceRecheckStore((store) => store.clearLessonAttachBanner);
+  const attachRun = useLessonAttachStatus(programId, lessonId);
 
   const { review, active, ordered, waiting, groups } = session;
   const published = review?.state === 'ready';
@@ -313,13 +311,13 @@ export function ClaimReviewScreen({ programId, lessonId, lessonTitle, courseRevi
       {!sheet && !attachRun.isPending && attachRun.completedBanner && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-2 text-sm text-text-primary sm:px-6">
           <span>{attachRun.completedBanner}</span>
-          <button type="button" onClick={() => clearAttachBanner(programId, lessonId)} className="text-xs font-medium text-text-muted underline">Dismiss</button>
+          <button type="button" onClick={attachRun.clearBanner} className="text-xs font-medium text-text-muted underline">Dismiss</button>
         </div>
       )}
       {!sheet && !attachRun.isPending && !attachRun.backendPending && attachRun.error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-danger-muted px-4 py-2 text-xs text-danger-fg sm:px-6">
           <span>{attachRun.error}</span>
-          <button type="button" onClick={() => clearAttachBanner(programId, lessonId)} className="font-medium underline">Dismiss</button>
+          <button type="button" onClick={attachRun.clearBanner} className="font-medium underline">Dismiss</button>
         </div>
       )}
       {legend && <section aria-label="Keyboard keys" className="border-b border-border-subtle bg-surface px-4 py-3 sm:px-6">

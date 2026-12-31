@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conflictPolicyOption, DEFAULT_CONFLICT_POLICY } from '@/features/learning/portability/conflictPolicies';
 import { PortabilityPanel } from '@/features/learning/portability/PortabilityPanel';
-import { resetPortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { deferred } from '@/tests/helpers/deferred';
 
 const mocks = vi.hoisted(() => ({ open: vi.fn(), workspace: vi.fn(), exportPack: vi.fn(), saveAs: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), showInFolder: vi.fn(), onImported: vi.fn() }));
@@ -30,8 +29,7 @@ const notice = (overrides: Record<string, unknown> = {}) => ({ staysBehind: [], 
 const workspace = (overrides: Record<string, unknown> = {}) => ({ programId: 'program-1', exports: [], importPreviews: [], imports: [], sourceWorkspace: { programId: 'program-1', sources: [] }, exportNotice: notice(), ...overrides });
 const exportRow = (destinationPath: string) => ({ id: 'export-1', programId: 'program-1', destinationPath, manifest: manifest(), createdAt: 1_790_000_000_000 });
 
-function renderPanel() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+function renderPanel(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } })) {
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   return render(<PortabilityPanel programId="program-1" onImported={mocks.onImported} />, { wrapper });
 }
@@ -39,7 +37,6 @@ function renderPanel() {
 describe('Learning Studio portable packs', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPortabilityRunStore();
     mocks.open.mockResolvedValue('/tmp/evidence.sourcework-learning');
     mocks.workspace.mockResolvedValue(ok(workspace()));
     mocks.exportPack.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.sourcework-learning')] })));
@@ -209,13 +206,14 @@ describe('Learning Studio portable packs', () => {
     const user = userEvent.setup();
     const exporting = deferred<ReturnType<typeof ok>>();
     mocks.exportPack.mockReturnValueOnce(exporting.promise);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
 
-    const view1 = renderPanel();
+    const view1 = renderPanel(client);
     await user.click(await screen.findByRole('button', { name: 'Export to app folder' }));
     expect(screen.getByRole('button', { name: 'Creating course file…' })).toBeDisabled();
     view1.unmount();
 
-    const view2 = renderPanel();
+    const view2 = renderPanel(client);
     expect(await screen.findByRole('button', { name: 'Creating course file…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save to…' })).toBeDisabled();
     await act(async () => {
@@ -224,7 +222,7 @@ describe('Learning Studio portable packs', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Course file saved to /managed/learning/evidence.sourcework-learning');
     view2.unmount();
 
-    renderPanel();
+    renderPanel(client);
     expect(await screen.findByText('Course file saved to /managed/learning/evidence.sourcework-learning')).toBeVisible();
     expect(mocks.exportPack).toHaveBeenCalledTimes(1);
   });

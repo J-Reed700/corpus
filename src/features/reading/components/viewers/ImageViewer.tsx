@@ -1,9 +1,8 @@
 import { type FC, useEffect, useState } from 'react';
 
-import DOMPurify from 'dompurify';
-
 import { useApi } from '@/contexts/ApiContext';
 import { readSourceBytes } from '@/features/reading/hooks/readSourceFile';
+import { sanitizeSvg } from '@/shared/sanitize/sanitize';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
 import { assetUrl } from '@/utils/files/assetUrl';
 
@@ -13,15 +12,8 @@ interface ImageViewerProps {
   mimeType?: string;
 }
 
-const SVG_SANITIZE_CONFIG = {
-  USE_PROFILES: { svg: true, svgFilters: true },
-  ADD_TAGS: ['use'], // Allow safe SVG tags
-  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'foreignObject'],
-  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
-};
-
 function sanitizeSvgToObjectUrl(svgText: string): string {
-  const clean = DOMPurify.sanitize(svgText, SVG_SANITIZE_CONFIG);
+  const clean = sanitizeSvg(svgText);
   const blob = new Blob([clean], { type: 'image/svg+xml' });
   return URL.createObjectURL(blob);
 }

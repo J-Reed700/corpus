@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
 import type { SynthesisScope } from '@/features/journal/components/SynthesizePopover';
 import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
 import type { JournalNotify } from '@/features/journal/hooks/useJournalNotice';
@@ -39,6 +40,7 @@ export function useJournalSynthesis(options: {
   setSearchParams: SetURLSearchParams;
 }) {
   const { activeNote, entries, pinnedIds, selectedId, notify, searchParams, setSearchParams } = options;
+  const api = useApi();
   const queryClient = useQueryClient();
 
   const selectSynthesisTargets = useCallback(
@@ -79,10 +81,11 @@ export function useJournalSynthesis(options: {
         },
         // Capture the destination at start, even if the user changes pages.
         destination: scope === 'week' ? { kind: 'week', title: weekPageTitle() } : { kind: 'note', noteId: activeNote.id },
-      }, queryClient);
+      }, queryClient, api);
     },
     [
       activeNote,
+      api,
       notify,
       queryClient,
       selectSynthesisTargets,

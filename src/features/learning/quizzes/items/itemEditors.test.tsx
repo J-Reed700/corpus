@@ -4,9 +4,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { formItem } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { itemRegistry } from '@/features/learning/quizzes/items/itemRegistry';
 import { draftOf, isAnswered, responseOf, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
-import { formItem } from '@/features/learning/quizzes/quizTestData';
 import type { LearningAssessmentFormItemDto } from '@/lib/bindings';
 
 vi.mock('@/components/TiptapEditor', () => ({ TiptapViewer: ({ content }: { content: string }) => <div>{content}</div> }));

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { COMMAND_PLUGINS } from '@/shared/ipc/routes.generated';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import { mockIPC } from '@/tests/setup/setup';
 
 import { backupApi } from './client';
-import { useRestoreLockoutStore } from '../restoreLockoutStore';
 
 const lastCall = () => mockIPC.mock.calls.at(-1) as [string, Record<string, unknown>];
 

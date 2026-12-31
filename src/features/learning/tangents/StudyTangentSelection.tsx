@@ -1,5 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Copy, GitBranch } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -9,7 +8,7 @@ import { Button } from '@/components/ui/primitives/button';
 import type { LearningTangentDto } from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 
-import '@/features/chat/components/tangents/tangents.css';
+import '@/shared/styles/tangents.css';
 
 export interface StartStudyTangentParams {
   moduleId: string;

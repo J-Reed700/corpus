@@ -42,37 +42,3 @@ export async function apiCall<C extends CommandName>(
     };
   }
 }
-
-export function unwrapNestedApiResult<T>(
-  response: ApiResult<unknown>,
-  fallbackError: string,
-): ApiResult<T> {
-  if (!response.ok) {
-    return response as unknown as ApiResult<T>;
-  }
-
-  const payload = response.data as Record<string, unknown> | null;
-  if (
-    payload &&
-    typeof payload === 'object' &&
-    Object.prototype.hasOwnProperty.call(payload, 'ok') &&
-    typeof payload.ok === 'boolean'
-  ) {
-    if (payload.ok === true) {
-      return { ok: true, data: payload.data as T };
-    }
-
-    const nestedError = (payload.error ?? {}) as Record<string, unknown>;
-    const details = parseApiError({
-      code: nestedError.code,
-      message:
-        typeof nestedError.message === 'string'
-          ? nestedError.message
-          : fallbackError,
-      details: nestedError.details,
-    });
-    return { ok: false, error: details.message, details };
-  }
-
-  return { ok: true, data: response.data as T };
-}

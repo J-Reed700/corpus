@@ -1,9 +1,15 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
-import { resetCodingBuildStore, useCodingBuildStore } from '@/features/learning/practice/kinds/program/codingBuildStore';
+import {
+  codingBuildJobEventsKey,
+  codingBuildSessionMutationKey,
+  codingBuildStartMutationKey,
+  getCodingBuildHandle,
+} from '@/features/learning/practice/kinds/program/useCodingBuild';
 import type * as Wire from '@/lib/bindings';
 
 import { PracticeHome, type PracticeHomeProps } from './PracticeHome';
@@ -52,16 +58,22 @@ function homeProps(overrides: Partial<PracticeHomeProps> = {}): PracticeHomeProp
   };
 }
 
-function show(overrides: Partial<PracticeHomeProps> = {}) {
+function show(
+  overrides: Partial<PracticeHomeProps> = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } }),
+) {
   const props = homeProps(overrides);
-  render(<PracticeHome {...props} />);
-  return props;
+  const view = render(
+    <QueryClientProvider client={client}>
+      <PracticeHome {...props} />
+    </QueryClientProvider>,
+  );
+  return { ...view, ...props, client };
 }
 
 const cardTitles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent?.trim());
 
 beforeEach(() => {
-  resetCodingBuildStore();
   data.profile = profile();
   data.fit = fitOf('fits');
   data.due = [];
@@ -86,7 +98,7 @@ describe('PracticeHome', () => {
 
   it('names code only when the course teaches it', () => {
     data.fit = fitOf('does_not_fit');
-    const { unmount } = render(<PracticeHome {...homeProps()} />);
+    const { unmount } = show();
     for (const card of screen.getAllByRole('article')) expect(card.textContent).not.toMatch(/code|coding|debugging|system design/i);
     unmount();
 
@@ -198,32 +210,60 @@ describe('PracticeHome', () => {
       revision: 1,
     };
     const onResumeBuild = vi.fn();
-    show({ onResumeBuild });
+    const { client } = show({ onResumeBuild });
     const banner = screen.getByRole('region', { name: 'Coding build status' });
     expect(banner).toHaveTextContent('Building your coding problem…');
     await user.click(within(banner).getByRole('button', { name: 'Open build' }));
-    expect(useCodingBuildStore.getState().handles['course-1']?.jobId).toBe('job-99');
+    expect(getCodingBuildHandle(client, 'course-1')?.jobId).toBe('job-99');
     expect(onResumeBuild).toHaveBeenCalled();
   });
 
   it('surfaces a failed coding build banner and lets the learner dismiss it', async () => {
     const user = userEvent.setup();
-    useCodingBuildStore.setState({
-      handles: {
-        'course-1': {
-          programId: 'course-1',
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+    client.setQueryData<Record<string, Wire.JobDto>>(codingBuildJobEventsKey('course-1'), {
+      'job-1': {
+        id: 'job-1',
+        kind: 'learning.practice_build',
+        subjectId: 'course-1:coding',
+        status: 'failed',
+        progressCurrent: 1,
+        progressTotal: 3,
+        progressMessage: '',
+        activity: null,
+        resultRef: null,
+        errorCode: null,
+        error: 'Tests did not pass.',
+        retryOfJobId: null,
+        retryCount: 0,
+        retryNotBefore: null,
+        createdAt: 1,
+        startedAt: 1,
+        finishedAt: 2,
+        revision: 1,
+      },
+    });
+    client.getMutationCache().build(
+      client,
+      { mutationKey: codingBuildStartMutationKey('course-1') },
+      {
+        context: undefined,
+        data: { jobId: 'job-1' },
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        isPaused: false,
+        status: 'success',
+        submittedAt: Date.now(),
+        variables: {
           choice: { form: 'build', setting: 'coached', language: 'python', difficulty: 'easy' },
           operationId: 'op-1',
           startOperationId: 'sop-1',
-          jobId: 'job-1',
-          step: 1,
-          phase: { kind: 'failed', message: 'Tests did not pass.', stage: 'build' },
-          activityId: null,
-          seenJobs: {},
+          token: 0,
         },
       },
-    });
-    show();
+    );
+    show({}, client);
     const banner = screen.getByRole('region', { name: 'Coding build status' });
     expect(banner).toHaveTextContent('Tests did not pass.');
     await user.click(within(banner).getByRole('button', { name: 'Dismiss' }));
@@ -232,27 +272,44 @@ describe('PracticeHome', () => {
 
   it('lets the learner dismiss a ready coding build banner', async () => {
     const user = userEvent.setup();
-    useCodingBuildStore.setState({
-      handles: {
-        'course-1': {
-          programId: 'course-1',
-          choice: { form: 'build', setting: 'coached', language: 'python', difficulty: 'easy' },
-          operationId: 'op-1',
-          startOperationId: 'sop-1',
-          jobId: 'job-1',
-          step: 3,
-          phase: { kind: 'ready', sessionId: 'session-old' },
-          activityId: 'activity-1',
-          seenJobs: {},
-        },
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+    const choice = { form: 'build' as const, setting: 'coached' as const, language: 'python', difficulty: 'easy' as const };
+    client.getMutationCache().build(
+      client,
+      { mutationKey: codingBuildStartMutationKey('course-1') },
+      {
+        context: undefined,
+        data: { jobId: 'job-1' },
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        isPaused: false,
+        status: 'success',
+        submittedAt: Date.now(),
+        variables: { choice, operationId: 'op-1', startOperationId: 'sop-1', token: 0 },
       },
-    });
-    show();
+    );
+    client.getMutationCache().build(
+      client,
+      { mutationKey: codingBuildSessionMutationKey('course-1') },
+      {
+        context: undefined,
+        data: { sessionId: 'session-old' },
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        isPaused: false,
+        status: 'success',
+        submittedAt: Date.now(),
+        variables: { startOperationId: 'sop-1', activityId: 'activity-1', choice, token: 0 },
+      },
+    );
+    show({}, client);
     const banner = screen.getByRole('region', { name: 'Coding build status' });
     expect(banner).toHaveTextContent('Your coding problem is ready.');
     expect(within(banner).getByRole('button', { name: 'Open problem' })).toBeVisible();
     await user.click(within(banner).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('region', { name: 'Coding build status' })).not.toBeInTheDocument();
-    expect(useCodingBuildStore.getState().handles['course-1']).toBeUndefined();
+    expect(getCodingBuildHandle(client, 'course-1')).toBeUndefined();
   });
 });

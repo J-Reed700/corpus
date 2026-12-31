@@ -34,6 +34,7 @@ import {
   type InlineBlock,
 } from './diffViewBuilder';
 import { NotePreview } from './NotePreview';
+import { useOptionalReviewColumnContext } from './ReviewColumnContext';
 import {
   changeNear,
   pickedToSelection,
@@ -48,38 +49,21 @@ import { placeFloating, type FloatingPlace } from '../model/selectionActions';
 import { sameGeometry, selectionGeometry, type SelectionGeometry } from '../model/selectionSpan';
 import { useReviewViewStore, type DiffMode, type LineSelection } from '../stores/reviewViewStore';
 
+import type { DiffViewHandle } from './columnTypes';
 import type { DiffEdit } from '../model/headEditing';
 
+export type { DiffViewHandle } from './columnTypes';
 export type { DiffEdit } from '../model/headEditing';
 export type { DiffViewMemory, InlineBlock } from './diffViewBuilder';
-
-/** What a column does for the keys that read its diff (design §12.8). */
-export interface DiffViewHandle {
-  /** Moves to the next (1) or previous (-1) change, wrapping at the ends; `false` when the diff has none. */
-  goToChange: (direction: 1 | -1) => boolean;
-  /** Scrolls the column a page down (1) or up (-1). */
-  scrollPage: (direction: 1 | -1) => void;
-  /** Opens the find bar over the column's code. */
-  openSearch: () => void;
-  /**
-   * The change the reader is at, as lines to comment on: the one the cursor is in (where `j` and `k` left it),
-   * else the next after it. `null` when the diff has no change.
-   */
-  currentChange: () => LineSelection | null;
-  /** Scrolls lines of one version to the middle, opening the run of unchanged lines that holds them. */
-  revealLines: (side: Side, startLine: number) => void;
-  /** What the head's editor holds, as the file's text; `null` when this diff is not being edited. */
-  text: () => string | null;
-  /** Saves what the head's editor holds, as ⌘S does there; `false` when this diff is not being edited. */
-  save: () => boolean;
-}
 
 export interface DiffViewProps {
   path: string;
   /** The backend's language name for the file, for when the path alone does not say. */
   language: string | null;
-  mode: DiffMode;
-  wrap: boolean;
+  /** Presentation mode; defaults to `ReviewColumnContext.mode` (or `'unified'`). */
+  mode?: DiffMode;
+  /** Line wrapping; defaults to `ReviewColumnContext.wrap` (or `false`). */
+  wrap?: boolean;
   /** The text of each version; `null` for the one an added or deleted file does not have. */
   base: string | null;
   head: string | null;
@@ -172,6 +156,9 @@ export function DiffView({
   edit = null,
   ref,
 }: DiffViewProps) {
+  const columnContext = useOptionalReviewColumnContext();
+  const effectiveMode = mode ?? columnContext?.mode ?? 'unified';
+  const effectiveWrap = wrap ?? columnContext?.wrap ?? false;
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const builtRef = useRef<BuiltDiffEditors | null>(null);
@@ -191,9 +178,9 @@ export function DiffView({
     [base, head],
   );
   // What the editors' handlers and teardown read, kept current without rebuilding them.
-  const latest = useRef({ onSelect, counts, selection, wrap, wholeFile, memoryKey, memory, onMemory, blocks, onToggleBlock, onAdd, onRevealed, edit });
+  const latest = useRef({ onSelect, counts, selection, wrap: effectiveWrap, wholeFile, memoryKey, memory, onMemory, blocks, onToggleBlock, onAdd, onRevealed, edit });
   useLayoutEffect(() => {
-    latest.current = { onSelect, counts, selection, wrap, wholeFile, memoryKey, memory, onMemory, blocks, onToggleBlock, onAdd, onRevealed, edit };
+    latest.current = { onSelect, counts, selection, wrap: effectiveWrap, wholeFile, memoryKey, memory, onMemory, blocks, onToggleBlock, onAdd, onRevealed, edit };
   });
   // Typing in the head is a build of the editors, not a change inside them; `revision` asks for another build from the owner's text.
   const editable = edit !== null;
@@ -262,7 +249,7 @@ export function DiffView({
       host,
       path,
       language,
-      mode,
+      mode: effectiveMode,
       wrap: latest.current.wrap,
       base: shown.base,
       head: shown.head,
@@ -274,7 +261,7 @@ export function DiffView({
           return;
         }
         const range = inRound(side, picked);
-        choose(mode === 'unified' && !sided ? { kind: 'unified', head: range, removed: null } : { kind: 'editor', side, range });
+        choose(effectiveMode === 'unified' && !sided ? { kind: 'unified', head: range, removed: null } : { kind: 'editor', side, range });
       },
       pickRemoved: (range) => choose(range ? { kind: 'unified', head: null, removed: range } : null),
       blockHost,
@@ -303,7 +290,7 @@ export function DiffView({
       built.scrollTo(kept.scrollTop);
     }
     paintSelection(built, path, latest.current.selection);
-    applyBlocks(built, latest.current.blocks, diff, mode);
+    applyBlocks(built, latest.current.blocks, diff, effectiveMode);
     measureSpan();
 
     return () => {
@@ -316,30 +303,30 @@ export function DiffView({
       setContainers(NO_CONTAINERS);
       setPreview(null);
     };
-  }, [path, language, mode, shown.base, shown.head, diff, editable, revision, measureSpan, moved]);
+  }, [path, language, effectiveMode, shown.base, shown.head, diff, editable, revision, measureSpan, moved]);
 
   // Opening the unchanged lines, or folding them, keeps the editors: what is drawn in them and where the reader is stay.
   useLayoutEffect(() => {
     const built = builtRef.current;
     if (!built || built.wholeFile === wholeFile) return;
     built.setWholeFile(wholeFile);
-    if (!wholeFile) applyBlocks(built, latest.current.blocks, diff, mode, true);
+    if (!wholeFile) applyBlocks(built, latest.current.blocks, diff, effectiveMode, true);
     measureSpan();
-  }, [diff, measureSpan, mode, wholeFile]);
+  }, [diff, effectiveMode, measureSpan, wholeFile]);
 
   // Before the frame is drawn, as the editors' own build is: a block the render adds or moves is placed in the
   // frame its content is drawn in, not the one after.
   useLayoutEffect(() => {
-    if (builtRef.current) applyBlocks(builtRef.current, blocks, diff, mode);
-  }, [blocks, diff, mode]);
+    if (builtRef.current) applyBlocks(builtRef.current, blocks, diff, effectiveMode);
+  }, [blocks, diff, effectiveMode]);
 
   useEffect(() => {
     if (reveal !== null && builtRef.current && revealBlock(builtRef.current, reveal)) latest.current.onRevealed?.(reveal);
   }, [reveal, blocks]);
 
   useEffect(() => {
-    for (const { view } of builtRef.current?.editors ?? []) view.dispatch({ effects: wrapSlot.reconfigure(wrapping(wrap)) });
-  }, [wrap]);
+    for (const { view } of builtRef.current?.editors ?? []) view.dispatch({ effects: wrapSlot.reconfigure(wrapping(effectiveWrap)) });
+  }, [effectiveWrap]);
 
   useEffect(() => {
     if (builtRef.current) paintSelection(builtRef.current, path, selection);
@@ -407,7 +394,7 @@ export function DiffView({
   return (
     <>
       <div ref={frameRef} className="review-diff-frame">
-        <div ref={hostRef} className={`review-diff review-diff--${mode} h-full min-h-0`} />
+        <div ref={hostRef} className={`review-diff review-diff--${effectiveMode} h-full min-h-0`} />
         {floating && place && (
           <div
             className="review-floating"

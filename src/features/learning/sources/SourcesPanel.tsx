@@ -1,21 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, FileText, Globe2, Plus, RefreshCw, Search, ShieldAlert, Upload, X } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, FileText, Globe2, Plus, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 
-
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
-import { useApi } from '@/contexts/ApiContext';
 import { progressLine, recheckLine } from '@/features/learning/lessons/review/claimReviewCopy';
 import { addedByLabel } from '@/features/learning/lessons/review/claimReviewPresentation';
-import { LearningDocumentPicker, type LearningDocumentSelection } from '@/features/learning/sources/LearningDocumentPicker';
+import { AddSourceModal } from '@/features/learning/sources/AddSourceModal';
 import { SavedSourcePreview } from '@/features/learning/sources/SavedSourcePreview';
 import { SourceCleanup } from '@/features/learning/sources/SourceCleanup';
-import {
-  EMPTY_SOURCE_PROGRAM_RUN,
-  type SourceRetryOperation,
-  useSourceRecheckStore,
-} from '@/features/learning/sources/sourceRecheckStore';
 import { SourceTrustSection } from '@/features/learning/sources/trust/SourceTrustSection';
 import { TrustLevelChip } from '@/features/learning/sources/trust/TrustBadge';
 import { LEVEL_WORD, TRUST_LEVELS } from '@/features/learning/sources/trust/trustPresentation';
@@ -23,49 +14,40 @@ import { useSourceTrust } from '@/features/learning/sources/trust/useSourceTrust
 import {
   useLearningSourceVersion,
   useLearningSourceWorkspace,
-  useSearchLearningSources,
 } from '@/features/learning/sources/useLearningSources';
 import { useSavedSourceReader } from '@/features/learning/sources/useSavedSourceReader';
+import {
+  isLegacySource,
+  SOURCE_PAGE_SIZES,
+  useSourceListState,
+} from '@/features/learning/sources/useSourceListState';
+import {
+  type SourceRetryOperation,
+  useSourceProgramOperations,
+} from '@/features/learning/sources/useSourceOperations';
 import { useReaderClosesWithOwner } from '@/features/reading';
 import type {
-  ClaimAttachProgressDto,
   LearningSourceLibraryItemDto,
   LearningSourcePolicy,
   LearningTrustLevel,
 } from '@/lib/bindings';
-import { newId, unwrap } from '@/lib/contracts/apiResult';
+import { newId } from '@/lib/contracts/apiResult';
 
-type AddKind = 'web' | 'document' | 'paste';
-type Filter = 'all' | 'updates' | 'pinned' | 'attention';
-type RetryOperation = SourceRetryOperation;
-type AddRetryOperation = Extract<SourceRetryOperation, { kind: 'add-web' | 'add-document' | 'add-text' }>;
+export { SOURCE_PAGE_SIZE_KEY, SOURCE_PAGE_SIZES } from '@/features/learning/sources/useSourceListState';
+
 const EMPTY_SOURCES: LearningSourceLibraryItemDto[] = [];
-/** How many sources the Library list shows at once; the choice is kept across programs and restarts. */
-export const SOURCE_PAGE_SIZES = [10, 25, 50, 100] as const;
-export const SOURCE_PAGE_SIZE_KEY = 'studio.sources.pageSize';
 const PAGER_BUTTON = 'grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-text-muted transition-colors hover:border-border-strong hover:text-text-primary disabled:opacity-40 disabled:hover:text-text-muted';
-
-function readPageSize(): number {
-  try {
-    const saved = Number(localStorage.getItem(SOURCE_PAGE_SIZE_KEY));
-    return (SOURCE_PAGE_SIZES as readonly number[]).includes(saved) ? saved : SOURCE_PAGE_SIZES[0];
-  } catch { return SOURCE_PAGE_SIZES[0]; }
-}
-function writePageSize(size: number) {
-  try { localStorage.setItem(SOURCE_PAGE_SIZE_KEY, String(size)); } catch { /* The choice still holds until the panel closes. */ }
-}
 
 function date(value: number) { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? 'Date unavailable' : parsed.toLocaleString(); }
 function sourceTitle(source: LearningSourceLibraryItemDto) { return source.activeVersion?.title ?? source.pendingVersion?.title ?? source.requestedUrl ?? (source.kind === 'document' ? 'Library document' : 'Untitled source'); }
 function statusLabel(source: LearningSourceLibraryItemDto) {
   if (source.pendingVersionId) return 'Update available';
   if (source.latestCheck?.status === 'failed') return 'Check failed';
-  if (source.activeVersion?.truncated || source.activeVersion?.extractionVersion.toLowerCase().includes('legacy')) return 'Incomplete capture';
+  if (isLegacySource(source)) return 'Incomplete capture';
   if (source.freshnessPolicy === 'fixed') return 'Pinned snapshot';
   if (source.activeVersion) return 'Stored for offline reading';
   return 'No saved version';
 }
-function isLegacy(source: LearningSourceLibraryItemDto) { return Boolean(source.activeVersion?.truncated || source.activeVersion?.extractionVersion.toLowerCase().includes('legacy')); }
 function prettyPolicy(policy: LearningSourcePolicy) { return policy === 'before_use' ? 'Before use' : policy === 'fixed' ? 'Fixed snapshot' : 'Manual checks'; }
 
 export function SourcesPanel({ programId, active = true, onOpenReview }: {
@@ -74,89 +56,51 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
   /** Opens the review of the course's held lessons, after a new source re-checked their claims. */
   onOpenReview?: () => void;
 }) {
-  const api = useApi();
-  const client = useQueryClient();
   const workspace = useLearningSourceWorkspace(programId);
-  const runState = useSourceRecheckStore((store) => store.programRuns[programId] ?? EMPTY_SOURCE_PROGRAM_RUN);
-  const setCheckWaitingInStore = useSourceRecheckStore((store) => store.setCheckWaiting);
-  const setDismissedInStore = useSourceRecheckStore((store) => store.setDismissed);
-  const runProgramOperation = useSourceRecheckStore((store) => store.runProgramOperation);
-  const retryProgramOperation = useSourceRecheckStore((store) => store.retryProgramOperation);
-
-  const { busy: mutationBusy, checkWaiting, recheckProgress, recheck, error: runError, conflict: runConflict, retryKind, retryItem, dismissed } = runState;
-  const setCheckWaiting = (value: boolean) => setCheckWaitingInStore(programId, value);
-  const setDismissed = (value: boolean) => setDismissedInStore(programId, value);
+  const {
+    busy: mutationBusy,
+    checkWaiting,
+    recheckProgress,
+    recheck,
+    error: runError,
+    conflict: runConflict,
+    retryKind,
+    retryItem,
+    dismissed,
+    setCheckWaiting,
+    setDismissed,
+    runOperation,
+    retryOperation: retryStoredOperation,
+  } = useSourceProgramOperations(programId);
 
   const [selectedId, setSelectedId] = useState('');
   const [selectedVersionId, setSelectedVersionId] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
   const reader = useSavedSourceReader(programId);
   const readerOwner = `sources:${programId}`;
   useReaderClosesWithOwner(readerOwner);
-  const [filter, setFilter] = useState<Filter>('all');
-  const [levelFilter, setLevelFilter] = useState<LearningTrustLevel | 'any'>('any');
-  const [query, setQuery] = useState('');
-  const [searchText, setSearchText] = useState('');
-  const [pageSize, setPageSize] = useState(readPageSize);
-  // The page belongs to one filter and search; changing either starts again at page 1.
-  const [listPage, setListPage] = useState(() => ({ key: `${filter}\n${levelFilter}\n${query}`, page: 1 }));
-  const [addOpen, setAddOpen] = useState(false);
-  const [addKind, setAddKind] = useState<AddKind>('web');
-  const [webUrl, setWebUrl] = useState('');
-  const [webPolicy, setWebPolicy] = useState<LearningSourcePolicy>('manual');
-  const [selectedDocuments, setSelectedDocuments] = useState<LearningDocumentSelection[]>([]);
-  const [pasteTitle, setPasteTitle] = useState('');
-  const [pastePublisher, setPastePublisher] = useState('');
-  const [pasteText, setPasteText] = useState('');
-  const [formError, setFormError] = useState('');
-  const preparedAddRef = useRef<AddRetryOperation | null>(null);
-  const lastItemRef = useRef<RetryOperation | null>(retryItem);
-  if (retryItem && retryItem !== lastItemRef.current) lastItemRef.current = retryItem;
+
+  const lastItemRef = useRef<SourceRetryOperation | null>(retryItem);
+  useLayoutEffect(() => {
+    if (retryItem) lastItemRef.current = retryItem;
+  }, [retryItem]);
 
   const operationMessage = dismissed ? '' : (runError ?? '');
   const reloadRequired = !dismissed && runConflict;
   const retryOperation = operationMessage && retryItem ? { kind: retryKind ?? '' } : null;
   const addTriggerRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
-  const executeSourceOperation = (
-    operation: SourceRetryOperation,
-    onProgress: (update: ClaimAttachProgressDto) => void,
-  ) => {
-    const waitingCheck = { checkWaiting, onProgress };
-    switch (operation.kind) {
-      case 'add-web':
-        return api.addLearningWebSource(operation.request, waitingCheck).then(unwrap);
-      case 'add-document':
-        return api.addLearningDocumentSource(operation.request, waitingCheck).then(unwrap);
-      case 'add-text':
-        return api.addLearningTextSource(operation.request, waitingCheck).then(unwrap);
-      case 'refresh':
-        return api.refreshLearningSource(operation.request).then(unwrap);
-      case 'adopt':
-        return api.adoptLearningSourceVersion(operation.request).then(unwrap);
-      case 'policy':
-        return api.updateLearningSourcePolicy(operation.request).then(unwrap);
-    }
-  };
-
-  useEffect(() => { const timer = window.setTimeout(() => setQuery(searchText.trim()), 220); return () => window.clearTimeout(timer); }, [searchText]);
-  useLayoutEffect(() => {
-    if (!addOpen) return;
-    // A new material type puts focus on its first field.
-    dialogRef.current?.querySelector<HTMLElement>('[data-add-focus]')?.focus();
-  }, [addOpen, addKind]);
   const sources = useMemo(() => workspace.data?.sources ?? EMPTY_SOURCES, [workspace.data?.sources]);
-  const totalVersionCount = useMemo(
-    () => sources.reduce((sum, source) => sum + Math.max(1, source.versions.length), 0),
-    [sources],
-  );
-  const search = useSearchLearningSources(query ? { programId, query, limit: Math.max(totalVersionCount, 200) } : null);
+
   useEffect(() => {
     if (!sources.length) { setSelectedId(''); setSelectedVersionId(''); return; }
     if (!sources.some((item) => item.id === selectedId)) {
-      const first = sources[0]; setSelectedId(first.id); setSelectedVersionId(first.activeVersionId ?? first.pendingVersionId ?? '');
+      const first = sources[0];
+      setSelectedId(first.id);
+      setSelectedVersionId(first.activeVersionId ?? first.pendingVersionId ?? '');
     }
   }, [sources, selectedId]);
+
   const selected = sources.find((source) => source.id === selectedId) ?? null;
   const selectedVersion = selected?.versions.find((item) => item.id === selectedVersionId) ?? null;
   const detailRequest = active && selected && selectedVersionId ? { programId, sourceId: selected.id, versionId: selectedVersionId } : null;
@@ -164,73 +108,49 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
   // Levels as the gate reads them, from judgements already made (§19).
   const trust = useSourceTrust(active ? { programId, sourceIds: [], claim: null, includeImpact: false } : null);
   const trustBySource = useMemo(() => new Map((trust.data?.sources ?? []).map((entry) => [entry.sourceId, entry])), [trust.data]);
+
+  const {
+    filter,
+    setFilter,
+    levelFilter,
+    setLevelFilter,
+    query,
+    searchText,
+    setSearchText,
+    search,
+    visibleSources,
+    pageSources,
+    page,
+    pageCount,
+    pageStart,
+    pageSize,
+    goToPage,
+    changePageSize,
+    counts,
+  } = useSourceListState({ programId, sources, trustBySource });
+
   const titleOfVersion = (versionId: string) => {
     const owner = sources.find((source) => source.versions.some((version) => version.id === versionId));
     return owner?.versions.find((version) => version.id === versionId)?.title ?? (owner ? sourceTitle(owner) : null);
   };
-  const visibleSources = useMemo(() => {
-    const haystack = query ? new Set((search.data ?? []).map((result) => result.sourceId)) : null;
-    return sources.filter((source) => {
-      if (filter === 'updates' && !source.pendingVersionId) return false;
-      if (filter === 'pinned' && source.freshnessPolicy !== 'fixed') return false;
-      if (filter === 'attention' && source.latestCheck?.status !== 'failed' && !source.pendingVersionId && !isLegacy(source)) return false;
-      if (levelFilter !== 'any' && trustBySource.get(source.id)?.trust.level !== levelFilter) return false;
-      return !haystack || haystack.has(source.id);
-    });
-  }, [filter, levelFilter, query, search.data, sources, trustBySource]);
-  const listKey = `${filter}\n${levelFilter}\n${query}`;
-  if (listPage.key !== listKey) setListPage({ key: listKey, page: 1 });
-  const pageCount = Math.max(1, Math.ceil(visibleSources.length / pageSize));
-  const page = Math.min(listPage.key === listKey ? listPage.page : 1, pageCount);
-  const pageStart = (page - 1) * pageSize;
-  const pageSources = visibleSources.slice(pageStart, pageStart + pageSize);
-  const goToPage = (next: number) => setListPage({ key: listKey, page: Math.min(Math.max(1, next), pageCount) });
-  const changePageSize = (size: number) => {
-    writePageSize(size);
-    setPageSize(size);
-    // Keep the first source on screen in view rather than jumping back to the start.
-    setListPage({ key: listKey, page: Math.floor(pageStart / size) + 1 });
-  };
-
-  const counts = {
-    downloaded: sources.filter((source) => Boolean(source.activeVersionId)).length,
-    pinned: sources.filter((source) => source.freshnessPolicy === 'fixed').length,
-    updates: sources.filter((source) => Boolean(source.pendingVersionId)).length,
-    failed: sources.filter((source) => source.latestCheck?.status === 'failed').length,
-    legacy: sources.filter(isLegacy).length,
-  };
 
   const perform = async (
-    candidate: RetryOperation,
+    candidate: SourceRetryOperation,
     options: { closeOnSuccess?: boolean } = {},
   ) => {
     const { closeOnSuccess = true } = options;
     const previous = lastItemRef.current;
-    const item: RetryOperation =
+    const item: SourceRetryOperation =
       previous?.kind === candidate.kind && previous.fingerprint === candidate.fingerprint
         ? previous
         : candidate;
     lastItemRef.current = item;
-    const ok = await runProgramOperation(programId, client, item, executeSourceOperation);
+    const ok = await runOperation(item);
     if (ok) {
       lastItemRef.current = null;
       if (closeOnSuccess && item.kind.startsWith('add-')) setAddOpen(false);
     }
     return ok;
-  };
-
-  const reuseOrCreateAdd = <T extends AddRetryOperation>(
-    kind: T['kind'],
-    fingerprint: string,
-    create: () => T,
-  ): T => {
-    const existing = preparedAddRef.current;
-    if (existing?.kind === kind && existing.fingerprint === fingerprint) {
-      return existing as T;
-    }
-    const created = create();
-    preparedAddRef.current = created;
-    return created;
   };
 
   const openSource = (sourceId: string, versionId?: string) => {
@@ -249,60 +169,6 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
     const versionId = detail.data?.version.id;
     if (!sourceId || !versionId) return;
     void reader.open(readerOwner, [{ sourceId, versionId }], { citing: false });
-  };
-
-  const submitAdd = async () => {
-    setFormError('');
-    if (addKind === 'web') {
-      let url: URL;
-      try { url = new URL(webUrl.trim()); } catch { setFormError('Enter a complete web address, such as https://example.org/article.'); return; }
-      if (!['http:', 'https:'].includes(url.protocol)) { setFormError('Use an http or https web address.'); return; }
-      const input = { programId, url: url.href, freshnessPolicy: webPolicy };
-      const fingerprint = JSON.stringify(input);
-      const operation = reuseOrCreateAdd('add-web', fingerprint, () => ({
-        kind: 'add-web',
-        fingerprint,
-        request: { ...input, sourceId: newId(), versionId: newId(), operationId: newId() },
-      }));
-      const ok = await perform(operation);
-      if (ok) { preparedAddRef.current = null; setWebUrl(''); setAddOpen(false); }
-      return;
-    }
-    if (addKind === 'document') {
-      if (selectedDocuments.length === 0) { setFormError('Choose a document from your Library.'); return; }
-      const remaining = [...selectedDocuments];
-      while (remaining.length > 0) {
-        const current = remaining[0];
-        const input = { programId, documentId: current.id };
-        const fingerprint = JSON.stringify(input);
-        const operation = reuseOrCreateAdd('add-document', fingerprint, () => ({
-          kind: 'add-document',
-          fingerprint,
-          request: { ...input, sourceId: newId(), versionId: newId(), operationId: newId() },
-        }));
-        const ok = await perform(operation, { closeOnSuccess: remaining.length === 1 });
-        if (!ok) {
-          setSelectedDocuments(remaining);
-          return;
-        }
-        preparedAddRef.current = null;
-        remaining.shift();
-      }
-      setSelectedDocuments([]);
-      setAddOpen(false);
-      return;
-    }
-    if (!pasteTitle.trim()) { setFormError('Give this saved text a title.'); return; }
-    if (!pasteText.trim()) { setFormError('Paste some text to save.'); return; }
-    const input = { programId, title: pasteTitle.trim(), publisher: pastePublisher.trim() || null, text: pasteText };
-    const fingerprint = JSON.stringify(input);
-    const operation = reuseOrCreateAdd('add-text', fingerprint, () => ({
-      kind: 'add-text',
-      fingerprint,
-      request: { ...input, sourceId: newId(), versionId: newId(), operationId: newId() },
-    }));
-    const ok = await perform(operation);
-    if (ok) { preparedAddRef.current = null; setPasteTitle(''); setPastePublisher(''); setPasteText(''); setAddOpen(false); }
   };
 
   const runRefresh = async (source: LearningSourceLibraryItemDto) => {
@@ -361,7 +227,7 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
         </div>
         <p className="mt-1 max-w-2xl text-xs leading-5 text-text-secondary">Reference collection used to write and check your lessons. Saved versions remain available for offline reading.</p>
       </div>
-      <button ref={addTriggerRef} type="button" disabled={mutationBusy} onClick={() => { setFormError(''); setDismissed(true); setAddOpen(true); }} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:opacity-50"><Plus size={14} /> Add material</button>
+      <button ref={addTriggerRef} type="button" disabled={mutationBusy} onClick={() => { setDismissed(true); setAddOpen(true); }} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:opacity-50"><Plus size={14} /> Add material</button>
     </header>
 
     {!addOpen && mutationBusy && <p role="status" className="mb-4 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary">{recheckProgress ? progressLine(recheckProgress) : 'Saving source…'}</p>}
@@ -372,7 +238,7 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
 
     <SourceCleanup programId={programId} notSources={workspace.data?.notSources ?? []} unusedResearch={workspace.data?.unusedResearch ?? []} />
 
-    {(operationMessage || reloadRequired) && <div role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger-muted p-4 text-sm text-danger-fg"><p>{reloadRequired ? 'This source changed elsewhere. Reload the latest version before trying again.' : operationMessage}</p><div className="mt-3 flex flex-wrap gap-2">{retryOperation && !reloadRequired && <button type="button" onClick={() => void retryProgramOperation(programId, client, executeSourceOperation)} className="inline-flex h-8 items-center rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover">Try again</button>}{reloadRequired && <button type="button" disabled={workspace.isFetching} onClick={() => { void workspace.refetch().then((result) => { if (!result.isError) setDismissed(true); }); }} className="inline-flex h-8 items-center rounded-lg border border-danger/40 bg-surface px-3.5 text-xs font-medium text-danger-fg hover:bg-surface-raised disabled:opacity-50">Reload sources</button>}</div></div>}
+    {(operationMessage || reloadRequired) && <div role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger-muted p-4 text-sm text-danger-fg"><p>{reloadRequired ? 'This source changed elsewhere. Reload the latest version before trying again.' : operationMessage}</p><div className="mt-3 flex flex-wrap gap-2">{retryOperation && !reloadRequired && <button type="button" onClick={() => void retryStoredOperation()} className="inline-flex h-8 items-center rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover">Try again</button>}{reloadRequired && <button type="button" disabled={workspace.isFetching} onClick={() => { void workspace.refetch().then((result) => { if (!result.isError) setDismissed(true); }); }} className="inline-flex h-8 items-center rounded-lg border border-danger/40 bg-surface px-3.5 text-xs font-medium text-danger-fg hover:bg-surface-raised disabled:opacity-50">Reload sources</button>}</div></div>}
 
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(230px,0.36fr)_minmax(0,1fr)]">
       <aside className="min-w-0 rounded-xl border border-border-subtle bg-surface p-4">
@@ -406,8 +272,8 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
           <label className="ml-auto flex items-center gap-1.5 text-xxs text-text-muted">Show<select aria-label="Sources per page" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))} className="h-6 rounded-md border border-border-default bg-surface pl-1.5 pr-6 text-xxs text-text-primary">{SOURCE_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select>per page</label>
         </div>}
         <div className="mt-3 space-y-1" aria-label="Source list">{pageSources.map((source) => {
-          const title = sourceTitle(source); const status = statusLabel(source); const active = selectedId === source.id;
-          return <button key={source.id} type="button" onClick={() => openSource(source.id)} aria-current={active ? 'true' : undefined} className={`w-full min-w-0 rounded-lg border px-2.5 py-2.5 text-left transition-colors ${active ? 'border-accent/40 bg-accent-muted/35' : 'border-transparent hover:border-border-subtle hover:bg-surface-raised/60'}`}><span className="flex min-w-0 items-center gap-2.5"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface-sunken text-accent">{source.kind === 'web' ? <Globe2 size={14} /> : source.kind === 'document' ? <BookOpen size={14} /> : <FileText size={14} />}</span><span className="min-w-0 flex-1"><span className="block truncate text-ui font-medium text-text-primary">{title}</span><span className="mt-0.5 block truncate text-xxs text-text-muted">{status}</span><span className="mt-1 flex flex-wrap gap-1"><span className="inline-block rounded-full border border-border-subtle px-1.5 py-px text-xxs text-text-secondary">{addedByLabel(source.addedBy, source.kind)}</span>{trustBySource.get(source.id) && <TrustLevelChip trust={trustBySource.get(source.id)!.trust} />}</span></span><ChevronRight size={14} className="shrink-0 text-text-muted" /></span></button>;
+          const title = sourceTitle(source); const status = statusLabel(source); const isCurrent = selectedId === source.id;
+          return <button key={source.id} type="button" onClick={() => openSource(source.id)} aria-current={isCurrent ? 'true' : undefined} className={`w-full min-w-0 rounded-lg border px-2.5 py-2.5 text-left transition-colors ${isCurrent ? 'border-accent/40 bg-accent-muted/35' : 'border-transparent hover:border-border-subtle hover:bg-surface-raised/60'}`}><span className="flex min-w-0 items-center gap-2.5"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface-sunken text-accent">{source.kind === 'web' ? <Globe2 size={14} /> : source.kind === 'document' ? <BookOpen size={14} /> : <FileText size={14} />}</span><span className="min-w-0 flex-1"><span className="block truncate text-ui font-medium text-text-primary">{title}</span><span className="mt-0.5 block truncate text-xxs text-text-muted">{status}</span><span className="mt-1 flex flex-wrap gap-1"><span className="inline-block rounded-full border border-border-subtle px-1.5 py-px text-xxs text-text-secondary">{addedByLabel(source.addedBy, source.kind)}</span>{trustBySource.get(source.id) && <TrustLevelChip trust={trustBySource.get(source.id)!.trust} />}</span></span><ChevronRight size={14} className="shrink-0 text-text-muted" /></span></button>;
         })}{!visibleSources.length && <p className="rounded-lg bg-surface-sunken/60 p-3.5 text-xs leading-5 text-text-muted">{sources.length ? query ? 'No saved text matches this search and filter.' : 'No sources match this filter.' : 'No materials have been saved to this program yet.'}</p>}</div>
       </aside>
 
@@ -417,7 +283,7 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
           {selected.kind === 'web' && <div className="mt-4 flex min-w-0 flex-wrap items-center gap-3 border-t border-border-subtle pt-3.5"><label htmlFor="source-policy" className="w-full text-xs font-medium text-text-secondary sm:w-auto">Freshness policy</label><select id="source-policy" data-revision={selected.revision} disabled={mutationBusy || workspace.isFetching} value={selected.freshnessPolicy} onChange={(event) => void runPolicy(selected, event.target.value as LearningSourcePolicy)} className="h-8 w-full min-w-0 max-w-full rounded-lg border border-border-default bg-surface pl-3 pr-8 text-xs text-text-primary disabled:opacity-50 sm:w-auto"><option value="fixed">Fixed snapshot · pinned</option><option value="manual">Manual checks</option><option value="before_use">Before use</option></select><span className="min-w-0 flex-1 text-xxs leading-4 text-text-muted">Fixed pins this edition. Manual lets you decide when to check. Before use checks web sources before lesson preparation. A check cannot prove when the publisher last changed a page.</span></div>}
           {selected.pendingVersion && <section aria-label="Available update" className="mt-4 rounded-xl border border-warning/25 bg-warning-muted/35 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xxs font-semibold uppercase tracking-wider text-warning-fg">Update available · saved edition stays active</div><p className="mt-1 text-xs leading-5 text-text-secondary">Compare the saved text before choosing whether future lesson preparation should use this version.</p></div><button type="button" disabled={mutationBusy} onClick={() => setSelectedVersionId(selected.pendingVersionId!)} className="inline-flex h-8 items-center rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:border-border-strong disabled:opacity-50">Review update</button></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border-subtle bg-surface p-3"><div className="text-xxs font-semibold uppercase tracking-wider text-text-muted">Current edition · v{selected.activeVersion?.versionNumber ?? '—'}</div><p className="mt-2 line-clamp-4 whitespace-pre-wrap text-xs leading-5 text-text-secondary">{selected.activeVersion?.excerpt ?? 'No active version'}</p></div><div className="rounded-lg border border-warning/25 bg-surface p-3"><div className="text-xxs font-semibold uppercase tracking-wider text-warning-fg">New representation · v{selected.pendingVersion.versionNumber}</div><p className="mt-2 line-clamp-4 whitespace-pre-wrap text-xs leading-5 text-text-secondary">{selected.pendingVersion.excerpt}</p></div></div>{selectedVersionId === selected.pendingVersion.id && <button type="button" disabled={mutationBusy} onClick={() => void runAdopt(selected)} className="mt-3 inline-flex h-8 items-center gap-2 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover disabled:opacity-50"><Check size={14} /> Adopt this version</button>}</section>}
           {selected.latestCheck && <p className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-xs leading-5 ${selected.latestCheck.status === 'failed' ? 'border border-danger/25 bg-danger-muted text-danger-fg' : 'bg-surface-sunken/70 text-text-muted'}`}><Clock3 size={14} className="mt-0.5 shrink-0" /><span>{selected.latestCheck.status === 'failed' ? `Last check failed · ${selected.latestCheck.message ?? 'The saved version was kept.'}` : selected.latestCheck.status === 'update_available' ? selected.pendingVersionId ? 'A newer representation is waiting for your review.' : 'A changed representation was adopted; this is the result of that earlier check.' : 'Last check found the same saved text.'} Checked {date(selected.latestCheck.checkedAt)}. This is an acquisition time, not a publisher update time.</span>{selected.latestCheck.status === 'failed' && selected.kind === 'web' && <button type="button" disabled={mutationBusy} onClick={() => void runRefresh(selected)} className="shrink-0 underline disabled:opacity-50">Retry</button>}</p>}
-          {isLegacy(selected) && <p className="mt-3 flex gap-2 rounded-lg border border-warning/25 bg-warning-muted/35 p-3 text-xs leading-5 text-warning-fg"><ShieldAlert size={14} className="mt-0.5 shrink-0" />This source began as a legacy bounded excerpt. The original complete text was not preserved, so this record may be truncated.</p>}
+          {isLegacySource(selected) && <p className="mt-3 flex gap-2 rounded-lg border border-warning/25 bg-warning-muted/35 p-3 text-xs leading-5 text-warning-fg"><ShieldAlert size={14} className="mt-0.5 shrink-0" />This source began as a legacy bounded excerpt. The original complete text was not preserved, so this record may be truncated.</p>}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"><div><div className="text-xxs font-semibold uppercase tracking-wider text-text-muted">Saved edition</div><div className="mt-0.5 text-xs text-text-secondary">{selectedVersion ? `Version ${selectedVersion.versionNumber} · captured ${date(selectedVersion.acquiredAt)}` : 'Choose a saved version'}</div></div><label className="flex items-center gap-2 text-xs text-text-muted">Version history<select aria-label="Source version history" value={selectedVersionId} onChange={(event) => setSelectedVersionId(event.target.value)} className="h-8 max-w-[220px] rounded-lg border border-border-default bg-surface pl-2.5 pr-8 text-xs text-text-primary">{selected.versions.map((version) => <option key={version.id} value={version.id}>v{version.versionNumber} · {version.title}</option>)}</select></label></div>
           {detail.isLoading ? <p role="status" className="py-8 text-sm text-text-muted">Opening saved version…</p> : detail.error ? <div className="py-8"><p role="alert" className="text-sm text-danger-fg">This saved version could not be opened: {detail.error.message}</p><button type="button" onClick={() => void detail.refetch()} className="mt-3 text-xs text-accent underline">Retry</button></div> : detail.data ? <>
             {detail.data.version.truncated && <p className="mt-4 rounded-lg border border-warning/25 bg-warning-muted/35 p-3 text-xs text-warning-fg">This saved text is bounded and may omit material after the captured limit.</p>}
@@ -436,16 +302,18 @@ export function SourcesPanel({ programId, active = true, onOpenReview }: {
 
     {query && search.data?.length ? <section className="mt-4 rounded-xl border border-border-subtle bg-surface p-4 sm:p-5"><h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Matches in saved text</h3><div className="mt-3 grid gap-2 md:grid-cols-2">{search.data.map((result) => <button type="button" key={`${result.sourceId}-${result.versionId}`} onClick={() => openSource(result.sourceId, result.versionId)} className="rounded-xl border border-border-subtle bg-bg p-3 text-left transition-colors hover:border-border-strong"><span className="block text-xs font-medium text-text-primary">{result.title}</span><span className="mt-1 line-clamp-3 block whitespace-pre-wrap text-xs leading-5 text-text-secondary">{result.excerpt}</span></button>)}</div></section> : null}
 
-    <Dialog open={addOpen} onOpenChange={(open) => { if (!open) setAddOpen(false); }}><DialogContent ref={dialogRef} unstyled hideClose aria-describedby={undefined} tabIndex={-1} overlayClassName="fixed inset-0 z-50 bg-overlay" className="fixed bottom-0 left-1/2 z-50 max-h-[92dvh] w-full max-w-2xl overflow-auto rounded-t-xl border border-border-subtle bg-surface-overlay p-5 shadow-lg [translate:-50%_0] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-32px)] sm:rounded-2xl sm:p-6 sm:[translate:-50%_-50%]" onOpenAutoFocus={(event) => { event.preventDefault(); dialogRef.current?.querySelector<HTMLElement>('[data-add-focus]')?.focus(); }} onCloseAutoFocus={(event) => { event.preventDefault(); addTriggerRef.current?.focus(); }} onEscapeKeyDown={(event) => { if (mutationBusy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (mutationBusy) event.preventDefault(); }}><div className="flex items-start justify-between gap-4"><div><div className="text-xxs font-semibold uppercase tracking-wider text-accent">Add to this program</div><DialogTitle asChild><h3 className="mt-1 font-sans text-lg font-semibold tracking-tight text-text-primary">Bring in a source</h3></DialogTitle><p className="mt-1.5 text-xs leading-5 text-text-muted">Sources are saved as immutable versions. Reading and search use the captured text.</p></div><button type="button" aria-label="Close add material" disabled={mutationBusy} onClick={() => setAddOpen(false)} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-50"><X size={16} /></button></div>
-      <div className="mt-4 grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-surface-sunken p-1" role="group" aria-label="Material type">{([['web', 'Web page'], ['document', 'Library document'], ['paste', 'Paste text']] as const).map(([kind, label]) => <button key={kind} type="button" disabled={mutationBusy} aria-pressed={addKind === kind} onClick={() => { setAddKind(kind); setFormError(''); }} className={`h-8 rounded-md px-2 text-xs font-medium transition-colors disabled:opacity-50 ${addKind === kind ? 'bg-surface text-text-primary shadow-2xs' : 'text-text-muted hover:text-text-primary'}`}>{label}</button>)}</div>
-      {addKind === 'web' && <div className="mt-4 space-y-3.5"><p className="rounded-lg bg-surface-sunken/70 p-3 text-xs leading-5 text-text-secondary">Sourcework captures readable page text for this program. The reader never fetches the page in your browser; you can open the canonical reference separately.</p><label className="block text-xs font-medium text-text-secondary" htmlFor="source-url">Web address<input id="source-url" data-add-focus type="url" value={webUrl} onChange={(event) => setWebUrl(event.target.value)} placeholder="https://example.org/article" className="mt-1.5 h-9 w-full rounded-lg border border-border-default bg-surface px-3 text-sm text-text-primary" /></label><label className="block text-xs font-medium text-text-secondary" htmlFor="new-source-policy">Freshness policy<select id="new-source-policy" value={webPolicy} onChange={(event) => setWebPolicy(event.target.value as LearningSourcePolicy)} className="mt-1.5 h-9 w-full min-w-0 max-w-full rounded-lg border border-border-default bg-surface pl-3 pr-8 text-sm text-text-primary"><option value="fixed">Fixed snapshot · intentionally pinned</option><option value="manual">Manual · I decide when to check</option><option value="before_use">Before use · check before lesson preparation</option></select></label></div>}
-      {addKind === 'document' && <div className="mt-4 space-y-3"><p className="rounded-lg bg-surface-sunken/70 p-3 text-xs leading-5 text-text-secondary">Choose indexed documents from a Space. Studio saves a snapshot for this course; later changes to the document do not rewrite it.</p><LearningDocumentPicker selected={selectedDocuments} onChange={setSelectedDocuments} /></div>}
-      {addKind === 'paste' && <div className="mt-4 space-y-3"><p className="rounded-lg bg-surface-sunken/70 p-3 text-xs leading-5 text-text-secondary">Paste notes, excerpts, or other material you have permission to use. The complete text is saved as a fixed snapshot and searched in passages when preparing lessons.</p><label className="block text-xs font-medium text-text-secondary" htmlFor="paste-source-title">Title<input id="paste-source-title" data-add-focus value={pasteTitle} onChange={(event) => setPasteTitle(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-border-default bg-surface px-3 text-sm text-text-primary" /></label><label className="block text-xs font-medium text-text-secondary" htmlFor="paste-source-publisher">Publisher or origin <span className="font-normal text-text-muted">(optional)</span><input id="paste-source-publisher" value={pastePublisher} onChange={(event) => setPastePublisher(event.target.value)} className="mt-1.5 h-9 w-full rounded-lg border border-border-default bg-surface px-3 text-sm text-text-primary" /></label><label className="block text-xs font-medium text-text-secondary" htmlFor="paste-source-text">Saved text<textarea id="paste-source-text" value={pasteText} onChange={(event) => setPasteText(event.target.value)} rows={8} className="mt-1.5 w-full resize-y rounded-lg border border-border-default bg-surface px-3 py-2.5 text-sm leading-6 text-text-primary" /></label><div className="text-right text-xxs tabular-nums text-text-muted">{Array.from(pasteText).length.toLocaleString()} characters</div></div>}
-      {formError && <p role="alert" className="mt-3 rounded-lg border border-danger/25 bg-danger-muted p-3 text-xs text-danger-fg">{formError}</p>}{operationMessage && retryOperation?.kind.startsWith('add-') && <p role="alert" className="mt-3 text-xs text-danger-fg">{operationMessage} You can retry the same submission without creating a duplicate.</p>}
-      <label className="mt-4 flex items-center gap-2 text-xs text-text-secondary"><input type="checkbox" checked={checkWaiting} disabled={mutationBusy} onChange={(event) => setCheckWaiting(event.target.checked)} className="h-3.5 w-3.5 accent-accent" />Check the waiting statements against it</label>
-      {mutationBusy && recheckProgress && <p role="status" className="mt-3 truncate text-xs text-text-secondary" title={progressLine(recheckProgress)}>{progressLine(recheckProgress)}</p>}
-      <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-4"><button type="button" disabled={mutationBusy} onClick={() => setAddOpen(false)} className="inline-flex h-8 items-center rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary disabled:opacity-50">Cancel</button><button type="button" disabled={mutationBusy} onClick={() => void submitAdd()} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:opacity-50"><Upload size={13} />{mutationBusy ? 'Saving…' : retryOperation?.kind.startsWith('add-') ? 'Try again' : 'Save source'}</button></div>
-    </DialogContent></Dialog>
-
+    <AddSourceModal
+      open={addOpen}
+      onOpenChange={setAddOpen}
+      programId={programId}
+      triggerRef={addTriggerRef}
+      mutationBusy={mutationBusy}
+      checkWaiting={checkWaiting}
+      onCheckWaitingChange={setCheckWaiting}
+      recheckProgress={recheckProgress}
+      operationMessage={operationMessage}
+      retryingAdd={Boolean(retryOperation?.kind.startsWith('add-'))}
+      onPerform={perform}
+    />
   </div>;
 }

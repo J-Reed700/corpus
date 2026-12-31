@@ -3,8 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { entryOf, trustOf } from '@/features/learning/sources/trust/__tests__/trustTestData';
 import { TrustOverrideMenu } from '@/features/learning/sources/trust/TrustOverrideMenu';
-import { entryOf, trustOf } from '@/features/learning/sources/trust/trustTestData';
 import type { LearningSourceTrustEntryDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({ set: vi.fn(), clear: vi.fn(), get: vi.fn() }));

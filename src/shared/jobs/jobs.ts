@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
+import { useApi } from '@/contexts/ApiContext';
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { JobDto } from '@/lib/bindings';
-import { apiCall } from '@/shared/ipc/transport';
 import { unwrapApiResult } from '@/types/api/result';
 
 export type { JobDto } from '@/lib/bindings';
@@ -55,18 +56,23 @@ export function onJobStatus(subscriber: JobSubscriber): () => void {
 /** Runs `onJob` for each published job status while the component is mounted. */
 export function useJobStatus(onJob: JobSubscriber): void {
   const latest = useRef(onJob);
-  latest.current = onJob;
+  useLayoutEffect(() => {
+    latest.current = onJob;
+  });
   useEffect(() => onJobStatus((job) => latest.current(job)), []);
 }
 
-export async function listJobs(kinds: readonly string[]): Promise<JobDto[]> {
-  return unwrapApiResult(await apiCall('list_jobs', { kinds: [...kinds] }));
+export async function listJobs(
+  kinds: readonly string[],
+  api: ApiClient = VaultAPI,
+): Promise<JobDto[]> {
+  return unwrapApiResult(await api.listJobs(kinds));
 }
 
-export const jobsQueryOptions = (kinds: readonly string[]) =>
+export const jobsQueryOptions = (kinds: readonly string[], api: ApiClient = VaultAPI) =>
   queryOptions({
     queryKey: jobKeys.list(kinds),
-    queryFn: () => listJobs(kinds),
+    queryFn: () => listJobs(kinds, api),
     // Kept current by the status event, not by refetching.
     staleTime: Infinity,
   });
@@ -101,15 +107,18 @@ function mergeJobs(cached: readonly JobDto[], snapshot: readonly JobDto[]): JobD
  * status published for those kinds, finished ones included.
  */
 export function useJobs(kinds: readonly string[]) {
+  const api = useApi();
   const client = useQueryClient();
   const key = jobKeys.list(kinds);
   const wanted = useRef(new Set(kinds));
-  wanted.current = new Set(kinds);
+  useLayoutEffect(() => {
+    wanted.current = new Set(kinds);
+  }, [kinds]);
   useJobStatus((job) => {
     if (!wanted.current.has(job.kind)) return;
     client.setQueryData<JobDto[]>(key, (jobs) => upsertJob(jobs ?? [], job));
   });
-  const base = jobsQueryOptions(kinds);
+  const base = jobsQueryOptions(kinds, api);
   return useQuery({
     ...base,
     queryFn: async (ctx) => {
