@@ -228,8 +228,9 @@ pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> E
     let current_reranker = Arc::new(super::super::modules::current_server::CurrentServer::new(
         "reranking server",
     ));
-    let llm_instances =
-        Arc::new(LlmInstances::new().with_evictable(Arc::clone(&embedding_runtime)));
+    let evictable_embedding: Arc<dyn crate::features::llm::instances::IdleServer> =
+        Arc::clone(&embedding_runtime);
+    let llm_instances = Arc::new(LlmInstances::new().with_evictable(evictable_embedding));
     tracing::info!("Building DI container modules");
 
     // State more than one feature reaches. Each is built once, here, and

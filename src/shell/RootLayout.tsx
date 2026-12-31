@@ -18,6 +18,8 @@ import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import { readClipboardText } from '@/utils/ui/clipboard';
 
+import { RenameNotice } from './RenameNotice';
+
 const ContentEditor = lazy(async () => ({
   default: (await import('@/shared/edits/ContentEditor')).ContentEditor,
 }));
@@ -204,6 +206,7 @@ export function RootLayout() {
       <div className="contents" inert={isDatabaseRestoredRestartRequired || undefined}>
         <Outlet />
         <EditModeBar />
+        <RenameNotice />
         {(editorOpen || editorMounted) && (
           <Suspense fallback={null}>
             <ContentEditor />

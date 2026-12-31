@@ -18,7 +18,7 @@ pub(super) async fn database_before(version: i64) -> (SqlitePool, Migrator) {
         .connect_with(options)
         .await
         .unwrap();
-    let migrator = sqlx::migrate!("../sourcework-desktop/migrations");
+    let migrator = sourcework_runtime::testing::sqlite::every_migration();
     assert!(
         migrator.iter().any(|m| m.version == version),
         "migration {version} is one of the app's"

@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
+import { registerAppNavigator } from '@/shared/navigation/appNavigator';
 
 import { IngestHub } from './IngestHub';
 
@@ -114,13 +115,11 @@ describe('IngestHub outcomes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All URLs' }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     const [, options] = h.toast.success.mock.calls[0];
-    const popstate = vi.fn();
-    window.addEventListener('popstate', popstate);
+    const navigate = vi.fn();
+    registerAppNavigator(navigate);
     act(() => options.action.onClick());
-    expect(window.location.pathname).toBe('/files');
-    expect(popstate).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/files');
     expect(useFileBrowserStore.getState().searchQuery).toBe('');
-    window.removeEventListener('popstate', popstate);
   });
 
   it('still summarises when the shape cannot be read', async () => {

@@ -73,9 +73,6 @@ export const codingBuildStartMutationKey = (programId: string) =>
 export const codingBuildSessionMutationKey = (programId: string) =>
   ['learning', 'coding-build', 'session', programId] as const;
 
-export const codingBuildJobEventsKey = (programId: string) =>
-  ['learning', 'coding-build', 'job-events', programId] as const;
-
 export function isCodingBuildSubject(subjectId: string | null | undefined, programId: string): boolean {
   return subjectId === `${programId}:coding` || subjectId === programId;
 }
@@ -118,7 +115,7 @@ function jobEventsOf(client: QueryClient, programId: string): Record<string, Wir
   return codingBuildJobEvents.get(client)[programId] ?? EMPTY_JOB_EVENTS;
 }
 
-function recordJobEvent(client: QueryClient, programId: string, job: Wire.JobDto): void {
+export function recordCodingBuildJobEvent(client: QueryClient, programId: string, job: Wire.JobDto): void {
   codingBuildJobEvents.set(client, (all) => ({
     ...all,
     [programId]: { ...(all[programId] ?? {}), [job.id]: job },
@@ -333,7 +330,7 @@ export function attachCodingBuildJob(
 ): void {
   const existing = getCodingBuildHandle(client, programId);
   if (existing?.jobId === job.id) return;
-  recordJobEvent(client, programId, job);
+  recordCodingBuildJobEvent(client, programId, job);
   const token = coordOf(client, programId).token;
   const startKey = codingBuildStartMutationKey(programId);
   removeAllMutations(client, startKey);
@@ -458,7 +455,7 @@ export async function ensureCodingBuild(
               return { jobId: '' };
             }
             if (runningJob) {
-              recordJobEvent(client, programId, runningJob);
+              recordCodingBuildJobEvent(client, programId, runningJob);
               return { jobId: runningJob.id, attachedJob: runningJob };
             }
           }
@@ -517,7 +514,7 @@ export function useCodingBuild(programId: string) {
   useJobStatus((job) => {
     if (job.kind !== PRACTICE_BUILD_JOB_KIND) return;
     if (!isCodingBuildSubject(job.subjectId, programId)) return;
-    recordJobEvent(client, programId, job);
+    recordCodingBuildJobEvent(client, programId, job);
   });
 
   const jobEvents = codingBuildJobEvents.useSelector(

@@ -119,6 +119,18 @@ where
     Ok(Some(secret))
 }
 
+/// Deletes a secret from both the former and current keyring services without
+/// short-circuiting on the former entry, so an ACL denial on an old Lattice
+/// entry can never prevent deleting the active Sourcework secret.
+pub fn delete_both_secrets<E>(
+    delete_former: Option<impl FnOnce() -> Result<(), E>>,
+    delete_current: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let former_result = delete_former.map_or(Ok(()), |delete| delete());
+    let current_result = delete_current();
+    current_result.and(former_result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,5 +217,19 @@ mod tests {
         // Not "no secret": the user may unlock the keyring and ask again.
         let locked = take_former_secret(|| Err("locked"), |_| Ok(()), || Ok(()));
         assert_eq!(locked, Err("locked"));
+    }
+
+    #[test]
+    fn delete_both_secrets_deletes_current_even_when_former_fails() {
+        let current_deleted = std::cell::Cell::new(false);
+        let result: Result<(), &str> = delete_both_secrets(Some(|| Err("denied-old")), || {
+            current_deleted.set(true);
+            Ok(())
+        });
+        assert!(current_deleted.get());
+        assert_eq!(result, Err("denied-old"));
+
+        let both_ok: Result<(), &str> = delete_both_secrets(Some(|| Ok(())), || Ok(()));
+        assert_eq!(both_ok, Ok(()));
     }
 }

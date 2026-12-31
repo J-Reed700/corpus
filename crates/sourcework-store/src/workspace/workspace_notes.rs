@@ -586,9 +586,12 @@ mod vault_race_tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../sourcework-desktop/migrations/20260927000000_vault_write_outbox.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20260927000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();

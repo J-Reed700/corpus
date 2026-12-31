@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import {
-  codingBuildJobEventsKey,
   codingBuildSessionMutationKey,
   codingBuildStartMutationKey,
   getCodingBuildHandle,
+  recordCodingBuildJobEvent,
 } from '@/features/learning/practice/kinds/program/useCodingBuild';
 import type * as Wire from '@/lib/bindings';
 
@@ -221,27 +221,25 @@ describe('PracticeHome', () => {
   it('surfaces a failed coding build banner and lets the learner dismiss it', async () => {
     const user = userEvent.setup();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
-    client.setQueryData<Record<string, Wire.JobDto>>(codingBuildJobEventsKey('course-1'), {
-      'job-1': {
-        id: 'job-1',
-        kind: 'learning.practice_build',
-        subjectId: 'course-1:coding',
-        status: 'failed',
-        progressCurrent: 1,
-        progressTotal: 3,
-        progressMessage: '',
-        activity: null,
-        resultRef: null,
-        errorCode: null,
-        error: 'Tests did not pass.',
-        retryOfJobId: null,
-        retryCount: 0,
-        retryNotBefore: null,
-        createdAt: 1,
-        startedAt: 1,
-        finishedAt: 2,
-        revision: 1,
-      },
+    recordCodingBuildJobEvent(client, 'course-1', {
+      id: 'job-1',
+      kind: 'learning.practice_build',
+      subjectId: 'course-1:coding',
+      status: 'failed',
+      progressCurrent: 1,
+      progressTotal: 3,
+      progressMessage: '',
+      activity: null,
+      resultRef: null,
+      errorCode: null,
+      error: 'Tests did not pass.',
+      retryOfJobId: null,
+      retryCount: 0,
+      retryNotBefore: null,
+      createdAt: 1,
+      startedAt: 1,
+      finishedAt: 2,
+      revision: 1,
     });
     client.getMutationCache().build(
       client,

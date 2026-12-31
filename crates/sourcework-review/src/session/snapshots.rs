@@ -118,7 +118,7 @@ impl GitReviewService {
         let documents = self.documents_port()?;
         let sink = sources::BlobSink::new(self.kept_limits.folder_batch_bytes);
         let data_dir = self.data_dir();
-        let captured = sources::capture_non_git_with_data_dir(
+        let captured = sources::capture_non_git(
             &asked,
             documents.as_ref(),
             Arc::clone(self.diff_port()),
@@ -366,7 +366,7 @@ impl GitReviewService {
         let now = self.now();
         let sink = sources::BlobSink::new(self.kept_limits.folder_batch_bytes);
         let data_dir = self.data_dir();
-        let captured = sources::capture_non_git_with_data_dir(
+        let captured = sources::capture_non_git(
             &comparison,
             documents.as_ref(),
             Arc::clone(self.diff_port()),

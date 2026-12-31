@@ -55,10 +55,16 @@ pub struct ArchiveFileInfo {
     pub availability: FileAvailability,
 }
 
-/// `<destination>/Sourcework Backups`, holding also the archives the app wrote
-/// into `Lattice Backups` under its former name.
+/// `<destination>/Sourcework Backups` (read-only path helper).
 pub fn archive_dir(destination: &Path) -> PathBuf {
-    let dir = destination.join(format::ARCHIVE_SUBDIR);
+    destination.join(format::ARCHIVE_SUBDIR)
+}
+
+/// `<destination>/Sourcework Backups`, moving in any completed archives left in
+/// `Lattice Backups` under the app's former name. Called on mutating write and
+/// maintenance paths, never during read-only listings.
+pub fn prepare_archive_dir(destination: &Path) -> PathBuf {
+    let dir = archive_dir(destination);
     if let Err(error) = take_in_former_archives(destination, &dir) {
         warn!(%error, "could not move the backups made as Lattice");
     }
@@ -98,45 +104,52 @@ pub fn path_exists(path: &Path) -> bool {
     path.exists()
 }
 
-/// Every archive in `<destination>/Sourcework Backups`, newest first.
+/// Every archive in `<destination>/Sourcework Backups` (and any still sitting
+/// in `<destination>/Lattice Backups`), newest first, without modifying the
+/// destination folder.
 ///
 /// Never touches file *contents*, so a folder full of evicted iCloud
 /// placeholders lists instantly instead of triggering 5 GB of downloads.
 pub fn list_archives(destination: &Path) -> Vec<ArchiveFileInfo> {
-    let dir = archive_dir(destination);
-    // repository-barrier-allow: enumerating the user's own backup folder.
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(_) => return Vec::new(),
-    };
-
-    let mut archives: Vec<ArchiveFileInfo> = entries
-        .filter_map(|entry| entry.ok())
-        .filter_map(|entry| {
+    let mut seen = std::collections::HashSet::new();
+    let mut archives = Vec::new();
+    for dir in [
+        archive_dir(destination),
+        destination.join(format::FORMER_ARCHIVE_SUBDIR),
+    ] {
+        // repository-barrier-allow: enumerating the user's own backup folder.
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
             let path = entry.path();
-            let name = path.file_name()?.to_str()?.to_string();
-            if !format::is_archive_file_name(&name) {
-                return None;
+            let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
+                continue;
+            };
+            if !format::is_archive_file_name(&name) || !seen.insert(name.clone()) {
+                continue;
             }
             // repository-barrier-allow: size and mtime of the backup file itself.
-            let meta = entry.metadata().ok()?;
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
             if !meta.is_file() {
-                return None;
+                continue;
             }
             let created_at = meta
                 .modified()
                 .ok()
                 .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339())
                 .unwrap_or_default();
-            Some(ArchiveFileInfo {
+            archives.push(ArchiveFileInfo {
                 availability: placeholder::file_availability(&path),
                 path,
                 name,
                 created_at,
                 size: meta.len(),
-            })
-        })
-        .collect();
+            });
+        }
+    }
 
     // By the time in the name, not by mtimes that a sync client may have
     // rewritten.
@@ -271,7 +284,7 @@ impl ArchiveWriter {
             "database snapshot written"
         );
 
-        let out_dir = archive_dir(destination);
+        let out_dir = prepare_archive_dir(destination);
         tokio::fs::create_dir_all(&out_dir).await?;
 
         let inputs = self
@@ -517,6 +530,11 @@ pub async fn sweep_stale_archive_parts(out_dir: &Path, max_age: std::time::Durat
 /// possibly the root of their Dropbox — so anything we did not write is
 /// untouchable, and fresh `.part` files belonging to a run in flight are kept.
 pub async fn apply_retention(out_dir: &Path, keep_count: u32) {
+    if let Some(destination) = out_dir.parent() {
+        let former = destination.join(format::FORMER_ARCHIVE_SUBDIR);
+        let _ = sweep_stale_archive_parts(&former, STALE_ARCHIVE_PART_MAX_AGE).await;
+        let _ = take_in_former_archives(destination, out_dir);
+    }
     let _ = sweep_stale_archive_parts(out_dir, STALE_ARCHIVE_PART_MAX_AGE).await;
 
     let dir = out_dir.to_path_buf();
@@ -610,9 +628,13 @@ mod tests {
             .map(|archive| archive.name)
             .collect();
         assert_eq!(listed, [old(3), stamped(2), old(1)]);
-        assert!(!former.exists());
+        assert!(
+            former.exists(),
+            "read-only listing must not mutate Lattice Backups"
+        );
 
         apply_retention(&dir, 2).await;
+        assert!(!former.exists());
         assert_eq!(archive_names(&dir), [old(3), stamped(2)]);
     }
 

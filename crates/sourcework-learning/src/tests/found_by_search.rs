@@ -13,7 +13,7 @@ use std::str::FromStr;
 const FOUND_BY_SEARCH: i64 = 20_261_102_110_000;
 
 fn migrator() -> Migrator {
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_runtime::testing::sqlite::every_migration()
 }
 
 async fn memory_pool() -> SqlitePool {

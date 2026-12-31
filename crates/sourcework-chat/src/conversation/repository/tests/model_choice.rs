@@ -149,32 +149,6 @@ async fn forks_tangents_and_continuations_keep_the_chats_choice() {
     }
 }
 
-/// Every migration before the model-choice one, so a database can be filled
-/// the way the previous release left it.
-async fn migrated_before_model_choice(pool: &SqlitePool) -> tempfile::TempDir {
-    const MODEL_CHOICE: &str = "20261016120000";
-    let dir = tempfile::tempdir().unwrap();
-    for entry in std::fs::read_dir(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../sourcework-desktop/migrations"
-    ))
-    .unwrap()
-    {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name.as_str() < MODEL_CHOICE {
-            std::fs::copy(&path, dir.path().join(&name)).unwrap();
-        }
-    }
-    sqlx::migrate::Migrator::new(dir.path())
-        .await
-        .unwrap()
-        .run(pool)
-        .await
-        .unwrap();
-    dir
-}
-
 async fn columns(pool: &SqlitePool, table: &str) -> Vec<String> {
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT name FROM pragma_table_info('{table}')"
@@ -190,7 +164,10 @@ async fn the_model_choice_migration_keeps_every_chat_and_drops_the_dead_model_co
         .connect(":memory:")
         .await
         .unwrap();
-    let _earlier = migrated_before_model_choice(&pool).await;
+    // The way the previous release left it.
+    sourcework_runtime::testing::sqlite::migrate_until(&pool, 20_261_016_120_000)
+        .await
+        .unwrap();
     for statement in [
         "INSERT INTO conversation_spaces (id, name, default_model_name) VALUES ('space-a', 'Research', 'qwen3:8b')",
         "INSERT INTO journals (id, name, default_model_name) VALUES ('journal-a', 'Notes', 'qwen3:8b')",
@@ -203,7 +180,7 @@ async fn the_model_choice_migration_keeps_every_chat_and_drops_the_dead_model_co
         sqlx::query(statement).execute(&pool).await.unwrap();
     }
 
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_runtime::testing::sqlite::every_migration()
         .run(&pool)
         .await
         .unwrap();

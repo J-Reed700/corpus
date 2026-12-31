@@ -24,7 +24,9 @@ use super::format::{ArchiveError, KeyEnvelope};
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::fs::roots::APP_ID;
 use sourcework_core::shared::runtime::lock_unpoisoned;
-use sourcework_core::shared::security::{should_isolate_os_keyring_in_test, take_former_secret};
+use sourcework_core::shared::security::{
+    delete_both_secrets, should_isolate_os_keyring_in_test, take_former_secret,
+};
 
 /// Keyring service name. Distinct from the credentials adapter's service so
 /// "forget my API keys" can never take the backup key with it.
@@ -95,15 +97,23 @@ impl KeyringBackend for OsKeyringBackend {
     }
 
     fn set(&self, value: &str) -> Result<(), keyring::Error> {
-        keyring::Entry::new(&self.service, KEYRING_USER)?.set_password(value)
+        keyring::Entry::new(&self.service, KEYRING_USER)?.set_password(value)?;
+        if let Some(former) = self.former_service {
+            if let Err(error) = delete_entry(former) {
+                tracing::warn!(%error, "Could not remove superseded Lattice backup keyring entry");
+            }
+        }
+        Ok(())
     }
 
     fn delete(&self) -> Result<(), keyring::Error> {
-        // The former one first: left alone, the next read would bring it back.
-        if let Some(former) = self.former_service {
-            delete_entry(former)?;
-        }
-        delete_entry(&self.service)
+        // Always delete the active Sourcework entry even if deleting the
+        // former Lattice entry is denied by the OS keychain ACL.
+        delete_both_secrets(
+            self.former_service
+                .map(|former| move || delete_entry(former)),
+            || delete_entry(&self.service),
+        )
     }
 }
 
@@ -484,7 +494,7 @@ mod tests {
 
     /// Whether a freshly started app would find `key` here.
     fn holds(store: &MasterKeyStore, key: &MasterKey) -> bool {
-        *lock_unpoisoned(&store.cached) = None;
+        lock_unpoisoned(&store.cached).entry = None;
         finds(store, key)
     }
 
@@ -861,7 +871,7 @@ mod tests {
             Box::new(backend),
         ));
         let key_new = MasterKey::from_bytes([7u8; 32]);
-        let env_new = envelope_for(&key_new);
+        let env_new = envelope_of(&key_new);
 
         let reader_store = Arc::clone(&store);
         let writer_store = Arc::clone(&store);

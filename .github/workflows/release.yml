@@ -403,6 +403,8 @@ jobs:
           {
             echo "Sourcework $VERSION, built from commit \`$GITHUB_SHA\`."
             echo
+            echo "**Used Lattice before?** Sourcework is the same app with a new name. Quit Lattice, install Sourcework, open it and check that your library is there. Then remove Lattice, but only the app: on Windows, leave \"Delete the application data\" unticked when you uninstall it, or you could erase your library. More: https://github.com/$GITHUB_REPOSITORY/blob/main/docs/user/faq.md#moving-from-lattice"
+            echo
             echo "| File | For |"
             echo "|---|---|"
             echo "| \`*-setup.exe\` | Windows 11 (x64) |"

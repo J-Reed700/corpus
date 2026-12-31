@@ -337,7 +337,7 @@ impl SettingsObserver for BackupScheduleObserver {
         let Some(settings) = event.settings else {
             return;
         };
-        if settings.backup.auto_backup {
+        if settings.backup.auto_backup_enabled {
             if let Some(interval) =
                 parse_backup_schedule_interval(&settings.backup.backup_frequency)
             {

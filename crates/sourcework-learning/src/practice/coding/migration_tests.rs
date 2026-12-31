@@ -24,7 +24,7 @@ const EXISTING_KINDS: [&str; 10] = [
 ];
 
 fn migrator() -> Migrator {
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_runtime::testing::sqlite::every_migration()
 }
 
 async fn memory_pool() -> SqlitePool {

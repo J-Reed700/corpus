@@ -924,7 +924,10 @@ mod confinement_tests {
                 .await
                 .is_err());
         }
-        if let Some(home) = dirs::home_dir() {
+        if let Some(home) = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+        {
             assert!(
                 canonical_dir(home.to_str().unwrap(), "folder", Some(&app_data))
                     .await

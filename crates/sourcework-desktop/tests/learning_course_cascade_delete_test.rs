@@ -155,7 +155,7 @@ async fn test_delete_cascades_migration_preserves_existing_rows(
         .connect_with(options)
         .await
         .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = sourcework_runtime::testing::sqlite::every_migration();
     assert!(
         migrator
             .iter()

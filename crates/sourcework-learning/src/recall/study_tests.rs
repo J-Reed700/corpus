@@ -913,33 +913,14 @@ fn passages_are_offered_one_document_after_another() {
 
 #[tokio::test]
 async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Result<()> {
-    const CONSOLIDATION: &str = "20261009150000";
-    let dir = tempfile::tempdir()?;
-    let earlier = dir.path().join("migrations");
-    std::fs::create_dir(&earlier)?;
-    for entry in std::fs::read_dir(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../sourcework-desktop/migrations"
-    ))? {
-        let path = entry?.path();
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if name.as_str() < CONSOLIDATION {
-            std::fs::copy(&path, earlier.join(&name))?;
-        }
-    }
+    const CONSOLIDATION: i64 = 20_261_009_150_000;
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect(":memory:")
         .await
         .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
-    sqlx::migrate::Migrator::new(earlier.as_path())
-        .await?
-        .run(&pool)
-        .await?;
+    sourcework_runtime::testing::sqlite::migrate_until(&pool, CONSOLIDATION).await?;
     for statement in [
         "INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,model_name,created_at) VALUES('program','Recall','Remember','active',1,'',30,'model',0)",
         "INSERT INTO study_decks(id,title,focus,study_goal,model_name,created_at) VALUES('deck','Deck','Focus','','model',0)",
@@ -950,7 +931,7 @@ async fn the_consolidation_migration_moves_every_card_onto_fsrs() -> anyhow::Res
     ] {
         sqlx::query(statement).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_runtime::testing::sqlite::every_migration()
         .run(&pool)
         .await?;
 

@@ -98,9 +98,12 @@ async fn a_code_example_claim_saved_before_its_run_was_recorded_reads_back_as_th
         }
     }
 
-    sqlx::raw_sql(include_str!(
-        "../../../../sourcework-desktop/migrations/20261112000000_code_example_claims.sql"
-    ))
+    sqlx::raw_sql(
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+            20261112000000,
+        )
+        .unwrap(),
+    )
     .execute(&pool)
     .await
     .unwrap();

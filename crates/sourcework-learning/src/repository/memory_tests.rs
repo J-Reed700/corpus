@@ -482,7 +482,7 @@ async fn a_course_notebook_gets_an_emoji_for_its_icon() -> Result<()> {
 /// notebook of the user's own keeps its icon.
 #[tokio::test]
 async fn the_course_notebooks_made_before_get_the_emoji_too() -> Result<()> {
-    const ICON_FIX: &str = "20261102120000";
+    const ICON_FIX: i64 = 20_261_102_120_000;
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .idle_timeout(None)
@@ -490,25 +490,7 @@ async fn the_course_notebooks_made_before_get_the_emoji_too() -> Result<()> {
         .connect(":memory:")
         .await
         .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    let earlier = tempfile::tempdir().unwrap();
-    for entry in std::fs::read_dir(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../sourcework-desktop/migrations"
-    ))
-    .unwrap()
-    {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name.as_str() < ICON_FIX {
-            std::fs::copy(&path, earlier.path().join(&name)).unwrap();
-        }
-    }
-    sqlx::migrate::Migrator::new(earlier.path())
-        .await
-        .unwrap()
-        .run(&pool)
-        .await
-        .unwrap();
+    sourcework_runtime::testing::sqlite::migrate_until(&pool, ICON_FIX).await?;
     for statement in [
         "INSERT INTO learning_programs (id, title, goal, status, revision, prior_knowledge, minutes_per_session, model_name, created_at) \
          VALUES ('p1', 'Tides', 'Read tide tables', 'active', 1, 'none', 30, 'qwen', 1000)",
@@ -519,7 +501,7 @@ async fn the_course_notebooks_made_before_get_the_emoji_too() -> Result<()> {
         sqlx::query(statement).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
 
-    sqlx::migrate!("../sourcework-desktop/migrations")
+    sourcework_runtime::testing::sqlite::every_migration()
         .run(&pool)
         .await
         .unwrap();

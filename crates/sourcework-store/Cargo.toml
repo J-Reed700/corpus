@@ -20,6 +20,7 @@ sourcework-runtime = { path = "../sourcework-runtime" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
+hex = { workspace = true }
 lazy-regex = "3"
 parking_lot = { workspace = true }
 regex = { workspace = true }
@@ -34,6 +35,5 @@ uuid = { workspace = true }
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
 sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
-hex = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

@@ -3,6 +3,7 @@
 
 pub mod columns;
 pub mod database;
+pub mod earlier_migrations;
 pub mod error;
 pub mod maintenance;
 pub mod transactions;

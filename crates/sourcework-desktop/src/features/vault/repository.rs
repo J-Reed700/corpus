@@ -662,27 +662,39 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927000000_vault_write_outbox.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20260927000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261119000000_vault_note_index_and_mirror_state.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261119000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261121010000_vault_mirror_writing.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261121010000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261122000000_vault_mirror_text.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261122000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
@@ -729,27 +741,39 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20260927000000_vault_write_outbox.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20260927000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261119000000_vault_note_index_and_mirror_state.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261119000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261121010000_vault_mirror_writing.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261121010000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../../migrations/20261122000000_vault_mirror_text.sql"
-        ))
+        sqlx::raw_sql(
+            sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
+                20261122000000,
+            )
+            .unwrap(),
+        )
         .execute(&pool)
         .await
         .unwrap();

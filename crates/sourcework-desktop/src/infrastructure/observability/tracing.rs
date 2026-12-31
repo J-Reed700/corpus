@@ -180,7 +180,6 @@ const MAX_LOG_FILES: usize = 7;
 
 /// The daily log's file name; the appender adds `.<YYYY-MM-DD>`.
 const LOG_FILE_PREFIX: &str = "sourcework.log";
-const FORMER_LOG_FILE_PREFIX: &str = "lattice.log";
 
 /// The filter used when `RUST_LOG` is unset: debug for our crates in a debug
 /// build, info in a release build, whose logs are the user's to keep.
@@ -264,11 +263,6 @@ fn stdout_writer() -> NonBlocking {
 /// If the directory cannot be determined, falls back to the system temp dir.
 fn file_writer() -> NonBlocking {
     let log_dir = log_directory();
-    if let Some(logs) = roots::former::logs() {
-        if let Err(error) = move_former_logs(&logs) {
-            eprintln!("[sourcework] Could not move the logs kept as Lattice: {error}");
-        }
-    }
 
     // Ensure the directory exists (best-effort)
     let _ = std::fs::create_dir_all(&log_dir);
@@ -285,37 +279,8 @@ fn file_writer() -> NonBlocking {
     }
 }
 
-/// Moves the log files kept under the app's former name, so the week they
-/// cover can still be read and then ages out.
-fn move_former_logs(logs: &roots::former::FolderMove) -> std::io::Result<()> {
-    let entries = match std::fs::read_dir(&logs.from) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error),
-    };
-    std::fs::create_dir_all(&logs.to)?;
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name();
-        let Some(rest) = name
-            .to_str()
-            .and_then(|name| name.strip_prefix(FORMER_LOG_FILE_PREFIX))
-        else {
-            continue;
-        };
-        let to = logs.to.join(format!("{LOG_FILE_PREFIX}{rest}"));
-        if !to.exists() {
-            std::fs::rename(entry.path(), to)?;
-        }
-    }
-    // Only empty folders go: on Linux other files may share the outer one.
-    if std::fs::remove_dir(&logs.from).is_ok() {
-        if let Some(outer) = logs.from.parent() {
-            let _ = std::fs::remove_dir(outer);
-        }
-    }
-    Ok(())
-}
+#[cfg(test)]
+use sourcework_store::former_names::move_former_logs;
 
 /// `sourcework.log.<date>` in `log_dir`, rotated daily, keeping the newest
 /// [`MAX_LOG_FILES`].

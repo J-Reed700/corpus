@@ -10,6 +10,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+/// Current on-disk schema version written to `settings.json`.
+pub const SETTINGS_VERSION: u32 = 3;
+
 mod generation;
 mod llm;
 mod model_window;

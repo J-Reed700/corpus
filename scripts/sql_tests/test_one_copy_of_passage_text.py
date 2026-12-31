@@ -7,7 +7,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "checks"))
 import sqlx_migrations  # noqa: E402
-TARGET = "20261229090000_one_copy_of_passage_text.sql"
+TARGET = "20261229090000_one_copy_of_passage_text"
 
 # id, content, prefix, embedded text as the old schema stored it
 PASSAGES = [
@@ -25,7 +25,7 @@ class OneCopyOfPassageTextTest(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys=ON")
-        migrations = sqlx_migrations.all_migrations()
+        migrations = sqlx_migrations.every_migration()
         for migration in (m for m in migrations if m.name < TARGET):
             sqlx_migrations.apply(self.db, migration)
         self.db.execute("INSERT INTO documents(id,file_path,file_name,size_bytes,modified_at,checksum) VALUES('d','/d','d',1,'now','x')")

@@ -96,7 +96,7 @@ Build once in the worktree (the private target dir is set in
 
 ```bash
 # The judge on the pairs (Josh's remote Qwen3.8-27B, the live checker)
-SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.sourcework.desktop/settings.json" \
 SOURCEWORK_CLAIM_PAIRS=$PWD/../../evals/grounding/claim-corroboration-db8397ff/pairs.jsonl \
 SOURCEWORK_CLAIM_RESULTS=$PWD/../../evals/grounding/results/2026-10-21-claim-corroboration-qwen3.8-27b.jsonl \
 SOURCEWORK_CLAIM_CHECKER=qwen3.8-27b-lesson-judge \
@@ -106,7 +106,7 @@ CARGO_INCREMENTAL=0 ~/.local/bin/cargo-slot cargo test -p sourcework-desktop --l
 
 # Where the course's hybrid ranking puts the official passages (no model calls;
 # copy the course index first, never point at the app's own folder)
-cp -c -R "$HOME/Library/Application Support/tech.lattice.app/course-index" /tmp/claims-course-index
+cp -c -R "$HOME/Library/Application Support/tech.sourcework.desktop/course-index" /tmp/claims-course-index
 SOURCEWORK_PAGE_RECALL_DB=<the database copy> \
 SOURCEWORK_PAGE_RECALL_WINDOW=131072 \
 SOURCEWORK_PAGE_RECALL_PROGRAM=026020fa-3444-4442-bf96-7da0a1b933c6 \

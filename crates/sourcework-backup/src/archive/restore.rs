@@ -614,7 +614,9 @@ impl ArchiveRestorer {
 
     /// Only when this machine has none. A restored `settings.json` carries
     /// the *old* machine's model paths and indexed folders, which would be
-    /// wrong here — but an empty install has nothing better.
+    /// wrong here — but an empty install has nothing better. Former Lattice
+    /// folder paths are rewritten so the fresh Sourcework install points at
+    /// the new names.
     async fn restore_settings_file(&self, settings_file: Option<&Path>) {
         let Some(settings_file) = settings_file else {
             return;
@@ -624,6 +626,30 @@ impl ArchiveRestorer {
         if target.exists() {
             debug!("settings.json already exists; the archived copy was not restored");
             return;
+        }
+        if let Ok(raw) = tokio::fs::read_to_string(settings_file).await {
+            if let Ok(mut parsed) = serde_json::from_str::<serde_json::Value>(&raw) {
+                sourcework_store::moved_folders::update_paths_in_backup_settings(&mut parsed);
+                if let Ok(serialized) = serde_json::to_string_pretty(&parsed) {
+                    match write_marker_atomic(&target, serialized.as_bytes()).await {
+                        Ok(()) => {
+                            #[cfg(unix)]
+                            {
+                                use std::os::unix::fs::PermissionsExt;
+                                let _ = std::fs::set_permissions(
+                                    &target,
+                                    std::fs::Permissions::from_mode(0o600),
+                                );
+                            }
+                            info!(path = %target.display(), "restored settings.json");
+                            return;
+                        }
+                        Err(e) => {
+                            warn!(error = %e, "could not write updated settings.json; copying verbatim");
+                        }
+                    }
+                }
+            }
         }
         match tokio::fs::copy(settings_file, &target).await {
             Ok(_) => info!(path = %target.display(), "restored settings.json"),
