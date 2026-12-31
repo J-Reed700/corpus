@@ -149,8 +149,7 @@ impl FileIntents {
         if ids.is_empty() {
             return Ok(());
         }
-        let batch_size =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
         let mut tx = self.db.begin_write().await?;
         for batch in ids.chunks(batch_size) {
             let mut qb =
@@ -171,13 +170,11 @@ impl FileIntents {
         if names.is_empty() {
             return Ok(());
         }
-        let batch_size =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
         let mut tx = self.db.begin_write().await?;
         for batch in names.chunks(batch_size) {
-            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-                "DELETE FROM file_intents WHERE store = ",
-            );
+            let mut qb =
+                sqlx::QueryBuilder::<sqlx::Sqlite>::new("DELETE FROM file_intents WHERE store = ");
             qb.push_bind(store.as_str());
             qb.push(" AND kind = 'release' AND name IN (");
             let mut separated = qb.separated(", ");
@@ -365,7 +362,11 @@ mod tests {
         let mut import_ids = Vec::new();
         for idx in 0..1_050 {
             let id = intents
-                .record(FileStore::Library, IntentKind::Import, &format!("imp-{idx}"))
+                .record(
+                    FileStore::Library,
+                    IntentKind::Import,
+                    &format!("imp-{idx}"),
+                )
                 .await
                 .unwrap();
             import_ids.push(id);

@@ -136,7 +136,10 @@ async fn reindex_updates_file_metadata_and_contextualized_store_persists_mention
     .await
     .unwrap();
 
-    assert_eq!(second_id, first_id, "re-index must preserve existing document id");
+    assert_eq!(
+        second_id, first_id,
+        "re-index must preserve existing document id"
+    );
     let after = get_document_by_path(&db, &path).await.unwrap().unwrap();
     assert_eq!(after.size_bytes, updated_text.len() as i64);
     assert_eq!(after.mime_type, "text/markdown");

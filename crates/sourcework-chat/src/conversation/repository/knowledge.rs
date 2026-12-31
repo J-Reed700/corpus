@@ -112,9 +112,7 @@ impl ConversationRepository {
             .bind(conversation).fetch_optional(&mut *conn).await?.flatten();
         let last_answer_memory_ids = match raw {
             Some(serialized) => serde_json::from_str(&serialized).map_err(|error| {
-                AppError::Database(format!(
-                    "Corrupt last-answer memory item ids JSON: {error}"
-                ))
+                AppError::Database(format!("Corrupt last-answer memory item ids JSON: {error}"))
             })?,
             None => Vec::new(),
         };

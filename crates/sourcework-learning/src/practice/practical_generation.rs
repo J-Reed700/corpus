@@ -48,10 +48,10 @@ use super::simulation_policy::{
     InterviewQuestionsPolicy, ScenarioPolicy, SimulationCue, SimulationEvent, SimulationState,
     TurnPolicy,
 };
+use activity::validate_files;
 pub use activity::{
     generate_activity_from_request, generate_activity_with_plan, GenerateActivityRequest,
 };
-use activity::validate_files;
 #[cfg(test)]
 use activity::{ActivityInput, PracticalActivity, PracticalDraft};
 pub(super) use excerpts::{

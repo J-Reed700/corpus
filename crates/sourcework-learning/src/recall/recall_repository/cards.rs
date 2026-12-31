@@ -330,8 +330,7 @@ impl LearningRecallRepository {
         if version_ids.is_empty() {
             return Ok(Vec::new());
         }
-        let batch_size =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
         let mut by_id: std::collections::HashMap<String, StudySourceDto> =
             std::collections::HashMap::with_capacity(version_ids.len());
         for batch in version_ids.chunks(batch_size) {

@@ -208,7 +208,10 @@ async fn reset_preserves_keyring_secrets_when_persist_fails() {
     restore.set_mode(0o755);
     std::fs::set_permissions(temp_dir.path(), restore).unwrap();
 
-    assert!(reset_result.is_err(), "reset must fail on read-only directory");
+    assert!(
+        reset_result.is_err(),
+        "reset must fail on read-only directory"
+    );
     assert_eq!(
         credentials
             .get_api_key(CredentialKey::OllamaAuthHeader.as_str())

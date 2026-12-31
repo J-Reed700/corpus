@@ -165,7 +165,10 @@ async fn hot_switch_resolves_compression_per_model_instead_of_reusing_boot_compr
     assert!(runtime.is_ready());
     assert_eq!(runtime.identity().as_deref(), Some("non-matryoshka-b:v1"));
     assert_eq!(runtime.dimension(), 128);
-    assert_eq!(runtime.slot.read().compression, VectorIndexCompression::None);
+    assert_eq!(
+        runtime.slot.read().compression,
+        VectorIndexCompression::None
+    );
 }
 
 #[tokio::test]
@@ -197,7 +200,10 @@ async fn reconfigure_compression_rebinds_ready_matryoshka_index_when_settings_ch
         dim: 1024,
     };
     runtime.bind_first(&matryoshka).await.unwrap();
-    assert_eq!(runtime.slot.read().compression, VectorIndexCompression::None);
+    assert_eq!(
+        runtime.slot.read().compression,
+        VectorIndexCompression::None
+    );
 
     let mut next_search = SearchSettingsDto::default();
     next_search.vector_index_compression.mode = VectorIndexCompressionModeDto::Truncated;

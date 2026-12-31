@@ -1,9 +1,7 @@
 //! Contextualized chunk storage operations.
 
 use super::checksum::calculate_checksum;
-use super::chunks::{
-    extract_mentions_from_texts, insert_embeddings_in_tx, upsert_document_row,
-};
+use super::chunks::{extract_mentions_from_texts, insert_embeddings_in_tx, upsert_document_row};
 use crate::engine::error::{IndexingError, Result};
 use chrono::Utc;
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL_NAME;
@@ -163,9 +161,8 @@ pub async fn store_document_with_context_for_model(
 
     let facts = read_document_facts(archive, path).await?;
     // Run mention regex extraction before acquiring the global SQLite write lock.
-    let mentions = extract_mentions_from_texts(
-        chunks.iter().map(|chunk| chunk.original_content.as_str()),
-    );
+    let mentions =
+        extract_mentions_from_texts(chunks.iter().map(|chunk| chunk.original_content.as_str()));
     let indexed_at = Utc::now().to_rfc3339();
     let generated_id = Uuid::new_v4().to_string();
 

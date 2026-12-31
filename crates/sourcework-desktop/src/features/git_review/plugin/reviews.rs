@@ -103,7 +103,10 @@ async fn require_authorized_review_folder(
             .has_review_for_root(&key)
             .await
             .map_err(ApiError::from)?
-        || container.file_access_config().validate_path(&canonical).is_ok();
+        || container
+            .file_access_config()
+            .validate_path(&canonical)
+            .is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose this folder through the folder picker before reviewing it.".to_string(),
@@ -130,7 +133,10 @@ async fn require_authorized_review_file(
     };
     let authorized = container.git_review().is_picked_file(&canonical)
         || container.git_review().is_picked_folder(&canonical)
-        || container.file_access_config().validate_path(&canonical).is_ok();
+        || container
+            .file_access_config()
+            .validate_path(&canonical)
+            .is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose this file through the file picker before reviewing it.".to_string(),

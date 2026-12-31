@@ -311,9 +311,10 @@ impl ArchiveService {
         if !rotate_only {
             let key_store = Arc::clone(&self.key_store);
             let master_to_store = MasterKey::from_bytes(*pending.master.as_bytes());
-            let store_result = tokio::task::spawn_blocking(move || key_store.store(&master_to_store))
-                .await
-                .map_err(|e| AppError::InternalError(format!("key store task failed: {e}")))?;
+            let store_result =
+                tokio::task::spawn_blocking(move || key_store.store(&master_to_store))
+                    .await
+                    .map_err(|e| AppError::InternalError(format!("key store task failed: {e}")))?;
             if let Err(err) = store_result {
                 match previous_config {
                     Some(prev) => {
@@ -325,7 +326,8 @@ impl ArchiveService {
                         }
                     }
                     None => {
-                        let _ = tokio::fs::remove_file(ArchiveConfig::path(&self.app_data_dir)).await;
+                        let _ =
+                            tokio::fs::remove_file(ArchiveConfig::path(&self.app_data_dir)).await;
                     }
                 }
                 return Err(AppError::from(err));
@@ -379,7 +381,12 @@ impl ArchiveService {
                 let mut envelope = config.envelope.clone();
                 let argon2_params = self.argon2_params;
                 config.envelope = tokio::task::spawn_blocking(move || {
-                    crypto::set_passphrase_slot(&mut envelope, &master, &passphrase, argon2_params)?;
+                    crypto::set_passphrase_slot(
+                        &mut envelope,
+                        &master,
+                        &passphrase,
+                        argon2_params,
+                    )?;
                     Ok::<_, ArchiveError>(envelope)
                 })
                 .await

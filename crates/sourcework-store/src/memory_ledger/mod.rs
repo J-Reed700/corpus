@@ -90,9 +90,21 @@ async fn bump_many_tx(
     audit: MemoryAudit<'_>,
     clear: bool,
 ) -> Result<()> {
-    for c in audit.touch_conv_ids.iter().copied().collect::<BTreeSet<_>>() {
-        bump_memory_state_tx(tx, c, audit.operation, audit.event_operation_id, &[id], clear)
-            .await?;
+    for c in audit
+        .touch_conv_ids
+        .iter()
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
+        bump_memory_state_tx(
+            tx,
+            c,
+            audit.operation,
+            audit.event_operation_id,
+            &[id],
+            clear,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -312,11 +324,7 @@ async fn insert_evidence_tx(
     Ok(())
 }
 
-async fn upsert_attrs_tx(
-    tx: &mut WriteTx,
-    item_id: &str,
-    attrs: MemoryAttrs<'_>,
-) -> Result<()> {
+async fn upsert_attrs_tx(tx: &mut WriteTx, item_id: &str, attrs: MemoryAttrs<'_>) -> Result<()> {
     sqlx::query(
         "INSERT INTO conversation_memory_attributes \
             (item_id, scope_kind, scope_key, valid_from, valid_until, verified_at, forgotten) \

@@ -24,11 +24,19 @@ fn what_counts_as_a_rate_limit_and_how_long_to_wait() {
     // A 429 is always one; its wait is Retry-After (seconds or HTTP-date), else a minute.
     assert_eq!(wait(429, &[("retry-after", "7")], None), secs(7));
     assert_eq!(
-        wait(429, &[("retry-after", "Sun, 06 Nov 1994 08:49:37 GMT")], None),
+        wait(
+            429,
+            &[("retry-after", "Sun, 06 Nov 1994 08:49:37 GMT")],
+            None
+        ),
         secs(0)
     );
     assert_eq!(
-        wait(429, &[("retry-after", "Wed, 01 Jan 2098 00:00:00 GMT")], None),
+        wait(
+            429,
+            &[("retry-after", "Wed, 01 Jan 2098 00:00:00 GMT")],
+            None
+        ),
         secs(86_400)
     );
     assert_eq!(wait(429, &[], None), secs(60));

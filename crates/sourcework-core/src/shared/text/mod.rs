@@ -633,12 +633,18 @@ mod tests {
 
     #[test]
     fn wrap_code_fence_uses_fence_longer_than_inner_backticks() {
-        assert_eq!(super::wrap_code_fence("text", "a = 1"), "```text\na = 1\n```");
+        assert_eq!(
+            super::wrap_code_fence("text", "a = 1"),
+            "```text\na = 1\n```"
+        );
         assert_eq!(
             super::wrap_code_fence("suggestion", "let a = 2;\n"),
             "```suggestion\nlet a = 2;\n```"
         );
-        assert_eq!(super::wrap_code_fence("suggestion", ""), "```suggestion\n```");
+        assert_eq!(
+            super::wrap_code_fence("suggestion", ""),
+            "```suggestion\n```"
+        );
         assert_eq!(
             super::wrap_code_fence("suggestion", "\n"),
             "```suggestion\n\n```"

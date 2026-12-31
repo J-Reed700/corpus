@@ -5,8 +5,8 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{
-    has_version_conflict, resolve_effective_base_version, ChangeRow, ConflictRow, HeadVersionRow,
-    PgSyncRepository, DELETE_HEAD_SQL,
+    ChangeRow, ConflictRow, DELETE_HEAD_SQL, HeadVersionRow, PgSyncRepository,
+    has_version_conflict, resolve_effective_base_version,
 };
 use crate::error::{AppError, AppResult};
 use crate::sync::repository::{DeviceRecord, PushBatchResult};
@@ -94,15 +94,8 @@ impl PgSyncRepository {
 
             let applied_version =
                 Self::apply_head_change_tx(&mut tx, user_id, device.id, &change).await?;
-            Self::commit_applied_op_tx(
-                &mut tx,
-                user_id,
-                &device,
-                &change,
-                op_seq,
-                applied_version,
-            )
-            .await?;
+            Self::commit_applied_op_tx(&mut tx, user_id, &device, &change, op_seq, applied_version)
+                .await?;
             accepted_paths.push(change.path);
         }
 

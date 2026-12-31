@@ -561,19 +561,11 @@ mod tests {
         assert_eq!(after_local, Duration::from_secs((24 * 60 - 10) * 60));
 
         // Failed overdue job backs off by at least FAILURE_RETRY_FLOOR instead of spinning at 0.
-        let failed_delay = compute_next_delay(
-            daily,
-            job(true, None, 1),
-            job(false, None, 0),
-            t_local,
-        );
+        let failed_delay =
+            compute_next_delay(daily, job(true, None, 1), job(false, None, 0), t_local);
         assert_eq!(failed_delay, FAILURE_RETRY_FLOOR);
-        let failed_twice = compute_next_delay(
-            daily,
-            job(true, None, 2),
-            job(false, None, 0),
-            t_local,
-        );
+        let failed_twice =
+            compute_next_delay(daily, job(true, None, 2), job(false, None, 0), t_local);
         assert_eq!(failed_twice, FAILURE_RETRY_FLOOR * 2);
     }
 }

@@ -37,11 +37,7 @@ impl CurrentServer {
         self.role
     }
 
-    pub(super) fn record(
-        &self,
-        server: &Arc<RunningLlamaServer>,
-        handle: &Arc<SidecarHandle>,
-    ) {
+    pub(super) fn record(&self, server: &Arc<RunningLlamaServer>, handle: &Arc<SidecarHandle>) {
         *self.current.lock() = Some(Current {
             server: Arc::downgrade(server),
             handle: Arc::downgrade(handle),
@@ -56,10 +52,7 @@ impl CurrentServer {
     ) -> Option<Arc<RunningLlamaServer>> {
         let current = self.current.lock();
         let current = current.as_ref()?;
-        let current_handle = current
-            .handle
-            .upgrade()
-            .filter(|h| h.is_running())?;
+        let current_handle = current.handle.upgrade().filter(|h| h.is_running())?;
         if !Arc::ptr_eq(&current_handle, handle) {
             return None;
         }

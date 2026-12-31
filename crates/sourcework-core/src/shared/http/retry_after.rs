@@ -120,6 +120,9 @@ mod tests {
             RETRY_AFTER,
             HeaderValue::from_static("Mon, 12 Oct 2026 12:00:30 GMT"),
         );
-        assert_eq!(parse_retry_after(&headers, now), Some(Duration::from_secs(30)));
+        assert_eq!(
+            parse_retry_after(&headers, now),
+            Some(Duration::from_secs(30))
+        );
     }
 }

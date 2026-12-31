@@ -691,8 +691,9 @@ impl PassageStore {
         let mut tx = self.db.begin_write().await.map_err(db_error("begin"))?;
         let mut removed = Vec::new();
         for chunk in keys.chunks(REMOVE_BATCH_KEYS) {
-            let mut select_qb =
-                sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT id FROM passages WHERE document IN (");
+            let mut select_qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT id FROM passages WHERE document IN (",
+            );
             {
                 let mut sep = select_qb.separated(", ");
                 for key in chunk {

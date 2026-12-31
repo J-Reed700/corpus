@@ -294,11 +294,12 @@ impl LlamaEmbeddingService {
             .start(&restart.launch.for_work(work))
             .await?;
         let live = Live::new(&self.http, server);
-        let guard = live.process.try_request_owned().ok_or_else(|| {
-            AppError::EmbeddingFailed {
+        let guard = live
+            .process
+            .try_request_owned()
+            .ok_or_else(|| AppError::EmbeddingFailed {
                 reason: "Newly started embedding server is already stopping".into(),
-            }
-        })?;
+            })?;
         *self.live.lock() = Arc::clone(&live);
         *restart.next_gpu_move_attempt.lock() = None;
         Ok((live, guard))

@@ -868,7 +868,9 @@ mod tests {
         let env_clone = env_new.clone();
 
         let writer = std::thread::spawn(move || {
-            writer_store.store(&MasterKey::from_bytes([7u8; 32])).unwrap();
+            writer_store
+                .store(&MasterKey::from_bytes([7u8; 32]))
+                .unwrap();
         });
         let reader = std::thread::spawn(move || {
             let _ = reader_store.key_for(&env_clone).unwrap();

@@ -310,9 +310,7 @@ pub async fn has_live_staged_key(db: &Database, client_key: &str, sha256: &str) 
             .bind(sha256)
             .fetch_all(&mut *read)
             .await
-            .map_err(|err| {
-                HubError::Internal(format!("failed to check live staged key: {err}"))
-            })?;
+            .map_err(|err| HubError::Internal(format!("failed to check live staged key: {err}")))?;
     read.commit()
         .await
         .map_err(|err| HubError::Internal(format!("failed to commit read tx: {err}")))?;

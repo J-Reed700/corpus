@@ -142,8 +142,7 @@ impl LearningCurriculumRepository {
         }
         let mut outcome_titles: std::collections::HashMap<String, String> =
             std::collections::HashMap::with_capacity(outcome_ids.len());
-        let batch_size =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
         for batch in outcome_ids.chunks(batch_size) {
             let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
                 "SELECT id, title FROM learning_outcome_definitions WHERE program_id=",

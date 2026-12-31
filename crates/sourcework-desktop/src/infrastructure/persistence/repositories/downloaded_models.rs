@@ -50,11 +50,14 @@ impl DownloadedModelRepository {
     /// Returns error if database operation fails
     pub async fn save(&self, model: &DownloadedModel) -> Result<()> {
         let model_id = model.model_id().to_string();
+        // Resolve fallback artifact size asynchronously BEFORE opening the
+        // SQLite write transaction so no filesystem await occurs inside WriteTx.
+        let fallback_file_size = resolve_fallback_file_size(model).await;
         let mut tx = self.db.begin_write().await.map_err(|e| {
             error!(error = %e, model_id = %model_id, "Failed to begin transaction for model save");
             AppError::Database(format!("Failed to begin transaction: {}", e))
         })?;
-        save_in(&mut tx, model).await?;
+        save_in_with_fallback_size(&mut tx, model, fallback_file_size).await?;
         tx.commit().await.map_err(|e| {
             error!(error = %e, model_id = %model_id, "Failed to commit model save transaction");
             AppError::Database(format!("Failed to commit transaction: {}", e))
@@ -284,9 +287,30 @@ impl DownloadedModelRepository {
     }
 }
 
+/// Resolve the on-disk size of a model's fallback artifact before opening a
+/// write transaction, falling back to `model.file_size_bytes()` if unavailable.
+async fn resolve_fallback_file_size(model: &DownloadedModel) -> i64 {
+    match fallback_artifact_path(model.location()).as_deref() {
+        Some(path) => tokio::fs::metadata(path)
+            .await
+            .ok()
+            .map(|metadata| metadata.len() as i64)
+            .unwrap_or_else(|| model.file_size_bytes()),
+        None => model.file_size_bytes(),
+    }
+}
+
 /// [`DownloadedModelRepository::save`] inside the caller's unit of work: the
 /// model row, and a synthesized file row when it has none.
 pub(crate) async fn save_in(tx: &mut WriteTx, model: &DownloadedModel) -> Result<()> {
+    save_in_with_fallback_size(tx, model, model.file_size_bytes()).await
+}
+
+async fn save_in_with_fallback_size(
+    tx: &mut WriteTx,
+    model: &DownloadedModel,
+    fallback_file_size: i64,
+) -> Result<()> {
     // Bind all values to variables to satisfy borrow checker
     let id = model.id().to_string();
     let model_name = model.model_name().to_string();
@@ -295,7 +319,6 @@ pub(crate) async fn save_in(tx: &mut WriteTx, model: &DownloadedModel) -> Result
     // overloaded "is this a file or a dir" semantics. The DB stores
     // exactly what the saga decided.
     let (storage_kind, storage_path) = model.location().to_db();
-    let file_size_bytes = model.file_size_bytes();
     let model_type_str = normalize_model_type_for_models_table(model.model_type()).to_string();
     let architecture = model.architecture().to_string();
     let downloaded_at = model.downloaded_at().to_rfc3339();
@@ -407,14 +430,6 @@ pub(crate) async fn save_in(tx: &mut WriteTx, model: &DownloadedModel) -> Result
             .and_then(|n| n.to_str())
             .map(|s| s.to_string())
             .unwrap_or_else(|| format!("{}-model", model_id));
-        let fallback_file_size = match fallback_artifact.as_deref() {
-            Some(path) => tokio::fs::metadata(path)
-                .await
-                .ok()
-                .map(|metadata| metadata.len() as i64)
-                .unwrap_or(file_size_bytes),
-            None => file_size_bytes,
-        };
         let now = Utc::now().to_rfc3339();
         let model_file_id = uuid::Uuid::new_v4().to_string();
 

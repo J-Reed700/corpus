@@ -301,7 +301,10 @@ where
         return None;
     }
     let index = tier
-        .shared_index(summary_index_path(data_dir, &identity), embedder.dimension())
+        .shared_index(
+            summary_index_path(data_dir, &identity),
+            embedder.dimension(),
+        )
         .await
         .map_err(|error| tracing::warn!(%error, "Could not open the summary index"))
         .ok()?;
@@ -521,7 +524,11 @@ mod tests {
         .await;
         assert!(search.is_some());
         let expected_path = summary_index_path(dir.path(), model_b_identity);
-        let opened = tier.indexes.lock().get(&expected_path).and_then(Weak::upgrade);
+        let opened = tier
+            .indexes
+            .lock()
+            .get(&expected_path)
+            .and_then(Weak::upgrade);
         let opened = opened.expect("summary index for loaded embedder must be opened");
         assert_eq!(opened.dimension(), 6);
     }

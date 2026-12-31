@@ -539,7 +539,10 @@ mod tests {
                 );
             } else {
                 result.unwrap();
-                assert_eq!(calls.as_slice(), &[format!("resolve:42:{device_id}:1:merged")]);
+                assert_eq!(
+                    calls.as_slice(),
+                    &[format!("resolve:42:{device_id}:1:merged")]
+                );
             }
         }
     }

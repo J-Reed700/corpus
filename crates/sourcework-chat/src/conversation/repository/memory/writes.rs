@@ -202,8 +202,7 @@ impl ConversationRepository {
         }
         let mut resolved_messages: std::collections::HashMap<String, (String, String)> =
             std::collections::HashMap::with_capacity(message_ids.len());
-        let batch_size =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
         for batch in message_ids.chunks(batch_size) {
             let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
                 "SELECT id, content, content_digest, metadata FROM conversation_messages \
