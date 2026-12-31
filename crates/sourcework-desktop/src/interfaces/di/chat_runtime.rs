@@ -149,6 +149,155 @@ impl ChatTurnMediaAndState for Container {
     }
 }
 
+/// Request context passed to each ordered [`TurnSourceResolver`].
+pub(crate) struct TurnSourceRequest<'a> {
+    pub(crate) conversation_id: &'a str,
+    pub(crate) focus: &'a TurnFocus,
+    pub(crate) names: Arc<TurnNames>,
+}
+
+/// Outcome of a single [`TurnSourceResolver`] step.
+pub(crate) enum TurnSourceResolution {
+    /// This resolver did not claim the conversation; keep walking with the
+    /// current source.
+    Pass(Option<TurnSource>),
+    /// This resolver produced or decorated a source; later resolvers may still
+    /// decorate it.
+    Continue(TurnSource),
+    /// This resolver definitively resolved the turn; stop walking later
+    /// resolvers.
+    Stop(TurnSource),
+}
+
+/// Extensible resolver for turn-local chat surfaces (Explorer folder, Git
+/// Review, Learning course, etc.). Resolvers run in registration order so new
+/// surfaces plug in without modifying the chat runtime dispatcher (OCP).
+#[async_trait]
+pub(crate) trait TurnSourceResolver: Send + Sync {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution>;
+}
+
+/// Resolves an Explorer folder turn (or a code-tangent anchored folder turn).
+struct FolderTurnResolver {
+    database: sourcework_core::shared::persistence::Database,
+    folder_index: Option<Arc<crate::features::explorer::index::manager::FolderIndexManager>>,
+}
+
+#[async_trait]
+impl TurnSourceResolver for FolderTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        // A tangent on code is about the lines it was asked on, whatever file
+        // Explorer has open now, so its own focus replaces the screen's.
+        let anchored = ConversationRepository::new(self.database.clone())
+            .code_tangent_focus(request.conversation_id)
+            .await?;
+        let folder = FolderTurn::resolve(
+            &self.database,
+            self.folder_index.as_deref(),
+            request.conversation_id,
+            anchored.as_ref().or(request.focus.explorer.as_ref()),
+            Arc::clone(&request.names),
+        )
+        .await?;
+        match folder {
+            Some(folder) => Ok(TurnSourceResolution::Continue(
+                Arc::new(folder) as TurnSource
+            )),
+            None => Ok(TurnSourceResolution::Pass(current)),
+        }
+    }
+}
+
+/// Resolves a Git Review turn, decorating any resolved folder turn when both
+/// apply.
+struct ReviewTurnResolver {
+    git_review: Arc<crate::features::git_review::service::GitReviewService>,
+}
+
+#[async_trait]
+impl TurnSourceResolver for ReviewTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        // A conversation bound to a review reads the review beside its folder:
+        // the review's turn decorates the folder's. A review whose folder has
+        // gone, or that was deleted, gives no review turn, and the conversation
+        // runs as the folder's thread or a plain chat.
+        let review = ReviewTurn::resolve(
+            &self.git_review,
+            request.conversation_id,
+            request.focus.git_review.as_ref(),
+            Arc::clone(&request.names),
+            current.clone(),
+        )
+        .await?;
+        if let Some(review) = review {
+            return Ok(TurnSourceResolution::Stop(Arc::new(review)));
+        }
+        if let Some(folder) = current {
+            return Ok(TurnSourceResolution::Stop(folder));
+        }
+        Ok(TurnSourceResolution::Pass(None))
+    }
+}
+
+/// Resolves a Learning course tutor turn when no earlier surface claimed the
+/// conversation.
+struct CourseTurnResolver {
+    container: Container,
+}
+
+#[async_trait]
+impl TurnSourceResolver for CourseTurnResolver {
+    async fn resolve(
+        &self,
+        request: &TurnSourceRequest<'_>,
+        current: Option<TurnSource>,
+    ) -> Result<TurnSourceResolution> {
+        let container = self.container.clone();
+        let course = CourseTurn::resolve(
+            self.container.database(),
+            self.container.course_indexes().cloned(),
+            request.conversation_id,
+            Arc::new(move || container.sync_workspace_notes_to_vault()),
+            Arc::clone(&request.names),
+        )
+        .await?;
+        match course {
+            Some(turn) => Ok(TurnSourceResolution::Stop(Arc::new(turn) as TurnSource)),
+            None => Ok(TurnSourceResolution::Pass(current)),
+        }
+    }
+}
+
+impl Container {
+    /// Ordered turn-source resolvers for chat turns.
+    fn turn_source_resolvers(&self) -> Vec<Arc<dyn TurnSourceResolver>> {
+        vec![
+            Arc::new(FolderTurnResolver {
+                database: self.database().clone(),
+                folder_index: self.folder_index().cloned(),
+            }),
+            Arc::new(ReviewTurnResolver {
+                git_review: Arc::clone(self.git_review()),
+            }),
+            Arc::new(CourseTurnResolver {
+                container: self.clone(),
+            }),
+        ]
+    }
+}
+
 #[async_trait]
 impl ChatTurnSourcePort for Container {
     async fn turn_source(
@@ -157,48 +306,20 @@ impl ChatTurnSourcePort for Container {
         focus: &TurnFocus,
         names: Arc<TurnNames>,
     ) -> Result<Option<TurnSource>> {
-        // A tangent on code is about the lines it was asked on, whatever file
-        // Explorer has open now, so its own focus replaces the screen's.
-        let anchored = ConversationRepository::new(self.database().clone())
-            .code_tangent_focus(conversation_id)
-            .await?;
-        let folder = FolderTurn::resolve(
-            self.database(),
-            self.folder_index().map(Arc::as_ref),
+        let request = TurnSourceRequest {
             conversation_id,
-            anchored.as_ref().or(focus.explorer.as_ref()),
-            Arc::clone(&names),
-        )
-        .await?;
-        let folder: Option<TurnSource> = folder.map(|folder| Arc::new(folder) as TurnSource);
-        // A conversation bound to a review reads the review beside its folder:
-        // the review's turn decorates the folder's. A review whose folder has
-        // gone, or that was deleted, gives no review turn, and the conversation
-        // runs as the folder's thread or a plain chat.
-        let review = ReviewTurn::resolve(
-            self.git_review(),
-            conversation_id,
-            focus.git_review.as_ref(),
-            Arc::clone(&names),
-            folder.clone(),
-        )
-        .await?;
-        if let Some(review) = review {
-            return Ok(Some(Arc::new(review)));
-        }
-        if folder.is_some() {
-            return Ok(folder);
-        }
-        let container = self.clone();
-        let course = CourseTurn::resolve(
-            self.database(),
-            self.course_indexes().cloned(),
-            conversation_id,
-            Arc::new(move || container.sync_workspace_notes_to_vault()),
+            focus,
             names,
-        )
-        .await?;
-        Ok(course.map(|turn| Arc::new(turn) as TurnSource))
+        };
+        let mut current: Option<TurnSource> = None;
+        for resolver in self.turn_source_resolvers() {
+            match resolver.resolve(&request, current).await? {
+                TurnSourceResolution::Pass(next) => current = next,
+                TurnSourceResolution::Continue(source) => current = Some(source),
+                TurnSourceResolution::Stop(source) => return Ok(Some(source)),
+            }
+        }
+        Ok(current)
     }
 }
 
@@ -211,7 +332,13 @@ struct RegisteredTools {
 #[async_trait]
 impl ChatTools for RegisteredTools {
     fn list_tools(&self) -> Vec<ToolDefinition> {
-        self.registry.list_tools()
+        let mut tools = self.registry.list_tools();
+        if let Ok(turn_local) =
+            sourcework_chat::function_calling::registry::turn_local_tool_definitions()
+        {
+            tools.extend(turn_local);
+        }
+        tools
     }
     async fn execute(&self, call: FunctionCall) -> Result<FunctionResult> {
         self.executor.execute(call).await

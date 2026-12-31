@@ -738,9 +738,12 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     executor.set_custom_tools(HashMap::new());
     assert!(registry.get_tool("runtime_custom_search").is_none());
     assert!(registry.get_tool("semantic_search").is_some());
-    assert!(registry.get_tool("find_image").is_some());
 
-    // find_image is listed and validated here but only runs inside a chat turn.
+    // Turn-local chat tools (`find_image`, `list_attachments`) are not registered
+    // in the executor registry — they live exclusively inside chat turns.
+    assert!(registry.get_tool("find_image").is_none());
+    assert!(registry.get_tool("list_attachments").is_none());
+
     let call = FunctionCall::new(
         "call_image",
         "find_image",
@@ -748,9 +751,8 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     );
     let result = executor.execute(call).await.expect("execution returns");
     assert!(!result.success);
-    assert_eq!(result.error_code.as_deref(), Some("chat_only"));
+    assert_eq!(result.error_code.as_deref(), Some("FUNCTION_NOT_FOUND"));
 
-    // So is list_attachments: the conversation's files are the turn's to list.
     let call = FunctionCall::new(
         "call_attachments",
         "list_attachments",
@@ -758,7 +760,7 @@ async fn test_executor_records_calls_and_syncs_custom_tools() {
     );
     let result = executor.execute(call).await.expect("execution returns");
     assert!(!result.success);
-    assert_eq!(result.error_code.as_deref(), Some("chat_only"));
+    assert_eq!(result.error_code.as_deref(), Some("FUNCTION_NOT_FOUND"));
 }
 
 /// `web_search` hands the model every provider's outcome, so a provider that

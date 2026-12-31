@@ -6,7 +6,7 @@ pub mod registry;
 pub mod trait_def;
 pub mod use_cases;
 
-pub use trait_def::{FunctionExecutorTrait, FunctionRegistryTrait};
+pub use trait_def::{FunctionExecutorTrait, FunctionRegistryTrait, ToolHandler};
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod mocks;

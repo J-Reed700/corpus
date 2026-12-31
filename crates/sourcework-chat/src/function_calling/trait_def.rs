@@ -43,7 +43,6 @@ pub trait FunctionRegistryTrait: Send + Sync {
 /// - `FunctionExecutor`: Production implementation
 /// - `MockFunctionExecutor`: Mock for testing
 #[async_trait]
-#[async_trait]
 pub trait FunctionExecutorTrait: Send + Sync {
     /// Execute a function call
     ///
@@ -59,4 +58,25 @@ pub trait FunctionExecutorTrait: Send + Sync {
 
     /// Validate function arguments against schema
     fn validate_arguments(&self, function_name: &str, arguments: &serde_json::Value) -> Result<()>;
+}
+
+/// Unified plugin contract for an executable LLM tool: owns its canonical
+/// [`ToolDefinition`], optional pre-validation argument normalization, and
+/// execution handler.
+///
+/// Executor-level tools plug into
+/// [`crate::function_calling::executor::FunctionExecutor`] via [`ToolHandler`]
+/// without editing a central `match` dispatch hub (OCP).
+#[async_trait]
+pub trait ToolHandler: Send + Sync {
+    /// Canonical tool definition (name, description, JSON Schema).
+    fn definition(&self) -> ToolDefinition;
+
+    /// Optional argument normalization applied before JSON Schema validation.
+    fn normalize_arguments(&self, arguments: &serde_json::Value) -> serde_json::Value {
+        arguments.clone()
+    }
+
+    /// Execute the tool call with validated, normalized arguments.
+    async fn execute(&self, arguments: &serde_json::Value) -> Result<FunctionResult>;
 }

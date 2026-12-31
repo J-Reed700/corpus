@@ -16,10 +16,8 @@ fn fetch(id: &str, url: &str) -> RequestedCall {
 /// side or the other on purpose.
 #[test]
 fn every_registered_tool_is_classified() {
-    use crate::function_calling::trait_def::FunctionRegistryTrait;
-    let registry = crate::function_calling::registry::init_function_registry().unwrap();
-    let mut names: Vec<String> = registry
-        .list_tools()
+    let mut names: Vec<String> = crate::function_calling::registry::all_builtin_tool_definitions()
+        .unwrap()
         .into_iter()
         .map(|tool| tool.name)
         .collect();

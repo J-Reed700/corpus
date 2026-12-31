@@ -1,6 +1,6 @@
 //! User-configured custom query tools: execution and argument validation.
 
-use super::FunctionExecutor;
+use super::ExecutorBackend;
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE};
 use sourcework_core::application::contracts::settings::CustomToolSettingsDto;
 use sourcework_core::application::contracts::tools::FunctionResult;
@@ -8,7 +8,7 @@ use sourcework_core::application::contracts::tools::*;
 use sourcework_core::shared::error::{AppError, Result};
 use url::Url;
 
-impl FunctionExecutor {
+impl ExecutorBackend {
     /// Execute a configured custom query tool.
     pub(super) fn handle_custom_query_tool<'a>(
         &'a self,

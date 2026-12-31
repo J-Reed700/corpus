@@ -295,14 +295,12 @@ mod tests {
     /// decision is how a scope leak gets reintroduced.
     #[test]
     fn every_vault_tool_is_scoped() {
-        use crate::function_calling::trait_def::FunctionRegistryTrait;
-
-        let registry = crate::function_calling::registry::init_function_registry().unwrap();
-        let mut names: Vec<String> = registry
-            .list_tools()
-            .into_iter()
-            .map(|tool| tool.name)
-            .collect();
+        let mut names: Vec<String> =
+            crate::function_calling::registry::all_builtin_tool_definitions()
+                .unwrap()
+                .into_iter()
+                .map(|tool| tool.name)
+                .collect();
         names.sort();
 
         assert_eq!(

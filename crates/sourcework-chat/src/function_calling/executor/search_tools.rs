@@ -1,6 +1,6 @@
 //! `semantic_search` tool handler and search-result shaping helpers.
 
-use super::FunctionExecutor;
+use super::{ExecutorBackend, FunctionExecutor};
 use chrono::Utc;
 use sourcework_core::application::contracts::search::engine::SearchResult as InfraSearchResult;
 use sourcework_core::application::contracts::search::{SearchRequestDto, SearchResultDto};
@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 use tracing::{debug, info};
 
-impl FunctionExecutor {
+impl ExecutorBackend {
     fn build_document_result_from_search(&self, result: InfraSearchResult) -> DocumentResult {
         let filename = result
             .filename
@@ -25,7 +25,7 @@ impl FunctionExecutor {
         let modified_at = result
             .updated_at
             .as_deref()
-            .and_then(Self::parse_datetime)
+            .and_then(FunctionExecutor::parse_datetime)
             .unwrap_or_else(Utc::now);
         let size_bytes = result.size_bytes.unwrap_or(0);
         let chunk_id = result.document_id.is_some().then(|| result.id.clone());

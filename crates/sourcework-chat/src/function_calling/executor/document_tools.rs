@@ -1,13 +1,13 @@
 //! `get_document` and `list_documents` tool handlers.
 
-use super::FunctionExecutor;
+use super::ExecutorBackend;
 use sourcework_core::application::contracts::tools::FunctionResult;
 use sourcework_core::application::contracts::tools::*;
 use sourcework_core::shared::error::{AppError, Result};
 use std::collections::HashSet;
 use tracing::{debug, info};
 
-impl FunctionExecutor {
+impl ExecutorBackend {
     fn slice_by_char_range(content: &str, start: usize, end: usize) -> String {
         if start >= end {
             return String::new();
