@@ -1,7 +1,11 @@
 import type { ApiClient } from '@/contexts/ApiContext';
+import { queryClient as defaultQueryClient } from '@/lib/query/queryClient';
 import { toast, useToastStore } from '@/stores/toastStore';
 import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
 
+import { invalidateVaultQueries } from './vaultInvalidation';
+
+import type { QueryClient } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 const MAX_INDIVIDUAL_CONFLICT_TOASTS = 3;
@@ -39,7 +43,10 @@ function formatAggregatedConflicts(conflicts: EventSchemas.Vault.NoteConflict[])
   };
 }
 
-export function startVaultConflictSubscription(api: ApiClient): () => void {
+export function startVaultConflictSubscription(
+  api: ApiClient,
+  queryClient: QueryClient = defaultQueryClient,
+): () => void {
   const isMounted = { current: true };
   let unlisten: UnlistenFn | undefined;
   const seenIds = new Set<string>();
@@ -114,6 +121,7 @@ export function startVaultConflictSubscription(api: ApiClient): () => void {
         EventSchemas.Vault.NoteConflict,
         (event) => {
           recordConflict(event.payload);
+          invalidateVaultQueries(queryClient);
         },
         (err) => {
           console.error(
@@ -137,12 +145,17 @@ export function startVaultConflictSubscription(api: ApiClient): () => void {
       const result = await api.listVaultConflicts();
       if (!isMounted.current) return;
       if (result.ok) {
+        let recorded = false;
         result.data.forEach((conflict) => {
           const parsed = EventSchemas.Vault.NoteConflict.safeParse(conflict);
           if (parsed.success) {
             recordConflict(parsed.data);
+            recorded = true;
           }
         });
+        if (recorded) {
+          invalidateVaultQueries(queryClient);
+        }
       } else {
         console.warn(
           '[useVaultConflictListener] failed to load pending conflicts:',

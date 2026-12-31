@@ -9,8 +9,9 @@
  * completion toasts.
  */
 
-import { type FC, useEffect, useMemo, useRef } from 'react';
+import { type FC, useContext, useEffect, useMemo, useRef } from 'react';
 
+import { QueryClientContext } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -32,6 +33,7 @@ import {
   type BatchImportItem,
   useBatchUrlImportStore,
 } from '@/features/files/stores/batchUrlImportStore';
+import { queryClient as defaultQueryClient } from '@/lib/query/queryClient';
 import type { UrlPreview } from '@/types/api/web';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
@@ -71,6 +73,7 @@ function itemMeta(preview?: UrlPreview): string {
 
 export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) => {
   const api = useApi();
+  const queryClient = useContext(QueryClientContext) ?? defaultQueryClient;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const urlText = useBatchUrlImportStore((state) => state.urlText);
@@ -95,8 +98,8 @@ export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) =>
 
   useEffect(() => {
     flushPendingBatchUrlParse(api);
-    void reattachActiveBatchUrlJob(api);
-  }, [api]);
+    void reattachActiveBatchUrlJob(api, queryClient);
+  }, [api, queryClient]);
 
   useEffect(() => () => cancelPendingBatchUrlParse(), []);
 
@@ -136,7 +139,7 @@ export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) =>
         />
 
         <Button
-          onClick={handleAsyncEvent(() => startBatchUrlImportRun(api))}
+          onClick={handleAsyncEvent(() => startBatchUrlImportRun(api, queryClient))}
           disabled={readyCount === 0 || hasActiveJob}
           className="shrink-0"
         >

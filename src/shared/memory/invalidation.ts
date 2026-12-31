@@ -1,3 +1,11 @@
+import {
+  CONVERSATION_KNOWLEDGE_ROOT_QUERY_KEY,
+  CONVERSATION_MEMORY_ROOT_QUERY_KEY,
+  HUB_MEMORY_ACCESS_ROOT_QUERY_KEY,
+  HUB_PROPOSALS_ROOT_QUERY_KEY,
+  HUB_VAULTS_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
+
 import type { QueryClient } from '@tanstack/react-query';
 
 export const MEMORY_ROOT_QUERY_KEY = ['memory'] as const;
@@ -9,10 +17,10 @@ export const MEMORY_ROOT_QUERY_KEY = ['memory'] as const;
 export async function invalidateAllMemoryQueries(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: MEMORY_ROOT_QUERY_KEY }),
-    queryClient.invalidateQueries({ queryKey: ['conversationMemory'] }),
-    queryClient.invalidateQueries({ queryKey: ['conversationKnowledge'] }),
-    queryClient.invalidateQueries({ queryKey: ['hubProposals'] }),
-    queryClient.invalidateQueries({ queryKey: ['hub', 'vaults'] }),
-    queryClient.invalidateQueries({ queryKey: ['hub', 'memoryAccess'] }),
+    queryClient.invalidateQueries({ queryKey: CONVERSATION_MEMORY_ROOT_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: CONVERSATION_KNOWLEDGE_ROOT_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: HUB_PROPOSALS_ROOT_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: HUB_VAULTS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: HUB_MEMORY_ACCESS_ROOT_QUERY_KEY }),
   ]);
 }

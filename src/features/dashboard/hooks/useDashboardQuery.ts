@@ -66,16 +66,20 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
-function pickPreferredJournal(journals: ConversationJournalDto[]): ConversationJournalDto | null {
+function readPreferredJournalSpaceId(): string | null {
+  try {
+    return localStorage.getItem(LAST_JOURNAL_SPACE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function pickPreferredJournal(
+  journals: ConversationJournalDto[],
+  preferredId: string | null,
+): ConversationJournalDto | null {
   const active = journals.filter((j) => !j.isArchived);
   if (active.length === 0) return null;
-
-  let preferredId: string | null = null;
-  try {
-    preferredId = localStorage.getItem(LAST_JOURNAL_SPACE_KEY);
-  } catch {
-    preferredId = null;
-  }
 
   return active.find((j) => j.id === preferredId) ?? active[0];
 }
@@ -101,8 +105,9 @@ export const useDashboardQuery = (
   options?: Omit<UseQueryOptions<DashboardData, Error>, 'queryKey' | 'queryFn'>,
 ) => {
   const api = useApi();
+  const preferredJournalSpaceId = readPreferredJournalSpaceId();
   return useQuery<DashboardData, Error>({
-    queryKey: dashboardKeys.all,
+    queryKey: dashboardKeys.byJournal(preferredJournalSpaceId),
     queryFn: async () => {
       const [
         statsResult,
@@ -133,7 +138,7 @@ export const useDashboardQuery = (
 
       const journals: ConversationJournalDto[] = journalsResult.ok ? journalsResult.data : [];
       const journalSpaceIds = new Set(journals.map((j) => j.id));
-      const preferredJournal = pickPreferredJournal(journals);
+      const preferredJournal = pickPreferredJournal(journals, preferredJournalSpaceId);
 
       const allConversations: ConversationDto[] = conversationsResult.ok
         ? conversationsResult.data.conversations

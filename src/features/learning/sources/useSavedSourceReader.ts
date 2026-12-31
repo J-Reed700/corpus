@@ -14,6 +14,7 @@ import { learningSourcesKey } from '@/shared/queryKeys/learningQueryKeys';
 import { toast } from '@/stores/toastStore';
 import { unwrapApiResult as unwrap } from '@/types/api/result';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 /** One saved source version to read, and the words of it a citation quotes. */
 export interface SavedSourceTarget {
@@ -70,17 +71,24 @@ export function useSavedSourceReader(programId: string) {
     if (targets.length === 0) return;
     latestOpen += 1;
     const ticket = latestOpen;
+    let workspaceError: Error | null = null;
     const sources = targets.some((target) => !target.sourceId)
       ? (await client.fetchQuery<LearningSourceWorkspaceDto>({
           queryKey: learningSourcesKey(programId),
           queryFn: async () => unwrap(await api.getLearningSourceWorkspace(programId)),
           staleTime: 5_000,
-        }).catch(() => null))?.sources ?? []
+        }).catch((error: unknown) => {
+          diagnostics.capture(error, 'Saved source library lookup', { programId });
+          workspaceError = error instanceof Error ? error : new Error(String(error));
+          return null;
+        }))?.sources ?? []
       : [];
 
     const read = await Promise.allSettled(targets.map(async (target) => {
       const sourceId = target.sourceId || sourceIdOf(sources, target.versionId);
-      if (!sourceId) throw new Error('This source is no longer in the course library.');
+      if (!sourceId) {
+        throw workspaceError ?? new Error('This source is no longer in the course library.');
+      }
       const detail = await client.fetchQuery({
         ...learningSourceVersionQuery(api, { programId, sourceId, versionId: target.versionId }),
         staleTime: 60_000,

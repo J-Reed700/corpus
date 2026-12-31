@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { listen } from '@tauri-apps/api/event';
 
@@ -36,12 +36,6 @@ import {
 import type { ConversationLifecycleRegistry } from './lifecycleRegistry';
 import type { QueryClient } from '@tanstack/react-query';
 
-const pendingCancellationRequests = new Set<string>();
-
-const isUserInitiatedCancellation = (requestId: string, errorCode?: string): boolean =>
-  pendingCancellationRequests.has(requestId)
-  && errorCode === ErrorCode.CANCELLED;
-
 const STREAM_COMMIT_INTERVAL_MS = 70;
 
 function getCachedConversations(queryClient: QueryClient): Conversation[] {
@@ -65,6 +59,20 @@ interface TurnLifecycleDependencies {
 
 export function useConversationTurnLifecycle({ queryClient, invalidateLists, addRequestedId, lifecycle }: TurnLifecycleDependencies) {
   const api = useApi();
+  const pendingCancellationRequestsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const pending = pendingCancellationRequestsRef.current;
+    return () => {
+      pending.clear();
+    };
+  }, []);
+
+  const isUserInitiatedCancellation = useCallback(
+    (requestId: string, errorCode?: string): boolean =>
+      pendingCancellationRequestsRef.current.has(requestId) && errorCode === ErrorCode.CANCELLED,
+    [],
+  );
   const runGeneration = useCallback(async (options: {
     conversationId: string;
     content: string;
@@ -328,7 +336,7 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
       } else {
         stopListening();
       }
-      pendingCancellationRequests.delete(requestId);
+      pendingCancellationRequestsRef.current.delete(requestId);
       clearInFlightTurnState({
         requestConversationId,
         requestId,
@@ -341,7 +349,7 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
         void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(requestConversationId) });
       }
     }
-  }, [addRequestedId, api, invalidateLists, lifecycle, queryClient]);
+  }, [addRequestedId, api, invalidateLists, isUserInitiatedCancellation, lifecycle, queryClient]);
 
   const sendMessage = useCallback(async (
     content: string,
@@ -459,10 +467,10 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     const requestId = state.inFlightGenerations.get(id);
     if (!requestId) return;
     const startedAsScoped = isScopedConversation(id);
-    pendingCancellationRequests.add(requestId);
+    pendingCancellationRequestsRef.current.add(requestId);
     const result = await api.cancelConversationGeneration(id, requestId);
     if (!result.ok) {
-      pendingCancellationRequests.delete(requestId);
+      pendingCancellationRequestsRef.current.delete(requestId);
       setUiError(result.error, id, { scopedAtStart: startedAsScoped });
     }
   }, [api]);

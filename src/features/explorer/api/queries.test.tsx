@@ -139,6 +139,7 @@ describe('index status in the query cache', () => {
     await waitFor(() => expect(mocks.api.explorerFoldersList).toHaveBeenCalledTimes(1));
 
     // A save in the folder: no job, just the watcher's update.
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
     const saved = status({ state: 'ready', filesTotal: 11, filesIndexed: 11, passagesTotal: 104, passagesEmbedded: 104 });
     act(() => {
       for (const handler of mocks.listeners.get(FOLDER_CHANGED_EVENT) ?? []) handler({ payload: saved });
@@ -146,6 +147,8 @@ describe('index status in the query cache', () => {
 
     await waitFor(() => expect(open.result.current).toEqual(saved));
     await waitFor(() => expect(mocks.api.explorerFoldersList).toHaveBeenCalledTimes(2));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.dirRoot(ROOT) });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.searchRoot(ROOT) });
   });
 
   it('the folders list ignores a status older than its own read', () => {

@@ -18,9 +18,9 @@ import type { QueryClient } from '@tanstack/react-query';
 
 export const contentEditKeys = {
   all: ['content-edits'] as const,
-  open: (c: ContentRef) => ['content-edit', c.kind, c.key] as const,
-  history: (c: ContentRef) => ['content-edit-history', c.kind, c.key] as const,
-  list: (q: ContentEditQuery) => ['content-edits', q] as const,
+  open: (c: ContentRef) => ['content-edits', 'open', c.kind, c.key] as const,
+  history: (c: ContentRef) => ['content-edits', 'history', c.kind, c.key] as const,
+  list: (q: ContentEditQuery) => ['content-edits', 'list', q] as const,
 };
 
 /** Refreshes affected feature queries plus open, history, and activity-list edit caches. */

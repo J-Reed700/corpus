@@ -1,7 +1,16 @@
+import type { ReactNode } from 'react';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import VaultAPI from '@/lib/api/api';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
+import {
+  JOURNAL_ENTRIES_ROOT_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 import { toast, useToastStore } from '@/stores/toastStore';
 
 import { useVaultConflictListener } from './useVaultConflictListener';
@@ -151,5 +160,29 @@ describe('useVaultConflictListener', () => {
     renderHook(() => useVaultConflictListener());
     await waitFor(() => expect(error).toHaveBeenCalledWith('[useVaultConflictListener] failed to subscribe:', expect.any(Error)));
     expect(VaultAPI.listVaultConflicts).not.toHaveBeenCalled();
+  });
+
+  it('invalidates workspace notes, journal entries, dashboard, and search on vault:note-conflict', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useVaultConflictListener(), { wrapper });
+    await waitFor(() => expect(events.handlers.has('vault:note-conflict')).toBe(true));
+    act(() => events.handlers.get('vault:note-conflict')!({
+      payload: {
+        id: 'c-inv',
+        kind: 'keptCopy',
+        noteId: 'n1',
+        noteTitle: 'Bread',
+        copyId: 'n2',
+        copyTitle: 'Bread (conflicted copy)',
+      },
+    }));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: JOURNAL_ENTRIES_ROOT_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: dashboardKeys.all });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SEARCH_ROOT_QUERY_KEY });
   });
 });

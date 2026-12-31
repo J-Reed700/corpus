@@ -7,6 +7,7 @@ import { GENERAL_SPACE_ID } from '@/features/spaces';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { Conversation } from '@/types/domain/conversation';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { useRenameConversation } from './useRenameConversation';
 import { fetchConversationList } from '../api/conversationQueryData';
@@ -150,7 +151,18 @@ export function useBoundThread({
         return made;
       } catch (cause) {
         if (deleteOnBindFailure && id !== null) {
-          await deleteConversation(id).catch(() => false);
+          const orphanId = id;
+          await deleteConversation(orphanId).catch((cleanupError: unknown) => {
+            diagnostics.capture(cleanupError, 'Bound thread orphan cleanup', {
+              conversationId: orphanId,
+              scopeKey: targetScope,
+            });
+            console.warn(
+              '[useBoundThread] Failed to delete orphaned conversation after bind failure:',
+              cleanupError,
+            );
+            return false;
+          });
           await queryClient.invalidateQueries({ queryKey: conversationKeys.lists });
         }
         setErrorsByScope((prev) => ({ ...prev, [targetScope]: errorMessage(cause) }));

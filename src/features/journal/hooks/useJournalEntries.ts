@@ -8,7 +8,6 @@ import {
   journalEntryPinsQueryOptions,
   useSetJournalEntryPinnedMutation,
 } from '@/features/journal/api/queries';
-import { useVaultImportStore } from '@/features/vault/stores/vaultImportStore';
 import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { toast } from '@/stores/toastStore';
@@ -212,13 +211,6 @@ export function useJournalEntries(options: {
     await queryClient.cancelQueries({ queryKey: journalEntriesKey(journalSpaceId) });
     await refetchEntries();
   }, [journalSpaceId, queryClient, refetchEntries]);
-
-  // Refetch on any external vault import.
-  const importTick = useVaultImportStore((s) => s.importTick);
-  useEffect(() => {
-    if (importTick === 0) return;
-    void reload();
-  }, [importTick, reload]);
 
   useEffect(() => {
     appliedRequestedEntryKeyRef.current = null;

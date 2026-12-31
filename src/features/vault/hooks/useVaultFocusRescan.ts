@@ -10,10 +10,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import { useApi } from '@/contexts/ApiContext';
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
 import { toast } from '@/stores/toastStore';
 
-import { useVaultImportStore } from '../stores/vaultImportStore';
+import { invalidateVaultQueries } from './vaultInvalidation';
 
 const RESCAN_THROTTLE_MS = 2000;
 
@@ -39,11 +38,7 @@ export function useVaultFocusRescan(): void {
       }
       const { imported, deleted } = result.data;
       if (imported > 0 || deleted > 0) {
-        // Bump the same counter the per-event watcher uses; consumers
-        // only care that it ticked.
-        const bump = useVaultImportStore.getState().bump;
-        bump('');
-        void queryClient.invalidateQueries({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
+        invalidateVaultQueries(queryClient);
 
         const parts: string[] = [];
         if (imported > 0) {

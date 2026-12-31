@@ -1,10 +1,15 @@
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-
 import type { IndexingOperation } from '@/features/files/hooks/useIndexing';
 import { useBatchFileImportStore } from '@/features/files/stores/batchFileImportStore';
 import type { ApiClient } from '@/lib/api/api';
-import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
+import { queryClient as defaultQueryClient } from '@/lib/query/queryClient';
+import { onJobStatus } from '@/shared/jobs/jobs';
+import {
+  CUSTOM_COLLECTIONS_QUERY_KEY,
+  invalidateAfterLibraryMutation,
+} from '@/shared/queryKeys/libraryKeys';
 import { toast as globalToast } from '@/stores/toastStore';
+
+import type { QueryClient } from '@tanstack/react-query';
 
 interface ToastLike {
   error: (title: string, options?: { message?: string }) => unknown;
@@ -16,6 +21,7 @@ interface PendingCollectionAssignment {
   jobId: string;
   collectionId: string;
   api: ApiClient;
+  queryClient: QueryClient;
   addDocuments?: AddDocumentsFn;
   claimed: boolean;
 }
@@ -30,21 +36,13 @@ const recheckQueued = new Set<string>();
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const retryCounts = new Map<string, number>();
 
-let activeListenerPromise: Promise<UnlistenFn> | null = null;
-let resolvedUnlisten: UnlistenFn | null = null;
+let unsubscribeJobStatus: (() => void) | null = null;
 let listenerApi: ApiClient | null = null;
 
 function teardownListener(): void {
-  const attached = activeListenerPromise;
-  const unlisten = resolvedUnlisten;
-  activeListenerPromise = null;
-  resolvedUnlisten = null;
+  unsubscribeJobStatus?.();
+  unsubscribeJobStatus = null;
   listenerApi = null;
-  if (unlisten) {
-    unlisten();
-  } else if (attached) {
-    void attached.then((fn) => fn());
-  }
 }
 
 function removePendingJob(jobId: string): void {
@@ -100,8 +98,10 @@ function executeCollectionAssignment(
   options?: {
     addDocuments?: AddDocumentsFn;
     toast?: ToastLike;
+    queryClient?: QueryClient;
   },
 ): void {
+  const queryClient = options?.queryClient ?? entry.queryClient;
   if (documentIds.length === 0) return;
 
   const add = options?.addDocuments ?? entry.addDocuments;
@@ -109,12 +109,17 @@ function executeCollectionAssignment(
     ? add(entry.collectionId, documentIds)
     : fallbackAddDocuments(entry.api, entry.collectionId, documentIds);
 
-  void Promise.resolve(operation).catch((error: unknown) => {
-    const notify = options?.toast ?? globalToast;
-    notify.error('Imported documents could not be added to the collection', {
-      message: error instanceof Error ? error.message : String(error),
+  void Promise.resolve(operation)
+    .then(() => {
+      void queryClient.invalidateQueries({ queryKey: CUSTOM_COLLECTIONS_QUERY_KEY });
+      void invalidateAfterLibraryMutation(queryClient, { includeSpaces: true });
+    })
+    .catch((error: unknown) => {
+      const notify = options?.toast ?? globalToast;
+      notify.error('Imported documents could not be added to the collection', {
+        message: error instanceof Error ? error.message : String(error),
+      });
     });
-  });
 }
 
 async function checkPendingJobStatus(jobId: string): Promise<void> {
@@ -156,6 +161,7 @@ async function checkPendingJobStatus(jobId: string): Promise<void> {
         ?.filter((item) => item.status.toLowerCase() === 'completed' && item.documentId)
         .map((item) => item.documentId as string) ?? [];
 
+    void invalidateAfterLibraryMutation(current.queryClient, { includeSpaces: true });
     executeCollectionAssignment(current, documentIds);
   } catch (error) {
     console.error('[batchFileImportWatcher] Failed to check batch job status:', error);
@@ -169,38 +175,16 @@ async function checkPendingJobStatus(jobId: string): Promise<void> {
 }
 
 function ensureJobStatusListener(api: ApiClient): void {
-  if (activeListenerPromise || typeof api.getBatchJobStatus !== 'function') {
+  if (unsubscribeJobStatus || typeof api.getBatchJobStatus !== 'function') {
     return;
   }
   listenerApi = api;
-  const promise = listen<{ id?: string }>(JOB_STATUS_EVENT, (event) => {
-    const jobId = event.payload?.id;
+  unsubscribeJobStatus = onJobStatus((job) => {
+    const jobId = job.id;
     if (!jobId || !pendingAssignments.has(jobId)) return;
     retryCounts.delete(jobId);
     void checkPendingJobStatus(jobId);
-  })
-    .then((fn) => {
-      if (activeListenerPromise !== promise || pendingAssignments.size === 0) {
-        fn();
-        return () => undefined;
-      }
-      resolvedUnlisten = fn;
-      for (const jobId of [...pendingAssignments.keys()]) {
-        void checkPendingJobStatus(jobId);
-      }
-      return fn;
-    })
-    .catch((error: unknown) => {
-      if (activeListenerPromise === promise) {
-        activeListenerPromise = null;
-        resolvedUnlisten = null;
-        listenerApi = null;
-      }
-      console.error('[batchFileImportWatcher] Failed to listen for job status:', error);
-      return () => undefined;
-    });
-
-  activeListenerPromise = promise;
+  });
 }
 
 /** Persists `collectionId` for `jobId` and watches backend job completion across unmounts. */
@@ -208,21 +192,21 @@ export function registerJobCollectionWatcher(params: {
   jobId: string;
   collectionId: string;
   api: ApiClient;
+  queryClient?: QueryClient;
   addDocuments?: AddDocumentsFn;
 }): void {
-  const { jobId, collectionId, api, addDocuments } = params;
+  const { jobId, collectionId, api, addDocuments, queryClient = defaultQueryClient } = params;
   if (!jobId || !collectionId) return;
   pendingAssignments.set(jobId, {
     jobId,
     collectionId,
     api,
+    queryClient,
     addDocuments,
     claimed: false,
   });
   ensureJobStatusListener(api);
-  if (resolvedUnlisten) {
-    void checkPendingJobStatus(jobId);
-  }
+  void checkPendingJobStatus(jobId);
 }
 
 /**
@@ -234,6 +218,7 @@ export function assignCollectionDocumentsFromOperation(
   options?: {
     addDocuments?: AddDocumentsFn;
     toast?: ToastLike;
+    queryClient?: QueryClient;
   },
 ): void {
   if (!['completed', 'error'].includes(operation.status)) {
@@ -297,3 +282,7 @@ export function resetBatchFileImportWorkflow(): void {
   teardownListener();
   useBatchFileImportStore.getState().reset();
 }
+
+import.meta.hot?.dispose(() => {
+  resetBatchFileImportWorkflow();
+});

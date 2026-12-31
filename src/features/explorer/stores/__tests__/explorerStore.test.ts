@@ -108,6 +108,10 @@ describe('Explorer session invariants', () => {
     store.getState().setRoot(root);
     expect(store.getState()).toBe(unchanged);
     store.getState().setRoot({ root: '/work/other', name: 'other' });
+    expect(localStorage.getItem('explorer.root')).toBe(JSON.stringify('/work/other'));
+    store.getState().syncRootName('/work/other', 'Renamed');
+    expect(store.getState().root).toEqual({ root: '/work/other', name: 'Renamed' });
+    expect(localStorage.getItem('explorer.root')).toBe(JSON.stringify('/work/other'));
     expect(currentExplorerFocus()).toBeNull();
     expect(store.getState()).toMatchObject({ openPath: null, selection: null, highlight: null, back: [], forward: [], aliases: {} });
     expect(store.getState().expanded.size).toBe(0);

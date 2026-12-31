@@ -7,7 +7,7 @@ import { createSavedSearchActions } from './savedSearchActions';
 
 import type { FileBrowserStore } from './fileBrowserStore.types';
 
-type State = Pick<FileBrowserStore, 'savedSearches' | 'activeSavedSearchId' | 'searchQuery' | 'filterByType' | 'filterBySource' | 'contentSearchMatches' | 'isContentSearchLoading'>;
+type State = Pick<FileBrowserStore, 'savedSearches' | 'activeSavedSearchId' | 'searchQuery' | 'filterByType' | 'filterBySource' | 'isContentSearchLoading'>;
 
 const preset = (id: string, name: string, overrides: Partial<SavedSearchPreset> = {}): SavedSearchPreset => ({
   id, name, query: name.toLowerCase(), filterByType: null, filterBySource: 'all', pinned: false,
@@ -30,7 +30,6 @@ describe('createSavedSearchActions', () => {
       searchQuery: '',
       filterByType: null,
       filterBySource: 'all',
-      contentSearchMatches: new Set(['x']),
       isContentSearchLoading: true,
     };
   });
@@ -68,11 +67,10 @@ describe('createSavedSearchActions', () => {
   });
 
   describe('applySavedSearch', () => {
-    it('restores the saved criteria and resets content matches', () => {
+    it('restores the saved criteria and clears content search loading', () => {
       state.savedSearches[1] = preset('b', 'Volcanoes', { filterByType: 'md', filterBySource: 'local' });
       makeActions().applySavedSearch('b');
       expect(state).toMatchObject({ activeSavedSearchId: 'b', searchQuery: 'volcanoes', filterByType: 'md', filterBySource: 'local', isContentSearchLoading: false });
-      expect(state.contentSearchMatches.size).toBe(0);
     });
 
     it('ignores an unknown search', () => {

@@ -7,6 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape/hooks/useCorpusShapeQuery';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
+import {
+  CHAT_EMPTY_STATE_STATS_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+  SPACES_DOCUMENTS_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 import { deferred } from '@/tests/helpers/deferred';
 
 import { INDEXED_FOLDERS_QUERY_KEY } from './useIndexedFoldersQuery';
@@ -16,6 +21,7 @@ import {
   isIndexingActive,
   useIndexingActivitiesQuery,
   useIndexingControlMutation,
+  useIndexingProgressListener,
   useIndexingStatusQuery,
   useRemoveIndexedFileMutation,
   useRetryIndexedFileMutation,
@@ -63,7 +69,10 @@ describe('useIndexingStatusQuery', () => {
     const unlisten = vi.fn();
     vi.mocked(listen).mockImplementationOnce(async (_name, handler) => { emit = handler as never; return unlisten; });
     h.api.getIndexProgress.mockResolvedValueOnce(ok(snapshot));
-    const { result, unmount } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const { result, unmount } = renderHook(() => {
+      useIndexingProgressListener();
+      return useIndexingStatusQuery();
+    }, { wrapper });
     await waitFor(() => expect(result.current.data).toEqual(snapshot));
     act(() => emit({ payload: { processed: 5, percentage: 50 } }));
     await waitFor(() => expect(result.current.data).toMatchObject({ processed: 5, failures: [{ path: '/a.pdf' }], paused: false }));
@@ -73,12 +82,22 @@ describe('useIndexingStatusQuery', () => {
     expect(unlisten).toHaveBeenCalled();
   });
 
+  it('does not attach indexing://progress listeners from useIndexingStatusQuery consumers alone', async () => {
+    h.api.getIndexProgress.mockResolvedValueOnce(ok(snapshot));
+    const { result } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    await waitFor(() => expect(result.current.data).toEqual(snapshot));
+    expect(listen).not.toHaveBeenCalled();
+  });
+
   it('starts from an empty snapshot when an event arrives first', async () => {
     let emit!: (event: { payload: unknown }) => void;
     vi.mocked(listen).mockImplementationOnce(async (_name, handler) => { emit = handler as never; return () => undefined; });
     const progress = deferred<unknown>();
     h.api.getIndexProgress.mockReturnValueOnce(progress.promise);
-    const { result } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const { result } = renderHook(() => {
+      useIndexingProgressListener();
+      return useIndexingStatusQuery();
+    }, { wrapper });
     await waitFor(() => expect(listen).toHaveBeenCalled());
     act(() => emit({ payload: { status: 'scanning' } }));
     await waitFor(() => expect(result.current.data).toEqual({ totalFiles: 0, processed: 0, failed: 0, status: 'scanning', percentage: 0, paused: false, failures: [] }));
@@ -89,7 +108,7 @@ describe('useIndexingStatusQuery', () => {
     const subscribed = deferred<() => void>();
     const unlisten = vi.fn();
     vi.mocked(listen).mockReturnValueOnce(subscribed.promise as never);
-    const { unmount } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const { unmount } = renderHook(() => useIndexingProgressListener(), { wrapper });
     unmount();
     await act(async () => { subscribed.resolve(unlisten); await subscribed.promise; });
     expect(unlisten).toHaveBeenCalled();
@@ -98,7 +117,7 @@ describe('useIndexingStatusQuery', () => {
   it('shares one indexing://progress listener across mounts and recovers if listen fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(listen).mockRejectedValueOnce(new Error('bus offline'));
-    const failed = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const failed = renderHook(() => useIndexingProgressListener(), { wrapper });
     await waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
     failed.unmount();
 
@@ -108,8 +127,11 @@ describe('useIndexingStatusQuery', () => {
       emit = handler as never;
       return unlisten;
     });
-    const first = renderHook(() => useIndexingStatusQuery(), { wrapper });
-    const second = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const first = renderHook(() => {
+      useIndexingProgressListener();
+      return useIndexingStatusQuery();
+    }, { wrapper });
+    const second = renderHook(() => useIndexingProgressListener(), { wrapper });
     await waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
 
     act(() => emit({ payload: { status: 'processing', processed: 1, totalFiles: 2 } }));
@@ -122,11 +144,14 @@ describe('useIndexingStatusQuery', () => {
     error.mockRestore();
   });
 
-  it('invalidates library documents, indexed folders, dashboard, corpus shape, and activities when indexing transitions to idle', async () => {
+  it('invalidates library documents, indexed folders, dashboard, corpus shape, search, spaces, chat stats, and activities when indexing transitions to idle', async () => {
     let emit!: (event: { payload: unknown }) => void;
     vi.mocked(listen).mockImplementationOnce(async (_name, handler) => { emit = handler as never; return () => undefined; });
     h.api.getIndexProgress.mockResolvedValueOnce(ok(snapshot));
-    const { result } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+    const { result } = renderHook(() => {
+      useIndexingProgressListener();
+      return useIndexingStatusQuery();
+    }, { wrapper });
     await waitFor(() => expect(result.current.data?.status).toBe('processing'));
 
     act(() => emit({ payload: { status: 'idle', processed: 10, percentage: 100 } }));
@@ -136,6 +161,9 @@ describe('useIndexingStatusQuery', () => {
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: CORPUS_SHAPE_QUERY_KEY });
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: corpusKeys.all });
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: INDEXING_ACTIVITIES_QUERY_KEY });
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: CHAT_EMPTY_STATE_STATS_QUERY_KEY });
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: SEARCH_ROOT_QUERY_KEY });
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: SPACES_DOCUMENTS_QUERY_KEY });
   });
 
   it.each(['complete', 'error', 'cancelled'] as const)(
@@ -144,7 +172,10 @@ describe('useIndexingStatusQuery', () => {
       let emit!: (event: { payload: unknown }) => void;
       vi.mocked(listen).mockImplementationOnce(async (_name, handler) => { emit = handler as never; return () => undefined; });
       h.api.getIndexProgress.mockResolvedValueOnce(ok(snapshot));
-      const { result, unmount } = renderHook(() => useIndexingStatusQuery(), { wrapper });
+      const { result, unmount } = renderHook(() => {
+        useIndexingProgressListener();
+        return useIndexingStatusQuery();
+      }, { wrapper });
       await waitFor(() => expect(result.current.data?.status).toBe('processing'));
 
       act(() => emit({ payload: { status: terminalStatus, processed: 10, percentage: 100 } }));
@@ -157,7 +188,6 @@ describe('useIndexingStatusQuery', () => {
 
       vi.mocked(client.invalidateQueries).mockClear();
       client.setQueryData(INDEXING_STATUS_QUERY_KEY, snapshot, { updatedAt: 0 });
-      vi.mocked(listen).mockImplementationOnce(async () => () => undefined);
       h.api.getIndexProgress.mockResolvedValueOnce(ok({ ...snapshot, status: terminalStatus }));
       const pollView = renderHook(() => useIndexingStatusQuery(), { wrapper });
       await waitFor(() => expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: CORPUS_SHAPE_QUERY_KEY }));

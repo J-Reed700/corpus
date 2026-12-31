@@ -4,12 +4,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/api/queries';
+import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
+import {
+  JOURNAL_ENTRIES_ROOT_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 import { toast } from '@/stores/toastStore';
 
 import { useVaultFocusRescan } from './useVaultFocusRescan';
-import { useVaultImportStore } from '../stores/vaultImportStore';
-
 
 const mocks = vi.hoisted(() => ({
   rescanVault: vi.fn(),
@@ -37,7 +40,6 @@ beforeEach(() => {
     mocks.focusHandler = handler;
     return mocks.unlisten;
   });
-  useVaultImportStore.setState({ importTick: 0, lastImportedId: null });
   vi.spyOn(toast, 'info');
 });
 afterEach(() => {
@@ -64,7 +66,6 @@ describe('useVaultFocusRescan', () => {
     expect(focused).toHaveBeenCalledTimes(1);
     expect(toast.info).not.toHaveBeenCalled();
     expect(invalidateSpy).not.toHaveBeenCalled();
-    expect(useVaultImportStore.getState().importTick).toBe(0);
     window.removeEventListener('sourcework:window-focused', focused);
   });
 
@@ -83,14 +84,16 @@ describe('useVaultFocusRescan', () => {
     [{ imported: 2, deleted: 0 }, 'Vault sync: re-imported 2 notes'],
     [{ imported: 0, deleted: 1 }, 'Vault sync: synced 1 deletion note'],
     [{ imported: 1, deleted: 3 }, 'Vault sync: re-imported 1, synced 3 deletions notes'],
-  ])('reports what a rescan changed (%j) and refreshes listeners', async (data, message) => {
+  ])('reports what a rescan changed (%j) and invalidates vault-backed queries', async (data, message) => {
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
     mocks.rescanVault.mockResolvedValue({ ok: true, data });
     await mount();
     await focus();
     expect(toast.info).toHaveBeenCalledWith(message);
-    expect(useVaultImportStore.getState()).toMatchObject({ importTick: 1, lastImportedId: '' });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: JOURNAL_ENTRIES_ROOT_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: dashboardKeys.all });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SEARCH_ROOT_QUERY_KEY });
   });
 
   it('logs a failed rescan without a toast', async () => {
