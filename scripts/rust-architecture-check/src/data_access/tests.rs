@@ -121,6 +121,14 @@ fn sql_in_a_service_a_di_file_and_a_trait_impl_is_flagged() {
             names(port, 3, "sqlx::query_as")
         ]
     );
+    let domain_repo = "crates/sourcework-core/src/domain/repositories/model_repository.rs";
+    assert_eq!(
+        found(domain_repo, implementation),
+        vec![
+            sql(domain_repo, 3, "sqlx::query_as"),
+            names(domain_repo, 3, "sqlx::query_as")
+        ]
+    );
 }
 
 #[test]

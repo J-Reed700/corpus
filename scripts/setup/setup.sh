@@ -29,7 +29,7 @@
 #   SOURCEWORK_DIR   where the curl mode puts the source (default: ~/sourcework)
 #   SOURCEWORK_REF   branch or tag the curl mode downloads (default: main)
 #
-# Windows: run setup.ps1 in PowerShell instead.
+# Windows: run scripts/setup/setup.ps1 in PowerShell instead.
 
 set -euo pipefail
 
@@ -323,7 +323,7 @@ ensure_rust() {
 }
 
 # Node.js installed by this script lives here, outside any system path.
-TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/lattice/toolchain"
+TOOLCHAIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/sourcework/toolchain"
 
 # package.json "engines.node" when present, otherwise what Vite 8 accepts
 # (the README's "Node.js 20.19+ or 22.12+").

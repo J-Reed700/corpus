@@ -5,7 +5,7 @@ Written 2026-11-02, before any run. Two thresholds in the memory-pools code were
 | Floor | Value | Where | What it decides |
 |---|---|---|---|
 | `RECALL_RELEVANCE_FLOOR` | 0.25 | `history_tools/recall.rs` | The share of a turn's weight an older message must hold to be recalled for it |
-| `SHARED_RELEVANCE_FLOOR` | 0.6 | `lattice-core/.../conversation_memory.rs` | How close in meaning an item or message must be when it shares no word with the turn |
+| `SHARED_RELEVANCE_FLOOR` | 0.6 | `sourcework-core/.../conversation_memory.rs` | How close in meaning an item or message must be when it shares no word with the turn |
 
 This folder holds the set and the method that measure them, so the floors can be set from data and not guessed.
 
@@ -66,7 +66,7 @@ giving the reason; they are the weakest part of the method and should be read be
 
 ## The runner
 
-`crates/lattice-desktop/tests/memory_floors_eval.rs`, an `#[ignore]`d integration test. It scores every probe through
+`crates/sourcework-desktop/tests/memory_floors_eval.rs`, an `#[ignore]`d integration test. It scores every probe through
 the shipped code and not a copy of it:
 
 - the database is built by the shipped migrations, and messages are saved with the repository's own methods;
@@ -102,19 +102,19 @@ exist, and nothing else. It reads no credential.
 
 ```sh
 SQLX_OFFLINE=true \
-LATTICE_EMBED_GGUF=/path/to/Qwen3-Embedding-0.6B-f16.gguf \
-LATTICE_EVAL_FLOORS_OUT=/path/to/new-rows.jsonl \
-  cargo test --manifest-path crates/lattice-desktop/Cargo.toml \
+SOURCEWORK_EMBED_GGUF=/path/to/Qwen3-Embedding-0.6B-f16.gguf \
+SOURCEWORK_EVAL_FLOORS_OUT=/path/to/new-rows.jsonl \
+  cargo test --manifest-path crates/sourcework-desktop/Cargo.toml \
     --test memory_floors_eval -- --ignored --nocapture
 ```
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `LATTICE_EMBED_GGUF` | The embedding model's GGUF, with `tokenizer.json` beside it. Use the model the app has active | required |
-| `LATTICE_EVAL_FLOORS_OUT` | The JSONL file to write; it must not exist | required |
-| `LATTICE_LLAMA_SERVER` | The llama-server binary | the bundled build in `crates/lattice-desktop/binaries/` |
+| `SOURCEWORK_EMBED_GGUF` | The embedding model's GGUF, with `tokenizer.json` beside it. Use the model the app has active | required |
+| `SOURCEWORK_EVAL_FLOORS_OUT` | The JSONL file to write; it must not exist | required |
+| `SOURCEWORK_LLAMA_SERVER` | The llama-server binary | the bundled build in `crates/sourcework-desktop/binaries/` |
 | `SOURCEWORK_EVAL_FLOORS_SET` | The labelled set | `evals/conversation-memory/datasets/recall-floors-v1.json` |
-| `LATTICE_EVAL_TIME_LIMIT_SECS` | The time limit | 3600 |
+| `SOURCEWORK_EVAL_TIME_LIMIT_SECS` | The time limit | 3600 |
 
 Keep the PC awake for the run. Record a run under `results/<embedding model>/`, gzipped, with the analysis output in a
 file beside it, one folder per model. Check the `embedding_model` on the rows before quoting a result.
