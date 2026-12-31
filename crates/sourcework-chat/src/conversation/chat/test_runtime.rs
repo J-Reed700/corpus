@@ -19,8 +19,7 @@ use crate::conversation::mocks::MockConversationService;
 use sourcework_core::application::contracts::images::{
     ChatImageDto, FindImageInput, FindImageOutput, FoundImage,
 };
-use sourcework_core::application::contracts::settings::LLMSettingsDto;
-use sourcework_core::application::contracts::settings::SettingsDto;
+use sourcework_core::application::contracts::settings::{LLMSettingsDto, SettingsDto};
 use sourcework_core::application::contracts::tools::{
     FunctionCall, FunctionResult, ToolDefinition,
 };
@@ -28,8 +27,7 @@ use sourcework_core::application::contracts::turn_focus::TurnFocus;
 use sourcework_core::application::ports::llm_port::{
     CompletionRequest, CompletionResponse, ModelRequirements, PinnedModel, ResolvedModel,
 };
-use sourcework_core::application::ports::{ChatImagesPort, ImageTurnScope};
-use sourcework_core::application::ports::{EmbeddingPort, LLMPort};
+use sourcework_core::application::ports::{ChatImagesPort, EmbeddingPort, ImageTurnScope, LLMPort};
 use sourcework_core::application::services::chat_model_resolution::{
     resolve, resolve_learning, Candidates, DefaultChatModel,
 };
@@ -995,7 +993,5 @@ impl sourcework_core::application::ports::ModelCapabilities for Scripted {
 }
 
 impl sourcework_core::application::ports::TokenCounting for Scripted {}
-
 impl sourcework_core::application::ports::BackendTelemetry for Scripted {}
-
 impl sourcework_core::application::ports::PromptCacheControl for Scripted {}

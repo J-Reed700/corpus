@@ -15,13 +15,10 @@ use crate::blob_reader::CasBlobReader;
 use crate::manifest_adapter::SqlDocumentManifest;
 use crate::memory_recall::HubMemoryRecall;
 use crate::memory_sync_feed::SqlMemorySyncFeed;
-use crate::pull_sync::{
-    HubPullSyncJobHandler, HubPullSyncService, PullSyncJobPayload,
-};
+use crate::pull_sync::{HubPullSyncJobHandler, HubPullSyncService, PullSyncJobPayload};
 use crate::repository::{grant_store, pull_sync_store, spoke_store};
 use crate::source_reader::HubSourceReader;
 use crate::uplink::SpokeTokenProvider;
-use sourcework_store::cas::ContentAddressedStorage;
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::NamedBlobAdoption;
@@ -38,6 +35,7 @@ use sourcework_hub::ports::{
 };
 use sourcework_hub::{Hub, HubSettings, ReadPorts, SyncPorts};
 use sourcework_mcp::{BearerTokens, OriginHostPolicy};
+use sourcework_store::cas::ContentAddressedStorage;
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::Arc;

@@ -5,9 +5,7 @@ use crate::repository::spoke_store::{
     self, ForwardedTarget, MemoryForwardRow, MemoryForwarding, SpokeRole,
 };
 use crate::scope::parse_timestamp;
-use crate::spoke_client::{
-    is_same_hub, SpokeError, SpokeHttpClient, SpokeRememberOutcome,
-};
+use crate::spoke_client::{is_same_hub, SpokeError, SpokeHttpClient, SpokeRememberOutcome};
 use crate::uplink::SpokeTokenProvider;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

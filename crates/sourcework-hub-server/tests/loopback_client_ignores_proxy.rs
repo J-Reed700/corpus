@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used)]
 #![allow(clippy::expect_used)]
 
-use sourcework_hub_server::spoke_client::SpokeHttpClient;
 use sourcework_core::shared::http::loopback_client_builder;
 use sourcework_hub::domain::ContentDigest;
+use sourcework_hub_server::spoke_client::SpokeHttpClient;
 use wiremock::{
     matchers::{method, path},
     Mock, MockServer, ResponseTemplate,

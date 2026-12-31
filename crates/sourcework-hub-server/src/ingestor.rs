@@ -5,7 +5,6 @@
 use crate::blob_staging::FsBlobStaging;
 use crate::repository::ingest_repo::{self, AdoptDocumentParams};
 use crate::repository::{staging_store, waiting_documents};
-use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
 use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::error::Result;
@@ -16,6 +15,7 @@ use sourcework_hub::domain::{
 };
 use sourcework_hub::policy::WriteScope;
 use sourcework_hub::ports::Ingestor;
+use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use std::path::Path;
 use std::sync::Arc;
 use uuid::Uuid;

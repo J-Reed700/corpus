@@ -3,9 +3,7 @@
 use super::{
     SpokeError, SpokeHttpClient, MAX_RESPONSE_BYTES, MCP_PROTOCOL_VERSION, METADATA_REQUEST_TIMEOUT,
 };
-use crate::spoke_client_wire::{
-    auth_header_name, build_auth_header, read_bounded_bytes,
-};
+use crate::spoke_client_wire::{auth_header_name, build_auth_header, read_bounded_bytes};
 use serde_json::{json, Value};
 
 impl SpokeHttpClient {

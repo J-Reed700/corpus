@@ -207,20 +207,18 @@ impl AppError {
             )),
 
             // Network errors
-            AppError::Network(msg) => AppErrorDescriptor::new(
-                ErrorCode::NetworkError,
-                "Network error",
-                Some(msg.clone()),
-            )
-            .user_friendly("Network connection issue. Please check your internet connection."),
+            AppError::Network(msg) => {
+                AppErrorDescriptor::new(ErrorCode::NetworkError, "Network error", Some(msg.clone()))
+                    .user_friendly(
+                        "Network connection issue. Please check your internet connection.",
+                    )
+            }
             AppError::HttpStatus { message, .. } => {
                 AppErrorDescriptor::new(ErrorCode::HttpStatus, message.clone(), None)
             }
-            AppError::InvalidUrl(msg) => AppErrorDescriptor::new(
-                ErrorCode::InvalidInput,
-                "Invalid URL",
-                Some(msg.clone()),
-            ),
+            AppError::InvalidUrl(msg) => {
+                AppErrorDescriptor::new(ErrorCode::InvalidInput, "Invalid URL", Some(msg.clone()))
+            }
             AppError::RateLimitExceeded(msg) => AppErrorDescriptor::new(
                 ErrorCode::RateLimitExceeded,
                 "Rate limit exceeded",
@@ -346,16 +344,12 @@ impl AppError {
                 "Credential storage error",
                 None,
             )
-            .sanitize_log(SanitizeLog::Warn(
-                "Keyring error sanitized at IPC boundary",
-            )),
+            .sanitize_log(SanitizeLog::Warn("Keyring error sanitized at IPC boundary")),
 
             // Generic & domain-specific errors
-            AppError::InvalidData(msg) => AppErrorDescriptor::new(
-                ErrorCode::InvalidInput,
-                "Invalid data",
-                Some(msg.clone()),
-            ),
+            AppError::InvalidData(msg) => {
+                AppErrorDescriptor::new(ErrorCode::InvalidInput, "Invalid data", Some(msg.clone()))
+            }
             AppError::Storage(msg) => AppErrorDescriptor::new(
                 ErrorCode::InternalError,
                 "Storage error",

@@ -20,12 +20,9 @@ use crate::repository::pull_sync_store::{
     SyncCompletion,
 };
 use crate::repository::spoke_store::{self, SpokeRole};
-use crate::spoke_client::{
-    is_same_hub, RemoteMemorySyncScopeSummary, SpokeError, SpokeHttpClient,
-};
+use crate::spoke_client::{is_same_hub, RemoteMemorySyncScopeSummary, SpokeError, SpokeHttpClient};
 use crate::spoke_token;
 use crate::uplink::SpokeTokenProvider;
-use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -39,6 +36,7 @@ use sourcework_hub::domain::{
     ContentDigest, HubError, HubResult, ImportFilename, DEFAULT_MANIFEST_LIMIT,
     DEFAULT_MAX_BLOB_BYTES, DEFAULT_MEMORY_SYNC_LIMIT,
 };
+use sourcework_store::file_intents::{FileIntents, FileStore, IntentKind};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::Arc;

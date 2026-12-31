@@ -299,13 +299,13 @@ fn is_symlink_loop_error(err: &std::io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_store::cas::ContentAddressedStorage;
     use sha2::{Digest, Sha256};
     use sourcework_core::shared::testing::sqlite::migrated_in_memory;
     use sourcework_hub::domain::{
         Capability, CapabilitySet, ClientId, Grant, GrantableSensitivity, Principal, VaultSelector,
     };
     use sourcework_hub::policy::{Policy, Sync as SyncAction};
+    use sourcework_store::cas::ContentAddressedStorage;
 
     fn sync_scope() -> EffectiveScope {
         let grant = Grant::builder()

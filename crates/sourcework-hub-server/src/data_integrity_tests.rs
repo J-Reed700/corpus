@@ -2,9 +2,7 @@
 //! cross-path idempotency, pull-sync resilience, and schema hygiene
 //! (`20261226000000_foreign_key_indexes.sql`).
 
-use crate::repository::{
-    ledger_apply, proposal_store, pull_sync_memory, pull_sync_store,
-};
+use crate::repository::{ledger_apply, proposal_store, pull_sync_memory, pull_sync_store};
 use chrono::Utc;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::testing::sqlite::migrated_in_memory;

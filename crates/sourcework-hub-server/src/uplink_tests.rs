@@ -3,18 +3,13 @@
 //! and durable `hub.uplink` job round-trip on `JobRuntime`).
 
 use crate::audit_log::BatchedAuditLog;
-use crate::blob_staging::{
-    sweep_expired_staged_blobs, BlobStagingConfig, FsBlobStaging,
-};
+use crate::blob_staging::{sweep_expired_staged_blobs, BlobStagingConfig, FsBlobStaging};
 use crate::ingestor::{AdoptedDocumentIndexer, CasHubIngestor};
 use crate::memory_recall::HubMemoryRecall;
 use crate::repository::{grant_store, spoke_store, staging_store};
 use crate::source_reader::HubSourceReader;
 use crate::spoke_client::SpokeHttpClient;
-use crate::uplink::{
-    read_token_file, HubUplinkJobHandler, HubUplinkService, SpokeTokenProvider,
-};
-use sourcework_store::cas::ContentAddressedStorage;
+use crate::uplink::{read_token_file, HubUplinkJobHandler, HubUplinkService, SpokeTokenProvider};
 use async_trait::async_trait;
 use chrono::{Duration as ChronoDuration, Utc};
 use sha2::{Digest, Sha256};
@@ -31,6 +26,7 @@ use sourcework_hub::policy::{EffectiveScope, Import, ImportTarget, Policy, Stage
 use sourcework_hub::ports::{AuditLog, BlobStaging, GrantStore, Ingestor, PassageSearch};
 use sourcework_hub::{Hub, HubSettings, ReadPorts, UplinkPorts};
 use sourcework_mcp::{BearerTokens, OriginHostPolicy};
+use sourcework_store::cas::ContentAddressedStorage;
 use sqlx::{Row, SqlitePool};
 use std::io::Cursor as StdCursor;
 use std::path::Path;

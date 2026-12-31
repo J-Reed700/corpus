@@ -132,7 +132,11 @@ pub(crate) struct VaultBackfillObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for VaultBackfillObserver {
-    fn handles(&self, _category: Option<SettingsCategory>, hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        _category: Option<SettingsCategory>,
+        hints: &SettingsTransitionHints,
+    ) -> bool {
         hints.vault_just_enabled
     }
 
@@ -170,7 +174,11 @@ pub(crate) struct FileAccessAndWatchObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for FileAccessAndWatchObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         matches!(
             category,
             Some(SettingsCategory::Indexing) | Some(SettingsCategory::Vault) | None
@@ -195,7 +203,11 @@ pub(crate) struct VaultWatcherObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for VaultWatcherObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         matches!(category, Some(SettingsCategory::Vault) | None)
     }
 
@@ -213,7 +225,11 @@ pub(crate) struct WebSourcesObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for WebSourcesObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         matches!(category, Some(SettingsCategory::Sourcing) | None)
     }
 
@@ -240,7 +256,11 @@ pub(crate) struct SearchAndSummaryObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for SearchAndSummaryObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         matches!(category, Some(SettingsCategory::Search) | None)
     }
 
@@ -255,9 +275,7 @@ impl SettingsObserver for SearchAndSummaryObserver {
         {
             Ok(true) => {
                 self.query_cache.invalidate_corpus();
-                tracing::info!(
-                    "Reconfigured vector index compression and invalidated query cache"
-                );
+                tracing::info!("Reconfigured vector index compression and invalidated query cache");
             }
             Ok(false) => {}
             Err(error) => {
@@ -269,8 +287,7 @@ impl SettingsObserver for SearchAndSummaryObserver {
         }
         let summary_enabled = settings.search.summary_index_enabled;
         if let Some(app) = self.app_handle.clone() {
-            if let Err(error) =
-                crate::features::summaries::di::register(app, summary_enabled).await
+            if let Err(error) = crate::features::summaries::di::register(app, summary_enabled).await
             {
                 tracing::warn!(
                     %error,
@@ -308,7 +325,11 @@ pub(crate) struct BackupScheduleObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for BackupScheduleObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         matches!(category, Some(SettingsCategory::Backup) | None)
     }
 
@@ -351,7 +372,11 @@ pub(crate) struct LlmAndCustomToolsObserver {
 
 #[async_trait::async_trait]
 impl SettingsObserver for LlmAndCustomToolsObserver {
-    fn handles(&self, category: Option<SettingsCategory>, _hints: &SettingsTransitionHints) -> bool {
+    fn handles(
+        &self,
+        category: Option<SettingsCategory>,
+        _hints: &SettingsTransitionHints,
+    ) -> bool {
         // Only LLM settings (or a global / no-category mutation, which could
         // touch anything) reach a loaded model; a search-config change must
         // not cost the next chat turn a reload.

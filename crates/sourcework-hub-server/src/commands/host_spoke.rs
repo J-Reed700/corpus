@@ -6,15 +6,11 @@ use crate::dto::{
     HubConnectionTestResultDto, HubHostStatusDto, HubPullSyncStatusDto,
     HubSaveHostConfigRequestDto, HubSaveSpokeConfigRequestDto, HubSpokeStatusDto,
 };
-use crate::memory_forwarding::{
-    HubMemoryForwardingService, HUB_MEMORY_FORWARD_JOB_KIND,
-};
+use crate::memory_forwarding::{HubMemoryForwardingService, HUB_MEMORY_FORWARD_JOB_KIND};
 use crate::pull_sync::{PullSyncJobPayload, HUB_PULL_SYNC_JOB_KIND};
 use crate::repository::control_store::{self, HubHostConfig, HubHostSettingsRow};
 use crate::repository::pull_sync_store;
-use crate::repository::spoke_store::{
-    self, MemoryForwarding, SpokeRole, SpokeSettings,
-};
+use crate::repository::spoke_store::{self, MemoryForwarding, SpokeRole, SpokeSettings};
 use crate::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
 use crate::spoke_client::{is_same_hub, SpokeError, SpokeHttpClient};
 use crate::spoke_token;

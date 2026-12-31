@@ -10,14 +10,14 @@ use crate::scope::{
     decode_capabilities, decode_vault_selector, encode_capabilities, encode_vault_selector,
     parse_sensitivity,
 };
-use sourcework_store::memory_ledger::{
-    memory_shared_space_sql, MEMORY_CURRENT_FILTER_SQL, MEMORY_STATE_READY_FILTER_SQL,
-};
 use chrono::Utc;
 use sourcework_core::shared::persistence::Database;
 use sourcework_hub::domain::{
     AuditOutcomeClass, ClientId, Grant, GrantableSensitivity, HubError, HubResult, MemoryExposure,
     MemoryVisibilityTarget, Sensitivity, VaultId, VaultMeta,
+};
+use sourcework_store::memory_ledger::{
+    memory_shared_space_sql, MEMORY_CURRENT_FILTER_SQL, MEMORY_STATE_READY_FILTER_SQL,
 };
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};

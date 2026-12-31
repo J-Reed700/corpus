@@ -2,16 +2,13 @@
 //! space goes out, and forgetting here is not taken for the Hub withdrawing.
 
 use crate::commands::vaults::hub_set_uplink_space_impl;
-use crate::memory_forwarding::{
-    HubMemoryForwardJobHandler, HubMemoryForwardingService,
-};
+use crate::memory_forwarding::{HubMemoryForwardJobHandler, HubMemoryForwardingService};
 use crate::repository::pull_sync_store::SyncCompletion;
 use crate::repository::{pull_sync_store, spoke_store};
 use crate::spoke_client::SpokeError;
 use crate::uplink::{
     HubUplinkJobHandler, HubUplinkService, SpokeTokenProvider, HUB_UPLINK_JOB_KIND,
 };
-use sourcework_store::memory_ledger;
 use async_trait::async_trait;
 use sourcework_core::shared::error::{AppError, ErrorClass, Result};
 use sourcework_core::shared::hash::sha256_hex;
@@ -19,6 +16,7 @@ use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus, NewJob};
 use sourcework_core::shared::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{InstanceId, RevisionAction};
+use sourcework_store::memory_ledger;
 use sqlx::SqlitePool;
 use std::sync::Arc;
 use std::time::Duration;

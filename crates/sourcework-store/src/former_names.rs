@@ -8,6 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::database::connection::{move_database, reports_corruption};
+use crate::moved_folders::{names_a_vault, update_paths_in, update_paths_in_json};
 use serde_json::Value;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::fs::roots::{
@@ -15,7 +16,6 @@ use sourcework_core::shared::fs::roots::{
     former::{self, FolderMove},
 };
 use sourcework_core::shared::persistence::open_to_change;
-use crate::moved_folders::{names_a_vault, update_paths_in, update_paths_in_json};
 use tokio::io::AsyncWriteExt;
 
 const FORMER_DATABASE_FILE: &str = "lattice.db";

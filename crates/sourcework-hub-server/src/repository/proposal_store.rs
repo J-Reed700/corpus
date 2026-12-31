@@ -12,9 +12,7 @@ use super::ledger_apply::{
     apply_knowledge_command_tx, load_applied_memory_by_operation_on, record_memory_origin_tx,
 };
 use crate::dto::{HubProposalDecisionDto, HubProposalDto, HubProposalPageDto};
-use crate::scope::{
-    decode_recall_cursor, encode_recall_cursor, now_utc_millis, parse_trust,
-};
+use crate::scope::{decode_recall_cursor, encode_recall_cursor, now_utc_millis, parse_trust};
 use chrono::{SecondsFormat, Utc};
 use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
 use sourcework_core::shared::persistence::Database;

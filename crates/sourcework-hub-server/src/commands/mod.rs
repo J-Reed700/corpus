@@ -5,9 +5,7 @@ pub mod clients;
 pub mod host_spoke;
 pub mod vaults;
 
-use crate::dto::{
-    HubBulkAcceptProposalsDto, HubProposalDecisionDto, HubProposalPageDto,
-};
+use crate::dto::{HubBulkAcceptProposalsDto, HubProposalDecisionDto, HubProposalPageDto};
 use crate::repository::{control_store, proposal_store};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;

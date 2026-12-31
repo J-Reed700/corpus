@@ -2,9 +2,7 @@
 //! auto-push space toggles.
 
 use super::scope_sql::{sensitivity_rank_sql, SensitivityAlias};
-use crate::memory_forwarding::{
-    HUB_MEMORY_FORWARD_JOB_KIND, NOTHING_LEFT_TO_FORWARD,
-};
+use crate::memory_forwarding::{HUB_MEMORY_FORWARD_JOB_KIND, NOTHING_LEFT_TO_FORWARD};
 use crate::scope::sensitivity_rank;
 use crate::spoke_client::{is_same_hub, SpokeHttpClient};
 use crate::uplink::HUB_UPLINK_JOB_KIND;

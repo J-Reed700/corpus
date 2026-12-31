@@ -13,7 +13,6 @@
 //! persistence pipeline).
 
 use crate::scope::parse_timestamp;
-use sourcework_store::memory_ledger::{self, CorrectParams, RememberParams};
 use chrono::Utc;
 use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
 use sourcework_core::shared::constants::MAX_CHAT_MESSAGE_CHARS;
@@ -23,6 +22,7 @@ use sourcework_hub::domain::{
     ClientId, Denied, FactKind, FactScope, HubError, HubResult, InstanceId, MemoryFact, MemoryId,
     OperationId, Provenance, Trust, Validity, VaultId,
 };
+use sourcework_store::memory_ledger::{self, CorrectParams, RememberParams};
 use sqlx::{Row, SqliteConnection};
 use std::str::FromStr;
 

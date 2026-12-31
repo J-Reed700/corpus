@@ -10,9 +10,7 @@ use crate::dto::{
     HubAuditQueryDto, HubCreateClientRequestDto, HubGrantDto, HubSaveHostConfigRequestDto,
     HubSaveSpokeConfigRequestDto,
 };
-use crate::repository::{
-    control_store, grant_store, proposal_store, pull_sync_store,
-};
+use crate::repository::{control_store, grant_store, proposal_store, pull_sync_store};
 use crate::runtime_host::{HubHostController, HubHostRuntimeState};
 use crate::uplink::{EnvOrFileTokenProvider, SpokeTokenProvider};
 use crate::HubHandle;
@@ -630,18 +628,15 @@ async fn a_sync_shows_as_running_only_while_something_is_running_it() {
 
     // Switching to another Hub cancels pending spoke jobs so nothing queued for
     // Hub A is ever sent to Hub B.
-    let uplink_job_id =
-        crate::uplink::HubUplinkService::new(db.clone(), Arc::clone(&jobs))
-            .enqueue_document("doc_1", None)
+    let uplink_job_id = crate::uplink::HubUplinkService::new(db.clone(), Arc::clone(&jobs))
+        .enqueue_document("doc_1", None)
+        .await
+        .unwrap();
+    let forward_job_id =
+        crate::memory_forwarding::HubMemoryForwardingService::new(db.clone(), Arc::clone(&jobs))
+            .enqueue("mem_1")
             .await
             .unwrap();
-    let forward_job_id = crate::memory_forwarding::HubMemoryForwardingService::new(
-        db.clone(),
-        Arc::clone(&jobs),
-    )
-    .enqueue("mem_1")
-    .await
-    .unwrap();
     host_spoke::hub_save_spoke_config_impl(
         &db,
         tmp.path(),

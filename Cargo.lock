@@ -8882,6 +8882,7 @@ dependencies = [
  "sourcework-forge",
  "sourcework-git",
  "sourcework-hub",
+ "sourcework-hub-server",
  "sourcework-index",
  "sourcework-indexing",
  "sourcework-learning",
@@ -8998,6 +8999,41 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "sourcework-hub-server"
+version = "1.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "dirs",
+ "futures",
+ "hex",
+ "lru",
+ "parking_lot 0.12.5",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sourcework-core",
+ "sourcework-hub",
+ "sourcework-mcp",
+ "sourcework-store",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
+ "zeroize",
 ]
 
 [[package]]
@@ -9202,10 +9238,13 @@ dependencies = [
  "async-trait",
  "chrono",
  "futures",
+ "hex",
  "lazy-regex",
+ "parking_lot 0.12.5",
  "regex",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sourcework-core",
  "sqlx",
  "tempfile",

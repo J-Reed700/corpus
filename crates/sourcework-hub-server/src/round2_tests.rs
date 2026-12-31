@@ -25,8 +25,6 @@ use crate::source_reader::HubSourceReader;
 use crate::spoke_client::RemoteMemorySyncScopeSummary;
 use crate::spoke_trigger::JobRuntimeSpokeTrigger;
 use crate::uplink::SpokeTokenProvider;
-use sourcework_store::memory_ledger::{self, CorrectParams};
-use sourcework_store::cas::ContentAddressedStorage;
 use async_trait::async_trait;
 use axum::extract::State;
 use axum::routing::post;
@@ -52,6 +50,8 @@ use sourcework_hub::ports::{
 };
 use sourcework_hub::{Hub, ReadPorts, SyncPorts};
 use sourcework_mcp::{BearerTokens, OriginHostPolicy};
+use sourcework_store::cas::ContentAddressedStorage;
+use sourcework_store::memory_ledger::{self, CorrectParams};
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1554,10 +1554,8 @@ async fn reviewer_r2_fixes_local_forget_revocation_personal_tombstone_web_path_a
     // 6. Repeated `Verify` / `Forget` enqueues distinct nonced `operation_id`s,
     //    and `accept_proposal` on `Revise::Correct` records `hub_memory_origins`.
     let jobs = JobRuntime::with_poll_interval(spoke_db.clone(), Duration::from_secs(60));
-    let fwd_svc = crate::memory_forwarding::HubMemoryForwardingService::new(
-        spoke_db.clone(),
-        jobs.clone(),
-    );
+    let fwd_svc =
+        crate::memory_forwarding::HubMemoryForwardingService::new(spoke_db.clone(), jobs.clone());
     let j1 = fwd_svc
         .enqueue_revise("loc_v", "rem_v", RevisionAction::Verify)
         .await
@@ -1618,10 +1616,9 @@ async fn reviewer_r2_fixes_local_forget_revocation_personal_tombstone_web_path_a
     crate::repository::proposal_store::enqueue_proposal(&prop_db, &prop)
         .await
         .unwrap();
-    let accepted =
-        crate::repository::proposal_store::accept_proposal(&prop_db, "prop_corr_1")
-            .await
-            .unwrap();
+    let accepted = crate::repository::proposal_store::accept_proposal(&prop_db, "prop_corr_1")
+        .await
+        .unwrap();
     let new_mem_id = accepted.memory_id.unwrap();
     let origin_op: String =
         sqlx::query_scalar("SELECT operation_id FROM hub_memory_origins WHERE item_id = ?")

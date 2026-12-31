@@ -414,7 +414,8 @@ impl HybridSearchTrait for HeadlessHybridSearch {
                     .text
                     .search_scoped(&request.query, limit, space_id, allowed_document_ids)
                     .await?;
-                let results: Vec<SearchResultDto> = records.into_iter().map(record_to_dto).collect();
+                let results: Vec<SearchResultDto> =
+                    records.into_iter().map(record_to_dto).collect();
                 Ok(SearchResponseDto {
                     total: results.len(),
                     results,
@@ -431,7 +432,8 @@ impl HybridSearchTrait for HeadlessHybridSearch {
                 })
                 .await
                 .map_err(|err| AppError::InternalError(format!("Vector search failed: {err}")))??;
-                let results: Vec<SearchResultDto> = records.into_iter().map(record_to_dto).collect();
+                let results: Vec<SearchResultDto> =
+                    records.into_iter().map(record_to_dto).collect();
                 Ok(SearchResponseDto {
                     total: results.len(),
                     results,
@@ -484,12 +486,7 @@ impl HybridSearchTrait for HeadlessHybridSearch {
             let vectors = Arc::clone(&self.vectors);
             let allowed = allowed_document_ids.cloned();
             tokio::task::spawn_blocking(move || {
-                vectors.search_scoped(
-                    &embedding,
-                    depth,
-                    HEADLESS_VECTOR_FLOOR,
-                    allowed.as_ref(),
-                )
+                vectors.search_scoped(&embedding, depth, HEADLESS_VECTOR_FLOOR, allowed.as_ref())
             })
             .await
             .map_err(|err| AppError::InternalError(format!("Vector search failed: {err}")))?

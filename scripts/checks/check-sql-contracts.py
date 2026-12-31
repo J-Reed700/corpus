@@ -21,6 +21,7 @@ SOURCE_ROOTS = (
     'crates/sourcework-chat/src',
     'crates/sourcework-core/src',
     'crates/sourcework-explorer/src',
+    'crates/sourcework-hub-server/src',
     'crates/sourcework-index/src',
     'crates/sourcework-indexing/src',
     'crates/sourcework-learning/src',

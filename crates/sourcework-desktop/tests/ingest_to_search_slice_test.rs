@@ -854,13 +854,16 @@ async fn vector_index_persists_and_remains_searchable_across_disk_reload() -> Re
         "reloaded USearch index must preserve all persisted vectors"
     );
 
-    let reloaded_search = HybridSearchUseCase::new(
-        embedder as Arc<dyn EmbeddingPort>,
-        Arc::clone(&reloaded_index) as Arc<dyn VectorSearchPort>,
-        Arc::new(SqliteTextSearch::new(database.clone())) as Arc<dyn TextSearchPort>,
-    )
-    .with_deny_filtered_vector_search(reloaded_index)
-    .with_chunk_repository(Arc::new(ChunkRepository::new(database)) as Arc<dyn ChunkRepositoryPort>);
+    let reloaded_search =
+        HybridSearchUseCase::new(
+            embedder as Arc<dyn EmbeddingPort>,
+            Arc::clone(&reloaded_index) as Arc<dyn VectorSearchPort>,
+            Arc::new(SqliteTextSearch::new(database.clone())) as Arc<dyn TextSearchPort>,
+        )
+        .with_deny_filtered_vector_search(reloaded_index)
+        .with_chunk_repository(
+            Arc::new(ChunkRepository::new(database)) as Arc<dyn ChunkRepositoryPort>
+        );
 
     let vector_hit = reloaded_search
         .execute(SearchRequestDto {

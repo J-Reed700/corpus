@@ -17,9 +17,7 @@ use sourcework_hub::domain::{
 use sourcework_hub_server::headless::{is_default_data_dir, mount_headless_hub};
 use sourcework_hub_server::mount::{load_or_create_instance_id, HubConfig};
 use sourcework_hub_server::pull_sync::HubPullSyncService;
-use sourcework_hub_server::repository::{
-    control_store, grant_store, proposal_store, spoke_store,
-};
+use sourcework_hub_server::repository::{control_store, grant_store, proposal_store, spoke_store};
 use sourcework_hub_server::spoke_client::SpokeHttpClient;
 use sourcework_hub_server::uplink::{EnvOrFileTokenProvider, SpokeTokenProvider};
 use sourcework_mcp::OriginHostPolicy;

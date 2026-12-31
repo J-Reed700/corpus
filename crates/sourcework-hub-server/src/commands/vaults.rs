@@ -2,12 +2,8 @@
 //! toggles (`plugin:hub`).
 
 use crate::commands::map_hub_err;
-use crate::dto::{
-    HubClientRefDto, HubSensitivityImpactDto, HubVaultDto, HubVaultsOverviewDto,
-};
-use crate::repository::sensitivity::{
-    self, SensitivityChange, SensitivityChangeOutcome,
-};
+use crate::dto::{HubClientRefDto, HubSensitivityImpactDto, HubVaultDto, HubVaultsOverviewDto};
+use crate::repository::sensitivity::{self, SensitivityChange, SensitivityChangeOutcome};
 use crate::repository::{control_store, spoke_store};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;

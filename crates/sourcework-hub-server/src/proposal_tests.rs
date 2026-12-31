@@ -7,9 +7,7 @@
 //!   `hub.memory_forward` job -> `hub_proposals` -> `accept_proposal` -> `Hub::recall`)
 
 use crate::audit_log::BatchedAuditLog;
-use crate::memory_forwarding::{
-    HubMemoryForwardJobHandler, HubMemoryForwardingService,
-};
+use crate::memory_forwarding::{HubMemoryForwardJobHandler, HubMemoryForwardingService};
 use crate::memory_recall::HubMemoryRecall;
 use crate::memory_writer::SqlMemoryWriter;
 use crate::provenance_lookup::SqlProvenanceLookup;
@@ -556,16 +554,15 @@ async fn propose_revise_accept_and_auto_apply_enforce_all_p3_invariants() {
 
     // 6. Verify/Forget on an already-forgotten item returns NotFound without mutating it.
     let mut tx = database.begin_write().await.unwrap();
-    let verify_forgotten =
-        crate::repository::ledger_apply::apply_knowledge_command_tx(
-            &mut tx,
-            &sourcework_core::domain::knowledge_command::KnowledgeCommand::Verify {
-                memory_id: corrected_id.clone(),
-            },
-            "2026-12-20T00:00:00Z",
-            None,
-        )
-        .await;
+    let verify_forgotten = crate::repository::ledger_apply::apply_knowledge_command_tx(
+        &mut tx,
+        &sourcework_core::domain::knowledge_command::KnowledgeCommand::Verify {
+            memory_id: corrected_id.clone(),
+        },
+        "2026-12-20T00:00:00Z",
+        None,
+    )
+    .await;
     assert!(matches!(verify_forgotten, Err(HubError::NotFound)));
     drop(tx);
 
