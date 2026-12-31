@@ -7,9 +7,12 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::infrastructure::observability::tracing::move_former_logs;
 use crate::infrastructure::persistence::database::connection::{move_database, reports_corruption};
 use serde_json::Value;
+use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
+use sourcework_core::shared::fs::held_files;
 use sourcework_core::shared::fs::roots::{
     self,
     former::{self, FolderMove},
@@ -71,6 +74,11 @@ async fn move_library(
     tracing::info!(data_dir = %data_dir.display(), "Renaming a library made as Lattice");
     // Held until the end, so a copy of the old app cannot open what is moving.
     let _former_app = keep_former_app_out(data_dir)?;
+    if let Some(logs) = former::logs() {
+        if let Err(error) = move_former_logs(&logs) {
+            tracing::warn!(%error, "Could not move the logs kept as Lattice");
+        }
+    }
     keep_safety_copy(data_dir, former_database).await?;
 
     let mut moved = Vec::new();
@@ -78,20 +86,23 @@ async fn move_library(
         if exists(&folder.from)? {
             merge_into(&folder.from, &folder.to).map_err(|error| failed(&folder.from, &error))?;
         }
-        if exists(&folder.to)? {
+        // Only rewrite DB/settings paths if the former folder actually moved
+        // (e.g. a symlink left in place beside an existing target must not have
+        // its references pointed away from the files).
+        if !exists(&folder.from)? && exists(&folder.to)? {
             moved.push(folder);
         }
     }
     let settings_file = data_dir.join("settings.json");
     let mut settings = read_settings(&settings_file).await?;
     if let Some(folder) = vault {
-        moved.extend(move_vault(folder, settings.as_mut())?);
+        moved.extend(move_vault(folder, &mut settings)?);
     }
+    moved.extend(rename_files(data_dir).map_err(|error| failed(data_dir, &error))?);
     if let Some(settings) = settings.as_mut() {
         update_paths_in_json(settings, &moved);
         write_settings(&settings_file, settings).await?;
     }
-    moved.extend(rename_files(data_dir).map_err(|error| failed(data_dir, &error))?);
     let paths = match update_paths_in(former_database, &moved).await {
         Err(error) if reports_corruption(&error.to_string()) => {
             // Opening the library recovers what can be recovered, under
@@ -175,7 +186,7 @@ fn rename_files(data_dir: &Path) -> io::Result<Vec<FolderMove>> {
             };
             let from = data_dir.join(format!("{former}{rest}"));
             let to = data_dir.join(format!("{current}{rest}"));
-            if name.starts_with(former) {
+            if name.starts_with(former) && !to.exists() {
                 std::fs::rename(&from, &to)?;
             }
             renamed.push(FolderMove { from, to });
@@ -187,8 +198,8 @@ fn rename_files(data_dir: &Path) -> io::Result<Vec<FolderMove>> {
 /// Moves the notes folder, unless the user chose where it is. If the new name
 /// is taken by some other folder, theirs stays and the notes keep their place,
 /// which the settings then name.
-fn move_vault(folder: FolderMove, settings: Option<&mut Value>) -> Result<Option<FolderMove>> {
-    if settings.as_deref().is_some_and(names_a_vault) {
+fn move_vault(folder: FolderMove, settings: &mut Option<Value>) -> Result<Option<FolderMove>> {
+    if settings.as_ref().is_some_and(names_a_vault) {
         return Ok(None);
     }
     if !exists(&folder.from)? {
@@ -204,15 +215,37 @@ fn move_vault(folder: FolderMove, settings: Option<&mut Value>) -> Result<Option
         std::fs::rename(&folder.from, &folder.to).map_err(|error| failed(&folder.from, &error))?;
         return Ok(Some(folder));
     }
-    if let (Some(vault), Some(path)) = (
-        settings.and_then(|settings| settings.pointer_mut("/settings/vault")),
-        folder.from.to_str(),
-    ) {
-        if let Some(vault) = vault.as_object_mut() {
-            vault.insert("vaultPath".into(), path.into());
-        }
+    if let Some(path) = folder.from.to_str() {
+        pin_vault_path(settings, path)?;
     }
     Ok(None)
+}
+
+/// Records `path` as `/settings/vault/vaultPath`, creating a valid default
+/// settings document when none exists on disk yet so `SettingsRepository` will
+/// load it without falling back to the unrelated `~/Sourcework` folder.
+fn pin_vault_path(settings: &mut Option<Value>, path: &str) -> Result<()> {
+    let root = match settings {
+        Some(value) => value,
+        None => {
+            let defaults = serde_json::to_value(SettingsDto::default()).map_err(|error| {
+                AppError::InternalError(format!("Could not prepare default settings: {error}"))
+            })?;
+            settings.insert(serde_json::json!({
+                "version": 3,
+                "settings": defaults,
+            }))
+        }
+    };
+    if let Some(settings_obj) = root.get_mut("settings").and_then(Value::as_object_mut) {
+        let vault = settings_obj
+            .entry("vault")
+            .or_insert_with(|| serde_json::json!({}));
+        if let Some(vault_obj) = vault.as_object_mut() {
+            vault_obj.insert("vaultPath".into(), path.into());
+        }
+    }
+    Ok(())
 }
 
 /// Moves `from` to `to`. Where both exist, what `to` lacks moves in and the
@@ -224,7 +257,7 @@ fn merge_into(from: &Path, to: &Path) -> io::Result<()> {
         }
         return std::fs::rename(from, to);
     }
-    if !(std::fs::symlink_metadata(from)?.is_dir() && to.is_dir()) {
+    if !(std::fs::symlink_metadata(from)?.is_dir() && std::fs::symlink_metadata(to)?.is_dir()) {
         return Ok(());
     }
     for entry in std::fs::read_dir(from)? {
@@ -261,7 +294,7 @@ async fn write_settings(path: &Path, settings: &Value) -> Result<()> {
         file.write_all(text.as_bytes()).await?;
         file.sync_all().await?;
         drop(file);
-        tokio::fs::rename(&new, path).await
+        held_files::rename_closed_file(new, path.to_path_buf()).await
     };
     written.await.map_err(|error| failed(path, &error))
 }

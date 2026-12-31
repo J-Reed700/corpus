@@ -274,3 +274,83 @@ async fn a_damaged_database_is_left_to_the_recovery() {
     assert_eq!(kept, "not a database");
     assert!(library.has(".sourcework/files/ab/a.pdf"));
 }
+
+#[tokio::test]
+async fn a_library_with_only_a_database_and_no_moved_folders_succeeds() {
+    let data = tempfile::tempdir().unwrap();
+    let former_db = data.path().join("lattice.db");
+    let current_db = data.path().join("sourcework.db");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(&former_db)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE notes (title TEXT); INSERT INTO notes VALUES ('hello');")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    move_library(data.path(), &former_db, &current_db, Vec::new(), None)
+        .await
+        .unwrap();
+
+    assert!(!former_db.exists());
+    assert!(current_db.exists());
+}
+
+#[tokio::test]
+async fn notes_collision_creates_valid_settings_when_none_existed() {
+    let library = Lattice::new(None).await;
+    write(&library.home().join("Sourcework/main.rs"), "theirs");
+    library.settle().await.unwrap();
+
+    assert!(library.has("Lattice/notes/n.md"));
+    assert!(!library.has("Sourcework/notes"));
+    assert_eq!(
+        library.settings().pointer("/settings/vault/vaultPath"),
+        Some(&serde_json::json!(library.home().join("Lattice")))
+    );
+    // Must deserialize as a valid SettingsDto without being quarantined.
+    let parsed: sourcework_core::application::contracts::settings::SettingsDto =
+        serde_json::from_value(library.settings()["settings"].clone()).unwrap();
+    assert_eq!(
+        parsed.vault.vault_path.as_str(),
+        library.home().join("Lattice").to_str().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn rename_files_does_not_overwrite_an_existing_sourcework_file() {
+    let library = Lattice::new(Some("")).await;
+    write(&library.data().join(".sourcework-instance-id"), "keep-me");
+    library.settle().await.unwrap();
+    assert_eq!(
+        std::fs::read_to_string(library.data().join(".sourcework-instance-id")).unwrap(),
+        "keep-me"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn symlinked_former_folder_beside_existing_target_is_not_rewritten() {
+    let library = Lattice::new(Some("")).await;
+    let target = tempfile::tempdir().unwrap();
+    write(&target.path().join("files/ab/a.pdf"), "external");
+    std::fs::remove_dir_all(library.home().join(".lattice")).unwrap();
+    std::os::unix::fs::symlink(target.path(), library.home().join(".lattice")).unwrap();
+    write(
+        &library.home().join(".sourcework/files/cd/c.pdf"),
+        "existing",
+    );
+
+    library.settle().await.unwrap();
+
+    // Symlink stayed put, so DB paths into `.lattice` must stay pointing at it.
+    assert!(library.home().join(".lattice").symlink_metadata().is_ok());
+    assert_eq!(library.saved_paths().await[0], ".lattice/files/ab/a.pdf");
+}

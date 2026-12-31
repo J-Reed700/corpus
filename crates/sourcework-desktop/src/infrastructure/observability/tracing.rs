@@ -264,11 +264,6 @@ fn stdout_writer() -> NonBlocking {
 /// If the directory cannot be determined, falls back to the system temp dir.
 fn file_writer() -> NonBlocking {
     let log_dir = log_directory();
-    if let Some(logs) = roots::former::logs() {
-        if let Err(error) = move_former_logs(&logs) {
-            eprintln!("[sourcework] Could not move the logs kept as Lattice: {error}");
-        }
-    }
 
     // Ensure the directory exists (best-effort)
     let _ = std::fs::create_dir_all(&log_dir);
@@ -286,8 +281,10 @@ fn file_writer() -> NonBlocking {
 }
 
 /// Moves the log files kept under the app's former name, so the week they
-/// cover can still be read and then ages out.
-fn move_former_logs(logs: &roots::former::FolderMove) -> std::io::Result<()> {
+/// cover can still be read and then ages out. Called from the one-time
+/// migration after the instance and former-app locks are held, so a running
+/// Lattice process never has its open log directory moved out from under it.
+pub(crate) fn move_former_logs(logs: &roots::former::FolderMove) -> std::io::Result<()> {
     let entries = match std::fs::read_dir(&logs.from) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -306,6 +303,13 @@ fn move_former_logs(logs: &roots::former::FolderMove) -> std::io::Result<()> {
         let to = logs.to.join(format!("{LOG_FILE_PREFIX}{rest}"));
         if !to.exists() {
             std::fs::rename(entry.path(), to)?;
+        } else {
+            // Today's log file may already have been opened by this launch;
+            // keep the earlier Lattice lines beside it instead of clobbering.
+            let beside = logs.to.join(format!("{LOG_FILE_PREFIX}{rest}.lattice"));
+            if !beside.exists() {
+                std::fs::rename(entry.path(), beside)?;
+            }
         }
     }
     // Only empty folders go: on Linux other files may share the outer one.
