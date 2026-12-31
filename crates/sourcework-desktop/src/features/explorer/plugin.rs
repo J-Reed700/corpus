@@ -91,10 +91,7 @@ async fn open_known_explorer_scope_for_db(
     Ok(scope)
 }
 
-async fn open_known_explorer_scope(
-    container: &Container,
-    root: String,
-) -> Result<Scope, ApiError> {
+async fn open_known_explorer_scope(container: &Container, root: String) -> Result<Scope, ApiError> {
     let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
     if !is_authorized_explorer_root(container, &scope.root_string()).await? {
         return Err(ApiError::from(AppError::PermissionDenied(
@@ -540,9 +537,10 @@ mod tests {
         let root = folder.path().to_str().unwrap().to_owned();
 
         // Unopened folder must be refused even when files exist inside it.
-        let err = open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root.clone())
-            .await
-            .unwrap_err();
+        let err =
+            open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root.clone())
+                .await
+                .unwrap_err();
         assert_eq!(err.code, ErrorCode::PermissionDenied);
 
         // Recording app_data_dir directly in DB must still be refused by sensitive-root confinement.
@@ -562,10 +560,9 @@ mod tests {
         folders::record_open(&db, &scope.root_string())
             .await
             .unwrap();
-        let authorized =
-            open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root)
-                .await
-                .unwrap();
+        let authorized = open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root)
+            .await
+            .unwrap();
         let bytes = blocking(move || fs::read_file_bytes(&authorized, "diagram.png"))
             .await
             .unwrap();

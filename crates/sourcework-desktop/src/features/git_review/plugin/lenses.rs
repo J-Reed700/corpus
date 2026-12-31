@@ -146,11 +146,7 @@ pub async fn git_review_read_rubric_file(
         })?;
     let authorized = container.git_review().is_picked_file(&canonical)
         || container.git_review().is_picked_folder(&canonical)
-        || container
-            .security_context()
-            .file_access_config()
-            .validate_path(&canonical)
-            .is_ok();
+        || container.file_access_config().validate_path(&canonical).is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose a rubric file through the file picker first.".to_string(),

@@ -330,10 +330,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     ),
     (
         "functions",
-        &[
-            "list_available_functions",
-            "get_function_stats",
-        ],
+        &["list_available_functions", "get_function_stats"],
     ),
     (
         "dailynotes",
@@ -720,10 +717,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     ),
     (
         "transcription",
-        &[
-            "transcribe_speech",
-            "get_transcription_status",
-        ],
+        &["transcribe_speech", "get_transcription_status"],
     ),
     ("speech", &["get_speech_status", "synthesize_speech"]),
     (

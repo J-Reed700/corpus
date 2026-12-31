@@ -494,7 +494,9 @@ fn sensitive_error_variants_are_sanitized_and_window_too_small_has_accurate_mess
     assert_eq!(internal.message, "Internal error");
     assert_eq!(internal.details, None);
 
-    let anyhow_err = ApiError::from(anyhow::anyhow!("secret internal stack path /private/var/db"));
+    let anyhow_err = ApiError::from(anyhow::anyhow!(
+        "secret internal stack path /private/var/db"
+    ));
     assert_eq!(anyhow_err.code, ErrorCode::InternalError);
     assert_eq!(anyhow_err.message, "Internal error");
     assert_eq!(anyhow_err.details, None);

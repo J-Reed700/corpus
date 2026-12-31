@@ -155,9 +155,11 @@ async fn read_picture(path: &Path, app_data_dir: Option<&Path>) -> Result<(Strin
         .ok_or_else(|| AppError::InvalidInput(format!("{} is not a file", path.display())))?;
     let path_owned = path.to_path_buf();
     let data_dir_owned = app_data_dir.map(Path::to_path_buf);
-    tokio::task::spawn_blocking(move || read_picture_sync(&path_owned, &name, data_dir_owned.as_deref()))
-        .await
-        .map_err(|error| AppError::InternalError(format!("Picture read task failed: {error}")))?
+    tokio::task::spawn_blocking(move || {
+        read_picture_sync(&path_owned, &name, data_dir_owned.as_deref())
+    })
+    .await
+    .map_err(|error| AppError::InternalError(format!("Picture read task failed: {error}")))?
 }
 
 fn read_picture_sync(

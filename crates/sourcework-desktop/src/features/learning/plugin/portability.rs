@@ -95,11 +95,8 @@ pub async fn preview_learning_pack_import(
     let data_dir = container.core.data_dir();
     let managed_dir = data_dir.join("learning-packs");
     let source = std::path::Path::new(&request.source_path);
-    let in_managed = sourcework_core::shared::fs::confinement::confine_to_root(
-        &managed_dir,
-        source,
-    )
-    .is_ok();
+    let in_managed =
+        sourcework_core::shared::fs::confinement::confine_to_root(&managed_dir, source).is_ok();
     if !in_managed {
         sourcework_core::shared::fs::confinement::reject_sensitive_path(source, Some(data_dir))
             .map_err(ApiError::from)?;

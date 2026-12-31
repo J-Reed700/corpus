@@ -551,7 +551,8 @@ mod tests {
             ] {
                 let sensitive = home.join(rel);
                 assert!(
-                    reject_sensitive_path(&sensitive.join("secret"), Some(app_data.path())).is_err(),
+                    reject_sensitive_path(&sensitive.join("secret"), Some(app_data.path()))
+                        .is_err(),
                     "path under {rel} must be rejected"
                 );
                 assert!(

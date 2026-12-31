@@ -282,8 +282,7 @@ fn read_untrusted_sync(path: &Path, managed_dir: &Path, app_data_dir: &Path) -> 
 
     // Allow packs residing in Sourcework's own managed export folder; for any
     // other path, reject sensitive OS/credential/app-data directories first.
-    let in_managed =
-        managed_dir.exists() && confine_to_root(managed_dir, path).is_ok();
+    let in_managed = managed_dir.exists() && confine_to_root(managed_dir, path).is_ok();
     if !in_managed {
         reject_sensitive_path(path, Some(app_data_dir))?;
     }

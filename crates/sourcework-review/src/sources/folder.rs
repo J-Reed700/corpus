@@ -89,8 +89,7 @@ pub(super) async fn capture_baseline(
         None => {
             let mut batcher = ChangeBatcher::new(&diff, &mut sink, entries.len());
             for entry in entries {
-                let read =
-                    read_folder_entry(&entry, &canonical, documents, app_data_dir).await?;
+                let read = read_folder_entry(&entry, &canonical, documents, app_data_dir).await?;
                 update_tree_hash(&mut tree_hasher, &entry.rel_path, &read.id);
                 batcher
                     .push(PendingChange {
@@ -184,9 +183,8 @@ pub(super) async fn capture_comparison(
                 let Some(base_entry) = base_iter.next() else {
                     break;
                 };
-                let base =
-                    read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
-                        .await?;
+                let base = read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut base_hasher, &base_entry.rel_path, &base.id);
                 PendingChange {
                     path: base_entry.rel_path,
@@ -204,9 +202,8 @@ pub(super) async fn capture_comparison(
                 let Some(head_entry) = head_iter.next() else {
                     break;
                 };
-                let head =
-                    read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
-                        .await?;
+                let head = read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut head_hasher, &head_entry.rel_path, &head.id);
                 PendingChange {
                     path: head_entry.rel_path,
@@ -225,12 +222,10 @@ pub(super) async fn capture_comparison(
                 else {
                     break;
                 };
-                let base =
-                    read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
-                        .await?;
-                let head =
-                    read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
-                        .await?;
+                let base = read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
+                    .await?;
+                let head = read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut base_hasher, &base_entry.rel_path, &base.id);
                 update_tree_hash(&mut head_hasher, &head_entry.rel_path, &head.id);
                 if base.id == head.id {
@@ -630,11 +625,7 @@ fn make_file_change(
     }
 }
 
-async fn canonical_dir(
-    raw: &str,
-    role: &str,
-    app_data_dir: Option<&Path>,
-) -> Result<PathBuf> {
+async fn canonical_dir(raw: &str, role: &str, app_data_dir: Option<&Path>) -> Result<PathBuf> {
     let path = PathBuf::from(raw.trim());
     let canonical = tokio::fs::canonicalize(&path).await.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
@@ -908,16 +899,22 @@ mod confinement_tests {
         std::fs::create_dir_all(&sibling).unwrap();
 
         // Direct app_data_dir and any ancestor containing it must be rejected.
-        assert!(canonical_dir(app_data.to_str().unwrap(), "folder", Some(&app_data))
-            .await
-            .is_err());
-        assert!(canonical_dir(outer.path().to_str().unwrap(), "folder", Some(&app_data))
-            .await
-            .is_err());
+        assert!(
+            canonical_dir(app_data.to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_err()
+        );
+        assert!(
+            canonical_dir(outer.path().to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_err()
+        );
         // Sibling user folder succeeds.
-        assert!(canonical_dir(sibling.to_str().unwrap(), "folder", Some(&app_data))
-            .await
-            .is_ok());
+        assert!(
+            canonical_dir(sibling.to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_ok()
+        );
 
         #[cfg(unix)]
         {
@@ -926,9 +923,11 @@ mod confinement_tests {
                 .is_err());
         }
         if let Some(home) = dirs::home_dir() {
-            assert!(canonical_dir(home.to_str().unwrap(), "folder", Some(&app_data))
-                .await
-                .is_err());
+            assert!(
+                canonical_dir(home.to_str().unwrap(), "folder", Some(&app_data))
+                    .await
+                    .is_err()
+            );
         }
     }
 

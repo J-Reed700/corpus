@@ -4167,6 +4167,12 @@
           "markdownDescription": "Enables the explorer_locate_file command without any pre-configured scope."
         },
         {
+          "description": "Enables the explorer_pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "explorer:allow-explorer-pick-folder",
+          "markdownDescription": "Enables the explorer_pick_folder command without any pre-configured scope."
+        },
+        {
           "description": "Enables the explorer_read_file command without any pre-configured scope.",
           "type": "string",
           "const": "explorer:allow-explorer-read-file",
@@ -4279,6 +4285,12 @@
           "type": "string",
           "const": "explorer:deny-explorer-locate-file",
           "markdownDescription": "Denies the explorer_locate_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the explorer_pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "explorer:deny-explorer-pick-folder",
+          "markdownDescription": "Denies the explorer_pick_folder command without any pre-configured scope."
         },
         {
           "description": "Denies the explorer_read_file command without any pre-configured scope.",
@@ -4461,12 +4473,6 @@
           "markdownDescription": "Enables the get_document command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_file_metadata command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:allow-get-file-metadata",
-          "markdownDescription": "Enables the get_file_metadata command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_file_path_by_id command without any pre-configured scope.",
           "type": "string",
           "const": "file:allow-get-file-path-by-id",
@@ -4503,12 +4509,6 @@
           "markdownDescription": "Enables the get_indexing_stats command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_indexing_status command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:allow-get-indexing-status",
-          "markdownDescription": "Enables the get_indexing_status command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_recent_documents command without any pre-configured scope.",
           "type": "string",
           "const": "file:allow-get-recent-documents",
@@ -4543,12 +4543,6 @@
           "type": "string",
           "const": "file:allow-list-custom-collections",
           "markdownDescription": "Enables the list_custom_collections command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the list_indexed_files command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:allow-list-indexed-files",
-          "markdownDescription": "Enables the list_indexed_files command without any pre-configured scope."
         },
         {
           "description": "Enables the move_custom_collection command without any pre-configured scope.",
@@ -4677,12 +4671,6 @@
           "markdownDescription": "Denies the get_document command without any pre-configured scope."
         },
         {
-          "description": "Denies the get_file_metadata command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:deny-get-file-metadata",
-          "markdownDescription": "Denies the get_file_metadata command without any pre-configured scope."
-        },
-        {
           "description": "Denies the get_file_path_by_id command without any pre-configured scope.",
           "type": "string",
           "const": "file:deny-get-file-path-by-id",
@@ -4719,12 +4707,6 @@
           "markdownDescription": "Denies the get_indexing_stats command without any pre-configured scope."
         },
         {
-          "description": "Denies the get_indexing_status command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:deny-get-indexing-status",
-          "markdownDescription": "Denies the get_indexing_status command without any pre-configured scope."
-        },
-        {
           "description": "Denies the get_recent_documents command without any pre-configured scope.",
           "type": "string",
           "const": "file:deny-get-recent-documents",
@@ -4759,12 +4741,6 @@
           "type": "string",
           "const": "file:deny-list-custom-collections",
           "markdownDescription": "Denies the list_custom_collections command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the list_indexed_files command without any pre-configured scope.",
-          "type": "string",
-          "const": "file:deny-list-indexed-files",
-          "markdownDescription": "Denies the list_indexed_files command without any pre-configured scope."
         },
         {
           "description": "Denies the move_custom_collection command without any pre-configured scope.",
@@ -4845,12 +4821,6 @@
           "markdownDescription": "Denies the show_in_folder command without any pre-configured scope."
         },
         {
-          "description": "Enables the execute_function command without any pre-configured scope.",
-          "type": "string",
-          "const": "functions:allow-execute-function",
-          "markdownDescription": "Enables the execute_function command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_function_stats command without any pre-configured scope.",
           "type": "string",
           "const": "functions:allow-get-function-stats",
@@ -4861,12 +4831,6 @@
           "type": "string",
           "const": "functions:allow-list-available-functions",
           "markdownDescription": "Enables the list_available_functions command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the execute_function command without any pre-configured scope.",
-          "type": "string",
-          "const": "functions:deny-execute-function",
-          "markdownDescription": "Denies the execute_function command without any pre-configured scope."
         },
         {
           "description": "Denies the get_function_stats command without any pre-configured scope.",
@@ -5083,6 +5047,24 @@
           "type": "string",
           "const": "git-review:allow-git-review-open-repository",
           "markdownDescription": "Enables the git_review_open_repository command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the git_review_pick_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:allow-git-review-pick-file",
+          "markdownDescription": "Enables the git_review_pick_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the git_review_pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:allow-git-review-pick-folder",
+          "markdownDescription": "Enables the git_review_pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the git_review_pick_rubric_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:allow-git-review-pick-rubric-file",
+          "markdownDescription": "Enables the git_review_pick_rubric_file command without any pre-configured scope."
         },
         {
           "description": "Enables the git_review_post_timeline_comment command without any pre-configured scope.",
@@ -5443,6 +5425,24 @@
           "type": "string",
           "const": "git-review:deny-git-review-open-repository",
           "markdownDescription": "Denies the git_review_open_repository command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the git_review_pick_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:deny-git-review-pick-file",
+          "markdownDescription": "Denies the git_review_pick_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the git_review_pick_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:deny-git-review-pick-folder",
+          "markdownDescription": "Denies the git_review_pick_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the git_review_pick_rubric_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "git-review:deny-git-review-pick-rubric-file",
+          "markdownDescription": "Denies the git_review_pick_rubric_file command without any pre-configured scope."
         },
         {
           "description": "Denies the git_review_post_timeline_comment command without any pre-configured scope.",
@@ -9087,18 +9087,6 @@
           "markdownDescription": "Enables the get_settings command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_settings_category command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:allow-get-settings-category",
-          "markdownDescription": "Enables the get_settings_category command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the get_system_theme command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:allow-get-system-theme",
-          "markdownDescription": "Enables the get_system_theme command without any pre-configured scope."
-        },
-        {
           "description": "Enables the import_settings command without any pre-configured scope.",
           "type": "string",
           "const": "settings:allow-import-settings",
@@ -9171,12 +9159,6 @@
           "markdownDescription": "Enables the update_settings command without any pre-configured scope."
         },
         {
-          "description": "Enables the validate_folder_path command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:allow-validate-folder-path",
-          "markdownDescription": "Enables the validate_folder_path command without any pre-configured scope."
-        },
-        {
           "description": "Denies the add_watch_folder command without any pre-configured scope.",
           "type": "string",
           "const": "settings:deny-add-watch-folder",
@@ -9205,18 +9187,6 @@
           "type": "string",
           "const": "settings:deny-get-settings",
           "markdownDescription": "Denies the get_settings command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the get_settings_category command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:deny-get-settings-category",
-          "markdownDescription": "Denies the get_settings_category command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the get_system_theme command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:deny-get-system-theme",
-          "markdownDescription": "Denies the get_system_theme command without any pre-configured scope."
         },
         {
           "description": "Denies the import_settings command without any pre-configured scope.",
@@ -9289,12 +9259,6 @@
           "type": "string",
           "const": "settings:deny-update-settings",
           "markdownDescription": "Denies the update_settings command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the validate_folder_path command without any pre-configured scope.",
-          "type": "string",
-          "const": "settings:deny-validate-folder-path",
-          "markdownDescription": "Denies the validate_folder_path command without any pre-configured scope."
         },
         {
           "description": "This permission set configures which\nshell functionality is exposed by default.\n\n#### Granted Permissions\n\nIt allows to use the `open` functionality with a reasonable\nscope pre-configured. It will allow opening `http(s)://`,\n`tel:` and `mailto:` links.\n\n#### This default permission set includes:\n\n- `allow-open`",
@@ -9453,12 +9417,6 @@
           "markdownDescription": "Enables the get_transcription_status command without any pre-configured scope."
         },
         {
-          "description": "Enables the transcribe_file command without any pre-configured scope.",
-          "type": "string",
-          "const": "transcription:allow-transcribe-file",
-          "markdownDescription": "Enables the transcribe_file command without any pre-configured scope."
-        },
-        {
           "description": "Enables the transcribe_speech command without any pre-configured scope.",
           "type": "string",
           "const": "transcription:allow-transcribe-speech",
@@ -9469,12 +9427,6 @@
           "type": "string",
           "const": "transcription:deny-get-transcription-status",
           "markdownDescription": "Denies the get_transcription_status command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the transcribe_file command without any pre-configured scope.",
-          "type": "string",
-          "const": "transcription:deny-transcribe-file",
-          "markdownDescription": "Denies the transcribe_file command without any pre-configured scope."
         },
         {
           "description": "Denies the transcribe_speech command without any pre-configured scope.",

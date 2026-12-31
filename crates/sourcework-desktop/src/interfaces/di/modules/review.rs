@@ -175,61 +175,62 @@ impl ReviewDocumentPort for SourceworkReviewDocumentAdapter {
         let data_dir = self.data_dir.clone();
         // Reject parent traversals, dangling symlinks, and sensitive paths before
         // canonicalizing, then verify regular-file status via `O_NOFOLLOW | O_NONBLOCK`.
-        let (canonical, size) = tokio::task::spawn_blocking(move || -> Result<(std::path::PathBuf, u64)> {
-            sourcework_core::shared::fs::confinement::reject_sensitive_path(
-                &path_owned,
-                data_dir.as_deref(),
-            )?;
-            let canonical = std::fs::canonicalize(&path_owned).map_err(|error| {
-                if error.kind() == std::io::ErrorKind::NotFound {
-                    AppError::NotFound(format!("File not found: {}", path_owned.display()))
-                } else {
+        let (canonical, size) =
+            tokio::task::spawn_blocking(move || -> Result<(std::path::PathBuf, u64)> {
+                sourcework_core::shared::fs::confinement::reject_sensitive_path(
+                    &path_owned,
+                    data_dir.as_deref(),
+                )?;
+                let canonical = std::fs::canonicalize(&path_owned).map_err(|error| {
+                    if error.kind() == std::io::ErrorKind::NotFound {
+                        AppError::NotFound(format!("File not found: {}", path_owned.display()))
+                    } else {
+                        AppError::InvalidInput(format!(
+                            "Could not open {}: {error}",
+                            path_owned.display()
+                        ))
+                    }
+                })?;
+                sourcework_core::shared::fs::confinement::reject_sensitive_path(
+                    &canonical,
+                    data_dir.as_deref(),
+                )?;
+                let file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(
+                    &canonical,
+                )
+                .map_err(|error| {
+                    if error.kind() == std::io::ErrorKind::InvalidInput {
+                        AppError::InvalidInput(format!(
+                            "{} is not a regular file.",
+                            canonical.display()
+                        ))
+                    } else {
+                        AppError::InvalidInput(format!(
+                            "Could not open {}: {error}",
+                            canonical.display()
+                        ))
+                    }
+                })?;
+                let metadata = file.metadata().map_err(|error| {
                     AppError::InvalidInput(format!(
-                        "Could not open {}: {error}",
-                        path_owned.display()
+                        "Could not read metadata for {}: {error}",
+                        canonical.display()
                     ))
+                })?;
+                let size = metadata.len();
+                if size > MAX_REVIEW_DOCUMENT_BYTES {
+                    return Err(AppError::InvalidInput(format!(
+                        "{} is too large to load into a review ({} MiB limit).",
+                        canonical.display(),
+                        MAX_REVIEW_DOCUMENT_BYTES / (1024 * 1024)
+                    )));
                 }
-            })?;
-            sourcework_core::shared::fs::confinement::reject_sensitive_path(
-                &canonical,
-                data_dir.as_deref(),
-            )?;
-            let file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(
-                &canonical,
-            )
+                Ok((canonical, size))
+            })
+            .await
             .map_err(|error| {
-                if error.kind() == std::io::ErrorKind::InvalidInput {
-                    AppError::InvalidInput(format!(
-                        "{} is not a regular file.",
-                        canonical.display()
-                    ))
-                } else {
-                    AppError::InvalidInput(format!(
-                        "Could not open {}: {error}",
-                        canonical.display()
-                    ))
-                }
-            })?;
-            let metadata = file.metadata().map_err(|error| {
-                AppError::InvalidInput(format!(
-                    "Could not read metadata for {}: {error}",
-                    canonical.display()
-                ))
-            })?;
-            let size = metadata.len();
-            if size > MAX_REVIEW_DOCUMENT_BYTES {
-                return Err(AppError::InvalidInput(format!(
-                    "{} is too large to load into a review ({} MiB limit).",
-                    canonical.display(),
-                    MAX_REVIEW_DOCUMENT_BYTES / (1024 * 1024)
-                )));
-            }
-            Ok((canonical, size))
-        })
-        .await
-        .map_err(|error| {
-            AppError::InternalError(format!("Review file inspection task failed: {error}"))
-        })??;
+                AppError::InternalError(format!("Review file inspection task failed: {error}"))
+            })??;
 
         let name = canonical
             .file_name()
