@@ -1,6 +1,5 @@
 //! Setting, clearing and reading the active chat, utility and embedding models.
 use super::*;
-use sourcework_core::application::ports::EmbeddingPort;
 
 /// Set the active chat model
 ///

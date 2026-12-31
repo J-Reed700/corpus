@@ -1,7 +1,6 @@
 //! What a drill's lesson is read from: the lesson with its module and course, its blocks, and the bodies of a course's
 //! prepared lessons.
 
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sqlx::SqliteConnection;
 

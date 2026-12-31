@@ -1,5 +1,4 @@
 use super::super::capture::{compare_all_saved, Comparison, SavedTexts, VersionText};
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqliteConnection};

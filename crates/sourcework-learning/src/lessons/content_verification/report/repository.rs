@@ -1,6 +1,6 @@
 //! The verification report and the review's state at publication.
 
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 

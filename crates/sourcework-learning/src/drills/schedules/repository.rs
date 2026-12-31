@@ -2,7 +2,6 @@
 //! stand at, and the records of which lessons fit which material.
 
 use crate::recall::schedule::CardSchedule;
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::WriteTx;
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};

@@ -1,4 +1,4 @@
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sqlx::{Row, SqliteConnection};
 
 /// An interview activity as a drill reads it.

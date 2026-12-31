@@ -7,7 +7,6 @@ use crate::drills::repository::{self, DrillStatus, NewDrill};
 use crate::repository::LearningRepository;
 use crate::tests::{fixture, pool};
 use sourcework_core::domain::learning::drills::{Drill, Material};
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqlitePool};

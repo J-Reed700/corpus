@@ -2,7 +2,6 @@
 //! stored blueprint revisions with their slots.
 
 use crate::dto::LearningQuizSettingsDto;
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};

@@ -48,8 +48,8 @@ use sourcework_core::application::ports::{
 use sourcework_core::domain::repositories::DownloadedModelRepository;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_hub_server::blob_reader::AllowedPathPolicy;
 use sourcework_hub_server::mount::{HubConfig, HubHandle, HubMountDeps};
-use sourcework_hub_server::path_policy::AllowedPathPolicy;
 use sourcework_hub_server::reindex_queue::ReindexRunner;
 use sourcework_runtime::jobs::JobRuntime;
 use sourcework_runtime::persistence::Database;

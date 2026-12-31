@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use sourcework_core::domain::learning::claim_review::LessonReviewState;
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 

@@ -8,7 +8,7 @@ use crate::{
     source_library::{CapturedLearningSource, LearningSourceLibraryRepository},
     tests,
 };
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 

@@ -13,7 +13,7 @@ use sourcework_core::domain::provenance::{
     OutcomeRecord, OverrideScope, Overrides, ProvenanceRecord, SourceRelation, StandingAssessment,
     SubjectKey, TrackRecord, TrustLevel, TrustOverride,
 };
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::sqlite::SqliteRow;
 use sqlx::Row;

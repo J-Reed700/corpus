@@ -226,7 +226,7 @@ pub async fn test_llama_cpp_connection(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interfaces::di::states::ModelSetupState;
+    use crate::Container;
     use tempfile::TempDir;
 
     /// Helper to create a test container with temp database

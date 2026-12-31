@@ -17,7 +17,6 @@ use crate::{
     repository::LearningRepository,
     tests::{fixture, pool, prepared, prepared_with_questions},
 };
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;

@@ -3,7 +3,7 @@ use crate::{
     dto::*,
     repository::LearningRepository,
 };
-use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::time::Duration;

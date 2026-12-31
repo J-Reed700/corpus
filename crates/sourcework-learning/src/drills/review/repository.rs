@@ -1,7 +1,6 @@
 //! What the review view reads: whether a course is there, its lessons' titles, and the language a code drill was last
 //! taken in.
 
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sqlx::SqliteConnection;
 

@@ -12,7 +12,6 @@ use opentelemetry::{global, trace::TracerProvider, KeyValue};
 use opentelemetry_otlp::{SpanExporter, WithExportConfig};
 #[cfg(feature = "otel")]
 use opentelemetry_sdk::{trace::SdkTracerProvider, Resource};
-use sourcework_core::shared::fs::roots;
 use std::sync::{Mutex, OnceLock};
 use tracing_appender::non_blocking::{NonBlocking, NonBlockingBuilder, WorkerGuard};
 use tracing_appender::rolling;
@@ -345,6 +344,7 @@ pub(crate) fn daily_log_files(log_dir: &std::path::Path) -> Vec<std::path::PathB
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sourcework_core::shared::fs::roots;
 
     const LOG_PROBE: &str = "SOURCEWORK_LOG_DIRECTORY_PROBE";
 
