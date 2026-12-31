@@ -20,6 +20,7 @@ use sourcework_core::application::ports::{SourceFinding, WebServiceTrait};
 use sourcework_core::domain::sourcing::KeyService;
 use sourcework_core::shared::constants::WEB_REQUEST_TIMEOUT;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::http::public_only::NoMetadataResolver;
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::Path;
@@ -331,14 +332,17 @@ fn build_hop_client(timeout: Duration) -> Result<Client> {
 
 /// The client for an endpoint the user named: their own SearXNG server, or a
 /// custom tool's, which usually run on this machine or the user's network.
-/// The one origin the user typed is trusted, so it skips the public-only
-/// resolver; it follows no redirect, so the only place it can reach is that
-/// origin. Every other finder and every read of a result's page keeps the
-/// public client.
+/// The one origin the user typed is trusted for loopback/LAN access, so it
+/// skips `PublicOnlyResolver`, while still disabling proxies (`.no_proxy()`),
+/// refusing redirects, and blocking cloud-metadata / link-local / unspecified
+/// IP ranges (`169.254.0.0/16`, `0.0.0.0/8`, `fe80::/10`, `fd00:ec2::254`, `::`)
+/// via [`NoMetadataResolver`].
 pub fn build_instance_client(timeout: Duration) -> Result<Client> {
     identity::client_builder()
         .timeout(timeout)
+        .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(Arc::new(NoMetadataResolver))
         .build()
         .map_err(|e| {
             AppError::InternalError(format!("Failed to create HTTP client: {}", WithCauses(&e)))

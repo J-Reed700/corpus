@@ -61,13 +61,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             indexing::index_file,
             indexing::index_directory,
-            file_commands::get_file_metadata,
             file_commands::read_file_content,
             file_commands::read_file_bytes,
             indexing::remove_indexed_file,
-            commands::list_indexed_files,
             commands::list_all_documents,
-            indexing::get_indexing_status,
             indexing::get_indexing_stats,
             indexing::get_index_progress,
             indexing::cancel_indexing,

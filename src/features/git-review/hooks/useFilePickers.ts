@@ -14,7 +14,12 @@ export function useFilePickers() {
   const pickFile = useCallback(async (): Promise<string | null> => {
     setPicking(true);
     try {
-      return await api.selectFile();
+      const result = await api.gitReviewPickFile();
+      if (!result.ok) {
+        toast.error("Couldn't pick that file", { message: result.error });
+        return null;
+      }
+      return result.data;
     } finally {
       setPicking(false);
     }
@@ -23,7 +28,12 @@ export function useFilePickers() {
   const pickFolder = useCallback(async (): Promise<string | null> => {
     setPicking(true);
     try {
-      return await api.selectFolder();
+      const result = await api.gitReviewPickFolder();
+      if (!result.ok) {
+        toast.error("Couldn't pick that folder", { message: result.error });
+        return null;
+      }
+      return result.data;
     } finally {
       setPicking(false);
     }
@@ -32,9 +42,7 @@ export function useFilePickers() {
   const readRubricFile = useCallback(async (): Promise<string | null> => {
     setPicking(true);
     try {
-      const path = await api.selectFile();
-      if (!path) return null;
-      const result = await api.gitReviewReadRubricFile(path);
+      const result = await api.gitReviewPickRubricFile();
       if (!result.ok) {
         toast.error("Couldn't read that file", { message: result.error });
         return null;

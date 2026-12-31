@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { open } from '@tauri-apps/plugin-dialog';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-
+import { ApiProvider } from '@/contexts/ApiContext';
 import { registerUnsavedWork, useExplorerStore } from '@/features/explorer/stores/explorerStore';
 import { FileEditDialogs, useFileBuffer } from '@/features/file-edit';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
@@ -14,6 +13,7 @@ import { useToastStore } from '@/stores/toastStore';
 import { ExplorerPage } from '../ExplorerPage';
 
 const mocks = vi.hoisted(() => ({
+  explorerPickFolder: vi.fn(),
   resolveExplorerRoot: vi.fn(),
   index: { open: vi.fn(), close: vi.fn(), rebuild: vi.fn() },
   setSettings: { mutateAsync: vi.fn() },
@@ -22,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   fetchDownloadedModels: vi.fn(),
 }));
 
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@/features/code-tangents', () => ({ useCodeTangentSurface: vi.fn() }));
 vi.mock('@/features/explorer/api/queries', () => ({
   explorerFoldersQueryOptions: () => ({ queryKey: ['explorer', 'folders'], queryFn: mocks.foldersList }),
@@ -96,12 +95,21 @@ function Address() {
   return <output aria-label="address">{location.pathname + location.search}</output>;
 }
 
+const testApi = new Proxy(VaultAPI, {
+  get(target, prop, receiver) {
+    if (prop === 'explorerPickFolder') return mocks.explorerPickFolder;
+    return Reflect.get(target, prop, receiver);
+  },
+});
+
 function renderPage(entry = '/explorer') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <QueryClientProvider client={client}><ExplorerPage /><Address /><FileEditDialogs /></QueryClientProvider>
-    </MemoryRouter>,
+    <ApiProvider client={testApi}>
+      <MemoryRouter initialEntries={[entry]}>
+        <QueryClientProvider client={client}><ExplorerPage /><Address /><FileEditDialogs /></QueryClientProvider>
+      </MemoryRouter>
+    </ApiProvider>,
   );
 }
 
@@ -117,6 +125,7 @@ beforeEach(() => {
   mocks.index.open.mockResolvedValue(undefined);
   mocks.index.close.mockResolvedValue(undefined);
   mocks.index.rebuild.mockResolvedValue(undefined);
+  mocks.explorerPickFolder.mockResolvedValue({ ok: true, data: { root: '/notes/history', name: 'history' } });
   mocks.resolveExplorerRoot.mockResolvedValue({ ok: true, data: { root: '/notes/history', name: 'history' } });
   mocks.foldersList.mockResolvedValue({ home: null, folders: [{ root: '/notes/history', name: 'history' }] });
   mocks.setSettings.mutateAsync.mockResolvedValue(undefined);
@@ -125,22 +134,21 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('ExplorerPage without a folder', () => {
   it('loads what the chat needs and opens a picked folder', async () => {
-    vi.mocked(open).mockResolvedValue('/notes/history');
+    mocks.explorerPickFolder.mockResolvedValue({ ok: true, data: { root: '/notes/history', name: 'history' } });
     renderPage();
     expect(mocks.loadSpaces).toHaveBeenCalled();
     expect(mocks.fetchDownloadedModels).toHaveBeenCalled();
     click('Choose a folder');
-    expect(open).toHaveBeenCalledWith({ directory: true, multiple: false, defaultPath: '/home' });
+    expect(mocks.explorerPickFolder).toHaveBeenCalledWith('/home');
     expect(await screen.findByText('file view of /notes/history')).toBeInTheDocument();
-    expect(mocks.resolveExplorerRoot).toHaveBeenCalledWith('/notes/history', VaultAPI);
     expect(mocks.index.open).toHaveBeenCalledWith('/notes/history', expect.any(Function));
   });
 
   it('does nothing when the picker is cancelled', async () => {
-    vi.mocked(open).mockResolvedValue(null);
+    mocks.explorerPickFolder.mockResolvedValue({ ok: true, data: null });
     renderPage();
     click('Choose a folder');
-    await waitFor(() => expect(open).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.explorerPickFolder).toHaveBeenCalled());
     expect(mocks.resolveExplorerRoot).not.toHaveBeenCalled();
   });
 
@@ -171,7 +179,7 @@ describe('ExplorerPage followed from a link', () => {
     renderPage(link('/notes/history', 'src/deep/a.rs'));
     expect(await screen.findByText('file view of /notes/history')).toBeInTheDocument();
     expect(mocks.resolveExplorerRoot).toHaveBeenCalledTimes(1);
-    expect(mocks.resolveExplorerRoot).toHaveBeenCalledWith('/notes/history', VaultAPI);
+    expect(mocks.resolveExplorerRoot).toHaveBeenCalledWith('/notes/history', testApi);
     expect(useExplorerStore.getState().openPath).toBe('src/deep/a.rs');
     expect(useExplorerStore.getState().expanded.has('src/deep')).toBe(true);
     await waitFor(() => expect(address()).toBe('/explorer'));

@@ -23,6 +23,10 @@ export const gitReviewLensesApi = {
   /** Deletes a saved reusable review lens by id. */
   gitReviewDeleteLens: (id: string): Promise<ApiResult<null>> => apiCall('git_review_delete_lens', { id }),
 
+  /** Opens the native OS file picker in Rust and loads the chosen rubric file. */
+  gitReviewPickRubricFile: (): Promise<ApiResult<string | null>> =>
+    apiCall('git_review_pick_rubric_file'),
+
   /** Loads a user-picked rubric file from disk via Review's bounded document port. */
   gitReviewReadRubricFile: (path: string): Promise<ApiResult<string>> =>
     apiCall('git_review_read_rubric_file', { path }),

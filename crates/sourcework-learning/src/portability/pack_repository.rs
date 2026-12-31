@@ -210,7 +210,12 @@ impl LearningPackRepository {
         {
             return self.workspace_for_preview(&req.preview_id).await;
         }
-        let raw = read_untrusted(Path::new(&req.source_path)).await?;
+        let raw = read_untrusted(
+            Path::new(&req.source_path),
+            &self.managed_dir,
+            &self.app_data_dir,
+        )
+        .await?;
         let decoded = tokio::task::spawn_blocking(move || decode_learning_pack(&raw))
             .await
             .map_err(|error| {
@@ -282,7 +287,12 @@ impl LearningPackRepository {
         }
         let preview = records::pending_preview(&self.db, &req.preview_id).await?;
         // Re-read current bytes; a preview never authorizes changed data.
-        let raw = read_untrusted(Path::new(&preview.source_path)).await?;
+        let raw = read_untrusted(
+            Path::new(&preview.source_path),
+            &self.managed_dir,
+            &self.app_data_dir,
+        )
+        .await?;
         let decoded = tokio::task::spawn_blocking(move || decode_learning_pack(&raw))
             .await
             .map_err(|error| {

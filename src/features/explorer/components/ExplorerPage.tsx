@@ -21,7 +21,6 @@ import { useDownloadedModels } from '@/features/model';
 import { useDockedSplitLayout } from '@/features/reading';
 import { ReaderPane } from '@/features/reading/viewers';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
-import { openNativeDialog } from '@/shared/runtime/nativeDialogs';
 import { toast } from '@/stores/toastStore';
 
 import { ExplorerChat } from './ExplorerChat';
@@ -306,8 +305,19 @@ export function ExplorerPage() {
   };
 
   const chooseFolder = async (defaultPath?: string) => {
-    const picked = await openNativeDialog({ directory: true, multiple: false, defaultPath });
-    if (typeof picked === 'string') await openRoot(picked);
+    setOpening(defaultPath ?? 'folder');
+    try {
+      const result = await api.explorerPickFolder(defaultPath ?? null);
+      if (!result.ok) {
+        toast.error("Couldn't open that folder", { message: result.error });
+        return;
+      }
+      if (result.data) {
+        await switchRoot(result.data);
+      }
+    } finally {
+      setOpening(null);
+    }
   };
 
   const [readerFocused, setReaderFocused] = useState(false);

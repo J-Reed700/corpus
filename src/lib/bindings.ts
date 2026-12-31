@@ -10,6 +10,22 @@
 
 
 export const commands = {
+/**
+ * Opens the platform's native OS folder picker from Rust, validates the chosen
+ * directory against sensitive-root rules, records it as a known Explorer root,
+ * and returns its canonical root descriptor. Returns `None` when cancelled.
+ *
+ * This is the sole entry point that records a newly chosen arbitrary directory
+ * into `explorer_folders`; webview-supplied paths cannot self-authorize.
+ */
+async explorerPickFolder(defaultPath: string | null) : Promise<Result<ExplorerRootDto | null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:explorer|explorer_pick_folder", { defaultPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async explorerResolveRoot(path: string) : Promise<Result<ExplorerRootDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:explorer|explorer_resolve_root", { path }) };
@@ -224,6 +240,32 @@ async explorerFolderRemove(root: string, deleteThreads: boolean) : Promise<Resul
 }
 },
 /**
+ * Opens the native OS file picker from Rust, validates the chosen file against
+ * sensitive-path rules, authorizes it for Review in this session, and returns
+ * its canonical path (`None` when cancelled).
+ */
+async gitReviewPickFile() : Promise<Result<string | null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:git-review|git_review_pick_file") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens the native OS folder picker from Rust, validates the chosen folder
+ * against sensitive-root rules, authorizes it for Review in this session, and
+ * returns its canonical path (`None` when cancelled).
+ */
+async gitReviewPickFolder() : Promise<Result<string | null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:git-review|git_review_pick_folder") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Opens the repository containing `path`, and keeps it open for the commands
  * that follow.
  */
@@ -397,8 +439,22 @@ async gitReviewDeleteLens(id: string) : Promise<Result<null, ApiError>> {
 }
 },
 /**
- * Loads a user-picked rubric file from disk (`.md`, `.txt`, `.docx`, `.pdf`)
- * bounded by `MAX_LENS_RUBRIC_BYTES`.
+ * Opens the native OS file picker in Rust to choose a rubric file
+ * (`.md`, `.txt`, `.docx`, `.pdf`) and returns its extracted text, or `None`
+ * when cancelled. The webview never supplies an arbitrary host path.
+ */
+async gitReviewPickRubricFile() : Promise<Result<string | null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:git-review|git_review_pick_rubric_file") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Loads a rubric file from disk (`.md`, `.txt`, `.docx`, `.pdf`) bounded by
+ * `MAX_LENS_RUBRIC_BYTES`. Only reads paths explicitly authorized via a
+ * Rust-side native picker or within `FileAccessConfig`'s allowed roots.
  */
 async gitReviewReadRubricFile(path: string) : Promise<Result<string, ApiError>> {
     try {
@@ -3443,14 +3499,6 @@ async listAvailableFunctions() : Promise<Result<ToolDefinition[], ApiError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async executeFunction(call: FunctionCall) : Promise<Result<FunctionResult, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:functions|execute_function", { call }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async getFunctionStats() : Promise<Result<RegistryStats, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:functions|get_function_stats") };
@@ -3675,14 +3723,6 @@ async manageKnowledge(request: KnowledgeRequestDto) : Promise<Result<KnowledgeRe
     else return { status: "error", error: e  as any };
 }
 },
-async getSystemTheme() : Promise<Result<string, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:settings|get_system_theme") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 /**
  * Save a cloud credential through the same OS keyring as other app credentials.
  */
@@ -3820,17 +3860,6 @@ async indexDirectory(path: string, recursive: boolean, spaceId: string | null) :
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Legacy Tauri shim - Retrieves file metadata (size and modification time) for a given path
- */
-async getFileMetadata(path: string) : Promise<Result<FileMetadataDto, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:file|get_file_metadata", { path }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async removeIndexedFile(path: string) : Promise<Result<null, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:file|remove_indexed_file", { path }) };
@@ -3839,25 +3868,9 @@ async removeIndexedFile(path: string) : Promise<Result<null, ApiError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listIndexedFiles(limit: number | null) : Promise<Result<string[], ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:file|list_indexed_files", { limit }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async listAllDocuments(limit: number | null) : Promise<Result<DocumentMetadataDto[], ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:file|list_all_documents", { limit }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async getIndexingStatus() : Promise<Result<IndexingStatus, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:file|get_indexing_status") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -5249,14 +5262,6 @@ async getSettings() : Promise<Result<SettingsDto, ApiError>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getSettingsCategory(category: string) : Promise<Result<{ [key in string]: JsonValue }, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:settings|get_settings_category", { category }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async updateSettings(settings: UpdateSettingsRequest) : Promise<Result<SettingsDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:settings|update_settings", { settings }) };
@@ -5308,14 +5313,6 @@ async saveTextFile(suggestedName: string, filters: FileFilterDto[], contents: st
 async openTextFile(filters: FileFilterDto[]) : Promise<Result<string | null, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:settings|open_text_file", { filters }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async validateFolderPath(path: string) : Promise<Result<boolean, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:settings|validate_folder_path", { path }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -5667,14 +5664,6 @@ async clusterVaultRun() : Promise<Result<ClusterRunDto, ApiError>> {
 async listClusters() : Promise<Result<ClusterDto[], ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:corpus-shape|list_clusters") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async transcribeFile(path: string) : Promise<Result<TranscriptDto, ApiError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:transcription|transcribe_file", { path }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -8563,6 +8552,10 @@ export type ErrorCode =
  */
 "BACKUP_CORRUPTED" |
 /**
+ * Database pool was closed during restore; the app must restart
+ */
+"RESTART_REQUIRED" |
+/**
  * Internal server error
  */
 "INTERNAL_ERROR" |
@@ -8841,40 +8834,6 @@ export type FileFilterDto = { name: string; extensions: string[] }
  * Optional import context. File order comes from the request's file_paths.
  */
 export type FileIndexingOptionsDto = { sourceGroup: SourceGroup | null }
-/**
- * File metadata representation.
- *
- * Flat DTO for file metadata including size, modified time, permissions, and MIME type.
- */
-export type FileMetadataDto = {
-/**
- * File name
- */
-fileName: string;
-/**
- * MIME type
- */
-mimeType: string;
-/**
- * File size in bytes
- */
-sizeBytes: number;
-/**
- * Last modified timestamp (ISO 8601)
- */
-modifiedAt: string;
-/**
- * Whether the file is readable
- */
-isReadable: boolean;
-/**
- * Whether the file is writable
- */
-isWritable: boolean;
-/**
- * Full file path
- */
-path: string }
 /**
  * One version of a file.
  */
@@ -9184,50 +9143,6 @@ export type ForkConversationResponseDto = { conversation: ConversationDto; copie
  * How the starting state is derived from proven material.
  */
 export type Form = "build" | "repair" | "complete" | "arrange"
-/**
- * A function call request from the LLM
- *
- * Represents an LLM's intent to execute a specific function with arguments.
- */
-export type FunctionCall = {
-/**
- * Unique identifier for this function call
- *
- * Used to correlate the call with its result in multi-turn conversations
- */
-id: string;
-/**
- * Name of the function to execute
- */
-name: string;
-/**
- * Function arguments as JSON value
- *
- * Structure should match the tool's input_schema
- */
-arguments: JsonValue }
-/**
- * Result of executing a function call
- *
- * Encapsulates success or failure with detailed error information.
- */
-export type FunctionResult = {
-/**
- * Whether the function executed successfully
- */
-success: boolean;
-/**
- * Result data (if success = true)
- */
-data?: JsonValue | null;
-/**
- * Error code (if success = false)
- */
-error_code?: string | null;
-/**
- * Error message (if success = false)
- */
-error_message?: string | null }
 export type GenerateConversationStudyDeckRequestDto = { conversationId: string; title: string }
 export type GenerateLearningCardDraftsRequestDto = { programId: string; lessonId: string; count: number }
 export type GenerateLearningPracticalActivityRequestDto = { operationId: string; activityId: string; programId: string; lessonId: string; expectedProgramRevision: number; kind: LearningPracticalActivityKind; learnerBrief: string; practiceMode: LearningPracticeMode; allowedAids: string[]; runtimeProfileId: string | null; builtinRuntime?: LearningBuiltinRuntime | null; interviewTarget?: LearningInterviewTargetDto | null }
@@ -9797,7 +9712,6 @@ indexedDocuments: number;
  * Total number of chunks across all documents
  */
 totalChunks: number }
-export type IndexingStatus = { active: boolean; progress: number }
 /**
  * A token-level edit inside one changed line pair. Columns are UTF-16 code
  * units, half-open, so they are an editor's offsets without conversion.
@@ -14696,46 +14610,6 @@ language: string;
  */
 durationMs: number }
 /**
- * The transcript of one audio file.
- */
-export type TranscriptDto = {
-/**
- * Absolute path of the transcribed file.
- */
-filePath: string;
-/**
- * Language tag reported by the model.
- */
-language: string;
-/**
- * Decoded audio duration.
- */
-durationMs: number;
-/**
- * Segments in playback order.
- */
-segments: TranscriptSegmentDto[];
-/**
- * The rendered document text, with `[m:ss–m:ss]` window markers.
- */
-text: string }
-/**
- * One contiguous run of transcribed speech.
- */
-export type TranscriptSegmentDto = {
-/**
- * Offset of the first word from the start of the recording.
- */
-startMs: number;
-/**
- * Offset of the last word from the start of the recording.
- */
-endMs: number;
-/**
- * The spoken text.
- */
-text: string }
-/**
  * Whether transcription is available right now.
  */
 export type TranscriptionStatusDto = {
@@ -15455,7 +15329,6 @@ export type CommandArgs = {
 	download_reranker: void;
 	edit_learning_course_plan_entry: { request: EditCoursePlanEntryRequestDto };
 	ensure_learning_lesson_note: { request: EnsureLearningLessonNoteRequestDto };
-	execute_function: { call: FunctionCall };
 	explorer_folder_delete_index: { root: string };
 	explorer_folder_remove: { root: string; deleteThreads: boolean };
 	explorer_folder_rename: { root: string; name: string };
@@ -15469,6 +15342,7 @@ export type CommandArgs = {
 	explorer_index_status: { root: string };
 	explorer_list_dir: { root: string; path: string };
 	explorer_locate_file: { root: string; path: string };
+	explorer_pick_folder: void | { defaultPath?: string | null };
 	explorer_read_file: { root: string; path: string };
 	explorer_read_file_bytes: { root: string; path: string };
 	explorer_resolve_root: { path: string };
@@ -15521,7 +15395,6 @@ export type CommandArgs = {
 	get_download_status: { id: string };
 	get_embedding_model_info: void;
 	get_favorites: void;
-	get_file_metadata: { path: string };
 	get_file_path_by_id: { fileId: string };
 	get_folder_documents: { path: string };
 	get_function_stats: void;
@@ -15530,7 +15403,6 @@ export type CommandArgs = {
 	get_indexed_folders: void;
 	get_indexing_activities: { limit: number };
 	get_indexing_stats: void;
-	get_indexing_status: void;
 	get_journal_synthesis_result: { jobId: string };
 	get_learning_assessment_form: { id: string };
 	get_learning_canvas_workspace: { id: string };
@@ -15571,13 +15443,11 @@ export type CommandArgs = {
 	get_recent_documents: { limit: number };
 	get_remote_auth_header_status: void;
 	get_settings: void;
-	get_settings_category: { category: string };
 	get_source_trust_calibration: void;
 	get_sources_status: void;
 	get_speech_status: void;
 	get_study_deck: { id: string };
 	get_system_stats: void;
-	get_system_theme: void;
 	get_today_note: void;
 	get_transcription_status: void;
 	get_version: void;
@@ -15617,6 +15487,9 @@ export type CommandArgs = {
 	git_review_mark_sent: { commentIds: string[] };
 	git_review_open_change_request: void | { url?: string | null; changeRequest?: ChangeRequestRefDto | null; root?: string | null };
 	git_review_open_repository: { path: string };
+	git_review_pick_file: void;
+	git_review_pick_folder: void;
+	git_review_pick_rubric_file: void;
 	git_review_post_timeline_comment: { reviewId: string; body: string };
 	git_review_presets: void | { root?: string | null };
 	git_review_read_rubric_file: { path: string };
@@ -15705,7 +15578,6 @@ export type CommandArgs = {
 	list_document_space_memberships: { documentId: string };
 	list_downloaded_models: void;
 	list_downloads: void;
-	list_indexed_files: void | { limit?: number | null };
 	list_jobs: { kinds: string[] };
 	list_journal_conversations: { query: ListJournalConversationsQueryDto };
 	list_journal_entry_pins: { journalSpaceId: string };
@@ -15905,7 +15777,6 @@ export type CommandArgs = {
 	test_custom_tool: { request: TestCustomToolRequest };
 	test_llama_cpp_connection: { request: TestLlamaCppConnectionRequest };
 	test_ollama_connection: { request: TestOllamaConnectionRequest };
-	transcribe_file: { path: string };
 	transcribe_speech: { pcm: string };
 	truncate_conversation_after: { request: TruncateConversationAfterRequestDto };
 	unbookmark_conversation_message: { request: UnbookmarkConversationMessageRequestDto };
@@ -15920,7 +15791,6 @@ export type CommandArgs = {
 	update_settings: { settings: UpdateSettingsRequest };
 	update_workspace_note: { note: WorkspaceNoteDto };
 	upsert_conversation_space_member: { request: UpsertConversationSpaceMemberRequestDto };
-	validate_folder_path: { path: string };
 	warm_up_active_chat_model: void;
 	warm_up_active_utility_model: void;
 	warm_up_learning_model: void;
@@ -16055,7 +15925,6 @@ export type CommandResults = {
 	download_reranker: RerankerStatusDto;
 	edit_learning_course_plan_entry: CoursePlanViewDto;
 	ensure_learning_lesson_note: LearningMemoryDto;
-	execute_function: FunctionResult;
 	explorer_folder_delete_index: null;
 	explorer_folder_remove: number;
 	explorer_folder_rename: null;
@@ -16069,6 +15938,7 @@ export type CommandResults = {
 	explorer_index_status: FolderIndexStatusDto;
 	explorer_list_dir: ExplorerListingDto;
 	explorer_locate_file: string[];
+	explorer_pick_folder: ExplorerRootDto | null;
 	explorer_read_file: ExplorerFileDto;
 	explorer_read_file_bytes: ArrayBuffer;
 	explorer_resolve_root: ExplorerRootDto;
@@ -16121,7 +15991,6 @@ export type CommandResults = {
 	get_download_status: DownloadStatusResponse | null;
 	get_embedding_model_info: ModelInfo;
 	get_favorites: FavoriteDocument[];
-	get_file_metadata: FileMetadataDto;
 	get_file_path_by_id: string;
 	get_folder_documents: string[];
 	get_function_stats: RegistryStats;
@@ -16130,7 +15999,6 @@ export type CommandResults = {
 	get_indexed_folders: IndexedFolder[];
 	get_indexing_activities: IndexingActivity[];
 	get_indexing_stats: IndexingStatsDto;
-	get_indexing_status: IndexingStatus;
 	get_journal_synthesis_result: SynthesizeJournalEntriesResponseDto;
 	get_learning_assessment_form: LearningAssessmentFormDto;
 	get_learning_canvas_workspace: LearningCanvasWorkspaceDto;
@@ -16171,13 +16039,11 @@ export type CommandResults = {
 	get_recent_documents: RecentDocument[];
 	get_remote_auth_header_status: RemoteAuthStatusDto;
 	get_settings: SettingsDto;
-	get_settings_category: { [key in string]: JsonValue };
 	get_source_trust_calibration: LearningSourceTrustCalibrationDto;
 	get_sources_status: SourcesStatusDto;
 	get_speech_status: SpeechStatusDto;
 	get_study_deck: StudyDeckDto;
 	get_system_stats: SystemStats;
-	get_system_theme: string;
 	get_today_note: DailyNoteCompatDto;
 	get_transcription_status: TranscriptionStatusDto;
 	get_version: string;
@@ -16217,6 +16083,9 @@ export type CommandResults = {
 	git_review_mark_sent: null;
 	git_review_open_change_request: GitReviewDto;
 	git_review_open_repository: GitRepositoryDto;
+	git_review_pick_file: string | null;
+	git_review_pick_folder: string | null;
+	git_review_pick_rubric_file: string | null;
 	git_review_post_timeline_comment: TimelineItemDto;
 	git_review_presets: PresetDto[];
 	git_review_read_rubric_file: string;
@@ -16305,7 +16174,6 @@ export type CommandResults = {
 	list_document_space_memberships: DocumentSpaceMembershipDto[];
 	list_downloaded_models: DownloadedModelResponse[];
 	list_downloads: DownloadStatusResponse[];
-	list_indexed_files: string[];
 	list_jobs: JobDto[];
 	list_journal_conversations: ListConversationsResponseDto;
 	list_journal_entry_pins: string[];
@@ -16505,7 +16373,6 @@ export type CommandResults = {
 	test_custom_tool: TestCustomToolResponse;
 	test_llama_cpp_connection: TestOllamaConnectionResponse;
 	test_ollama_connection: TestOllamaConnectionResponse;
-	transcribe_file: TranscriptDto;
 	transcribe_speech: TranscribedSpeechDto;
 	truncate_conversation_after: TruncateConversationAfterResponseDto;
 	unbookmark_conversation_message: RenameConversationResponseDto;
@@ -16520,7 +16387,6 @@ export type CommandResults = {
 	update_settings: SettingsDto;
 	update_workspace_note: WorkspaceNoteDto;
 	upsert_conversation_space_member: ConversationSpaceMemberDto;
-	validate_folder_path: boolean;
 	warm_up_active_chat_model: null;
 	warm_up_active_utility_model: null;
 	warm_up_learning_model: null;

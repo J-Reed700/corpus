@@ -34,7 +34,7 @@ const libraryDoc = (overrides: Partial<DocumentMetadata> = {}): DocumentMetadata
 describe('DocumentReviewDialog', () => {
   it('creates a single-document review from a file on disk and navigates to it', async () => {
     const user = userEvent.setup();
-    const selectFile = vi.fn().mockResolvedValue('/docs/Draft.docx');
+    const gitReviewPickFile = vi.fn().mockResolvedValue(ok('/docs/Draft.docx'));
     const gitReviewCreate = vi.fn().mockResolvedValue(
       ok(reviewFixture({ id: 'r-doc', root: null, comparison: { mode: 'document', head: { kind: 'file', path: '/docs/Draft.docx' } } })),
     );
@@ -45,7 +45,7 @@ describe('DocumentReviewDialog', () => {
         <DocumentReviewDialog onClose={onClose} />
         <Where />
       </MemoryRouter>,
-      { selectFile, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
+      { gitReviewPickFile, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
     );
 
     const startButton = screen.getByRole('button', { name: 'Start review' });

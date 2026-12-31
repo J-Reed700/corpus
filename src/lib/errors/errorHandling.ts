@@ -80,6 +80,7 @@ const USER_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.BACKUP_CREATION_FAILED]: 'Failed to create backup.',
   [ErrorCode.BACKUP_RESTORE_FAILED]: 'Failed to restore backup.',
   [ErrorCode.BACKUP_CORRUPTED]: 'Backup file is corrupted.',
+  [ErrorCode.RESTART_REQUIRED]: 'Restart Sourcework to finish recovery.',
 
   // Generic Errors
   [ErrorCode.INTERNAL_ERROR]: 'Internal server error. Please try again.',

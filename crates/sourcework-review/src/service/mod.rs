@@ -53,6 +53,7 @@ use sourcework_core::domain::git_review::{
 use sourcework_core::shared::fs::CanonicalRoot;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
+use std::collections::HashSet;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -111,6 +112,15 @@ pub struct GitReviewService {
     /// Document and disk-file reader for non-Git review sources, set by the
     /// composition root via [`Self::set_documents`].
     documents: RwLock<Option<Arc<dyn ReviewDocumentPort>>>,
+    /// App data directory refused as a review root or disk source, set by the
+    /// composition root via [`Self::set_data_dir`].
+    data_dir: RwLock<Option<PathBuf>>,
+    /// Canonical file paths explicitly selected by the user via a Rust-side
+    /// native OS file picker during this session.
+    picked_files: Mutex<HashSet<PathBuf>>,
+    /// Canonical folder paths explicitly selected by the user via a Rust-side
+    /// native OS folder picker during this session.
+    picked_folders: Mutex<HashSet<PathBuf>>,
 }
 
 impl GitReviewService {
@@ -136,6 +146,9 @@ impl GitReviewService {
             pass: PassSlot::default(),
             forge: RwLock::new(None),
             documents: RwLock::new(None),
+            data_dir: RwLock::new(None),
+            picked_files: Mutex::new(HashSet::new()),
+            picked_folders: Mutex::new(HashSet::new()),
         }
     }
 
@@ -170,6 +183,56 @@ impl GitReviewService {
     /// (single documents, document comparisons, and Git-less folders).
     pub fn set_documents(&self, documents: Arc<dyn ReviewDocumentPort>) {
         *self.documents.write() = Some(documents);
+    }
+
+    /// Sets Sourcework's internal application data directory so sensitive-root
+    /// confinement rejects reviews rooted in or enclosing it.
+    pub fn set_data_dir(&self, data_dir: PathBuf) {
+        *self.data_dir.write() = Some(data_dir);
+    }
+
+    pub(super) fn data_dir(&self) -> Option<PathBuf> {
+        self.data_dir.read().clone()
+    }
+
+    /// Records a canonical file path chosen via a Rust-side native OS picker.
+    pub fn authorize_picked_file(&self, canonical: PathBuf) {
+        self.picked_files.lock().insert(canonical);
+    }
+
+    /// Whether `canonical` was chosen via a Rust-side native OS file picker in
+    /// this session.
+    pub fn is_picked_file(&self, canonical: &Path) -> bool {
+        self.picked_files.lock().contains(canonical)
+    }
+
+    /// Records a canonical folder path chosen via a Rust-side native OS picker.
+    pub fn authorize_picked_folder(&self, canonical: PathBuf) {
+        self.picked_folders.lock().insert(canonical);
+    }
+
+    /// Whether `canonical` (or one of its ancestors) was chosen via a
+    /// Rust-side native OS folder picker in this session.
+    pub fn is_picked_folder(&self, canonical: &Path) -> bool {
+        let picked = self.picked_folders.lock();
+        picked.iter().any(|root| canonical.starts_with(root))
+    }
+
+    /// Whether a review already exists in the database for `canonical_root`
+    /// (including folder baseline / folder comparison reviews).
+    pub async fn has_review_for_root(&self, canonical_root: &str) -> Result<bool> {
+        let reviews = repository::list_reviews(&self.database, None).await?;
+        Ok(reviews.iter().any(|summary| {
+            summary.review.root.as_deref() == Some(canonical_root)
+                || match &summary.review.comparison {
+                    ComparisonSpec::FolderBaseline { root } => root == canonical_root,
+                    ComparisonSpec::FolderComparison {
+                        base_root,
+                        head_root,
+                    } => base_root == canonical_root || head_root == canonical_root,
+                    _ => false,
+                }
+        }))
     }
 
     /// Builder-style variant of [`Self::set_documents`].
@@ -231,14 +294,26 @@ impl GitReviewService {
                 "Choose a folder by its full path.".to_owned(),
             ));
         }
+        let data_dir = self.data_dir();
         let (opener, diff, cache) = (
             Arc::clone(&self.opener),
             Arc::clone(&self.diff),
             Arc::clone(&self.cache),
         );
-        let session = blocking(move || ReviewSession::open(opener.as_ref(), &folder, diff, cache))
-            .await
-            .map(Arc::new)?;
+        let session = blocking(move || {
+            sourcework_core::shared::fs::confinement::reject_sensitive_root(
+                &folder,
+                data_dir.as_deref(),
+            )?;
+            let session = ReviewSession::open(opener.as_ref(), &folder, diff, cache)?;
+            sourcework_core::shared::fs::confinement::reject_sensitive_root(
+                session.git()?.root(),
+                data_dir.as_deref(),
+            )?;
+            Ok(session)
+        })
+        .await
+        .map(Arc::new)?;
         self.sessions
             .lock()
             .put(folder_key(&session)?, Arc::clone(&session));

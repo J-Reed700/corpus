@@ -29,7 +29,8 @@ pub async fn attach_message_images(
     conversation_id: String,
     paths: Vec<String>,
 ) -> std::result::Result<Vec<ChatImageDto>, ApiError> {
-    attach_message_images_impl(container.inner(), conversation_id, paths)
+    let data_dir = container.core.data_dir().to_path_buf();
+    attach_message_images_with_data_dir(container.inner(), Some(&data_dir), conversation_id, paths)
         .await
         .map_err(ApiError::from)
 }
@@ -76,6 +77,15 @@ pub async fn attach_message_images_impl(
     conversation_id: String,
     paths: Vec<String>,
 ) -> Result<Vec<ChatImageDto>> {
+    attach_message_images_with_data_dir(runtime, None, conversation_id, paths).await
+}
+
+pub async fn attach_message_images_with_data_dir(
+    runtime: &dyn ChatRuntime,
+    app_data_dir: Option<&Path>,
+    conversation_id: String,
+    paths: Vec<String>,
+) -> Result<Vec<ChatImageDto>> {
     require_conversation(&conversation_id)?;
     let scope = ImageTurnScope {
         conversation_id,
@@ -84,7 +94,7 @@ pub async fn attach_message_images_impl(
     let images = runtime.chat_images();
     let mut staged: Vec<ChatImageDto> = Vec::with_capacity(paths.len());
     for path in &paths {
-        let stored = match read_picture(Path::new(path)).await {
+        let stored = match read_picture(Path::new(path), app_data_dir).await {
             Ok((name, bytes)) => images.store_attachment(&scope, &name, bytes).await,
             Err(error) => Err(error),
         };
@@ -133,31 +143,57 @@ pub async fn restage_message_image_impl(
 }
 
 /// The file's name and bytes. The path is the reader's own choice, from a
-/// drop or the file dialog; it is still read only when it is a regular file
-/// within [`MAX_IMAGE_BYTES`] — a security bound checked before reading, so
-/// a device file or a huge file is never pulled into memory. The picture
-/// store checks what the bytes are.
-async fn read_picture(path: &Path) -> Result<(String, Vec<u8>)> {
+/// drop or the file dialog; it is still read only when it passes
+/// `reject_sensitive_path`, opens via `O_NOFOLLOW | O_NONBLOCK` as a regular
+/// file (never a symlink, device, FIFO, or directory), and fits within
+/// [`MAX_IMAGE_BYTES`]. The picture store checks what the bytes are.
+async fn read_picture(path: &Path, app_data_dir: Option<&Path>) -> Result<(String, Vec<u8>)> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.trim().is_empty())
         .ok_or_else(|| AppError::InvalidInput(format!("{} is not a file", path.display())))?;
-    // repository-barrier-allow: the picture the reader chose is the resource; its size bounds the read.
-    let meta = tokio::fs::metadata(path)
+    let path_owned = path.to_path_buf();
+    let data_dir_owned = app_data_dir.map(Path::to_path_buf);
+    tokio::task::spawn_blocking(move || read_picture_sync(&path_owned, &name, data_dir_owned.as_deref()))
         .await
-        .map_err(|error| AppError::InvalidInput(format!("{name}: {error}")))?;
-    // repository-barrier-allow: only a regular file is read, never a device or a directory.
-    if !meta.is_file() {
-        return Err(AppError::InvalidInput(format!("{name} is not a file")));
+        .map_err(|error| AppError::InternalError(format!("Picture read task failed: {error}")))?
+}
+
+fn read_picture_sync(
+    path: &Path,
+    name: &str,
+    app_data_dir: Option<&Path>,
+) -> Result<(String, Vec<u8>)> {
+    use sourcework_core::shared::fs::confinement::{
+        open_regular_file_nofollow, reject_sensitive_path,
+    };
+    use std::io::Read;
+
+    reject_sensitive_path(path, app_data_dir)?;
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        reject_sensitive_path(&canonical, app_data_dir)?;
     }
+
+    let file = open_regular_file_nofollow(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::InvalidInput {
+            AppError::InvalidInput(format!("{name} is not a file"))
+        } else {
+            AppError::InvalidInput(format!("{name}: {error}"))
+        }
+    })?;
+    let meta = file
+        .metadata()
+        .map_err(|error| AppError::InvalidInput(format!("{name}: {error}")))?;
     if meta.len() > MAX_IMAGE_BYTES as u64 {
         return Err(AppError::InvalidInput(format!(
             "{name}: this picture is too large to attach"
         )));
     }
-    let bytes = tokio::fs::read(path)
-        .await
+    let initial_cap = usize::try_from(meta.len().min(MAX_IMAGE_BYTES as u64)).unwrap_or(0);
+    let mut bytes = Vec::with_capacity(initial_cap);
+    file.take(MAX_IMAGE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
         .map_err(|error| AppError::InvalidInput(format!("{name}: {error}")))?;
     // The file may have grown between the size check and the read.
     if bytes.len() > MAX_IMAGE_BYTES {
@@ -165,7 +201,7 @@ async fn read_picture(path: &Path) -> Result<(String, Vec<u8>)> {
             "{name}: this picture is too large to attach"
         )));
     }
-    Ok((name, bytes))
+    Ok((name.to_owned(), bytes))
 }
 
 #[cfg(test)]

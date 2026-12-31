@@ -121,6 +121,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
     #[rustfmt::skip]
     let builder =
         tauri_specta::Builder::<tauri::Wry>::new().commands(command_types![
+            sourcework::features::explorer::plugin::explorer_pick_folder::<tauri::Wry>,
             sourcework::features::explorer::plugin::explorer_resolve_root,
             sourcework::features::explorer::plugin::explorer_list_dir,
             sourcework::features::explorer::plugin::explorer_read_file,
@@ -140,6 +141,8 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::explorer::plugin::explorer_folder_set_settings,
             sourcework::features::explorer::plugin::explorer_folder_delete_index,
             sourcework::features::explorer::plugin::explorer_folder_remove,
+            sourcework::features::git_review::plugin::git_review_pick_file::<tauri::Wry>,
+            sourcework::features::git_review::plugin::git_review_pick_folder::<tauri::Wry>,
             sourcework::features::git_review::plugin::git_review_open_repository,
             sourcework::features::git_review::plugin::git_review_list_refs,
             sourcework::features::git_review::plugin::git_review_list_commits,
@@ -155,6 +158,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::git_review::plugin::git_review_lenses,
             sourcework::features::git_review::plugin::git_review_save_lens,
             sourcework::features::git_review::plugin::git_review_delete_lens,
+            sourcework::features::git_review::plugin::git_review_pick_rubric_file::<tauri::Wry>,
             sourcework::features::git_review::plugin::git_review_read_rubric_file,
             sourcework::features::git_review::plugin::git_review_files,
             sourcework::features::git_review::plugin::git_review_file_diff,
@@ -471,7 +475,6 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::search::plugin::download_reranker,
             sourcework::features::search::plugin::remove_reranker,
             sourcework::features::function_calling::plugin::list_available_functions,
-            sourcework::features::function_calling::plugin::execute_function,
             sourcework::features::function_calling::plugin::get_function_stats,
             sourcework::features::qa::plugin::check_llm_health,
             sourcework::features::conversation::plugin::chat_with_conversation,
@@ -493,7 +496,6 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::conversation::plugin::cancel_conversation_compaction,
             sourcework::features::conversation::plugin::get_conversation_memory,
             sourcework::features::conversation::plugin::manage_knowledge,
-            sourcework::features::settings::plugin::get_system_theme::<tauri::Wry>,
             sourcework::features::settings::plugin::set_cloud_api_key,
             // Additional public IPC contracts (use the same signatures as runtime).
             sourcework::features::file::commands::open_file,
@@ -510,11 +512,8 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             // File plugin
             sourcework::interfaces::commands::indexing::index_file,
             sourcework::interfaces::commands::indexing::index_directory,
-            sourcework::features::file::commands::get_file_metadata,
             sourcework::interfaces::commands::indexing::remove_indexed_file,
-            sourcework::features::file::plugin::commands::list_indexed_files,
             sourcework::features::file::plugin::commands::list_all_documents,
-            sourcework::interfaces::commands::indexing::get_indexing_status,
             sourcework::interfaces::commands::indexing::get_indexing_stats,
             sourcework::interfaces::commands::indexing::get_index_progress,
             sourcework::interfaces::commands::indexing::cancel_indexing,
@@ -690,14 +689,12 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::interfaces::commands::model_setup::test_llama_cpp_connection,
             sourcework::features::settings::plugin::test_custom_tool,
             sourcework::features::settings::plugin::get_settings,
-            sourcework::features::settings::plugin::get_settings_category,
             sourcework::features::settings::plugin::update_settings,
             sourcework::features::settings::plugin::reset_settings,
             sourcework::features::settings::plugin::export_settings,
             sourcework::features::settings::plugin::import_settings,
             sourcework::features::settings::plugin::save_text_file::<tauri::Wry>,
             sourcework::features::settings::plugin::open_text_file::<tauri::Wry>,
-            sourcework::features::settings::plugin::validate_folder_path,
             sourcework::features::settings::plugin::add_watch_folder,
             sourcework::features::settings::plugin::remove_watch_folder,
             // Web and vault plugins
@@ -739,7 +736,6 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::corpus_shape::commands::cluster_vault_run::<tauri::Wry>,
             sourcework::features::corpus_shape::commands::list_clusters,
             // Transcription plugin (2 commands)
-            sourcework::features::transcription::plugin::transcribe_file,
             sourcework::features::transcription::plugin::transcribe_speech,
             sourcework::features::transcription::plugin::get_transcription_status,
             sourcework::features::speech::plugin::get_speech_status,

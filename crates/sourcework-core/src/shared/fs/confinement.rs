@@ -295,7 +295,12 @@ fn credential_dirs() -> Vec<PathBuf> {
         ".docker",
         ".azure",
         ".config/gcloud",
+        ".config/gh",
+        ".config/op",
+        ".config/git",
         "Library/Keychains",
+        "Library/LaunchAgents",
+        "Library/Application Support",
     ]
     .iter()
     .map(|relative| protected(home.join(relative)))
@@ -537,6 +542,27 @@ mod tests {
                 Some(app_data.path())
             )
             .is_err());
+            for rel in [
+                ".config/gh",
+                ".config/op",
+                ".config/git",
+                "Library/LaunchAgents",
+                "Library/Application Support",
+            ] {
+                let sensitive = home.join(rel);
+                assert!(
+                    reject_sensitive_path(&sensitive.join("secret"), Some(app_data.path())).is_err(),
+                    "path under {rel} must be rejected"
+                );
+                assert!(
+                    reject_sensitive_root(&sensitive, Some(app_data.path())).is_err(),
+                    "root {rel} must be rejected"
+                );
+            }
+            assert!(
+                reject_sensitive_root(&home.join(".config"), Some(app_data.path())).is_err(),
+                "~/.config holds credential dirs and must be rejected as a root"
+            );
         }
     }
 

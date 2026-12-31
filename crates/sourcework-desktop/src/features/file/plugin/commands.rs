@@ -10,25 +10,6 @@ use sourcework_core::application::contracts::recent_documents::RecentDocument;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct IndexingStatus {
-    pub active: bool,
-    pub progress: f32,
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_indexed_files(
-    limit: Option<usize>,
-    container: State<'_, Container>,
-) -> Result<Vec<String>, ApiError> {
-    let documents = document_list::list_all_documents(container, limit)
-        .await
-        .map_err(ApiError::from)?;
-
-    Ok(documents.into_iter().map(|doc| doc.file_path).collect())
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn list_all_documents(

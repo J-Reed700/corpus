@@ -10,8 +10,9 @@ use sourcework_core::shared::{ipc::ApiError, AppError};
 use std::sync::Arc;
 use tauri::{
     plugin::{Builder, TauriPlugin},
-    Manager, Runtime, State,
+    AppHandle, Manager, Runtime, State,
 };
+use tauri_plugin_dialog::DialogExt;
 
 /// Carries the open folder's `FolderIndexStatusDto` when the watcher's
 /// updates move it. Builds report on `jobs://status`.
@@ -49,13 +50,118 @@ async fn open_safe_explorer_scope(
     .await
 }
 
+async fn is_known_explorer_root(
+    database: &sourcework_core::shared::persistence::Database,
+    canonical_root: &str,
+) -> Result<bool, ApiError> {
+    folders::is_known(database, canonical_root)
+        .await
+        .map_err(ApiError::from)
+}
+
+async fn is_authorized_explorer_root(
+    container: &Container,
+    canonical_root: &str,
+) -> Result<bool, ApiError> {
+    if is_known_explorer_root(container.database(), canonical_root).await? {
+        return Ok(true);
+    }
+    container
+        .git_review()
+        .has_review_for_root(canonical_root)
+        .await
+        .map_err(ApiError::from)
+}
+
+/// Validates `root` once against `Scope::open` and `reject_sensitive_root(..., Some(data_dir))`,
+/// then enforces that the canonical root is already authorized (recorded in `explorer_folders`
+/// via the native OS picker).
+#[cfg(test)]
+async fn open_known_explorer_scope_for_db(
+    database: &sourcework_core::shared::persistence::Database,
+    data_dir: std::path::PathBuf,
+    root: String,
+) -> Result<Scope, ApiError> {
+    let scope = open_safe_explorer_scope(root, data_dir).await?;
+    if !is_known_explorer_root(database, &scope.root_string()).await? {
+        return Err(ApiError::from(AppError::PermissionDenied(
+            "Sourcework only accesses folders you've opened in Explorer.".to_string(),
+        )));
+    }
+    Ok(scope)
+}
+
+async fn open_known_explorer_scope(
+    container: &Container,
+    root: String,
+) -> Result<Scope, ApiError> {
+    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    if !is_authorized_explorer_root(container, &scope.root_string()).await? {
+        return Err(ApiError::from(AppError::PermissionDenied(
+            "Sourcework only accesses folders you've opened in Explorer.".to_string(),
+        )));
+    }
+    Ok(scope)
+}
+
+/// Opens the platform's native OS folder picker from Rust, validates the chosen
+/// directory against sensitive-root rules, records it as a known Explorer root,
+/// and returns its canonical root descriptor. Returns `None` when cancelled.
+///
+/// This is the sole entry point that records a newly chosen arbitrary directory
+/// into `explorer_folders`; webview-supplied paths cannot self-authorize.
+#[tauri::command]
+#[specta::specta]
+pub async fn explorer_pick_folder<R: Runtime>(
+    app: AppHandle<R>,
+    default_path: Option<String>,
+    container: State<'_, Container>,
+) -> Result<Option<ExplorerRootDto>, ApiError> {
+    let picked = tokio::task::spawn_blocking(move || {
+        let mut dialog = app.dialog().file().set_title("Choose a folder");
+        if let Some(dir) = default_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|dir| !dir.is_empty())
+        {
+            let candidate = std::path::Path::new(dir);
+            // repository-barrier-allow: verify the UI's suggested initial directory exists before seeding the OS dialog.
+            if candidate.is_dir() {
+                dialog = dialog.set_directory(candidate);
+            }
+        }
+        dialog
+            .blocking_pick_folder()
+            .and_then(|picked| picked.into_path().ok())
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "Folder picker task failed: {error}"
+        )))
+    })?;
+
+    let Some(picked_path) = picked else {
+        return Ok(None);
+    };
+    let root = picked_path.to_string_lossy().into_owned();
+    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    folders::record_open(container.database(), &scope.root_string())
+        .await
+        .map_err(ApiError::from)?;
+    Ok(Some(ExplorerRootDto {
+        root: scope.root_string(),
+        name: scope.name(),
+    }))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn explorer_resolve_root(
     path: String,
     container: State<'_, Container>,
 ) -> Result<ExplorerRootDto, ApiError> {
-    let scope = open_safe_explorer_scope(path, container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), path).await?;
     Ok(ExplorerRootDto {
         root: scope.root_string(),
         name: scope.name(),
@@ -69,7 +175,7 @@ pub async fn explorer_list_dir(
     path: String,
     container: State<'_, Container>,
 ) -> Result<ExplorerListingDto, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     blocking(move || fs::list_dir(&scope, &path)).await
 }
 
@@ -102,7 +208,7 @@ pub async fn explorer_read_file(
     path: String,
     container: State<'_, Container>,
 ) -> Result<ExplorerFileDto, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     blocking(move || fs::read_file(&scope, &path)).await
 }
 
@@ -116,32 +222,9 @@ pub async fn explorer_read_file_bytes(
     path: String,
     container: State<'_, Container>,
 ) -> Result<ExplorerBinaryResponse, ApiError> {
-    let _ = open_safe_explorer_scope(root.clone(), container.core.data_dir().to_path_buf()).await?;
-    let bytes = read_known_folder_file_bytes(container.database(), root, path).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let bytes = blocking(move || fs::read_file_bytes(&scope, &path)).await?;
     Ok(ExplorerBinaryResponse::new(bytes))
-}
-
-async fn read_known_folder_file_bytes(
-    database: &sourcework_core::shared::persistence::Database,
-    root: String,
-    path: String,
-) -> Result<Vec<u8>, ApiError> {
-    let scope = blocking(move || {
-        let scope = Scope::open(&root)?;
-        sourcework_core::shared::fs::confinement::reject_sensitive_root(scope.root(), None)?;
-        Ok(scope)
-    })
-    .await?;
-    let known = folders::is_known(database, &scope.root_string())
-        .await
-        .map_err(ApiError::from)?;
-    if !known {
-        return Err(ApiError::from(AppError::PermissionDenied(
-            "Sourcework only reads binary previews from folders you've opened in Explorer."
-                .to_string(),
-        )));
-    }
-    blocking(move || fs::read_file_bytes(&scope, &path)).await
 }
 
 /// Saves the text of an edited file, if the file is still the version the
@@ -157,11 +240,8 @@ pub async fn explorer_save_file(
     text: String,
     container: State<'_, Container>,
 ) -> Result<SaveOutcomeDto, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
-    let known = folders::is_known(container.database(), &scope.root_string())
-        .await
-        .map_err(ApiError::from)?;
-    blocking(move || edit::save_file(&scope, known, &path, &expected_fingerprint, &text)).await
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    blocking(move || edit::save_file(&scope, true, &path, &expected_fingerprint, &text)).await
 }
 
 /// The files in the folder a path from an answer most likely means: the path
@@ -174,7 +254,7 @@ pub async fn explorer_locate_file(
     path: String,
     container: State<'_, Container>,
 ) -> Result<Vec<String>, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     blocking(move || fs::locate_file(&scope, &path)).await
 }
 
@@ -188,7 +268,7 @@ pub async fn explorer_search(
     max_results: Option<u32>,
     container: State<'_, Container>,
 ) -> Result<ExplorerSearchResultDto, ApiError> {
-    let scope = open_safe_explorer_scope(root, container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     blocking(move || {
         fs::search(
             &scope,
@@ -214,7 +294,7 @@ pub async fn set_conversation_explorer_root(
 ) -> Result<(), ApiError> {
     let canonical = match root {
         Some(root) => Some(
-            open_safe_explorer_scope(root, container.core.data_dir().to_path_buf())
+            open_known_explorer_scope(container.inner(), root)
                 .await?
                 .root_string(),
         ),
@@ -235,27 +315,24 @@ fn index_manager(container: &Container) -> Result<Arc<FolderIndexManager>, ApiEr
 }
 
 /// Opens the folder's index and starts or resumes indexing it. Any other
-/// open folder is closed first. The folder joins the folders list, or moves
-/// up it, whether or not its index opens.
+/// open folder is closed first.
 ///
-/// The list is also what says a folder's files may be saved, in Explorer and
-/// in Review, which opens its folder here. So the folder is listed first: the
-/// index can take a while (it waits for the folder before it to close) or
-/// fail, and neither should leave a folder the person is editing unable to
-/// save.
+/// The folder must already be authorized (chosen through `explorer_pick_folder`
+/// or backed by an existing review root); this command never self-authorizes
+/// arbitrary webview-supplied paths.
 #[tauri::command]
 #[specta::specta]
 pub async fn explorer_index_open(
     root: String,
     container: State<'_, Container>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let scope =
-        open_safe_explorer_scope(root.clone(), container.core.data_dir().to_path_buf()).await?;
-    if let Err(error) = folders::record_open(container.database(), &scope.root_string()).await {
-        tracing::warn!(%error, "Could not record the Explorer folder");
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
+    let canonical = scope.root_string();
+    if let Err(error) = folders::record_open(container.database(), &canonical).await {
+        tracing::warn!(%error, "Could not update Explorer folder last_opened_at");
     }
     index_manager(&container)?
-        .open(&root)
+        .open(&canonical)
         .await
         .map_err(ApiError::from)
 }
@@ -274,9 +351,9 @@ pub async fn explorer_index_status(
     root: String,
     container: State<'_, Container>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let _ = open_safe_explorer_scope(root.clone(), container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     index_manager(&container)?
-        .status(&root)
+        .status(&scope.root_string())
         .await
         .map_err(ApiError::from)
 }
@@ -288,9 +365,9 @@ pub async fn explorer_index_rebuild(
     root: String,
     container: State<'_, Container>,
 ) -> Result<FolderIndexStatusDto, ApiError> {
-    let _ = open_safe_explorer_scope(root.clone(), container.core.data_dir().to_path_buf()).await?;
+    let scope = open_known_explorer_scope(container.inner(), root).await?;
     index_manager(&container)?
-        .rebuild(&root)
+        .rebuild(&scope.root_string())
         .await
         .map_err(ApiError::from)
 }
@@ -420,6 +497,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            explorer_pick_folder,
             explorer_resolve_root,
             explorer_list_dir,
             explorer_read_file,
@@ -450,28 +528,45 @@ mod tests {
     use sourcework_core::shared::ErrorCode;
 
     #[tokio::test]
-    async fn explorer_read_file_bytes_rejects_unopened_folder_and_allows_opened_folder() {
+    async fn explorer_known_scope_rejects_unopened_and_app_data_and_allows_known_folder() {
         let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool);
+        let app_data = tempfile::tempdir().unwrap();
         let folder = tempfile::tempdir().unwrap();
         let payload = b"\x89PNG\r\n\x1a\nhello-preview";
         std::fs::write(folder.path().join("diagram.png"), payload).unwrap();
         let root = folder.path().to_str().unwrap().to_owned();
 
-        // Unopened folder must be refused even when the file exists inside it.
-        let err = read_known_folder_file_bytes(&db, root.clone(), "diagram.png".to_owned())
+        // Unopened folder must be refused even when files exist inside it.
+        let err = open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root.clone())
             .await
             .unwrap_err();
         assert_eq!(err.code, ErrorCode::PermissionDenied);
 
-        // Once opened in Explorer, reading bytes inside that folder succeeds.
+        // Recording app_data_dir directly in DB must still be refused by sensitive-root confinement.
+        let app_root = app_data.path().to_str().unwrap().to_owned();
+        let app_scope = Scope::open(&app_root).unwrap();
+        folders::record_open(&db, &app_scope.root_string())
+            .await
+            .unwrap();
+        let sec_err =
+            open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), app_root)
+                .await
+                .unwrap_err();
+        assert_eq!(sec_err.code, ErrorCode::SecurityViolation);
+
+        // Once recorded in explorer_folders, opening the scope and reading bytes succeed.
         let scope = Scope::open(&root).unwrap();
         folders::record_open(&db, &scope.root_string())
             .await
             .unwrap();
-        let bytes = read_known_folder_file_bytes(&db, root, "diagram.png".to_owned())
+        let authorized =
+            open_known_explorer_scope_for_db(&db, app_data.path().to_path_buf(), root)
+                .await
+                .unwrap();
+        let bytes = blocking(move || fs::read_file_bytes(&authorized, "diagram.png"))
             .await
             .unwrap();
         assert_eq!(bytes, payload);

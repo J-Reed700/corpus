@@ -146,11 +146,12 @@ export const DOMAIN_METHODS = {
     'removeDownload', 'clearCompletedDownloads', 'listDownloads',
   ],
   explorer: [
-    'explorerResolveRoot', 'explorerListDir', 'explorerReadFile', 'explorerReadFileBytes',
-    'explorerSaveFile', 'explorerLocateFile', 'explorerSearch', 'setConversationExplorerRoot',
-    'explorerIndexOpen', 'explorerIndexClose', 'explorerIndexRebuild', 'explorerFoldersList',
-    'explorerFolderRename', 'explorerFolderSetPinned', 'explorerFolderSetLastThread',
-    'explorerFolderSetSettings', 'explorerFolderDeleteIndex', 'explorerFolderRemove',
+    'explorerPickFolder', 'explorerResolveRoot', 'explorerListDir', 'explorerReadFile',
+    'explorerReadFileBytes', 'explorerSaveFile', 'explorerLocateFile', 'explorerSearch',
+    'setConversationExplorerRoot', 'explorerIndexOpen', 'explorerIndexClose',
+    'explorerIndexRebuild', 'explorerFoldersList', 'explorerFolderRename',
+    'explorerFolderSetPinned', 'explorerFolderSetLastThread', 'explorerFolderSetSettings',
+    'explorerFolderDeleteIndex', 'explorerFolderRemove',
   ],
   files: [
     'startIndexing', 'indexFile', 'reindexFile', 'removeIndexedFile', 'deleteDocument', 'renameDocument',
@@ -164,7 +165,8 @@ export const DOMAIN_METHODS = {
     'selectMultipleFiles', 'selectFolder',
   ],
   'git-review': [
-    'gitReviewOpenRepository', 'gitReviewListRefs', 'gitReviewListCommits', 'gitReviewCreate',
+    'gitReviewPickFile', 'gitReviewPickFolder', 'gitReviewOpenRepository', 'gitReviewListRefs',
+    'gitReviewListCommits', 'gitReviewCreate',
     'gitReviewList', 'gitReviewGet', 'gitReviewSetComparison', 'gitReviewRefresh', 'gitReviewRename',
     'gitReviewSetState', 'gitReviewDelete', 'gitReviewFiles', 'gitReviewFileDiff', 'gitReviewFileAt',
     'gitReviewSetViewed', 'gitReviewPresets', 'gitReviewSavePreset', 'gitReviewDeletePreset',
@@ -179,7 +181,7 @@ export const DOMAIN_METHODS = {
     'gitReviewChangeRequest', 'gitReviewTimeline', 'gitReviewSyncForge', 'gitReviewLoadRemoteImage',
     'gitReviewSetPublishMode', 'gitReviewCommentNow', 'gitReviewSubmitForgeReview',
     'gitReviewSetForgeResolved', 'gitReviewPostTimelineComment', 'gitReviewSetLens', 'gitReviewLenses',
-    'gitReviewSaveLens', 'gitReviewDeleteLens', 'gitReviewReadRubricFile',
+    'gitReviewSaveLens', 'gitReviewDeleteLens', 'gitReviewPickRubricFile', 'gitReviewReadRubricFile',
   ],
   health: [
     'initializeDatabase', 'getSystemStats', 'getBackendLogs',
