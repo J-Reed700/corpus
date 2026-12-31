@@ -299,7 +299,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
 
   syncRootName: (rootPath, name) => {
     const current = get().root;
-    if (!current || current.root !== rootPath || current.name === name) return;
+    if (current?.root !== rootPath || current.name === name) return;
     set({ root: { root: current.root, name } });
   },
 

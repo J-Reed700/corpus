@@ -26,7 +26,9 @@ const MAX_CONSECUTIVE_POLL_ERRORS = 5;
 const MAX_CONCURRENT_URL_PREVIEWS = 6;
 const ACTIVE_JOB_STATUSES = new Set(['pending', 'running', 'processing', 'in_progress']);
 
-export const batchUrlJobStatusKey = (jobId: string) => ['batch-jobs', 'url-import', jobId] as const;
+export const BATCH_URL_JOB_STATUS_ROOT = ['batch-jobs', 'url-import'] as const;
+export const batchUrlJobStatusKey = (jobId: string) =>
+  [...BATCH_URL_JOB_STATUS_ROOT, jobId] as const;
 
 function formatInvokeError(err: unknown): string {
   if (typeof err === 'string') return err;
@@ -157,6 +159,7 @@ class BatchUrlImportController {
   private parsePending = false;
   private retryPollFn: (() => Promise<void>) | null = null;
   private unsubscribeJobStatus: (() => void) | null = null;
+  private activeQueryClient: QueryClient = defaultQueryClient;
   private notifiedRunId: number | null = null;
   private readonly notifiedJobIds = new Set<string>();
   private onImportCompleteHandler: ((results: BatchUrlImportResults) => void) | null = null;
@@ -219,6 +222,7 @@ class BatchUrlImportController {
     initialRunError: string | null = null,
   ): void {
     this.stopTracking();
+    this.activeQueryClient = queryClient;
 
     let lastProgressAt = Date.now();
     let lastProgressSignature: string | null = null;
@@ -247,10 +251,14 @@ class BatchUrlImportController {
       this.pollTimer = undefined;
 
       try {
+        const statusKey = batchUrlJobStatusKey(jobId);
+        // Always read live job progress even if system/fake clocks move backwards.
+        queryClient.removeQueries({ queryKey: statusKey, exact: true });
         const status = await queryClient.fetchQuery({
-          queryKey: batchUrlJobStatusKey(jobId),
+          queryKey: statusKey,
           queryFn: () => getBatchJobStatus(jobId, api),
           staleTime: 0,
+          gcTime: 0,
           retry: false,
         });
         if (this.runCounter !== run) return;
@@ -743,6 +751,9 @@ class BatchUrlImportController {
     this.notifiedRunId = null;
     this.notifiedJobIds.clear();
     this.onImportCompleteHandler = null;
+    this.activeQueryClient.removeQueries({ queryKey: BATCH_URL_JOB_STATUS_ROOT });
+    defaultQueryClient.removeQueries({ queryKey: BATCH_URL_JOB_STATUS_ROOT });
+    this.activeQueryClient = defaultQueryClient;
     useBatchUrlImportStore.getState().resetState();
   }
 }

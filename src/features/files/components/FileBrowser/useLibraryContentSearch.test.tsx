@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
@@ -31,6 +31,19 @@ const texts: Record<string, string> = {
 
 const sortedMatches = (matches: Set<string>) => Array.from(matches).sort();
 
+/** Advances the debounce timer and flushes React Query's async resolution + observer notifications. */
+async function flushSearch(ms = 220) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  await act(async () => {
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -48,6 +61,7 @@ describe('useLibraryContentSearch', () => {
 
   afterEach(() => {
     client.clear();
+    vi.clearAllTimers();
     vi.useRealTimers();
   });
 
@@ -72,7 +86,7 @@ describe('useLibraryContentSearch', () => {
     const docs = [doc('1', 'bread.md'), doc('2', 'stew.md'), doc('3', 'yeast.txt', 'txt'), doc('4', 'missing.md')];
     const { result } = renderHook(() => useLibraryContentSearch(docs, 'Dough', null), { wrapper });
     expect(h.readDocumentText).not.toHaveBeenCalled();
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(h.readDocumentText).toHaveBeenCalledTimes(4);
     expect(sortedMatches(result.current.contentSearchMatches)).toEqual(['1', '3']);
     expect(result.current.isContentSearchLoading).toBe(false);
@@ -82,7 +96,7 @@ describe('useLibraryContentSearch', () => {
     const docs = [doc('1', 'bread.md'), doc('3', 'yeast.txt', 'txt')];
     const { result } = renderHook(() => useLibraryContentSearch(docs, 'dough', ' TEXT '), { wrapper });
     expect(result.current.activeFilter).toBe('text');
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(h.readDocumentText).toHaveBeenCalledTimes(1);
     expect(sortedMatches(result.current.contentSearchMatches)).toEqual(['3']);
   });
@@ -93,17 +107,17 @@ describe('useLibraryContentSearch', () => {
       ({ docs, query }) => useLibraryContentSearch(docs, query, null),
       { initialProps: { docs: [bread], query: 'dough' }, wrapper },
     );
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     rerender({ docs: [bread], query: 'knead' });
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(h.readDocumentText).toHaveBeenCalledTimes(1);
     expect(sortedMatches(result.current.contentSearchMatches)).toEqual(['1']);
     // A cached miss is a miss.
     rerender({ docs: [bread], query: 'onions' });
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(sortedMatches(result.current.contentSearchMatches)).toEqual([]);
     rerender({ docs: [{ ...bread, modifiedAt: '2' }], query: 'onions' });
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(h.readDocumentText).toHaveBeenCalledTimes(2);
   });
 
@@ -111,7 +125,7 @@ describe('useLibraryContentSearch', () => {
     const docs = Array.from({ length: 14 }, (_v, i) => doc(String(i), `note-${i}.md`));
     h.readDocumentText.mockResolvedValue({ ok: true, data: 'mentions saffron' });
     const { result } = renderHook(() => useLibraryContentSearch(docs, 'saffron', null), { wrapper });
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(h.readDocumentText).toHaveBeenCalledTimes(14);
     expect(sortedMatches(result.current.contentSearchMatches)).toHaveLength(14);
   });
@@ -124,10 +138,14 @@ describe('useLibraryContentSearch', () => {
       ({ query }) => useLibraryContentSearch(docs, query, null),
       { initialProps: { query: 'dough' }, wrapper },
     );
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
+    await flushSearch();
     expect(result.current.isContentSearchLoading).toBe(true);
     rerender({ query: '' });
-    await act(async () => { slow.resolve({ ok: true, data: 'dough' }); await slow.promise; });
+    await act(async () => {
+      slow.resolve({ ok: true, data: 'dough' });
+      await slow.promise;
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(result.current.contentSearchMatches.size).toBe(0);
     expect(result.current.isContentSearchLoading).toBe(false);
   });
@@ -138,15 +156,15 @@ describe('useLibraryContentSearch', () => {
       { initialProps: { query: 'dough' }, wrapper },
     );
     rerender({ query: '' });
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    await flushSearch(500);
     expect(h.readDocumentText).not.toHaveBeenCalled();
   });
 
   it('reports no matches when reading throws', async () => {
     h.readDocumentText.mockRejectedValueOnce(new Error('ipc down'));
     const { result } = renderHook(() => useLibraryContentSearch([doc('1', 'bread.md')], 'dough', null), { wrapper });
-    await act(async () => { await vi.advanceTimersByTimeAsync(220); });
-    await waitFor(() => expect(result.current.isContentSearchLoading).toBe(false));
+    await flushSearch();
+    expect(result.current.isContentSearchLoading).toBe(false);
     expect(result.current.contentSearchMatches.size).toBe(0);
   });
 });
