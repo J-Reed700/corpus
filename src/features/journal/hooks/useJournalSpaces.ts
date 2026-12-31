@@ -29,37 +29,36 @@ function nextJournalName(existing: ConversationJournalDto[]): string {
 }
 
 /**
- * Says whether the browser is still on the page it was on when this was called.
- * The address changes as soon as someone goes elsewhere, but this page stays
- * mounted until the next one has loaded. Navigating in between would pull them
- * back here.
+ * Says whether the browser has moved off this route. The address changes as
+ * soon as someone goes elsewhere, while this page stays mounted until the next
+ * route has loaded. Comparing against the mounted route's own pathname catches
+ * effects and handlers that start during that transition window too.
  */
-function watchForLeaving(): () => boolean {
-  const pathname = window.location.pathname;
-  return () => window.location.pathname !== pathname;
+function hasLeftRoute(routePathname: string): boolean {
+  return window.location.pathname !== routePathname;
 }
 
 export function useFollowNoteIdParam(options: {
   requestedNoteIdParam: string | null;
+  routePathname: string;
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
   setRequestedNoteId: (noteId: string | null) => void;
 }) {
   const api = useApi();
-  const { requestedNoteIdParam, searchParams, setSearchParams, setRequestedNoteId } = options;
+  const { requestedNoteIdParam, routePathname, searchParams, setSearchParams, setRequestedNoteId } = options;
 
   // Take `?noteId=` off the URL once it has been handed to the note hook, and
   // move to the journal that owns the page. Pages are listed per journal, so a
   // link that arrives while another journal is open would find nothing there —
   // the "saved" toast pointing at a page the screen then fails to show.
   useEffect(() => {
-    if (!requestedNoteIdParam) return;
+    if (!requestedNoteIdParam || hasLeftRoute(routePathname)) return;
     let cancelled = false;
-    const hasLeft = watchForLeaving();
 
     const follow = async () => {
       const notesResult = await api.listWorkspaceNotes();
-      if (cancelled || hasLeft()) return;
+      if (cancelled || hasLeftRoute(routePathname)) return;
       const owningJournalId = notesResult.ok
         ? (notesResult.data.notes.find((note) => note.id === requestedNoteIdParam)?.journalId ?? null)
         : null;
@@ -79,14 +78,14 @@ export function useFollowNoteIdParam(options: {
     return () => {
       cancelled = true;
     };
-  }, [requestedNoteIdParam, searchParams, setSearchParams, setRequestedNoteId, api]);
+  }, [requestedNoteIdParam, routePathname, searchParams, setSearchParams, setRequestedNoteId, api]);
 
   useEffect(() => {
-    if (requestedNoteIdParam || !searchParams.has('snapshotId')) return;
+    if (requestedNoteIdParam || !searchParams.has('snapshotId') || hasLeftRoute(routePathname)) return;
     const next = new URLSearchParams(searchParams);
     next.delete('snapshotId');
     setSearchParams(next, { replace: true });
-  }, [requestedNoteIdParam, searchParams, setSearchParams]);
+  }, [requestedNoteIdParam, routePathname, searchParams, setSearchParams]);
 }
 
 /**
@@ -99,6 +98,7 @@ export function useJournalSpaces(options: {
   journalSpace: ConversationJournalDto | null;
   activeNote: WorkspaceNote | null;
   updateNote: (updater: (note: WorkspaceNote) => WorkspaceNote) => void;
+  routePathname: string;
   searchParams: URLSearchParams;
   /** Changes with every navigation, even one to the same address. */
   navigationKey: string;
@@ -106,7 +106,17 @@ export function useJournalSpaces(options: {
   notify: JournalNotify;
 }) {
   const api = useApi();
-  const { requestedJournalSpaceId, journalSpace, activeNote, updateNote, searchParams, navigationKey, navigate, notify } = options;
+  const {
+    requestedJournalSpaceId,
+    journalSpace,
+    activeNote,
+    updateNote,
+    routePathname,
+    searchParams,
+    navigationKey,
+    navigate,
+    notify,
+  } = options;
   const queryClient = useQueryClient();
   const [topLevelError, setTopLevelError] = useState<string | null>(null);
   const [journalLoadAttempt, setJournalLoadAttempt] = useState(0);
@@ -141,13 +151,13 @@ export function useJournalSpaces(options: {
 
   // Auto-redirect: ensure URL always has a journalSpaceId when one exists
   useEffect(() => {
+    if (hasLeftRoute(routePathname)) return;
     let cancelled = false;
-    const hasLeft = watchForLeaving();
 
     const ensureJournal = async () => {
       setTopLevelError(null);
       const fetched = await queryClient.fetchQuery({ ...journalsQueryOptions(api), staleTime: 0 });
-      if (cancelled || hasLeft()) return;
+      if (cancelled || hasLeftRoute(routePathname)) return;
       const active = fetched.filter(journal => !journal.isArchived);
       if (fetched.length > 0) initialJournalHandledRef.current = true;
 
@@ -186,7 +196,7 @@ export function useJournalSpaces(options: {
         if (initialJournalHandledRef.current && !journalCreationRef.current) return;
         initialJournalHandledRef.current = true;
         const created = await createJournalOnce();
-        if (cancelled || hasLeft()) return;
+        if (cancelled || hasLeftRoute(routePathname)) return;
         if (!created.ok) {
           initialJournalHandledRef.current = false;
           setTopLevelError(`Failed to create initial journal: ${created.error}`);
@@ -223,7 +233,7 @@ export function useJournalSpaces(options: {
     return () => {
       cancelled = true;
     };
-  }, [queryClient, createJournalOnce, requestedJournalSpaceId, navigate, searchParams, navigationKey, journalLoadAttempt, api]);
+  }, [queryClient, createJournalOnce, requestedJournalSpaceId, routePathname, navigate, searchParams, navigationKey, journalLoadAttempt, api]);
 
   const retryJournalLoad = useCallback(() => {
     initialJournalHandledRef.current = false;
@@ -243,7 +253,6 @@ export function useJournalSpaces(options: {
   const handleCreateJournal = useCallback(async () => {
     if (isCreatingJournal) return;
     setIsCreatingJournal(true);
-    const hasLeft = watchForLeaving();
     try {
       const created = await createJournalOnce();
       if (!created.ok) {
@@ -253,14 +262,14 @@ export function useJournalSpaces(options: {
       const params = new URLSearchParams(searchParams);
       params.set('journalSpaceId', created.data.id);
       params.delete('entryId');
-      if (!hasLeft()) navigate(`/journals?${params.toString()}`);
+      if (!hasLeftRoute(routePathname)) navigate(`/journals?${params.toString()}`);
       notify('success', `Created "${created.data.name}".`);
     } catch (error) {
       notify('error', `Failed to create journal: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setIsCreatingJournal(false);
     }
-  }, [createJournalOnce, isCreatingJournal, navigate, notify, searchParams]);
+  }, [createJournalOnce, isCreatingJournal, navigate, notify, routePathname, searchParams]);
 
   const handleRenameJournal = useCallback(
     async (nextName: string) => {
@@ -297,7 +306,6 @@ export function useJournalSpaces(options: {
 
   const handleDeleteJournal = useCallback(async () => {
     if (!requestedJournalSpaceId || !journalSpace) return;
-    const hasLeft = watchForLeaving();
     const result = await deleteJournal(queryClient, { journalId: requestedJournalSpaceId }, api);
     if (!result.ok) {
       notify('error', result.error);
@@ -323,9 +331,9 @@ export function useJournalSpaces(options: {
       params.set('journalSpaceId', remaining[0].id);
     }
     const next = params.toString();
-    if (!hasLeft()) navigate(next ? `/journals?${next}` : '/journals', { replace: true });
+    if (!hasLeftRoute(routePathname)) navigate(next ? `/journals?${next}` : '/journals', { replace: true });
     notify('success', `Deleted journal "${journalSpace.name}".`);
-  }, [requestedJournalSpaceId, journalSpace, queryClient, api, searchParams, navigate, notify]);
+  }, [requestedJournalSpaceId, journalSpace, queryClient, api, routePathname, searchParams, navigate, notify]);
 
   return {
     topLevelError,

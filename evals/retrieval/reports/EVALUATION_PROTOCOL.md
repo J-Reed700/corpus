@@ -8,8 +8,8 @@ execution path, repeated runs, and reviewed answers. Keep those claims separate.
 ## Offline integrity checks
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_*rag_eval.py'
-python3 scripts/validate_rag_evals.py
+python3 -m unittest discover -s scripts/evals/tests -p 'test_*rag_eval.py'
+python3 scripts/evals/runners/validate_rag_evals.py
 ```
 
 The `Eval integrity` workflow runs both on pushes and pull requests without model
@@ -20,9 +20,9 @@ models or constitute a model-quality release gate.
 ## Paired retrieval comparison
 
 ```sh
-python3 scripts/compare_rag_eval.py evals/retrieval/synthetic-library-v1.json \
-  --baseline evals/retrieval/results/synthetic-v1-minilm.jsonl \
-  --candidate evals/retrieval/results/synthetic-v1-qwen3.jsonl \
+python3 scripts/evals/runners/compare_rag_eval.py evals/retrieval/datasets/synthetic-library-v1.json \
+  --baseline evals/retrieval/results/retrieval/synthetic-v1-minilm.jsonl \
+  --candidate evals/retrieval/results/retrieval/synthetic-v1-qwen3.jsonl \
   --k 5 --samples 5000 --seed 2026 \
   --max-regression 0.02 --min-queries 5
 ```
@@ -46,8 +46,8 @@ suit the shipped-path answer set, which is far smaller; use the next section for
 
 ## Shipped-path statistics: comparing runs and calibrating the judge
 
-`scripts/shipped_path_stats.py` (exact tests in `scripts/exact_stats.py`, tests in
-`scripts/test_shipped_path_stats_rag_eval.py`) answers two questions a single
+`scripts/evals/runners/shipped_path_stats.py` (exact tests in `scripts/evals/runners/exact_stats.py`, tests in
+`scripts/evals/tests/test_shipped_path_stats_rag_eval.py`) answers two questions a single
 scored run cannot. Both are exact: on fewer than about 100 items, a bootstrap
 interval or a test on raw judge scores calls differences that are noise, worst
 of all when the judge looks nearly perfect (evalstats, arXiv 2609.35815).
@@ -55,7 +55,7 @@ of all when the judge looks nearly perfect (evalstats, arXiv 2609.35815).
 ### Is the candidate better?
 
 ```sh
-python3 scripts/shipped_path_stats.py compare \
+python3 scripts/evals/runners/shipped_path_stats.py compare \
   --baseline evals/retrieval/results/chat/qwen3.5-9b-local/2026-10-13-shipped-path-desktop-path-v1.scored.jsonl \
   --candidate evals/retrieval/results/chat/qwen3.5-9b-local/DATE-shipped-path-desktop-path-v1.scored.jsonl \
   [--outcome judge|mechanical|both] [--json report.json]
@@ -92,11 +92,11 @@ repeating it gives the same verdict, so each turn is graded once. Whichever judg
 is used, calibrate it against human labels:
 
 ```sh
-python3 scripts/shipped_path_stats.py calibration-sample \
-  evals/retrieval/desktop-path-v1.json RUN.jsonl RUN.scored.jsonl RUN.calibration-labels.json \
+python3 scripts/evals/runners/shipped_path_stats.py calibration-sample \
+  evals/retrieval/datasets/desktop-path-v1.json RUN.jsonl RUN.scored.jsonl RUN.calibration-labels.json \
   [--half-width H] [--seed N]
 # fill in human_verdict in RUN.calibration-labels.json, then:
-python3 scripts/shipped_path_stats.py calibration-score RUN.calibration-labels.json \
+python3 scripts/evals/runners/shipped_path_stats.py calibration-score RUN.calibration-labels.json \
   [--judge OTHER.scored.jsonl]   # another judge's scoring of the same answers
 ```
 
@@ -155,10 +155,10 @@ collected or verify its hardware. Keep raw outputs and collection metadata.
 ## Generate answers with provenance
 
 ```sh
-python3 scripts/chat_rag_eval.py \
-  evals/retrieval/synthetic-library-v1.json \
-  evals/retrieval/results/synthetic-v1-qwen3.jsonl \
-  evals/retrieval/synthetic-library-v1-answers.json \
+python3 scripts/evals/runners/chat_rag_eval.py \
+  evals/retrieval/datasets/synthetic-library-v1.json \
+  evals/retrieval/results/retrieval/synthetic-v1-qwen3.jsonl \
+  evals/retrieval/datasets/synthetic-library-v1-answers.json \
   /tmp/lattice-answers.jsonl \
   --config /path/to/provider.json --model-revision IMMUTABLE_WEIGHTS_SHA256
 ```
@@ -227,10 +227,10 @@ shared single-slot remote. Same flags the app uses, plus a fixed port:
 crates/lattice-desktop/binaries/sourcework-llama-server-aarch64-apple-darwin \
   -m ~/.cache/lattice/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf \
   --port 8089 --host 127.0.0.1 --no-webui -ngl 99 --ctx-size 16384 --jinja &
-python3 scripts/chat_rag_eval.py evals/retrieval/synthetic-library-v1.json \
-  evals/retrieval/results/synthetic-v1-qwen3.jsonl \
-  evals/retrieval/synthetic-library-v1-answers.json out.jsonl \
-  --config evals/retrieval/local-sidecar-provider.example.json \
+python3 scripts/evals/runners/chat_rag_eval.py evals/retrieval/datasets/synthetic-library-v1.json \
+  evals/retrieval/results/retrieval/synthetic-v1-qwen3.jsonl \
+  evals/retrieval/datasets/synthetic-library-v1-answers.json out.jsonl \
+  --config evals/retrieval/recipes/local-sidecar-provider.example.json \
   --model-revision "$(shasum -a 256 ~/.cache/lattice/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf | cut -d' ' -f1)" \
   --delay 0
 ```
@@ -263,7 +263,7 @@ historical artifacts. Consumers of the old metric names need to migrate.
 ## Blinded, evidence-bound review
 
 ```sh
-python3 scripts/review_rag_eval.py evals/retrieval/synthetic-library-v1.json \
+python3 scripts/evals/runners/review_rag_eval.py evals/retrieval/datasets/synthetic-library-v1.json \
   /tmp/lattice-answers.jsonl --export /tmp/lattice-review-packets.jsonl
 ```
 
@@ -304,11 +304,11 @@ failures, adjudicate disagreements, and publish agreement rates. An automated
 semantic judge should only be introduced after calibration against those labels.
 
 ```sh
-python3 scripts/review_rag_eval.py evals/retrieval/synthetic-library-v1.json \
+python3 scripts/evals/runners/review_rag_eval.py evals/retrieval/datasets/synthetic-library-v1.json \
   /tmp/lattice-answers.jsonl \
-  --expectations evals/retrieval/synthetic-library-v1-answers.json \
+  --expectations evals/retrieval/datasets/synthetic-library-v1-answers.json \
   --reviews /tmp/lattice-human-reviews.jsonl \
-  --policy evals/retrieval/release-policy.example.json
+  --policy evals/retrieval/recipes/release-policy.example.json
 ```
 
 The example policy is deliberately demanding and is **not a measured product
