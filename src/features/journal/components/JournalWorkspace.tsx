@@ -52,7 +52,7 @@ function makeId(prefix: string): string {
 export function JournalWorkspace() {
   const navigate = useAppNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { key: navigationKey } = useLocation();
+  const { key: navigationKey, pathname: routePathname } = useLocation();
   const requestedJournalSpaceId = searchParams.get('journalSpaceId');
   const requestedEntryId = searchParams.get('entryId');
   const requestedNoteIdParam = searchParams.get('noteId');
@@ -121,7 +121,7 @@ export function JournalWorkspace() {
     setOpenContextRequest((count) => count + 1);
   }, []);
 
-  useFollowNoteIdParam({ requestedNoteIdParam, searchParams, setSearchParams, setRequestedNoteId });
+  useFollowNoteIdParam({ requestedNoteIdParam, routePathname, searchParams, setSearchParams, setRequestedNoteId });
 
   const { pinnedNoteHighlightIds, handleTogglePinnedHighlight } = usePinnedNoteHighlights(
     requestedJournalSpaceId,
@@ -141,6 +141,7 @@ export function JournalWorkspace() {
     journalSpace,
     activeNote,
     updateNote,
+    routePathname,
     searchParams,
     navigationKey,
     navigate,

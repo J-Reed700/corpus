@@ -44,7 +44,7 @@ async function askThenClose(): Promise<void> {
 /**
  * Keeps the window from closing on unsaved file edits. The app closes through
  * a handshake with its native side: a close or a quit waits on the renderer,
- * which first asks every shutdown hold in `@/lib/shutdownHolds` whether it is
+ * which first asks every shutdown hold in `@/lib/lifecycle/shutdownHolds` whether it is
  * keeping the app open on purpose. This is one: while any buffer holds work it
  * says so, and asks what to do with it, the way leaving a page does. The
  * handshake is answered "not now" at once, so the question is not behind its

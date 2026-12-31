@@ -49,7 +49,7 @@ for arg in "$@"; do
     --yes|-y) ASSUME_YES=1 ;;
     -h|--help)
       sed -n '2,/^# Windows/p' "${BASH_SOURCE[0]:-setup.sh}" 2>/dev/null | sed 's/^# \{0,1\}//' \
-        || echo "Usage: setup.sh [--dev | --check] [--no-launch] [--yes]"
+        || echo "Usage: ./scripts/setup/setup.sh [--dev | --check] [--no-launch] [--yes]"
       exit 0
       ;;
     *) echo "error: unknown option '$arg' (see --help)" >&2; exit 2 ;;
@@ -141,7 +141,7 @@ case "$OS" in
     [[ -n "$PKG" ]] || die "No supported package manager (apt-get, dnf or pacman). Install the Tauri prerequisites listed at https://v2.tauri.app/start/prerequisites/ and run ./scripts/setup/setup.sh --dev."
     ;;
   *)
-    die "Unsupported system: $OS. On Windows, run setup.ps1 in PowerShell."
+    die "Unsupported system: $OS. On Windows, run .\\scripts\\setup\\setup.ps1 in PowerShell."
     ;;
 esac
 
@@ -170,7 +170,7 @@ as_root() {
 SUDO_KEEPALIVE=""
 keep_sudo() {
   [[ ${#SUDO[@]} -gt 0 && -z "$SUDO_KEEPALIVE" ]] || return 0
-  command -v sudo >/dev/null 2>&1 || die "sudo is not installed; run setup.sh as root or install sudo."
+  command -v sudo >/dev/null 2>&1 || die "sudo is not installed; run ./scripts/setup/setup.sh as root or install sudo."
   # `sudo -v` asks for a password whenever any sudoers rule for the user needs
   # one, even when passwordless sudo (or a fresh cache) would already work.
   if ! sudo -n true 2>/dev/null; then

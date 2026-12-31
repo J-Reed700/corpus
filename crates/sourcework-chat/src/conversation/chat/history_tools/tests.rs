@@ -662,7 +662,8 @@ async fn the_message_being_answered_is_not_recalled_as_an_older_passage() {
         "Unrelated question: after being paged in the small hours, how much paid rest am I owed?";
     seed_message(&pool, "conv-mine", "q2", "user", question, "pending").await;
 
-    let recalled = recall_for_turn(
+    // When all turns fit in the prompt (in_prompt_from = 1), nothing is recalled.
+    let recalled_all_in_prompt = recall_for_turn(
         &port(&db),
         &scope("conv-mine"),
         &RecallRequest {
@@ -675,8 +676,49 @@ async fn the_message_being_answered_is_not_recalled_as_an_older_passage() {
     )
     .await
     .unwrap();
+    assert!(recalled_all_in_prompt.passages().is_empty());
 
-    assert!(recalled.passages().is_empty());
+    // Right after /compact, only the pending question (sequence 3) is in the
+    // prompt. Its self-match must not anchor a group and drag unrelated q1/a1
+    // in as neighbours.
+    let recalled_post_compact = recall_for_turn(
+        &port(&db),
+        &scope("conv-mine"),
+        &RecallRequest {
+            user_input: question,
+            recent_turns: &[],
+            in_prompt_from: Some(3),
+            max_bytes: 4096,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        recalled_post_compact.passages().is_empty(),
+        "pending question must not pull in unrelated neighbours: {:?}",
+        recalled_post_compact.passages()
+    );
+
+    // Same when only a1 (sequence 2) and q2 (sequence 3) are in the prompt.
+    let recalled_boundary = recall_for_turn(
+        &port(&db),
+        &scope("conv-mine"),
+        &RecallRequest {
+            user_input: question,
+            recent_turns: &earlier[1..],
+            in_prompt_from: Some(2),
+            max_bytes: 4096,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        recalled_boundary.passages().is_empty(),
+        "in-prompt boundary turn must not drag in unrelated q1: {:?}",
+        recalled_boundary.passages()
+    );
 }
 
 // ---------------------------------------------------------------------------

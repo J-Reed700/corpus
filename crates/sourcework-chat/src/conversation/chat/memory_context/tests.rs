@@ -812,22 +812,12 @@ fn plan_with(content: &str, input_budget: usize) -> ContextPlan {
 #[tokio::test]
 async fn the_final_fit_is_decided_on_the_backends_own_token_count() {
     let llm: Arc<dyn LLMPort> = Arc::new(DenseTokenizer);
-    let replanned = std::sync::atomic::AtomicBool::new(false);
 
     // 400 characters: 100 tokens estimated, 200 counted. Fits a 1 000 budget.
-    let settled = settle_exact_count(
-        &llm,
-        plan_with(&"x".repeat(396), 1_000),
-        50,
-        true,
-        |_, _| {
-            replanned.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok(plan_with("", 1_000))
-        },
-    )
-    .await
-    .unwrap();
-    assert!(!replanned.load(std::sync::atomic::Ordering::SeqCst));
+    let plan = plan_with(&"x".repeat(396), 1_000);
+    let ExactCountCheck::Settled(settled) = check_exact_count(&llm, plan, 50, true).await else {
+        panic!("a plan that fits is not planned again");
+    };
     assert_eq!(
         settled.accounting.accounting_method,
         Some(TokenAccounting::Exact)
@@ -842,37 +832,159 @@ async fn the_final_fit_is_decided_on_the_backends_own_token_count() {
 #[tokio::test]
 async fn a_plan_the_estimate_undercounted_is_planned_again_at_the_measured_ratio() {
     let llm: Arc<dyn LLMPort> = Arc::new(DenseTokenizer);
-    let seen_scale = std::sync::Mutex::new(None);
-    let seen_tools = std::sync::Mutex::new(None);
 
     // 4 000 characters: ~1 000 estimated, ~2 000 counted, against a 1 500 budget.
-    let settled = settle_exact_count(
-        &llm,
-        plan_with(&"x".repeat(3_996), 1_500),
-        100,
-        true,
-        |counter, scaled_tools| {
-            *seen_scale.lock().unwrap() = Some(counter("abcdefgh"));
-            *seen_tools.lock().unwrap() = Some(scaled_tools);
-            Ok(plan_with(&"x".repeat(1_996), 1_500))
-        },
-    )
-    .await
-    .unwrap();
+    let plan = plan_with(&"x".repeat(3_996), 1_500);
+    let ExactCountCheck::Replan {
+        scaled_counter,
+        scaled_tool_tokens,
+        ..
+    } = check_exact_count(&llm, plan, 100, true).await
+    else {
+        panic!("a plan over its budget is planned again");
+    };
     assert_eq!(
-        *seen_scale.lock().unwrap(),
-        Some(4),
+        scaled_counter("abcdefgh"),
+        4,
         "the re-plan counts eight characters as four tokens, not two"
     );
     assert!(
-        seen_tools.lock().unwrap().is_some_and(|t| t >= 190),
-        "estimated tool schema tokens must scale with the measured ratio: {:?}",
-        *seen_tools.lock().unwrap()
+        scaled_tool_tokens >= 190,
+        "estimated tool schema tokens must scale with the measured ratio: {scaled_tool_tokens}"
     );
+    let replanned = plan_with(&"x".repeat(1_996), 1_500);
+    let settled = finalize_exact_count(&llm, replanned, scaled_tool_tokens).await;
     assert!(settled.accounting.fits(), "{:?}", settled.accounting);
     assert_eq!(
         settled.accounting.accounting_method,
         Some(TokenAccounting::Exact)
+    );
+}
+
+#[tokio::test]
+async fn exact_token_scaling_that_evicts_recent_turns_runs_recall_and_sets_recall_note() {
+    use sourcework_core::domain::conversation::MessageRole;
+
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let repository = ConversationRepository::new(db.clone());
+    let id = repository
+        .create_conversation("Dense scaling", None)
+        .await
+        .unwrap()
+        .id
+        .to_string();
+    let fact = "My passport is kept in the cobalt teapot.";
+    repository
+        .add_message(&id, MessageRole::User, fact, 10, None)
+        .await
+        .unwrap();
+    // Sized so the default 4 chars/token estimate fits the whole transcript in
+    // DenseTokenizer's 8,192-token window (~3,600 estimated tokens), while
+    // DenseTokenizer's exact 2 chars/token count (~7,200 tokens) overflows the
+    // input budget and forces a replan that evicts older turns.
+    for index in 0..14 {
+        let role = if index % 2 == 0 {
+            MessageRole::Assistant
+        } else {
+            MessageRole::User
+        };
+        let body = format!("Entry {index}. {}", "x".repeat(1_000));
+        repository
+            .add_message(&id, role, &body, 250, None)
+            .await
+            .unwrap();
+    }
+    record_constraint(&pool, &db, &id).await;
+
+    let dense_llm: Arc<dyn LLMPort> = Arc::new(DenseTokenizer);
+    let built = build_memory_plan(
+        &repository,
+        &repository,
+        &dense_llm,
+        &id,
+        "You are helpful.",
+        "Where is my passport kept?",
+        0,
+        Vec::new(),
+        true,
+    )
+    .await
+    .unwrap()
+    .expect("a plan");
+
+    let prompt = prompt_text(&built.plan);
+    assert!(
+        built.recall_note.is_some(),
+        "replanning that evicted recent turns must run recall and attach a recall note"
+    );
+    assert!(
+        prompt.contains(fact),
+        "replanning must recall the evicted passport fact: {prompt}"
+    );
+    assert!(
+        prompt.contains("Automatic recall status"),
+        "recall status must reach the prompt after replanning: {prompt}"
+    );
+    assert!(built.plan.accounting.fits(), "{:?}", built.plan.accounting);
+}
+
+#[tokio::test]
+async fn pronoun_resolution_after_compact_uses_recent_turns_when_none_are_carried() {
+    use sourcework_core::domain::conversation::MessageRole;
+
+    let pool = database().await;
+    let db = Database::new(pool.clone());
+    let repository = ConversationRepository::new(db.clone());
+    let id = repository
+        .create_conversation("Post compact pronouns", None)
+        .await
+        .unwrap()
+        .id
+        .to_string();
+    let fact = "The Aldersgate kiln requires 1280C for glaze firing.";
+    repository
+        .add_message(&id, MessageRole::User, fact, 10, None)
+        .await
+        .unwrap();
+    repository
+        .add_message(
+            &id,
+            MessageRole::Assistant,
+            "Noted about the Aldersgate kiln temperature.",
+            10,
+            None,
+        )
+        .await
+        .unwrap();
+    let snapshot = repository.load_memory_snapshot(&id).await.unwrap();
+    let recent: Vec<SourceMessage> = repository
+        .page_recent_source_messages(&id, 1, snapshot.latest_sequence, SourceReadLimits::DEFAULT)
+        .await
+        .unwrap()
+        .messages;
+    let inputs = RecallInputs {
+        recall: &repository,
+        conversation_id: &id,
+        query: "and then?",
+        snapshot: &snapshot,
+        recent: &recent,
+        answering_sequence: Some(3),
+    };
+    let (passages, _diag, note) = run_recall_for_carried(
+        &inputs,
+        CarriedRecent {
+            from_sequence: None,
+            whole_transcript: false,
+        },
+        4096,
+    )
+    .await
+    .unwrap();
+    assert!(note.is_some());
+    assert!(
+        passages.iter().any(|p| p.text.contains("1280C")),
+        "follow-up query after /compact should resolve against recent turns: {passages:?}"
     );
 }
 

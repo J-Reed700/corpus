@@ -193,7 +193,7 @@ fn stream_holding(chunks: &[&str]) -> String {
     {
         let names = Arc::new(TurnNames::unstored());
         let emitter = StreamEmitter::new(&sink, "conversation", "request", names, markers(None));
-        emitter.hold_back("READ_ON");
+        let _hold = emitter.hold_back("READ_ON");
         for chunk in chunks {
             emitter.content(chunk).unwrap();
         }
@@ -207,6 +207,9 @@ fn stream_holding(chunks: &[&str]) -> String {
 fn a_reply_that_is_the_held_word_is_never_shown() {
     assert_eq!(stream_holding(&["READ", "_ON"]), "");
     assert_eq!(stream_holding(&["\n", "READ_", "ON", "\n"]), "");
+    assert_eq!(stream_holding(&["READ_ON."]), "");
+    assert_eq!(stream_holding(&["`", "READ", "_ON", "`"]), "");
+    assert_eq!(stream_holding(&["**", "READ_ON", "**"]), "");
 }
 
 #[test]
@@ -215,7 +218,97 @@ fn a_reply_that_only_starts_like_the_held_word_is_shown_whole() {
         stream_holding(&["RE", "AD the ", "manual."]),
         "READ the manual."
     );
+    assert_eq!(
+        stream_holding(&["READ_ON", "LY mode ", "prevents writes."]),
+        "READ_ONLY mode prevents writes."
+    );
+    assert_eq!(stream_holding(&["READ_ONCE(ptr)"]), "READ_ONCE(ptr)");
     assert_eq!(stream_holding(&["It ", "opened."]), "It opened.");
     // Ended before it could be told apart: an answer of one letter.
     assert_eq!(stream_holding(&["R"]), "R");
+}
+
+#[test]
+fn retry_inside_hold_rearms_it_and_dropping_guard_disarms_it() {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let captured = Arc::clone(&events);
+    let sink: ChatEventSink = Arc::new(move |event| {
+        captured.lock().unwrap().push(event);
+        Ok(())
+    });
+    let names = Arc::new(TurnNames::unstored());
+    let emitter = StreamEmitter::new(&sink, "conversation", "request", names, markers(None));
+
+    // Attempt 1 moves past the held word, then a provider retry resets and
+    // attempt 2 replies with READ_ON — the hold must be re-armed so READ_ON
+    // never streams into the bubble.
+    {
+        let _hold = emitter.hold_back("READ_ON");
+        emitter.content("Partial attempt").unwrap();
+        emitter.reset_retry().unwrap();
+        emitter.content("READ").unwrap();
+        emitter.content("_ON").unwrap();
+        emitter.flush().unwrap();
+    }
+    // After the guard drops (including on timeout without flush), subsequent
+    // rounds must not suppress READ_ON or READ_ONLY.
+    {
+        let _hold = emitter.hold_back("READ_ON");
+        emitter.content("READ").unwrap();
+        emitter.reset_retry().unwrap();
+    }
+    emitter.content("READ_ON is the fallback text.").unwrap();
+    emitter.flush().unwrap();
+
+    let events = events.lock().unwrap();
+    let mut visible = String::new();
+    for event in events.iter() {
+        if event.status.as_deref() == Some("retry_reset") {
+            visible.clear();
+        }
+        visible.push_str(event.content.as_deref().unwrap_or_default());
+    }
+    assert_eq!(visible, "READ_ON is the fallback text.");
+    assert!(
+        !events
+            .iter()
+            .filter_map(|event| event.content.as_deref())
+            .any(|chunk| chunk == "READ_ON" || chunk == "READ"),
+        "held sentinel must never stream: {events:?}"
+    );
+}
+
+#[test]
+fn cancelling_mid_sentinel_prefix_discards_the_incomplete_prefix() {
+    let sink: ChatEventSink = Arc::new(|_| Ok(()));
+    let mut emitter = StreamEmitter::new(
+        &sink,
+        "conversation",
+        "request",
+        Arc::new(TurnNames::unstored()),
+        markers(None),
+    );
+    {
+        let _hold = emitter.hold_back("READ_ON");
+        emitter.content("READ").unwrap();
+        emitter.flush_cancelled().unwrap();
+    }
+    assert_eq!(emitter.finish_cancelled(), None);
+
+    let mut emitter2 = StreamEmitter::new(
+        &sink,
+        "conversation",
+        "request",
+        Arc::new(TurnNames::unstored()),
+        markers(None),
+    );
+    {
+        let _hold = emitter2.hold_back("READ_ON");
+        emitter2.content("It opened in ").unwrap();
+        emitter2.flush_cancelled().unwrap();
+    }
+    assert_eq!(
+        emitter2.finish_cancelled(),
+        Some("It opened in ".to_string())
+    );
 }

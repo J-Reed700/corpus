@@ -74,6 +74,9 @@ describe('JournalWorkspace first-run creation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    // The app's router keeps the browser's address on the page's own path, and
+    // a memory router does not. A page whose path differs from it has been left.
+    window.history.replaceState({}, '', '/journals');
   });
 
   it('shares an in-progress initial journal creation with the empty-state button', async () => {

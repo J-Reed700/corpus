@@ -132,9 +132,25 @@ impl fmt::Display for Violation {
     }
 }
 
+fn is_application_ports_path(path: &str) -> bool {
+    let mut prev = "";
+    for segment in path.split('/') {
+        let stem = segment.strip_suffix(".rs").unwrap_or(segment);
+        if prev == "application" && stem == "ports" {
+            return true;
+        }
+        prev = stem;
+    }
+    false
+}
+
 /// Whether a repository-relative path is a data module: the store crate, or a
-/// segment or file stem that names data access or ends in `_repository` or `_store`.
+/// segment or file stem that names data access or ends in `_repository` or `_store`,
+/// except application port definitions under `application/ports/`.
 pub fn is_data_module(path: &str) -> bool {
+    if is_application_ports_path(path) {
+        return false;
+    }
     path.starts_with(STORE_CRATE)
         || path.split('/').any(|segment| {
             let stem = segment.strip_suffix(".rs").unwrap_or(segment);
