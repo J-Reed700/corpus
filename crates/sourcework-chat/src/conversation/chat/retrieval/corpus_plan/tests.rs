@@ -403,10 +403,8 @@ async fn catalog_and_openings_are_scoped_ordered_and_bounded() {
         CREATE TABLE text_chunks(id TEXT, document_id TEXT, content TEXT, chunk_index INTEGER, section TEXT, page_number INTEGER, from_ocr BOOLEAN NOT NULL DEFAULT 0);
         INSERT INTO documents(id,file_name,file_path) VALUES ('a','Guide','/guide'), ('b','Private','/private');").execute(&pool).await.unwrap();
     sqlx::raw_sql(
-        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
-            20261015120000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261015120000)
+            .unwrap(),
     )
     .execute(&pool)
     .await

@@ -48,7 +48,7 @@ const TEMP_SUFFIX: &str = ".tmp";
 ///
 /// 2: full-precision vectors became the default (see `file_store::migrate_settings`).
 /// 3: the cross-encoder judges 64 candidates by default, not 48.
-pub(crate) use sourcework_core::application::contracts::settings::SETTINGS_VERSION;
+use sourcework_core::application::contracts::settings::SETTINGS_VERSION;
 
 /// Settings file structure with version.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

@@ -172,37 +172,29 @@ async fn failed_index_action_keeps_the_durable_write_for_retry() {
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
-            20260927000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20260927000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
-            20261119000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261119000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
-            20261121010000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261121010000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::raw_sql(
-        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(
-            20261122000000,
-        )
-        .unwrap(),
+        sourcework_runtime::persistence::earlier_migrations::earlier_migration_sql(20261122000000)
+            .unwrap(),
     )
     .execute(&pool)
     .await
