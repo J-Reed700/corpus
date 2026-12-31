@@ -1,21 +1,31 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
+import { clearSettledMutations, hasPendingMutation } from '@/features/learning/api/mutationCache';
+import type {
+  LearningLessonAuditDto,
+  LearningLessonAuditResultDto,
+  LearningPlanDto,
+  LearningVerifierAuditDto,
+} from '@/lib/bindings';
 import {
-  EMPTY_LESSON_AUDIT_RUN,
-  lessonAuditRunKey,
-  useLessonAuditStore,
-} from '@/features/learning/lessons/review/lessonAuditStore';
-import type { LearningLessonAuditDto, LearningPlanDto, LearningVerifierAuditDto } from '@/lib/bindings';
-import { learningClaimReviewKey, learningLessonAuditKey, learningPlanKey, learningProgramKey, learningVerifierAuditKey } from '@/shared/queryKeys/learningQueryKeys';
+  learningClaimReviewKey,
+  learningLessonAuditKey,
+  learningPlanKey,
+  learningProgramKey,
+  learningVerifierAuditKey,
+} from '@/shared/queryKeys/learningQueryKeys';
 import type { ApiResult } from '@/types';
 
 function unwrap<T>(result: ApiResult<T>): T {
   if (!result.ok) throw new Error(result.error);
   return result.data;
 }
+
+export const lessonAuditMutationKey = (programId: string, lessonId: string) =>
+  ['learning', 'lesson-audit', programId, lessonId] as const;
 
 /** The course's opt-in to the Verifier audit, with what consent it needs (§14.2). */
 export function useProgramVerifierAudit(programId: string, enabled = true) {
@@ -43,8 +53,12 @@ export function useSetProgramVerifierAudit(programId: string) {
 export function useLessonAudit(programId: string, lessonId: string, enabled = true) {
   const api = useApi();
   const client = useQueryClient();
-  const auditKey = lessonAuditRunKey(programId, lessonId);
-  const storePending = useLessonAuditStore((store) => store.entries[auditKey]?.isPending ?? false);
+  const mutationKey = useMemo(() => lessonAuditMutationKey(programId, lessonId), [lessonId, programId]);
+  const pendingAudits = useMutationState({
+    filters: { mutationKey, exact: true, status: 'pending' },
+    select: (item) => item.state.status,
+  });
+  const auditPending = pendingAudits.length > 0;
 
   const query = useQuery<LearningLessonAuditDto | null>({
     queryKey: learningLessonAuditKey(programId, lessonId),
@@ -52,7 +66,7 @@ export function useLessonAudit(programId: string, lessonId: string, enabled = tr
     enabled: enabled && Boolean(programId && lessonId),
     staleTime: 15_000,
     refetchInterval: (current) => {
-      if (current.state.data?.state === 'running' || storePending) return 2_000;
+      if (current.state.data?.state === 'running' || auditPending) return 2_000;
       const plan = client.getQueryData<LearningPlanDto>(learningPlanKey(programId));
       const activeJob = plan?.jobs?.some(
         (job) =>
@@ -86,19 +100,66 @@ export function useLessonAudit(programId: string, lessonId: string, enabled = tr
 export function useAuditLessonNow(programId: string, lessonId: string) {
   const api = useApi();
   const client = useQueryClient();
-  const key = lessonAuditRunKey(programId, lessonId);
-  const entry = useLessonAuditStore((store) => store.entries[key] ?? EMPTY_LESSON_AUDIT_RUN);
-  const runAudit = useLessonAuditStore((store) => store.runAudit);
-  const resetAudit = useLessonAuditStore((store) => store.resetAudit);
+  const mutationKey = useMemo(() => lessonAuditMutationKey(programId, lessonId), [lessonId, programId]);
 
-  return {
-    isPending: entry.isPending,
-    data: entry.data ?? undefined,
-    error: entry.error,
-    mutate: () => {
-      void runAudit(api, client, programId, lessonId);
+  const mutation = useMutation<LearningLessonAuditResultDto, Error, void>({
+    mutationKey,
+    retry: false,
+    mutationFn: async () => {
+      try {
+        const result = await api.auditLearningLessonNow(programId, lessonId, crypto.randomUUID());
+        if (!result.ok) throw new Error(result.error);
+        return result.data;
+      } finally {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: learningLessonAuditKey(programId, lessonId) }),
+          client.invalidateQueries({ queryKey: learningClaimReviewKey(programId, lessonId) }),
+          client.invalidateQueries({ queryKey: learningVerifierAuditKey(programId) }),
+          client.invalidateQueries({ queryKey: learningPlanKey(programId) }),
+          client.invalidateQueries({ queryKey: learningProgramKey(programId) }),
+        ]);
+      }
     },
-    mutateAsync: () => runAudit(api, client, programId, lessonId),
-    reset: () => resetAudit(programId, lessonId),
-  };
+  });
+
+  const states = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: (item) => item.state,
+  });
+
+  const isPending = states.some((state) => state.status === 'pending');
+  const latest = states.reduce<(typeof states)[number] | undefined>(
+    (best, state) => (!best || state.submittedAt >= best.submittedAt ? state : best),
+    undefined,
+  );
+  const data =
+    !isPending && latest?.status === 'success'
+      ? (latest.data as LearningLessonAuditResultDto)
+      : undefined;
+  const error =
+    !isPending && latest?.status === 'error'
+      ? latest.error instanceof Error
+        ? latest.error
+        : new Error('Audit failed.')
+      : null;
+
+  const mutateAsync = useCallback(async (): Promise<LearningLessonAuditResultDto | null> => {
+    if (hasPendingMutation(client, mutationKey)) return null;
+    clearSettledMutations(client, mutationKey);
+    try {
+      return await mutation.mutateAsync();
+    } catch {
+      return null;
+    }
+  }, [client, mutation, mutationKey]);
+
+  const mutate = useCallback(() => {
+    void mutateAsync();
+  }, [mutateAsync]);
+
+  const reset = useCallback(() => {
+    clearSettledMutations(client, mutationKey);
+  }, [client, mutationKey]);
+
+  return { isPending, data, error, mutate, mutateAsync, reset };
 }

@@ -5,9 +5,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { formItem, quizForm, reveal } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { QuizFormView } from '@/features/learning/quizzes/QuizFormView';
 import { QuizRunner } from '@/features/learning/quizzes/QuizRunner';
-import { formItem, quizForm, reveal } from '@/features/learning/quizzes/quizTestData';
 import type { LearningAssessmentFormDto, LearningProgramDto } from '@/lib/bindings';
 
 vi.mock('@/components/TiptapEditor', () => ({ TiptapViewer: ({ content }: { content: string }) => <div>{content}</div> }));

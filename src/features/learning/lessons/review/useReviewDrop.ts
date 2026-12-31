@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { pollAttachmentImport, useChatFileDrop } from '@/features/chat';
+import { basename } from '@/shared/formatting/path';
 
 /** Something dropped or pasted on the review screen, ready for the Add a source sheet. */
 export type DroppedSource =
@@ -31,8 +32,6 @@ function originOf(data: DataTransfer): string | null {
   return /SourceURL:(https?:\/\/[^\s"<>]+?)(?=-->|[\s"<>]|$)/.exec(html)?.[1] ?? null;
 }
 
-const basename = (path: string) => path.replace(/\\/g, '/').split('/').pop() || path;
-
 /**
  * Drop and paste anywhere on the review screen (§3.6): an address becomes a
  * link, text longer than a line becomes pasted text, and a file goes through
@@ -45,7 +44,9 @@ export function useReviewDrop(rootRef: RefObject<HTMLElement | null>, onSource: 
   const [importing, setImporting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const onSourceRef = useRef(onSource);
-  onSourceRef.current = onSource;
+  useLayoutEffect(() => {
+    onSourceRef.current = onSource;
+  }, [onSource]);
 
   const importFiles = useCallback(async (paths: string[]) => {
     const path = paths[0];

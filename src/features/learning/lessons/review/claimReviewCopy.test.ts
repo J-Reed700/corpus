@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { support, sufficiency, tried } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { claimItem, fieldGuideSupport } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import {
   addSourceTitle, announcement, attachSummary, claimsNeedYou, countsAs, failureLine, fixGroupOf, jobTallyLine, kindWithArticle,
   progressLine, recheckLine, resolvedChip, sourceLine, tallyLine, teachingNotesWait, triedLine, trustedAnnouncement, verifiedLabel, whyItWaits, ALL_RESOLVED,
 } from '@/features/learning/lessons/review/claimReviewCopy';
-import { support, sufficiency, tried } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { claimItem, fieldGuideSupport } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimAttachReportDto, ClaimReviewItemDto, ClaimStateDto } from '@/lib/bindings';
 
 const withState = (state: ClaimStateDto): ClaimReviewItemDto => claimItem({ state });

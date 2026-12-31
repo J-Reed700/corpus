@@ -5,6 +5,7 @@ import { ChevronRight, Copy, Server } from 'lucide-react';
 import { Button, Input, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useHubControlMutations } from '@/features/hub/api/queries';
 import type { HubHostStatusDto } from '@/lib/bindings';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 const splitList = (raw: string) =>
@@ -12,8 +13,6 @@ const splitList = (raw: string) =>
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean);
-
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 interface NetworkDraft {
   bindAddr?: string;
@@ -56,7 +55,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       }
     } catch (error) {
       toast.error(nextRunning ? 'Could not start Memory Hub' : 'Could not stop Memory Hub', {
-        message: errorMessage(error),
+        message: getErrorMessage(error),
       });
     }
   };
@@ -65,7 +64,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
     try {
       await saveHostConfig.mutateAsync({ ...saved, autoStart: checked });
     } catch (error) {
-      toast.error('Could not save auto-start setting', { message: errorMessage(error) });
+      toast.error('Could not save auto-start setting', { message: getErrorMessage(error) });
     }
   };
 
@@ -80,7 +79,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
       setDraft({});
       toast.success('Host settings saved');
     } catch (error) {
-      toast.error('Could not save host settings', { message: errorMessage(error) });
+      toast.error('Could not save host settings', { message: getErrorMessage(error) });
     }
   };
 
@@ -138,7 +137,7 @@ export function HostServerSettings({ host }: { host: HubHostStatusDto }) {
                 navigator.clipboard.writeText(mcpUrl).then(
                   () => toast.success('Copied MCP endpoint'),
                   (error: unknown) =>
-                    toast.error('Could not copy the endpoint', { message: errorMessage(error) }),
+                    toast.error('Could not copy the endpoint', { message: getErrorMessage(error) }),
                 );
               }}
             >

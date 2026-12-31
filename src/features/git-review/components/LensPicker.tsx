@@ -5,6 +5,7 @@ import { Check, ChevronDown, Pencil, Plus, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/primitives/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { cn } from '@/lib/dom/utils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import { CustomLensDialog } from './CustomLensDialog';
@@ -23,8 +24,6 @@ export interface LensPickerProps {
   align?: 'start' | 'end';
   className?: string;
 }
-
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 function isSavedSelected(value: ReviewLensDto, saved: SavedReviewLensDto): boolean {
   return (
@@ -62,7 +61,7 @@ export function LensPicker({
     try {
       await setReviewLens.mutateAsync({ reviewId, lens: next });
     } catch (error) {
-      toast.error("Couldn't change the review lens", { message: errorMessage(error) });
+      toast.error("Couldn't change the review lens", { message: getErrorMessage(error) });
     }
   };
 

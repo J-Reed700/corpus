@@ -3,11 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { waitingOnSource } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { AddSourceSheet, type AddSourceTarget } from '@/features/learning/lessons/review/AddSourceSheet';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { review } from '@/features/learning/lessons/review/claimReviewTestData';
-import { resetSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import type { AttachFailureKindDto, AttachNextStepDto, ClaimAttachProgressDto, ClaimAttachReportDto, ClaimEvidencePassageDto, ClaimExcerptDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({
@@ -71,7 +70,6 @@ function screenWith(...reviews: ReturnType<typeof review>[]) {
 describe('Add a source', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetSourceRecheckStore();
     webview.drop = null;
     api.audit.mockResolvedValue(ok(null));
     api.plan.mockResolvedValue(ok({ jobs: [] }));

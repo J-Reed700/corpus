@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { ApiProvider } from '@/contexts/ApiContext';
 import { EntryEditor } from '@/features/journal/components/EntryEditor';
+import { JournalEditorProvider, type JournalEditorContextValue } from '@/features/journal/components/JournalEditorContext';
 import { useReaderStore } from '@/features/reading/stores/readerStore';
 import { createTestApi } from '@/tests/helpers/apiClient';
+import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
 vi.mock('@/components/TiptapEditor', () => ({
   TiptapEditor: ({
@@ -99,34 +101,78 @@ function defaultCitations(sources: typeof source[]) {
   }));
 }
 
+interface EditorOverrides {
+  activeNote?: WorkspaceNote | null;
+  onOpenPage?: (noteId: string) => void;
+  selectedEntry?: JournalEditorContextValue['entries']['selectedEntry'];
+  openContextRequest?: number;
+}
+
+function buildContext(
+  sources = [source],
+  overrides: EditorOverrides = {},
+  citations = defaultCitations(sources),
+): JournalEditorContextValue {
+  return {
+    note: {
+      activeNote: overrides.activeNote ?? {
+        id: 'page-1', revision: 0, title: 'Research', journalId: 'journal-1',
+        content: 'The result is clear [2]. A second claim [2].',
+        linkedDocumentIds: [], linkedConversationIds: [], highlights: [], stickyNotes: [],
+        conversationSnapshots: [], sources, citations, createdAt: '', updatedAt: '',
+      },
+      isLoadingNote: false,
+      loadError: null,
+      saveError: null,
+      hasPendingChanges: false,
+      isSaving: false,
+      onSaveNow: vi.fn(),
+      onUpdateNoteContent: vi.fn(),
+    },
+    highlights: {
+      pinnedHighlightIds: new Set(),
+      onAddHighlight: vi.fn(),
+      onRemoveHighlight: vi.fn(),
+      onTogglePinnedHighlight: vi.fn(),
+    },
+    page: {
+      journalName: 'Journal',
+      pageTitle: 'Research',
+      isDefaultPage: false,
+      onRenamePage: vi.fn(),
+      onOpenPage: overrides.onOpenPage ?? vi.fn(),
+    },
+    entries: {
+      selectedEntry: overrides.selectedEntry ?? null,
+      selectedEntryMessages: [],
+      selectedEntryLoading: false,
+      pinnedEntryCount: 0,
+      deckCount: 0,
+      crossEntrySources: [],
+      crossEntryLoading: false,
+      scannedConversationCount: 0,
+      onJumpToEntry: vi.fn(),
+      onSynthesize: vi.fn(async () => true),
+    },
+    onNotify: vi.fn(),
+    openContextRequest: overrides.openContextRequest,
+  };
+}
+
 function renderEditor(
   sources = [source],
-  overridesOrCitations:
-    | Partial<React.ComponentProps<typeof EntryEditor>>
-    | NonNullable<React.ComponentProps<typeof EntryEditor>['activeNote']>['citations'] = {},
+  overridesOrCitations: EditorOverrides | WorkspaceNote['citations'] = {},
   citations = Array.isArray(overridesOrCitations) ? overridesOrCitations : defaultCitations(sources),
   api = createTestApi({}),
 ) {
   const overrides = Array.isArray(overridesOrCitations) ? {} : overridesOrCitations;
+  const contextValue = buildContext(sources, overrides, citations);
   return render(
     <ApiProvider client={api}><MemoryRouter>
       <TooltipProvider>
-        <EntryEditor
-          activeNote={{
-            id: 'page-1', revision: 0, title: 'Research', journalId: 'journal-1',
-            content: 'The result is clear [2]. A second claim [2].',
-            linkedDocumentIds: [], linkedConversationIds: [], highlights: [], stickyNotes: [],
-            conversationSnapshots: [], sources, citations, createdAt: '', updatedAt: '',
-          }}
-          isLoadingNote={false} loadError={null} saveError={null} hasPendingChanges={false} isSaving={false}
-          onSaveNow={vi.fn()} onUpdateNoteContent={vi.fn()} onAddHighlight={vi.fn()} onRemoveHighlight={vi.fn()}
-          pinnedHighlightIds={new Set()} onTogglePinnedHighlight={vi.fn()} journalName="Journal" pageTitle="Research"
-          isDefaultPage={false} onRenamePage={vi.fn()} onOpenPage={vi.fn()} selectedEntry={null} selectedEntryMessages={[]}
-          selectedEntryLoading={false} pinnedEntryCount={0} deckCount={0} crossEntrySources={[]}
-          crossEntryLoading={false} scannedConversationCount={0} onJumpToEntry={vi.fn()}
-          onSynthesize={vi.fn(async () => true)} onNotify={vi.fn()}
-          {...overrides}
-        />
+        <JournalEditorProvider value={contextValue}>
+          <EntryEditor />
+        </JournalEditorProvider>
       </TooltipProvider>
     </MemoryRouter></ApiProvider>,
   );
@@ -150,24 +196,13 @@ describe('EntryEditor source citations', () => {
     const { rerender } = renderEditor([source], { selectedEntry: picked, openContextRequest: 0 });
     expect(screen.queryByRole('tab', { name: /Conversation/ })).not.toBeInTheDocument();
 
+    const nextContext = buildContext([source], { selectedEntry: picked, openContextRequest: 1 });
     rerender(
       <ApiProvider client={createTestApi({})}><MemoryRouter>
         <TooltipProvider>
-          <EntryEditor
-            activeNote={{
-              id: 'page-1', revision: 0, title: 'Research', journalId: 'journal-1',
-              content: 'The result is clear [2]. A second claim [2].',
-              linkedDocumentIds: [], linkedConversationIds: [], highlights: [], stickyNotes: [],
-              conversationSnapshots: [], sources: [source], citations: defaultCitations([source]), createdAt: '', updatedAt: '',
-            }}
-            isLoadingNote={false} loadError={null} saveError={null} hasPendingChanges={false} isSaving={false}
-            onSaveNow={vi.fn()} onUpdateNoteContent={vi.fn()} onAddHighlight={vi.fn()} onRemoveHighlight={vi.fn()}
-            pinnedHighlightIds={new Set()} onTogglePinnedHighlight={vi.fn()} journalName="Journal" pageTitle="Research"
-            isDefaultPage={false} onRenamePage={vi.fn()} onOpenPage={vi.fn()} selectedEntry={picked} selectedEntryMessages={[]}
-            selectedEntryLoading={false} pinnedEntryCount={0} deckCount={0} crossEntrySources={[]}
-            crossEntryLoading={false} scannedConversationCount={0} onJumpToEntry={vi.fn()}
-            onSynthesize={vi.fn(async () => true)} onNotify={vi.fn()} openContextRequest={1}
-          />
+          <JournalEditorProvider value={nextContext}>
+            <EntryEditor />
+          </JournalEditorProvider>
         </TooltipProvider>
       </MemoryRouter></ApiProvider>,
     );

@@ -1,13 +1,9 @@
-import DOMPurify from 'dompurify';
+import { sanitizeReadingHtml } from '@/shared/sanitize/sanitize';
 
 /** Give archived pages a readable palette, including legacy snapshots with
  * inline colors. The original file stays intact; this is the reading preview. */
 export function htmlReadingDocument(html: string, theme: 'light' | 'dark'): string {
-  const content = DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ['style', 'link', 'meta', 'form', 'base'],
-    FORBID_ATTR: ['style', 'color', 'bgcolor', 'background', 'href', 'xlink:href', 'formaction'],
-  });
+  const content = sanitizeReadingHtml(html);
   return `<!DOCTYPE html>
 <html>
 <head>

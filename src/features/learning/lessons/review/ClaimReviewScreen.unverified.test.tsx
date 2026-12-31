@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 
 // The review screen of a lesson that published with statements it could not verify says so, in place of

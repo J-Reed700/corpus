@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
 import { invalidatePracticeSessions } from '@/features/learning/api/learningInvalidation';
 import type * as Wire from '@/lib/bindings';
 import { newId } from '@/lib/contracts/apiResult';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
+import { unwrapApiResult } from '@/types/api/result';
 
 import { sessionApi } from './sessionApi';
 import { useObservation } from './useObservation';
@@ -22,12 +24,12 @@ interface UseSessionArgs {
 
 /** The session's state and every call the screen makes on the engine. */
 export function useSession({ programId, initial, draft }: UseSessionArgs) {
+  const api = useApi();
   const client = useQueryClient();
   const sessionId = initial.sessionId;
   const [session, setSession] = useState(initial);
   const sessionRef = useRef(initial);
   const draftRef = useRef(draft);
-  draftRef.current = draft;
   const movingRef = useRef(false);
   const checkingRef = useRef(false);
   const finishingRef = useRef(false);
@@ -59,7 +61,7 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
     setReplyError(null);
     try {
       while (alive.current && sessionRef.current.cuePending) {
-        apply(await sessionApi.respond({ programId, sessionId }));
+        apply(unwrapApiResult(await sessionApi.respond({ programId, sessionId }, api)));
       }
     } catch (error) {
       if (alive.current) {
@@ -69,8 +71,12 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
       responding.current = false;
       if (alive.current) setReplyBusy(false);
     }
-  }, [apply, programId, sessionId]);
-  drainRef.current = drain;
+  }, [api, apply, programId, sessionId]);
+
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+    drainRef.current = drain;
+  }, [draft, drain]);
 
   useEffect(() => {
     alive.current = true;
@@ -82,11 +88,12 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
 
   const refresh = useCallback(async () => {
     try {
-      apply(await sessionApi.getSession({ programId, sessionId }));
+      const result = await sessionApi.getSession({ programId, sessionId }, api);
+      if (result.ok) apply(result.data);
     } catch {
       /* the failure that led here is already shown */
     }
-  }, [apply, programId, sessionId]);
+  }, [api, apply, programId, sessionId]);
 
   const touch = useCallback(() => setActivityAt((value) => value + 1), []);
 
@@ -120,7 +127,7 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
       setChecking(true);
       try {
         await guarded(
-          () => sessionApi.check({ ...ids, programId, sessionId, scope, piece: draftRef.current.piece() }),
+          async () => unwrapApiResult(await sessionApi.check({ ...ids, programId, sessionId, scope, piece: draftRef.current.piece() }, api)),
           () => void check(scope, ids),
         );
       } finally {
@@ -128,7 +135,7 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
         setChecking(false);
       }
     },
-    [guarded, programId, sessionId, touch],
+    [api, guarded, programId, sessionId, touch],
   );
 
   const own = guarded;
@@ -136,14 +143,19 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
   const ask = async (operationId = newId()) => {
     setAsking(true);
     await guarded(
-      () =>
-        sessionApi.askHint({
-          operationId,
-          programId,
-          sessionId,
-          piece: draftRef.current.piece(),
-          expectedRevision: sessionRef.current.revision,
-        }),
+      async () =>
+        unwrapApiResult(
+          await sessionApi.askHint(
+            {
+              operationId,
+              programId,
+              sessionId,
+              piece: draftRef.current.piece(),
+              expectedRevision: sessionRef.current.revision,
+            },
+            api,
+          ),
+        ),
       () => void ask(operationId),
     );
     setAsking(false);
@@ -154,14 +166,19 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
     movingRef.current = true;
     setMoving(true);
     try {
-      await guarded(() =>
-        sessionApi.moveStage({
-          operationId: newId(),
-          programId,
-          sessionId,
-          stage,
-          expectedRevision: sessionRef.current.revision,
-        }),
+      await guarded(async () =>
+        unwrapApiResult(
+          await sessionApi.moveStage(
+            {
+              operationId: newId(),
+              programId,
+              sessionId,
+              stage,
+              expectedRevision: sessionRef.current.revision,
+            },
+            api,
+          ),
+        ),
       );
     } finally {
       movingRef.current = false;
@@ -170,17 +187,25 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
   };
 
   const changeSetting = (setting: Wire.Setting) =>
-    guarded(() =>
-      sessionApi.setSetting({
-        operationId: newId(),
-        programId,
-        sessionId,
-        setting,
-        expectedRevision: sessionRef.current.revision,
-      }),
+    guarded(async () =>
+      unwrapApiResult(
+        await sessionApi.setSetting(
+          {
+            operationId: newId(),
+            programId,
+            sessionId,
+            setting,
+            expectedRevision: sessionRef.current.revision,
+          },
+          api,
+        ),
+      ),
     );
 
-  const reveal = () => guarded(() => sessionApi.revealSolution({ operationId: newId(), programId, sessionId }));
+  const reveal = () =>
+    guarded(async () =>
+      unwrapApiResult(await sessionApi.revealSolution({ operationId: newId(), programId, sessionId }, api)),
+    );
 
   const send = async (content: string, spoken: boolean, operationId = newId()): Promise<'waiting' | 'no-reply' | 'failed'> => {
     touch();
@@ -188,15 +213,20 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
     setReplyError(null);
     try {
       const prevLastId = sessionRef.current.turns[sessionRef.current.turns.length - 1]?.id ?? null;
-      const next = await sessionApi.sendTurn({
-        operationId,
-        programId,
-        sessionId,
-        content,
-        spoken,
-        piece: draftRef.current.piece(),
-        expectedRevision: sessionRef.current.revision,
-      });
+      const next = unwrapApiResult(
+        await sessionApi.sendTurn(
+          {
+            operationId,
+            programId,
+            sessionId,
+            content,
+            spoken,
+            piece: draftRef.current.piece(),
+            expectedRevision: sessionRef.current.revision,
+          },
+          api,
+        ),
+      );
       apply(next);
       const latestTurn = next.turns[next.turns.length - 1];
       const hasImmediateReply = latestTurn
@@ -222,7 +252,7 @@ export function useSession({ programId, initial, draft }: UseSessionArgs) {
       const flushed = await draftRef.current.flush();
       if (!flushed) return;
       const finished = await guarded(
-        () => sessionApi.finish({ operationId, programId, sessionId, piece: draftRef.current.piece() }),
+        async () => unwrapApiResult(await sessionApi.finish({ operationId, programId, sessionId, piece: draftRef.current.piece() }, api)),
         () => void finish(operationId),
       );
       if (finished) await invalidatePracticeSessions(client, programId);

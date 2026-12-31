@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { backendLines, blockSpans, chunkSpans, docOf, lineDiff } from '../../model/__tests__/diffFixtures';
 import { useReviewViewStore } from '../../stores/reviewViewStore';
 import { DiffView, type DiffEdit, type DiffViewHandle, type DiffViewProps, type InlineBlock } from '../DiffView';
+import { ReviewColumnProvider, type ReviewColumnContextValue } from '../ReviewColumnContext';
 
 vi.mock('@/features/file-edit', async () => (await import('../../__tests__/fileEditMock')).fileEditModule());
 
@@ -945,5 +946,34 @@ describe('DiffView keeps the page’s lines true while the reader types', () => 
     expect(shown.onSelect).toHaveBeenLastCalledWith({ path: PATH, side: 'head', startLine: 5, lineCount: 1 });
     pressNumber(a!, 5);
     expect(shown.onSelect).toHaveBeenLastCalledWith({ path: PATH, side: 'base', startLine: 5, lineCount: 1 });
+  });
+});
+
+describe('DiffView with ReviewColumnContext', () => {
+  it('inherits mode and wrap from ReviewColumnProvider when omitted on props', () => {
+    const contextValue: ReviewColumnContextValue = {
+      reviewId: 'r1',
+      snapshotId: 's1',
+      root: null,
+      round: { headKind: 'worktree', headCommit: 'h'.repeat(40), baseCommit: 'b'.repeat(40) },
+      openUnchanged: false,
+      mode: 'split',
+      wrap: true,
+      options: { whitespace: 'ignoreTrailing', eol: 'normalize' },
+      load: true,
+      onSelect: vi.fn(),
+      onToggleViewed: vi.fn(),
+      onToggleCollapse: vi.fn(),
+      onResize: vi.fn(),
+      onFocus: vi.fn(),
+    };
+    const { mode: _mode, wrap: _wrap, ...baseProps } = props();
+    render(
+      <ReviewColumnProvider value={contextValue}>
+        <DiffView {...baseProps} />
+      </ReviewColumnProvider>,
+    );
+    expect(editors()).toHaveLength(2);
+    expect(editors()[0]!.contentDOM).toHaveClass('cm-lineWrapping');
   });
 });

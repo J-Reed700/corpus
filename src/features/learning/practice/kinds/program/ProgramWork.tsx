@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 
+import { useApi } from '@/contexts/ApiContext';
 import { newId } from '@/lib/contracts/apiResult';
 
 import { programApi } from './programApi';
@@ -12,6 +13,7 @@ import { FileTabs } from '../../shared/FileTabs';
 import type { KindPartProps } from '../../session/kind';
 
 export function ProgramWork({ programId, session, draft, checking, check, own, touch }: KindPartProps) {
+  const api = useApi();
   const { files, setFileContent, currentFiles } = programDraftState(draft);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [runningInput, setRunningInput] = useState(false);
@@ -33,13 +35,16 @@ export function ProgramWork({ programId, session, draft, checking, check, own, t
       try {
         return await own(
           () =>
-            programApi.runInput({
-              ...ids,
-              programId,
-              sessionId: session.sessionId,
-              files: currentFiles(),
-              input,
-            }),
+            programApi.runInput(
+              {
+                ...ids,
+                programId,
+                sessionId: session.sessionId,
+                files: currentFiles(),
+                input,
+              },
+              api,
+            ),
           () => void attempt(),
         );
       } finally {

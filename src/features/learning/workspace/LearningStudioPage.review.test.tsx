@@ -5,7 +5,7 @@ import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import type { LearningLessonDto, LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
 

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import DOMPurify from 'dompurify';
 import { AlertCircle, Loader2 } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { readingKeys, readSourceBytes } from '@/features/reading/hooks/readSourceFile';
 import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
 import type { ApiClient } from '@/lib/api/api';
+import { sanitizeReadingHtml } from '@/shared/sanitize/sanitize';
 import type { ApiResult } from '@/types';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
 
@@ -33,11 +33,7 @@ async function loadDocxHtml(
   const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const mammoth = await import('mammoth');
   const result = await mammoth.convertToHtml({ arrayBuffer });
-  const sanitized = DOMPurify.sanitize(result.value, {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ['style', 'link', 'meta', 'form', 'base'],
-    FORBID_ATTR: ['style', 'color', 'bgcolor', 'background', 'href', 'xlink:href', 'formaction'],
-  });
+  const sanitized = sanitizeReadingHtml(result.value);
 
   const wrapped = `<!DOCTYPE html>
 <html>

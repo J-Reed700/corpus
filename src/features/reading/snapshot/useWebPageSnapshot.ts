@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
+import VaultAPI from '@/lib/api/api';
 import { EventSchemas, listenValidated, TauriEventNames } from '@/types/runtime/events';
 
 import { captureWebPageSnapshot, getWebPageSnapshot, type WebPageSnapshotDto } from './api';
@@ -43,6 +45,7 @@ export interface UseWebPageSnapshot {
 }
 
 export function useWebPageSnapshot(conversationId: string | null, url: string | null): UseWebPageSnapshot {
+  const api = useApi();
   const queryClient = useQueryClient();
   const enabled = Boolean(url);
   const queryKey = useMemo(
@@ -53,7 +56,10 @@ export function useWebPageSnapshot(conversationId: string | null, url: string | 
   const query = useQuery({
     queryKey,
     queryFn: async () => {
-      const snapshot = await getWebPageSnapshot(conversationId ?? '', url ?? '');
+      const snapshot =
+        api === VaultAPI
+          ? await getWebPageSnapshot(conversationId ?? '', url ?? '')
+          : await getWebPageSnapshot(conversationId ?? '', url ?? '', api);
       const current = queryClient.getQueryData<WebPageSnapshotDto | null>(queryKey);
       return mergeSnapshot(current, snapshot);
     },
@@ -105,7 +111,9 @@ export function useWebPageSnapshot(conversationId: string | null, url: string | 
 
   const mutation = useMutation({
     mutationFn: (vars: { conversationId: string; url: string }) =>
-      captureWebPageSnapshot(vars.conversationId, vars.url),
+      api === VaultAPI
+        ? captureWebPageSnapshot(vars.conversationId, vars.url)
+        : captureWebPageSnapshot(vars.conversationId, vars.url, api),
     onSuccess: (snapshot, vars) => {
       void queryClient.invalidateQueries({ queryKey: webPageSnapshotListQueryKey(vars.conversationId) });
       queryClient.setQueryData<WebPageSnapshotDto | null>(

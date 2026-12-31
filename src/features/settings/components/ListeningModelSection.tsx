@@ -24,7 +24,7 @@ import {
 import {
   TRANSCRIPTION_STATUS_QUERY_KEY,
   useTranscriptionStatusQuery,
-} from '@/features/transcription/hooks/useTranscriptionStatus';
+} from '@/features/transcription';
 import { useToastStore } from '@/stores/toastStore';
 import { formatBytes } from '@/utils/formatting/formatters';
 

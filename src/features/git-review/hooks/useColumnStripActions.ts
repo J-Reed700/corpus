@@ -17,9 +17,8 @@ import { useReviewViewStore, type LineSelection } from '../stores/reviewViewStor
 
 import type { ColumnNavigation } from './useColumnNavigation';
 import type { ColumnKeep } from '../components/columnKeep';
-import type { AskChatFocus, ColumnStripHandle } from '../components/ColumnStrip';
-import type { DiffViewHandle, DiffViewMemory } from '../components/DiffView';
-import type { ColumnChoices } from '../components/FileColumn';
+import type { AskChatFocus, ColumnChoices, ColumnStripHandle, DiffViewHandle } from '../components/columnTypes';
+import type { DiffViewMemory } from '../components/diffViewBuilder';
 import type { ReviewAction } from '../model/keymap';
 
 export interface UseColumnStripActionsArgs {

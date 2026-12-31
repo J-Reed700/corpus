@@ -3,9 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { waitingOnSource } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { review, teachingFinding } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { review, teachingFinding } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimAttachReportDto, ClaimReviewItemDto, LessonClaimReviewDto, TeachingFindingDto } from '@/lib/bindings';
 
 // Acting on a teaching note from the review screen: Add a source, and the line after the last statement.

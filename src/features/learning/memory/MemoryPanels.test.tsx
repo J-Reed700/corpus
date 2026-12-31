@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOURNALS_QUERY_KEY, WORKSPACE_NOTES_QUERY_KEY } from '@/features/journal/api/queries';
 import { NotebookPanel, RecallPanel } from '@/features/learning/memory/MemoryPanels';
 import { useNotebookDrafts } from '@/features/learning/memory/notebookDrafts';
-import { resetRecallGenerationStore } from '@/features/learning/memory/recallGenerationStore';
 import * as useLearningMemoryHooks from '@/features/learning/memory/useLearningMemory';
 import type { LearningMemoryDto, LearningProgramDto, StudyCardDto, WorkspaceNoteDto } from '@/lib/bindings';
 import { useEditMode } from '@/shared/edits/editMode';
@@ -86,7 +85,6 @@ describe('Learning Studio notebook and recall', () => {
     vi.resetAllMocks();
     useEditMode.getState().set(false);
     useEditorStore.setState({ current: null, next: null });
-    resetRecallGenerationStore();
     api.getLearningMemory.mockResolvedValue(ok(memory()));
     api.ensureLearningLessonNote.mockResolvedValue(ok(memory({ lessonNotes: [{ lessonId: lesson.id, note }] })));
     api.updateWorkspaceNote.mockImplementation(async (updated: WorkspaceNoteDto) => ok({ ...updated, revision: updated.revision + 1 }));

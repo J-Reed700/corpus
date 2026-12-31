@@ -1,11 +1,12 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
+import { VaultAPI, type ApiClient } from '@/lib/api/api';
 import type {
   JournalSynthesisDto,
   StartJournalSynthesisRequestDto,
   SynthesisActivityDto,
 } from '@/lib/bindings';
-import { apiCall } from '@/shared/ipc/transport';
 import { isJobFinished, newerJob, useJobStatus, type JobDto } from '@/shared/jobs/jobs';
 import { unwrapApiResult } from '@/types/api/result';
 
@@ -19,30 +20,40 @@ export const synthesisKeys = {
 };
 
 /** Starts a synthesis as a job. Its destination is fixed now, whatever happens before it finishes. */
-export const startSynthesis = async (request: StartJournalSynthesisRequestDto) =>
-  unwrapApiResult(await apiCall('synthesize_journal_entries', { request }));
+export const startSynthesis = async (
+  request: StartJournalSynthesisRequestDto,
+  api: ApiClient = VaultAPI,
+) => unwrapApiResult(await api.synthesizeJournalEntries(request));
 
 /** The result a finished synthesis staged, for the renderer to save. */
-export const synthesisResult = async (jobId: string) =>
-  unwrapApiResult(await apiCall('get_journal_synthesis_result', { jobId }));
+export const synthesisResult = async (
+  jobId: string,
+  api: ApiClient = VaultAPI,
+) => unwrapApiResult(await api.getJournalSynthesisResult(jobId));
 
 /** Records that a finished synthesis was saved; false when it already had been. */
-export const markSynthesisApplied = async (jobId: string) =>
-  unwrapApiResult(await apiCall('mark_journal_synthesis_applied', { jobId }));
+export const markSynthesisApplied = async (
+  jobId: string,
+  api: ApiClient = VaultAPI,
+) => unwrapApiResult(await api.markJournalSynthesisApplied(jobId));
 
 /** Removes a synthesis that ended without a result. */
-export const dismissSynthesis = async (jobId: string) =>
-  unwrapApiResult(await apiCall('dismiss_journal_synthesis', { jobId }));
+export const dismissSynthesis = async (
+  jobId: string,
+  api: ApiClient = VaultAPI,
+) => unwrapApiResult(await api.dismissJournalSynthesis(jobId));
 
 /** Runs a failed or interrupted synthesis again, keeping the parts it wrote. */
-export const retrySynthesis = async (jobId: string) =>
-  unwrapApiResult(await apiCall('retry_journal_synthesis', { jobId }));
+export const retrySynthesis = async (
+  jobId: string,
+  api: ApiClient = VaultAPI,
+) => unwrapApiResult(await api.retryJournalSynthesis(jobId));
 
-export const synthesesQueryOptions = () =>
+export const synthesesQueryOptions = (api: ApiClient = VaultAPI) =>
   queryOptions({
     queryKey: synthesisKeys.list,
     queryFn: async ({ client }) => {
-      const snapshot = unwrapApiResult(await apiCall('list_journal_syntheses'));
+      const snapshot = unwrapApiResult(await api.listJournalSyntheses());
       return mergeSyntheses(client.getQueryData<JournalSynthesisDto[]>(synthesisKeys.list) ?? [], snapshot);
     },
     // Kept current by the job status event, not by refetching.
@@ -83,6 +94,7 @@ export function withJob(synthesis: JournalSynthesisDto, job: JobDto): JournalSyn
  * this window has not seen yet is read again from the backend.
  */
 export function useJournalSyntheses() {
+  const api = useApi();
   const client = useQueryClient();
   useJobStatus((job) => {
     if (job.kind !== JOURNAL_SYNTHESIS_JOB) return;
@@ -97,7 +109,7 @@ export function useJournalSyntheses() {
       return chosen === synthesis.job ? synthesis : withJob(synthesis, chosen);
     }));
   });
-  return useQuery(synthesesQueryOptions());
+  return useQuery(synthesesQueryOptions(api));
 }
 
 /** Puts a synthesis the backend just returned at the front of the list, replacing any older record of it. */

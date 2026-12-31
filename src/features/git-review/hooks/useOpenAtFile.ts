@@ -7,7 +7,7 @@ import { toast } from '@/stores/toastStore';
 
 import { useReviewViewStore } from '../stores/reviewViewStore';
 
-import type { ColumnStripHandle } from '../components/ColumnStrip';
+import type { ColumnStripHandle } from '../components/columnTypes';
 
 export interface OpenAtFileOptions {
   /** The files of the round are on screen, so the strip can be asked to move. */

@@ -1,12 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent'
+import {
+  useRecentSearchesStore,
+  type RecentPaletteItem,
+} from '@/shared/search/recentSearchesStore'
 
-export interface RecentItem {
-  id: string
-  label: string
-  timestamp: number
-}
+export type RecentItem = RecentPaletteItem
 
 export interface CommandPaletteState {
   isOpen: boolean
@@ -14,61 +14,25 @@ export interface CommandPaletteState {
   recentDocuments: RecentItem[]
 }
 
-const MAX_RECENT_ITEMS = 5
-const STORAGE_KEY = 'lattice-command-palette'
-
-function loadStoredCommandPaletteState(): CommandPaletteState {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-      const data: unknown = JSON.parse(stored)
-      if (data && typeof data === 'object') {
-        const record = data as { recentSearches?: unknown; recentDocuments?: unknown }
-        return {
-          isOpen: false,
-          recentSearches: Array.isArray(record.recentSearches) ? (record.recentSearches as RecentItem[]) : [],
-          recentDocuments: Array.isArray(record.recentDocuments) ? (record.recentDocuments as RecentItem[]) : [],
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load command palette state:', error)
-  }
-  return {
-    isOpen: false,
-    recentSearches: [],
-    recentDocuments: [],
-  }
-}
-
 /**
  * useCommandPalette
  *
- * Purpose: Manages command palette state, keyboard shortcuts, and recent items
- *
- * Features:
- * - Cmd+K / Ctrl+K global keyboard shortcut
- * - Recent searches and documents tracking
- * - Local storage persistence
+ * Purpose: Manages command palette open/close state, keyboard shortcuts, and recent items.
+ * Recent searches and documents live in `useRecentSearchesStore` so sibling features
+ * (such as Search) read the same shared store without cross-feature localStorage keys.
  */
 export function useCommandPalette() {
-  const [state, setState] = useState<CommandPaletteState>(loadStoredCommandPaletteState)
-  const hasMountedRef = useRef(false)
+  const [isOpen, setIsOpen] = useState(false)
+  const recentSearches = useRecentSearchesStore((state) => state.recentSearches)
+  const recentDocuments = useRecentSearchesStore((state) => state.recentDocuments)
+  const addRecentSearch = useRecentSearchesStore((state) => state.addRecentSearch)
+  const addRecentDocument = useRecentSearchesStore((state) => state.addRecentDocument)
+  const clearRecentSearches = useRecentSearchesStore((state) => state.clearRecentSearches)
+  const hydrateFromStorage = useRecentSearchesStore((state) => state.hydrateFromStorage)
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true
-      return
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        recentSearches: state.recentSearches,
-        recentDocuments: state.recentDocuments,
-      }))
-    } catch (error) {
-      console.error('Failed to save command palette state:', error)
-    }
-  }, [state.recentSearches, state.recentDocuments])
+    hydrateFromStorage()
+  }, [hydrateFromStorage])
 
   // Keyboard shortcut handler
   useEffect(() => {
@@ -76,17 +40,17 @@ export function useCommandPalette() {
       // Cmd+K (Mac) or Ctrl+K (Windows/Linux)
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setState(prev => ({ ...prev, isOpen: !prev.isOpen }))
+        setIsOpen((prev) => !prev)
       }
 
       // Escape to close
-      if (event.key === 'Escape' && state.isOpen) {
+      if (event.key === 'Escape' && isOpen) {
         event.preventDefault()
-        setState(prev => ({ ...prev, isOpen: false }))
+        setIsOpen(false)
       }
     }
 
-    const handleOpenRequest = () => setState(prev => ({ ...prev, isOpen: true }))
+    const handleOpenRequest = () => setIsOpen(true)
 
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener(OPEN_PALETTE_EVENT, handleOpenRequest)
@@ -94,62 +58,28 @@ export function useCommandPalette() {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener(OPEN_PALETTE_EVENT, handleOpenRequest)
     }
-  }, [state.isOpen])
+  }, [isOpen])
 
   const open = useCallback(() => {
-    setState(prev => ({ ...prev, isOpen: true }))
+    setIsOpen(true)
   }, [])
 
   const close = useCallback(() => {
-    setState(prev => ({ ...prev, isOpen: false }))
+    setIsOpen(false)
   }, [])
 
   const toggle = useCallback(() => {
-    setState(prev => ({ ...prev, isOpen: !prev.isOpen }))
-  }, [])
-
-  const addRecentSearch = useCallback((search: string) => {
-    setState(prev => {
-      const newItem: RecentItem = {
-        id: `search-${Date.now()}`,
-        label: search,
-        timestamp: Date.now(),
-      }
-
-      const filtered = prev.recentSearches.filter(item => item.label !== search)
-      const updated = [newItem, ...filtered].slice(0, MAX_RECENT_ITEMS)
-
-      return { ...prev, recentSearches: updated }
-    })
-  }, [])
-
-  const addRecentDocument = useCallback((docId: string, docName: string) => {
-    setState(prev => {
-      const newItem: RecentItem = {
-        id: docId,
-        label: docName,
-        timestamp: Date.now(),
-      }
-
-      const filtered = prev.recentDocuments.filter(item => item.id !== docId)
-      const updated = [newItem, ...filtered].slice(0, MAX_RECENT_ITEMS)
-
-      return { ...prev, recentDocuments: updated }
-    })
-  }, [])
-
-  const clearRecentSearches = useCallback(() => {
-    setState(prev => ({ ...prev, recentSearches: [] }))
+    setIsOpen((prev) => !prev)
   }, [])
 
   const clearRecentDocuments = useCallback(() => {
-    setState(prev => ({ ...prev, recentDocuments: [] }))
+    useRecentSearchesStore.setState({ recentDocuments: [] })
   }, [])
 
   return {
-    isOpen: state.isOpen,
-    recentSearches: state.recentSearches,
-    recentDocuments: state.recentDocuments,
+    isOpen,
+    recentSearches,
+    recentDocuments,
     open,
     close,
     toggle,

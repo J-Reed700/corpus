@@ -5,8 +5,8 @@
  * rather than a result object the caller has to remember to check.
  */
 
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type { WebPageSnapshotDto as BindingsSnapshotDto } from '@/lib/bindings';
-import { apiCall } from '@/shared/ipc/transport';
 import { unwrapApiResult } from '@/types/api/result';
 
 export type WebPageSnapshotDto = BindingsSnapshotDto & { readerText?: string | null };
@@ -16,19 +16,24 @@ export type { WebPageSnapshotStatus } from '@/lib/bindings';
 export async function getWebPageSnapshot(
   conversationId: string,
   url: string,
+  api: ApiClient = VaultAPI,
 ): Promise<WebPageSnapshotDto | null> {
-  return unwrapApiResult(await apiCall('get_web_page_snapshot', { conversationId, url }));
+  return unwrapApiResult(await api.getWebPageSnapshot(conversationId, url));
 }
 
 /** Ensure a capture exists, or retry a failed one. Returns the row as it now stands. */
 export async function captureWebPageSnapshot(
   conversationId: string,
   url: string,
+  api: ApiClient = VaultAPI,
 ): Promise<WebPageSnapshotDto> {
-  return unwrapApiResult(await apiCall('capture_web_page_snapshot', { conversationId, url }));
+  return unwrapApiResult(await api.captureWebPageSnapshot(conversationId, url));
 }
 
 /** Every frozen copy in the conversation, for "Open frozen copy". */
-export async function listWebPageSnapshots(conversationId: string): Promise<WebPageSnapshotDto[]> {
-  return unwrapApiResult(await apiCall('list_web_page_snapshots', { conversationId }));
+export async function listWebPageSnapshots(
+  conversationId: string,
+  api: ApiClient = VaultAPI,
+): Promise<WebPageSnapshotDto[]> {
+  return unwrapApiResult(await api.listWebPageSnapshots(conversationId));
 }

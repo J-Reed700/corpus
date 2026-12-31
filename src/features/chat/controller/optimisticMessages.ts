@@ -60,6 +60,3 @@ export function reconcilePersistedMessages(
   }
   return next.size === optimisticMessages.size ? optimisticMessages : next;
 }
-
-/** @deprecated Use `reconcilePersistedMessages`, which reconciles every persisted status. */
-export const reconcilePersistedFailedMessages = reconcilePersistedMessages;

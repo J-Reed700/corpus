@@ -12,7 +12,7 @@ import {
   useOutlineElapsedSeconds,
 } from '@/features/learning/curriculum/OutlineGenerationProgress';
 import { StudyHabitsBar, type FrameworkAction } from '@/features/learning/habits';
-import { usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import { useExportAllStatus, useImportCourseStatus } from '@/features/learning/portability/usePortabilityOperations';
 import { FlashcardsSection } from '@/features/learning/recall/flashcards/FlashcardsSection';
 import { CourseTangentsSection } from '@/features/learning/tangents/CourseTangentsSection';
 import type { LearningOutlineProgressDto, LearningProgramSummaryDto } from '@/lib/bindings';
@@ -97,10 +97,10 @@ function PortabilityBanner({ onOpen, onImport, onExport }: {
   onImport: () => void;
   onExport: () => void;
 }) {
-  const exportAll = usePortabilityRunStore((store) => store.exportAll);
-  const importFlow = usePortabilityRunStore((store) => store.importFlow);
-  const dismissExportAll = usePortabilityRunStore((store) => store.dismissExportAllBanner);
-  const dismissImport = usePortabilityRunStore((store) => store.dismissImportBanner);
+  const exportAll = useExportAllStatus();
+  const importFlow = useImportCourseStatus();
+  const dismissExportAll = exportAll.dismissBanner;
+  const dismissImport = importFlow.dismissBanner;
 
   const showExport = exportAll.pending || exportAll.finishedWhileAway;
   const showImport = importFlow.pendingAction === 'apply' || importFlow.finishedWhileAway;

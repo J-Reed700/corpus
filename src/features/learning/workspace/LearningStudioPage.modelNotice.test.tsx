@@ -5,7 +5,7 @@ import '@/tests/helpers/interactionDom';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { quizOverview } from '@/features/learning/quizzes/quizTestData';
+import { quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import { STUDY_ACTIVITY_KEY } from '@/lib/lifecycle/studyActivity';
 import { queryClient as activityClient } from '@/lib/query/queryClient';

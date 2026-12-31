@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { teachingFinding } from '@/features/learning/lessons/review/claimReviewTestData';
+import { teachingFinding } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { TeachingFindings } from '@/features/learning/lessons/review/TeachingFindings';
 import type { TeachingFindingDto } from '@/lib/bindings';
 

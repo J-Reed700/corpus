@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { waitingOnSource } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { claimItem, review, teachingFinding } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { claimItem, review, teachingFinding } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimReviewItemDto, LessonClaimReviewDto, TeachingFindingDto } from '@/lib/bindings';
 
 const api = vi.hoisted(() => ({

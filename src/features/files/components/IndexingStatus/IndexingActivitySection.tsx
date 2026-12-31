@@ -1,7 +1,5 @@
 import { useState } from 'react';
 
-import { formatDistanceToNow } from 'date-fns';
-
 import { SettingsSection } from '@/components/ui/layout/SettingsSection';
 import { Button } from '@/components/ui/primitives/button';
 import {
@@ -9,22 +7,13 @@ import {
   useIndexingControlMutation,
   useIndexingStatusQuery,
 } from '@/features/files/hooks/useIndexingStatusQuery';
+import { basename } from '@/shared/formatting/path';
+import { formatDistanceFromNow } from '@/utils/formatting/dateUtils';
 
 import { FailedItemsList } from './FailedItemsList';
 import { formatFailureLine, formatIndexingLine } from './formatIndexingStatus';
 
 const ACTIVITY_PAGE_SIZE = 25;
-
-function relativeTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return formatDistanceToNow(date, { addSuffix: true });
-}
-
-function fileName(path: string): string {
-  const parts = path.split(/[\\/]/);
-  return parts[parts.length - 1] || path;
-}
 
 /**
  * Settings → Search & Indexing → Indexing → Activity. The same state the rail popover shows, with
@@ -104,10 +93,10 @@ export function IndexingActivitySection() {
               className="flex items-center justify-between gap-4 border-b border-border-subtle py-2.5"
             >
               <span className="truncate text-sm text-text-primary" title={activity.filePath}>
-                {fileName(activity.filePath)}
+                {basename(activity.filePath)}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                {relativeTime(activity.timestamp)}
+                {formatDistanceFromNow(activity.timestamp)}
               </span>
             </div>
           ))}

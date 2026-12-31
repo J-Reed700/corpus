@@ -1,13 +1,11 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { Check, RefreshCw, Upload } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
-import { useApi } from '@/contexts/ApiContext';
 import { awaitsPreparation, blockedConflicts, blockedReason, CONFLICT_KINDS, conflictPolicyOption, existingCourseConflict, isBlocked, proceedingPolicies } from '@/features/learning/portability/conflictPolicies';
-import { usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { RetryAlert } from '@/features/learning/portability/RetryAlert';
+import { useImportCourseFlow } from '@/features/learning/portability/usePortabilityOperations';
 
 // The flow's own heading, its preview's title, and the preview's parts. On its
 // own screen it is the main section (h2); in a course's Import & export panel
@@ -22,22 +20,24 @@ const HEADINGS = { 2: ['h2', 'h3', 'h4'], 4: ['h4', 'h5', 'h6'] } as const;
 export function ImportCourseFlow({ headingLevel, programId, onImported }: { headingLevel: keyof typeof HEADINGS; programId?: string; onImported(programId: string, title: string): void }) {
   const [Heading, PreviewHeading, PartHeading] = HEADINGS[headingLevel];
   const ids = useId();
-  const api = useApi();
-  const client = useQueryClient();
   const scope = programId ?? 'standalone';
   const onImportedRef = useRef(onImported);
-  onImportedRef.current = onImported;
+  useLayoutEffect(() => {
+    onImportedRef.current = onImported;
+  }, [onImported]);
   const cancelConfirmRef = useRef<HTMLButtonElement | null>(null);
 
-  const state = usePortabilityRunStore((store) => store.importFlow);
-  const markMounted = usePortabilityRunStore((store) => store.markImportMounted);
-  const dismissFeedback = usePortabilityRunStore((store) => store.dismissImportFeedback);
-  const setApplyConfirm = usePortabilityRunStore((store) => store.setImportApplyConfirm);
-  const chooseAndPreview = usePortabilityRunStore((store) => store.chooseAndPreviewImportFile);
-  const retryPreview = usePortabilityRunStore((store) => store.retryImportPreview);
-  const choosePolicy = usePortabilityRunStore((store) => store.chooseImportPolicy);
-  const abandonPreview = usePortabilityRunStore((store) => store.abandonImportPreview);
-  const applyImport = usePortabilityRunStore((store) => store.applyImport);
+  const state = useImportCourseFlow();
+  const {
+    markMounted,
+    dismissFeedback,
+    setApplyConfirm,
+    chooseAndPreview,
+    retryPreview,
+    choosePolicy,
+    abandonPreview,
+    applyImport,
+  } = state;
 
   useEffect(() => {
     markMounted(true);
@@ -66,7 +66,7 @@ export function ImportCourseFlow({ headingLevel, programId, onImported }: { head
   const applyPending = sameScope && pendingAction === 'apply';
 
   const runApply = async () => {
-    await applyImport(api, client);
+    await applyImport();
   };
 
   const blocked = preview ? blockedConflicts(preview) : [];
@@ -74,7 +74,7 @@ export function ImportCourseFlow({ headingLevel, programId, onImported }: { head
   const choices = preview ? proceedingPolicies(preview) : [];
   const policy = preview ? conflictPolicyOption(preview.conflictPolicy) : null;
   const failedRetry = failure?.retry === 'preview' && keptPreview
-    ? { label: 'Retry same preview', run: () => void retryPreview(api, client) }
+    ? { label: 'Retry same preview', run: () => void retryPreview() }
     : failure?.retry === 'apply' && keptApply
       ? { label: 'Retry apply', run: () => void runApply() }
       : undefined;
@@ -82,7 +82,7 @@ export function ImportCourseFlow({ headingLevel, programId, onImported }: { head
   return <section aria-labelledby={`${ids}-heading`} data-testid="import-course-flow" className="min-w-0 rounded-xl border border-border-subtle bg-surface p-4 sm:p-6">
     <div className="flex items-center gap-2"><Upload size={16} className="text-accent" /><div><p className="text-xxs font-semibold uppercase tracking-[.14em] text-accent">Import</p><Heading id={`${ids}-heading`} className="font-sans text-lg font-semibold tracking-tight text-text-primary">Bring a course to this computer</Heading></div></div>
     <p className="mt-2 text-xs leading-5 text-text-secondary">Choose a course file exported from Sourcework. You see what it contains and every change it would make before anything is written, and the course opens where you left off.</p>
-    <button type="button" disabled={busy} onClick={() => void chooseAndPreview(api, client, scope)} className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:opacity-50">{previewPending ? 'Checking the file…' : 'Choose a course file…'}</button>
+    <button type="button" disabled={busy} onClick={() => void chooseAndPreview(scope)} className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:opacity-50">{previewPending ? 'Checking the file…' : 'Choose a course file…'}</button>
 
     {failure && <RetryAlert className="mt-4" message={failure.message} disabled={busy} retry={failedRetry} onDismiss={!busy ? dismissFeedback : undefined} />}
     {notice && (
@@ -123,14 +123,14 @@ export function ImportCourseFlow({ headingLevel, programId, onImported }: { head
       {blocked.length > 0 && preview.status !== 'applied' && <div role="group" aria-labelledby={`${ids}-blocked`} className="mt-4 rounded-xl border border-accent/25 bg-accent-muted/30 p-4">
         <PartHeading id={`${ids}-blocked`} className="text-sm font-semibold text-text-primary">{existing ? `This course is already on this computer${existing.existingTitle ? ` (${existing.existingTitle})` : ''}` : 'This file cannot be imported as it is'}</PartHeading>
         {blocked.some((item) => item !== existing) && <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-text-secondary">{blocked.filter((item) => item !== existing).map((item, index) => <li key={`${item.kind}:${item.existingId ?? ''}:${index}`}>{blockedReason(item)}</li>)}</ul>}
-        {choices.length > 0 && <><p className="mt-3 text-xs text-text-secondary">{existing ? 'Choose how to bring this version in. You review the result before anything is written.' : 'You can still bring it in this way:'}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{choices.map((value) => { const option = conflictPolicyOption(value); return <button key={value} type="button" disabled={busy} aria-label={option.label} aria-describedby={`${ids}-${value}`} onClick={() => void choosePolicy(api, client, value)} className={`rounded-xl border p-3 text-left disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${option.suggested ? 'border-accent bg-surface' : 'border-border-subtle bg-bg hover:border-border-default'}`}><span className="block text-xs font-semibold text-text-primary">{option.label}</span><span id={`${ids}-${value}`} className="mt-1 block text-xxs leading-4 text-text-muted">{option.description}</span></button>; })}</div></>}
+        {choices.length > 0 && <><p className="mt-3 text-xs text-text-secondary">{existing ? 'Choose how to bring this version in. You review the result before anything is written.' : 'You can still bring it in this way:'}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{choices.map((value) => { const option = conflictPolicyOption(value); return <button key={value} type="button" disabled={busy} aria-label={option.label} aria-describedby={`${ids}-${value}`} onClick={() => void choosePolicy(value)} className={`rounded-xl border p-3 text-left disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${option.suggested ? 'border-accent bg-surface' : 'border-border-subtle bg-bg hover:border-border-default'}`}><span className="block text-xs font-semibold text-text-primary">{option.label}</span><span id={`${ids}-${value}`} className="mt-1 block text-xxs leading-4 text-text-muted">{option.description}</span></button>; })}</div></>}
         {/* A block that clears by itself can be checked again, beside any choice that clears it now. */}
         {awaitsPreparation(preview)
-          ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-xs text-text-secondary">{choices.length > 0 ? 'Or check again' : 'Check again'} once it has finished preparing.</p><button type="button" disabled={busy} onClick={() => void choosePolicy(api, client, preview.conflictPolicy)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:opacity-50"><RefreshCw size={12} /> {previewPending ? 'Checking…' : 'Check again'}</button></div>
+          ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-xs text-text-secondary">{choices.length > 0 ? 'Or check again' : 'Check again'} once it has finished preparing.</p><button type="button" disabled={busy} onClick={() => void choosePolicy(preview.conflictPolicy)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:opacity-50"><RefreshCw size={12} /> {previewPending ? 'Checking…' : 'Check again'}</button></div>
           : choices.length === 0 && <p className="mt-3 text-xs text-text-secondary">None of the import choices can bring this file in.</p>}
       </div>}
 
-      {preview.status === 'pending' && <div className="mt-4 flex flex-wrap gap-2">{preview.canApply && <button type="button" disabled={busy} onClick={() => setApplyConfirm(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover disabled:opacity-40"><Check size={13} />Apply these changes</button>}<button type="button" disabled={busy} onClick={() => void abandonPreview(api, client)} className="h-8 rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-secondary shadow-control hover:border-border-strong hover:bg-surface-raised hover:text-text-primary disabled:opacity-50">Cancel preview</button>{!preview.canApply && blocked.length === 0 && <span className="self-center text-xxs text-warning-fg">This preview is not eligible to apply. Review its warnings and conflicts.</span>}</div>}
+      {preview.status === 'pending' && <div className="mt-4 flex flex-wrap gap-2">{preview.canApply && <button type="button" disabled={busy} onClick={() => setApplyConfirm(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover disabled:opacity-40"><Check size={13} />Apply these changes</button>}<button type="button" disabled={busy} onClick={() => void abandonPreview()} className="h-8 rounded-lg border border-border-default bg-surface px-3.5 text-xs font-medium text-text-secondary shadow-control hover:border-border-strong hover:bg-surface-raised hover:text-text-primary disabled:opacity-50">Cancel preview</button>{!preview.canApply && blocked.length === 0 && <span className="self-center text-xxs text-warning-fg">This preview is not eligible to apply. Review its warnings and conflicts.</span>}</div>}
       <Dialog
         open={applyConfirm}
         onOpenChange={(open) => {

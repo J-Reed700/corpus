@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import { useImportCourseStatus } from '@/features/learning/portability/usePortabilityOperations';
 
 /**
  * What a finished course import does to the workspace of `programId`: another
@@ -21,15 +21,14 @@ export function useImportedCourse({ programId, onOpenProgram, onReplaced }: {
     if (importedProgramId !== programId) { onOpenProgram(importedProgramId); return; }
     onReplaced();
   }, [onOpenProgram, onReplaced, programId]);
-  const importSeq = usePortabilityRunStore((state) => state.importFlow.importSeq);
-  const lastImported = usePortabilityRunStore((state) => state.importFlow.lastImported);
+  const { importSeq, lastImported, mountedCount } = useImportCourseStatus();
   const handledImportSeqRef = useRef(importSeq);
   useEffect(() => {
     if (importSeq <= handledImportSeqRef.current || !lastImported) return;
     handledImportSeqRef.current = importSeq;
-    if (usePortabilityRunStore.getState().importFlow.mountedCount === 0) {
+    if (mountedCount === 0) {
       handleImported(lastImported.programId);
     }
-  }, [handleImported, importSeq, lastImported]);
+  }, [handleImported, importSeq, lastImported, mountedCount]);
   return handleImported;
 }

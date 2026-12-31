@@ -1,22 +1,26 @@
 import { useEffect } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, FolderOpen, TriangleAlert } from 'lucide-react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { PackExportOptions, packOptionsReady } from '@/features/learning/portability/PackExportOptions';
-import { usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { RetryAlert } from '@/features/learning/portability/RetryAlert';
+import { useExportAllCourses } from '@/features/learning/portability/usePortabilityOperations';
 
 /** Every course, drafts included, one file each, into a folder Rust asks for. */
 export function ExportAllCourses() {
   const api = useApi();
-  const client = useQueryClient();
-  const state = usePortabilityRunStore((store) => store.exportAll);
-  const setOptions = usePortabilityRunStore((store) => store.setExportAllOptions);
-  const setError = usePortabilityRunStore((store) => store.setExportAllError);
-  const markMounted = usePortabilityRunStore((store) => store.markExportAllMounted);
-  const runExportAll = usePortabilityRunStore((store) => store.runExportAll);
+  const {
+    options,
+    pending,
+    result,
+    error,
+    retryEntry,
+    setOptions,
+    setError,
+    markMounted,
+    runExportAll,
+  } = useExportAllCourses();
 
   useEffect(() => {
     markMounted(true);
@@ -28,7 +32,6 @@ export function ExportAllCourses() {
     if (!opened.ok) setError(opened.error);
   };
 
-  const { options, pending, result, error, retryEntry } = state;
   const exported = result?.exported ?? [];
   const failed = result?.failed ?? [];
   const total = exported.length + failed.length;
@@ -36,9 +39,9 @@ export function ExportAllCourses() {
   return <section aria-labelledby="export-all-heading" data-testid="export-all-courses" className="min-w-0 rounded-xl border border-border-subtle bg-surface p-4 sm:p-6">
     <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-muted text-accent"><Archive size={16} /></span><div><p className="text-xxs font-semibold uppercase tracking-[.16em] text-accent">Backup</p><h2 id="export-all-heading" className="mt-1 font-sans text-xl font-semibold tracking-tight text-text-primary">Export all courses</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Saves every course, drafts included, as its own file in a folder you choose. Keep the folder as a backup, or import the files on another computer to carry on there.</p><p className="mt-2 max-w-2xl text-xs leading-5 text-text-muted">Lesson notes and unsaved lab drafts stay on this computer. They are not part of the files.</p></div></div>
     <PackExportOptions value={options} onChange={setOptions} />
-    <button type="button" disabled={pending || !packOptionsReady(options)} onClick={() => void runExportAll(api, client)} className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover disabled:opacity-50"><FolderOpen size={14} />{pending ? 'Exporting courses…' : 'Choose folder and export'}</button>
+    <button type="button" disabled={pending || !packOptionsReady(options)} onClick={() => void runExportAll()} className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action hover:bg-action-hover disabled:opacity-50"><FolderOpen size={14} />{pending ? 'Exporting courses…' : 'Choose folder and export'}</button>
 
-    {error && <RetryAlert className="mt-4" message={error} disabled={pending} retry={retryEntry ? { label: 'Retry same export', run: () => void runExportAll(api, client, retryEntry) } : undefined} />}
+    {error && <RetryAlert className="mt-4" message={error} disabled={pending} retry={retryEntry ? { label: 'Retry same export', run: () => void runExportAll(retryEntry) } : undefined} />}
 
     {result && (total === 0
       ? <p role="status" className="mt-5 rounded-xl border border-dashed border-border-default p-4 text-sm text-text-muted">There are no courses to export yet.</p>

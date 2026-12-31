@@ -3,12 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { support, sufficiency, thirtyThreeClaims, tried, waitingOnSource } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { review, teachingFinding, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { whyItWaits } from '@/features/learning/lessons/review/claimReviewCopy';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { support, sufficiency, thirtyThreeClaims, tried, waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { review, teachingFinding, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
-import { resetLessonAuditStore } from '@/features/learning/lessons/review/lessonAuditStore';
-import { resetSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import type { ClaimExcerptDto, ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 import { useEditorStore } from '@/shared/edits/editorStore';
 
@@ -45,8 +43,6 @@ const counts = (queued: number) => ({ verified: 12, confirmed: 0, queued, open: 
 describe('Claim review screen', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetLessonAuditStore();
-    resetSourceRecheckStore();
     useEditorStore.setState({ current: null, next: null });
     api.audit.mockResolvedValue(ok(null));
     api.plan.mockResolvedValue(ok({ jobs: [] }));

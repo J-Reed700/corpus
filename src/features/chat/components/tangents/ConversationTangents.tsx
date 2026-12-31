@@ -4,7 +4,6 @@ import { ArrowLeft, GitBranch, Loader2, Pencil, X } from 'lucide-react';
 
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
-import type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
 import { useConversationTangentsQuery, useCreateTangentMutation } from '@/features/chat/hooks/useConversationTangents';
 import { useRenameConversation } from '@/features/chat/hooks/useRenameConversation';
 import { conversationUiStore, useConversationUiStore } from '@/features/chat/stores/conversationUiStore';
@@ -17,7 +16,9 @@ import { TangentDock, TangentExpandButton } from './TangentDock';
 import { TangentPanel } from './TangentPanel';
 import { TangentSelectionContext, type TangentSelectionData } from './TangentSelection';
 
-import './tangents.css';
+import type { ChatPanelProps } from './types';
+
+import '@/shared/styles/tangents.css';
 
 /** Mounted once in ChatPanel, so Chat and Explorer share the whole feature. */
 export function ConversationTangents({ conversationId, conversationTitle, chat, children }: {

@@ -7,7 +7,6 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
-import { resetSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import { SOURCE_PAGE_SIZE_KEY, SourcesPanel } from '@/features/learning/sources/SourcesPanel';
 import { useAddLearningWebSource } from '@/features/learning/sources/useLearningSources';
 import { learningProgramKey, LEARNING_PROGRAMS_KEY } from '@/features/learning/workspace/useLearningStudio';
@@ -79,7 +78,6 @@ function renderSources(initial = workspace, openedVersion = version, onOpenRevie
 describe('Learning Studio Sources workspace', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetSourceRecheckStore();
     useCitationDisplayStore.setState({ visible: true });
     useReaderStore.setState({ session: null, resolvedLocations: new Map() });
     mocks.documents.mockReturnValue([doc]);

@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 
 import { Button, Checkbox, Switch } from '@/components/ui';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
-import type { JsonValue, LocalModelConfigDto } from '@/lib/bindings';
+import type { LocalModelConfigDto } from '@/lib/bindings';
 import { ROLES } from '@/shared/settings/roleConfig';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
@@ -133,7 +133,7 @@ export function LocalModelConfigModal({
         updates: {
           localModelConfigs: nextConfigs,
           ...(!rememberSettings ? { localContextWindow: globalContext } : {}),
-        } as unknown as Record<string, JsonValue>,
+        },
       });
 
       onClose();

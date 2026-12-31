@@ -6,8 +6,11 @@
  * missing ETA) that only matter to the drawer and its indicators.
  */
 
+import { basename } from '@/shared/formatting/path';
 import type { DownloadState } from '@/types/models/downloads';
 import { formatBytes, formatEta as canonicalFormatEta } from '@/utils/formatting/formatters';
+
+export { basename };
 
 /** Bytes-per-second rendered as a transfer rate, e.g. `1.2 MB/s`. */
 export function formatSpeed(bytesPerSecond: number): string {
@@ -50,12 +53,6 @@ export function normalizePercentage(
     return Math.min(100, Math.max(0, (bytesDownloaded / totalBytes) * 100));
   }
   return null;
-}
-
-/** Filename portion of a destination path, used as the display label. */
-export function basename(destination: string): string {
-  const parts = destination.split(/[\\/]/);
-  return parts[parts.length - 1] || destination;
 }
 
 export const STATE_LABELS: Record<DownloadState, string> = {

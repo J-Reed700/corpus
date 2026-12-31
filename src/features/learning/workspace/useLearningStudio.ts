@@ -35,7 +35,12 @@ import {
 } from '@/shared/queryKeys/learningQueryKeys';
 import type { ApiFailure } from '@/types/api/result';
 
-import { acknowledgedOutcomes, idleOutlineOperation, type OutlineOperationState } from './outlineOperationState';
+import {
+  acknowledgedOutcomes,
+  builderFocusState,
+  idleOutlineOperation,
+  type OutlineOperationState,
+} from './outlineOperationState';
 
 export { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 
@@ -86,6 +91,7 @@ export function useGenerateLearningProgram() {
     },
   );
 }
+
 export function useRepairLearningOutline(programId: string) {
   const api = useApi();
   const key = useMemo(() => learningRepairOutlineKey(programId), [programId]);
@@ -95,6 +101,7 @@ export function useRepairLearningOutline(programId: string) {
     { kind: 'repair', programId },
   );
 }
+
 /** How often the backend's runs are read while a run is followed without a live channel to it. */
 const RUNS_POLL_MS = 1500;
 /** The least time between refreshes of the course a running operation is writing. */
@@ -136,9 +143,11 @@ function adoptRun(sync: OutlineSync, run: LearningOutlineRunDto, current: Outlin
     finishedProgramId: null,
     goal: run.goal ?? current?.goal ?? null,
     courseDepth: run.courseDepth ?? current?.courseDepth ?? null,
-    builderFocused: sync.scope.kind === 'generate' ? (sameRun ? current.builderFocused : true) : false,
     hasLiveChannel: false,
   });
+  if (sync.scope.kind === 'generate' && !sameRun) {
+    builderFocusState.set(sync.client, () => true);
+  }
   const { programId } = run.progress;
   if (programId && sync.hydrated.current !== programId) {
     sync.hydrated.current = programId;
@@ -158,7 +167,10 @@ function endRun(sync: OutlineSync, requestId: string, outcome: LearningOutlineOu
     void sync.client.invalidateQueries({ queryKey: LEARNING_PROGRAMS_KEY });
     void sync.client.invalidateQueries({ queryKey: learningProgramKey(outcome.programId) });
     void sync.planTopics(outcome.programId);
-    sync.update(requestId, { ...ended, builderFocused: false, finishedProgramId: outcome.programId });
+    if (sync.scope.kind === 'generate') {
+      builderFocusState.set(sync.client, () => false);
+    }
+    sync.update(requestId, { ...ended, finishedProgramId: outcome.programId });
   } else {
     void sync.client.invalidateQueries({ queryKey: LEARNING_PROGRAMS_KEY });
     sync.update(requestId, ended);
@@ -173,13 +185,15 @@ function reportMissedFailure(sync: OutlineSync, current: OutlineOperationState |
     .find((outcome) => outcomeInScope(sync.scope, outcome) && !outcome.cancelled && Boolean(outcome.error) && !reported.has(outcome.requestId));
   if (!missed?.error) return;
   reported.add(missed.requestId);
+  if (sync.scope.kind === 'generate') {
+    builderFocusState.set(sync.client, () => true);
+  }
   sync.client.setQueryData<OutlineOperationState>(sync.key, {
     ...(current ?? idleOutlineOperation),
     requestId: null,
     isPending: false,
     cancelling: false,
     hasLiveChannel: false,
-    builderFocused: sync.scope.kind === 'generate',
     error: recordedError(missed.error),
   });
 }
@@ -240,11 +254,15 @@ function useOutlineOperation<T>(
   const api = useApi();
   const client = useQueryClient();
   const { kind, programId, getMeta } = descriptor;
-  // IPC outlives the panel that started it. Keep its observable state with the
-  // backend cache so reopening the draft rejoins the same request and cancel ID.
+  // IPC outlives the panel that started it. Keep its backend operation state
+  // with the query cache so reopening the draft rejoins the same request and
+  // cancel ID, while UI focus (`builderFocused`) lives in UI state.
   const { data: operation = idleOutlineOperation } = useQuery<OutlineOperationState>({
     queryKey: key, queryFn: skipToken, initialData: idleOutlineOperation, gcTime: Infinity,
   });
+  const focused = builderFocusState.useSelector(client, (value) => value);
+  const builderFocused = kind === 'generate' ? focused : false;
+
   const planTopics = useCallback(async (targetProgramId: string) => {
     try {
       client.setQueryData(learningCoursePlanKey(targetProgramId), unwrap(await api.planLearningCourse({ programId: targetProgramId })));
@@ -266,13 +284,15 @@ function useOutlineOperation<T>(
       let firstSeenProgramId: string | null = null;
       let lastRefresh = 0;
       const meta = getMeta?.(request);
+      if (kind === 'generate') {
+        builderFocusState.set(client, () => true);
+      }
       client.setQueryData<OutlineOperationState>(key, {
         ...idleOutlineOperation,
         requestId,
         isPending: true,
         goal: meta?.goal ?? null,
         courseDepth: meta?.courseDepth ?? null,
-        builderFocused: kind === 'generate',
         hasLiveChannel: true,
       });
       try {
@@ -295,12 +315,14 @@ function useOutlineOperation<T>(
         } }));
         acknowledgedOutcomes(client).add(requestId);
         client.setQueryData(learningProgramKey(program.summary.id), program);
+        if (kind === 'generate') {
+          builderFocusState.set(client, () => false);
+        }
         updateOperation(requestId, {
           requestId: null,
           isPending: false,
           cancelling: false,
           finishedProgramId: program.summary.id,
-          builderFocused: false,
           hasLiveChannel: false,
         });
         return program;
@@ -340,27 +362,43 @@ function useOutlineOperation<T>(
   const resetMutation = mutation.reset;
   const reset = useCallback(() => {
     resetMutation();
-    if (!client.getQueryData<OutlineOperationState>(key)?.isPending) client.setQueryData(key, idleOutlineOperation);
-  }, [client, key, resetMutation]);
-  const setBuilderFocused = useCallback((focused: boolean) => {
-    client.setQueryData<OutlineOperationState>(key, (current) => {
-      const base = current ?? idleOutlineOperation;
-      return base.builderFocused === focused ? base : { ...base, builderFocused: focused };
-    });
-  }, [client, key]);
+    if (!client.getQueryData<OutlineOperationState>(key)?.isPending) {
+      client.setQueryData(key, idleOutlineOperation);
+      if (kind === 'generate') {
+        builderFocusState.set(client, () => false);
+      }
+    }
+  }, [client, key, kind, resetMutation]);
+  const setBuilderFocused = useCallback((nextFocused: boolean) => {
+    if (kind === 'generate') {
+      builderFocusState.set(client, () => nextFocused);
+    }
+  }, [client, kind]);
   const clearFinished = useCallback(() => {
+    if (kind === 'generate') {
+      builderFocusState.set(client, () => false);
+    }
     client.setQueryData<OutlineOperationState>(key, (current) => {
-      if (!current || (current.finishedProgramId === null && !current.builderFocused)) return current;
-      return { ...current, finishedProgramId: null, builderFocused: false };
+      if (!current || current.finishedProgramId === null) return current;
+      return { ...current, finishedProgramId: null };
     });
-  }, [client, key]);
+  }, [client, key, kind]);
   const dismissError = useCallback(() => {
     client.setQueryData<OutlineOperationState>(key, (current) => {
       if (!current || current.isPending || current.error === null) return current;
       return { ...current, error: null };
     });
   }, [client, key]);
-  return { ...mutation, ...operation, cancel, reset, setBuilderFocused, clearFinished, dismissError };
+  return {
+    ...mutation,
+    ...operation,
+    builderFocused,
+    cancel,
+    reset,
+    setBuilderFocused,
+    clearFinished,
+    dismissError,
+  };
 }
 
 export function useAcceptLearningProgram() {

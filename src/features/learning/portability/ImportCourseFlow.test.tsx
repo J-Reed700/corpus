@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CONFLICT_POLICIES } from '@/features/learning/portability/conflictPolicies';
 import { ImportCourseFlow } from '@/features/learning/portability/ImportCourseFlow';
-import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import { IMPORT_PREVIEW_MUTATION_KEY } from '@/features/learning/portability/usePortabilityOperations';
 import { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 import { deferred } from '@/tests/helpers/deferred';
 
@@ -46,8 +46,7 @@ function respondByPolicy(byPolicy: Record<string, Record<string, unknown>>) {
   });
 }
 
-function renderFlow() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+function renderFlow(client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } })) {
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return { client, invalidate, ...render(<ImportCourseFlow headingLevel={2} onImported={mocks.onImported} />, { wrapper }) };
@@ -56,7 +55,6 @@ function renderFlow() {
 describe('Importing a course onto this computer', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPortabilityRunStore();
     mocks.open.mockResolvedValue('/Volumes/USB/field-biology.sourcework-learning');
     mocks.flush.mockResolvedValue(true);
     respondByPolicy({});
@@ -305,13 +303,14 @@ describe('Importing a course onto this computer', () => {
     const user = userEvent.setup();
     const previewDefer = deferred<ReturnType<typeof ok>>();
     mocks.preview.mockReturnValueOnce(previewDefer.promise);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
 
-    const view1 = renderFlow();
+    const view1 = renderFlow(client);
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     expect(screen.getByRole('button', { name: 'Checking the file…' })).toBeDisabled();
     view1.unmount();
 
-    const view2 = renderFlow();
+    const view2 = renderFlow(client);
     expect(screen.getByRole('button', { name: 'Checking the file…' })).toBeDisabled();
     await act(async () => {
       previewDefer.resolve(ok(workspace('course-1', [previewOf({ previewId: mocks.preview.mock.calls[0][0].previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' })])));
@@ -330,7 +329,7 @@ describe('Importing a course onto this computer', () => {
     });
     expect(mocks.onImported).not.toHaveBeenCalled();
 
-    const view3 = renderFlow();
+    const view3 = renderFlow(client);
     expect(screen.getByRole('status')).toHaveTextContent('“Field biology” is ready on this computer.');
     expect(mocks.apply).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Open course' }));
@@ -342,15 +341,15 @@ describe('Importing a course onto this computer', () => {
     const user = userEvent.setup();
     const applyDefer = deferred<ReturnType<typeof ok>>();
     mocks.apply.mockReturnValueOnce(applyDefer.promise);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
 
-    const view1 = renderFlow();
+    const view1 = renderFlow(client);
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     await user.click(await screen.findByRole('button', { name: 'Apply these changes' }));
     await user.click(screen.getByRole('button', { name: 'Confirm import' }));
     view1.unmount();
 
     const onImportedMount2 = vi.fn();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <ImportCourseFlow headingLevel={2} onImported={onImportedMount2} />
@@ -419,14 +418,19 @@ describe('Importing a course onto this computer', () => {
     respondByPolicy({ merge_safe: { conflicts: [conflict('program')], canApply: false } });
     const cancelDeferred = deferred<ReturnType<typeof ok>>();
     const previewDeferred = deferred<ReturnType<typeof ok>>();
-    renderFlow();
+    const { client } = renderFlow();
 
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     await screen.findByRole('heading', { level: 3, name: 'Field biology' });
 
-    const seenPendingActions: Array<string | null> = [];
-    const unsubscribe = usePortabilityRunStore.subscribe((state) => {
-      seenPendingActions.push(state.importFlow.pendingAction);
+    const seenPendingStates: boolean[] = [];
+    const unsubscribe = client.getMutationCache().subscribe(() => {
+      seenPendingStates.push(
+        client
+          .getMutationCache()
+          .findAll({ mutationKey: IMPORT_PREVIEW_MUTATION_KEY, exact: true, status: 'pending' })
+          .length > 0,
+      );
     });
     mocks.cancel.mockReturnValueOnce(cancelDeferred.promise);
     mocks.preview.mockReturnValueOnce(previewDeferred.promise);
@@ -441,14 +445,21 @@ describe('Importing a course onto this computer', () => {
       });
 
       await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
-      // pendingAction must never drop to null between cancel completion and the follow-up preview.
-      expect(seenPendingActions).not.toContain(null);
+      // The import-preview mutation must stay pending across cancel completion and follow-up preview.
+      expect(seenPendingStates.length).toBeGreaterThan(0);
+      expect(seenPendingStates).not.toContain(false);
 
       await act(async () => {
         previewDeferred.resolve(ok(workspace('course-1', [previewOf(mocks.preview.mock.calls[1][0], { canApply: true })])));
         await Promise.resolve();
       });
-      await waitFor(() => expect(usePortabilityRunStore.getState().importFlow.pendingAction).toBeNull());
+      await waitFor(() =>
+        expect(
+          client
+            .getMutationCache()
+            .findAll({ mutationKey: IMPORT_PREVIEW_MUTATION_KEY, exact: true, status: 'pending' }),
+        ).toHaveLength(0),
+      );
     } finally {
       unsubscribe();
     }

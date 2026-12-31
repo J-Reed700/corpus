@@ -11,6 +11,7 @@ import { ApiProvider } from '@/contexts/ApiContext';
 import { GENERAL_SPACE_ID } from '@/features/spaces/model/spaces';
 import VaultAPI from '@/lib/api/api';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
+import { conversationDraftKey, readDraft, useDraftStore } from '@/shared/drafts/drafts';
 import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import { deferred } from '@/tests/helpers/deferred';
 
@@ -87,11 +88,11 @@ const address = () => screen.getByTestId('location').dataset.address;
 const makeStore = (overrides: Record<string, unknown> = {}) => ({
   loadConversations: vi.fn().mockResolvedValue(undefined),
   loadSpaces: vi.fn().mockResolvedValue(undefined),
+  setSelectedSpace: vi.fn(),
   selectConversation: vi.fn().mockResolvedValue(undefined),
   createConversation: vi.fn().mockResolvedValue(undefined),
   activeConversationId: null,
   conversations: [],
-  setComposerDraft: vi.fn(),
   loadConversationLinkedDocuments: vi.fn().mockResolvedValue(undefined),
   ...overrides,
 });
@@ -104,9 +105,11 @@ describe('ChatView', () => {
     h.fetchDownloadedModels.mockResolvedValue(undefined);
     h.scrollToMessage.mockReturnValue(undefined);
     localStorage.removeItem('chat.sidebar.collapsed');
+    useDraftStore.setState({ drafts: {} });
   });
 
   afterEach(() => {
+    useDraftStore.setState({ drafts: {} });
     vi.unstubAllGlobals();
   });
 
@@ -201,30 +204,41 @@ describe('ChatView', () => {
     expect(search()).toBe('?tab=x');
   });
 
-  it('quotes a quote in router state into the composer, line by line', () => {
+  it('quotes a quote in router state directly into the active conversation draft, line by line', () => {
+    h.store = makeStore({ activeConversationId: 'c1' });
     renderView(withQuote('The Nile floods\nevery summer'));
-    expect(h.store.setComposerDraft).toHaveBeenCalledWith('> The Nile floods\n> every summer\n\n');
+    expect(readDraft(conversationDraftKey('c1'))).toBe('> The Nile floods\n> every summer\n\n');
     expect(search()).toBe('');
   });
 
+  it('parks a quote in router state when no conversation is active yet and writes it once one opens', () => {
+    const view = renderView(withQuote('Wait for thread'));
+    expect(useDraftStore.getState().drafts).toEqual({});
+    h.store = { ...h.store, activeConversationId: 'c7' };
+    view.rerender(<ChatView createFlashcards={createFlashcards} />);
+    expect(readDraft(conversationDraftKey('c7'))).toBe('> Wait for thread\n\n');
+  });
+
   it('ignores a blank quote and keeps a quote with a percent sign', () => {
+    h.store = makeStore({ activeConversationId: 'c1' });
     const { unmount } = renderView(withQuote('  '));
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
+    expect(readDraft(conversationDraftKey('c1'))).toBe('');
     unmount();
     renderView(withQuote('Yields rose 100%'));
-    expect(h.store.setComposerDraft).toHaveBeenCalledWith('> Yields rose 100%\n\n');
+    expect(readDraft(conversationDraftKey('c1'))).toBe('> Yields rose 100%\n\n');
   });
 
   it('quotes a passage containing a percent escape exactly as captured', () => {
+    h.store = makeStore({ activeConversationId: 'c1' });
     const passage = 'See https://example.org/field%20notes for the survey';
     renderView(withQuote(passage));
-    expect(h.store.setComposerDraft).toHaveBeenCalledWith(`> ${passage}\n\n`);
+    expect(readDraft(conversationDraftKey('c1'))).toBe(`> ${passage}\n\n`);
   });
 
   it('quotes a long passage whole', () => {
+    h.store = makeStore({ activeConversationId: 'c1' });
     renderView(withQuote('a'.repeat(2500)));
-    const draft = (h.store.setComposerDraft as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
-    expect(draft).toBe(`> ${'a'.repeat(2500)}\n\n`);
+    expect(readDraft(conversationDraftKey('c1'))).toBe(`> ${'a'.repeat(2500)}\n\n`);
   });
 
   it('parks location.state.quote on ?new=1 until the new conversation lands instead of clobbering the previous one', async () => {
@@ -235,25 +249,21 @@ describe('ChatView', () => {
     });
     const view = renderView({ pathname: '/chat', search: '?new=1', state: { quote: 'First line\nSecond line' } });
     expect(h.store.createConversation).toHaveBeenCalledTimes(1);
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
+    expect(readDraft(conversationDraftKey('old'))).toBe('');
 
     // Switching to another thread while create is still in flight must not receive the quote.
     h.store = { ...h.store, activeConversationId: 'other' };
     view.rerender(<ChatView createFlashcards={createFlashcards} />);
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
+    expect(readDraft(conversationDraftKey('other'))).toBe('');
 
     await act(async () => {
       creating.resolve('fresh');
       await creating.promise;
     });
-    // Still on 'other' until 'fresh' becomes active: bound strictly to 'fresh'.
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
-
-    h.store = { ...h.store, activeConversationId: 'fresh' };
-    view.rerender(<ChatView createFlashcards={createFlashcards} />);
-    await waitFor(() =>
-      expect(h.store.setComposerDraft).toHaveBeenCalledWith('> First line\n> Second line\n\n'),
-    );
+    // Written strictly to the new conversation's draft key, never clobbering 'old' or 'other'.
+    expect(readDraft(conversationDraftKey('old'))).toBe('');
+    expect(readDraft(conversationDraftKey('other'))).toBe('');
+    expect(readDraft(conversationDraftKey('fresh'))).toBe('> First line\n> Second line\n\n');
   });
 
   it('clears parked quote and documentId when ?new=1 creation fails so later clicks are never hijacked', async () => {
@@ -264,7 +274,7 @@ describe('ChatView', () => {
     });
     h.linkDocumentToSpace.mockResolvedValue({ ok: true, data: null });
     const view = renderView({ pathname: '/chat', search: '?new=1&documentId=d1', state: { quote: 'Captured text' } });
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
+    expect(useDraftStore.getState().drafts).toEqual({});
     expect(h.linkDocumentToSpace).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -275,7 +285,7 @@ describe('ChatView', () => {
     h.store = { ...h.store, activeConversationId: 'clicked-later', conversations: [{ id: 'clicked-later', spaceId: null }] };
     view.rerender(<ChatView createFlashcards={createFlashcards} />);
     await act(async () => {});
-    expect(h.store.setComposerDraft).not.toHaveBeenCalled();
+    expect(readDraft(conversationDraftKey('clicked-later'))).toBe('');
     expect(h.linkDocumentToSpace).not.toHaveBeenCalled();
   });
 

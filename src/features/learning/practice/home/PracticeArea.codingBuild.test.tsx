@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import { programSession } from '@/features/learning/practice/kinds/program/__tests__/fixtures';
-import { resetCodingBuildStore, useCodingBuildStore } from '@/features/learning/practice/kinds/program/codingBuildStore';
+import {
+  discardCodingBuild,
+  ensureCodingBuild,
+  getCodingBuildHandle,
+} from '@/features/learning/practice/kinds/program/useCodingBuild';
 import type * as Wire from '@/lib/bindings';
 
 import { PracticeArea } from './PracticeArea';
@@ -39,12 +43,6 @@ vi.mock('@/shared/jobs/jobs', () => ({
   },
   useJobStatus: (subscriber: (job: Wire.JobDto) => void) => {
     mocks.subscribers.add(subscriber);
-  },
-  onJobStatus: (subscriber: (job: Wire.JobDto) => void) => {
-    mocks.subscribers.add(subscriber);
-    return () => {
-      mocks.subscribers.delete(subscriber);
-    };
   },
 }));
 vi.mock('@/features/learning/practice/kinds/program/programApi', () => ({
@@ -82,6 +80,8 @@ vi.mock('@/features/learning/practice/practical/PracticalWorkbenchPanel', () => 
 vi.mock('@/features/learning/drills/CourseDrillsPanel', () => ({
   CourseDrillsPanel: () => null,
 }));
+
+const ok = <T,>(data: T) => ({ ok: true as const, data });
 
 const lesson = { id: 'lesson-1', title: 'Lesson 1' } as Wire.LearningLessonDto;
 const program = {
@@ -126,18 +126,20 @@ function Harness() {
 
 function renderArea() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <Harness />
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <Harness />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
-describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () => {
+describe('PracticeArea coding build lifecycle (real CodingEntry + TanStack Query)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
-    resetCodingBuildStore();
     mocks.subscribers.clear();
     mocks.openedSessions = [];
     mocks.listJobs.mockResolvedValue({ ok: true, data: [] });
@@ -159,6 +161,7 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
       expect(mocks.startBuild).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({ programId: 'course-1', difficulty: 'easy', form: 'build' }),
+        expect.anything(),
       ),
     );
 
@@ -170,7 +173,8 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
     await screen.findByTestId('practice-home');
     expect(screen.queryByRole('region', { name: 'Coding build status' })).not.toBeInTheDocument();
     // The abandoned build is stopped on the backend, not only hidden.
-    expect(mocks.cancelBuild).toHaveBeenCalledExactlyOnceWith('job-old');
+    expect(mocks.cancelBuild).toHaveBeenCalledTimes(1);
+    expect(mocks.cancelBuild).toHaveBeenCalledWith('job-old', expect.anything());
 
     const cardAfterCancel = screen.getByTestId('card-code');
     await user.selectOptions(within(cardAfterCancel).getByRole('combobox', { name: 'Difficulty' }), 'hard');
@@ -181,21 +185,22 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
       expect(mocks.startBuild).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({ programId: 'course-1', difficulty: 'hard', form: 'repair' }),
+        expect.anything(),
       ),
     );
   });
 
   it('does not let a stale ready coding handle hijack a later coding start', async () => {
     const user = userEvent.setup();
-    let resolveOldSession!: (value: ReturnType<typeof programSession>) => void;
+    let resolveOldSession!: (value: { ok: true; data: ReturnType<typeof programSession> }) => void;
     mocks.startBuild
       .mockResolvedValueOnce({ jobId: 'job-old' })
       .mockResolvedValueOnce({ jobId: 'job-new' });
     mocks.startSession
       .mockImplementationOnce(() => new Promise((resolve) => { resolveOldSession = resolve; }))
-      .mockResolvedValueOnce(programSession({ sessionId: 'session-new' }));
+      .mockResolvedValueOnce(ok(programSession({ sessionId: 'session-new' })));
 
-    renderArea();
+    const { client } = renderArea();
     const codeCard = await screen.findByTestId('card-code');
     await user.click(within(codeCard).getByRole('button', { name: 'Start Code' }));
     await waitFor(() => expect(mocks.startBuild).toHaveBeenCalledTimes(1));
@@ -208,10 +213,10 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
 
     // Old session becomes ready while user is on PracticeHome.
     await act(async () => {
-      resolveOldSession(programSession({ sessionId: 'session-old' }));
+      resolveOldSession(ok(programSession({ sessionId: 'session-old' })));
     });
     await waitFor(() =>
-      expect(useCodingBuildStore.getState().handles['course-1']?.phase).toEqual({ kind: 'ready', sessionId: 'session-old' }),
+      expect(getCodingBuildHandle(client, 'course-1')?.phase).toEqual({ kind: 'ready', sessionId: 'session-old' }),
     );
     expect(screen.getByRole('region', { name: 'Coding build status' })).toHaveTextContent('Your coding problem is ready.');
 
@@ -221,7 +226,7 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
     await user.click(within(cardAgain).getByRole('button', { name: 'Start Code' }));
 
     await waitFor(() => expect(mocks.startBuild).toHaveBeenCalledTimes(2));
-    expect(mocks.startBuild).toHaveBeenLastCalledWith(expect.objectContaining({ difficulty: 'hard' }));
+    expect(mocks.startBuild).toHaveBeenLastCalledWith(expect.objectContaining({ difficulty: 'hard' }), expect.anything());
     expect(mocks.openedSessions).not.toContain('session-old');
     expect(screen.queryByText('Session session-old')).not.toBeInTheDocument();
 
@@ -230,6 +235,7 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
   });
 
   it('cancels and ignores an abandoned build job if discardBuild fires while startBuild is still in flight', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     let resolveAbandonedStart!: (value: { jobId: string }) => void;
     mocks.startBuild
       .mockImplementationOnce(() => new Promise<{ jobId: string }>((resolve) => { resolveAbandonedStart = resolve; }))
@@ -239,12 +245,12 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
       .mockResolvedValue({ ok: true, data: [buildJob({ id: 'job-abandoned', status: 'running' })] });
 
     const choice = { form: 'build' as const, language: 'python', difficulty: 'easy' as const, setting: 'coached' as const };
-    const firstBuild = useCodingBuildStore.getState().ensureBuild('course-1', choice);
+    const firstBuild = ensureCodingBuild(client, 'course-1', choice);
     await waitFor(() => expect(mocks.startBuild).toHaveBeenCalledTimes(1));
 
     // Discard before startBuild returns its job ID, then immediately start a second build.
-    useCodingBuildStore.getState().discardBuild('course-1');
-    const secondBuild = useCodingBuildStore.getState().ensureBuild('course-1', { ...choice, difficulty: 'hard' });
+    discardCodingBuild(client, 'course-1');
+    const secondBuild = ensureCodingBuild(client, 'course-1', { ...choice, difficulty: 'hard' });
 
     // Resolving the abandoned startBuild must cancel its job ID and record it in ignoredJobIds
     // BEFORE the second build calls listJobs, so it can never re-attach to job-abandoned.
@@ -253,8 +259,9 @@ describe('PracticeArea coding build lifecycle (real CodingEntry + store)', () =>
       await Promise.all([firstBuild, secondBuild]);
     });
 
-    expect(mocks.cancelBuild).toHaveBeenCalledExactlyOnceWith('job-abandoned');
+    expect(mocks.cancelBuild).toHaveBeenCalledTimes(1);
+    expect(mocks.cancelBuild).toHaveBeenCalledWith('job-abandoned', expect.anything());
     expect(mocks.startBuild).toHaveBeenCalledTimes(2);
-    expect(useCodingBuildStore.getState().handles['course-1']?.jobId).toBe('job-fresh');
+    expect(getCodingBuildHandle(client, 'course-1')?.jobId).toBe('job-fresh');
   });
 });

@@ -10,10 +10,8 @@ import { EntryFromConversation } from '@/features/journal/components/EntryFromCo
 import { EntryHeader } from '@/features/journal/components/EntryHeader';
 import { EntryHighlightsStrip } from '@/features/journal/components/EntryHighlightsStrip';
 import { JournalContextRail } from '@/features/journal/components/JournalContextRail';
+import { useJournalEditorContext } from '@/features/journal/components/JournalEditorContext';
 import { JournalFormattingPill } from '@/features/journal/components/JournalFormattingPill';
-import type { SynthesisScope, WeekCandidateCounts } from '@/features/journal/components/SynthesizePopover';
-import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
-import type { JournalSourceSummary } from '@/features/journal/hooks/useJournalSources';
 import { journalCitationMap, toJournalCitationSource } from '@/features/journal/model/journalCitationSources';
 import {
   type CitationHover,
@@ -26,66 +24,15 @@ import { FilePreviewModal } from '@/features/reading/viewers';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
 import { cn } from '@/lib/dom/utils';
+import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
-import type { SnapshotMessage, WorkspaceNote } from '@/types/api/dailyNotes';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
 
 import type { Editor } from '@tiptap/react';
 
 import './journal-editor.css';
 
-interface EntryEditorProps {
-  activeNote: WorkspaceNote | null;
-  isLoadingNote: boolean;
-  loadError: string | null;
-  saveError: string | null;
-  hasPendingChanges: boolean;
-  isSaving: boolean;
-  onSaveNow: () => void;
-  onUpdateNoteContent: (content: string) => void;
-  onAddHighlight: (text: string) => void;
-  onRemoveHighlight: (highlightId: string) => void;
-  pinnedHighlightIds: Set<string>;
-  onTogglePinnedHighlight: (highlightId: string) => void;
-  journalName: string;
-  /** Title of the page being edited, so the reader knows which one it is. */
-  pageTitle: string | null;
-  /** True when that title is just this journal's default page name. */
-  isDefaultPage: boolean;
-  /** A page that was just made: put the caret in its title. */
-  autoFocusTitle?: boolean;
-  onRenamePage: (title: string) => void;
-  /** Opens another page of this journal. */
-  onOpenPage: (noteId: string) => void;
-  selectedEntry: JournalEntrySummary | null;
-  selectedEntryMessages: SnapshotMessage[];
-  selectedEntryLoading: boolean;
-  pinnedEntryCount: number;
-  deckCount: number;
-  crossEntrySources: JournalSourceSummary[];
-  crossEntryLoading: boolean;
-  scannedConversationCount: number;
-  onJumpToEntry: (entryId: string) => void;
-  onSynthesize: (scope: SynthesisScope) => Promise<boolean>;
-  weekCandidates?: WeekCandidateCounts;
-  onNotify: (tone: 'info' | 'success' | 'error', message: string) => void;
-  /** Monotonic signal incremented on explicit conversation picks to open the Context Inspector. */
-  openContextRequest?: number;
-}
-
 const CONTEXT_RAIL_KEY = 'journal.contextRail.open';
-
-function readRailOpen(): boolean {
-  // Default collapsed so the writing canvas opens with generous editorial
-  // measure; users can toggle the Context Inspector any time via ⌘. or the
-  // top-bar control.
-  if (window.matchMedia('(max-width: 1023px)').matches) return false;
-  try {
-    return localStorage.getItem(CONTEXT_RAIL_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 function countWords(markdown: string): number {
   if (!markdown) return 0;
@@ -106,59 +53,69 @@ function countWords(markdown: string): number {
  * Synthesize. The rail can be put away (⌘.) when the page wants the room.
  * Spec §5, §6.
  */
-export function EntryEditor({
-  activeNote,
-  isLoadingNote,
-  loadError,
-  saveError,
-  hasPendingChanges,
-  isSaving,
-  onSaveNow,
-  onUpdateNoteContent,
-  onAddHighlight,
-  onRemoveHighlight,
-  pinnedHighlightIds,
-  onTogglePinnedHighlight,
-  journalName,
-  pageTitle,
-  isDefaultPage,
-  autoFocusTitle = false,
-  onRenamePage,
-  onOpenPage,
-  selectedEntry,
-  selectedEntryMessages,
-  selectedEntryLoading,
-  pinnedEntryCount,
-  deckCount,
-  crossEntrySources,
-  crossEntryLoading,
-  scannedConversationCount,
-  onJumpToEntry,
-  onSynthesize,
-  weekCandidates,
-  onNotify,
-  openContextRequest = 0,
-}: EntryEditorProps) {
+export function EntryEditor() {
+  const {
+    note: {
+      activeNote,
+      isLoadingNote,
+      loadError,
+      saveError,
+      hasPendingChanges,
+      isSaving,
+      onSaveNow,
+      onUpdateNoteContent,
+    },
+    highlights: {
+      pinnedHighlightIds,
+      onAddHighlight,
+      onRemoveHighlight,
+      onTogglePinnedHighlight,
+    },
+    page: {
+      journalName,
+      pageTitle,
+      isDefaultPage,
+      autoFocusTitle = false,
+      onRenamePage,
+      onOpenPage,
+    },
+    entries: {
+      selectedEntry,
+      selectedEntryMessages,
+      selectedEntryLoading,
+      pinnedEntryCount,
+      deckCount,
+      crossEntrySources,
+      crossEntryLoading,
+      scannedConversationCount,
+      onJumpToEntry,
+      onSynthesize,
+      weekCandidates,
+    },
+    onNotify,
+    openContextRequest = 0,
+  } = useJournalEditorContext();
   const api = useApi();
   const navigate = useAppNavigate();
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const [tiptapEditor, setTiptapEditor] = useState<Editor | null>(null);
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
-  const [railOpen, setRailOpen] = useState(readRailOpen);
+  // Default collapsed so the writing canvas opens with generous editorial
+  // measure; users can toggle the Context Inspector any time via ⌘. or the
+  // top-bar control.
+  const [persistedRailOpen, setPersistedRailOpen] = useLocalStorageFlag(CONTEXT_RAIL_KEY, false);
+  const [compactRailOpen, setCompactRailOpen] = useState(false);
+  const railOpen = isCompactLayout ? compactRailOpen : persistedRailOpen;
   const [hover, setHover] = useState<CitationHover | null>(null);
-  const [seenOpenRequest, setSeenOpenRequest] = useState(openContextRequest);
-  if (seenOpenRequest !== openContextRequest) {
-    setSeenOpenRequest(openContextRequest);
-    if (openContextRequest > 0) setRailOpen(true);
-  }
+  const seenOpenRequestRef = useRef(openContextRequest);
   useEffect(() => {
-    if (openContextRequest <= 0) return;
-    try {
-      localStorage.setItem(CONTEXT_RAIL_KEY, '1');
-    } catch {
-      // Preference only.
+    if (seenOpenRequestRef.current === openContextRequest) return;
+    seenOpenRequestRef.current = openContextRequest;
+    if (openContextRequest > 0) {
+      setPersistedRailOpen(true);
+      setCompactRailOpen(true);
     }
-  }, [openContextRequest]);
+  }, [openContextRequest, setPersistedRailOpen]);
   const readerSession = useReaderStore((state) => state.session);
   const openReader = useReaderStore((state) => state.open);
   const setReaderIndex = useReaderStore((state) => state.setIndex);
@@ -294,19 +251,18 @@ export function EntryEditor({
   }, [activeNote, citationMap, noteSources, openJournalCitation, openReader]);
 
   useEffect(() => {
-    if (isCompactLayout) setRailOpen(false);
+    if (isCompactLayout) setCompactRailOpen(false);
   }, [isCompactLayout]);
 
   const toggleRail = useCallback(() => {
-    setRailOpen((open) => {
-      try {
-        localStorage.setItem(CONTEXT_RAIL_KEY, open ? '0' : '1');
-      } catch {
-        // Preference only.
-      }
-      return !open;
-    });
-  }, []);
+    if (isCompactLayout) {
+      const next = !compactRailOpen;
+      setCompactRailOpen(next);
+      setPersistedRailOpen(next);
+      return;
+    }
+    setPersistedRailOpen((open) => !open);
+  }, [compactRailOpen, isCompactLayout, setPersistedRailOpen]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

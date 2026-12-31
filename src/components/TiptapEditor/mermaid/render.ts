@@ -10,6 +10,9 @@
 
 import type { MermaidConfig } from 'mermaid';
 
+import { getErrorMessage } from '@/lib/errors/errorUtils';
+import { MERMAID_SVG_SANITIZE_CONFIG } from '@/shared/sanitize/config';
+
 /** `width` is the drawing's natural width in CSS pixels, when the SVG states one. */
 export type RenderResult = { kind: 'svg'; svg: string; width?: number } | { kind: 'error'; message: string };
 
@@ -157,7 +160,7 @@ function mermaidConfig(): MermaidConfig {
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.name === 'UnknownDiagramError') return 'no diagram type was recognised';
-  const text = error instanceof Error ? error.message : String(error);
+  const text = getErrorMessage(error);
   // Mermaid's parser reports four lines: where, the line, a caret, and every
   // token it would have accepted. Where and what it met say enough.
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -191,12 +194,7 @@ async function draw(source: string): Promise<RenderResult> {
     await mermaid.parse(source);
     renderCount += 1;
     const { svg } = await mermaid.render(`sourcework-mermaid-${renderCount}`, source);
-    const clean = purify.sanitize(svg, {
-      USE_PROFILES: { svg: true, svgFilters: true },
-      ADD_TAGS: ['style'],
-      FORBID_TAGS: ['script', 'foreignObject', 'a', 'use', 'animate', 'set'],
-      FORBID_ATTR: ['onload', 'onclick', 'href', 'xlink:href'],
-    });
+    const clean = purify.sanitize(svg, MERMAID_SVG_SANITIZE_CONFIG);
     return { kind: 'svg', svg: clean, width: naturalWidth(clean) };
   } catch (error) {
     return { kind: 'error', message: errorMessage(error) };

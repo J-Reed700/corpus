@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Beaker, CircleHelp, LoaderCircle, Plus } from "lucide-react";
 
 import { useApi } from '@/contexts/ApiContext';
@@ -9,16 +9,13 @@ import { ActivityComposer } from "@/features/learning/practice/practical/Activit
 import { ActivityShelf } from "@/features/learning/practice/practical/ActivityShelf";
 import { ArtifactEditor } from "@/features/learning/practice/practical/ArtifactEditor";
 import { InterviewDrill } from "@/features/learning/practice/practical/InterviewDrill";
-import {
-  practicalGenerationKey,
-  usePracticalGenerationStore,
-} from "@/features/learning/practice/practical/practicalGenerationStore";
 import { isSimulationKind } from "@/features/learning/practice/practical/practicalWorkbenchHelpers";
 import { RunHistory } from "@/features/learning/practice/practical/RunHistory";
 import { RunOutput } from "@/features/learning/practice/practical/RunOutput";
 import { RuntimeSetupPanel } from "@/features/learning/practice/practical/RuntimeSetupPanel";
 import { SimulationPanel } from "@/features/learning/practice/practical/SimulationPanel";
 import { useLearningLabDraft } from "@/features/learning/practice/practical/useLearningLabDraft";
+import { usePracticalGeneration } from "@/features/learning/practice/practical/usePracticalGeneration";
 import { usePracticalWorkspace } from "@/features/learning/practice/practical/usePracticalWorkspace";
 import type {
   LearningLabFile,
@@ -60,17 +57,13 @@ export function PracticalWorkbenchPanel({
   const api = useApi();
   const programId = program.summary.id;
   const query = usePracticalWorkspace(programId);
-  const client = useQueryClient();
-  const generationKey = lesson ? practicalGenerationKey(programId, lesson.id) : '';
-  const generation = usePracticalGenerationStore((store) =>
-    generationKey ? store.generations[generationKey] : undefined,
+  const { generation, startGeneration, dismissGeneration } = usePracticalGeneration(
+    programId,
+    lesson?.id ?? null,
   );
-  const startGeneration = usePracticalGenerationStore((store) => store.startGeneration);
-  const dismissGeneration = usePracticalGenerationStore((store) => store.dismissGeneration);
   const generatePending = generation?.status === 'running';
   const generateError = generation?.status === 'failed' ? generation.error : null;
   const currentLessonIdRef = useRef<string | null>(lesson?.id ?? null);
-  currentLessonIdRef.current = lesson?.id ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(activityId);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [composerOpened, setComposerOpened] = useState(false);
@@ -202,15 +195,18 @@ export function PracticalWorkbenchPanel({
       .map((file) => ({ path: file.path, content: file.content })) ?? [],
   });
   const draftFlushRef = useRef(draft.flush);
-  draftFlushRef.current = draft.flush;
   const activeActivityIdRef = useRef<string | null>(activeActivity?.id ?? null);
-  activeActivityIdRef.current = activeActivity?.id ?? null;
+  useLayoutEffect(() => {
+    currentLessonIdRef.current = lesson?.id ?? null;
+    draftFlushRef.current = draft.flush;
+    activeActivityIdRef.current = activeActivity?.id ?? null;
+  }, [activeActivity?.id, draft.flush, lesson?.id]);
   // Place after useLearningLabDraft so its load effect populates context.loadPromise before flush() runs on mount.
   useEffect(() => {
     if (!generation || !lesson || generation.status !== 'succeeded' || generation.lessonId !== lesson.id) return;
     if (explicitOpenGenerationRef.current === generation.activityId) {
       explicitOpenGenerationRef.current = null;
-      dismissGeneration(programId, lesson.id);
+      dismissGeneration();
       return;
     }
     if (!generatedActivityPresent) return;
@@ -223,10 +219,10 @@ export function PracticalWorkbenchPanel({
       setSelectedId(generation.activityId);
       setSelectedRunId(null);
       setSimulation(null);
-      dismissGeneration(programId, lesson.id);
+      dismissGeneration();
     })();
     return () => { cancelled = true; };
-  }, [dismissGeneration, generatedActivityPresent, generation, lesson, programId]);
+  }, [dismissGeneration, generatedActivityPresent, generation, lesson]);
   const editorFiles = draft.files;
   const selectedFile = editorFiles.find((file) => file.path === selectedFilePath) ?? editorFiles[0];
 
@@ -342,7 +338,7 @@ export function PracticalWorkbenchPanel({
           {lesson && (
             <button
               type="button"
-              onClick={() => dismissGeneration(programId, lesson.id)}
+              onClick={dismissGeneration}
               className="shrink-0 text-xs font-semibold underline"
             >
               Dismiss
@@ -497,7 +493,7 @@ export function PracticalWorkbenchPanel({
           returnFocusRef={newActivityRef}
           onClose={() => {
             setComposerOpen(false);
-            if (generation?.status === 'failed' && lesson) dismissGeneration(programId, lesson.id);
+            if (generation?.status === 'failed' && lesson) dismissGeneration();
           }}
           onRequestRuntimeSetup={() => {
             setComposerOpen(false);
@@ -507,7 +503,7 @@ export function PracticalWorkbenchPanel({
             if (!await draft.flush()) {
               throw new Error("Save the current activity's edits before creating another activity. Close this dialog to retry saving.");
             }
-            await startGeneration(api, client, request);
+            await startGeneration(request);
             if (currentLessonIdRef.current === request.lessonId) {
               setSelectedId(request.activityId);
               setSelectedRunId(null);

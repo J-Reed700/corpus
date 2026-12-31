@@ -1,13 +1,17 @@
 import type * as Wire from '@/lib/bindings';
-import { apiCall, unwrapNestedApiResult } from '@/shared/ipc/transport';
+import { apiCall } from '@/shared/ipc/transport';
 import type {
+  ApiResult,
   SearchOptions,
   SearchResult,
-  ApiResult,
   SimilarDocumentDto,
 } from '@/types';
 
-function normalizeSearchResult(raw: unknown): SearchResult | null {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function toSearchResult(raw: unknown): SearchResult | null {
   if (
     !isRecord(raw) ||
     typeof raw.id !== 'string' ||
@@ -20,106 +24,48 @@ function normalizeSearchResult(raw: unknown): SearchResult | null {
     return null;
   }
 
-  const { id, title, content, score } = raw;
-
   return {
-    id,
-    title,
-    content,
-    score,
-    path: (raw.path as string | null | undefined) ?? null,
-    documentId:
-      (raw.documentId as string | null | undefined) ??
-      (raw.document_id as string | null | undefined) ??
-      null,
-    position: (raw.position as number | null | undefined) ?? null,
-    vectorScore:
-      (raw.vectorScore as number | null | undefined) ??
-      (raw.vector_score as number | null | undefined) ??
-      null,
-    bm25Score:
-      (raw.bm25Score as number | null | undefined) ??
-      (raw.bm25_score as number | null | undefined) ??
-      null,
-    vectorRank:
-      (raw.vectorRank as number | null | undefined) ??
-      (raw.vector_rank as number | null | undefined) ??
-      null,
-    bm25Rank:
-      (raw.bm25Rank as number | null | undefined) ??
-      (raw.bm25_rank as number | null | undefined) ??
-      null,
-    metadata: (raw.metadata as Record<string, unknown> | undefined) ?? {},
+    id: raw.id,
+    title: raw.title,
+    content: raw.content,
+    score: raw.score,
+    path: typeof raw.path === 'string' ? raw.path : null,
+    documentId: typeof raw.documentId === 'string' ? raw.documentId : null,
+    position: typeof raw.position === 'number' ? raw.position : null,
+    vectorScore: typeof raw.vectorScore === 'number' ? raw.vectorScore : null,
+    bm25Score: typeof raw.bm25Score === 'number' ? raw.bm25Score : null,
+    vectorRank: typeof raw.vectorRank === 'number' ? raw.vectorRank : null,
+    bm25Rank: typeof raw.bm25Rank === 'number' ? raw.bm25Rank : null,
+    metadata: isRecord(raw.metadata) ? raw.metadata : {},
     highlights: Array.isArray(raw.highlights)
-      ? (raw.highlights as string[])
+      ? raw.highlights.filter((item): item is string => typeof item === 'string')
       : undefined,
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function extractSearchResults(payload: unknown): SearchResult[] | null {
-  if (Array.isArray(payload)) {
-    const results = payload.map(normalizeSearchResult);
-    return results.every((item): item is SearchResult => item !== null)
-      ? results
-      : null;
-  }
-
-  if (!isRecord(payload)) {
-    return null;
-  }
-
-  if (payload.ok === true && 'data' in payload) {
-    return extractSearchResults(payload.data);
-  }
-
-  if (Array.isArray(payload.results)) {
-    return extractSearchResults(payload.results);
-  }
-
-  if (Array.isArray(payload.data)) {
-    return extractSearchResults(payload.data);
-  }
-
-  return null;
-}
-
-function unwrapSearchResults(
-  response: ApiResult<unknown>,
+function validateSearchResultList(
+  items: unknown,
   fallbackError: string,
 ): ApiResult<SearchResult[]> {
-  const unwrapped = unwrapNestedApiResult<unknown>(response, fallbackError);
-  if (!unwrapped.ok) {
-    return unwrapped;
+  if (!Array.isArray(items)) {
+    return { ok: false, error: `${fallbackError}: invalid search response` };
   }
-
-  const data = extractSearchResults(unwrapped.data);
-  return data === null
-    ? { ok: false, error: `${fallbackError}: invalid search response` }
-    : { ok: true, data };
+  const normalized = items.map(toSearchResult);
+  if (normalized.some((item) => item === null)) {
+    return { ok: false, error: `${fallbackError}: invalid search response` };
+  }
+  return { ok: true, data: normalized as SearchResult[] };
 }
+
 export const searchApi = {
   /**
    * Searches indexed documents using configurable search options.
    * Supports semantic search via embeddings, with optional filters and ranking.
-   *
-   * @param options - Search configuration including query, limit, filters, and mode
-   * @returns Array of search results with content, metadata, and similarity scores
-   *
-   * @example
-   * const result = await VaultAPI.searchDocuments({
-   *   query: 'machine learning',
-   *   limit: 10,
-   *   filters: { tags: ['ai'] }
-   * });
    */
   searchDocuments: async (
     options: SearchOptions,
   ): Promise<ApiResult<SearchResult[]>> => {
-    const raw = await apiCall('search_documents', {
+    const response = await apiCall('search_documents', {
       options: {
         query: options.query,
         limit: options.limit ?? null,
@@ -127,48 +73,30 @@ export const searchApi = {
         searchMode: options.searchMode ?? null,
       },
     });
-    return unwrapSearchResults(raw, 'Document search failed');
+    if (!response.ok) return response;
+    const envelope: unknown = response.data;
+    const results = isRecord(envelope) ? envelope.results : undefined;
+    return validateSearchResultList(results, 'Document search failed');
   },
 
   /**
    * Executes hybrid search combining semantic and keyword matching.
    * Merges results from embeddings and FTS5, reranked by combined score.
-   *
-   * @param query - Search query text
-   * @param limit - Maximum number of results to return (optional)
-   * @param searchMode - Search strategy: 'semantic', 'keyword', or 'hybrid' (default)
-   * @returns Unified array of search results with combined relevance scores
    */
   searchHybrid: async (
     query: string,
     limit?: number,
     searchMode?: 'semantic' | 'keyword' | 'hybrid',
   ): Promise<ApiResult<SearchResult[]>> => {
-    const effectiveLimit = limit ?? 10;
-    const effectiveSearchMode = searchMode ?? 'hybrid';
-    const raw = await apiCall('hybrid_search', {
+    const response = await apiCall('hybrid_search', {
       args: {
         query,
-        limit: effectiveLimit,
-        search_mode: effectiveSearchMode,
+        limit: limit ?? 10,
+        search_mode: searchMode ?? 'hybrid',
       },
     });
-    const primary = unwrapSearchResults(raw, 'Hybrid search failed');
-    if (!primary.ok || primary.data.length > 0) {
-      return primary;
-    }
-
-    // Fallback: use the unified search command path if the direct hybrid command
-    // unexpectedly yields an empty payload shape.
-    const fallbackRaw = await apiCall('search_documents', {
-      options: {
-        query,
-        limit: effectiveLimit,
-        searchMode: effectiveSearchMode,
-        filter: null,
-      },
-    });
-    return unwrapSearchResults(fallbackRaw, 'Hybrid search failed');
+    if (!response.ok) return response;
+    return validateSearchResultList(response.data, 'Hybrid search failed');
   },
 
   /**
@@ -177,9 +105,6 @@ export const searchApi = {
    * Document-shaped rather than chunk-shaped: the backend picks a representative
    * chunk, searches, and collapses the hits to one row per document, so the
    * caller never has to know a document's chunk ids.
-   *
-   * @param documentId - The document to find neighbours for
-   * @param limit - Maximum number of documents to return (default 6)
    */
   findSimilarDocuments: async (
     documentId: string,

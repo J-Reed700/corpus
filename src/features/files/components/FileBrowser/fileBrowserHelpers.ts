@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { type DocumentMetadata } from '@/types/domain/fileBrowser';
 import { isHttpUrl } from '@/utils/files/sourcePreview';
 
@@ -21,7 +22,7 @@ export const canSearchByContent = (doc: DocumentMetadata): boolean => {
   return !NON_TEXT_FILE_TYPES.has(normalizedFileType);
 };
 
-export const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+export const errorMessage = (error: unknown): string => getErrorMessage(error);
 
 export const plural = (count: number, noun: string): string =>
   `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`;

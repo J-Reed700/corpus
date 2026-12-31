@@ -1,23 +1,14 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Check, Circle, Loader2 } from 'lucide-react';
 
 import { invalidatePracticeSessions } from '@/features/learning/api/learningInvalidation';
-import type * as Wire from '@/lib/bindings';
 
-import { sameCodingBuildChoice, useCodingBuildStore } from './codingBuildStore';
+import { sameCodingBuildChoice, useCodingBuild, type CodingBuildChoice } from './useCodingBuild';
 import { SETTING_NAMES } from '../../session/practiceNames';
 
-export interface CodingBuildChoice {
-  lessonId?: string | null;
-  form: Wire.Form;
-  setting: Wire.Setting;
-  language: string;
-  difficulty: Wire.ProblemDifficulty;
-  focus?: string | null;
-  budgetSeconds?: number | null;
-}
+export type { CodingBuildChoice } from './useCodingBuild';
 
 export interface CodingEntryProps {
   programId: string;
@@ -30,28 +21,19 @@ const STEPS = ['Writing the problem', 'Proving it', 'Saving'] as const;
 
 export function CodingEntry({ programId, choice, onReady, onCancel }: CodingEntryProps) {
   const queryClient = useQueryClient();
-  const handle = useCodingBuildStore((store) => store.handles[programId]);
-  const ensureBuild = useCodingBuildStore((store) => store.ensureBuild);
-  const startSessionForBuild = useCodingBuildStore((store) => store.startSessionForBuild);
-  const clearHandle = useCodingBuildStore((store) => store.clearHandle);
+  const { handle, ensureBuild, startSessionForBuild, clearHandle } = useCodingBuild(programId);
 
-  const mountedRef = useRef(true);
   const latest = useRef({ choice, onReady });
-  latest.current = { choice, onReady };
+  useLayoutEffect(() => {
+    latest.current = { choice, onReady };
+  }, [choice, onReady]);
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    void ensureBuild(programId, latest.current.choice);
+    void ensureBuild(latest.current.choice);
   }, [ensureBuild, programId]);
 
   const launchSession = useCallback(async () => {
-    const sessionId = await startSessionForBuild(programId);
+    const sessionId = await startSessionForBuild();
     if (sessionId) {
       await invalidatePracticeSessions(queryClient, programId);
     }
@@ -64,10 +46,10 @@ export function CodingEntry({ programId, choice, onReady, onCancel }: CodingEntr
   const activityId = handle?.activityId ?? null;
   useEffect(() => {
     if (phaseKind === 'ready' && readySessionId && handleMatchesChoice) {
-      clearHandle(programId);
+      clearHandle();
       latest.current.onReady(readySessionId);
     }
-  }, [clearHandle, handleMatchesChoice, phaseKind, programId, readySessionId]);
+  }, [clearHandle, handleMatchesChoice, phaseKind, readySessionId]);
   useEffect(() => {
     if (phaseKind === 'built' && activityId) {
       void launchSession();
@@ -79,7 +61,7 @@ export function CodingEntry({ programId, choice, onReady, onCancel }: CodingEntr
       void launchSession();
       return;
     }
-    void ensureBuild(programId, handle?.choice ?? latest.current.choice, true);
+    void ensureBuild(handle?.choice ?? latest.current.choice, true);
   };
 
   const activeChoice = handle?.choice ?? choice;
