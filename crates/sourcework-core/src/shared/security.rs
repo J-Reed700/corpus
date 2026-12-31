@@ -98,6 +98,27 @@ pub fn should_isolate_os_keyring_in_test(cfg_test: bool) -> bool {
     )
 }
 
+/// Reads a secret from the name it was kept under while the app was called
+/// Lattice, and moves it to today's. Secrets move when first asked for, not all
+/// at the first start, because the system may ask the user about each one. One
+/// that cannot be written yet is still returned, and moves another time.
+pub fn take_former_secret<E>(
+    read_former: impl FnOnce() -> Result<Option<String>, E>,
+    write: impl FnOnce(&str) -> Result<(), E>,
+    delete_former: impl FnOnce() -> Result<(), E>,
+) -> Result<Option<String>, E>
+where
+    E: std::fmt::Display,
+{
+    let Some(secret) = read_former()? else {
+        return Ok(None);
+    };
+    if let Err(error) = write(&secret).and_then(|()| delete_former()) {
+        tracing::warn!(%error, "A saved secret keeps its former name for now");
+    }
+    Ok(Some(secret))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,5 +185,25 @@ mod tests {
                 "/repo/target/debug/deps/sourcework-0123456789abcdef"
             ))
         ));
+    }
+
+    #[test]
+    fn a_former_secret_is_deleted_only_once_it_is_saved_again() {
+        for (write, deleted) in [(Ok(()), true), (Err("locked"), false)] {
+            let gone = std::cell::Cell::new(false);
+            let secret = take_former_secret(
+                || Ok(Some("key".to_owned())),
+                |_| write,
+                || {
+                    gone.set(true);
+                    Ok(())
+                },
+            );
+            assert_eq!(secret, Ok(Some("key".to_owned())));
+            assert_eq!(gone.get(), deleted);
+        }
+        // Not "no secret": the user may unlock the keyring and ask again.
+        let locked = take_former_secret(|| Err("locked"), |_| Ok(()), || Ok(()));
+        assert_eq!(locked, Err("locked"));
     }
 }

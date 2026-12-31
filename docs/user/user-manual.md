@@ -1062,7 +1062,7 @@ conversation, use **Copy conversation as Markdown** from its menu in Chat.
 
 | What | macOS | Windows | Ubuntu |
 | --- | --- | --- | --- |
-| Data folder: database (`sourcework.db`), settings, backups, exports, Explorer folder indexes | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
+| Data folder: database (`sourcework.db`), settings, backups, exports, Explorer folder indexes | `~/Library/Application Support/tech.sourcework.desktop/` | `%APPDATA%\tech.sourcework.desktop\` | `~/.local/share/tech.sourcework.desktop/` |
 | Copies of imported files | `~/.sourcework/files/` | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` |
 | Downloaded models | `~/.cache/sourcework/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` |
 | Logs (one file per day, about a week kept) | `~/Library/Application Support/sourcework/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/sourcework/logs/` |

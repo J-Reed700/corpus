@@ -73,6 +73,11 @@ async fn older_library(path: &Path, schema: &'static str, crlf: bool) {
     pool.close().await;
 }
 
+/// A library with some content, from the day the app was published.
+pub(crate) async fn library_from_16_september(path: &Path) {
+    older_library(path, SCHEMAS[0], false).await;
+}
+
 /// Every table, index and trigger, as it was created.
 async fn schema_of(pool: &SqlitePool) -> Vec<(String, String)> {
     sqlx::query_as(

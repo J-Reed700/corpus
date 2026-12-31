@@ -21,6 +21,10 @@ use tokio::io::AsyncWriteExt;
 
 const FORMER_DATABASE_FILE: &str = "lattice.db";
 const FORMER_LOCK_FILE: &str = ".lattice.lock";
+const LOCK_FILE: &str = ".sourcework.lock";
+/// In a data directory whose own path changed, until the paths saved in the
+/// library say so too.
+const RELOCATED_MARKER: &str = ".sourcework-relocated";
 /// The database as it was before the move, kept for the user.
 const SAFETY_COPY: &str = "before-sourcework-names.db";
 
@@ -38,44 +42,145 @@ const NOTES_FOLDER: &str = "notes";
 /// Files nothing reads any more.
 const DROPPED_FILES: [&str; 2] = [FORMER_LOCK_FILE, ".lattice.lock.pid"];
 
+/// What the user reads when the move stops half way.
+const UNFINISHED: &str =
+    "Sourcework could not finish renaming the library from its time as Lattice. \
+     Nothing was deleted; start Sourcework again to carry on where it stopped";
+
+/// Renames the folders the system names after the app's id. The desktop app
+/// calls this before it has a window, because the web view makes its storage
+/// folder anew as soon as one opens.
+pub async fn move_id_folders() -> Result<()> {
+    for folder in former::id_folders() {
+        move_id_folder(&folder).await?;
+    }
+    Ok(())
+}
+
+async fn move_id_folder(folder: &FolderMove) -> Result<()> {
+    if !exists(&folder.from)? {
+        return Ok(());
+    }
+    let library = has_library(&folder.from)?;
+    if exists(&folder.to)? && (!library || has_library(&folder.to)?) {
+        // Someone went back to Lattice after the move, and it started afresh.
+        // What is here is what is in use.
+        return Ok(());
+    }
+    refuse_while_in_use(&folder.from)?;
+    if library {
+        // Lattice can still open what this build can't, if it is where Lattice
+        // looks for it.
+        refuse_unsupported(&database_in(&folder.from)?).await?;
+    }
+    relocate(folder, library).context(UNFINISHED)
+}
+
+fn relocate(folder: &FolderMove, library: bool) -> Result<()> {
+    if library {
+        let marker = folder.from.join(RELOCATED_MARKER);
+        std::fs::write(&marker, "").map_err(|error| failed(&marker, &error))?;
+    }
+    match merge_into(&folder.from, &folder.to) {
+        // Another process of ours was quicker.
+        Err(error) if error.kind() == io::ErrorKind::NotFound && exists(&folder.to)? => Ok(()),
+        renamed => renamed.map_err(|error| failed(&folder.from, &error)),
+    }
+}
+
+fn has_library(data_dir: &Path) -> Result<bool> {
+    Ok(exists(&data_dir.join(FORMER_DATABASE_FILE))? || exists(&roots::database_file(data_dir))?)
+}
+
+/// The database of the library in `data_dir`, under the name it has now.
+fn database_in(data_dir: &Path) -> Result<PathBuf> {
+    let database = roots::database_file(data_dir);
+    Ok(if exists(&database)? {
+        database
+    } else {
+        data_dir.join(FORMER_DATABASE_FILE)
+    })
+}
+
+/// The locks are let go again before the folder moves: Windows renames no
+/// folder with an open file in it.
+fn refuse_while_in_use(data_dir: &Path) -> Result<()> {
+    for name in [FORMER_LOCK_FILE, LOCK_FILE] {
+        let path = data_dir.join(name);
+        if exists(&path)? {
+            lock(&path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Gives the library in `data_dir` its current names, if it still has the old
 /// ones, and returns its database. The caller holds the instance lock.
 pub async fn settle(data_dir: &Path) -> Result<PathBuf> {
-    let database = roots::database_file(data_dir);
-    let former_database = data_dir.join(FORMER_DATABASE_FILE);
-    if !exists(&former_database)? || exists(&database)? {
-        return Ok(database);
-    }
-    let vault = former::default_vault();
-    settle_former(
+    settle_with(
         data_dir,
-        &former_database,
-        &database,
         former::app_folders(),
-        vault,
+        former::id_folders(),
+        former::default_vault(),
     )
-    .await?;
-    Ok(database)
+    .await
 }
 
-async fn settle_former(
+async fn settle_with(
     data_dir: &Path,
-    former_database: &Path,
-    database: &Path,
     app_folders: Vec<FolderMove>,
+    id_folders: Vec<FolderMove>,
     vault: Option<FolderMove>,
-) -> Result<()> {
+) -> Result<PathBuf> {
     // Held until the end, so a copy of the old app cannot open what is moving.
-    let _former_app = keep_former_app_out(data_dir)?;
-    // Before anything has its new name: Lattice can still open what this
-    // build can't.
-    refuse_unsupported(former_database).await?;
-    move_library(data_dir, former_database, database, app_folders, vault)
+    let mut _former_app = None;
+    let database = database_in(data_dir)?;
+    if database.ends_with(FORMER_DATABASE_FILE) && exists(&database)? {
+        _former_app = Some(keep_former_app_out(data_dir)?);
+        refuse_unsupported(&database).await?;
+    }
+    rename_library(data_dir, app_folders, id_folders, vault)
         .await
-        .context(
-            "Sourcework could not finish renaming the library from its time as Lattice. \
-             Nothing was deleted; start Sourcework again to carry on where it stopped",
+        .context(UNFINISHED)
+}
+
+async fn rename_library(
+    data_dir: &Path,
+    app_folders: Vec<FolderMove>,
+    id_folders: Vec<FolderMove>,
+    vault: Option<FolderMove>,
+) -> Result<PathBuf> {
+    let database = roots::database_file(data_dir);
+    let former_database = data_dir.join(FORMER_DATABASE_FILE);
+    let marker = data_dir.join(RELOCATED_MARKER);
+    let relocated = if exists(&marker)? {
+        id_folders
+    } else {
+        Vec::new()
+    };
+    if exists(&former_database)? && !exists(&database)? {
+        move_library(
+            data_dir,
+            &former_database,
+            &database,
+            app_folders,
+            relocated,
+            vault,
         )
+        .await?;
+    } else if !relocated.is_empty() && exists(&database)? {
+        keep_safety_copy(data_dir, &database).await?;
+        let settings_file = data_dir.join("settings.json");
+        if let Some(mut settings) = read_settings(&settings_file).await? {
+            update_paths_in_json(&mut settings, &relocated);
+            write_settings(&settings_file, &settings).await?;
+        }
+        update_library_paths(&database, &relocated).await?;
+    }
+    match std::fs::remove_file(&marker) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(failed(&marker, &error)),
+        _ => Ok(database),
+    }
 }
 
 async fn move_library(
@@ -83,12 +188,13 @@ async fn move_library(
     former_database: &Path,
     database: &Path,
     app_folders: Vec<FolderMove>,
+    relocated: Vec<FolderMove>,
     vault: Option<FolderMove>,
 ) -> Result<()> {
     tracing::info!(data_dir = %data_dir.display(), "Renaming a library made as Lattice");
     keep_safety_copy(data_dir, former_database).await?;
 
-    let mut moved = Vec::new();
+    let mut moved = relocated;
     for folder in app_folders {
         if exists(&folder.from)? {
             merge_into(&folder.from, &folder.to).map_err(|error| failed(&folder.from, &error))?;
@@ -107,15 +213,7 @@ async fn move_library(
         write_settings(&settings_file, settings).await?;
     }
     moved.extend(rename_files(data_dir).map_err(|error| failed(data_dir, &error))?);
-    let paths = match update_paths_in(former_database, &moved).await {
-        Err(error) if reports_corruption(&error.to_string()) => {
-            // Opening the library recovers what can be recovered, under
-            // either name; failing here would lock the user out of it.
-            tracing::error!(%error, "Paths in a damaged database were not updated");
-            0
-        }
-        updated => updated?,
-    };
+    let paths = update_library_paths(former_database, &moved).await?;
 
     move_database(former_database, database)
         .await
@@ -135,15 +233,30 @@ async fn move_library(
     Ok(())
 }
 
+async fn update_library_paths(database: &Path, moved: &[FolderMove]) -> Result<u64> {
+    match update_paths_in(database, moved).await {
+        Err(error) if reports_corruption(&error.to_string()) => {
+            // Opening the library recovers what can be recovered, under
+            // either name; failing here would lock the user out of it.
+            tracing::error!(%error, "Paths in a damaged database were not updated");
+            Ok(0)
+        }
+        updated => updated,
+    }
+}
+
 fn keep_former_app_out(data_dir: &Path) -> Result<std::fs::File> {
-    let path = data_dir.join(FORMER_LOCK_FILE);
+    lock(&data_dir.join(FORMER_LOCK_FILE))
+}
+
+fn lock(path: &Path) -> Result<std::fs::File> {
     let file = std::fs::OpenOptions::new()
         .create(true)
         .read(true)
         .write(true)
         .truncate(false)
-        .open(&path)
-        .map_err(|error| failed(&path, &error))?;
+        .open(path)
+        .map_err(|error| failed(path, &error))?;
     file.try_lock().map_err(|_| {
         AppError::InvalidState("Lattice is still running. Quit it, then start Sourcework".into())
     })?;

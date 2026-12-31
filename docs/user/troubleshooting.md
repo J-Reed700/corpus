@@ -25,7 +25,7 @@ How to fix common problems with Sourcework. For what a specific error code means
 
 | What | macOS | Windows | Linux |
 |------|-------|---------|-------|
-| App data: the database (`sourcework.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.lattice.app/` | `%APPDATA%\tech.lattice.app\` | `~/.local/share/tech.lattice.app/` |
+| App data: the database (`sourcework.db`), `settings.json`, search indexes, `backups/`, `exports/`, `folder-index/`, `crashes/` | `~/Library/Application Support/tech.sourcework.desktop/` | `%APPDATA%\tech.sourcework.desktop\` | `~/.local/share/tech.sourcework.desktop/` |
 | Downloaded models | `~/.cache/sourcework/models/` | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` |
 | Copies of imported files | `~/.sourcework/files/` | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` |
 | Log files (`sourcework.log.<date>`, last 7 days) | `~/Library/Application Support/sourcework/logs/` | `%LOCALAPPDATA%\sourcework\logs\` | `~/.local/share/sourcework/logs/` |

@@ -56,7 +56,7 @@ infrastructure/setup/
 3. `infrastructure::setup::renderer_shutdown::install(app)`.
 4. `initialize_app(app)` (`app.rs`), which blocks on `initialize_app_async`:
    - `claim_directories`: creates the Tauri app data dir
-     (`~/Library/Application Support/tech.lattice.app/` on macOS), takes the
+     (`~/Library/Application Support/tech.sourcework.desktop/` on macOS), takes the
      lock that keeps a second process off the library, and creates
      `<app_data>/models`;
    - `open_container`: opens `<app_data>/sourcework.db` (WAL, foreign keys on,

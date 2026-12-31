@@ -738,8 +738,12 @@ async fn contents(pool: &SqlitePool) -> Vec<(String, String)> {
         .unwrap();
         contents.extend(rows.into_iter().map(|row| (table.clone(), row)));
     }
+    // `PRAGMA optimize` may add the migrations' own table and the one-row settings
+    // of a search index, which no query of the app is planned by.
     let statistics: Vec<(String, String)> = sqlx::query_as(
-        "SELECT 'statistics', concat_ws(' ', tbl, idx, stat) FROM sqlite_stat1 ORDER BY 2",
+        "SELECT 'statistics', concat_ws(' ', tbl, idx, stat) FROM sqlite_stat1 \
+         WHERE tbl <> '_sqlx_migrations' AND tbl NOT LIKE '%~_fts~_config' ESCAPE '~' \
+           AND tbl NOT LIKE '%~_trigram~_config' ESCAPE '~' ORDER BY 2",
     )
     .fetch_all(pool)
     .await

@@ -36,6 +36,7 @@ pub async fn update_paths_in(path: &Path, moves: &[FolderMove]) -> Result<u64> {
 /// notes are in the default folder.
 pub async fn update_paths_in_backup(path: &Path, settings_file: Option<&Path>) -> Result<u64> {
     let mut moves = former::app_folders();
+    moves.extend(former::id_folders());
     let settings = match settings_file {
         Some(file) => tokio::fs::read(file).await.ok(),
         None => None,

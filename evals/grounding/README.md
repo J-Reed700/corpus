@@ -137,7 +137,7 @@ label source) and `checker_model`. Save the file here as
 
 ```bash
 cd src-tauri
-SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.sourcework.desktop/settings.json" \
 SOURCEWORK_CLAIM_PAIRS=$PWD/../evals/grounding/lesson-claims-<date>.jsonl \
 SOURCEWORK_CLAIM_RESULTS=$PWD/../evals/grounding/results/<date>-lesson-claims-<checker>.jsonl \
 SOURCEWORK_CLAIM_CHECKER=<checker> \

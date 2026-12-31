@@ -1,4 +1,5 @@
 use super::*;
+use crate::infrastructure::persistence::database::older_library::tests::library_from_16_september;
 use crate::infrastructure::setup::setup_database;
 use sourcework_core::shared::persistence::earlier_migrations::earlier_migrations;
 use sourcework_core::shared::persistence::Database;
@@ -88,36 +89,52 @@ impl Lattice {
         }
     }
 
-    async fn change(&self, sql: &'static str) {
-        let database = open_to_change(&self.data().join("lattice.db"))
-            .await
-            .unwrap();
-        let mut tx = database.begin_write().await.unwrap();
-        sqlx::raw_sql(sql).execute(&mut *tx).await.unwrap();
-        tx.commit().await.unwrap();
-        database.close().await;
+    fn id_folder(&self) -> FolderMove {
+        self.folder("tech.lattice.app", "data")
     }
 
     async fn settle(&self) -> Result<()> {
-        settle_former(
+        settle_with(
             &self.data(),
-            &self.data().join("lattice.db"),
-            &self.data().join("sourcework.db"),
             vec![
                 self.folder(".lattice", ".sourcework"),
                 self.folder(".cache/lattice", ".cache/sourcework"),
             ],
+            vec![self.id_folder()],
             Some(self.folder("Lattice", "Sourcework")),
         )
         .await
+        .map(drop)
+    }
+
+    /// Puts the data directory where Lattice had it, with that path saved.
+    async fn at_its_former_id(&self) {
+        let former = self.id_folder().from;
+        for name in ["lattice.db", "sourcework.db"] {
+            let database = self.data().join(name);
+            if !database.exists() {
+                continue;
+            }
+            let db = sourcework_core::shared::persistence::open_to_change(&database)
+                .await
+                .unwrap();
+            let mut tx = db.begin_write().await.unwrap();
+            sqlx::query("INSERT INTO paths VALUES (?)")
+                .bind(former.join("models/x").to_str())
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+            db.close().await;
+        }
+        std::fs::rename(self.data(), former).unwrap();
     }
 
     /// Every path the library has saved, from the home folder.
     async fn saved_paths(&self) -> Vec<String> {
-        let database: Database =
-            sourcework_core::shared::persistence::open_to_read(&self.data().join("sourcework.db"))
-                .await
-                .unwrap();
+        let database: Database = open_to_change(&self.data().join("sourcework.db"))
+            .await
+            .unwrap();
         let mut tx = database.begin_read().await.unwrap();
         let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM paths ORDER BY rowid")
             .fetch_all(&mut *tx)
@@ -267,23 +284,40 @@ async fn nothing_moves_while_lattice_is_running() {
     assert!(library.has("data/lattice.db"));
 }
 
-/// Lattice can still open such a library, so it has to stay where Lattice
-/// looks for it.
+/// A library from before those this build can open.
+async fn make_too_old(database: &Path) {
+    let db = open_to_change(database).await.unwrap();
+    let mut tx = db.begin_write().await.unwrap();
+    sqlx::raw_sql(
+        "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, checksum BLOB, success BOOLEAN);
+         INSERT INTO _sqlx_migrations VALUES (20260427000000, x'07', 1)",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    db.close().await;
+}
+
+/// The reader is told what is wrong and where the library is, and not to try
+/// again, which would not help.
+fn assert_refused(outcome: Result<()>, database: &Path) {
+    let error = outcome.unwrap_err().to_string();
+    assert!(error.contains("before 16 September 2026"), "{error}");
+    assert!(error.contains(database.to_str().unwrap()), "{error}");
+    assert!(!error.contains(UNFINISHED), "{error}");
+}
+
+/// Lattice can still open such a library, so all of it has to stay where
+/// Lattice looks for it.
 #[tokio::test]
 async fn nothing_moves_when_this_build_cannot_open_the_library() {
     let library = Lattice::new(Some("")).await;
-    library
-        .change(
-            "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, checksum BLOB, success BOOLEAN);
-             INSERT INTO _sqlx_migrations VALUES (20260427000000, x'07', 1)",
-        )
-        .await;
+    let database = library.data().join("lattice.db");
+    make_too_old(&database).await;
 
-    let error = library.settle().await.unwrap_err().to_string();
+    assert_refused(library.settle().await, &database);
 
-    assert!(error.contains("before 16 September 2026"), "{error}");
-    assert!(error.contains("lattice.db"), "{error}");
-    assert!(!error.contains("start Sourcework again"), "{error}");
     for path in [
         ".lattice/files/ab/a.pdf",
         ".cache/lattice/models/m/m.gguf",
@@ -295,6 +329,26 @@ async fn nothing_moves_when_this_build_cannot_open_the_library() {
     }
     assert!(!library.has("data/sourcework.db"));
     assert!(!library.has("data/backups"));
+}
+
+#[tokio::test]
+async fn a_data_folder_stays_when_this_build_cannot_open_its_library() {
+    for name in ["lattice.db", "sourcework.db"] {
+        let library = Lattice::new(None).await;
+        let folder = library.id_folder();
+        library.at_its_former_id().await;
+        let database = folder.from.join(name);
+        if name != "lattice.db" {
+            std::fs::rename(folder.from.join("lattice.db"), &database).unwrap();
+        }
+        make_too_old(&database).await;
+
+        assert_refused(move_id_folder(&folder).await, &database);
+
+        assert!(database.exists());
+        assert!(!folder.from.join(RELOCATED_MARKER).exists());
+        assert!(!folder.to.exists());
+    }
 }
 
 /// The first start after Lattice moves the library and then updates it.
@@ -313,16 +367,51 @@ async fn a_moved_library_is_updated_and_copied_only_once() {
     former.close().await;
 
     library.settle().await.unwrap();
+    open_and_close(&library).await;
+
+    assert_eq!(library.saved_paths().await, MOVED);
+    assert!(library.has("data/backups/before-sourcework-names.db"));
+    assert!(!library.has("data/backups/before-first-update.db"));
+}
+
+async fn open_and_close(library: &Lattice) {
     setup_database(library.data().join("sourcework.db"))
         .await
         .unwrap()
         .close()
         .await
         .unwrap();
+}
 
-    assert_eq!(library.saved_paths().await, MOVED);
-    assert!(library.has("data/backups/before-sourcework-names.db"));
-    assert!(!library.has("data/backups/before-first-update.db"));
+#[tokio::test]
+async fn a_library_from_16_september_is_moved_and_converted() {
+    let library = Lattice::new(None).await;
+    let folder = library.id_folder();
+    std::fs::rename(library.data(), &folder.from).unwrap();
+    let former = folder.from.join("lattice.db");
+    std::fs::remove_file(&former).unwrap();
+    library_from_16_september(&former).await;
+
+    move_id_folder(&folder).await.unwrap();
+    library.settle().await.unwrap();
+    open_and_close(&library).await;
+
+    let database = open_to_change(&library.data().join("sourcework.db"))
+        .await
+        .unwrap();
+    let mut read = database.begin_read().await.unwrap();
+    let messages: Vec<String> =
+        sqlx::query_scalar("SELECT content FROM conversation_messages ORDER BY id")
+            .fetch_all(&mut *read)
+            .await
+            .unwrap();
+    assert_eq!(messages, ["Thanks", "About 75%", "How wet?"]);
+    let document: String = sqlx::query_scalar("SELECT file_path FROM documents")
+        .fetch_one(&mut *read)
+        .await
+        .unwrap();
+    assert_eq!(document, "/notes/sourdough.md");
+    assert!(!folder.from.exists());
 }
 
 #[tokio::test]
@@ -343,4 +432,64 @@ async fn a_damaged_database_is_left_to_the_recovery() {
     let kept = std::fs::read_to_string(library.data().join("sourcework.db")).unwrap();
     assert_eq!(kept, "not a database");
     assert!(library.has(".sourcework/files/ab/a.pdf"));
+}
+
+#[tokio::test]
+async fn the_data_folder_moves_to_the_new_id_with_the_paths_into_it() {
+    let library = Lattice::new(Some("")).await;
+    library.at_its_former_id().await;
+    move_id_folder(&library.id_folder()).await.unwrap();
+    assert!(!library.has("tech.lattice.app"));
+    library.settle().await.unwrap();
+
+    let mut expected = MOVED.map(str::to_owned).to_vec();
+    expected.push("data/models/x".to_owned());
+    assert_eq!(library.saved_paths().await, expected);
+    assert!(!library.has(&format!("data/{RELOCATED_MARKER}")));
+}
+
+#[tokio::test]
+async fn a_library_with_todays_names_still_follows_its_data_folder() {
+    let library = Lattice::new(Some("")).await;
+    library.settle().await.unwrap();
+    library.at_its_former_id().await;
+    move_id_folder(&library.id_folder()).await.unwrap();
+    library.settle().await.unwrap();
+    assert_eq!(library.saved_paths().await.last().unwrap(), "data/models/x");
+}
+
+#[tokio::test]
+async fn a_data_folder_in_use_does_not_move() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+    for name in [FORMER_LOCK_FILE, LOCK_FILE] {
+        let running = lock(&folder.from.join(name)).unwrap();
+        assert!(move_id_folder(&folder).await.is_err(), "{name}");
+        assert!(folder.from.exists() && !folder.to.exists());
+        drop(running);
+    }
+    move_id_folder(&folder).await.unwrap();
+    assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
+}
+
+#[tokio::test]
+async fn a_new_data_folder_takes_the_library_in_only_if_it_has_none() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+    write(&folder.to.join("crashes/one.json"), "new");
+    move_id_folder(&folder).await.unwrap();
+    assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
+    assert!(folder.to.join("crashes/one.json").exists());
+
+    write(&folder.from.join(FORMER_DATABASE_FILE), "started afresh");
+    move_id_folder(&folder).await.unwrap();
+    assert!(folder.from.join(FORMER_DATABASE_FILE).exists());
+}
+
+#[test]
+fn the_app_id_is_the_bundles() {
+    let config: Value = serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
+    assert_eq!(config["identifier"], roots::APP_ID);
 }
