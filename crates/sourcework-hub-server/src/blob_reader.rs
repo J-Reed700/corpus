@@ -9,10 +9,8 @@
 
 use crate::repository::manifest_repo;
 use async_trait::async_trait;
-use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::ContentAddressedStoragePort;
-use sourcework_core::shared::fs::confinement::{reject_sensitive_path, reject_sensitive_root};
-use sourcework_core::shared::path_safety::reject_parent_components;
+use sourcework_core::shared::fs::confinement::reject_sensitive_path;
 use sourcework_hub::domain::{ContentDigest, HubError, HubResult, Sensitivity};
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::{BlobDownload, BlobReader};
@@ -25,109 +23,6 @@ use std::sync::Arc;
 /// allowed readable root directory.
 pub trait AllowedPathPolicy: Send + Sync {
     fn is_allowed(&self, canonical_path: &Path) -> bool;
-}
-
-/// Read-only allowed-root policy built from app-owned folders plus the vault
-/// and indexed directories declared in `settings.json`.
-#[derive(Debug, Clone, Default)]
-pub struct AllowedRootsPolicy {
-    allowed_roots: Vec<PathBuf>,
-}
-
-impl AllowedRootsPolicy {
-    /// Creates a policy covering `roots`, canonicalizing existing paths so
-    /// symlinks (e.g. `/var` -> `/private/var` on macOS) match consistently.
-    pub fn new(roots: Vec<PathBuf>) -> Self {
-        let allowed_roots = roots
-            .into_iter()
-            .map(|root| root.canonicalize().unwrap_or(root))
-            .collect();
-        Self { allowed_roots }
-    }
-
-    /// Loads app-owned folders (`library_root`, `web_archive_root`,
-    /// `<data_dir>/exports`) plus any non-sensitive vault/indexed folders from
-    /// `<data_dir>/settings.json` so headless `sourcework-hub` enforces the same
-    /// file-read confinement as Sourcework Desktop.
-    pub async fn from_data_dir(data_dir: &Path, library_root: PathBuf) -> Self {
-        let mut roots = vec![library_root, data_dir.join("exports")];
-        if let Ok(web_archive) = sourcework_core::shared::fs::roots::web_archive_root() {
-            roots.push(web_archive);
-        }
-
-        let settings_path = data_dir.join("settings.json");
-        let settings = load_settings_for_roots(&settings_path).await;
-        let mut user_roots = Vec::new();
-        if settings.vault.enabled && !settings.vault.vault_path.is_empty() {
-            user_roots.push(PathBuf::from(&settings.vault.vault_path));
-        }
-        for indexed in &settings.indexing.indexed_paths {
-            if !indexed.is_empty() {
-                user_roots.push(PathBuf::from(indexed));
-            }
-        }
-        for candidate in user_roots {
-            if let Err(err) = reject_sensitive_root(&candidate, Some(data_dir)) {
-                tracing::warn!(
-                    path = %candidate.display(),
-                    error = %err,
-                    "Skipping sensitive directory from headless hub allowed roots"
-                );
-                continue;
-            }
-            roots.push(candidate);
-        }
-
-        match tokio::task::spawn_blocking(move || Self::new(roots)).await {
-            Ok(policy) => policy,
-            Err(err) => {
-                tracing::warn!(%err, "Failed to canonicalize headless hub allowed roots");
-                Self::default()
-            }
-        }
-    }
-}
-
-impl AllowedPathPolicy for AllowedRootsPolicy {
-    fn is_allowed(&self, canonical_path: &Path) -> bool {
-        if reject_parent_components(canonical_path).is_err() {
-            return false;
-        }
-        self.allowed_roots
-            .iter()
-            .any(|root| canonical_path.starts_with(root))
-    }
-}
-
-#[derive(serde::Deserialize)]
-struct VersionedSettingsFile {
-    settings: SettingsDto,
-}
-
-async fn load_settings_for_roots(path: &Path) -> SettingsDto {
-    let raw = match tokio::fs::read_to_string(path).await {
-        Ok(raw) => raw,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return SettingsDto::default(),
-        Err(err) => {
-            tracing::warn!(
-                path = %path.display(),
-                error = %err,
-                "Could not read settings.json for headless hub allowed roots"
-            );
-            return SettingsDto::default();
-        }
-    };
-    if let Ok(versioned) = serde_json::from_str::<VersionedSettingsFile>(&raw) {
-        return versioned.settings;
-    }
-    serde_json::from_str::<SettingsDto>(&raw).unwrap_or_else(|err| {
-        tracing::warn!(
-            path = %path.display(),
-            error = %err,
-            "Could not parse settings.json for headless hub allowed roots"
-        );
-        SettingsDto::default()
-    })
 }
 
 /// Opens readable document blobs under `EffectiveScope`, returning
@@ -303,6 +198,14 @@ mod tests {
     use sourcework_runtime::testing::sqlite::migrated_in_memory;
     use sourcework_store::cas::ContentAddressedStorage;
 
+    struct OnlyIn(PathBuf);
+
+    impl AllowedPathPolicy for OnlyIn {
+        fn is_allowed(&self, canonical_path: &Path) -> bool {
+            canonical_path.starts_with(&self.0)
+        }
+    }
+
     fn sync_scope() -> EffectiveScope {
         let grant = Grant::builder()
             .read_vaults(VaultSelector::all())
@@ -357,7 +260,7 @@ mod tests {
         let cas: Arc<dyn ContentAddressedStoragePort> =
             Arc::new(ContentAddressedStorage::with_root(cas_root.clone()));
         let file_access: Arc<dyn AllowedPathPolicy> =
-            Arc::new(AllowedRootsPolicy::new(vec![allowed_dir.clone()]));
+            Arc::new(OnlyIn(allowed_dir.canonicalize().unwrap()));
         let reader = CasBlobReader::new(db, Sensitivity::Personal)
             .with_data_dir(data_dir.clone())
             .with_content_storage(Arc::clone(&cas))

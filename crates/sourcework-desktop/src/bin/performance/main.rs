@@ -34,7 +34,7 @@ use sourcework::features::model_management::commands_extra::set_active_embedding
 use sourcework::features::search::commands::hybrid_search_impl;
 use sourcework::features::settings::repository::SettingsRepository;
 use sourcework::infrastructure::setup::database::setup_database;
-use sourcework::interfaces::di::states::{IndexingFeatureState, ModelManagementState, SearchState};
+use sourcework::interfaces::di::states::{IndexingCommandState, ModelManagementState, SearchState};
 use sourcework::Container;
 use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::SettingsRepositoryPort;
@@ -300,7 +300,7 @@ async fn import(args: &Args, app_data: &Path, endpoint: String) -> Res<Value> {
     set_active_embedding_model_impl(&model_state, MODEL).await?;
     container.get_or_load_embedding().await?;
 
-    let indexing_state = IndexingFeatureState::from_container(&container);
+    let indexing_state = IndexingCommandState::from_container(&container);
     let mut took = Vec::new();
     let mut passages = 0;
     let watch = Stopwatch::start();

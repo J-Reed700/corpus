@@ -2,31 +2,34 @@
 //!
 //! Subcommands:
 //! - `serve` (default): acquire `data_dir/.sourcework.lock`, open `sourcework.db` and
-//!   run migrations, mount the slim headless hub router, and serve stateless
-//!   Streamable HTTP `/mcp` with graceful SIGINT/SIGTERM drain.
+//!   run migrations, build a headless `Container`, mount the hub router, and
+//!   serve stateless Streamable HTTP `/mcp` with graceful SIGINT/SIGTERM drain.
 //! - `client create --name <name> --preset <owner|builder|spoke> [--data-dir <dir>] [--token-file <path>]`
 //! - `client revoke --id <id> [--data-dir <dir>]`
 //! - `client list [--data-dir <dir>]`
 //! - `uplink --hub <url> --file <path> [--vault <id>] [--token-file <path>]`
 
+use sourcework::bootstrap::headless_hub::{default_data_dir, is_default_data_dir};
+use sourcework::bootstrap::{
+    acquire_instance_lock, former_names, load_or_create_instance_id, mount_headless_hub,
+};
+use sourcework::features::hub::pull_sync::HubPullSyncService;
+use sourcework::features::hub::repository::{
+    control_store, grant_store, proposal_store, spoke_store,
+};
+use sourcework::features::hub::spoke_client::SpokeHttpClient;
+use sourcework::features::hub::uplink::{EnvOrFileTokenProvider, SpokeTokenProvider};
+use sourcework::features::hub::HubConfig;
 use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::fs::roots;
 use sourcework_hub::domain::{
     Grant, GrantableSensitivity, ImportFilename, ImportMeta, Sensitivity, VaultId, VaultSelector,
 };
-use sourcework_hub_server::headless::{default_data_dir, is_default_data_dir, mount_headless_hub};
-use sourcework_hub_server::mount::{load_or_create_instance_id, HubConfig};
-use sourcework_hub_server::pull_sync::HubPullSyncService;
-use sourcework_hub_server::repository::{control_store, grant_store, proposal_store, spoke_store};
-use sourcework_hub_server::spoke_client::SpokeHttpClient;
-use sourcework_hub_server::uplink::{EnvOrFileTokenProvider, SpokeTokenProvider};
 use sourcework_mcp::OriginHostPolicy;
 use sourcework_store::cas::ContentAddressedStorage;
 use sourcework_store::database::{
     open_existing_database_no_migrate, setup_database, DatabaseConnection,
 };
-use sourcework_store::former_names;
-use sourcework_store::instance_lock::acquire_instance_lock;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -419,7 +422,7 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
         staging: None,
         indexer: None,
     };
-    let handle = mount_headless_hub(conn.database().clone(), data_dir.clone(), config).await?;
+    let hub = mount_headless_hub(conn.database().clone(), data_dir.clone(), config).await?;
     let listener = tokio::net::TcpListener::bind(bind_addr)
         .await
         .map_err(|err| format!("failed to bind {bind_addr}: {err}"))?;
@@ -431,13 +434,12 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
         "sourcework-hub listening"
     );
 
-    let router = handle.router.clone();
-    let serve_result = axum::serve(listener, router)
+    let serve_result = axum::serve(listener, hub.router())
         .with_graceful_shutdown(shutdown_signal())
         .await;
 
-    // Drain any queued audit rows after in-flight HTTP requests finish.
-    handle.shutdown().await;
+    // After the requests in flight, whose audit rows it saves.
+    hub.shutdown().await;
 
     serve_result.map_err(|err| format!("HTTP server error: {err}"))
 }

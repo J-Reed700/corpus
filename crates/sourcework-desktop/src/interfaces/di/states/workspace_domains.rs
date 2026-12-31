@@ -199,10 +199,8 @@ impl HubState {
             hybrid_factory: Arc::clone(&self.hybrid_factory),
             content_storage: Arc::clone(&self.content_storage),
             file_access: Arc::clone(&self.file_access),
-            default_reindex: Some((
-                Arc::clone(&self.reindex_runner),
-                Arc::clone(&self.background),
-            )),
+            reindex_runner: Arc::clone(&self.reindex_runner),
+            background: Arc::clone(&self.background),
         };
         sourcework_hub_server::mount::mount_hub(deps, config)
     }

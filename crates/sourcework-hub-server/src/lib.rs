@@ -1,5 +1,5 @@
 //! Tauri-free Memory Hub server engine, SQLite/CAS adapters, spoke sync,
-//! control plane, and slim headless composition root.
+//! and control plane. The programs that serve it are composed in the app's crate.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(test, allow(clippy::expect_used))]
@@ -14,7 +14,6 @@ pub mod blob_reader;
 pub mod blob_staging;
 pub mod commands;
 pub mod dto;
-pub mod headless;
 pub mod ingestor;
 pub mod manifest_adapter;
 pub mod memory_forwarding;
@@ -33,6 +32,7 @@ pub mod search_adapter;
 pub mod source_reader;
 pub mod spoke_client;
 mod spoke_client_wire;
+pub mod spoke_jobs;
 pub mod spoke_token;
 pub mod spoke_trigger;
 pub mod uplink;
@@ -61,8 +61,5 @@ mod tests;
 #[cfg(test)]
 mod uplink_tests;
 
-pub use headless::{
-    is_default_data_dir, mount_headless_hub, register_hub_spoke_jobs, HeadlessHybridSearchFactory,
-    HubSpokeJobDeps,
-};
 pub use mount::{load_or_create_instance_id, mount_hub, HubConfig, HubHandle, HubMountDeps};
+pub use spoke_jobs::{register_hub_spoke_jobs, HubSpokeJobDeps};

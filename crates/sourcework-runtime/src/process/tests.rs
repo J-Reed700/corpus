@@ -33,7 +33,7 @@ fn in_role(role: &str) -> bool {
 fn role_args(role: &str) -> Vec<String> {
     vec![
         "--exact".to_string(),
-        format!("shared::process::tests::{role}"),
+        format!("process::tests::{role}"),
         "--nocapture".to_string(),
     ]
 }

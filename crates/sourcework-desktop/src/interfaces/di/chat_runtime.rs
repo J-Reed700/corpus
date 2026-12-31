@@ -425,10 +425,11 @@ struct RegisteredTools {
 impl ChatTools for RegisteredTools {
     fn list_tools(&self) -> Vec<ToolDefinition> {
         let mut tools = self.registry.list_tools();
-        if let Ok(turn_local) =
-            sourcework_chat::function_calling::registry::turn_local_tool_definitions()
-        {
-            tools.extend(turn_local);
+        match sourcework_chat::function_calling::registry::turn_local_tool_definitions() {
+            Ok(turn_local) => tools.extend(turn_local),
+            Err(error) => {
+                tracing::error!(%error, "Chat runs without its attachment and picture tools");
+            }
         }
         tools
     }

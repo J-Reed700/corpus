@@ -129,16 +129,7 @@ jobs:
           RELEASE_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           RELEASE_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          triple="$(rustc -vV | awk '/^host:/ {print $2}')"
-          target="$(cargo metadata --format-version 1 --no-deps \
-            | python -c 'import json, pathlib, sys; print(pathlib.Path(json.load(sys.stdin)["target_directory"]).as_posix())')"
-          cargo build --release --locked -p sourcework-hub-server --bin sourcework-hub
-          cp "$target/release/sourcework-hub" "crates/sourcework-desktop/binaries/sourcework-hub-$triple"
-          chmod +x "crates/sourcework-desktop/binaries/sourcework-hub-$triple"
           if [[ "$RUNNER_OS" == macOS ]]; then
-            cat > crates/sourcework-desktop/tauri.release.conf.json <<'JSON'
-          {"bundle":{"externalBin":["binaries/sourcework-llama-server","binaries/sourcework-hub"]}}
-          JSON
             if [[ -n "$RELEASE_APPLE_CERTIFICATE" && -n "$RELEASE_APPLE_SIGNING_IDENTITY" ]]; then
               export APPLE_CERTIFICATE="$RELEASE_APPLE_CERTIFICATE"
               export APPLE_CERTIFICATE_PASSWORD="$RELEASE_APPLE_CERTIFICATE_PASSWORD"
@@ -151,21 +142,15 @@ jobs:
             else
               export APPLE_SIGNING_IDENTITY="-"
             fi
-          else
-            cat > crates/sourcework-desktop/tauri.release.conf.json <<'JSON'
-          {"bundle":{"externalBin":["binaries/sourcework-llama-server","binaries/sourcework-llama-server-cpu","binaries/sourcework-hub"]}}
-          JSON
           fi
-          npm run tauri -- build --ci --bundles ${{ matrix.bundles }} --config "$(pwd)/crates/sourcework-desktop/tauri.release.conf.json"
+          npm run tauri -- build --ci --bundles ${{ matrix.bundles }}
       - name: Build the Windows binaries
         if: runner.os == 'Windows'
         env:
           STATIC_VCRUNTIME: 'true'
           SOURCEWORK_BUILD_REVISION: ${{ github.run_number }}
           SOURCEWORK_GIT_SHA: ${{ github.sha }}
-        run: |
-          cargo build --release --locked -p sourcework-hub-server --bin sourcework-hub
-          npm run tauri -- build --ci --no-bundle
+        run: npm run tauri -- build --ci --no-bundle
       - name: Stage the Visual C++ runtime the binaries import
         if: runner.os == 'Windows'
         shell: pwsh
@@ -181,24 +166,18 @@ jobs:
           $dumpbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
           if (-not $dumpbin) { throw 'dumpbin.exe was not found.' }
           $desktop = 'crates/sourcework-desktop'
-          $meta = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+          $meta = cargo metadata --format-version 1 --no-deps --manifest-path "$desktop/Cargo.toml" | ConvertFrom-Json
           $target = $meta.target_directory
           $desktopPkg = $meta.packages | Where-Object { $_.name -eq 'sourcework-desktop' } | Select-Object -First 1
-          $hubPkg = $meta.packages | Where-Object { $_.name -eq 'sourcework-hub-server' } | Select-Object -First 1
-          $desktopBinNames = @($desktopPkg.targets | Where-Object {
+          $shippedBinNames = @($desktopPkg.targets | Where-Object {
             ($_.kind -contains 'bin') -and (-not $_.'required-features' -or $_.'required-features'.Count -eq 0)
           } | ForEach-Object { "$($_.name).exe" })
-          $hubBinNames = @($hubPkg.targets | Where-Object {
-            ($_.kind -contains 'bin') -and (-not $_.'required-features' -or $_.'required-features'.Count -eq 0)
-          } | ForEach-Object { "$($_.name).exe" })
-          if ($desktopBinNames -notcontains 'sourcework-desktop.exe') {
-            throw 'Expected shipped binary sourcework-desktop.exe was not found in sourcework-desktop Cargo metadata'
+          foreach ($requiredBin in @('sourcework-desktop.exe', 'sourcework-hub.exe')) {
+            if ($shippedBinNames -notcontains $requiredBin) {
+              throw "Expected shipped binary $requiredBin was not found in sourcework-desktop Cargo metadata"
+            }
           }
-          if ($hubBinNames -notcontains 'sourcework-hub.exe') {
-            throw 'Expected shipped binary sourcework-hub.exe was not found in sourcework-hub-server Cargo metadata'
-          }
-          Copy-Item (Join-Path $target 'release\sourcework-hub.exe') (Join-Path $desktop 'binaries\sourcework-hub-x86_64-pc-windows-msvc.exe') -Force
-          $shippedBins = @('sourcework-desktop.exe', 'sourcework-hub.exe') | ForEach-Object { Get-Item (Join-Path $target "release\$_") }
+          $shippedBins = @($shippedBinNames | ForEach-Object { Get-Item (Join-Path $target "release\$_") })
           $shipped = $shippedBins + @(Get-ChildItem (Join-Path $desktop 'binaries') -Include '*.exe', '*.dll' -Recurse)
           Write-Host "Redist: $($crt.FullName)"
           $stage = Join-Path $desktop 'vcredist'
@@ -223,16 +202,7 @@ jobs:
             }
           }
           if ($resources.Count -eq 1) { throw 'No Visual C++ runtime import found; the check below would not be testing anything.' }
-          $overlay = @{
-            bundle = @{
-              externalBin = @(
-                'binaries/sourcework-llama-server',
-                'binaries/sourcework-llama-server-cpu',
-                'binaries/sourcework-hub'
-              )
-              resources = $resources
-            }
-          }
+          $overlay = @{ bundle = @{ resources = $resources } }
           $overlay | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $desktop 'tauri.release.conf.json') -Encoding utf8
           Get-Content (Join-Path $desktop 'tauri.release.conf.json') | Write-Host
       - name: Bundle the Windows installer

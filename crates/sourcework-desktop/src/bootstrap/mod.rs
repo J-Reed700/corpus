@@ -12,12 +12,14 @@ pub mod app;
 pub mod async_runtime;
 mod background_workers;
 mod downloads;
+pub mod headless_hub;
 mod idle_maintenance;
 pub mod shutdown;
 mod startup_reconciliation;
 
 pub use crate::features::hub::di::register_desktop_hub_jobs as register_hub_uplink_job;
 pub use app::{initialize_app, refuse_to_start};
+pub use headless_hub::{mount_headless_hub, HeadlessHub};
 pub use shutdown::graceful_shutdown;
 pub use sourcework_hub_server::load_or_create_instance_id;
 pub use sourcework_store::former_names;

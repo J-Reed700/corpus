@@ -29,7 +29,6 @@ use sourcework_hub::ports::{
 };
 use sourcework_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts, UplinkPorts};
 use sourcework_mcp::{BearerTokens, OriginHostPolicy};
-use sourcework_runtime::jobs::JobRuntime;
 use sourcework_runtime::persistence::Database;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -90,10 +89,10 @@ pub struct HubMountDeps {
     pub hybrid_factory: Arc<dyn HybridSearchFactory>,
     pub content_storage: Arc<dyn NamedBlobAdoption>,
     pub file_access: Arc<dyn AllowedPathPolicy>,
-    /// Fallback reindex runner + background scope used when `HubConfig::indexer`
-    /// is `None`. Headless servers without a local embedding sidecar leave this
-    /// `None` so adopted documents stay `pending` until desktop indexes them.
-    pub default_reindex: Option<(Arc<dyn ReindexRunner>, Arc<BackgroundTasks>)>,
+    /// Indexes newly adopted documents, on `background`, unless
+    /// `HubConfig::indexer` is given.
+    pub reindex_runner: Arc<dyn ReindexRunner>,
+    pub background: Arc<BackgroundTasks>,
 }
 
 /// Mounted hub HTTP router plus lifecycle handles for graceful shutdown.
@@ -108,8 +107,6 @@ pub struct HubHandle {
     pub shutdown_token: CancellationToken,
     sweep_task: JoinHandle<()>,
     reindex: Option<Arc<QueuedReindexAdapter>>,
-    background: Option<Arc<BackgroundTasks>>,
-    jobs: Option<Arc<JobRuntime>>,
     audit: BatchedAuditLog,
 }
 
@@ -131,34 +128,19 @@ impl HubHandle {
             shutdown_token,
             sweep_task,
             reindex: None,
-            background: None,
-            jobs: None,
             audit,
         }
     }
 
     /// Returns the default supervised reindex adapter owned by this hub handle,
-    /// when `HubConfig::indexer` was not overridden and `default_reindex` was
-    /// supplied.
+    /// when `HubConfig::indexer` was not overridden.
     pub fn reindex_adapter(&self) -> Option<Arc<QueuedReindexAdapter>> {
         self.reindex.clone()
     }
 
-    /// Attaches headless runtime resources owned by `mount_headless_hub` so
-    /// [`Self::shutdown`] closes and drains them cleanly.
-    pub(crate) fn with_headless_runtime(
-        mut self,
-        background: Arc<BackgroundTasks>,
-        jobs: Arc<JobRuntime>,
-    ) -> Self {
-        self.background = Some(background);
-        self.jobs = Some(jobs);
-        self
-    }
-
     /// Triggers cancellation, stops the periodic staging sweep, drains
-    /// in-flight adopted-document indexing tasks and headless background work,
-    /// and drains all queued audit records to SQLite.
+    /// in-flight adopted-document indexing tasks, and drains all queued audit
+    /// records to SQLite.
     pub async fn shutdown(self) {
         self.shutdown_token.cancel();
         if let Err(err) = self.sweep_task.await {
@@ -166,14 +148,6 @@ impl HubHandle {
         }
         if let Some(reindex) = self.reindex {
             reindex.shutdown().await;
-        }
-        if let Some(jobs) = self.jobs {
-            jobs.close();
-            jobs.drain().await;
-        }
-        if let Some(background) = self.background {
-            background.close();
-            background.wait().await;
         }
         self.audit.shutdown().await;
     }
@@ -207,34 +181,25 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
     let staging_store = FsBlobStaging::new(database.clone(), staging_config);
     let shutdown_token = CancellationToken::new();
 
-    let (indexer, owned_reindex): (
-        Option<Arc<dyn AdoptedDocumentIndexer>>,
-        Option<Arc<QueuedReindexAdapter>>,
-    ) = match config.indexer {
-        Some(custom) => (Some(custom), None),
-        None => match deps.default_reindex {
-            Some((runner, background)) => {
-                let adapter = Arc::new(QueuedReindexAdapter::new(
-                    &background,
-                    shutdown_token.clone(),
-                    runner,
-                ));
-                let trait_obj: Arc<dyn AdoptedDocumentIndexer> = adapter.clone();
-                (Some(trait_obj), Some(adapter))
-            }
-            None => (None, None),
-        },
+    let (indexer, owned_reindex): (Arc<dyn AdoptedDocumentIndexer>, _) = match config.indexer {
+        Some(custom) => (custom, None),
+        None => {
+            let adapter = Arc::new(QueuedReindexAdapter::new(
+                &deps.background,
+                shutdown_token.clone(),
+                deps.reindex_runner,
+            ));
+            (Arc::<QueuedReindexAdapter>::clone(&adapter), Some(adapter))
+        }
     };
 
-    let mut ingestor_impl = CasHubIngestor::new(
+    let ingestor_impl = CasHubIngestor::new(
         database.clone(),
         Arc::clone(&deps.content_storage),
         staging_store.clone(),
         config.instance_id.clone(),
-    );
-    if let Some(indexer) = indexer {
-        ingestor_impl = ingestor_impl.with_indexer(indexer);
-    }
+    )
+    .with_indexer(indexer);
 
     let review_queue = Arc::new(SqlReviewQueue::new(database.clone()));
     let provenance_lookup: Arc<dyn ProvenanceLookup> = Arc::new(SqlProvenanceLookup::new(
@@ -301,8 +266,6 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
         shutdown_token,
         sweep_task,
         reindex: owned_reindex,
-        background: None,
-        jobs: None,
         audit: audit_writer,
     }
 }

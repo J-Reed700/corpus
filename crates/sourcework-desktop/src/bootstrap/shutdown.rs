@@ -7,6 +7,7 @@ use crate::infrastructure::observability::tracing::shutdown_tracing;
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_runtime::persistence::Database;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -110,18 +111,28 @@ fn refuse_new_work(app: &AppHandle) {
 /// The order of a shutdown: what writes stops, the indexes are saved, and the
 /// database, which both need, closes last.
 async fn shut_down(app: &AppHandle) {
+    let tasks = app.try_state::<Arc<BackgroundTasks>>();
+    let container = app.try_state::<Container>();
     let before_database = async {
         // At the same time, so that a model server can finish its cleanup while
         // the work that used it settles.
         tokio::join!(
             stop_hub(app),
             stop_sidecars(app),
-            wait_for_tasks(app),
-            stop_jobs(app),
+            async {
+                if let Some(tasks) = &tasks {
+                    wait_for_tasks(tasks).await;
+                }
+            },
+            async {
+                if let Some(container) = &container {
+                    stop_jobs(container.jobs()).await;
+                }
+            },
             stop_workers(app)
         );
-        if let Some(container) = app.try_state::<Container>() {
-            save_indexes(&container).await;
+        if let Some(container) = &container {
+            save_indexes(container).await;
         }
     };
     if tokio::time::timeout(PRE_DB_SHUTDOWN_TIMEOUT, before_database)
@@ -134,11 +145,24 @@ async fn shut_down(app: &AppHandle) {
         );
     }
 
-    if let Some(container) = app.try_state::<Container>() {
+    if let Some(container) = &container {
         close_database(container.database()).await;
     } else {
         tracing::warn!("Container not available during shutdown");
     }
+}
+
+/// Ends the work of a `container` that has no window, and saves its indexes.
+/// The caller has closed its tasks and jobs, and closes the database after.
+///
+/// Jobs still running are left as they are: the library may hold jobs of kinds
+/// only the app registers, which its next launch settles.
+pub(super) async fn settle_headless(container: &Container) {
+    tokio::join!(
+        wait_for_tasks(container.core.background()),
+        wait_for_jobs(container.jobs())
+    );
+    save_indexes(container).await;
 }
 
 /// What `work` returns, or `None` when `limit` passes first. The shutdown goes on
@@ -172,26 +196,24 @@ async fn stop_sidecars(app: &AppHandle) {
     }
 }
 
-async fn wait_for_tasks(app: &AppHandle) {
-    if let Some(tasks) = app.try_state::<Arc<BackgroundTasks>>() {
-        within(
-            TASKS_WAIT_TIMEOUT,
-            "Waiting for background tasks",
-            tasks.wait(),
-        )
-        .await;
-    }
+async fn wait_for_tasks(tasks: &BackgroundTasks) {
+    within(
+        TASKS_WAIT_TIMEOUT,
+        "Waiting for background tasks",
+        tasks.wait(),
+    )
+    .await;
+}
+
+async fn wait_for_jobs(jobs: &JobRuntime) {
+    within(JOBS_DRAIN_TIMEOUT, "Waiting for running jobs", jobs.drain()).await;
 }
 
 /// Running jobs reach their cancellation points and are saved as pending or
 /// interrupted. What still runs after that is suspended in bulk, so the next
 /// launch does not take an orderly exit for a crash.
-async fn stop_jobs(app: &AppHandle) {
-    let Some(container) = app.try_state::<Container>() else {
-        return;
-    };
-    let jobs = container.jobs();
-    within(JOBS_DRAIN_TIMEOUT, "Waiting for running jobs", jobs.drain()).await;
+async fn stop_jobs(jobs: &JobRuntime) {
+    wait_for_jobs(jobs).await;
     let suspended = within(
         SUSPEND_RUNNING_TIMEOUT,
         "Suspending the jobs still running",

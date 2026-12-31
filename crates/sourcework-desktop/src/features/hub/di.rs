@@ -14,7 +14,6 @@ use sourcework_hub::HubSettings;
 use sourcework_hub_server::commands::host_spoke::compose_host_status;
 use sourcework_hub_server::commands::map_hub_err;
 use sourcework_hub_server::dto::HubHostStatusDto;
-use sourcework_hub_server::headless::{register_hub_spoke_jobs, HubSpokeJobDeps};
 use sourcework_hub_server::ingestor::AdoptedDocumentIndexer;
 use sourcework_hub_server::mount::{
     load_or_create_instance_id, mount_hub as mount_server_hub, HubConfig, HubHandle, HubMountDeps,
@@ -24,6 +23,7 @@ use sourcework_hub_server::repository::control_store::{self, HubHostSettingsRow}
 use sourcework_hub_server::repository::manifest_repo;
 use sourcework_hub_server::repository::spoke_store::{self, SpokeRole};
 use sourcework_hub_server::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
+use sourcework_hub_server::spoke_jobs::{register_hub_spoke_jobs, HubSpokeJobDeps};
 use sourcework_mcp::OriginHostPolicy;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -41,16 +41,17 @@ pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle {
         hybrid_factory: container.search.hybrid_search_factory(),
         content_storage: Arc::clone(container.indexing.named_blob_adoption()),
         file_access: container.hub_path_policy(),
-        default_reindex: Some((
-            container.hub_reindex_runner(),
-            Arc::clone(container.core.background()),
-        )),
+        reindex_runner: container.hub_reindex_runner(),
+        background: Arc::clone(container.core.background()),
     };
     mount_server_hub(deps, config)
 }
 
 /// Registers the durable `hub.uplink`, `hub.memory_forward`, and `hub.pull_sync`
-/// job handlers on `container.jobs()` and installs [`JobRuntimeSpokeTrigger`].
+/// job handlers on `container.jobs()` and installs their trigger.
+///
+/// Pulled documents are indexed by `indexer`, so a server in the same process
+/// shares its limit; without one they get an indexer of their own.
 pub async fn register_desktop_hub_jobs(
     container: &Container,
     instance_id: InstanceId,
@@ -72,7 +73,7 @@ pub async fn register_desktop_hub_jobs(
             jobs: Arc::clone(container.jobs()),
         },
         instance_id,
-        Some(reindex_adapter),
+        reindex_adapter,
     )
     .await;
     container.set_hub_spoke_trigger(trigger);

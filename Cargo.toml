@@ -12,8 +12,9 @@
 # encrypted archive, and export engine. `crates/sourcework-explorer` holds the
 # Tauri-free folder explorer, semantic folder index, and corpus adapter engine.
 # `crates/sourcework-hub` (domain, policy, use cases, ports),
-# `crates/sourcework-hub-server` (Tauri-free hub server engine, adapters,
-# control plane, and standalone `sourcework-hub` CLI), `crates/sourcework-mcp`
+# `crates/sourcework-hub-server` (Tauri-free hub server engine, adapters and
+# control plane; the `sourcework-hub` program is composed in the desktop crate,
+# whose models index and search what it is sent), `crates/sourcework-mcp`
 # (stateless Streamable HTTP MCP transport), and `crates/sourcework-mcp-stdio`
 # (standalone stdio bridge) implement the memory hub. `crates/sourcework-sync`
 # is a separate workspace with its own lockfile.

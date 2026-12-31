@@ -26,13 +26,6 @@ pub const ALLOW_UNPINNED_ENV: &str = "SOURCEWORK_ALLOW_UNPINNED_SIDECAR";
 /// The pin file, relative to the crate root (`crates/sourcework-desktop/`).
 pub const LOCK_PATH: &str = "scripts/sidecar/llama-server.lock";
 
-/// Workspace-built `sourcework-hub` binary optionally added to `bundle.externalBin`
-/// by release packaging overlays. Built from `crates/sourcework-hub-server` rather
-/// than downloaded from a pinned sidecar release, so it is excluded from the
-/// `llama-server.lock` allowlist check while still verified non-empty/executable
-/// when present in `bundle.externalBin`.
-pub const WORKSPACE_HUB_BIN: &str = "binaries/sourcework-hub";
-
 const FETCH_FIX: &str =
     "fix: bash crates/sourcework-desktop/scripts/sidecar/fetch-llama-binaries.sh";
 /// Keys every lock carries exactly once, besides the `sha256` lines.
@@ -282,7 +275,6 @@ pub fn check_config(config: &Value, triple: &str, lock: &SidecarLock) -> Vec<Str
         .map(|bins| {
             bins.iter()
                 .map(|bin| bin.as_str().map_or_else(|| bin.to_string(), str::to_string))
-                .filter(|bin| bin != WORKSPACE_HUB_BIN)
                 .collect()
         })
         .unwrap_or_default();
@@ -449,51 +441,14 @@ pub fn evaluate(crate_dir: &Path, triple: &str, config_override: Option<&str>) -
         }
     };
 
-    let mut bundles_workspace_hub = false;
     match load_tauri_config(crate_dir, platform, config_override) {
         Ok((config, paths)) => {
             watched.extend(paths);
-            bundles_workspace_hub = config
-                .pointer("/bundle/externalBin")
-                .and_then(Value::as_array)
-                .is_some_and(|bins| {
-                    bins.iter()
-                        .any(|bin| bin.as_str() == Some(WORKSPACE_HUB_BIN))
-                });
             if let Some(lock) = &lock {
                 problems.extend(check_config(&config, triple, lock));
             }
         }
         Err(err) => problems.push(err),
-    }
-
-    if bundles_workspace_hub {
-        let relative = sidecar_path(WORKSPACE_HUB_BIN, triple, platform);
-        let path = crate_dir.join(&relative);
-        match fs::metadata(&path) {
-            Ok(metadata) if metadata.len() == 0 => {
-                placeholders.push(format!(
-                    "crates/sourcework-desktop/{relative} is empty; build `cargo build --release -p sourcework-hub-server --bin sourcework-hub`"
-                ));
-            }
-            Ok(metadata) if platform != Platform::Windows && !is_executable(&metadata) => {
-                problems.push(format!(
-                    "crates/sourcework-desktop/{relative} is not executable (fix: chmod +x)"
-                ));
-            }
-            Ok(_) => {}
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                placeholders.push(format!(
-                    "crates/sourcework-desktop/{relative} is missing; build `cargo build --release -p sourcework-hub-server --bin sourcework-hub`"
-                ));
-            }
-            Err(err) => {
-                problems.push(format!(
-                    "crates/sourcework-desktop/{relative} could not be read ({err})"
-                ));
-            }
-        }
-        watched.push(path);
     }
 
     let required = lock
@@ -744,14 +699,6 @@ mod tests {
         let problems = check_config(&padded, MAC, &lock);
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].contains("pins no sidecar for aarch64-apple-darwin"));
-
-        // Release overlays may bundle workspace-built `binaries/sourcework-hub`
-        // alongside the lock-pinned llama-server sidecars.
-        let with_hub = json!({"bundle": {
-            "externalBin": [PRIMARY_BIN, CPU_BIN, WORKSPACE_HUB_BIN],
-            "macOS": {"minimumSystemVersion": "13.3"}
-        }});
-        assert_eq!(check_config(&with_hub, LINUX, &lock), Vec::<String>::new());
     }
 
     #[test]
