@@ -21,12 +21,6 @@ use parking_lot::Mutex;
 use sourcework_core::shared::persistence::Database;
 use sqlx::SqlitePool;
 
-use sourcework_index::corpus_shape::clustering::ClusteringParams;
-use sourcework_index::corpus_shape::entity::LabelSource;
-use sourcework_index::corpus_shape::labeling::RepresentativeDoc;
-use sourcework_index::corpus_shape::repository::SqliteClusterRepository;
-use sourcework_index::corpus_shape::use_cases::run_clustering::DocumentContentPreviewPort;
-use sourcework_index::corpus_shape::use_cases::RunClusteringUseCase;
 use crate::features::embedding::mock_repository::MockEmbeddingRepository;
 use crate::infrastructure::persistence::repositories::mocks::MockDocumentRepository;
 use sourcework_core::application::factories::ChecksumFactory;
@@ -37,6 +31,12 @@ use sourcework_core::domain::entities::Embedding as EmbeddingEntity;
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL_NAME;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::types::{ChunkId, ValidatedFilePath};
+use sourcework_index::corpus_shape::clustering::ClusteringParams;
+use sourcework_index::corpus_shape::entity::LabelSource;
+use sourcework_index::corpus_shape::labeling::RepresentativeDoc;
+use sourcework_index::corpus_shape::repository::SqliteClusterRepository;
+use sourcework_index::corpus_shape::use_cases::run_clustering::DocumentContentPreviewPort;
+use sourcework_index::corpus_shape::use_cases::RunClusteringUseCase;
 
 struct CountingMockLlm {
     calls: Arc<Mutex<usize>>,

@@ -430,10 +430,9 @@ mod tests {
         assert_eq!(folder_err.code, ErrorCode::PermissionDenied);
 
         // App data dir must be refused with SecurityViolation.
-        let app_err =
-            require_authorized_review_folder(&state, state.data_dir.to_str().unwrap())
-                .await
-                .unwrap_err();
+        let app_err = require_authorized_review_folder(&state, state.data_dir.to_str().unwrap())
+            .await
+            .unwrap_err();
         assert_eq!(app_err.code, ErrorCode::SecurityViolation);
 
         // Once authorized via Rust-side native picker helpers, both succeed.

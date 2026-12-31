@@ -69,9 +69,7 @@ pub async fn get_all_tags(state: State<'_, TagsState>) -> Result<Vec<TagDto>> {
 }
 
 /// Legacy: Get all tags with counts (compatibility wrapper)
-pub async fn get_all_tags_with_counts(
-    state: State<'_, TagsState>,
-) -> Result<Vec<TagWithCountDto>> {
+pub async fn get_all_tags_with_counts(state: State<'_, TagsState>) -> Result<Vec<TagWithCountDto>> {
     get_all_tags_with_counts_ddd(state).await
 }
 

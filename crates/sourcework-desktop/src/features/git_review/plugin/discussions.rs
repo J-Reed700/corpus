@@ -130,11 +130,7 @@ pub async fn git_review_delete_comment(
     state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comment = parse_comment(&comment_id)?;
-    Ok(state
-        .git_review
-        .threads()
-        .delete_comment(&comment)
-        .await?)
+    Ok(state.git_review.threads().delete_comment(&comment).await?)
 }
 
 /// Resolves a discussion, or opens it again.
@@ -161,11 +157,7 @@ pub async fn git_review_accept_drafts(
     state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(state
-        .git_review
-        .threads()
-        .accept_drafts(&comments)
-        .await?)
+    Ok(state.git_review.threads().accept_drafts(&comments).await?)
 }
 
 /// Throws the assistant's drafts away.
@@ -176,11 +168,7 @@ pub async fn git_review_dismiss_drafts(
     state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(state
-        .git_review
-        .threads()
-        .dismiss_drafts(&comments)
-        .await?)
+    Ok(state.git_review.threads().dismiss_drafts(&comments).await?)
 }
 
 /// A file's version at the head of round `from_sequence` against its version

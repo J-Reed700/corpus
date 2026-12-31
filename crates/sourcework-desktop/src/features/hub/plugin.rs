@@ -179,13 +179,9 @@ pub async fn hub_preview_sensitivity_change(
     next_sensitivity: String,
     hub: State<'_, HubState>,
 ) -> Result<HubSensitivityImpactDto, ApiError> {
-    commands::vaults::hub_preview_sensitivity_change_impl(
-        &hub.database,
-        space_id,
-        next_sensitivity,
-    )
-    .await
-    .map_err(ApiError::from)
+    commands::vaults::hub_preview_sensitivity_change_impl(&hub.database, space_id, next_sensitivity)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
@@ -274,17 +270,16 @@ pub async fn hub_save_host_config(
     hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubHostStatusDto, ApiError> {
-    let saved = commands::host_spoke::hub_save_host_config_impl(
-        &hub.database,
-        controller.inner(),
-        request,
-    )
-    .await
-    .map_err(ApiError::from)?;
+    let saved =
+        commands::host_spoke::hub_save_host_config_impl(&hub.database, controller.inner(), request)
+            .await
+            .map_err(ApiError::from)?;
     match saved.restart {
         HostRestart::NotNeeded => Ok(saved.status),
         HostRestart::ToMove => di::move_in_app_host(hub.inner(), controller.inner()).await,
-        HostRestart::ToApplyAccess => di::restart_in_app_host(hub.inner(), controller.inner()).await,
+        HostRestart::ToApplyAccess => {
+            di::restart_in_app_host(hub.inner(), controller.inner()).await
+        }
     }
     .map_err(ApiError::from)
 }

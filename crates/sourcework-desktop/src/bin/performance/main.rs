@@ -354,10 +354,15 @@ async fn open_and_search(
     let search_state = SearchState::from_container(&container);
     let results = SettingsDto::default().search.max_results as usize;
     let first = Stopwatch::start();
-    let found = hybrid_search_impl(&search_state, corpus::query(0), results, "hybrid".to_owned())
-        .await
-        .into_result()
-        .map_err(refused)?;
+    let found = hybrid_search_impl(
+        &search_state,
+        corpus::query(0),
+        results,
+        "hybrid".to_owned(),
+    )
+    .await
+    .into_result()
+    .map_err(refused)?;
     let first = first.read();
     if found.is_empty() {
         return Err("the first search found nothing, so searches measure nothing".into());

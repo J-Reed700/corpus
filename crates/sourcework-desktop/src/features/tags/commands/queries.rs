@@ -33,10 +33,7 @@ pub async fn get_all_tags_with_counts_ddd(
 ///
 /// Returns the list of tags currently applied to the specified document.
 /// Useful for displaying document tags and managing tag assignments.
-pub async fn get_document_tags_impl(
-    state: &TagsState,
-    document_id: String,
-) -> Result<Vec<TagDto>> {
+pub async fn get_document_tags_impl(state: &TagsState, document_id: String) -> Result<Vec<TagDto>> {
     state.get_tags_use_case.get_for_document(document_id).await
 }
 

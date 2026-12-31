@@ -26,9 +26,7 @@ pub(crate) async fn build_search_di(
     settings_repo: Arc<dyn SettingsRepositoryPort>,
     embedding: Arc<dyn EmbeddingPort>,
     embedding_starter: Arc<dyn EmbeddingServerStarter>,
-    rerank_starter: Arc<
-        dyn crate::features::search::engine::llama_reranker::RerankServerStarter,
-    >,
+    rerank_starter: Arc<dyn crate::features::search::engine::llama_reranker::RerankServerStarter>,
 ) -> sourcework_core::shared::error::Result<SearchDi> {
     let usearch_index_path = core.data_dir().join("usearch_index.usearch");
     let models_path = core.data_dir().join("models");

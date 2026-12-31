@@ -161,6 +161,7 @@ pub async fn rename_document(
     new_name: String,
     state: State<'_, IndexingCommandState>,
 ) -> Result<RenameDocumentResponseDto, ApiError> {
-    let result = indexing_commands::rename_document_impl(state.inner(), document_id, new_name).await;
+    let result =
+        indexing_commands::rename_document_impl(state.inner(), document_id, new_name).await;
     unwrap_api_result(result)
 }

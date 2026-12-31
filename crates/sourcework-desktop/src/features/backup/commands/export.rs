@@ -42,9 +42,8 @@ fn resolve_export_root(
 }
 
 fn export_use_case(state: &BackupState) -> ExportConversationsUseCase {
-    let use_case = ExportConversationsUseCase::new(Arc::new(ExportRepository::new(
-        state.database.clone(),
-    )));
+    let use_case =
+        ExportConversationsUseCase::new(Arc::new(ExportRepository::new(state.database.clone())));
     match sourcework_core::shared::fs::roots::chat_images_root() {
         Ok(root) => use_case.with_chat_images_root(root),
         Err(_) => use_case,

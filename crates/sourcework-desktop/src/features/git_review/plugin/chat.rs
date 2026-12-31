@@ -54,11 +54,7 @@ pub async fn git_review_mark_sent(
     state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let comments = parse_comments(&comment_ids)?;
-    Ok(state
-        .git_review
-        .handoff()
-        .mark_sent(&comments)
-        .await?)
+    Ok(state.git_review.handoff().mark_sent(&comments).await?)
 }
 
 /// The message "Review with AI" sends in the review's chat, for the files

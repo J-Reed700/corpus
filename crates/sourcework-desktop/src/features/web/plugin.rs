@@ -102,9 +102,7 @@ pub async fn list_web_page_snapshots(
 /// and health, and which key services have a key stored (never the key).
 #[tauri::command]
 #[specta::specta]
-pub async fn get_sources_status(
-    state: State<'_, WebState>,
-) -> Result<SourcesStatusDto, ApiError> {
+pub async fn get_sources_status(state: State<'_, WebState>) -> Result<SourcesStatusDto, ApiError> {
     Ok(state.web_service.sources_status())
 }
 

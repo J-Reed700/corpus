@@ -385,9 +385,11 @@ pub async fn plugin_restore_archive<R: Runtime>(
 
     match result {
         Ok(dto) => Ok(dto),
-        Err(err) => Err(
-            attach_restart_required_if_closed(backup::restore_api_error(err), state.inner()).await,
-        ),
+        Err(err) => Err(attach_restart_required_if_closed(
+            backup::restore_api_error(err),
+            state.inner(),
+        )
+        .await),
     }
 }
 

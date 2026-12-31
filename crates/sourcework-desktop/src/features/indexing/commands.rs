@@ -34,9 +34,7 @@ pub(crate) async fn require_embedding_ready(
     sourcework_core::application::ports::require_loaded_ready(loaded).await
 }
 
-async fn ensure_embedding_ready(
-    state: &IndexingCommandState,
-) -> AppResult<Arc<dyn EmbeddingPort>> {
+async fn ensure_embedding_ready(state: &IndexingCommandState) -> AppResult<Arc<dyn EmbeddingPort>> {
     require_embedding_ready(state.get_or_load_embedding().await).await
 }
 
@@ -463,9 +461,7 @@ pub(crate) async fn delete_indexed_document(
 }
 
 /// Core implementation - Get indexing statistics
-pub async fn get_indexing_stats_impl(
-    state: &IndexingCommandState,
-) -> ApiResult<IndexingStatsDto> {
+pub async fn get_indexing_stats_impl(state: &IndexingCommandState) -> ApiResult<IndexingStatsDto> {
     // Query actual counts from database
     let indexed_documents = match state.document_repository.count_documents().await {
         Ok(count) => count,

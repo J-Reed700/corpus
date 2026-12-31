@@ -363,12 +363,9 @@ pub async fn complete_learning_lesson(
     request: CompleteLearningLessonRequestDto,
     state: State<'_, LearningState>,
 ) -> Result<LearningProgramDto, ApiError> {
-    service::complete(
-        &LearningRepository::new(state.database().clone()),
-        request,
-    )
-    .await
-    .map_err(ApiError::from)
+    service::complete(&LearningRepository::new(state.database().clone()), request)
+        .await
+        .map_err(ApiError::from)
 }
 #[tauri::command]
 #[specta::specta]

@@ -17,10 +17,7 @@ use std::path::PathBuf;
 /// * `AppError::Other` - Backup file not found at specified path
 /// * `AppError::Other` - Failed to access backup file (permissions, corruption)
 /// * `AppError::Other` - Restore operation failed (incompatible format, I/O error)
-pub async fn restore_backup_impl(
-    backup_path: String,
-    state: &BackupState,
-) -> Result<(), AppError> {
+pub async fn restore_backup_impl(backup_path: String, state: &BackupState) -> Result<(), AppError> {
     let validated_path = ValidatedFilePath::new(PathBuf::from(&backup_path))
         .map_err(|e| AppError::InvalidInput(format!("Invalid backup path: {}", e)))?;
 

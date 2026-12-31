@@ -30,7 +30,7 @@ use crate::features::indexing::engine::IndexingState;
 use crate::features::indexing::use_cases::IndexFileUseCase;
 use crate::features::initialization::use_cases::InitializeDatabaseUseCase;
 use crate::features::llm::di::{ModelRequest, RoleModels};
-use crate::features::llm::instances::{LoadedInstance, LlmInstances};
+use crate::features::llm::instances::{LlmInstances, LoadedInstance};
 use crate::features::llm::use_cases::{
     CheckModelDownloadedUseCase, GetAvailableModelsUseCase, GetModelPathUseCase,
     GetSystemCapabilitiesUseCase, ListDownloadedModelsUseCase,
@@ -485,7 +485,9 @@ impl QaState {
     }
 
     pub async fn pinned_default_chat_llm(&self) -> Result<PinnedModel> {
-        self.role_models.llm_for(&ModelRequest::default_chat()).await
+        self.role_models
+            .llm_for(&ModelRequest::default_chat())
+            .await
     }
 }
 

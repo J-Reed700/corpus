@@ -322,11 +322,7 @@ pub async fn delete_conversation_message_impl(
     state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     // As for a conversation: the files before the rows that name them.
-    if let Err(error) = state
-        .chat_images
-        .release_message(&request.message_id)
-        .await
-    {
+    if let Err(error) = state.chat_images.release_message(&request.message_id).await {
         tracing::warn!(%error, "Could not release a deleted message's pictures");
     }
     ConversationRepository::new(state.database.clone())

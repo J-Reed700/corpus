@@ -19,10 +19,12 @@ use crate::features::llm::di::{
     begin_warmup_with, sidecar_runtime_from_app, ModelRequest, RoleModels,
 };
 use crate::features::llm::instances::{
-    ContextFit, GpuBudget, LearningShortfall, LoadedInstance, LlmInstances, SidecarBudget,
+    ContextFit, GpuBudget, LearningShortfall, LlmInstances, LoadedInstance, SidecarBudget,
 };
 use crate::features::llm::loading::LlmRuntime;
-use crate::features::llm::warmup::{RoleWarmupDto, WarmupBoard, WarmupOutcome, WarmupRole, WarmupTicket};
+use crate::features::llm::warmup::{
+    RoleWarmupDto, WarmupBoard, WarmupOutcome, WarmupRole, WarmupTicket,
+};
 use crate::features::model_management::cache_adapter::ModelCacheAdapter;
 use crate::features::model_management::header_source::HuggingFaceHeaderSource;
 use crate::features::model_management::machine_probe::SidecarMachineProfileProbe;
@@ -341,7 +343,9 @@ impl ModelManagementState {
     }
 
     pub async fn pinned_default_chat_llm(&self) -> Result<PinnedModel> {
-        self.role_models.llm_for(&ModelRequest::default_chat()).await
+        self.role_models
+            .llm_for(&ModelRequest::default_chat())
+            .await
     }
 
     pub async fn get_or_load_utility_llm(&self) -> Result<Option<Arc<dyn LLMPort>>> {
@@ -419,12 +423,9 @@ impl ModelManagementState {
         model: &DownloadedModel,
         identity: ArtifactIdentity,
     ) -> Result<Box<dyn EmbeddingPort>> {
-        let service = LlamaEmbeddingService::start(
-            Arc::clone(&self.embedding_starter),
-            model,
-            identity,
-        )
-        .await?;
+        let service =
+            LlamaEmbeddingService::start(Arc::clone(&self.embedding_starter), model, identity)
+                .await?;
         Ok(Box::new(service))
     }
 

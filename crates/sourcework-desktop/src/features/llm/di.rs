@@ -146,7 +146,8 @@ pub(crate) fn begin_warmup_with(
     app_handle: Option<tauri::AppHandle>,
     role: WarmupRole,
 ) -> WarmupTicket {
-    let sink = app_handle.map(|app| Arc::new(TauriWarmupEventSink(app)) as Arc<dyn WarmupEventSink>);
+    let sink =
+        app_handle.map(|app| Arc::new(TauriWarmupEventSink(app)) as Arc<dyn WarmupEventSink>);
     WarmupTicket::begin(Arc::clone(warmups), sink, role)
 }
 

@@ -344,12 +344,6 @@ impl Walk {
         let directory = path.parent().ok_or("source file has no parent")?;
         let child_directory = if mod_rs {
             directory.to_path_buf()
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             directory.join(path.file_stem().ok_or("source file has no name")?)
         };
@@ -429,13 +423,7 @@ fn declared_modules(
                 let flat = child_directory.join(format!("{name}.rs"));
                 if flat.exists() {
                     (flat, false)
-                } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
-        } else {
+                } else {
                     (child_directory.join(&name).join("mod.rs"), true)
                 }
             }
@@ -481,12 +469,6 @@ pub fn findings(roots: &[&Path], libraries: &[&Path]) -> Result<Vec<Finding>, Er
             .map_err(|e| format!("{}: {e}", root.display()))?;
         let prefix = if is_library {
             crate_prefix(&canonical)?
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             String::new()
         };
@@ -1109,12 +1091,6 @@ impl Collector<'_> {
         }
         let target = if segments.first().is_some_and(|s| s == CORE_LIBRARY) {
             Some(CORE_LIBRARY.to_string())
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             match self.resolve_with_extracted(segments, leading_colon, true) {
                 Some((path, _)) => match (path.as_slice(), feature_of(&self.module)) {
@@ -1514,13 +1490,7 @@ pub(crate) fn token_paths(tokens: TokenStream) -> Vec<(Vec<String>, bool, usize)
                             self.separator = true;
                         } else if punct.spacing() == Spacing::Joint && !self.separator {
                             self.half_separator = true;
-                        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
-        } else {
+                        } else {
                             self.flush();
                         }
                     }
@@ -1730,13 +1700,7 @@ fn summary(counts: &Counts) -> String {
                 });
             if *rule == FEATURE_CYCLE {
                 format!("{rule} {entries} edges")
-            } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
-        } else {
+            } else {
                 format!("{rule} {total} in {entries} entries")
             }
         })
@@ -1914,12 +1878,6 @@ pub fn check(
                 eprintln!("    cycle {route}");
             }
             Key::new(FEATURE_EDGE, key.subject.clone(), key.target.clone())
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             key
         };
@@ -1980,12 +1938,6 @@ pub fn list(
             "allowed by feature-graph.txt".to_string()
         } else if held_at_zero(key) {
             "held at zero".to_string()
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             baseline
                 .get(*key)
@@ -2002,12 +1954,6 @@ pub fn list(
                 text.push_str(&format!("    cycle {route}\n"));
             }
             Key::new(FEATURE_EDGE, key.subject.clone(), key.target.clone())
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             (*key).clone()
         };
@@ -3668,12 +3614,6 @@ allow features::b features::c # b is built on c
         .unwrap();
         let c = if back {
             "pub fn run() { crate::features::a::run(); }"
-        } else if key.rule == STATE_CONTAINER {
-            eprintln!(
-                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
-                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
-                 whole DI Container"
-            );
         } else {
             "pub fn run() {}"
         };

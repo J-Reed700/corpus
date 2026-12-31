@@ -19,9 +19,7 @@ use tauri::{
 /// Report whether the reranker's model is present, and so whether search reranks.
 #[tauri::command]
 #[specta::specta]
-pub async fn reranker_status(
-    state: State<'_, SearchState>,
-) -> Result<RerankerStatusDto, ApiError> {
+pub async fn reranker_status(state: State<'_, SearchState>) -> Result<RerankerStatusDto, ApiError> {
     Ok(reranker_status_impl(&state.models_path))
 }
 
@@ -41,9 +39,7 @@ pub async fn download_reranker(
 /// is downloaded again. Refused while its download is running.
 #[tauri::command]
 #[specta::specta]
-pub async fn remove_reranker(
-    state: State<'_, SearchState>,
-) -> Result<RerankerStatusDto, ApiError> {
+pub async fn remove_reranker(state: State<'_, SearchState>) -> Result<RerankerStatusDto, ApiError> {
     // Stop its server first so nothing holds the file open while it goes
     // (Windows refuses to delete an open file), and again after, in case a
     // search started one in between: on macOS and Linux a server still

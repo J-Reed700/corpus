@@ -17,11 +17,7 @@ pub async fn git_review_presets(
     root: Option<String>,
     state: State<'_, GitReviewState>,
 ) -> Result<Vec<PresetDto>, ApiError> {
-    Ok(state
-        .git_review
-        .filters()
-        .presets(root.as_deref())
-        .await?)
+    Ok(state.git_review.filters().presets(root.as_deref()).await?)
 }
 
 /// Saves a filter under a name: a new preset at the end of the list, or, with

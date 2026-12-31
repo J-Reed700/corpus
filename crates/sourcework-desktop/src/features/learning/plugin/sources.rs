@@ -37,11 +37,11 @@ async fn check_waiting_claims(
             stopped: Some(reason),
             ..WaitingClaimsRecheckDto::default()
         };
-        workspace.recheck =
-            match recheck_waiting(state, program_id, version_id, on_progress).await {
-                Ok(found) => found,
-                Err(error) => Some(stopped(error.message)),
-            };
+        workspace.recheck = match recheck_waiting(state, program_id, version_id, on_progress).await
+        {
+            Ok(found) => found,
+            Err(error) => Some(stopped(error.message)),
+        };
     }
     workspace
 }

@@ -45,9 +45,11 @@ async fn library_preview_survives_policy_refresh_without_allowing_siblings() -> 
 
     let link = imported.path().join("escape.pdf");
     if links::link_file(&private_file, &link)? {
-        assert!(read_file_bytes_impl(&file_state, link.to_string_lossy().into_owned())
-            .await
-            .is_err());
+        assert!(
+            read_file_bytes_impl(&file_state, link.to_string_lossy().into_owned())
+                .await
+                .is_err()
+        );
     }
     Ok(())
 }

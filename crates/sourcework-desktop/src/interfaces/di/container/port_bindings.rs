@@ -314,11 +314,7 @@ impl ChatThreadDeleter {
         // The pictures' files before the rows that name them go with the
         // conversation. A failure is logged and the delete goes ahead; the
         // delete records the files left, and the startup sweep removes them.
-        if let Err(error) = self
-            .chat_images
-            .release_conversation(conversation_id)
-            .await
-        {
+        if let Err(error) = self.chat_images.release_conversation(conversation_id).await {
             warn!(%error, "Could not release a deleted conversation's pictures");
         }
 

@@ -13,9 +13,7 @@ use tauri::State;
 /// detailed information about the model's capabilities and current status. Useful
 /// for displaying service health in UI, debugging connectivity issues, and gracefully
 /// handling LLM unavailability.
-pub async fn check_llm_health(
-    state: State<'_, QaState>,
-) -> Result<super::dto::LLMHealthStatusDto> {
+pub async fn check_llm_health(state: State<'_, QaState>) -> Result<super::dto::LLMHealthStatusDto> {
     let pinned = state.pinned_default_chat_llm().await?;
     let llm = &pinned.llm;
     let is_ready = llm.is_ready().await?;

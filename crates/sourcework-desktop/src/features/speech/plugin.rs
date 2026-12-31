@@ -12,9 +12,7 @@ use sourcework_core::shared::ipc::ApiError;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_speech_status(
-    state: State<'_, SpeechState>,
-) -> Result<SpeechStatusDto, ApiError> {
+pub async fn get_speech_status(state: State<'_, SpeechState>) -> Result<SpeechStatusDto, ApiError> {
     speech_commands::get_speech_status_impl(state.inner())
         .await
         .map_err(ApiError::from)

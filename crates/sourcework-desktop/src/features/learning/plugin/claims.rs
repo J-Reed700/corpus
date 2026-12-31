@@ -448,15 +448,17 @@ pub async fn capture_learning_source_snapshot(
     let Some(url) = version.version.resolved_url else {
         return Ok(SnapshotNoteDto::NotApplicable);
     };
-    Ok(match state.reference_snapshots().request(&url, true).await? {
-        ReferenceSnapshot::Ready { sha256 } => {
-            repo.link_snapshot(&request.program_id, &request.version_id, &sha256)
-                .await?;
-            SnapshotNoteDto::Ready
-        }
-        ReferenceSnapshot::Pending => SnapshotNoteDto::Pending,
-        ReferenceSnapshot::Failed { reason } => SnapshotNoteDto::Failed { reason },
-    })
+    Ok(
+        match state.reference_snapshots().request(&url, true).await? {
+            ReferenceSnapshot::Ready { sha256 } => {
+                repo.link_snapshot(&request.program_id, &request.version_id, &sha256)
+                    .await?;
+                SnapshotNoteDto::Ready
+            }
+            ReferenceSnapshot::Pending => SnapshotNoteDto::Pending,
+            ReferenceSnapshot::Failed { reason } => SnapshotNoteDto::Failed { reason },
+        },
+    )
 }
 
 /// The local checker's accuracy on the user's own labelled claims, per

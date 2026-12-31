@@ -167,9 +167,7 @@ pub async fn set_active_utility_model_impl(
 }
 
 /// Clear the active utility model — reverts HyDE/router back to the chat model.
-pub async fn clear_active_utility_model_impl(
-    state: &ModelManagementState,
-) -> Result<(), AppError> {
+pub async fn clear_active_utility_model_impl(state: &ModelManagementState) -> Result<(), AppError> {
     let repository = Arc::clone(&state.downloaded_models);
     let active_models = Arc::clone(&state.active_models);
 

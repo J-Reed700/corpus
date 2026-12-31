@@ -61,13 +61,10 @@ pub async fn memory_create(
     request: MemoryCreateRequestDto,
     state: State<'_, MemoryState>,
 ) -> Result<MemoryMutationResultDto, ApiError> {
-    let saved = commands::memory_create_impl(
-        &state.database,
-        state.hub_spoke_trigger.as_ref(),
-        request,
-    )
-    .await
-    .map_err(ApiError::from)?;
+    let saved =
+        commands::memory_create_impl(&state.database, state.hub_spoke_trigger.as_ref(), request)
+            .await
+            .map_err(ApiError::from)?;
     state.index_saved_memory(&saved.item_id).await;
     Ok(saved)
 }
@@ -98,13 +95,9 @@ pub async fn memory_bulk_command(
     request: MemoryBulkCommandRequestDto,
     state: State<'_, MemoryState>,
 ) -> Result<MemoryBulkCommandResultDto, ApiError> {
-    commands::memory_bulk_command_impl(
-        &state.database,
-        state.hub_spoke_trigger.as_ref(),
-        request,
-    )
-    .await
-    .map_err(ApiError::from)
+    commands::memory_bulk_command_impl(&state.database, state.hub_spoke_trigger.as_ref(), request)
+        .await
+        .map_err(ApiError::from)
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

@@ -189,16 +189,12 @@ pub(super) async fn sync_external_model_directories(
     state: &ModelManagementState,
     repository: &dyn DownloadedModelRepository,
 ) -> Result<(), AppError> {
-    let settings = state
-        .get_settings_use_case
-        .execute()
-        .await
-        .map_err(|e| {
-            AppError::InvalidConfig(format!(
-                "Failed to load settings for external model sync: {}",
-                e
-            ))
-        })?;
+    let settings = state.get_settings_use_case.execute().await.map_err(|e| {
+        AppError::InvalidConfig(format!(
+            "Failed to load settings for external model sync: {}",
+            e
+        ))
+    })?;
 
     let directories = normalize_external_directories(&settings.llm.external_model_directories);
     let directories_for_scan = directories.clone();

@@ -550,7 +550,9 @@ impl DesktopChatPolicy {
     }
 
     async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
-        self.thread_deleter.delete_conversation(conversation_id).await
+        self.thread_deleter
+            .delete_conversation(conversation_id)
+            .await
     }
 }
 

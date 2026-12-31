@@ -146,12 +146,13 @@ pub async fn get_indexing_activities(
 /// # Security
 /// - Path validation prevents directory traversal (CWE-22)
 /// - Admitted against measured available system memory to prevent WebView/IPC OOM (CWE-770)
-pub async fn read_file_content_impl(
-    state: &FileState,
-    path: String,
-) -> Result<String, AppError> {
+pub async fn read_file_content_impl(state: &FileState, path: String) -> Result<String, AppError> {
     let request = ReadFileContentRequestDto { path };
-    Ok(state.read_file_content_use_case.execute(request).await?.content)
+    Ok(state
+        .read_file_content_use_case
+        .execute(request)
+        .await?
+        .content)
 }
 
 /// Core implementation - Reads the content of a file as bytes for preview purposes
@@ -159,10 +160,7 @@ pub async fn read_file_content_impl(
 /// # Security
 /// - Path validation prevents directory traversal (CWE-22)
 /// - Admitted against measured available system memory to prevent WebView/IPC OOM (CWE-770)
-pub async fn read_file_bytes_impl(
-    state: &FileState,
-    path: String,
-) -> Result<Vec<u8>, AppError> {
+pub async fn read_file_bytes_impl(state: &FileState, path: String) -> Result<Vec<u8>, AppError> {
     let request = ReadFileBytesRequestDto { path };
     state.read_file_bytes_use_case.execute(request).await
 }

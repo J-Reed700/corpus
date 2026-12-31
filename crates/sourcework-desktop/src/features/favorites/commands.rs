@@ -109,7 +109,10 @@ pub async fn add_favorite(
 }
 
 /// Implementation layer (Pure Rust - No Tauri)
-pub async fn add_favorite_impl(state: &FavoritesState, document_id: String) -> Result<(), AppError> {
+pub async fn add_favorite_impl(
+    state: &FavoritesState,
+    document_id: String,
+) -> Result<(), AppError> {
     let result = add_favorite_internal(&document_id, state.favorites_repository.as_ref()).await;
 
     result.map_err(|e| AppError::Other(format!("Failed to add favorite: {}", e)))

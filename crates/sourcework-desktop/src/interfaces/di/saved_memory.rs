@@ -43,7 +43,8 @@ impl SavedMemoryIndexer {
         };
         if let Some(text) = evidence.text {
             index_memory_note(
-                Arc::clone(&self.chat_runtime) as Arc<dyn crate::features::conversation::chat::ports::ChatRuntime>,
+                Arc::clone(&self.chat_runtime)
+                    as Arc<dyn crate::features::conversation::chat::ports::ChatRuntime>,
                 item.conversation_id,
                 evidence.message_id,
                 text,
@@ -61,6 +62,8 @@ impl Container {
     /// Embeds the words `item_id` rests on, in the background. The memory is
     /// saved either way: until this is done, chats find it by its words alone.
     pub async fn index_saved_memory(&self, item_id: &str) {
-        self.saved_memory_indexer().index_saved_memory(item_id).await;
+        self.saved_memory_indexer()
+            .index_saved_memory(item_id)
+            .await;
     }
 }

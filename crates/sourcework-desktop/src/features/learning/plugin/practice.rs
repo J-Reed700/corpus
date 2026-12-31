@@ -176,12 +176,7 @@ pub async fn request_learning_tutor_response(
         .frozen_sources(&request.program_id, &session.summary.source_version_ids)
         .await
         .map_err(ApiError::from)?;
-    let pin = learning_model(
-        &state,
-        model_requirements::practice(),
-        "Practice tutoring",
-    )
-    .await?;
+    let pin = learning_model(&state, model_requirements::practice(), "Practice tutoring").await?;
     let llm = &pin.llm;
     let generated = crate::features::learning::practice_generation::tutor(
         llm.as_ref(),

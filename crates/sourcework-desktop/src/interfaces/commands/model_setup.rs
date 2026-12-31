@@ -46,8 +46,10 @@ pub async fn check_first_run_status_impl(
     let repository = std::sync::Arc::clone(&state.downloaded_models);
     // The chat recommendation is the recommender's first pick for this computer's accelerators,
     // not a tier by RAM.
-    let use_case =
-        CheckFirstRunStatusUseCase::new(repository, std::sync::Arc::clone(&state.machine_profile_probe));
+    let use_case = CheckFirstRunStatusUseCase::new(
+        repository,
+        std::sync::Arc::clone(&state.machine_profile_probe),
+    );
     let response = use_case
         .execute()
         .await
