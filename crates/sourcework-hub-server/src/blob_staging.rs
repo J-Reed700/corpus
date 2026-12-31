@@ -557,7 +557,7 @@ impl Drop for InFlightReservation {
 #[cfg(test)]
 mod sweep_lock_tests {
     use super::*;
-    use crate::features::hub::repository::grant_store;
+    use crate::repository::grant_store;
     use sourcework_hub::domain::{Grant, VaultSelector};
 
     #[tokio::test]

@@ -523,7 +523,9 @@ async fn the_course_notebooks_made_before_get_the_emoji_too() -> Result<()> {
             .bind(id)
             .fetch_one(&pool)
     };
-    let old_icon = icon_of("journal_learning_p1").await?;
+    let old_icon = icon_of("journal_learning_p1")
+        .await
+        .map_err(sourcework_runtime::persistence::db_err)?;
     assert!(
         old_icon.as_deref().is_some_and(
             |icon| !icon.is_empty() && !icon.chars().any(|c| c.is_ascii_alphanumeric())
@@ -531,6 +533,12 @@ async fn the_course_notebooks_made_before_get_the_emoji_too() -> Result<()> {
         "{old_icon:?}"
     );
     assert_eq!(old_icon, new_icon);
-    assert_eq!(icon_of("mine").await?.as_deref(), Some("book-open"));
+    assert_eq!(
+        icon_of("mine")
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?
+            .as_deref(),
+        Some("book-open")
+    );
     Ok(())
 }

@@ -105,7 +105,13 @@ async fn replacement_keeps_other_writers_out_until_after_delete_or_rollback() ->
     tx.rollback()
         .await
         .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-    assert_eq!(write.await?.rows_affected(), 1);
+    assert_eq!(
+        write
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?
+            .rows_affected(),
+        1
+    );
     assert_eq!(
         LearningRepository::new(database.clone())
             .get(&program.summary.id)

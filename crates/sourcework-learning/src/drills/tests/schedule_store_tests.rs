@@ -1475,7 +1475,9 @@ async fn deleting_a_lesson_removes_its_passage_checks() -> Result<()> {
     let lessons = lessons_of(&pool, &program).await?;
     let versions = versions_of(&pool, &program).await?;
     for lesson in lessons.iter().take(2) {
-        insert_check(&pool, &program, lesson, &versions[0], (0, 10), 1).await?;
+        insert_check(&pool, &program, lesson, &versions[0], (0, 10), 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
@@ -1502,7 +1504,9 @@ async fn deleting_a_course_removes_its_passage_checks() -> Result<()> {
     for owner in [&program, &other] {
         let lesson = lessons_of(&pool, owner).await?[0].clone();
         let version = versions_of(&pool, owner).await?[0].clone();
-        insert_check(&pool, owner, &lesson, &version, (0, 10), 0).await?;
+        insert_check(&pool, owner, &lesson, &version, (0, 10), 0)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
@@ -1529,7 +1533,9 @@ async fn deleting_a_source_version_removes_its_passage_checks() -> Result<()> {
     let versions = versions_of(&pool, &program).await?;
     assert!(versions.len() >= 2, "{versions:?}");
     for version in versions.iter().take(2) {
-        insert_check(&pool, &program, &lesson, version, (0, 10), 1).await?;
+        insert_check(&pool, &program, &lesson, version, (0, 10), 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CHECKS).await?, 2);
 
@@ -1624,7 +1630,9 @@ async fn deleting_a_lesson_removes_its_code_check() -> Result<()> {
     let program = course(&database).await?;
     let lessons = lessons_of(&pool, &program).await?;
     for lesson in lessons.iter().take(2) {
-        insert_code_check(&pool, &program, lesson, 1).await?;
+        insert_code_check(&pool, &program, lesson, 1)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CODE_CHECKS).await?, 2);
 
@@ -1650,7 +1658,9 @@ async fn deleting_a_course_removes_its_code_checks() -> Result<()> {
     let other = course(&database).await?;
     for owner in [&program, &other] {
         let lesson = lessons_of(&pool, owner).await?[0].clone();
-        insert_code_check(&pool, owner, &lesson, 0).await?;
+        insert_code_check(&pool, owner, &lesson, 0)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
     }
     assert_eq!(count(&pool, CODE_CHECKS).await?, 2);
 

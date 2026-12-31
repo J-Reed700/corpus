@@ -1594,6 +1594,8 @@ async fn import_readonly_source_file_succeeds_and_stays_writable() {
     }
     std::fs::set_permissions(&source_path, perms).unwrap();
 
+    use sourcework_core::application::ports::ContentAddressedStoragePort;
+
     let storage = ContentAddressedStorage::with_root(library_root);
     let blob = storage
         .import_file(&source_path)

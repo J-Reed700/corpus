@@ -366,24 +366,28 @@ mod tests {
         assert!(futures::poll!(&mut writer).is_pending());
         drop(held);
         let write = async {
-            let mut connection = writer.await?;
+            let mut connection = writer
+                .await
+                .map_err(sourcework_runtime::persistence::db_err)?;
             let mut tx = connection
                 .begin()
                 .await
-                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .map_err(sourcework_runtime::persistence::db_err)?;
             sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
                 .bind(&program.summary.id)
                 .execute(&mut *tx)
                 .await
-                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+                .map_err(sourcework_runtime::persistence::db_err)?;
             sqlx::query(
                 "UPDATE learning_lessons SET completed=1,curriculum_state='completed' WHERE id=?",
             )
             .bind(&program.modules[0].lessons[0].id)
             .execute(&mut *tx)
             .await
-            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-            tx.commit().await
+            .map_err(sourcework_runtime::persistence::db_err)?;
+            tx.commit()
+                .await
+                .map_err(sourcework_runtime::persistence::db_err)
         };
         let (read, written) = tokio::join!(read, write);
         written?;

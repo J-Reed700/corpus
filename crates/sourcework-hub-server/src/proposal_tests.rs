@@ -143,7 +143,7 @@ fn build_write_hub(database: Database, instance_id: InstanceId) -> (Hub, Batched
     )
     .settings(HubSettings::default())
     .with_memory_writes(MemoryWritePorts {
-        queue: Arc::clone(&review_queue),
+        queue: Arc::<SqlReviewQueue>::clone(&review_queue),
         provenance: Arc::new(SqlProvenanceLookup::new(
             database.clone(),
             Sensitivity::Personal,

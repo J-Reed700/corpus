@@ -11,8 +11,12 @@ use sourcework_core::domain::conversation::memory::{
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::stored_references::text_without_references;
-use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::persistence::{db_err, WriteTx};
 use std::str::FromStr;
+
+fn commit_db_err(error: sqlx::Error) -> MemoryCommitError {
+    MemoryCommitError::database(db_err(error))
+}
 
 impl ConversationRepository {
     /// Record a failed attempt without touching items, summary or watermark.
@@ -125,7 +129,7 @@ impl ConversationRepository {
         .bind(&preconditions.operation_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?
+        .map_err(commit_db_err)?
         {
             let counts = Self::count_active(&mut tx, conversation_id).await?;
             let state = Self::state_revisions(&mut tx, conversation_id).await?;
@@ -163,7 +167,7 @@ impl ConversationRepository {
         .bind(MEMORY_SCHEMA_VERSION)
         .fetch_one(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?;
+        .map_err(commit_db_err)?;
         if schema_version != MEMORY_SCHEMA_VERSION {
             return Err(MemoryCommitError::UnsupportedSchema(schema_version));
         }
@@ -219,7 +223,7 @@ impl ConversationRepository {
                 .build_query_as::<MessageEvidenceRow>()
                 .fetch_all(&mut *tx)
                 .await
-                .map_err(MemoryCommitError::database)?;
+                .map_err(commit_db_err)?;
             for row in rows {
                 let text = text_without_references(&row.content, row.metadata.as_deref());
                 let live_digest = if matches!(text, std::borrow::Cow::Owned(_))
@@ -280,7 +284,7 @@ impl ConversationRepository {
                 .bind(conversation_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(MemoryCommitError::database)?;
+                .map_err(commit_db_err)?;
             }
         }
 
@@ -318,7 +322,7 @@ impl ConversationRepository {
             .bind(next_revision)
             .execute(&mut *tx)
             .await
-            .map_err(MemoryCommitError::database)?;
+            .map_err(commit_db_err)?;
         } else {
             // Extraction moved on without refolding the summary. It still
             // describes the same messages, so it is carried into the new
@@ -330,7 +334,7 @@ impl ConversationRepository {
             .bind(conversation_id)
             .execute(&mut *tx)
             .await
-            .map_err(MemoryCommitError::database)?;
+            .map_err(commit_db_err)?;
         }
 
         sqlx::query(
@@ -361,7 +365,7 @@ impl ConversationRepository {
         .bind(&now)
         .execute(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?;
+        .map_err(commit_db_err)?;
 
         let touched: Vec<&str> = candidate
             .commit
@@ -388,7 +392,7 @@ impl ConversationRepository {
         .bind(&now)
         .execute(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?;
+        .map_err(commit_db_err)?;
 
         let (mandatory, optional) = Self::count_active(&mut tx, conversation_id).await?;
         tx.commit().await.map_err(MemoryCommitError::database)?;
@@ -413,7 +417,7 @@ impl ConversationRepository {
                 .bind(conversation_id)
                 .fetch_optional(&mut *tx)
                 .await
-                .map_err(MemoryCommitError::database)?;
+                .map_err(commit_db_err)?;
         let transcript_revision = transcript_revision
             .ok_or_else(|| MemoryCommitError::NotFound(conversation_id.to_string()))?;
 
@@ -429,7 +433,7 @@ impl ConversationRepository {
         .bind(conversation_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?;
+        .map_err(commit_db_err)?;
 
         Ok(match row {
             Some(row) => (
@@ -458,7 +462,7 @@ impl ConversationRepository {
         .bind(conversation_id)
         .fetch_all(&mut *tx)
         .await
-        .map_err(MemoryCommitError::database)?;
+        .map_err(commit_db_err)?;
 
         let mut mandatory = 0usize;
         let mut optional = 0usize;
@@ -513,11 +517,7 @@ impl ConversationRepository {
     /// stays in the chat it came from. That chat's in-flight work and any
     /// summary repeating the old value do not survive it, as with a correction
     /// made by hand.
-    async fn retire_shared_item(
-        tx: &mut WriteTx,
-        item: &MemoryItem,
-        now: &str,
-    ) -> std::result::Result<(), sqlx::Error> {
+    async fn retire_shared_item(tx: &mut WriteTx, item: &MemoryItem, now: &str) -> Result<()> {
         let source = item.conversation_id.as_str();
         sqlx::query(
             "UPDATE conversation_memory_items SET \
@@ -585,10 +585,7 @@ impl ConversationRepository {
     /// update writes are the spans the domain produced, which always include
     /// the item's original assertions — an update never narrows the evidence a
     /// requirement rests on.
-    async fn replace_evidence(
-        tx: &mut WriteTx,
-        item: &MemoryItem,
-    ) -> std::result::Result<(), sqlx::Error> {
+    async fn replace_evidence(tx: &mut WriteTx, item: &MemoryItem) -> Result<()> {
         sqlx::query("DELETE FROM conversation_memory_evidence WHERE item_id = ?")
             .bind(item.id.as_str())
             .execute(&mut **tx)

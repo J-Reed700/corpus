@@ -198,7 +198,7 @@ pub async fn mount_headless_hub(
         ContentAddressedStorage::new()
             .map_err(|err| format!("failed to initialize content-addressed storage: {err}"))?,
     );
-    let content_storage: Arc<dyn NamedBlobAdoption> = Arc::clone(&cas);
+    let content_storage: Arc<dyn NamedBlobAdoption> = Arc::<ContentAddressedStorage>::clone(&cas);
 
     let library_root = ContentAddressedStorage::default_library_root()
         .map_err(|err| format!("failed to resolve library root: {err}"))?;

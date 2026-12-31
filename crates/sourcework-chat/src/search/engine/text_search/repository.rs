@@ -1,7 +1,7 @@
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::text::fts_query::{FtsIndex, FtsQuery};
-use sourcework_runtime::persistence::Database;
+use sourcework_runtime::persistence::{db_err, Database};
 use sqlx::SqliteConnection;
 use std::collections::HashSet;
 
@@ -22,7 +22,8 @@ pub(super) async fn scoped_hits(
         space_id,
         allowed_document_ids,
     )
-    .await?;
+    .await
+    .map_err(db_err)?;
     read.commit().await?;
     Ok(rows_to_results(rows))
 }

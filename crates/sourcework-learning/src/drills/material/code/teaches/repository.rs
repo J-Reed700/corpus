@@ -1,6 +1,5 @@
 //! The code fit check's verdicts: one for each lesson, kept with the basis it was made on.
 
-use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
 use sourcework_runtime::persistence::Database;
 
@@ -51,7 +50,7 @@ pub(super) async fn record(database: &Database, verdict: &Verdict<'_>) -> Result
     .bind(verdict.checked_at)
     .execute(&mut *tx)
     .await
-    .map(drop)?;
+    .map_err(sourcework_runtime::persistence::db_err)?;
     tx.commit()
         .await
         .map_err(sourcework_runtime::persistence::db_err)

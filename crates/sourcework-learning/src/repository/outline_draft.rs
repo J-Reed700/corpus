@@ -20,7 +20,7 @@ impl LearningRepository {
                 .fetch_optional(connection)
                 .await
                 .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
-        raw.map(|raw| serde_json::from_str(&raw).map_err(sourcework_runtime::persistence::db_err))
+        raw.map(|raw| serde_json::from_str(&raw).map_err(AppError::from))
             .transpose()
     }
 

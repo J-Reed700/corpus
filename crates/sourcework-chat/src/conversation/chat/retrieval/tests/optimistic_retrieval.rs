@@ -7,7 +7,9 @@ use crate::conversation::chat::ports::ChatRecords;
 use crate::conversation::chat::test_runtime::{FakeEmbedding, FakeRuntime, Scripted, TestVault};
 use crate::conversation::chat::turn_record::TurnRecorder;
 use crate::conversation::repository::ConversationRepository;
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::{
+    ConversationCreator, ConversationMessageStore, ConversationServiceTrait,
+};
 use sourcework_core::application::contracts::search::{
     QueryBranches, RankedBranch, RerankOptions, Reranked, SearchRequestDto,
 };
