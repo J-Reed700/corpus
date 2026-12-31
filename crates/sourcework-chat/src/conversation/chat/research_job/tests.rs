@@ -4,7 +4,7 @@ use super::*;
 use crate::conversation::chat::routing::SearchFlags;
 use crate::conversation::chat::test_runtime::{FakeRuntime, Scripted};
 use crate::conversation::chat::ToolPreferences;
-use crate::conversation::ConversationServiceTrait;
+use crate::conversation::{ConversationCreator, ConversationLifecycle, ConversationMessageStore};
 use sourcework_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };

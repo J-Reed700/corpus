@@ -3,8 +3,8 @@ use super::document::ops;
 use sourcework_core::shared::error::AppError;
 
 use sourcework_core::application::ports::{
-    DocumentMetadataMutationPort, DocumentMetadataRepository, DocumentRepositoryPort,
-    RepositoryPort,
+    DocumentLookup, DocumentMetadataCatalog, DocumentMetadataMutationPort,
+    DocumentMetadataRepository, DocumentRepositoryPort, RepositoryPort,
 };
 use sourcework_core::shared::persistence::{Database, Page};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};

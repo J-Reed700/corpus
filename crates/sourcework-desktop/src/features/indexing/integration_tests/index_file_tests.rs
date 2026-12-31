@@ -270,6 +270,28 @@ impl EmbeddingRepositoryPort for MockEmbeddingRepo {
 struct MockDocumentRepo;
 
 #[async_trait]
+impl sourcework_core::application::ports::DocumentLookup for MockDocumentRepo {
+    async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
+        Ok(String::new())
+    }
+
+    async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    async fn document_exists(&self, _document_id: &str) -> Result<bool> {
+        Ok(false)
+    }
+}
+
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for MockDocumentRepo {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        Ok(vec![])
+    }
+}
+
+#[async_trait]
 impl DocumentRepositoryPort for MockDocumentRepo {
     async fn find_by_checksum(
         &self,
@@ -284,18 +306,6 @@ impl DocumentRepositoryPort for MockDocumentRepo {
 
     async fn count_chunks(&self) -> Result<i64> {
         Ok(0)
-    }
-
-    async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
-        Ok(String::new())
-    }
-
-    async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
-        Ok(None)
-    }
-
-    async fn document_exists(&self, _document_id: &str) -> Result<bool> {
-        Ok(false)
     }
 
     async fn delete(&self, _document_id: &str) -> Result<()> {

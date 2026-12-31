@@ -102,7 +102,10 @@ impl ScopeSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::chat::ports::{ChatRecords, MemoryVector};
+    use crate::conversation::chat::ports::{
+        ChatMemoryVectorStore, ChatModelChoiceStore, ChatRecords, ChatRetrievalCatalog,
+        ChatRetrievalScopeReader, ChatTangentReader, ChatWebSourceStore, MemoryVector,
+    };
     use crate::conversation::chat::test_runtime::FakeRuntime;
     use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
     use async_trait::async_trait;
@@ -246,7 +249,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl ChatRecords for CountingRecords {
+    impl ChatModelChoiceStore for CountingRecords {
         async fn model_choice(&self, _conversation_id: &str) -> Result<ChatModelChoice> {
             unreachable!("unused")
         }
@@ -257,6 +260,10 @@ mod tests {
         ) -> Result<()> {
             unreachable!("unused")
         }
+    }
+
+    #[async_trait]
+    impl ChatRetrievalScopeReader for CountingRecords {
         async fn retrieval_document_scope(
             &self,
             _conversation_id: &str,
@@ -264,6 +271,10 @@ mod tests {
             self.scope_calls.fetch_add(1, Ordering::SeqCst);
             Ok(self.scope.clone())
         }
+    }
+
+    #[async_trait]
+    impl ChatRetrievalCatalog for CountingRecords {
         async fn retrieval_catalog(
             &self,
             _allowed_ids: &HashSet<String>,
@@ -304,6 +315,10 @@ mod tests {
         ) -> Result<Vec<CorpusPassage>> {
             unreachable!("unused")
         }
+    }
+
+    #[async_trait]
+    impl ChatWebSourceStore for CountingRecords {
         async fn web_source_snapshot(
             &self,
             _conversation_id: &str,
@@ -331,9 +346,20 @@ mod tests {
         ) -> Result<()> {
             unreachable!("unused")
         }
+    }
+
+    #[async_trait]
+    impl ChatMemoryVectorStore for CountingRecords {
         async fn persist_memory_vector(&self, _vector: MemoryVector<'_>) -> Result<u64> {
             unreachable!("unused")
         }
+    }
+
+    #[async_trait]
+    impl ChatTangentReader for CountingRecords {}
+
+    #[async_trait]
+    impl ChatRecords for CountingRecords {
         fn with_recall_embedding(
             &self,
             _embedding: Option<Arc<dyn EmbeddingPort>>,
@@ -373,7 +399,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl DocumentRepositoryPort for MapDocRepo {
+    impl sourcework_core::application::ports::DocumentLookup for MapDocRepo {
         async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
             Ok(self
                 .0
@@ -387,6 +413,17 @@ mod tests {
         async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
             Ok(None)
         }
+    }
+
+    #[async_trait]
+    impl sourcework_core::application::ports::DocumentMetadataCatalog for MapDocRepo {
+        async fn list_metadata(&self) -> Result<Vec<Document>> {
+            self.find_all().await
+        }
+    }
+
+    #[async_trait]
+    impl DocumentRepositoryPort for MapDocRepo {
         async fn delete(&self, _document_id: &str) -> Result<()> {
             Ok(())
         }

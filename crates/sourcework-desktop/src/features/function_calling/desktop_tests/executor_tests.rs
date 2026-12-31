@@ -150,7 +150,7 @@ impl RepositoryPort<Document> for SingleDocumentRepository {
     }
 }
 #[async_trait]
-impl DocumentRepositoryPort for SingleDocumentRepository {
+impl sourcework_core::application::ports::DocumentLookup for SingleDocumentRepository {
     async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
         if self.document.id().as_str() == document_id {
             Ok(self.document.file_path().display().to_string())
@@ -167,6 +167,15 @@ impl DocumentRepositoryPort for SingleDocumentRepository {
         let matches = self.document.file_path().display().to_string() == file_path;
         Ok(matches.then(|| self.document.id().as_str().to_string()))
     }
+}
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for SingleDocumentRepository {
+    async fn list_metadata(&self) -> Result<Vec<Document>> {
+        self.find_all().await
+    }
+}
+#[async_trait]
+impl DocumentRepositoryPort for SingleDocumentRepository {
     async fn delete(&self, _document_id: &str) -> Result<()> {
         Ok(())
     }

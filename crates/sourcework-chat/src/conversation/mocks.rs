@@ -8,7 +8,10 @@
     clippy::panic
 )]
 
-use super::trait_def::ConversationServiceTrait;
+use super::trait_def::{
+    ConversationCreator, ConversationLifecycle, ConversationMessageStore,
+    ConversationReferenceStore, ConversationTurnStore,
+};
 use async_trait::async_trait;
 use sourcework_core::shared::error::Result;
 use std::sync::{Arc, RwLock};
@@ -86,7 +89,7 @@ impl Default for MockConversationService {
 }
 
 #[async_trait]
-impl ConversationServiceTrait for MockConversationService {
+impl ConversationTurnStore for MockConversationService {
     async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()> {
         let mut conversations = self.conversations.write().unwrap();
         for conversation in conversations.values_mut() {
@@ -135,6 +138,10 @@ impl ConversationServiceTrait for MockConversationService {
         );
         Ok(result)
     }
+}
+
+#[async_trait]
+impl ConversationCreator for MockConversationService {
     async fn create_conversation(
         &self,
         title: String,
@@ -152,7 +159,10 @@ impl ConversationServiceTrait for MockConversationService {
 
         Ok(conversation)
     }
+}
 
+#[async_trait]
+impl ConversationLifecycle for MockConversationService {
     async fn get_conversation(
         &self,
         id: &str,
@@ -232,6 +242,29 @@ impl ConversationServiceTrait for MockConversationService {
         Ok(())
     }
 
+    async fn prune_conversation_to_limit(
+        &self,
+        conversation_id: &str,
+        max_tokens: i64,
+    ) -> Result<()> {
+        let mut conversations = self.conversations.write().unwrap();
+        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
+            sourcework_core::shared::error::AppError::NotFound(format!(
+                "Conversation not found: {}",
+                conversation_id
+            ))
+        })?;
+
+        let mut new_aggregate = aggregate.clone();
+        new_aggregate.prune_to_token_limit(max_tokens)?;
+        *aggregate = new_aggregate;
+
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl ConversationMessageStore for MockConversationService {
     async fn add_user_message(
         &self,
         conversation_id: &str,
@@ -307,69 +340,6 @@ impl ConversationServiceTrait for MockConversationService {
         *aggregate = new_aggregate;
 
         Ok(message)
-    }
-
-    async fn prune_conversation_to_limit(
-        &self,
-        conversation_id: &str,
-        max_tokens: i64,
-    ) -> Result<()> {
-        let mut conversations = self.conversations.write().unwrap();
-        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
-            sourcework_core::shared::error::AppError::NotFound(format!(
-                "Conversation not found: {}",
-                conversation_id
-            ))
-        })?;
-
-        let mut new_aggregate = aggregate.clone();
-        new_aggregate.prune_to_token_limit(max_tokens)?;
-        *aggregate = new_aggregate;
-
-        Ok(())
-    }
-
-    async fn add_document_reference(
-        &self,
-        conversation_id: &str,
-        document_id: String,
-        chunk_id: Option<String>,
-        relevance_score: Option<f32>,
-    ) -> Result<()> {
-        let mut conversations = self.conversations.write().unwrap();
-        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
-            sourcework_core::shared::error::AppError::NotFound(format!(
-                "Conversation not found: {}",
-                conversation_id
-            ))
-        })?;
-
-        let mut new_aggregate = aggregate.clone();
-        new_aggregate.add_document_reference(document_id, chunk_id, relevance_score);
-        *aggregate = new_aggregate;
-
-        Ok(())
-    }
-
-    async fn add_document_references(
-        &self,
-        conversation_id: &str,
-        references: &[sourcework_core::domain::conversation::DocumentReference],
-    ) -> Result<u64> {
-        if references.is_empty() {
-            return Ok(0);
-        }
-        let mut conversations = self.conversations.write().unwrap();
-        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
-            sourcework_core::shared::error::AppError::NotFound(format!(
-                "Conversation not found: {}",
-                conversation_id
-            ))
-        })?;
-        for reference in references {
-            aggregate.add_document_reference_record(reference.clone());
-        }
-        Ok(references.len() as u64)
     }
 
     async fn add_message_with_status(
@@ -478,6 +448,52 @@ impl ConversationServiceTrait for MockConversationService {
             break;
         }
         Ok(())
+    }
+}
+
+#[async_trait]
+impl ConversationReferenceStore for MockConversationService {
+    async fn add_document_reference(
+        &self,
+        conversation_id: &str,
+        document_id: String,
+        chunk_id: Option<String>,
+        relevance_score: Option<f32>,
+    ) -> Result<()> {
+        let mut conversations = self.conversations.write().unwrap();
+        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
+            sourcework_core::shared::error::AppError::NotFound(format!(
+                "Conversation not found: {}",
+                conversation_id
+            ))
+        })?;
+
+        let mut new_aggregate = aggregate.clone();
+        new_aggregate.add_document_reference(document_id, chunk_id, relevance_score);
+        *aggregate = new_aggregate;
+
+        Ok(())
+    }
+
+    async fn add_document_references(
+        &self,
+        conversation_id: &str,
+        references: &[sourcework_core::domain::conversation::DocumentReference],
+    ) -> Result<u64> {
+        if references.is_empty() {
+            return Ok(0);
+        }
+        let mut conversations = self.conversations.write().unwrap();
+        let aggregate = conversations.get_mut(conversation_id).ok_or_else(|| {
+            sourcework_core::shared::error::AppError::NotFound(format!(
+                "Conversation not found: {}",
+                conversation_id
+            ))
+        })?;
+        for reference in references {
+            aggregate.add_document_reference_record(reference.clone());
+        }
+        Ok(references.len() as u64)
     }
 }
 

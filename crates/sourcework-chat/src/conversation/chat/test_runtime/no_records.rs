@@ -6,7 +6,10 @@
 //! it, so resumed turns run without a SQLite schema.
 
 use super::UNUSED;
-use crate::conversation::chat::ports::{ChatRecords, MemoryVector, TangentFocus};
+use crate::conversation::chat::ports::{
+    ChatMemoryVectorStore, ChatModelChoiceStore, ChatRecords, ChatRetrievalCatalog,
+    ChatRetrievalScopeReader, ChatTangentReader, ChatWebSourceStore, MemoryVector, TangentFocus,
+};
 use crate::conversation::workspace_dto::ConversationWebSourceSnapshotDto;
 use sourcework_core::application::contracts::search::{
     CorpusDocument, CorpusPassage, PassageLocation,
@@ -139,7 +142,7 @@ impl ConversationMemoryReadPort for NoRecords {
 }
 
 #[async_trait::async_trait]
-impl ChatRecords for NoRecords {
+impl ChatModelChoiceStore for NoRecords {
     async fn model_choice(&self, _conversation_id: &str) -> Result<ChatModelChoice> {
         unavailable()
     }
@@ -150,12 +153,20 @@ impl ChatRecords for NoRecords {
     ) -> Result<()> {
         unavailable()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRetrievalScopeReader for NoRecords {
     async fn retrieval_document_scope(
         &self,
         _conversation_id: &str,
     ) -> Result<Option<(String, HashSet<String>)>> {
         unavailable()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRetrievalCatalog for NoRecords {
     async fn retrieval_catalog(
         &self,
         _allowed_ids: &HashSet<String>,
@@ -196,6 +207,10 @@ impl ChatRecords for NoRecords {
     ) -> Result<Vec<CorpusPassage>> {
         unavailable()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatWebSourceStore for NoRecords {
     async fn web_source_snapshot(
         &self,
         _conversation_id: &str,
@@ -223,12 +238,24 @@ impl ChatRecords for NoRecords {
     ) -> Result<()> {
         unavailable()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatMemoryVectorStore for NoRecords {
     async fn persist_memory_vector(&self, _vector: MemoryVector<'_>) -> Result<u64> {
         unavailable()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatTangentReader for NoRecords {
     async fn tangent_focus(&self, _conversation_id: &str) -> Result<Option<TangentFocus>> {
         Ok(None)
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRecords for NoRecords {
     fn with_recall_embedding(
         &self,
         _embedding: Option<Arc<dyn EmbeddingPort>>,
@@ -375,7 +402,7 @@ impl ConversationMemoryReadPort for EmptyRecords {
 }
 
 #[async_trait::async_trait]
-impl ChatRecords for EmptyRecords {
+impl ChatModelChoiceStore for EmptyRecords {
     async fn model_choice(&self, _conversation_id: &str) -> Result<ChatModelChoice> {
         Ok(ChatModelChoice::Default)
     }
@@ -386,12 +413,20 @@ impl ChatRecords for EmptyRecords {
     ) -> Result<()> {
         Ok(())
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRetrievalScopeReader for EmptyRecords {
     async fn retrieval_document_scope(
         &self,
         _conversation_id: &str,
     ) -> Result<Option<(String, HashSet<String>)>> {
         Ok(None)
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRetrievalCatalog for EmptyRecords {
     async fn retrieval_catalog(
         &self,
         _allowed_ids: &HashSet<String>,
@@ -432,6 +467,10 @@ impl ChatRecords for EmptyRecords {
     ) -> Result<Vec<CorpusPassage>> {
         Ok(Vec::new())
     }
+}
+
+#[async_trait::async_trait]
+impl ChatWebSourceStore for EmptyRecords {
     async fn web_source_snapshot(
         &self,
         _conversation_id: &str,
@@ -459,12 +498,24 @@ impl ChatRecords for EmptyRecords {
     ) -> Result<()> {
         Ok(())
     }
+}
+
+#[async_trait::async_trait]
+impl ChatMemoryVectorStore for EmptyRecords {
     async fn persist_memory_vector(&self, _vector: MemoryVector<'_>) -> Result<u64> {
         Ok(0)
     }
+}
+
+#[async_trait::async_trait]
+impl ChatTangentReader for EmptyRecords {
     async fn tangent_focus(&self, _conversation_id: &str) -> Result<Option<TangentFocus>> {
         Ok(None)
     }
+}
+
+#[async_trait::async_trait]
+impl ChatRecords for EmptyRecords {
     fn with_recall_embedding(
         &self,
         _embedding: Option<Arc<dyn EmbeddingPort>>,

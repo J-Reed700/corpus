@@ -4,9 +4,7 @@
 
 use crate::features::file::dto::{OpenFileByIdRequestDto, OpenFileResponseDto};
 use crate::infrastructure::security::FileAccessConfig;
-use sourcework_core::application::ports::{
-    DocumentRepositoryPort, FileStoragePort, FileSystemPort,
-};
+use sourcework_core::application::ports::{DocumentLookup, FileStoragePort, FileSystemPort};
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result};
 use std::path::PathBuf;
@@ -25,7 +23,7 @@ use std::sync::Arc;
 /// - Path existence verification
 /// - Secure file opening via FileSystemPort
 pub struct OpenFileByIdUseCase {
-    document_repository: Arc<dyn DocumentRepositoryPort>,
+    document_repository: Arc<dyn DocumentLookup>,
     file_system: Arc<dyn FileSystemPort>,
     file_storage: Arc<dyn FileStoragePort>,
     file_access_config: Arc<FileAccessConfig>,
@@ -36,7 +34,7 @@ pub struct OpenFileByIdUseCase {
 impl OpenFileByIdUseCase {
     /// Create a new use case instance.
     pub fn new(
-        document_repository: Arc<dyn DocumentRepositoryPort>,
+        document_repository: Arc<dyn DocumentLookup>,
         file_system: Arc<dyn FileSystemPort>,
         file_storage: Arc<dyn FileStoragePort>,
         file_access_config: Arc<FileAccessConfig>,
@@ -100,8 +98,7 @@ impl OpenFileByIdUseCase {
 mod tests {
     use super::*;
     use sourcework_core::application::ports::file_system_port::FileSystemPort;
-    use sourcework_core::application::ports::{DocumentRepositoryPort, RepositoryPort};
-    use sourcework_core::domain::entities::Document;
+    use sourcework_core::application::ports::DocumentLookup;
     // The fake vault root has to be absolute *on the host*: `/sourcework` has a
     // root but no prefix, so Windows does not treat it as absolute and
     // `validate_path` resolves it against the current directory, which then
@@ -147,42 +144,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl RepositoryPort<Document> for MockDocumentRepository {
-        async fn find_by_id(&self, _id: &str) -> Result<Option<Document>> {
-            unimplemented!()
-        }
-
-        async fn find_all(&self) -> Result<Vec<Document>> {
-            unimplemented!()
-        }
-
-        async fn save(&self, _entity: &Document) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn save_batch(&self, _entities: &[Document]) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn delete(&self, _id: &str) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn delete_batch(&self, _ids: &[&str]) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn count(&self) -> Result<usize> {
-            unimplemented!()
-        }
-
-        async fn exists(&self, _id: &str) -> Result<bool> {
-            unimplemented!()
-        }
-    }
-
-    #[async_trait]
-    impl DocumentRepositoryPort for MockDocumentRepository {
+    impl DocumentLookup for MockDocumentRepository {
         async fn find_file_path_by_id(&self, document_id: &str) -> Result<String> {
             self.documents
                 .iter()
@@ -201,36 +163,6 @@ mod tests {
                 .iter()
                 .find(|(_, path)| path == file_path)
                 .map(|(id, _)| id.clone()))
-        }
-
-        async fn delete(&self, _document_id: &str) -> Result<()> {
-            unimplemented!()
-        }
-
-        async fn delete_and_release_blob(&self, document_id: &str) -> Result<()> {
-            <Self as DocumentRepositoryPort>::delete(self, document_id).await
-        }
-
-        async fn find_by_checksum(
-            &self,
-            _checksum: &sourcework_core::domain::value_objects::Checksum,
-        ) -> Result<Option<sourcework_core::domain::entities::Document>> {
-            Ok(None)
-        }
-
-        async fn count_documents(&self) -> Result<i64> {
-            Ok(self.documents.len() as i64)
-        }
-
-        async fn count_chunks(&self) -> Result<i64> {
-            Ok(0)
-        }
-
-        async fn find_all_paginated(
-            &self,
-            _page: sourcework_core::shared::persistence::Page,
-        ) -> Result<Vec<sourcework_core::domain::entities::Document>> {
-            Ok(vec![])
         }
     }
 

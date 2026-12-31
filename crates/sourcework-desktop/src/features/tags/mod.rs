@@ -41,4 +41,4 @@ pub mod use_cases;
 #[cfg(test)]
 pub mod mocks;
 
-pub use trait_def::TagRepositoryTrait;
+pub use trait_def::{TagAssignmentStore, TagMutator, TagReader, TagRepositoryTrait};

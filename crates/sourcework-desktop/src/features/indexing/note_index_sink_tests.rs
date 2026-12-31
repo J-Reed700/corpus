@@ -164,7 +164,7 @@ impl RepositoryPort<Document> for PathLookupRepo {
 }
 
 #[async_trait]
-impl DocumentRepositoryPort for PathLookupRepo {
+impl sourcework_core::application::ports::DocumentLookup for PathLookupRepo {
     async fn find_file_path_by_id(&self, _: &str) -> AppResult<String> {
         Ok(self.path.clone().unwrap_or_default())
     }
@@ -174,6 +174,17 @@ impl DocumentRepositoryPort for PathLookupRepo {
     async fn find_id_by_path(&self, _: &str) -> AppResult<Option<String>> {
         Ok(self.id.clone())
     }
+}
+
+#[async_trait]
+impl sourcework_core::application::ports::DocumentMetadataCatalog for PathLookupRepo {
+    async fn list_metadata(&self) -> AppResult<Vec<Document>> {
+        self.find_all().await
+    }
+}
+
+#[async_trait]
+impl DocumentRepositoryPort for PathLookupRepo {
     async fn delete(&self, id: &str) -> AppResult<()> {
         RepositoryPort::delete(self, id).await
     }

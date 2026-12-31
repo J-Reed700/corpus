@@ -112,7 +112,7 @@ impl Default for MockMentionRepository {
 
 #[async_trait]
 #[cfg(test)]
-impl sourcework_core::application::ports::mention_repository_port::MentionRepositoryPort
+impl sourcework_core::application::ports::mention_repository_port::MentionCreator
     for MockMentionRepository
 {
     async fn create_mention(
@@ -163,7 +163,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
 
         Ok(mention)
     }
+}
 
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionBacklinkReader
+    for MockMentionRepository
+{
     async fn find_mention_by_name(
         &self,
         name: &str,
@@ -176,6 +182,22 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
         }
     }
 
+    async fn get_documents_with_mention(&self, mention_id: &str) -> Result<Vec<String>> {
+        Ok(self
+            .document_mentions
+            .read()
+            .unwrap()
+            .get(mention_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+}
+
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionSearchPort
+    for MockMentionRepository
+{
     async fn search_mentions(
         &self,
         query: &str,
@@ -198,7 +220,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
 
         Ok(mentions)
     }
+}
 
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionTypeReader
+    for MockMentionRepository
+{
     async fn get_mentions_by_type(
         &self,
         mention_type: &str,
@@ -215,7 +243,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
 
         Ok(mentions)
     }
+}
 
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::DocumentMentionsReader
+    for MockMentionRepository
+{
     async fn get_mentions_for_document(
         &self,
         document_id: &str,
@@ -230,17 +264,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
             .cloned()
             .unwrap_or_default())
     }
+}
 
-    async fn get_documents_with_mention(&self, mention_id: &str) -> Result<Vec<String>> {
-        Ok(self
-            .document_mentions
-            .read()
-            .unwrap()
-            .get(mention_id)
-            .cloned()
-            .unwrap_or_default())
-    }
-
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionExtractor
+    for MockMentionRepository
+{
     async fn extract_and_store_mentions(
         &self,
         document_id: &str,
@@ -249,6 +279,7 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
         Vec<sourcework_core::application::ports::mention_repository_port::MentionWithContextData>,
     > {
         use regex::Regex;
+        use sourcework_core::application::ports::mention_repository_port::MentionCreator;
 
         // Clear existing mentions for this document
         self.by_document.write().unwrap().remove(document_id);
@@ -297,7 +328,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
 
         Ok(results)
     }
+}
 
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionUpdater
+    for MockMentionRepository
+{
     async fn update_mention(
         &self,
         id: &str,
@@ -318,7 +355,13 @@ impl sourcework_core::application::ports::mention_repository_port::MentionReposi
 
         Ok(mention.clone())
     }
+}
 
+#[async_trait]
+#[cfg(test)]
+impl sourcework_core::application::ports::mention_repository_port::MentionDeleter
+    for MockMentionRepository
+{
     async fn delete_mention(&self, id: &str) -> Result<()> {
         if let Some(mention) = self.mentions.write().unwrap().remove(id) {
             self.by_name.write().unwrap().remove(&mention.name);

@@ -58,8 +58,25 @@ impl ChatModels for Container {
     }
 }
 
-#[async_trait]
-impl ChatStorage for Container {
+impl ChatDocumentStores for Container {
+    fn document_scope(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort> {
+        Container::document_scope(self)
+    }
+    fn document_repository(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::DocumentRepository> {
+        Container::document_repository(self)
+    }
+    fn chunk_repository(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::ChunkRepositoryPort> {
+        Container::chunk_repository(self)
+    }
+}
+
+impl ChatConversationStores for Container {
     fn conversation_service(
         &self,
     ) -> Arc<dyn crate::features::conversation::ConversationServiceTrait> {
@@ -76,53 +93,14 @@ impl ChatStorage for Container {
     {
         Container::conversation_context(self)
     }
-    fn document_scope(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort> {
-        Container::document_scope(self)
-    }
-    fn document_repository(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::DocumentRepository> {
-        Container::document_repository(self)
-    }
-    fn chunk_repository(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ChunkRepositoryPort> {
-        Container::chunk_repository(self)
-    }
     fn chat_records(&self) -> Arc<dyn ChatRecords> {
         Arc::new(ConversationRepository::new(self.database().clone()))
-    }
-
-    async fn ensure_page_snapshot(&self, conversation_id: &str, url: &str) {
-        if let Err(error) = self
-            .web_page_snapshots()
-            .ensure_queued(conversation_id, url, false)
-            .await
-        {
-            warn!(%error, url, "Could not queue a frozen copy of a cited page");
-        }
     }
     fn conversation_memory(
         &self,
     ) -> Arc<dyn sourcework_core::application::ports::conversation_memory::ConversationMemoryPort>
     {
         Container::conversation_memory(self)
-    }
-    fn hub_spoke_trigger(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::HubSpokeTriggerPort> {
-        Container::hub_spoke_trigger(self)
-    }
-    fn chat_images(&self) -> Arc<dyn sourcework_core::application::ports::ChatImagesPort> {
-        Container::chat_images(self)
-    }
-    fn compaction_slots(&self) -> Arc<crate::features::conversation::memory::CompactionSlots> {
-        Container::compaction_slots(self)
-    }
-    fn handoffs_in_flight(&self) -> Arc<crate::features::conversation::handoff::HandoffsInFlight> {
-        Container::handoffs_in_flight(self)
     }
     /// Every fork, tangent and continuation goes through here, so a copy of a
     /// course tangent keeps its registration with Learning.
@@ -139,9 +117,40 @@ impl ChatStorage for Container {
             ),
         )
     }
+}
+
+#[async_trait]
+impl ChatTurnMediaAndState for Container {
+    async fn ensure_page_snapshot(&self, conversation_id: &str, url: &str) {
+        if let Err(error) = self
+            .web_page_snapshots()
+            .ensure_queued(conversation_id, url, false)
+            .await
+        {
+            warn!(%error, url, "Could not queue a frozen copy of a cited page");
+        }
+    }
+    fn hub_spoke_trigger(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::HubSpokeTriggerPort> {
+        Container::hub_spoke_trigger(self)
+    }
+    fn chat_images(&self) -> Arc<dyn sourcework_core::application::ports::ChatImagesPort> {
+        Container::chat_images(self)
+    }
+    fn compaction_slots(&self) -> Arc<crate::features::conversation::memory::CompactionSlots> {
+        Container::compaction_slots(self)
+    }
+    fn handoffs_in_flight(&self) -> Arc<crate::features::conversation::handoff::HandoffsInFlight> {
+        Container::handoffs_in_flight(self)
+    }
     fn kept_names(&self) -> Arc<KeptNames> {
         Container::kept_names(self)
     }
+}
+
+#[async_trait]
+impl ChatTurnSourcePort for Container {
     async fn turn_source(
         &self,
         conversation_id: &str,

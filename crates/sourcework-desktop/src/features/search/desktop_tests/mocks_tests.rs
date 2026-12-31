@@ -1,4 +1,6 @@
-use crate::features::conversation::ConversationServiceTrait;
+use crate::features::conversation::{
+    ConversationCreator, ConversationLifecycle, ConversationMessageStore,
+};
 use crate::features::embedding::mocks::MockEmbeddingService;
 use crate::features::search::mocks::*;
 use crate::features::search::trait_def::SearchEnrichmentServiceTrait;

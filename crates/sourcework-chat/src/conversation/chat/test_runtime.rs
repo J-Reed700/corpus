@@ -587,7 +587,7 @@ impl sourcework_core::application::ports::ConversationHistoryPort for FakeConver
         &self,
         id: &str,
     ) -> Result<Option<sourcework_core::domain::conversation::ConversationAggregate>> {
-        use crate::conversation::ConversationServiceTrait;
+        use crate::conversation::ConversationLifecycle;
         self.0.get_conversation(id).await
     }
 }
@@ -655,30 +655,7 @@ impl sourcework_core::application::ports::document_scope::DocumentScopePort for 
     }
 }
 
-#[async_trait::async_trait]
-impl ChatStorage for FakeRuntime {
-    fn conversation_service(&self) -> Arc<dyn crate::conversation::ConversationServiceTrait> {
-        self.conversations.clone()
-    }
-    fn conversation_history(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::ConversationHistoryPort> {
-        if self.allow_empty_context {
-            Arc::new(FakeConversationHistory(self.conversations.clone()))
-        } else {
-            unreachable!("{UNUSED}")
-        }
-    }
-    fn conversation_context(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::conversation_context::ConversationContextPort>
-    {
-        if self.allow_empty_context {
-            Arc::new(EmptyConversationContext)
-        } else {
-            unreachable!("{UNUSED}")
-        }
-    }
+impl ChatDocumentStores for FakeRuntime {
     fn document_scope(
         &self,
     ) -> Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort> {
@@ -703,6 +680,31 @@ impl ChatStorage for FakeRuntime {
         assert!(self.vault.is_some(), "{UNUSED}");
         Arc::new(sourcework_core::domain::repositories::mocks::MockChunkRepository::new())
     }
+}
+
+impl ChatConversationStores for FakeRuntime {
+    fn conversation_service(&self) -> Arc<dyn crate::conversation::ConversationServiceTrait> {
+        self.conversations.clone()
+    }
+    fn conversation_history(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::ConversationHistoryPort> {
+        if self.allow_empty_context {
+            Arc::new(FakeConversationHistory(self.conversations.clone()))
+        } else {
+            unreachable!("{UNUSED}")
+        }
+    }
+    fn conversation_context(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::conversation_context::ConversationContextPort>
+    {
+        if self.allow_empty_context {
+            Arc::new(EmptyConversationContext)
+        } else {
+            unreachable!("{UNUSED}")
+        }
+    }
     fn chat_records(&self) -> Arc<dyn ChatRecords> {
         if let Some(vault) = &self.vault {
             return Arc::clone(&vault.records);
@@ -711,12 +713,6 @@ impl ChatStorage for FakeRuntime {
             return Arc::clone(records);
         }
         Arc::new(NoRecords)
-    }
-    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache> {
-        match &self.starter_cache {
-            Some(cache) => Arc::clone(cache),
-            None => unreachable!("{UNUSED}"),
-        }
     }
     fn conversation_memory(
         &self,
@@ -728,6 +724,19 @@ impl ChatStorage for FakeRuntime {
             unreachable!("{UNUSED}")
         }
     }
+    fn conversation_branches(&self) -> Arc<dyn ConversationBranches> {
+        self.conversations.clone()
+    }
+    fn chat_starter_cache(&self) -> Arc<dyn ChatStarterCache> {
+        match &self.starter_cache {
+            Some(cache) => Arc::clone(cache),
+            None => unreachable!("{UNUSED}"),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ChatTurnMediaAndState for FakeRuntime {
     fn chat_images(&self) -> Arc<dyn ChatImagesPort> {
         self.images.clone()
     }
@@ -737,9 +746,13 @@ impl ChatStorage for FakeRuntime {
     fn handoffs_in_flight(&self) -> Arc<crate::conversation::handoff::HandoffsInFlight> {
         unreachable!("{UNUSED}")
     }
-    fn conversation_branches(&self) -> Arc<dyn ConversationBranches> {
-        self.conversations.clone()
+    fn kept_names(&self) -> Arc<KeptNames> {
+        self.names.clone()
     }
+}
+
+#[async_trait::async_trait]
+impl ChatTurnSourcePort for FakeRuntime {
     async fn turn_source(
         &self,
         _conversation_id: &str,
@@ -753,9 +766,6 @@ impl ChatStorage for FakeRuntime {
             .turn_source_factory
             .as_ref()
             .map(|factory| factory(names)))
-    }
-    fn kept_names(&self) -> Arc<KeptNames> {
-        self.names.clone()
     }
 }
 
@@ -821,7 +831,7 @@ impl ChatPolicy for FakeRuntime {
         request: crate::conversation::dto::CreateConversationRequestDto,
     ) -> Result<crate::conversation::dto::CreateConversationResponseDto> {
         use crate::conversation::dto::{ConversationDto, CreateConversationResponseDto};
-        use crate::conversation::ConversationServiceTrait;
+        use crate::conversation::ConversationCreator;
         use sourcework_core::domain::conversation::ChatModelChoice;
         let created = self
             .conversations
@@ -874,7 +884,7 @@ impl ChatPolicy for FakeRuntime {
     ) {
     }
     async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
-        use crate::conversation::ConversationServiceTrait;
+        use crate::conversation::ConversationLifecycle;
         self.conversations
             .delete_conversation(conversation_id)
             .await

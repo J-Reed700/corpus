@@ -68,7 +68,8 @@ pub use corpus_listeners::{DocumentIndexObserver, SearchResultCachePort};
 pub use credentials_port::CredentialsPort;
 pub use database_stats_port::DatabaseStatsPort;
 pub use document_repository_port::{
-    DocumentMetadataMutationPort, DocumentMetadataRepository, DocumentRepositoryPort,
+    DocumentLookup, DocumentMetadataCatalog, DocumentMetadataMutationPort,
+    DocumentMetadataRepository, DocumentRepositoryPort,
 };
 pub use embedding_index_binding::EmbeddingIndexBinding;
 pub use embedding_port::EmbeddingPort;
@@ -91,7 +92,11 @@ pub use llm_port::{
 };
 pub use loaded_chat_model::LoadedChatModelPort;
 pub use loaded_embedding_model::{EmbeddingModelLoadPort, LoadedEmbeddingModelPort};
-pub use mention_repository_port::{MentionData, MentionRepositoryPort, MentionWithContextData};
+pub use mention_repository_port::{
+    DocumentMentionsReader, MentionBacklinkReader, MentionCreator, MentionData, MentionDeleter,
+    MentionExtractor, MentionRepositoryPort, MentionSearchPort, MentionTypeReader, MentionUpdater,
+    MentionWithContextData,
+};
 pub use metrics_port::{MetricsPort, MetricsSnapshotData};
 #[cfg(any(test, feature = "test-support"))]
 pub use mock_web_service::MockWebService;

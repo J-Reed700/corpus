@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use crate::conversation::chat::ports::ChatRecords;
+use crate::conversation::chat::ports::ChatRetrievalCatalog;
 use sourcework_core::application::contracts::search::CorpusPassage;
 use sourcework_core::shared::error::{AppError, Result};
 
@@ -36,7 +36,7 @@ pub(in crate::conversation::chat) async fn fused_search(
 }
 
 pub async fn retrieve(
-    repository: &dyn ChatRecords,
+    repository: &dyn ChatRetrievalCatalog,
     hybrid: &dyn HybridSearchTrait,
     question: &str,
     plan: &CorpusSearchPlan,
@@ -302,7 +302,7 @@ fn scoped_query(question: &str, queries: &[String], chosen_titles: &[&str]) -> O
 /// section neighbours after all of them as context. The evidence budget walks
 /// hits before context, so a neighbour only uses room no hit could.
 pub(in super::super) async fn append_context(
-    repository: &dyn ChatRecords,
+    repository: &dyn ChatRetrievalCatalog,
     results: &mut Vec<SearchResultDto>,
     allowed: &HashSet<String>,
     limit: usize,

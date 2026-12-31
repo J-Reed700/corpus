@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::conversation::chat::focus::FocusScope;
-use crate::conversation::chat::ports::ChatStorage;
+use crate::conversation::chat::ports::ChatConversationStores;
 use crate::conversation::chat::test_runtime::{test_picture, FakeChatImages, FakeRuntime};
 use crate::conversation::chat::tool_loop::clock::TurnClock;
 use crate::conversation::chat::tool_loop::images;
