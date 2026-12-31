@@ -133,28 +133,6 @@ fn resolve_for_policy(path: &Path) -> Result<PathBuf, AppError> {
     }
 }
 
-/// Opens `path` read-only without following a final symlink and without
-/// blocking on FIFOs or device nodes (`O_NOFOLLOW | O_NONBLOCK` on Unix), and
-/// verifies on the opened descriptor that it refers to a regular file.
-pub fn open_regular_file_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-    }
-    let file = options.open(path)?;
-    let meta = file.metadata()?;
-    if !meta.is_file() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "path is not a regular file",
-        ));
-    }
-    Ok(file)
-}
-
 /// macOS shows its writable volume twice: `/Users/me` is also
 /// `/System/Volumes/Data/Users/me`, and resolving a path keeps whichever was
 /// given. Windows canonicalization adds `\\?\` to drive paths while
@@ -625,28 +603,6 @@ mod tests {
             assert!(
                 reject_sensitive_root(&home.join(".SSH"), None).is_err(),
                 "uppercase ~/.SSH root must be refused"
-            );
-        }
-    }
-
-    #[test]
-    fn open_regular_file_nofollow_accepts_regular_and_rejects_dir_and_symlink() {
-        let dir = tempdir().unwrap();
-        let file = dir.path().join("doc.txt");
-        let subdir = dir.path().join("sub");
-        std::fs::write(&file, b"ok").unwrap();
-        std::fs::create_dir(&subdir).unwrap();
-
-        assert!(open_regular_file_nofollow(&file).is_ok());
-        assert!(open_regular_file_nofollow(&subdir).is_err());
-
-        #[cfg(unix)]
-        {
-            let link = dir.path().join("sym.txt");
-            std::os::unix::fs::symlink(&file, &link).unwrap();
-            assert!(
-                open_regular_file_nofollow(&link).is_err(),
-                "O_NOFOLLOW must reject symlink target"
             );
         }
     }

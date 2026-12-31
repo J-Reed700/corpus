@@ -9,8 +9,8 @@ use crate::{
 };
 use serde_json::json;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobStore;
 
 pub async fn setup(db: &Database) -> Result<(LearningCurriculumRepository, String, String)> {
     let programs = LearningRepository::new(db.clone());

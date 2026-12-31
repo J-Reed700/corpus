@@ -24,8 +24,8 @@ use sourcework_core::domain::learning::drills::{
     LessonSentence, Material, Origin, PatternRating, Proof, LANGUAGES,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobStore;
 use sqlx::SqlitePool;
 
 /// The text as it reads inside a JSON string.
@@ -95,7 +95,7 @@ async fn status_of(pool: &SqlitePool, id: &str) -> Result<String> {
         .bind(id)
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// What a DTO shows of the key: the texts it holds and the names of the fields it has.
@@ -136,7 +136,7 @@ async fn jobs_of(pool: &SqlitePool, kind: &str) -> Result<i64> {
         .bind(kind)
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 fn finding_dtos() -> Vec<CodeReviewFindingDto> {
@@ -303,7 +303,7 @@ async fn the_drill_names_the_lesson_it_was_built_from_while_the_lesson_is_there(
     sqlx::query("UPDATE learning_lessons SET title='Sleep, renamed' WHERE id=?")
         .bind(&lessons[1])
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         review::result(&database, &attempt_id).await?.drill.lesson,
         named("Sleep, renamed")
@@ -313,7 +313,7 @@ async fn the_drill_names_the_lesson_it_was_built_from_while_the_lesson_is_there(
         .bind(&program)
         .bind(&lessons[1])
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         review::result(&database, &attempt_id).await?.drill.lesson,
         None
@@ -890,7 +890,7 @@ async fn link_the_first_issue(pool: &SqlitePool) -> Result<()> {
         .execute(pool)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 #[tokio::test]

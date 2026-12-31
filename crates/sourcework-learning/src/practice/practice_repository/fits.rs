@@ -31,26 +31,26 @@ impl LearningPracticeRepository {
         let title: String = sqlx::query_scalar("SELECT title FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let modules: Vec<(String, String)> = sqlx::query_as(
             "SELECT id,title FROM learning_modules WHERE program_id=? ORDER BY ordinal",
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let lessons: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT l.module_id,l.title,l.objective FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? ORDER BY m.ordinal,l.ordinal",
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let stored: Vec<(String, String, i64, String)> = sqlx::query_as(
             "SELECT kind,basis,fits,reason FROM learning_practice_fits WHERE program_id=? ORDER BY kind",
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let profile = course_profile(&mut tx, program_id).await?;
         tx.commit().await?;
         let modules = modules
@@ -96,7 +96,7 @@ impl LearningPracticeRepository {
         sqlx::query("DELETE FROM learning_practice_fits WHERE program_id=?")
             .bind(program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for verdict in verdicts {
             sqlx::query(
                 "INSERT INTO learning_practice_fits(program_id,kind,basis,fits,reason,model,decided_at) SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE EXISTS(SELECT 1 FROM learning_programs WHERE id=?1)",
@@ -109,8 +109,8 @@ impl LearningPracticeRepository {
             .bind(model)
             .bind(now)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 }

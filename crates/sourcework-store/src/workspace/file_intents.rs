@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::{open_to_change, Database};
+use sourcework_runtime::persistence::{open_to_change, Database};
 
 /// Which files a row names, and what its `name` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,7 +103,7 @@ impl FileIntents {
         .bind(name)
         .bind(run_id())
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(id)
     }
@@ -116,7 +116,7 @@ impl FileIntents {
         )
         .bind(store.as_str())
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -140,7 +140,7 @@ impl FileIntents {
         .bind(store.as_str())
         .bind(name)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids)
     }
@@ -149,7 +149,7 @@ impl FileIntents {
         if ids.is_empty() {
             return Ok(());
         }
-        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+        let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 0);
         let mut tx = self.db.begin_write().await?;
         for batch in ids.chunks(batch_size) {
             let mut qb =
@@ -159,7 +159,7 @@ impl FileIntents {
                 separated.push_bind(*id);
             }
             qb.push(")");
-            qb.build().execute(&mut *tx).await?;
+            qb.build().execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(())
@@ -170,7 +170,7 @@ impl FileIntents {
         if names.is_empty() {
             return Ok(());
         }
-        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 1);
         let mut tx = self.db.begin_write().await?;
         for batch in names.chunks(batch_size) {
             let mut qb =
@@ -182,7 +182,7 @@ impl FileIntents {
                 separated.push_bind(name);
             }
             qb.push(")");
-            qb.build().execute(&mut *tx).await?;
+            qb.build().execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(())
@@ -196,11 +196,11 @@ pub async fn forget_all(db: &Database) -> Result<()> {
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'file_intents')",
     )
     .fetch_one(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists {
         sqlx::query("DELETE FROM file_intents")
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok(())
@@ -224,7 +224,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     async fn migrated_pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }
@@ -277,12 +277,12 @@ mod tests {
     async fn forgetting_all_waits_for_a_writer_that_drops_the_table() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.db");
-        sourcework_core::shared::testing::sqlite::write_migrated(&path)
+        sourcework_runtime::testing::sqlite::write_migrated(&path)
             .await
             .unwrap();
         let pool = SqlitePoolOptions::new()
             .max_connections(5)
-            .connect_with(sourcework_core::shared::testing::sqlite::file_options(
+            .connect_with(sourcework_runtime::testing::sqlite::file_options(
                 &path,
             ))
             .await
@@ -308,7 +308,7 @@ mod tests {
     async fn a_database_file_loses_its_records_and_one_without_the_table_is_left_as_it_is() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("restored.db");
-        sourcework_core::shared::testing::sqlite::write_migrated(&path)
+        sourcework_runtime::testing::sqlite::write_migrated(&path)
             .await
             .unwrap();
         let options = SqliteConnectOptions::new()

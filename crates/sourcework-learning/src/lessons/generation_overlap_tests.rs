@@ -10,8 +10,8 @@ use crate::{
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus, JobStore};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRuntime, JobStatus, JobStore};
 use sqlx::SqlitePool;
 use std::sync::Mutex;
 
@@ -213,7 +213,7 @@ pub(crate) async fn run_lesson_job(db: &Database, model: Arc<Recorder>) -> Resul
 pub(crate) async fn quiz_jobs(
     db: &Database,
     program_id: &str,
-) -> Result<Vec<sourcework_core::shared::runtime::jobs::JobRecord>> {
+) -> Result<Vec<sourcework_runtime::jobs::JobRecord>> {
     let mut jobs = JobStore::new(db.clone())
         .list_for_subject(QUIZ_BANK, program_id)
         .await?;
@@ -627,7 +627,7 @@ async fn the_lesson_worker_runs_inside_its_jobs_rank() -> Result<()> {
             Arc::new(move || {
                 let loads = loads.clone();
                 Box::pin(async move {
-                    let rank = sourcework_core::shared::runtime::jobs::current_rank()
+                    let rank = sourcework_runtime::jobs::current_rank()
                         .map(|ticket| ticket.rank());
                     loads.send_modify(|seen| seen.push(rank));
                     std::future::pending().await

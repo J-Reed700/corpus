@@ -4,7 +4,7 @@
 use super::{Container, DesktopChatRuntime};
 use crate::features::conversation::chat::index_memory_note;
 use crate::infrastructure::persistence::repositories::memory_page;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tracing::warn;
 

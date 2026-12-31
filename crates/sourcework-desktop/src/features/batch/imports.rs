@@ -10,7 +10,7 @@ use super::repository::BatchItems;
 use crate::features::web::services::web::check_public_url;
 use sourcework_core::application::ports::document_scope::DocumentScopePort;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::{Database, Page, WriteTx};
+use sourcework_runtime::persistence::{Database, Page, WriteTx};
 use sourcework_core::shared::{
     error::{AppError, Result},
     runtime::jobs::{JobRecord, JobRuntime, JobStore, NewJob},
@@ -29,7 +29,7 @@ fn job_type(kind: &str) -> &str {
 
 fn timestamp(millis: i64) -> String {
     chrono::DateTime::from_timestamp_millis(millis)
-        .map(sourcework_core::shared::persistence::timestamps::format_db_timestamp)
+        .map(sourcework_runtime::persistence::timestamps::format_db_timestamp)
         .unwrap_or_default()
 }
 

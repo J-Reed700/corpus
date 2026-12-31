@@ -2,7 +2,7 @@
 
 use crate::repository::source_repo;
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Cursor, HubResult, InstanceId, ListPage, Sensitivity, SourceRef, SourceText,
 };

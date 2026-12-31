@@ -15,7 +15,7 @@ use sqlx::Row;
 use crate::features::stats::type_bucket::type_bucket;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// How far back "recently grown" looks.
 pub const GROWTH_WINDOW_DAYS: i64 = 7;
@@ -172,7 +172,7 @@ mod tests {
     }
 
     async fn pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }

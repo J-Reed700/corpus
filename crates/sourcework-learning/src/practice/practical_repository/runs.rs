@@ -154,7 +154,7 @@ impl LearningPracticalRepository {
             .bind(&request.program_id)
             .bind(session_id)
             .fetch_optional(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if owned.is_none() {
                 return Err(invalid("Practice session does not belong to this program."));
             }
@@ -268,7 +268,7 @@ impl LearningPracticalRepository {
             .bind(&activity.builtin_runtime_version)
             .bind(coding.map(|coding| coding.exercise_session_id.as_str()))
             .bind(coding.map(|coding| coding.scope.as_str()))
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &()).await?;
         tx.commit().await?;
         let dto = self.run(&request.run_id).await?;
@@ -375,7 +375,7 @@ impl LearningPracticalRepository {
             .bind(status_name(&status)).bind(&stdout).bind(&execution.stderr)
             .bind(execution.output_truncated as i64).bind(execution.exit_code.map(i64::from))
             .bind(execution.duration_ms).bind(json(&summary)?).bind(timestamp)
-            .bind(&prepared.dto.id).execute(&mut *tx).await?;
+            .bind(&prepared.dto.id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if updated.rows_affected() == 1 {
             for (ordinal, check) in checks.iter().enumerate() {
                 let detail_json = check.detail.as_ref().map(json).transpose()?;
@@ -388,7 +388,7 @@ impl LearningPracticalRepository {
                     .bind(check.duration_ms)
                     .bind(detail_json)
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
             if prepared.harness.is_none()
                 && !matches!(
@@ -406,7 +406,7 @@ impl LearningPracticalRepository {
                         .bind(if status==LearningPracticalRunStatus::Passed{1.0}else{0.0})
                         .bind(message).bind(Option::<String>::None)
                         .bind(json(&serde_json::json!({"mode":prepared.practice_mode,"allowedAids":prepared.allowed_aids}))?)
-                        .bind(timestamp).execute(&mut *tx).await?;
+                        .bind(timestamp).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 }
             }
         }
@@ -439,13 +439,13 @@ impl LearningPracticalRepository {
         let timestamp = now();
         let changed = sqlx::query("UPDATE learning_practical_runs SET status='cancelled',stderr='Run cancelled by the learner.',completed_at=? WHERE id=? AND program_id=? AND status IN ('pending','running')")
             .bind(timestamp).bind(&request.run_id).bind(&request.program_id)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let exists: Option<i64> =
             sqlx::query_scalar("SELECT 1 FROM learning_practical_runs WHERE id=? AND program_id=?")
                 .bind(&request.run_id)
                 .bind(&request.program_id)
                 .fetch_optional(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Practical run not found".into()));
         }
@@ -453,7 +453,7 @@ impl LearningPracticalRepository {
         let changed = changed.rows_affected() == 1;
         if changed {
             sqlx::query("INSERT OR IGNORE INTO learning_practical_run_checks(run_id,ordinal,name,status,message,duration_ms) VALUES(?,0,'Contained evaluator','not_run','The run was cancelled; its contained evaluator was told to stop.',NULL)")
-                .bind(&request.run_id).execute(&mut *tx).await?;
+                .bind(&request.run_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         self.run(&request.run_id).await
@@ -466,7 +466,7 @@ impl LearningPracticalRepository {
         )
         .bind(id)
         .fetch_one(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         cleanup_record(&row)
     }
@@ -474,7 +474,7 @@ impl LearningPracticalRepository {
     pub(crate) async fn unfinished_runs(&self) -> Result<Vec<RunCleanup>> {
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query("SELECT id,engine,activity_snapshot_json FROM learning_practical_runs WHERE status IN ('pending','running')")
-            .fetch_all(&mut *read).await?;
+            .fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(cleanup_record).collect()
     }
@@ -482,7 +482,7 @@ impl LearningPracticalRepository {
     pub(crate) async fn mark_runs_interrupted(&self) -> Result<usize> {
         let mut tx = self.db.begin_write().await?;
         let changed = sqlx::query("UPDATE learning_practical_runs SET status='interrupted',stderr='The desktop process stopped before the run completed.',completed_at=? WHERE status IN ('pending','running')")
-            .bind(now()).execute(&mut *tx).await?;
+            .bind(now()).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(changed.rows_affected() as usize)
     }

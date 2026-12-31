@@ -26,7 +26,7 @@ use std::time::Duration;
 use sourcework_core::application::ports::{ExternalModelMetadata, ModelCatalogPort};
 use sourcework_core::domain::models::selection::EmbeddingCompatibility;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::http::reqwest_client_builder;
+use sourcework_http::reqwest_client_builder;
 use sourcework_core::shared::path_safety::single_file_name;
 
 mod hub_client;

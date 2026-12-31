@@ -11,7 +11,7 @@ use crate::curriculum::{
 use crate::planning::preparation_request::PreparationRequest;
 use crate::quiz_bank_jobs::{QUIZ_BANK, QUIZ_GRADING};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobStatus, JobStore};
+use sourcework_runtime::jobs::{JobRecord, JobStatus, JobStore};
 use sqlx::Row;
 use std::collections::HashSet;
 
@@ -104,7 +104,7 @@ impl LearningCurriculumRepository {
     pub(crate) async fn job_content_is_current(&self, id: &str) -> Result<bool> {
         let mut read = self.db.begin_read().await?;
         let current = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_jobs j JOIN learning_programs p ON p.id=j.program_id WHERE j.job_id=? AND j.content_revision=p.content_revision)")
-            .bind(id).fetch_one(&mut *read).await?;
+            .bind(id).fetch_one(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(current)
     }
@@ -130,7 +130,7 @@ pub(in super::super) async fn preparable_in(
         .bind(program_id)
         .bind(ids_json)
         .fetch_all(connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows.into_iter().collect())
 }
 
@@ -151,7 +151,7 @@ pub(in super::super) async fn job_scope(
     )
     .bind(job_id)
     .fetch_optional(connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .as_ref()
     .map(job_scope_row))
 }
@@ -163,7 +163,7 @@ pub(super) async fn job_scopes(
     Ok(sqlx::query("SELECT job_id,program_id,base_revision_number,content_revision FROM learning_jobs WHERE program_id=?")
         .bind(program_id)
         .fetch_all(connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .iter()
         .map(|row| (row.get("job_id"), job_scope_row(row)))
         .collect())

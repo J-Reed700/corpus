@@ -9,7 +9,7 @@ use crate::repository::require_accepted_course;
 use serde::{Deserialize, Serialize};
 use sourcework_core::domain::conversation::ConversationAggregate;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// A tutor chat to make: the course it teaches from, the lesson it is opened
 /// from when it is, and its title.

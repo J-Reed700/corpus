@@ -12,7 +12,7 @@ use crate::review_findings::{FindingKey, Held};
 use sourcework_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;

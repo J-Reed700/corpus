@@ -20,9 +20,9 @@ use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
 use sourcework_core::application::ports::{
     ContentAddressedStoragePort, DenyFilteredVectorSearch, EmbeddingPort, NamedBlobAdoption,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_hub::domain::{InstanceId, Sensitivity};
 use sourcework_hub::ports::{
     AuditLog, BlobReader, BlobStaging, DocumentManifest, GrantStore, Ingestor, MemoryRecall,

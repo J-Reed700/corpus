@@ -25,7 +25,7 @@ impl MemoryFolders {
         let listed: BTreeMap<String, String> =
             sqlx::query_as::<_, (String, String)>("SELECT root, name FROM explorer_folders")
                 .fetch_all(&mut *conn)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .into_iter()
                 .collect();
         let named: Vec<String> = sqlx::query_scalar(
@@ -34,7 +34,7 @@ impl MemoryFolders {
              SELECT scope_key FROM conversation_memory_attributes WHERE scope_kind = 'folder'",
         )
         .fetch_all(&mut *conn)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(Self {
             known: listed.keys().cloned().chain(named).collect(),
             listed,

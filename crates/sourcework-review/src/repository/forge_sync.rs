@@ -14,7 +14,7 @@ use super::forge_links::{update_link_in, LinkState};
 use super::reviews::touch_review_in;
 use crate::errors::unreadable;
 use sourcework_core::domain::git_review::{Discussion, DiscussionId, ReviewId, SnapshotId};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
 
 /// A discussion a sync changed.

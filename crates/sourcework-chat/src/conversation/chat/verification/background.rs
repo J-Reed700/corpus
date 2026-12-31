@@ -307,7 +307,7 @@ mod tests {
         let verification = BackgroundVerification {
             conversation_repository: Arc::new(
                 crate::conversation::repository::ConversationRepository::new(
-                    sourcework_core::shared::persistence::Database::new(
+                    sourcework_runtime::persistence::Database::new(
                         sqlx::sqlite::SqlitePoolOptions::new()
                             .connect_lazy("sqlite::memory:")
                             .unwrap(),

@@ -7,7 +7,7 @@ use super::tombstones::insert_tombstone_tx;
 use super::{allocate_message_sequence_tx, bump_memory_state_tx, db_err};
 use sourcework_core::domain::conversation::memory::ShareableMemoryScope;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 /// A memory to move between two hidden conversations, with the notes it rests on.
 /// Such a note is written for one memory, so no other loses its evidence.

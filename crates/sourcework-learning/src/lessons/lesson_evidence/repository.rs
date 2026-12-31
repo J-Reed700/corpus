@@ -6,7 +6,7 @@ use crate::{
     repository::LearningRepository,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct SavedEvidenceVersion {
@@ -46,7 +46,7 @@ pub(super) async fn read(
     .bind(program_id)
     .bind(lesson_id)
     .fetch_optional(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let report = raw
         .as_deref()
         .map(LessonVerificationReport::from_saved)
@@ -54,7 +54,7 @@ pub(super) async fn read(
     let versions = if report.is_some() {
         sqlx::query_as::<_, SavedEvidenceVersion>(
             "SELECT v.id,v.source_id,v.title,v.resolved_url,v.requested_url,v.content_sha256,s.active_version_id,s.deleted_at FROM learning_source_versions v JOIN learning_source_library s ON s.program_id=v.program_id AND s.id=v.source_id WHERE v.program_id=?"
-        ).bind(program_id).fetch_all(&mut *tx).await?
+        ).bind(program_id).fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     } else {
         Vec::new()
     };

@@ -18,7 +18,7 @@ use reqwest::{redirect, Client, StatusCode};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use sourcework_core::shared::http::{loopback_client_builder, reqwest_client_builder};
+use sourcework_http::{loopback_client_builder, reqwest_client_builder};
 use sourcework_hub::domain::{
     ContentDigest, FactScope, ImportMeta, ImportReceipt, ProposeRequest, ReviseRequest,
     RevisionAction,

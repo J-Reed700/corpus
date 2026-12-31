@@ -7,7 +7,7 @@
 use crate::repository::control_store::list_active_client_grants_on;
 use crate::scope::parse_sensitivity;
 use chrono::Utc;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientRef, CoFiledSpaces, HubError, HubResult, Sensitivity, SensitivityChangeImpact,
     SpaceReach, VaultId,

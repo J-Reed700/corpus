@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::Utc;
 use sourcework_core::application::contracts::images::{ChatImageDto, ImageOrigin};
 use sourcework_core::application::ports::chat_images::DRAFT_REQUEST_PREFIX;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqliteConnection;
 
 use sourcework_core::shared::error::Result;
@@ -166,7 +166,7 @@ impl ImageRepository {
         .bind(&row.request_id)
         .bind(prefix)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(image_ref)
     }
@@ -200,7 +200,7 @@ impl ImageRepository {
         .bind(Utc::now().to_rfc3339())
         .bind(source_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(copy)
     }
@@ -232,7 +232,7 @@ impl ImageRepository {
         .bind(source_id)
         .bind(conversation_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(copy)
     }
@@ -288,7 +288,7 @@ impl ImageRepository {
             .bind(id)
             .bind(message_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         for (index, id) in claimable.iter().enumerate() {
             sqlx::query("UPDATE chat_images SET ref = ? WHERE id = ? AND message_id = ?")
@@ -296,7 +296,7 @@ impl ImageRepository {
                 .bind(id)
                 .bind(message_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let rows = rows_in_conversation(&mut tx, conversation_id, &claimable).await?;
         tx.commit().await?;
@@ -329,7 +329,7 @@ impl ImageRepository {
         )))
         .bind(id)
         .fetch_optional(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(row)
     }
@@ -355,7 +355,7 @@ impl ImageRepository {
             .bind(request_id)
             .bind(refs_json)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM chat_images WHERE request_id = ? AND message_id = ? {BY_REF}"
@@ -363,7 +363,7 @@ impl ImageRepository {
         .bind(request_id)
         .bind(message_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(rows)
     }
@@ -376,7 +376,7 @@ impl ImageRepository {
         )))
         .bind(request_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows)
     }
@@ -388,7 +388,7 @@ impl ImageRepository {
         )))
         .bind(message_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows)
     }
@@ -400,7 +400,7 @@ impl ImageRepository {
         )))
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows)
     }
@@ -433,14 +433,14 @@ impl ImageRepository {
             .bind(run_id())
             .bind(&ids_json)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let delete_sql = format!(
             "DELETE FROM chat_images WHERE id IN (SELECT value FROM json_each(?)){condition}"
         );
         let done = sqlx::query(sqlx::AssertSqlSafe(delete_sql.as_str()))
             .bind(&ids_json)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(done.rows_affected())
     }
@@ -475,7 +475,7 @@ impl ImageRepository {
         let mut read = self.db.begin_read().await?;
         let rows: Vec<(String, String)> = sqlx::query_as("SELECT id, ext FROM chat_images")
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows.into_iter().collect())
     }
@@ -489,7 +489,7 @@ impl ImageRepository {
             "SELECT {COLUMNS} FROM chat_images WHERE message_id IS NULL"
         )))
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows)
     }
@@ -511,7 +511,7 @@ async fn rows_in_conversation(
     .bind(conversation_id)
     .bind(ids_json)
     .fetch_all(connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(in_order(rows, ids))
 }
 

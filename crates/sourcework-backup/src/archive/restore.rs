@@ -22,7 +22,7 @@ use crate::adapter::{remove_db_wal_sidecars, roll_back_database};
 use crate::database_repository;
 use sourcework_core::application::ports::SettingsRepositoryPort;
 use sourcework_core::shared::fs::held_files::rename_closed_file;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::config::ArchiveConfig;
 use super::crypto::{self, MasterKey};

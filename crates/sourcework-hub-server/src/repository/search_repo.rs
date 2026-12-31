@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use sourcework_core::application::contracts::search::SearchResultRecord;
 use sourcework_core::application::ports::TextSearchPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::text::fts_query::{strict_tokenize, FtsIndex, HEADER_BM25_WEIGHT};
 use sourcework_hub::domain::{
     DocumentRef, HubError, HubResult, InstanceId, Locator, Passage, PassageId, Sensitivity, VaultId,

@@ -3,8 +3,8 @@ use super::chat::ports::ChatStarterCache;
 use crate::conversation::repository::ConversationRepository;
 use async_trait::async_trait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::Database;
 use sqlx::{QueryBuilder, Row, Sqlite};
 use std::collections::{HashMap, HashSet};
 
@@ -254,7 +254,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     async fn fresh_repository() -> (ChatStarterCacheRepository, SqlitePool) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let repo = ChatStarterCacheRepository::new(Database::new(pool.clone()));

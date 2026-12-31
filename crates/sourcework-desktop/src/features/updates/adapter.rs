@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sourcework_core::application::ports::update_checker_port::{UpdateCheckerPort, UpdateInfoData};
 use sourcework_core::shared::error::WithCauses;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::reqwest_client_builder;
+use sourcework_http::reqwest_client_builder;
 use std::cmp::Ordering;
 use tracing::{error, info};
 

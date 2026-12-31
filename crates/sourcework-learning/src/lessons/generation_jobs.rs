@@ -86,7 +86,7 @@ impl JobHandler for LessonGenerationWorker {
         let repo = LearningCurriculumRepository::new(self.database.clone());
         // The worker is independent of the webview. Also tell macOS this
         // user-requested work must continue when the window loses focus.
-        let _activity = sourcework_core::shared::runtime::user_activity::UserActivity::begin(
+        let _activity = sourcework_runtime::runtime::user_activity::UserActivity::begin(
             "Preparing learning material",
         );
         // Preparation may perform network/model work. Dropping it closes the
@@ -504,7 +504,7 @@ impl LessonGenerationWorker {
 #[cfg(any(test, feature = "test-support"))]
 pub async fn run_attempt(worker: LessonGenerationWorker, job_id: &str) -> Result<()> {
     use crate::curriculum_repository::{lesson_job_config, LESSON_PREPARATION};
-    use sourcework_core::shared::runtime::jobs::JobRuntime;
+    use sourcework_runtime::jobs::JobRuntime;
     let runtime = JobRuntime::new(worker.database.clone());
     runtime
         .register(LESSON_PREPARATION, Arc::new(worker), lesson_job_config())

@@ -1,5 +1,5 @@
 use super::*;
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 
 /// Live sidecar process handle.
 ///

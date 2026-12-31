@@ -14,7 +14,7 @@ use crate::features::web::{
 };
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_web::services::capture::WebCaptureService;
 use sourcework_web::services::ingestion::WebIngestionService;
 
@@ -82,7 +82,7 @@ pub fn build_web_service(data_dir: &Path) -> Result<WebService> {
 /// window events the app attaches once it is running.
 pub fn build_page_snapshots(
     database: Database,
-    jobs: Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
     events: Arc<crate::features::web::snapshots::AppEvents>,
     background: Arc<sourcework_core::shared::runtime::background::BackgroundTasks>,
     sweep_gate: Arc<sourcework_core::shared::fs::SweepGate>,

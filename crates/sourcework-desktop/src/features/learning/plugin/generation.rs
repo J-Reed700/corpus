@@ -24,8 +24,8 @@ pub async fn cancel_learning_generation_job(
 }
 
 pub(crate) async fn cancel_generation_job(
-    db: &sourcework_core::shared::persistence::Database,
-    jobs: &sourcework_core::shared::runtime::jobs::JobRuntime,
+    db: &sourcework_runtime::persistence::Database,
+    jobs: &sourcework_runtime::jobs::JobRuntime,
     request: &LearningGenerationJobActionRequestDto,
 ) -> Result<LearningGenerationJob, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
@@ -158,8 +158,8 @@ pub(super) fn generation_worker(
 mod tests {
     use super::cancel_generation_job;
     use sourcework_core::shared::error::Result;
-    use sourcework_core::shared::persistence::Database;
-    use sourcework_core::shared::runtime::jobs::{
+    use sourcework_runtime::persistence::Database;
+    use sourcework_runtime::jobs::{
         JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
     };
     use sourcework_learning::curriculum::{LearningGenerationJobKind, LearningGenerationJobStatus};
@@ -196,7 +196,7 @@ mod tests {
             }
         }
 
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory().await?;
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory().await?;
         let db = Database::new(pool.clone());
         let mut program = sourcework_learning::test_support::fixture();
         program.summary.status = LearningProgramStatus::Active;
@@ -206,7 +206,7 @@ mod tests {
         )
         .bind(&program.summary.id)
         .fetch_all(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(lesson_ids.len(), 2);
 
         let repo = LearningCurriculumRepository::new(db.clone());

@@ -43,6 +43,8 @@ sha2 = "0.10"
 sourcework-audio = { path = "../sourcework-audio" }
 sourcework-backup = { workspace = true }
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
+sourcework-runtime = { path = "../sourcework-runtime" }
 sourcework-explorer = { workspace = true }
 sourcework-git = { path = "../sourcework-git" }
 sourcework-forge = { path = "../sourcework-forge" }
@@ -148,6 +150,7 @@ rustix = { version = "1.1", features = ["time"], optional = true }   # processor
 sourcework-audio = { path = "../sourcework-audio", features = ["test-support"] }
 sourcework-backup = { workspace = true, features = ["test-support"] }
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
 sourcework-explorer = { workspace = true, features = ["test-support"] }
 sourcework-index = { path = "../sourcework-index", features = ["test-support"] }
 sourcework-indexing = { path = "../sourcework-indexing", features = ["test-support"] }
@@ -172,7 +175,7 @@ custom-protocol = ["tauri/custom-protocol"]
 # unavailable.
 learning-labs = ["dep:rquickjs", "sourcework-learning/learning-labs"]
 
-test-support = []   # Testing utilities and mocks
+test-support = ["sourcework-runtime/test-support"]   # Testing utilities and mocks
 desktop-e2e = ["dep:tauri-plugin-wdio-webdriver"] # Explicitly instrumented test bundles only
 bindings-export = ["dep:specta-typescript", "dep:tauri-specta"] # Developer-only TypeScript binding generator; never ship it in app bundles
 performance = ["dep:rustix"] # Developer-only speed and memory measurements; never ship it in app bundles

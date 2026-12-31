@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use sourcework_core::domain::download::{
     Checksum, ChecksumAlgorithm, DownloadError, DownloadProgress, DownloadSession, DownloadState,
 };
-use sourcework_core::shared::persistence::{Database, PersistenceError, WriteTx};
+use sourcework_runtime::persistence::{Database, PersistenceError, WriteTx};
 use sqlx::FromRow;
 
 #[derive(Debug, FromRow)]

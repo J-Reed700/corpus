@@ -13,7 +13,7 @@ use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 use crate::features::summaries::entity::DocumentSummary;
 use sourcework_core::application::ports::summary_search::SummaryLevel;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Document-level summary text keyed by document id, for catalog augmentation.
 pub fn document_level_text(summaries: &[DocumentSummary]) -> HashMap<String, String> {
@@ -350,13 +350,13 @@ impl SqliteSummaryRepository {
 pub(crate) async fn enqueue_work(db: &Database, id: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
     sqlx::query("INSERT INTO summary_work_queue(document_id, revision, requested_at) SELECT id, lower(hex(randomblob(16))), unixepoch() FROM documents WHERE id = ? ON CONFLICT(document_id) DO UPDATE SET revision = excluded.revision, requested_at = excluded.requested_at, retry_at = 0")
-        .bind(id).execute(&mut *tx).await?;
+        .bind(id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
 pub(crate) async fn next_work(db: &Database) -> Result<Option<(String, String)>> {
     let mut read = db.begin_read().await?;
-    let work = sqlx::query_as("SELECT document_id, revision FROM summary_work_queue WHERE retry_at <= unixepoch() ORDER BY requested_at, document_id LIMIT 1").fetch_optional(&mut *read).await?;
+    let work = sqlx::query_as("SELECT document_id, revision FROM summary_work_queue WHERE retry_at <= unixepoch() ORDER BY requested_at, document_id LIMIT 1").fetch_optional(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(work)
 }
@@ -366,7 +366,7 @@ pub(crate) async fn acknowledge_work(db: &Database, id: &str, revision: &str) ->
         .bind(id)
         .bind(revision)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -375,7 +375,7 @@ pub(crate) async fn remove_work(db: &Database, id: &str) -> Result<()> {
     sqlx::query("DELETE FROM summary_work_queue WHERE document_id = ?")
         .bind(id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -387,7 +387,7 @@ pub(crate) async fn document_id_at_path(
     let id = sqlx::query_scalar("SELECT id FROM documents WHERE file_path = ?")
         .bind(path.to_string_lossy().as_ref())
         .fetch_optional(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(id)
 }
@@ -397,14 +397,14 @@ pub(crate) async fn document_id_at_path(
 /// resumes.
 pub(crate) async fn requeue_work(db: &Database, id: &str, revision: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
-    sqlx::query("UPDATE summary_work_queue SET requested_at = unixepoch(), retry_at = 0 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await?;
+    sqlx::query("UPDATE summary_work_queue SET requested_at = unixepoch(), retry_at = 0 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
 
 pub(crate) async fn defer_work(db: &Database, id: &str, revision: &str) -> Result<()> {
     let mut tx = db.begin_write().await?;
-    sqlx::query("UPDATE summary_work_queue SET retry_at = unixepoch() + 60 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await?;
+    sqlx::query("UPDATE summary_work_queue SET retry_at = unixepoch() + 60 WHERE document_id = ? AND revision = ?").bind(id).bind(revision).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -417,7 +417,7 @@ pub(crate) async fn next_deferred_retry_at(db: &Database) -> Result<Option<i64>>
         "SELECT MIN(retry_at) FROM summary_work_queue WHERE retry_at > unixepoch()",
     )
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(next)
 }

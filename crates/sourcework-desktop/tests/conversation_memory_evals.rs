@@ -140,7 +140,7 @@ use sourcework_core::domain::conversation::memory::{
 };
 use sourcework_core::domain::conversation::MessageRole;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -1892,7 +1892,7 @@ impl Harness {
     async fn open() -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         let db_path = dir.path().join("evals.db");
-        sourcework_core::shared::testing::sqlite::write_migrated(&db_path)
+        sourcework_runtime::testing::sqlite::write_migrated(&db_path)
             .await
             .expect("migrated database");
         let pool = Self::connect(&db_path).await;

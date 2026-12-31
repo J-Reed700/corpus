@@ -6,7 +6,7 @@
 //! same `{library_root}/{sha256}/` directory and tracks whether it newly
 //! created that file so callers can unlink it on dedup or rollback.
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{HubError, HubResult};
 use std::path::{Path, PathBuf};
 

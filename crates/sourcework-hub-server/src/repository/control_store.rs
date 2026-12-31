@@ -11,7 +11,7 @@ use crate::scope::{
     parse_sensitivity,
 };
 use chrono::Utc;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     AuditOutcomeClass, ClientId, Grant, GrantableSensitivity, HubError, HubResult, MemoryExposure,
     MemoryVisibilityTarget, Sensitivity, VaultId, VaultMeta,

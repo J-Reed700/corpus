@@ -13,7 +13,7 @@ use sourcework_core::application::ports::llm_port::{
 };
 use sourcework_core::application::services::model_contract::legacy;
 use sourcework_core::domain::models::vision::VisionGeometry;
-use sourcework_core::shared::runtime::jobs::{RankScope, RankTicket};
+use sourcework_runtime::jobs::{RankScope, RankTicket};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 

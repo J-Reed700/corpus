@@ -18,11 +18,11 @@ use crate::assessment_repository::{
 use crate::edits::editability_for;
 use crate::edits::keys::{self, affected, learning_scope};
 use crate::lessons::claim_reviews::repository::{blocks, questions};
-use sourcework_core::shared::edits::{
+use sourcework_runtime::edits::{
     Change, ContentKind, EditRegistry, Editability, FieldProblem, FieldSpec, Loaded, TextFormat,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Reading, WriteTx};
+use sourcework_runtime::persistence::{Reading, WriteTx};
 
 pub const IN_A_QUIZ: &str =
     "This question is in a quiz you have started. Finish or submit the quiz before editing it.";

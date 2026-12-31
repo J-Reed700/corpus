@@ -86,7 +86,7 @@ impl CloudLlm {
         let endpoint = format!("{}{}", protocol.api_base(), protocol.completion_path());
         // No client-wide timeout: a long answer is bounded by the request's time
         // budget, and a streamed one additionally by stall detection.
-        let client = sourcework_core::shared::http::reqwest_client_builder()
+        let client = sourcework_http::reqwest_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .build()
@@ -183,9 +183,9 @@ impl CloudLlm {
                 || status == reqwest::StatusCode::PAYLOAD_TOO_LARGE
             {
                 let error = status_error(self.protocol, status, &Value::Null);
-                let raw_reply = sourcework_core::shared::http::read_json_bounded::<Value>(
+                let raw_reply = sourcework_http::read_json_bounded::<Value>(
                     response,
-                    sourcework_core::shared::http::MAX_ERROR_BODY_BYTES,
+                    sourcework_http::MAX_ERROR_BODY_BYTES,
                 )
                 .await
                 .unwrap_or(Value::Null);
@@ -514,9 +514,9 @@ async fn classify_refusal(
 ) -> (Verdict, AppError) {
     let status = response.status();
     let reply = if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        sourcework_core::shared::http::read_json_bounded::<Value>(
+        sourcework_http::read_json_bounded::<Value>(
             response,
-            sourcework_core::shared::http::MAX_ERROR_BODY_BYTES,
+            sourcework_http::MAX_ERROR_BODY_BYTES,
         )
         .await
         .unwrap_or(Value::Null)

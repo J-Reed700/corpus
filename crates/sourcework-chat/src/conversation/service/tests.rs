@@ -1,6 +1,6 @@
 use super::*;
 use crate::conversation::repository::ConversationRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 #[tokio::test]
@@ -70,7 +70,7 @@ async fn missing_conversation_stops_pruning_before_write() {
 /// A test database pool from the real migration, not a hand-maintained subset
 /// of the schema.
 async fn create_test_pool() -> SqlitePool {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     // Several of these tests assert cascade behaviour, which SQLite only

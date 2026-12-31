@@ -38,7 +38,7 @@ use super::embedded_runtime::BuiltinLabExecutionSpec;
 use super::lab_runtime::{self, LearningLabExecutionResult, LearningLabRunStatus};
 use super::python_runtime::PythonBundle;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 
 /// The argument that makes this executable a lab runner instead of the app.
 pub const LAB_RUNNER_ARG: &str = "--sourcework-lab-runner";
@@ -293,7 +293,7 @@ pub(crate) async fn run(
 /// This executable as a runner: no inherited environment, the run's scratch
 /// directory as working directory and temporary directory, piped stdio.
 fn runner_command(runner: Runner, scratch: &Path) -> Result<BoundCommand> {
-    let executable = sourcework_core::shared::process::current_exe_path().map_err(|error| {
+    let executable = sourcework_runtime::process::current_exe_path().map_err(|error| {
         AppError::InternalError(format!("Cannot locate this executable: {error}"))
     })?;
     let command = BoundCommand::new(executable)

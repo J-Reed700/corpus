@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use sourcework_core::application::ports::{ReferenceSnapshotPort, WebServiceTrait};
 use sourcework_core::domain::learning::claim_review::SourceAddedBy;

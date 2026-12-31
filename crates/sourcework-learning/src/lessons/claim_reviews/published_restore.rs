@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use sourcework_core::domain::learning::claim_review::{
     span_of, Actor, ClaimEvent, ClaimId, ClaimLedgerEntry, EventProvenance, UserAction,
 };
-use sourcework_core::shared::edits::{EditOrigin, NewestEdit};
+use sourcework_runtime::edits::{EditOrigin, NewestEdit};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 use super::actions::{in_section_body, ONLY_SECTION};
 use super::edit_reactor::{ClaimsReceipt, ReceiptStep};
@@ -289,7 +289,7 @@ mod tests {
     use super::*;
     use crate::edits::keys;
     use sourcework_core::domain::learning::claim_review::{ClaimLocation, UnitKind};
-    use sourcework_core::shared::edits::EditActionName;
+    use sourcework_runtime::edits::EditActionName;
 
     const SENTENCE: &str = "The reader keeps every field name exactly as written.";
     const BODY: &str = "The reader keeps every field name exactly as written. Another follows.";

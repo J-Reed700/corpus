@@ -5,7 +5,7 @@ use super::super::RequestedCall;
 use crate::conversation::chat::fetch_memory;
 use crate::conversation::chat::ports::TurnSource;
 use sourcework_core::application::services::tool_handles::{ToolHandles, READ_MORE};
-use sourcework_core::shared::http::url_identity::identity;
+use sourcework_http::url_identity::identity;
 use std::collections::HashSet;
 
 /// Whether `tool` may run alongside the other calls of its round: a built-in

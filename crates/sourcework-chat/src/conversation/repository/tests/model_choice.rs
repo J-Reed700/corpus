@@ -12,7 +12,7 @@ use crate::conversation::tangent_dto::CreateTangentRequestDto;
 use sourcework_core::domain::conversation::ChatModelChoice;
 use sourcework_core::domain::models::model_ref::{CloudProvider, ModelRef};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn chosen() -> ChatModelChoice {
     ChatModelChoice::Explicit {

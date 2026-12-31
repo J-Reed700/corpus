@@ -8,7 +8,7 @@ use crate::{
 };
 use sourcework_core::application::ports::llm_port::{CompletionRequest, CompletionResponse};
 use sourcework_core::application::ports::LLMPort;
-use sourcework_core::shared::runtime::jobs::{JobContext, JobOutcome, JobRuntime, NewJob};
+use sourcework_runtime::jobs::{JobContext, JobOutcome, JobRuntime, NewJob};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ struct Meet {
 }
 
 #[async_trait::async_trait]
-impl sourcework_core::shared::runtime::jobs::JobHandler for Meet {
+impl sourcework_runtime::jobs::JobHandler for Meet {
     async fn run(&self, _: &JobContext) -> Result<JobOutcome> {
         if tokio::time::timeout(Duration::from_secs(2), self.barrier.wait())
             .await

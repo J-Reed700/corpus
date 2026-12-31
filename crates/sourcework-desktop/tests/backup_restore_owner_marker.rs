@@ -13,7 +13,7 @@ use sourcework_backup::archive::restore::{ArchiveRestorer, RestoreOutcome};
 use sourcework_backup::archive::writer::ArchiveWriter;
 use sourcework_core::application::ports::settings_port::MockSettingsRepository;
 use sourcework_core::application::ports::SettingsRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_indexing::library_owner::{may_sweep, LibraryFiles};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
@@ -27,7 +27,7 @@ async fn restore_places_owner_restore_marker_beside_files_root_so_may_sweep_adop
     std::fs::create_dir_all(&source_files_root).unwrap();
 
     let source_db_path = source_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
     let source_pool = SqlitePoolOptions::new()
@@ -82,7 +82,7 @@ async fn restore_places_owner_restore_marker_beside_files_root_so_may_sweep_adop
     std::fs::write(&owner_file, "existing-host-owner-id\n").unwrap();
 
     let target_db_path = target_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
     let target_pool = SqlitePoolOptions::new()

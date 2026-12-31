@@ -5,7 +5,7 @@
 
 use crate::scope::now_utc_millis;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// A saved document that search cannot find yet.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -28,7 +28,7 @@ pub async fn waiting_documents(db: &Database) -> Result<Vec<WaitingDocument>> {
          ORDER BY d.updated_at, d.id",
     )
     .fetch_all(&mut *tx)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Records that a waiting document's file cannot be indexed, so later launches
@@ -44,7 +44,7 @@ pub async fn mark_failed(db: &Database, document_id: &str, reason: &AppError) ->
     .bind(now_utc_millis())
     .bind(document_id)
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }

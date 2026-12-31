@@ -82,7 +82,7 @@ impl LearningCurriculumRepository {
         .bind(diagnostic_id)
         .bind(program_id)
         .fetch_optional(connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Diagnostic not found".into()))?;
         decode(&encoded)
     }
@@ -119,7 +119,7 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Active learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -127,7 +127,7 @@ impl LearningCurriculumRepository {
             ));
         }
         let accepted_json: String = sqlx::query_scalar("SELECT snapshot_json FROM learning_curriculum_revisions WHERE program_id=? AND status='accepted'")
-            .bind(&request.program_id).fetch_optional(&mut *tx).await?
+            .bind(&request.program_id).fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
         let accepted: LearningCurriculumRevision = decode(&accepted_json)?;
         let program = LearningRepository::get_on(&mut tx, &request.program_id).await?;
@@ -142,7 +142,7 @@ impl LearningCurriculumRepository {
         }
         let mut outcome_titles: std::collections::HashMap<String, String> =
             std::collections::HashMap::with_capacity(outcome_ids.len());
-        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let batch_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(1, 1);
         for batch in outcome_ids.chunks(batch_size) {
             let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
                 "SELECT id, title FROM learning_outcome_definitions WHERE program_id=",
@@ -154,7 +154,7 @@ impl LearningCurriculumRepository {
                 separated.push_bind(*outcome_id);
             }
             qb.push(")");
-            for row in qb.build().fetch_all(&mut *tx).await? {
+            for row in qb.build().fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
                 outcome_titles.insert(row.get("id"), row.get("title"));
             }
         }
@@ -208,7 +208,7 @@ impl LearningCurriculumRepository {
         let id = uuid::Uuid::new_v4().to_string();
         let created = now();
         sqlx::query("INSERT INTO learning_diagnostic_attempts(id,program_id,operation_id,status,prompt_json,response_json,findings_json,source_coverage_gaps_json,created_at,submitted_at,evaluation_json) VALUES(?,?,?,'active',?,'[]','[]','[]',?,NULL,?)")
-            .bind(&id).bind(&request.program_id).bind(&request.operation_id).bind(encode(&prompts)?).bind(created).bind(encode(&tasks.unwrap_or_default())?).execute(&mut *tx).await?;
+            .bind(&id).bind(&request.program_id).bind(&request.operation_id).bind(encode(&prompts)?).bind(created).bind(encode(&tasks.unwrap_or_default())?).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &id).await?;
         let attempt = Self::diagnostic_on(&mut tx, &id).await?;
         tx.commit().await?;
@@ -264,14 +264,14 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&request.program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
                 "Program changed; reload and retry.".into(),
             ));
         }
-        let row=sqlx::query("SELECT prompt_json,status,revision FROM learning_diagnostic_attempts WHERE id=? AND program_id=?").bind(&request.diagnostic_id).bind(&request.program_id).fetch_optional(&mut *tx).await?.ok_or_else(||AppError::NotFound("Diagnostic attempt not found".into()))?;
+        let row=sqlx::query("SELECT prompt_json,status,revision FROM learning_diagnostic_attempts WHERE id=? AND program_id=?").bind(&request.diagnostic_id).bind(&request.program_id).fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?.ok_or_else(||AppError::NotFound("Diagnostic attempt not found".into()))?;
         if row.get::<String, _>("status") != "active" {
             return Err(AppError::InvalidState(
                 "This diagnostic attempt is already closed.".into(),
@@ -322,7 +322,7 @@ impl LearningCurriculumRepository {
             }
         }
         sqlx::query("UPDATE learning_diagnostic_attempts SET status=?,response_json=?,findings_json=?,source_coverage_gaps_json=?,submitted_at=?,revision=revision+1 WHERE id=? AND status='active'")
-            .bind(if request.save_only { "active" } else { "submitted" }).bind(responses_json).bind(encode(&findings.unwrap_or_default())?).bind(encode(&gaps)?).bind(if request.save_only { None } else { Some(now()) }).bind(&request.diagnostic_id).execute(&mut *tx).await?;
+            .bind(if request.save_only { "active" } else { "submitted" }).bind(responses_json).bind(encode(&findings.unwrap_or_default())?).bind(encode(&gaps)?).bind(if request.save_only { None } else { Some(now()) }).bind(&request.diagnostic_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &request.diagnostic_id).await?;
         let attempt = Self::diagnostic_on(&mut tx, &request.diagnostic_id).await?;
         tx.commit().await?;
@@ -348,7 +348,7 @@ impl LearningCurriculumRepository {
         )
         .bind(&request.program_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Active learning program not found".into()))?;
         if revision != request.expected_revision {
             return Err(AppError::Conflict(
@@ -359,7 +359,7 @@ impl LearningCurriculumRepository {
         let created = now();
         let prompts = serde_json::json!([]);
         sqlx::query("INSERT INTO learning_diagnostic_attempts(id,program_id,operation_id,status,prompt_json,response_json,findings_json,source_coverage_gaps_json,created_at,submitted_at) VALUES(?,?,?,'skipped',?,'[]','[]','[]',?,?)")
-            .bind(&id).bind(&request.program_id).bind(&request.operation_id).bind(prompts.to_string()).bind(created).bind(created).execute(&mut *tx).await?;
+            .bind(&id).bind(&request.program_id).bind(&request.operation_id).bind(prompts.to_string()).bind(created).bind(created).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &id).await?;
         let attempt = Self::diagnostic_on(&mut tx, &id).await?;
         tx.commit().await?;
@@ -373,7 +373,7 @@ impl LearningCurriculumRepository {
         let row = sqlx::query("SELECT * FROM learning_diagnostic_attempts WHERE id=?")
             .bind(id)
             .fetch_optional(connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Diagnostic attempt not found".into()))?;
         decode_diagnostic_row(&row)
     }

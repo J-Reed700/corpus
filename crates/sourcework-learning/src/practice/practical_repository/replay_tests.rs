@@ -6,7 +6,7 @@ use crate::{
     repository::LearningRepository,
     tests,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn id() -> String {
     uuid::Uuid::new_v4().to_string()

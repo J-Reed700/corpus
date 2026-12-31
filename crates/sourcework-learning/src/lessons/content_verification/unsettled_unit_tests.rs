@@ -6,7 +6,7 @@ use crate::lessons::shape;
 use crate::review_findings::{
     site_sha256, FindingKind, FindingSite, PlanCheck, ReviewFinding, Rule, SetAside,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The shaped lesson's questions: practice at units 11 and 12, quiz at 13
 /// and 14, test at 15 and 16.

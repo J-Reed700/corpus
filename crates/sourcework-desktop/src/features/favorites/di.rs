@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::features::favorites::repository::FavoritesRepository;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::FavoritesRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct FavoritesDi {

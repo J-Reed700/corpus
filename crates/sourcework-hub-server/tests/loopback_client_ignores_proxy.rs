@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 #![allow(clippy::expect_used)]
 
-use sourcework_core::shared::http::loopback_client_builder;
+use sourcework_http::loopback_client_builder;
 use sourcework_hub::domain::ContentDigest;
 use sourcework_hub_server::spoke_client::SpokeHttpClient;
 use wiremock::{
@@ -53,7 +53,7 @@ fn a_loopback_request_does_not_go_through_the_environment_proxy() {
 
         let url = format!("{}/health", server.uri());
 
-        let ordinary = sourcework_core::shared::http::reqwest_client_builder()
+        let ordinary = sourcework_http::reqwest_client_builder()
             .build()
             .unwrap();
         assert!(

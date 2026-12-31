@@ -350,11 +350,11 @@ mod tests {
     use sourcework_core::application::contracts::settings::{SettingsCategory, SettingsDto};
     use sourcework_core::application::ports::summary_search::SummaryLevel;
     use sourcework_core::application::ports::MockSettingsRepository;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     #[tokio::test]
     async fn summary_retrieval_stops_immediately_when_setting_is_disabled() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")
@@ -456,7 +456,7 @@ mod tests {
         }
 
         let dir = tempfile::tempdir().unwrap();
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")

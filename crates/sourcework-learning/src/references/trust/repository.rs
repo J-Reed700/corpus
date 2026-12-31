@@ -14,7 +14,7 @@ use sourcework_core::domain::provenance::{
     SubjectKey, TrackRecord, TrustLevel, TrustOverride,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::sqlite::SqliteRow;
 use sqlx::Row;
 
@@ -47,7 +47,7 @@ impl SqliteSourceTrustStore {
     pub(crate) async fn record_outcomes(&self, outcomes: &[OutcomeRecord]) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         outcomes::insert_all_in(&mut tx, outcomes).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 }
 
@@ -67,7 +67,7 @@ async fn insert_outcome(tx: &mut WriteTx, outcome: &OutcomeRecord) -> Result<()>
         .bind(&outcome.policy)
         .bind(outcome.outcome.at)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -122,7 +122,7 @@ impl SqliteSourceTrustStore {
         let row = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(source_version_id)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         row.as_ref().map(provenance_from_row).transpose()
     }
@@ -141,7 +141,7 @@ impl SqliteSourceTrustStore {
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(program_id)
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(provenance_from_row).collect()
     }
@@ -150,7 +150,7 @@ impl SqliteSourceTrustStore {
     pub async fn save_provenance(&self, record: &ProvenanceRecord) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         write_provenance(&mut tx, record).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The standing judgement for `key` (`input_sha256` is the signals'
@@ -165,7 +165,7 @@ impl SqliteSourceTrustStore {
             .bind(&key.policy)
             .bind(&key.model)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         row.as_ref()
             .map(|row| judgement(row, "signals_sha256", "judgement_json"))
@@ -187,8 +187,8 @@ impl SqliteSourceTrustStore {
             .bind(tokens_to_column(judgement.output_tokens)?)
             .bind(judgement.assessed_at)
             .execute(&mut *tx)
-            .await?;
-        tx.commit().await.map_err(AppError::from)
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The standing judgements stored for `keys`, in key order; a key with
@@ -212,7 +212,7 @@ impl SqliteSourceTrustStore {
         )
         .bind(to_json(&scope)?)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter()
             .map(|row| from_json(row, "judgement_json"))
@@ -237,7 +237,7 @@ impl SqliteSourceTrustStore {
             .bind(policy)
             .bind(model)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         row.as_ref()
             .map(|row| judgement(row, "input_sha256", "judgement_json"))
@@ -263,8 +263,8 @@ impl SqliteSourceTrustStore {
             .bind(tokens_to_column(judgement.output_tokens)?)
             .bind(judgement.assessed_at)
             .execute(&mut *tx)
-            .await?;
-        tx.commit().await.map_err(AppError::from)
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The profile for `key` (`input_sha256` is the claim's profile input
@@ -279,7 +279,7 @@ impl SqliteSourceTrustStore {
             .bind(&key.policy)
             .bind(&key.model)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         row.as_ref()
             .map(|row| judgement(row, "input_sha256", "profile_json"))
@@ -302,9 +302,9 @@ impl SqliteSourceTrustStore {
                 .bind(tokens_to_column(profile.output_tokens)?)
                 .bind(profile.assessed_at)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Every relation recorded in a course.
@@ -316,7 +316,7 @@ impl SqliteSourceTrustStore {
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(program_id)
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(relation_from_row).collect()
     }
@@ -330,7 +330,7 @@ impl SqliteSourceTrustStore {
     ) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         write_relations(&mut tx, program_id, relations, unix_seconds()).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The overrides in force for a course: its source overrides and every
@@ -343,7 +343,7 @@ impl SqliteSourceTrustStore {
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(program_id)
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let entries = rows
             .iter()
@@ -360,7 +360,7 @@ impl SqliteSourceTrustStore {
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         rows.iter().map(override_from_row).collect()
     }
@@ -369,7 +369,7 @@ impl SqliteSourceTrustStore {
     pub async fn set_override(&self, trust_override: &TrustOverride) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         write_override(&mut tx, trust_override).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Removes the override at `scope`; `false` when there was none.
@@ -403,7 +403,7 @@ impl SqliteSourceTrustStore {
         )
         .bind(&origin_key.0)
         .fetch_one(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let count = |value: i64| {
             u32::try_from(value).map_err(|_| {

@@ -31,9 +31,9 @@ use sourcework_core::application::ports::{
 use sourcework_core::shared::constants::DEFAULT_RRF_K;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::roots::APP_ID;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_hub::domain::InstanceId;
 use sourcework_store::cas::{ContentAddressedStorage, STALE_CAS_TMP_AGE};
 use std::collections::{HashMap, HashSet};
@@ -549,7 +549,7 @@ impl HybridSearchTrait for HeadlessHybridSearch {
 mod tests {
     use super::*;
     use parking_lot::Mutex;
-    use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+    use sourcework_runtime::testing::sqlite::migrated_in_memory;
     use sourcework_hub::domain::{
         ClientId, Degradation, Grant, PassageQuery, Principal, Sensitivity, VaultSelector,
     };

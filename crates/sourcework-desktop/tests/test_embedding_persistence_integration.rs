@@ -39,8 +39,8 @@ use sourcework_core::application::ports::{
     TextSearchPort, VectorSearchPort,
 };
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::embedding_encoding::decode_embedding;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::embedding_encoding::decode_embedding;
+use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqlitePool};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -67,9 +67,9 @@ impl TestContext {
         let index_path = temp_dir.path().join("vectors").join("test.usearch");
         fs::create_dir_all(&library_root)?;
 
-        sourcework_core::shared::testing::sqlite::write_migrated(&db_path).await?;
+        sourcework_runtime::testing::sqlite::write_migrated(&db_path).await?;
         let pool = SqlitePool::connect_with(
-            sourcework_core::shared::testing::sqlite::file_options(&db_path),
+            sourcework_runtime::testing::sqlite::file_options(&db_path),
         )
         .await?;
         let database = Database::new(pool.clone());
@@ -187,11 +187,11 @@ async fn get_document_embeddings(pool: &SqlitePool, doc_id: &str) -> Result<Vec<
     )
     .bind(doc_id)
     .fetch_all(pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut embeddings = Vec::with_capacity(rows.len());
     for row in rows {
-        let bytes: Vec<u8> = row.try_get("embedding")?;
+        let bytes: Vec<u8> = row.try_get("embedding").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         embeddings.push(decode_embedding(&bytes)?);
     }
 
@@ -229,14 +229,14 @@ Each type has different applications and use cases in industry.
         sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ? AND status = 'indexed'")
             .bind(&doc_id)
             .fetch_one(&ctx.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(doc_count, 1, "Indexed document row should exist");
 
     let chunk_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE document_id = ?")
             .bind(&doc_id)
             .fetch_one(&ctx.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         chunk_count > 0,
         "Should have at least one chunk, found {chunk_count}"
@@ -252,7 +252,7 @@ Each type has different applications and use cases in industry.
     )
     .bind(&doc_id)
     .fetch_one(&ctx.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         embedding_count, chunk_count,
         "Every chunk should have an embedding: {chunk_count} chunks vs {embedding_count} embeddings"
@@ -267,7 +267,7 @@ Each type has different applications and use cases in industry.
     )
     .bind(&doc_id)
     .fetch_one(&ctx.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(null_embeddings, 0, "No embeddings should be null or empty");
 
     assert_eq!(
@@ -304,14 +304,14 @@ async fn test_embedding_dimensions_correct() -> Result<()> {
     )
     .bind(&response.document_id)
     .fetch_all(&ctx.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     assert!(!rows.is_empty(), "Should have at least one embedding");
 
     for row in rows {
-        let embedding_bytes: Vec<u8> = row.try_get("embedding")?;
-        let model_name: String = row.try_get("model_name")?;
-        let recorded_dim: i64 = row.try_get("dimension")?;
+        let embedding_bytes: Vec<u8> = row.try_get("embedding").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let model_name: String = row.try_get("model_name").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let recorded_dim: i64 = row.try_get("dimension").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         assert_eq!(model_name, MODEL_IDENTITY);
         assert_eq!(recorded_dim, i64::try_from(EMBEDDING_DIM)?);
@@ -517,7 +517,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
     )
     .bind(&doc_id)
     .fetch_one(&ctx.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         embedding_count_before > 0,
         "Should have embeddings before deletion"
@@ -531,23 +531,23 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
         sqlx::query_scalar("SELECT id FROM text_chunks WHERE document_id = ?")
             .bind(&doc_id)
             .fetch_all(&ctx.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(!chunk_ids.is_empty(), "Should have chunks before deletion");
 
-    let deleted = ctx.delete_document.execute(doc_id.clone()).await?;
+    let deleted = ctx.delete_document.execute(doc_id.clone()).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(deleted.status, "deleted");
 
     let doc_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
         .bind(&doc_id)
         .fetch_one(&ctx.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(doc_exists, 0, "Document row should be deleted");
 
     let chunks_exist: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM text_chunks WHERE document_id = ?")
             .bind(&doc_id)
             .fetch_one(&ctx.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(chunks_exist, 0, "Chunks should be deleted");
 
     for chunk_id in &chunk_ids {
@@ -555,7 +555,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
             sqlx::query_scalar("SELECT COUNT(*) FROM text_embeddings WHERE chunk_id = ?")
                 .bind(chunk_id)
                 .fetch_one(&ctx.pool)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(
             embedding_exists, 0,
             "Embedding for chunk {chunk_id} should be deleted"
@@ -564,7 +564,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
 
     let fts_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chunks_fts")
         .fetch_one(&ctx.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(fts_count, 0, "FTS5 entries should be cleaned up on delete");
     assert_eq!(
         ctx.vector_index.count(),
@@ -579,7 +579,7 @@ async fn test_embedding_deletion_on_document_delete() -> Result<()> {
     let search_after_delete = ctx
         .hybrid_search
         .execute(SearchRequestDto::hybrid("paleobotany archival document", 5))
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         search_after_delete.results.is_empty(),
         "Search should return no hits after document deletion"

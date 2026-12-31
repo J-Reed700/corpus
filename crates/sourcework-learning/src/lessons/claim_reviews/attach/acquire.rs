@@ -9,7 +9,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::learning::claim_review::{Provenance, SourceAddedBy};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::failures::AttachFailureDto;
 use super::report::SnapshotNoteDto;

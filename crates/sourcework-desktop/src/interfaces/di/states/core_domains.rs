@@ -71,11 +71,11 @@ use sourcework_core::application::ports::{
     SettingsRepositoryPort, SettingsSideEffectsPort, TranscriptionPort,
 };
 use sourcework_core::domain::repositories::DownloadedModelRepository;
-use sourcework_core::shared::edits::ContentEdits;
+use sourcework_runtime::edits::ContentEdits;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 
 /// Narrow state for the `activity` plugin.
 #[derive(Clone)]

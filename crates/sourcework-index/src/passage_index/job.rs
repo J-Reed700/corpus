@@ -2,7 +2,7 @@
 //! configured, and how its progress is saved without writing the job row on
 //! every batch.
 
-use sourcework_core::shared::runtime::jobs::{JobContext, JobKindConfig, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobContext, JobKindConfig, RecoveryPolicy};
 use sourcework_core::shared::Result;
 use std::time::{Duration, Instant};
 

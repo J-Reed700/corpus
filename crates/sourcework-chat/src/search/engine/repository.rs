@@ -1,6 +1,6 @@
 use sourcework_core::application::contracts::search::engine::BM25Result;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::text::fts_query::{FtsIndex, FtsQuery, HEADER_BM25_WEIGHT};
 use sqlx::Row;
 

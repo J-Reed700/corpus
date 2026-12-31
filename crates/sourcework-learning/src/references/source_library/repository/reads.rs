@@ -27,7 +27,7 @@ pub(crate) async fn workspace_in(
     let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
         .bind(program_id)
         .fetch_optional(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists.is_none() {
         return Err(AppError::NotFound("Learning program not found".into()));
     }
@@ -39,7 +39,7 @@ pub(crate) async fn workspace_in(
     let rows = sqlx::query(query)
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     // Project explicit summary columns (never `full_text`) and batch versions +
     // refresh checks once for the whole program instead of 2*N queries per source.
     let mut versions_by_source = all_version_summaries(connection, program_id).await?;
@@ -48,8 +48,8 @@ pub(crate) async fn workspace_in(
     for row in rows {
         let id: String = row.get("id");
         let versions = versions_by_source.remove(&id).unwrap_or_default();
-        let active_id: Option<String> = row.try_get("active_version_id")?;
-        let pending_id: Option<String> = row.try_get("pending_version_id")?;
+        let active_id: Option<String> = row.try_get("active_version_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let pending_id: Option<String> = row.try_get("pending_version_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let checks = checks_by_source.remove(&id).unwrap_or_default();
         sources.push(LearningSourceLibraryItemDto {
             id: id.clone(),
@@ -95,7 +95,7 @@ async fn all_version_summaries(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut by_source: HashMap<String, Vec<LearningSourceVersionSummaryDto>> = HashMap::new();
     for r in rows {
         let source_id: String = r.get("source_id");
@@ -113,7 +113,7 @@ async fn all_refresh_checks(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut by_source: HashMap<String, Vec<LearningSourceCheckDto>> = HashMap::new();
     for r in rows {
         let source_id: String = r.get("source_id");
@@ -152,7 +152,7 @@ pub(in super::super) async fn stored_version(
     .bind(source_id)
     .bind(version_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row.map(|row| StoredVersion {
         summary: summary(&row),
@@ -183,7 +183,7 @@ async fn version_usage_on(
             .bind(program_id)
             .bind(version_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         out.extend(rows.iter().map(|row| LearningSourceUsageDto {
             lesson_id: row.get("lesson_id"),
             lesson_title: row.get("lesson_title"),
@@ -211,7 +211,7 @@ pub(in super::super) fn searchable_versions<'a>(
         .bind(program_id)
         .fetch(connection)
         .map(|row| -> Result<SearchedVersion> {
-            let r = row?;
+            let r = row.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             Ok(SearchedVersion {
                 source_id: r.get("source_id"),
                 version_id: r.get("id"),
@@ -240,7 +240,7 @@ pub(in super::super) async fn excerpted_sources(
 ) -> Result<Vec<LearningSourceDto>> {
     let mut read = database.begin_read().await?;
     let rows=sqlx::query("SELECT v.id,v.title,v.resolved_url,v.requested_url,v.excerpt,v.acquired_at FROM learning_source_library s JOIN learning_source_versions v ON v.program_id=s.program_id AND v.id=s.active_version_id WHERE s.program_id=? AND s.deleted_at IS NULL AND v.not_a_source IS NULL ORDER BY s.created_at,s.id")
-        .bind(program_id).fetch_all(&mut *read).await?;
+        .bind(program_id).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.iter().map(source_dto).collect())
 }
@@ -251,7 +251,7 @@ pub(in super::super) async fn full_text_sources(
 ) -> Result<Vec<LearningSourceDto>> {
     let mut read = database.begin_read().await?;
     let rows=sqlx::query("SELECT v.id,v.title,v.resolved_url,v.requested_url,v.full_text AS excerpt,v.acquired_at FROM learning_source_library s JOIN learning_source_versions v ON v.program_id=s.program_id AND v.id=s.active_version_id WHERE s.program_id=? AND s.deleted_at IS NULL AND v.not_a_source IS NULL ORDER BY s.created_at,s.id")
-        .bind(program_id).fetch_all(&mut *read).await?;
+        .bind(program_id).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.iter().map(source_dto).collect())
 }
@@ -264,7 +264,7 @@ pub(in super::super) async fn active_versions(
     let rows = sqlx::query("SELECT v.id,v.title,v.content_sha256 FROM learning_source_library s JOIN learning_source_versions v ON v.program_id=s.program_id AND v.id=s.active_version_id WHERE s.program_id=? AND s.deleted_at IS NULL AND v.not_a_source IS NULL ORDER BY s.created_at,s.id")
         .bind(program_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .into_iter()
@@ -288,7 +288,7 @@ pub(in super::super) async fn version_text(
     .bind(program_id)
     .bind(version_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(text)
 }
@@ -300,7 +300,7 @@ pub(crate) async fn version_texts_on(
     let rows = sqlx::query("SELECT id,full_text FROM learning_source_versions WHERE program_id=?")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|r| (r.get("id"), r.get("full_text")))
@@ -316,7 +316,7 @@ pub(crate) async fn version_sources_on(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .map(|r| (r.get("id"), (r.get("source_id"), r.get("full_text"))))

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use sourcework_core::domain::learning::claim_review::LessonReviewState;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 
 /// The course's lessons held for review: waiting for the user, or being
@@ -21,7 +21,7 @@ pub(in crate::lessons::claim_reviews) async fn held_lessons(
     .bind(LessonReviewState::NeedsReview.as_str())
     .bind(LessonReviewState::Verifying.as_str())
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(lessons)
 }
@@ -37,7 +37,7 @@ pub(in crate::lessons::claim_reviews) async fn reviewed_lessons(
     .bind(program_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The ids of every version of the source.
@@ -52,7 +52,7 @@ pub(in crate::lessons::claim_reviews) async fn source_versions(
     .bind(program_id)
     .bind(source_id)
     .fetch_all(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .collect())
 }
@@ -80,7 +80,7 @@ pub(in crate::lessons::claim_reviews) async fn deleted_versions_in(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .collect())
 }
@@ -95,7 +95,7 @@ pub(in crate::lessons::claim_reviews) async fn mark_needs_review(
         .bind(at)
         .bind(lesson_id)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -111,12 +111,12 @@ pub(in crate::lessons::claim_reviews) async fn weighed_lessons(
          WHERE e.kind = 'standing_assessed' ORDER BY c.lesson_id",
     )
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.iter()
         .map(|row| {
             row.try_get::<String, _>("lesson_id")
-                .map_err(AppError::from)
+                .map_err(sourcework_runtime::persistence::db_err)
         })
         .collect()
 }

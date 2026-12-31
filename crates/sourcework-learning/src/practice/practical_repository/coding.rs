@@ -21,7 +21,7 @@ use serde::{de::DeserializeOwned, Serialize};
 use sourcework_core::domain::learning::practice::work::{Form, Hidden, KindId, Setting, Stage};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 
 mod finish;
@@ -110,7 +110,7 @@ pub(super) async fn row_on(
         .bind(session_id)
         .bind(program_id)
         .fetch_optional(&mut *connection)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Coding session not found".into()))?;
     parse_row(&row)
 }
@@ -151,7 +151,7 @@ pub(super) async fn add_event(
     )
     .bind(session_id)
     .fetch_one(&mut **connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_exercise_session_events(session_id,ordinal,kind,payload_json,at) VALUES(?,?,?,?,?)")
         .bind(session_id)
         .bind(ordinal)
@@ -159,7 +159,7 @@ pub(super) async fn add_event(
         .bind(json(payload)?)
         .bind(at)
         .execute(&mut **connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     to_u32(ordinal)
 }
 
@@ -167,7 +167,7 @@ async fn bump_revision(connection: &mut WriteTx, session_id: &str) -> Result<()>
     sqlx::query("UPDATE learning_exercise_sessions SET revision=revision+1 WHERE id=?")
         .bind(session_id)
         .execute(&mut **connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -186,7 +186,7 @@ pub(super) async fn add_turn(
     )
     .bind(session_id)
     .fetch_one(&mut **connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_simulation_turns(id,program_id,session_id,operation_id,payload_hash,ordinal,speaker,content,citations_json,model_name,created_at) VALUES(?,?,?,?,?,?,?,?,'[]',?,?)")
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(program_id)
@@ -199,7 +199,7 @@ pub(super) async fn add_turn(
         .bind(model)
         .bind(at)
         .execute(&mut **connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -287,12 +287,12 @@ impl LearningPracticalRepository {
             .bind(activity.revision).bind(json(&activity)?)
             .bind(op.operation_id).bind(op.payload_hash).bind(counterpart)
             .bind(at).bind(at)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("INSERT INTO learning_exercise_sessions(id,program_id,activity_id,kind,form,setting,stage,budget_seconds,active_ms,opened_at,draft_json,pending_cue_json,submitted_at,solution_seen_at,finished_at,revision,created_at) VALUES(?,?,?,?,?,?,?,?,0,NULL,?,NULL,NULL,NULL,NULL,0,?)")
             .bind(&session_id).bind(new.program_id).bind(new.activity_id)
             .bind(KIND).bind(name_of(&task)?).bind(name_of(&new.setting)?).bind(name_of(&first)?)
             .bind(budget.map(i64::from)).bind(json(&starter)?).bind(at)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         add_event(
             &mut tx,
             &session_id,
@@ -353,7 +353,7 @@ impl LearningPracticalRepository {
                 .bind(name_of(&to)?)
                 .bind(session_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             add_event(
                 &mut tx,
                 session_id,
@@ -402,7 +402,7 @@ impl LearningPracticalRepository {
                 .bind(session_id)
                 .bind(i64::from(ordinal))
                 .fetch_optional(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 if exists.is_none() {
                     return Err(AppError::NotFound("Example not found".into()));
                 }
@@ -414,7 +414,7 @@ impl LearningPracticalRepository {
                 )
                 .bind(session_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 to_u32(next)?
             }
         };
@@ -422,7 +422,7 @@ impl LearningPracticalRepository {
             .bind(session_id).bind(i64::from(ordinal)).bind(json(args)?).bind(expected)
             .bind(check.verdict.as_str()).bind(&check.reference_actual).bind(&check.why_invalid)
             .bind(json(&check.catches)?).bind(at)
-            .execute(&mut *tx).await?;
+            .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         add_event(
             &mut tx,
             session_id,
@@ -459,7 +459,7 @@ impl LearningPracticalRepository {
                 .bind(session_id)
                 .bind(i64::from(ordinal))
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if removed.rows_affected() == 1 {
             add_event(
                 &mut tx,
@@ -490,7 +490,7 @@ impl LearningPracticalRepository {
             .bind(json(files)?)
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -514,7 +514,7 @@ impl LearningPracticalRepository {
         .bind(session_id)
         .bind(finished.run_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let fresh = recorded.is_none();
         if fresh {
             let mut payload = serde_json::json!({
@@ -533,7 +533,7 @@ impl LearningPracticalRepository {
                     .bind(at)
                     .bind(session_id)
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
         }
         tx.commit().await?;
@@ -562,7 +562,7 @@ impl LearningPracticalRepository {
                 .bind(json(cue)?)
                 .bind(session_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(replaces || row.pending_cue.is_some())
@@ -580,7 +580,7 @@ impl LearningPracticalRepository {
         .bind(session_id)
         .bind(program_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .flatten();
         if taken.is_some() {
             sqlx::query(
@@ -589,7 +589,7 @@ impl LearningPracticalRepository {
             .bind(session_id)
             .bind(program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         taken.as_deref().map(decode).transpose()
@@ -610,7 +610,7 @@ impl LearningPracticalRepository {
             .bind(session_id)
             .bind(program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -688,7 +688,7 @@ impl LearningPracticalRepository {
             .bind(json(files)?)
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         bump_revision(&mut tx, session_id).await?;
         operation.record(&mut tx, &()).await?;
         tx.commit().await?;
@@ -722,13 +722,13 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let run_id: Option<String> = sqlx::query_scalar(
             "SELECT id FROM learning_practical_runs WHERE exercise_session_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
         )
         .bind(session_id)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let stored = StoredHint {
             ordinal: to_u32(given + 1)?,
             rung: hint.rung,
@@ -766,7 +766,7 @@ impl LearningPracticalRepository {
             .bind(json(files)?)
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         bump_revision(&mut tx, session_id).await?;
         operation.record(&mut tx, &()).await?;
         tx.commit().await?;
@@ -795,7 +795,7 @@ impl LearningPracticalRepository {
                 )
                 .bind(session_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 let ends = if open {
                     last_event.unwrap_or(opened).max(opened)
                 } else {
@@ -814,7 +814,7 @@ impl LearningPracticalRepository {
                 .bind(opened_at)
                 .bind(session_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         tx.commit().await?;
         Ok(ClockDto {
@@ -855,7 +855,7 @@ impl LearningPracticalRepository {
             .bind(budget.map(i64::from))
             .bind(session_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let counterpart = match setting {
                 Setting::Coached => "Coach",
                 Setting::Mock | Setting::Watched => "Interviewer",
@@ -864,7 +864,7 @@ impl LearningPracticalRepository {
                 .bind(counterpart)
                 .bind(session_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             add_event(
                 &mut tx,
                 session_id,
@@ -911,7 +911,7 @@ impl LearningPracticalRepository {
                 .bind(at)
                 .bind(session_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             add_event(
                 &mut tx,
                 session_id,

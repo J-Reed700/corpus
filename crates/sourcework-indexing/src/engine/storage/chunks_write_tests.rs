@@ -1,10 +1,10 @@
 use super::chunks::store_document;
 use crate::engine::chunker::TextChunk;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 async fn setup_pool() -> SqlitePool {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query("PRAGMA foreign_keys = ON")

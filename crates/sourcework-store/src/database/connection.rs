@@ -1,7 +1,7 @@
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::fs::held_files::rename_closed_file;
-use sourcework_core::shared::persistence::Database;
-pub use sourcework_core::shared::persistence::{open_to_change, open_to_read};
+use sourcework_runtime::persistence::Database;
+pub use sourcework_runtime::persistence::{open_to_change, open_to_read};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -285,7 +285,7 @@ impl DatabaseConnection {
             .pragma("cache_size", WRITER_CACHE_SIZE_KIB)
             .pragma("optimize", "0x10002")
             .optimize_on_close(true, Some(ANALYSIS_LIMIT));
-        let writer_pool = writer_pool_options().connect_with(writer_options).await?;
+        let writer_pool = writer_pool_options().connect_with(writer_options).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let reader_options = connect_options
             .clone()
             .pragma("cache_size", READER_CACHE_SIZE_KIB)
@@ -580,7 +580,7 @@ mod tests {
 
     #[tokio::test]
     async fn memory_attributes_are_found_by_scope_through_an_index() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
 

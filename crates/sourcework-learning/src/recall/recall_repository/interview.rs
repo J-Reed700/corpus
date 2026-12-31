@@ -19,7 +19,7 @@ pub(in crate::recall) async fn activity(
     .bind(program_id)
     .bind(activity_id)
     .fetch_optional(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|row| InterviewActivity {
         title: row.get("title"),
         kind: row.get("kind"),
@@ -38,7 +38,7 @@ pub(in crate::recall) async fn ready_activity_ids(
     .bind(program_id)
     .fetch_all(&mut *conn)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The path and content of each of the activity's files at `paths`.
@@ -54,7 +54,7 @@ pub(in crate::recall) async fn files(
     .bind(paths[0])
     .bind(paths[1])
     .fetch_all(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(files
         .iter()
         .map(|file| (file.get("path"), file.get("content")))
@@ -71,6 +71,6 @@ pub(in crate::recall) async fn source_title_and_link(
         .bind(program_id)
         .bind(version_id)
         .fetch_optional(&mut *conn)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|row| (row.get("title"), row.get("url"))))
 }

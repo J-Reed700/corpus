@@ -8,7 +8,7 @@ use crate::dto::LearningSourceDto;
 use crate::teaching::{references_hold, versions};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},

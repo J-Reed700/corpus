@@ -592,7 +592,7 @@ pub trait ChatPolicy: Send + Sync {
 
 /// Where work that outlives a request runs: a deep research turn is a job.
 pub trait ChatJobs: Send + Sync {
-    fn jobs(&self) -> Arc<sourcework_core::shared::runtime::jobs::JobRuntime>;
+    fn jobs(&self) -> Arc<sourcework_runtime::jobs::JobRuntime>;
     /// The process-wide map of commands waiting on their research turns, so
     /// the job that runs a turn answers the command that sent it — and a test
     /// process never answers the app's commands.

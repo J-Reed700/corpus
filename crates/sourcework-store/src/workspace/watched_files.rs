@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use sourcework_core::domain::watched_file::{FileStamp, ReadFile};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct WatchedFileRepository {
@@ -43,7 +43,7 @@ impl WatchedFileRepository {
         )
         .bind(serde_json::to_string(paths)?)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -72,7 +72,7 @@ impl WatchedFileRepository {
         )
         .bind(document_id)
         .fetch_optional(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let sources = match in_app {
             Some(in_app) => OtherSources {
                 files: sqlx::query_scalar(
@@ -81,7 +81,7 @@ impl WatchedFileRepository {
                 .bind(document_id)
                 .bind(path)
                 .fetch_all(&mut *read)
-                .await?,
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                 in_app,
             },
             None => OtherSources::default(),
@@ -105,7 +105,7 @@ impl WatchedFileRepository {
         .bind(file.stamp.modified_ms)
         .bind(&file.document_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -117,7 +117,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_record_is_found_by_its_path_and_replaced_by_the_next_one() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let files = WatchedFileRepository::new(Database::new(pool));

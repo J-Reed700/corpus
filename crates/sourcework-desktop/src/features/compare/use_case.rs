@@ -16,7 +16,7 @@ use sourcework_core::application::services::model_contract::ask::{ask_each, room
 use sourcework_core::application::services::model_contract::packed::Packed;
 use sourcework_core::application::services::model_contract::shown::{Kind, Scope, Told};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::now_db_timestamp;
+use sourcework_runtime::persistence::timestamps::now_db_timestamp;
 
 use super::dto::{
     CompareCellDto, CompareCitationDto, CompareDocumentsRequestDto, CompareRowDto, CompareTableDto,

@@ -1,6 +1,6 @@
 //! Store, repository, job and protocol tests (§12).
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -14,7 +14,7 @@ use crate::features::web::mocks::MockPageCapture;
 use crate::features::web::traits::page_snapshot::CaptureError;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::runtime::jobs::JobHandler;
+use sourcework_runtime::jobs::JobHandler;
 
 const CONVERSATION: &str = "conv-snap";
 const URL: &str = "https://Example.com/article";
@@ -55,7 +55,7 @@ async fn fixture() -> Fixture {
 
 /// The snapshot kind's handler is registered unless the test does it itself.
 async fn fixture_with(register: bool) -> Fixture {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::query(
@@ -70,7 +70,7 @@ async fn fixture_with(register: bool) -> Fixture {
     let capture = Arc::new(MockPageCapture::new());
     let events = Arc::new(RecordingEvents::default());
     let database = Database::new(pool.clone());
-    let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(database.clone());
+    let jobs = sourcework_runtime::jobs::JobRuntime::new(database.clone());
     let sweep_gate = Arc::new(sourcework_core::shared::fs::SweepGate::default());
     sweep_gate.open();
     let service = Arc::new(WebPageSnapshotService::new(
@@ -256,8 +256,8 @@ struct PanicsOnce {
 impl JobHandler for PanicsOnce {
     async fn run(
         &self,
-        context: &sourcework_core::shared::runtime::jobs::JobContext,
-    ) -> Result<sourcework_core::shared::runtime::jobs::JobOutcome> {
+        context: &sourcework_runtime::jobs::JobContext,
+    ) -> Result<sourcework_runtime::jobs::JobOutcome> {
         if !self
             .panicked
             .swap(true, std::sync::atomic::Ordering::SeqCst)
@@ -269,7 +269,7 @@ impl JobHandler for PanicsOnce {
 
     async fn failed_by_runtime(
         &self,
-        record: &sourcework_core::shared::runtime::jobs::JobRecord,
+        record: &sourcework_runtime::jobs::JobRecord,
         code: &str,
     ) {
         self.real.failed_by_runtime(record, code).await;
@@ -278,7 +278,7 @@ impl JobHandler for PanicsOnce {
 
 #[tokio::test]
 async fn a_panic_in_the_job_leaves_a_failed_row_that_can_be_retried() {
-    use sourcework_core::shared::runtime::jobs::JobKindRegistration;
+    use sourcework_runtime::jobs::JobKindRegistration;
     let f = fixture_with(false).await;
     let failures = f
         .service
@@ -310,7 +310,7 @@ async fn a_panic_in_the_job_leaves_a_failed_row_that_can_be_retried() {
 
 #[tokio::test]
 async fn a_job_the_runtime_failed_for_stopping_the_app_leaves_a_failed_row_that_can_be_retried() {
-    use sourcework_core::shared::runtime::jobs::RecoveryPolicy;
+    use sourcework_runtime::jobs::RecoveryPolicy;
     let f = fixture_with(false).await;
     // No handler is registered, so the queued job stays queued.
     let queued = f
@@ -629,7 +629,7 @@ async fn viewer_resolves_snapshot_without_conversation_id() {
 async fn dto_includes_reader_text_when_saved_in_conversation_sources() {
     let f = fixture().await;
     let _ready = f.ready().await;
-    let normalized = sourcework_core::shared::http::normalize_web_source_url(URL);
+    let normalized = sourcework_http::normalize_web_source_url(URL);
     sqlx::query(
         "INSERT INTO conversation_web_sources (id, conversation_id, url, normalized_url, title, content, added_at) \
          VALUES ('cws-1', ?, ?, ?, 'Article', 'Full saved page article text', '2026-10-15T00:00:00Z')",
@@ -679,7 +679,7 @@ async fn retry_true_on_ready_row_recaptures_it() {
 #[tokio::test]
 async fn failed_capture_with_saved_reader_text_falls_back_to_offline_archive() {
     let f = fixture().await;
-    let normalized = sourcework_core::shared::http::normalize_web_source_url(URL);
+    let normalized = sourcework_http::normalize_web_source_url(URL);
     sqlx::query(
         "INSERT INTO conversation_web_sources (id, conversation_id, url, normalized_url, title, content, added_at) \
          VALUES ('cws-fallback', ?, ?, ?, 'Saved Article Title', 'Archived article body content for fallback test', '2026-10-15T00:00:00Z')",

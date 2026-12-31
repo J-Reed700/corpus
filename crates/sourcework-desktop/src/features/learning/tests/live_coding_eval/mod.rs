@@ -15,7 +15,7 @@ use sourcework_core::application::ports::llm_port::{
 use sourcework_core::application::ports::{LLMPort, ModelCapabilities as _};
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 use sourcework_learning::drills::runner::{runner_for, CodeRunner};
 use sourcework_learning::embedded_runtime::BuiltinRuntimes;

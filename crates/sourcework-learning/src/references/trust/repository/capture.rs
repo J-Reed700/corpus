@@ -1,7 +1,7 @@
 use super::super::capture::{compare_all_saved, Comparison, SavedTexts, VersionText};
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{Row, SqliteConnection};
 
 /// One saved or about-to-be-saved text of a course.
@@ -42,7 +42,7 @@ pub(in crate::references::trust) async fn active_texts_in(
     )
     .bind(program_id)
     .fetch_all(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(saved
         .iter()
         .map(|row| CourseText {
@@ -65,7 +65,7 @@ pub(in crate::references::trust) async fn signals_json(
     .bind(version_id)
     .fetch_optional(&mut *conn)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::references::trust) async fn other_active_version_ids(
@@ -80,7 +80,7 @@ pub(in crate::references::trust) async fn other_active_version_ids(
     .bind(source_id)
     .fetch_all(&mut *conn)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::references::trust) async fn version_text(
@@ -93,7 +93,7 @@ pub(in crate::references::trust) async fn version_text(
         .bind(version_id)
         .fetch_one(connection)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 pub(in crate::references::trust) async fn captured_version_of(
@@ -111,5 +111,5 @@ pub(in crate::references::trust) async fn captured_version_of(
     .bind(url)
     .fetch_optional(&mut *conn)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }

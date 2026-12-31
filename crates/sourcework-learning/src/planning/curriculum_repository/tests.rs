@@ -10,8 +10,8 @@ use crate::{
     repository::LearningRepository,
     tests::{fixture, pool},
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobStatus, RecoveryPolicy};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobStatus, RecoveryPolicy};
 use sqlx::SqlitePool;
 
 async fn active_program(database: &Database) -> Result<LearningProgramDto> {
@@ -64,7 +64,7 @@ async fn real_migration_seeds_uuid_outcomes_and_preview_is_replayable_and_cas_gu
     .bind(&outcome_id)
     .bind(&program.summary.id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(exists, 1);
 
     let added = new_lesson();
@@ -119,7 +119,7 @@ async fn real_migration_seeds_uuid_outcomes_and_preview_is_replayable_and_cas_gu
         sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(revision_after_accept, program.summary.revision + 1);
     assert_eq!(
         repo.accept_revision(&accept)
@@ -133,13 +133,13 @@ async fn real_migration_seeds_uuid_outcomes_and_preview_is_replayable_and_cas_gu
         sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(revision_after_replay, revision_after_accept);
     let stored_snapshot: String =
         sqlx::query_scalar("SELECT snapshot_json FROM learning_curriculum_revisions WHERE id=?")
             .bind(&draft.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         serde_json::from_str::<LearningCurriculumRevision>(&stored_snapshot)
             .map_err(|e| AppError::Serialization(e.to_string()))?,
@@ -149,7 +149,7 @@ async fn real_migration_seeds_uuid_outcomes_and_preview_is_replayable_and_cas_gu
         sqlx::query_scalar("SELECT accepted_at FROM learning_curriculum_revisions WHERE id=?")
             .bind(&draft.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(
         accepted_at.is_some(),
         "acceptance time survives revision history changes"
@@ -177,7 +177,7 @@ async fn diagnostic_lifecycle_is_idempotent_complete_and_does_not_claim_mastery(
     for prompt in &active.prompts {
         let durable: i64 = sqlx::query_scalar("SELECT count(*) FROM learning_outcome_definitions WHERE program_id=? AND id=? AND title=?")
             .bind(&program.summary.id).bind(&prompt.outcome_id).bind(&prompt.outcome_title)
-            .fetch_one(&pool).await?;
+            .fetch_one(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(
             durable, 1,
             "diagnostic outcome ID and title must come from saved definitions"
@@ -333,7 +333,7 @@ async fn completed_and_assessed_lessons_are_protected_by_current_outcome_joins()
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&completed_lesson)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let module = &accepted.modules[0];
     let assessed_lesson = module.lessons[0].id.clone();
@@ -343,22 +343,22 @@ async fn completed_and_assessed_lessons_are_protected_by_current_outcome_joins()
     let form_id = uuid::Uuid::new_v4().to_string();
     let stamp = now();
     sqlx::query("INSERT INTO learning_assessment_blueprints(id,program_id,revision,predecessor_revision,purpose,title,instructions,expected_minutes,allowed_aids_json,passing_score,rubric_json,feedback_timing,source_version_ids_json,status,change_reason,created_at) VALUES(?,?,1,NULL,'practice','A neutral assessment','Respond to the prompts.',20,'[]',0.6,'[]','immediate','[]','accepted','Initial',?)")
-        .bind(&blueprint_id).bind(&program.summary.id).bind(stamp).execute(&pool).await?;
+        .bind(&blueprint_id).bind(&program.summary.id).bind(stamp).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_assessment_candidates(id,program_id,outcome_id,format,difficulty,prompt,options_json,artifact_kind,rubric_json,source_version_ids_json,authored_by,author_model,content_sha256,created_at) VALUES(?,?,?,'single_choice',1,'A neutral prompt','[\"A\",\"B\"]',NULL,'[]','[]','person',NULL,?,?)")
-        .bind(&candidate_id).bind(&program.summary.id).bind(&outcome_id).bind(uuid::Uuid::new_v4().to_string()).bind(stamp).execute(&pool).await?;
+        .bind(&candidate_id).bind(&program.summary.id).bind(&outcome_id).bind(uuid::Uuid::new_v4().to_string()).bind(stamp).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_assessment_candidate_outcomes(candidate_id,outcome_id) VALUES(?,?)",
     )
     .bind(&candidate_id)
     .bind(&outcome_id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_assessment_forms(id,program_id,blueprint_id,blueprint_revision,retake_of_form_id,status,revision,title,instructions,expected_minutes,allowed_aids_json,purpose,passing_score,rubric_json,feedback_timing,source_version_ids_json,model_name,created_at,updated_at,submitted_at) VALUES(?,?,?,1,NULL,'active',0,'A neutral form','Respond to the prompts.',20,'[]','practice',0.6,'[]','immediate','[]',NULL,?,?,NULL)")
-        .bind(&form_id).bind(&program.summary.id).bind(&blueprint_id).bind(stamp).bind(stamp).execute(&pool).await?;
+        .bind(&form_id).bind(&program.summary.id).bind(&blueprint_id).bind(stamp).bind(stamp).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_assessment_form_items(form_id,ordinal,candidate_id,outcome_id,format,difficulty,prompt,options_json,artifact_kind,rubric_json,points,previously_exposed) VALUES(?,0,?,?,'single_choice',1,'A neutral prompt','[\"A\",\"B\"]',NULL,'[]',1,0)")
-        .bind(&form_id).bind(&candidate_id).bind(&outcome_id).execute(&pool).await?;
+        .bind(&form_id).bind(&candidate_id).bind(&outcome_id).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_assessment_form_item_outcomes(form_id,item_ordinal,outcome_id) VALUES(?,0,?)")
-        .bind(&form_id).bind(&outcome_id).execute(&pool).await?;
+        .bind(&form_id).bind(&outcome_id).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let plan = repo.plan(&program.summary.id).await?;
     assert!(plan.protected_lesson_ids.contains(&completed_lesson));
@@ -408,7 +408,7 @@ async fn the_plan_reports_a_lesson_completed_since_the_snapshot_as_protected_and
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&completed_lesson)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let plan = repo.plan(&program.summary.id).await?;
     assert_eq!(
@@ -534,7 +534,7 @@ async fn a_job_an_update_ended_says_so_and_another_does_not() -> Result<()> {
         "Ended by update",
     )
     .await?;
-    tx.commit().await?;
+    tx.commit().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let other = repo
         .start_lesson_job(&start(&program.modules[0].lessons[0].id))
         .await?;
@@ -632,7 +632,7 @@ async fn job_restart_recovery_retry_and_publication_are_durable_and_atomic() -> 
         .outcome_ids[0]
         .clone();
     sqlx::query("INSERT INTO learning_assessment_candidates(id,program_id,outcome_id,format,difficulty,prompt,options_json,artifact_kind,rubric_json,source_version_ids_json,authored_by,author_model,content_sha256,created_at) VALUES(?,?,?,'single_choice',2,'Existing item','[\"One\",\"Two\"]',NULL,'[]','[]','person',NULL,?,?)")
-        .bind(&duplicate_question_id).bind(&other.summary.id).bind(&other_outcome).bind(uuid::Uuid::new_v4().to_string()).bind(now()).execute(&pool).await?;
+        .bind(&duplicate_question_id).bind(&other.summary.id).bind(&other_outcome).bind(uuid::Uuid::new_v4().to_string()).bind(now()).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let request = StartLearningGenerationJobRequestDto {
         operation_id: op_id(),
         program_id: program.summary.id.clone(),
@@ -863,7 +863,7 @@ async fn job_restart_recovery_retry_and_publication_are_durable_and_atomic() -> 
         sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut broken = crate::dto::PreparedLearningLesson {
         verification: None,
         blocks: vec![crate::dto::LearningBlockDto::new(
@@ -897,13 +897,13 @@ async fn job_restart_recovery_retry_and_publication_are_durable_and_atomic() -> 
         sqlx::query_scalar("SELECT preparation FROM learning_lessons WHERE id=?")
             .bind(&target)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(preparation, "outline");
     let block_count: i64 =
         sqlx::query_scalar("SELECT count(*) FROM learning_blocks WHERE lesson_id=?")
             .bind(&target)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         block_count, 0,
         "the staged block must roll back with the duplicate question"
@@ -912,7 +912,7 @@ async fn job_restart_recovery_retry_and_publication_are_durable_and_atomic() -> 
         sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(after_failure, before_revision);
 
     let mut good = crate::dto::PreparedLearningLesson {
@@ -973,7 +973,7 @@ async fn job_restart_recovery_retry_and_publication_are_durable_and_atomic() -> 
         sqlx::query_scalar("SELECT preparation FROM learning_lessons WHERE id=?")
             .bind(&target)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(prepared, "ready");
     let published_plan = curriculum.plan(&program.summary.id).await?;
     let published_snapshot = published_plan
@@ -1064,12 +1064,12 @@ async fn a_kept_authoring_context_resumes_a_lesson_that_never_saved_a_draft() ->
 
 async fn shared_file_pool(directory: &std::path::Path) -> Result<SqlitePool> {
     let path = directory.join("plan.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -1081,7 +1081,7 @@ async fn loading_a_seeded_plan_takes_no_write_lock() -> Result<()> {
     let program = active_program(&database).await?;
     let repo = LearningCurriculumRepository::new(database.clone());
     let seeded = repo.plan(&program.summary.id).await?;
-    let writer = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let writer = pool.begin_with("BEGIN IMMEDIATE").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let loaded = tokio::time::timeout(
         std::time::Duration::from_secs(1),
         repo.plan(&program.summary.id),
@@ -1092,7 +1092,7 @@ async fn loading_a_seeded_plan_takes_no_write_lock() -> Result<()> {
         loaded.accepted_revision.unwrap().id,
         seeded.accepted_revision.unwrap().id
     );
-    writer.rollback().await?;
+    writer.rollback().await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -1108,7 +1108,7 @@ async fn concurrent_plan_loads_of_a_legacy_program_seed_one_accepted_revision() 
     )
     .bind(&program.summary.id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(accepted_before, 0);
     let (left, right) = tokio::join!(
         repo.plan(&program.summary.id),
@@ -1123,7 +1123,7 @@ async fn concurrent_plan_loads_of_a_legacy_program_seed_one_accepted_revision() 
     )
     .bind(&program.summary.id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(accepted_after, 1);
     Ok(())
 }
@@ -1149,7 +1149,7 @@ async fn lesson_of(pool: &SqlitePool, job: &LearningGenerationJob) -> Result<Str
         .bind(&job.id)
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 async fn lessons_of(pool: &SqlitePool, jobs: &[LearningGenerationJob]) -> Result<Vec<String>> {
@@ -1172,7 +1172,7 @@ async fn make_ready(pool: &SqlitePool, lesson: &str) -> Result<()> {
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE id=?")
         .bind(lesson)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -1263,7 +1263,7 @@ async fn repeating_a_module_request_after_the_course_changed_returns_the_same_jo
     sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
         .bind(&program.summary.id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let again = repo.start_module_jobs(&request).await?;
     assert_eq!(first.len(), 2);
     assert_eq!(
@@ -1348,7 +1348,7 @@ async fn a_module_skips_a_lesson_that_waits_for_the_users_review() -> Result<()>
         .bind(&program.summary.id)
         .bind(&held.id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let queued = repo.start_module_jobs(&module_request(&program, 0)).await?;
     assert_eq!(lessons_of(&pool, &queued).await?, vec![lessons[1].clone()]);
     Ok(())
@@ -1524,7 +1524,7 @@ async fn ahead_skips_lessons_that_are_ready_completed_or_held_for_review() -> Re
     sqlx::query("UPDATE learning_lessons SET completed=1 WHERE id=?")
         .bind(&first[1])
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let repo = LearningCurriculumRepository::new(database.clone());
     let held = repo
         .start_job(&StartLearningGenerationJobRequestDto {
@@ -1545,7 +1545,7 @@ async fn ahead_skips_lessons_that_are_ready_completed_or_held_for_review() -> Re
         .bind(&program.summary.id)
         .bind(&held.id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let queued = repo
         .start_jobs_ahead(&program.summary.id, &first[0])
         .await?;
@@ -1576,7 +1576,7 @@ async fn ahead_succeeds_after_the_programs_revision_changed() -> Result<()> {
     sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
         .bind(&program.summary.id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let repo = LearningCurriculumRepository::new(database.clone());
     let error = repo
         .start_module_jobs(&module_request(&program, 0))
@@ -1681,7 +1681,7 @@ async fn start_selected_lesson_jobs_orders_cross_module_skips_ready_and_held_and
     .bind(&program.summary.id)
     .bind(&held.id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // Request out-of-order + duplicate IDs across modules 0, 1, 2.
     let request = StartLearningLessonsJobsRequestDto {
@@ -1855,7 +1855,7 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&program.summary.id)
     .bind(&queued[0].id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let claim_id = op_id();
     sqlx::query(
         "INSERT INTO learning_lesson_claims(claim_id,lesson_id,unit_index,unit_kind,field,quote,statement,state_json,evidence_json,updated_at) \
@@ -1864,7 +1864,7 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&claim_id)
     .bind(&m0[0])
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_lesson_claim_events(claim_id,ordinal,actor,kind,payload_json,job_id,at) \
          VALUES(?,0,'machine','extracted','{}',?,1)",
@@ -1872,21 +1872,21 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&claim_id)
     .bind(&queued[0].id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_lesson_audits(lesson_id,draft_sha256,verifier_model,policy,state,batches_json,started_at) \
          VALUES(?,'sha','verifier','p','completed','[]',1)",
     )
     .bind(&m0[0])
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_lesson_teaching_findings(lesson_id,finding_key,kind,site,unit_index,unit_title,unit_sha256,note,repairs,state,found_at) \
          VALUES(?,'k1','teaching','section',0,'T','sha','n',0,'waiting',1)",
     )
     .bind(&m0[0])
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_lesson_verifications(lesson_id,program_id,policy,content_sha256,report_json,checked_at) \
          VALUES(?,?,'p','sha','{}',1)",
@@ -1894,14 +1894,14 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&m0[0])
     .bind(&program.summary.id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json) \
          VALUES(?,0,'explanation','T','Body','[]')",
     )
     .bind(&m0[0])
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_checker_examples(id,program_id,lesson_id,claim_id,checker_model,context_window,policy,claim,passages_json,local_verdict,label,label_source,at) \
          VALUES(?,?,?,?, 'c', 8192, 'p', 'cl', '[]', 'v', 'true', 'user_confirm', 1)",
@@ -1911,7 +1911,7 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&m0[0])
     .bind(&claim_id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // Create a learner note link for m0[0] that MUST survive reset.
     let (note_id, created) = LearningRepository::new(database.clone())
@@ -1977,14 +1977,14 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
         )))
         .bind(&m0[0])
         .fetch_one(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         assert_eq!(count, 0, "expected {table} cleared for reset lesson");
     }
     let claim_events: i64 =
         sqlx::query_scalar("SELECT count(*) FROM learning_lesson_claim_events WHERE claim_id=?")
             .bind(&claim_id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(claim_events, 0);
     let note_links: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM learning_lesson_note_links WHERE program_id=? AND lesson_id=?",
@@ -1992,7 +1992,7 @@ async fn reset_lesson_preparation_cancels_active_and_quiz_jobs_wipes_artifacts_a
     .bind(&program.summary.id)
     .bind(&m0[0])
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(note_links, 1);
 
     // Re-preparing m0[0] after reset cleanly creates a fresh Pending job.
@@ -2023,14 +2023,14 @@ async fn reset_ready_lesson_reverts_to_outline_updates_curriculum_snapshot_and_r
     sqlx::query("UPDATE learning_lessons SET preparation='ready', curriculum_state='ready', completed=1 WHERE id=?")
         .bind(&m0[0])
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_blocks(lesson_id,ordinal,kind,title,body,source_ids_json) \
          VALUES(?,0,'explanation','T','Body','[]')",
     )
     .bind(&m0[0])
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let initial_plan = repo.plan(&program.summary.id).await?;
     assert_eq!(
         initial_plan.accepted_revision.as_ref().unwrap().modules[0].lessons[0].state,
@@ -2053,7 +2053,7 @@ async fn reset_ready_lesson_reverts_to_outline_updates_curriculum_snapshot_and_r
     )
     .bind(&m0[0])
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(prep, "outline");
     assert_eq!(state, "outline");
     assert_eq!(completed, 0);
@@ -2094,7 +2094,7 @@ async fn reset_strips_only_selected_lesson_from_legacy_multi_lesson_job() -> Res
     let repo = LearningCurriculumRepository::new(database.clone());
 
     let admitted = store
-        .submit(&sourcework_core::shared::runtime::jobs::NewJob {
+        .submit(&sourcework_runtime::jobs::NewJob {
             kind: LESSON_PREPARATION.into(),
             subject_id: Some(program.summary.id.clone()),
             operation_id: op_id(),
@@ -2111,7 +2111,7 @@ async fn reset_strips_only_selected_lesson_from_legacy_multi_lesson_job() -> Res
     .bind(&program.summary.id)
     .bind(program.summary.revision)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(store.claim(&admitted.id).await?.is_some());
     store
         .put_checkpoint(
@@ -2177,7 +2177,7 @@ async fn reset_stops_running_legacy_multi_lesson_job_instead_of_rewriting_in_pla
     let repo = LearningCurriculumRepository::new(database.clone());
 
     let admitted = store
-        .submit(&sourcework_core::shared::runtime::jobs::NewJob {
+        .submit(&sourcework_runtime::jobs::NewJob {
             kind: LESSON_PREPARATION.into(),
             subject_id: Some(program.summary.id.clone()),
             operation_id: op_id(),
@@ -2194,7 +2194,7 @@ async fn reset_stops_running_legacy_multi_lesson_job_instead_of_rewriting_in_pla
     .bind(&program.summary.id)
     .bind(program.summary.revision)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(store.claim(&admitted.id).await?.is_some());
     store
         .put_checkpoint(
@@ -2357,7 +2357,7 @@ async fn curriculum_revision_numbers_never_collide_across_drafts_corrections_and
 #[tokio::test]
 async fn cancelling_eleven_jobs_concurrently_under_heavy_write_load_succeeds_promptly() -> Result<()>
 {
-    use sourcework_core::shared::runtime::jobs::{
+    use sourcework_runtime::jobs::{
         JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
     };
     use std::sync::Arc;
@@ -2387,18 +2387,18 @@ async fn cancelling_eleven_jobs_concurrently_under_heavy_write_load_succeeds_pro
 
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("pause-storm.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let base =
         crate::test_support::file_options(path).busy_timeout(std::time::Duration::from_secs(2));
     let writer_pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(base.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let reader_pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .acquire_timeout(std::time::Duration::from_secs(5))
         .connect_with(base.pragma("query_only", "ON"))
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let database = Database::with_writer_pool(reader_pool, writer_pool);
     let mut program = active_program(&database).await?;
     let repo = LearningCurriculumRepository::new(database.clone());
@@ -2682,7 +2682,7 @@ async fn prioritize_job_lowers_rank_below_min_and_is_idempotent() -> Result<()> 
 #[tokio::test]
 async fn preflight_cancel_rejects_invalid_requests_and_accepts_active_job() -> Result<()> {
     use crate::planning::curriculum_repository::CancelPreflight;
-    use sourcework_core::shared::runtime::jobs::{
+    use sourcework_runtime::jobs::{
         JobContext, JobHandler, JobKindConfig, JobOutcome, JobRuntime, JobStatus, RecoveryPolicy,
     };
     use std::sync::Arc;

@@ -18,9 +18,9 @@ use async_trait::async_trait;
 use axum::routing::get;
 use futures::StreamExt;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus};
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRuntime, JobStatus};
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     ClientId, FactKind, FactScope, Grant, GrantableSensitivity, InstanceId, OperationId, Proposal,
     ProposalId, ProposalPayload, Provenance, Trust, Validity, VaultId, VaultSelector,
@@ -650,7 +650,7 @@ async fn a_sync_shows_as_running_only_while_something_is_running_it() {
         let rec = jobs.store().get(id).await.unwrap();
         assert_eq!(
             rec.status,
-            sourcework_core::shared::runtime::jobs::JobStatus::Cancelled,
+            sourcework_runtime::jobs::JobStatus::Cancelled,
             "job {id} should be cancelled when switching Hub URLs"
         );
     }

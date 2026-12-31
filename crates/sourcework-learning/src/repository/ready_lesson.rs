@@ -32,7 +32,7 @@ impl LearningRepository {
         .bind(program_id)
         .bind(lesson_id)
         .fetch_optional(&mut *read)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(lesson_not_in_course)?;
         let blocks = blocks_in(&mut read, lesson_id).await?;
         let stored = deep_dives::stored_for(&mut read, lesson_id).await?;

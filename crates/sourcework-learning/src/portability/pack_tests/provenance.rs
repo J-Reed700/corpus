@@ -177,7 +177,7 @@ async fn copied_course_retains_citations_bound_to_copied_ids_without_exposing_an
     )
     .bind(&copy_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(checkpoint.contains(&copy.modules[0].id));
     assert!(!checkpoint.contains(&original.modules[0].id));
     let private_report: String = sqlx::query_scalar(
@@ -185,7 +185,7 @@ async fn copied_course_retains_citations_bound_to_copied_ids_without_exposing_an
     )
     .bind(&copy_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert!(private_report.contains("PRIVATE assessment finding"));
     Ok(())
 }
@@ -218,7 +218,7 @@ async fn replacing_course_backs_up_current_provenance_and_restores_exported_prov
             "Finished lesson statement reviews, with your notes on statements, travel with"
         )));
     sqlx::query("UPDATE learning_lesson_verifications SET report_json=json_set(report_json,'$.findings[0].reason','Current-only receipt') WHERE program_id=?")
-        .bind(&original.summary.id).execute(&pool).await?;
+        .bind(&original.summary.id).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let applied = apply_path(&packs, path, LearningPackConflictPolicy::ReplaceAfterBackup).await?;
     let backup_id = applied.imports[0].backup_id.as_ref().unwrap();
     let backup = applied
@@ -334,13 +334,13 @@ async fn malformed_or_future_provenance_is_rejected_before_an_import_writes() ->
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_programs")
             .fetch_one(&pool)
-            .await?,
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         1
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_pack_import_previews")
             .fetch_one(&pool)
-            .await?,
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         0
     );
     assert!(lesson_evidence::get(
@@ -366,7 +366,7 @@ async fn failed_provenance_backup_leaves_the_replacement_target_untouched() -> R
     );
     let path = export_without_activity(&packs, &original).await?;
     sqlx::query("UPDATE learning_lesson_verifications SET content_sha256='mismatched-column' WHERE program_id=?")
-        .bind(&original.summary.id).execute(&pool).await?;
+        .bind(&original.summary.id).execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let error = apply_path(&packs, path, LearningPackConflictPolicy::ReplaceAfterBackup)
         .await
         .expect_err("an incomplete backup must block replacement");
@@ -381,12 +381,12 @@ async fn failed_provenance_backup_leaves_the_replacement_target_untouched() -> R
     )
     .bind(&original.summary.id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(fingerprint, "mismatched-column");
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_pack_imports")
             .fetch_one(&pool)
-            .await?,
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         0
     );
     Ok(())

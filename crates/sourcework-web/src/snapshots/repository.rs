@@ -7,7 +7,7 @@ use sqlx::SqliteConnection;
 
 use super::dto::WebPageSnapshotStatus;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 /// The conversation frozen copies belong to when no chat cited the page.
 pub const LIBRARY_CONVERSATION: &str = "__library_snapshots__";
@@ -89,7 +89,7 @@ async fn snapshot_for_url(
     .bind(normalized_url)
     .fetch_optional(connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 async fn viewer_in(
@@ -121,7 +121,7 @@ async fn viewer_in(
     .bind(normalized_url)
     .fetch_optional(&mut *conn)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 async fn reader_text_in(
@@ -141,7 +141,7 @@ async fn reader_text_in(
     .bind(normalized_url)
     .bind(conversation_id)
     .fetch_optional(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     if from_web_sources.is_some() {
         return Ok(from_web_sources);
@@ -225,7 +225,7 @@ impl SnapshotRepository {
         .bind(requested_url)
         .bind(Utc::now().to_rfc3339())
         .execute(&mut **tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected()
             == 1;
         let row = snapshot_for_url(tx, conversation_id, normalized_url)
@@ -241,7 +241,7 @@ impl SnapshotRepository {
         )))
         .bind(id)
         .fetch_optional(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(row)
     }
@@ -280,7 +280,7 @@ impl SnapshotRepository {
                 sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM conversations WHERE id = ?")
                     .bind(trimmed)
                     .fetch_one(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if count > 0 {
                 return Ok(trimmed.to_string());
             }
@@ -295,8 +295,7 @@ impl SnapshotRepository {
         )
         .bind(normalized_url)
         .fetch_optional(&mut *tx)
-        .await
-        ? {
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)? {
             return Ok(cid);
         }
 
@@ -312,8 +311,7 @@ impl SnapshotRepository {
             "SELECT id FROM conversation_spaces WHERE id = 'space_general' UNION ALL SELECT id FROM conversation_spaces LIMIT 1"
         )
         .fetch_optional(&mut *tx)
-        .await
-        ?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let now = Utc::now().to_rfc3339();
         sqlx::query(
@@ -324,8 +322,7 @@ impl SnapshotRepository {
         .bind(&now)
         .bind(&now)
         .execute(&mut *tx)
-        .await
-        ?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
 
         Ok(LIBRARY_CONVERSATION.to_string())
@@ -401,7 +398,7 @@ impl SnapshotRepository {
         )))
         .bind(conversation_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows)
     }
@@ -412,7 +409,7 @@ impl SnapshotRepository {
             .bind(job_id)
             .bind(id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Ok(())
     }
 
@@ -424,7 +421,7 @@ impl SnapshotRepository {
         )
         .bind(id)
         .execute(&mut **tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected()
             == 1)
     }
@@ -439,7 +436,7 @@ impl SnapshotRepository {
         )
         .bind(id)
         .execute(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected()
             == 1;
         tx.commit().await?;
@@ -475,7 +472,7 @@ impl SnapshotRepository {
         .bind(&capture.favicon_data_url)
         .bind(id)
         .execute(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected()
             == 1;
         tx.commit().await?;
@@ -492,7 +489,7 @@ impl SnapshotRepository {
         .bind(message)
         .bind(id)
         .execute(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected()
             == 1;
         tx.commit().await?;
@@ -506,7 +503,7 @@ impl SnapshotRepository {
         let ids: Vec<String> =
             sqlx::query_scalar("SELECT id FROM web_page_snapshots WHERE status = 'failed'")
                 .fetch_all(&mut *read)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids.into_iter().collect())
     }
@@ -518,7 +515,7 @@ impl SnapshotRepository {
             "SELECT id FROM web_page_snapshots WHERE status IN ('pending', 'ready')",
         )
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids.into_iter().collect())
     }
@@ -530,7 +527,7 @@ impl SnapshotRepository {
         let rows: Vec<(String, String)> =
             sqlx::query_as("SELECT id, status FROM web_page_snapshots")
                 .fetch_all(&mut *read)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         let mut live = HashSet::new();
         let mut failed = HashSet::new();
@@ -566,7 +563,7 @@ impl SnapshotRepository {
             sqlx::query_scalar("SELECT status FROM web_page_snapshots WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let deletable = match status.as_deref() {
             Some("failed") => true,
             None => is_released,

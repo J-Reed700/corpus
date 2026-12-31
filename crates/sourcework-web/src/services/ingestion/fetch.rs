@@ -6,7 +6,7 @@ use super::WebIngestionService;
 use crate::services::web::validate_url_resolved;
 use sourcework_core::application::contracts::web::CleanArticle;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 use sourcework_core::shared::text::normalize_whitespace;
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::features::health::use_cases::HealthCheckUseCase;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::EmbeddingPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct HealthDi {

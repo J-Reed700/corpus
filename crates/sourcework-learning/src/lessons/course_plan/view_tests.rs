@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 use super::topics_support::*;
 use super::*;
-use sourcework_core::shared::runtime::jobs::JobStore;
+use sourcework_runtime::jobs::JobStore;
 use std::sync::Arc;
 
 #[tokio::test]

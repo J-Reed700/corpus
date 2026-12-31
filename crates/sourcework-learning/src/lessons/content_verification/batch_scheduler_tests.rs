@@ -6,7 +6,7 @@ pub(in crate::lessons) use crate::content_verification::test_support::setup;
 use crate::curriculum_repository::LESSON_PREPARATION;
 use crate::{curriculum_repository::LearningCurriculumRepository, lesson_drafts};
 use sourcework_core::application::ports::llm_port::CompletionInput;
-use sourcework_core::shared::runtime::jobs::{JobContext, JobStore, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobContext, JobStore, RecoveryPolicy};
 
 #[derive(Default)]
 struct BatchModel {
@@ -155,12 +155,12 @@ impl sourcework_core::application::ports::PromptCacheControl for BatchModel {}
 async fn failing_groups_split_and_remember_the_plan_after_reopen() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("adaptive-batches.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job, lesson) = setup(&db).await?;
     let sources = vec![source()];
@@ -183,7 +183,7 @@ async fn failing_groups_split_and_remember_the_plan_after_reopen() -> Result<()>
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())
@@ -382,12 +382,12 @@ async fn restores_all_170_claim_receipts_before_slow_checks_and_batches_only_mis
 ) -> Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("restore-before-model.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job, lesson) = setup(&db).await?;
     let sources = vec![source()];
@@ -449,7 +449,7 @@ async fn restores_all_170_claim_receipts_before_slow_checks_and_batches_only_mis
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())
@@ -477,12 +477,12 @@ async fn restores_all_170_claim_receipts_before_slow_checks_and_batches_only_mis
 async fn completed_batch_siblings_survive_interruption_during_individual_fallback() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("batch.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let (repo, job, lesson) = setup(&db).await?;
     let sources = vec![source()];
@@ -522,7 +522,7 @@ async fn completed_batch_siblings_survive_interruption_during_individual_fallbac
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())

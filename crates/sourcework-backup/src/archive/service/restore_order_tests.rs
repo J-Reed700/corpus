@@ -1,5 +1,5 @@
 use super::*;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// A restore whose database swap fails has already placed the files, and left
 /// the old database as it was: the files of a backup land before the rows

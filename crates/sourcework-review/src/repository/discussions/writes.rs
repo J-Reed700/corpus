@@ -9,7 +9,7 @@ use crate::repository::records::anchor_to_json;
 use sourcework_core::domain::git_review::{
     Comment, CommentId, Discussion, DiscussionId, ReviewId, SnapshotId, Suggestion,
 };
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 

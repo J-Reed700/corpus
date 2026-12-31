@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::features::health::dto::HealthCheckResponseDto;
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Health check use case.
 ///

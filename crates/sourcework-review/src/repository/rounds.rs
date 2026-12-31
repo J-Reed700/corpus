@@ -11,7 +11,7 @@ use crate::errors::unreadable;
 use sourcework_core::domain::git_review::{
     CommitId, GitReviewError, HeadKind, ReviewId, SnapshotId,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::Result;
 
 /// What a round recorded about its head.

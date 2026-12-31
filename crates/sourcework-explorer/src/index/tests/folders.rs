@@ -5,11 +5,11 @@
 use super::*;
 use crate::{folders, repository};
 use sourcework_core::domain::conversation::memory::compute_digest;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::AppError;
 
 async fn database() -> Database {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     Database::new(pool)

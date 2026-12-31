@@ -6,7 +6,7 @@ use sourcework_core::domain::learning::claim_review::{
 };
 use sourcework_core::domain::provenance::ClaimKind;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 use super::checker_examples::{CheckerExamples, LabelSource};
 use super::repository::shown_passages_in;

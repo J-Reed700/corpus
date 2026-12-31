@@ -4,7 +4,7 @@ use crate::{
     repository::LearningRepository,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::time::Duration;
 
@@ -34,8 +34,8 @@ async fn persistent_pool(path: std::path::PathBuf) -> Result<SqlitePool> {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -45,7 +45,7 @@ async fn concurrent_pool(path: std::path::PathBuf) -> Result<SqlitePool> {
         .max_connections(4)
         .connect_with(options)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 fn uuid() -> String {
@@ -178,7 +178,7 @@ fn excalidraw_validation_checks_shape_and_disallows_unmanaged_files() {
 async fn canvas_revisions_operations_snapshots_and_restore_are_transactional() -> Result<()> {
     let pool = crate::tests::pool().await?;
     let db = Database::new(pool.clone());
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await?;
+    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let program = active_program(&db).await?;
     let lesson_id = program
         .modules
@@ -349,7 +349,7 @@ async fn canvas_revisions_operations_snapshots_and_restore_are_transactional() -
         sqlx::query_scalar("SELECT count(*) FROM learning_canvases WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(remaining, 0);
     Ok(())
 }
@@ -359,7 +359,7 @@ async fn canvas_scene_and_snapshot_survive_a_database_restart() -> Result<()> {
     let directory = tempfile::tempdir()
         .map_err(|e| sourcework_core::shared::error::AppError::Database(e.to_string()))?;
     let path = directory.path().join("canvas.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let first = persistent_pool(path.clone()).await?;
     let first_db = Database::new(first.clone());
     let program = active_program(&first_db).await?;
@@ -411,7 +411,7 @@ async fn concurrent_retry_of_identical_save_commits_one_revision_and_receipt() -
     let directory = tempfile::tempdir()
         .map_err(|e| sourcework_core::shared::error::AppError::Database(e.to_string()))?;
     let path = directory.path().join("canvas-concurrent.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let setup_pool = persistent_pool(path.clone()).await?;
     let setup_db = Database::new(setup_pool.clone());
     let program = active_program(&setup_db).await?;
@@ -462,7 +462,7 @@ async fn concurrent_retry_of_identical_save_commits_one_revision_and_receipt() -
     )
     .bind(&save.operation_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(receipts, 1);
     pool.close().await;
     Ok(())

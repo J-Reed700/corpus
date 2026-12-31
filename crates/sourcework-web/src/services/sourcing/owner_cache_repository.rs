@@ -1,5 +1,5 @@
 //! The persistent half of the owner cache: `sourcing_owner_cache`.
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 pub(super) struct CachedOwnerRow {
@@ -18,7 +18,7 @@ pub(super) async fn find(
     )
     .bind(cache_key)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row.map(|row| CachedOwnerRow {
         origins_json: row.get("origins_json"),
@@ -53,7 +53,7 @@ pub(super) async fn upsert(
     .bind(resolved_by)
     .bind(updated_at)
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(())
 }
@@ -81,7 +81,7 @@ pub async fn prune_expired_batch(
     .bind(cutoff_unix_secs)
     .bind(batch_size)
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(result.rows_affected())
 }

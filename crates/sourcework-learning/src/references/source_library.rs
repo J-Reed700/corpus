@@ -11,7 +11,7 @@ use crate::{
 use futures::TryStreamExt;
 use sourcework_core::domain::learning::claim_review::SourceAddedBy;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 #[cfg(test)]
 use sqlx::{Row, SqlitePool};
 use std::collections::HashMap;

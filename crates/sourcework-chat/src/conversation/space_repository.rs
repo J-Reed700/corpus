@@ -9,7 +9,7 @@ use chrono::Utc;
 use crate::conversation::repository::space_rows::ConversationSpaceRow;
 use crate::conversation::space_dto::{ConversationSpaceDto, CreateConversationSpaceRequestDto};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Synthetic single-user owner. Spaces always have an "owner" membership
 /// pointing at this profile so the per-space membership table has a

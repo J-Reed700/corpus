@@ -4,7 +4,7 @@
 use super::{reconcile_line_endings, run_migrations};
 use crate::database::DatabaseConnection;
 use sha2::{Digest, Sha384};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::testing::logs::{capture_logs, CapturedLogs};
 use sqlx::migrate::{Migration, Migrator};
 use sqlx::sqlite::SqlitePoolOptions;

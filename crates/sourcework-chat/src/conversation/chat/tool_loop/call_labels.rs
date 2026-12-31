@@ -6,7 +6,7 @@ use crate::conversation::chat::turn_record::TurnStepKind;
 use sourcework_core::application::ports::ToolDefinition;
 use sourcework_core::application::services::tool_handles::CallView;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::http::host_of;
+use sourcework_http::host_of;
 use std::collections::HashSet;
 
 pub(super) fn canonical_tool_name(tool_name: &str) -> &str {

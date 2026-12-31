@@ -23,7 +23,7 @@ impl LearningRecallRepository {
             sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *read)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if program_exists.is_none() {
             return Err(AppError::NotFound("Learning program not found.".into()));
         }
@@ -31,7 +31,7 @@ impl LearningRecallRepository {
             sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *read)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .flatten();
         let Some(deck_id) = deck_id else {
             return Ok(LearningRecallWorkspaceDto {
@@ -46,7 +46,7 @@ impl LearningRecallRepository {
             .bind(program_id)
             .bind(&deck_id)
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut cards = Vec::with_capacity(rows.len());
         for row in &rows {
             let card_id: String = row.get("card_id");
@@ -93,7 +93,7 @@ impl LearningRecallRepository {
         )
         .bind(card_id)
         .fetch_all(connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.iter()
             .map(|row| {
                 let format = parse_format(row.get("format"))?;
@@ -127,7 +127,7 @@ impl LearningRecallRepository {
         )
         .bind(program_id)
         .fetch_all(connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.iter()
             .map(|row| {
                 Ok(LearningRecallDuplicateSuggestionDto {

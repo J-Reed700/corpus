@@ -18,8 +18,8 @@ use crate::ports::{FileIndexPipeline, FolderIndexPipeline};
 use sourcework_core::application::ports::{EmbeddingPort, UnavailableEmbedding};
 use sourcework_core::domain::watched_file::{FileStamp, ReadFile};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::fs_watch::Change;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::fs_watch::Change;
+use sourcework_runtime::persistence::Database;
 
 /// Records the names it is given, and the document each new version is for;
 /// those with an error queued fail with it once.
@@ -121,7 +121,7 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let pipeline = Arc::new(Pipeline::default());

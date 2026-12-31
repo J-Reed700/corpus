@@ -65,7 +65,7 @@ impl OcrPort for VisionOcr {
         // Rendering is CPU-bound and CoreGraphics may autorelease while it
         // decodes images, so it runs on the blocking pool inside a pool drain.
         let image = tokio::task::spawn_blocking(move || {
-            sourcework_core::shared::runtime::with_autorelease_pool(|| {
+            sourcework_runtime::runtime::with_autorelease_pool(|| {
                 render::page_image(&path, page)
             })
         })

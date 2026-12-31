@@ -236,8 +236,8 @@ impl ConversationRepository {
 mod tests {
     use super::*;
     use crate::conversation::space_repository::ConversationSpaceRepository;
-    use sourcework_core::shared::persistence::Database;
-    use sourcework_core::shared::testing::sqlite::{file_options, write_migrated};
+    use sourcework_runtime::persistence::Database;
+    use sourcework_runtime::testing::sqlite::{file_options, write_migrated};
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn setup_repo() -> (tempfile::TempDir, Database, ConversationRepository) {

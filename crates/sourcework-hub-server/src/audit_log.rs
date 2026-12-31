@@ -6,7 +6,7 @@
 
 use crate::repository::audit_store;
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::AuditEntry;
 use sourcework_hub::ports::AuditLog;
 use std::sync::Arc;

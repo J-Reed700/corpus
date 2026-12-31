@@ -169,7 +169,7 @@ pub(crate) struct LessonBank {
     pub author_model: Option<String>,
     /// Revisions of the lesson and its sections when this bank was authored.
     #[serde(default)]
-    pub marks: Vec<sourcework_core::shared::edits::ReadMark>,
+    pub marks: Vec<sourcework_runtime::edits::ReadMark>,
 }
 
 /// Inputs for writing a prepared lesson's quiz bank around its reviewed seed questions.

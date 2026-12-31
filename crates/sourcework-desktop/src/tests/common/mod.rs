@@ -4,7 +4,7 @@
 use crate::infrastructure::persistence::database::DatabaseConnection;
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::testing::sqlite::write_migrated;
+use sourcework_runtime::testing::sqlite::write_migrated;
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -6,7 +6,7 @@ use futures::stream::BoxStream;
 use futures::{StreamExt, TryStreamExt};
 use sourcework_core::domain::conversation::Conversation;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 
 pub(super) async fn lesson_in_program(
@@ -19,7 +19,7 @@ pub(super) async fn lesson_in_program(
             .bind(lesson_id)
             .bind(program_id)
             .fetch_optional(&mut *conn)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(owned.is_some())
 }
 
@@ -51,7 +51,7 @@ pub(super) async fn insert_tutor_chat(
     .bind(program_id)
     .bind(lesson_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -87,7 +87,7 @@ pub(super) async fn course_on(
     )
     .bind(conversation_id)
     .fetch_optional(&mut *conn)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.and_then(|row| {
         let role = if row.is_tangent {
             CourseRole::Tangent
@@ -122,7 +122,7 @@ pub(super) fn assistant_replies<'a>(
     )
     .bind(conversation_id)
     .fetch(conn)
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
     .boxed()
 }
 
@@ -134,7 +134,7 @@ pub(super) async fn due_count(database: &Database, program_id: &str, at: i64) ->
     .bind(program_id)
     .bind(at)
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(due)
 }
@@ -152,7 +152,7 @@ pub(super) async fn due_cards(
     .bind(program_id)
     .bind(at)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     rows.iter()
         .map(|row| {
@@ -190,7 +190,7 @@ pub(super) async fn card_to_rate(
     .bind(card_id)
     .bind(program_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     row.map(|row| {
         Ok(CardToRate {
@@ -212,7 +212,7 @@ pub(super) async fn card_due_at(database: &Database, card_id: &str) -> Result<i6
     let due_at = sqlx::query_scalar("SELECT due_at FROM study_cards WHERE id=?")
         .bind(card_id)
         .fetch_one(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(due_at)
 }
@@ -230,7 +230,7 @@ pub(super) async fn source_text(
     .bind(program_id)
     .bind(version_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(row.map(|row| (row.get("title"), row.get("full_text"))))
 }
@@ -252,8 +252,8 @@ pub(super) async fn record_asking(
     .bind(review_count)
     .bind(at)
     .execute(&mut *tx)
-    .await?;
-    tx.commit().await.map_err(AppError::from)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the tutor asked `card_id` in this chat since the card's last review.
@@ -271,7 +271,7 @@ pub(super) async fn was_asked(
     .bind(card_id)
     .bind(review_count)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(asked.is_some())
 }

@@ -393,7 +393,7 @@ pub(super) async fn await_ready(
 ) -> Result<(), StartupEnd> {
     // Without a client we still have the log line and the exit signal; a
     // failure to build one must not become a panic on a model load.
-    let http = match sourcework_core::shared::http::loopback_client_builder().build() {
+    let http = match sourcework_http::loopback_client_builder().build() {
         Ok(client) => Some(client),
         Err(err) => {
             tracing::warn!(

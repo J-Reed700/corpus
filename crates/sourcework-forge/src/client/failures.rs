@@ -12,7 +12,7 @@ use reqwest::header::HeaderMap;
 use reqwest::StatusCode;
 use sourcework_core::domain::git_review::{ForgeHost, ForgeKind};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::http::parse_retry_after_now;
+use sourcework_http::parse_retry_after_now;
 
 /// What a rate limit with no stated wait is taken to mean (GitHub's own
 /// advice for its secondary limits).

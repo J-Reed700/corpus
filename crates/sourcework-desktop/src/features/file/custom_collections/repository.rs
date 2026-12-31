@@ -3,7 +3,7 @@ use crate::features::file::custom_collections::dto::{
 };
 use chrono::Utc;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -20,27 +20,27 @@ impl CustomCollectionsRepository {
     pub async fn list(&self) -> Result<Vec<CustomCollectionDto>> {
         let mut tx = self.db.begin_read().await?;
         let rows = sqlx::query("SELECT id, name, kind, parent_id, created_at, updated_at FROM custom_collections ORDER BY created_at DESC, rowid DESC")
-            .fetch_all(&mut *tx).await?;
+            .fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let memberships = sqlx::query("SELECT collection_id, document_id FROM custom_collection_documents ORDER BY collection_id, ordinal")
-            .fetch_all(&mut *tx).await?;
+            .fetch_all(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut docs = std::collections::HashMap::<String, Vec<String>>::new();
         for row in memberships {
-            docs.entry(row.try_get("collection_id")?)
+            docs.entry(row.try_get("collection_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?)
                 .or_default()
-                .push(row.try_get("document_id")?);
+                .push(row.try_get("document_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?);
         }
         let result: Vec<CustomCollectionDto> = rows
             .into_iter()
             .map(|row| -> Result<CustomCollectionDto> {
-                let id: String = row.try_get("id")?;
+                let id: String = row.try_get("id").map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 Ok(CustomCollectionDto {
                     document_ids: docs.remove(&id).unwrap_or_default(),
                     id,
-                    name: row.try_get("name")?,
-                    kind: parse_kind(&row.try_get::<String, _>("kind")?)?,
-                    parent_id: row.try_get("parent_id")?,
-                    created_at: row.try_get("created_at")?,
-                    updated_at: row.try_get("updated_at")?,
+                    name: row.try_get("name").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    kind: parse_kind(&row.try_get::<String, _>("kind").map_err(sourcework_runtime::persistence::PersistenceError::from)?)?,
+                    parent_id: row.try_get("parent_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    created_at: row.try_get("created_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    updated_at: row.try_get("updated_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -85,7 +85,7 @@ impl CustomCollectionsRepository {
         let mut tx = self.db.begin_write().await?;
         if let Some(parent) = parent_id {
             let cycle: bool = sqlx::query_scalar("WITH RECURSIVE descendants(id) AS (SELECT id FROM custom_collections WHERE parent_id = ? UNION ALL SELECT c.id FROM custom_collections c JOIN descendants d ON c.parent_id = d.id) SELECT EXISTS(SELECT 1 FROM descendants WHERE id = ?)")
-                .bind(id).bind(parent).fetch_one(&mut *tx).await?;
+                .bind(id).bind(parent).fetch_one(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if cycle {
                 return Err(AppError::InvalidInput(
                     "A collection cannot be moved inside its descendant".into(),
@@ -108,7 +108,7 @@ impl CustomCollectionsRepository {
         sqlx::query("DELETE FROM custom_collections WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -119,7 +119,7 @@ impl CustomCollectionsRepository {
             sqlx::query_scalar::<_, String>("SELECT kind FROM custom_collections WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&mut *tx)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound(format!("Collection '{id}' not found")))?;
         if kind == "snapshot" {
             return Err(AppError::InvalidInput(
@@ -131,13 +131,13 @@ impl CustomCollectionsRepository {
                 continue;
             }
             sqlx::query("INSERT INTO custom_collection_documents (collection_id, document_id, ordinal) VALUES (?, ?, (SELECT COALESCE(MAX(ordinal), -1) + 1 FROM custom_collection_documents WHERE collection_id = ?)) ON CONFLICT(collection_id, document_id) DO NOTHING")
-                .bind(id).bind(document_id).bind(id).execute(&mut *tx).await?;
+                .bind(id).bind(document_id).bind(id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         sqlx::query("UPDATE custom_collections SET updated_at = ? WHERE id = ?")
             .bind(Utc::now().to_rfc3339())
             .bind(id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -148,7 +148,7 @@ impl CustomCollectionsRepository {
             sqlx::query_scalar::<_, String>("SELECT kind FROM custom_collections WHERE id = ?")
                 .bind(id)
                 .fetch_optional(&mut *tx)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound(format!("Collection '{id}' not found")))?;
         if kind == "snapshot" {
             return Err(AppError::InvalidInput(
@@ -156,13 +156,13 @@ impl CustomCollectionsRepository {
             ));
         }
         for document_id in document_ids {
-            sqlx::query("DELETE FROM custom_collection_documents WHERE collection_id = ? AND document_id = ?").bind(id).bind(document_id).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM custom_collection_documents WHERE collection_id = ? AND document_id = ?").bind(id).bind(document_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         sqlx::query("UPDATE custom_collections SET updated_at = ? WHERE id = ?")
             .bind(Utc::now().to_rfc3339())
             .bind(id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -175,7 +175,7 @@ async fn insert_memberships(tx: &mut WriteTx, id: &str, ids: &[String]) -> Resul
             continue;
         }
         sqlx::query("INSERT INTO custom_collection_documents (collection_id, document_id, ordinal) VALUES (?, ?, ?)")
-            .bind(id).bind(document_id).bind(ordinal as i64).execute(&mut **tx).await?;
+            .bind(id).bind(document_id).bind(ordinal as i64).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! Schema, row types, directory cleanup, and file-identity helpers for the
 //! passage store. Contains no SQLite pool or connection openers.
 
-use sourcework_core::shared::persistence::{PersistenceError, PersistenceErrorKind};
+use sourcework_runtime::persistence::{PersistenceError, PersistenceErrorKind};
 use sourcework_core::shared::{AppError, Result};
 use std::path::Path;
 

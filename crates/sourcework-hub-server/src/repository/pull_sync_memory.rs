@@ -39,7 +39,7 @@ use crate::scope::now_utc_millis;
 use crate::spoke_client::RemoteMemorySyncScopeSummary;
 use chrono::{DateTime, SecondsFormat, Utc};
 use sourcework_core::domain::knowledge_command::{KnowledgeKind, KnowledgeScope};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_hub::domain::{HubError, HubResult, Sensitivity};
 use sourcework_store::memory_ledger::{self, ReactivateParams};
 use sqlx::Row;

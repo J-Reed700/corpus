@@ -22,7 +22,7 @@ async fn document_text_returns_every_chunk_in_order_and_refuses_an_unfinished_im
         .bind(22_i64)
         .bind(STAMP).bind(STAMP).bind(STAMP).bind(STAMP)
         .bind("a".repeat(64)).bind("indexed")
-        .execute(&mut *tx).await?;
+        .execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for (index, content) in [
         (1_i64, "second".to_string()),
         (0, "first".to_string()),
@@ -34,7 +34,7 @@ async fn document_text_returns_every_chunk_in_order_and_refuses_an_unfinished_im
             .bind(content)
             .bind(index)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     let library = LibraryPassages::new(
@@ -58,7 +58,7 @@ async fn document_text_returns_every_chunk_in_order_and_refuses_an_unfinished_im
     sqlx::query("UPDATE documents SET status='processing' WHERE id=?")
         .bind(&document_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     assert!(library.document_text(&document_id).await.is_err());
     Ok(())

@@ -3,7 +3,7 @@
 use super::course_index::tests::indexes;
 use super::pool;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_learning::lessons::reference_collection::test_support::{
     collection_fixture, source_of,
 };

@@ -28,7 +28,7 @@ use sourcework_core::application::services::model_contract::reply::{Markers, Pla
 use sourcework_core::application::services::tool_handles::{FolderFile, SourceResult};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tracing::warn;
 

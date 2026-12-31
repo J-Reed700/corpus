@@ -12,7 +12,7 @@ use crate::curriculum::{
 use sourcework_core::domain::learning::acceptance::AcceptancePolicy;
 use sourcework_core::domain::learning::claim_review::{ClaimId, Class};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{observing, AdmissionObserver, JobContext, QueueExit};
+use sourcework_runtime::jobs::{observing, AdmissionObserver, JobContext, QueueExit};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]

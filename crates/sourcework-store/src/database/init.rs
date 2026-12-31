@@ -1,5 +1,5 @@
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub async fn initialize_database(db: &Database) -> Result<()> {
     tracing::info!("Initializing database...");

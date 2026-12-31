@@ -1,7 +1,7 @@
 //! Storage statistics queries.
 
 use crate::engine::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Get count of indexed documents.
 ///
@@ -17,7 +17,7 @@ pub async fn get_indexed_count(db: &Database) -> Result<i64> {
         "#,
     )
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     Ok(count)
@@ -32,7 +32,7 @@ pub async fn get_total_chunks(db: &Database) -> Result<i64> {
         "#,
     )
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     Ok(count)

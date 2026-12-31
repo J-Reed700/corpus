@@ -13,9 +13,9 @@ use super::sync::{self, CourseProgress};
 use super::{IndexMode, COURSE_INDEX};
 use crate::source_library::LearningSourceLibraryRepository;
 use sourcework_core::application::ports::hybrid_search::HybridSearchFactory;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
+use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, NewJob};
 use sourcework_core::shared::{AppError, Result};
 use sourcework_index::passage_index::job::build_job_config;
 use sourcework_index::passage_index::{

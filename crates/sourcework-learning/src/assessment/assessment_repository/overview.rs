@@ -11,8 +11,8 @@ use crate::persistence::now;
 use crate::quiz_bank_jobs::QUIZ_BANK;
 use crate::quiz_blueprints::{self, BlueprintProbe, BlueprintRef, CourseFacts, DesiredBlueprint};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
-use sourcework_core::shared::runtime::jobs::JobStatus;
+use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::jobs::JobStatus;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashSet;
 
@@ -42,7 +42,7 @@ async fn bank_job(
         .bind(scope_kind_name(scope.kind))
         .bind(&scope.id)
         .fetch_optional(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|r| (r.get("id"), r.get("status"))))
 }
 
@@ -94,7 +94,7 @@ impl LearningAssessmentRepository {
             .bind(scope_kind_name(scope.kind))
             .bind(&scope.id)
             .fetch_all(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .iter()
             .map(attempt)
             .collect::<Result<Vec<_>>>()?;
@@ -129,7 +129,7 @@ impl LearningAssessmentRepository {
             .bind(scope_kind_name(scope.kind))
             .bind(&scope.id)
             .fetch_optional(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let active_form_id: Option<String> = active.as_ref().map(|r| r.get("id"));
         let active_form_started_at: Option<i64> = active.as_ref().map(|r| r.get("created_at"));
         let active_form_updated_at: Option<i64> = active.as_ref().map(|r| r.get("updated_at"));
@@ -227,7 +227,7 @@ impl LearningAssessmentRepository {
         let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -487,7 +487,7 @@ impl LearningAssessmentRepository {
             "Operation ID was reused with different settings.",
         );
         if operation.seen(&mut tx).await? {
-            return tx.commit().await.map_err(AppError::from);
+            return tx.commit().await.map_err(sourcework_runtime::persistence::db_err);
         }
         Self::active_program(&mut tx, &req.program_id).await?;
         sqlx::query("INSERT INTO learning_quiz_settings(program_id,quiz_pass,test_pass,exam_pass,written_answers,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(program_id) DO UPDATE SET quiz_pass=excluded.quiz_pass,test_pass=excluded.test_pass,exam_pass=excluded.exam_pass,written_answers=excluded.written_answers,updated_at=excluded.updated_at")
@@ -498,9 +498,9 @@ impl LearningAssessmentRepository {
             .bind(i64::from(s.written_answers))
             .bind(now())
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         operation.record(&mut tx, &()).await?;
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// The course's module outcomes, created from the modules' outcome lists
@@ -528,7 +528,7 @@ impl LearningAssessmentRepository {
         sqlx::query("SELECT * FROM learning_outcome_definitions WHERE program_id=? ORDER BY module_id,ordinal,id")
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| {
                 Ok(LearningOutcomeDefinitionDto {
@@ -551,7 +551,7 @@ impl LearningAssessmentRepository {
         sqlx::query("SELECT * FROM learning_evidence_events WHERE program_id=? ORDER BY observed_at DESC,id")
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| {
                 Ok(LearningEvidenceEventDto {
@@ -578,7 +578,7 @@ impl LearningAssessmentRepository {
         sqlx::query("SELECT * FROM learning_follow_up_recommendations WHERE program_id=? ORDER BY created_at DESC,id")
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .into_iter()
             .map(|r| {
                 Ok(LearningFollowUpRecommendationDto {

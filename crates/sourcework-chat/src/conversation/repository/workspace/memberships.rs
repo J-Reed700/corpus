@@ -1,6 +1,6 @@
 use super::*;
 use crate::conversation::repository::space_rows::ConversationSpaceMemberRow;
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 struct DocumentSpaceMembershipRow {

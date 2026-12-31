@@ -5,7 +5,7 @@ use crate::recall::{
     study_dto::CreateInterviewStudyDeckRequestDto, study_repository::StudyRepository,
     study_service::create_interview_deck,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn save_request(program_id: &str, revision: i64) -> SaveLearningPracticeProfileRequestDto {
     SaveLearningPracticeProfileRequestDto {
@@ -164,7 +164,7 @@ async fn save_interview(
         .bind(&program.summary.id)
         .bind(lesson)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let plan = json!({
         "companyName": "A company",
         "targetRole": "Backend engineer",
@@ -183,7 +183,7 @@ async fn save_interview(
         .bind(&activity_id)
         .bind(plan.to_string())
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(activity_id)
 }
 

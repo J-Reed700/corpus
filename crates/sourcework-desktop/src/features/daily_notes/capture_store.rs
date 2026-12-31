@@ -13,8 +13,8 @@ use sourcework_core::application::contracts::notes::WorkspaceNoteDto;
 use sourcework_core::application::contracts::notes::WorkspaceNoteRecord;
 use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::now_db_timestamp;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::timestamps::now_db_timestamp;
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 async fn capture_target(
     tx: &mut WriteTx,
@@ -28,7 +28,7 @@ async fn capture_target(
             .bind(id)
             .try_map(note_from_row)
             .fetch_optional(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         // A removed explicit destination must not silently send the capture elsewhere.
         return row
             .map(row_to_dto)
@@ -42,7 +42,7 @@ async fn capture_target(
         .bind(journal_id)
         .try_map(note_from_row)
         .fetch_optional(&mut **tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     {
         return Ok((row_to_dto(row)?, false));
     }
@@ -115,7 +115,7 @@ pub(super) async fn quick_capture(
     let snippet = capture_snippet(content)?;
     let mut tx = db.begin_write().await?;
     let journal_id: Option<String> = sqlx::query_scalar("SELECT j.id FROM journals j LEFT JOIN daily_notes_workspace n ON n.journal_id = j.id WHERE j.is_archived = 0 GROUP BY j.id ORDER BY MAX(n.updated_at) DESC, j.sort_order, j.created_at, j.id LIMIT 1")
-        .fetch_optional(&mut *tx).await?;
+        .fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (mut note, created) = capture_target(&mut tx, title, journal_id.as_deref(), None).await?;
     let (snippet, incoming_sources) =
         append_sources_and_remap_citations(&note.sources, snippet, sources);

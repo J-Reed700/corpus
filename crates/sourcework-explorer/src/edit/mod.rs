@@ -42,6 +42,7 @@ use sourcework_core::domain::file_edit::{
 };
 use sourcework_core::shared::fs::scope::Scope;
 use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::fs::ScopedPathOpenExt;
 use std::fs::{File, Permissions};
 use std::io::Write;
 use std::path::{Path, PathBuf};

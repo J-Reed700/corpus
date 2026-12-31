@@ -14,7 +14,7 @@ use crate::scope::{
     decode_recall_cursor, encode_recall_cursor, parse_timestamp, required_timestamp,
     sensitivity_rank, sound_row, vault_ids_json,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, FactKind, FactScope, GrantableSensitivity, HubError, HubResult, InstanceId, ListPage,
     MemoryFact, MemoryId, Provenance, RecallQuery, Trust, Validity, VaultId, VaultSelector,

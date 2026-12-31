@@ -1,28 +1,21 @@
-//! The database and its units of work, the error they report, and pure
-//! formatting helpers shared by persistence implementations.
-
-mod driver_error;
+//! Pure persistence formatting, pagination, and encoding helpers shared across
+//! layers without depending on a database driver.
+//!
+//! Concrete SQLite pools, transactions, and `PersistenceError` live in
+//! `sourcework-runtime::persistence`.
 
 pub mod bind_limit;
-pub mod columns;
-pub mod database;
 pub mod embedding_encoding;
-pub mod error;
-pub mod maintenance;
 pub mod page;
 pub mod sql_like;
 pub mod timestamps;
-pub mod transactions;
-mod write_turns;
-pub use database::{open_to_change, open_to_read, Database};
-pub use error::{PersistenceError, PersistenceErrorKind};
+
 pub use page::Page;
-pub use transactions::{ReadTx, Reading, WriteTx};
-#[cfg(test)]
-mod database_tests;
-#[cfg(test)]
-mod error_tests;
+
+/// SQLite query used by read units to assert no rows were modified during a
+/// read-only transaction. Shared here so test query counters in `sourcework-core`
+/// exclude this bookkeeping query without depending on `sqlx`.
+pub const CHANGED_ROWS: &str = "SELECT total_changes()";
+
 #[cfg(test)]
 mod page_tests;
-#[cfg(test)]
-mod transactions_tests;

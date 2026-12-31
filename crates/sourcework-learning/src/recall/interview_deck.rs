@@ -13,7 +13,7 @@ use crate::practice::{
     practical_generation::INTERVIEW_PLAN_FILE_PATH,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, ReadTx};
+use sourcework_runtime::persistence::{Database, ReadTx};
 use std::collections::HashMap;
 
 fn decode<T: serde::de::DeserializeOwned>(content: &str, what: &str) -> Result<T> {
@@ -507,11 +507,11 @@ mod tests {
     ) -> Result<()> {
         sqlx::query("INSERT INTO learning_practical_activities(id,program_id,lesson_id,kind,title,brief,status,practice_mode,allowed_aids_json,outcome_ids_json,source_version_ids_json,rubric_json,runtime_kind,generator_model,created_at,updated_at) VALUES(?,'program','lesson',?,'Acme loop','',?,'practice','[]','[]','[]','[]','none','model',0,0)")
             .bind(id).bind(kind).bind(status)
-            .execute(pool).await?;
+            .execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, (path, role, content)) in files.iter().enumerate() {
             sqlx::query("INSERT INTO learning_practical_files(activity_id,ordinal,path,role,content,content_sha256,editable) VALUES(?,?,?,?,?,'sha',0)")
                 .bind(id).bind(ordinal as i64).bind(*path).bind(*role).bind(content)
-                .execute(pool).await?;
+                .execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         Ok(())
     }
@@ -523,7 +523,7 @@ mod tests {
         // Only the rows `load` reads; their program, lesson and source library are not under test.
         sqlx::query("PRAGMA foreign_keys=OFF")
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let json = |value: serde_json::Result<String>| {
             value.map_err(|error| AppError::Serialization(error.to_string()))
         };
@@ -546,7 +546,7 @@ mod tests {
         )
         .await?;
         sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,publisher,requested_url,resolved_url,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at) VALUES('v1','program','s1',1,'Acme engineering blog',NULL,'https://acme.example.com/requested','https://acme.example.com/blog','text','text','sha',1,0,'test',0)")
-            .execute(&pool).await?;
+            .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let material = load(&database, "program", "ready").await?;
         assert_eq!(material.title, "Acme loop");
@@ -619,7 +619,7 @@ mod tests {
         let database = Database::new(pool.clone());
         sqlx::query("PRAGMA foreign_keys=OFF")
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let plan = serde_json::to_string(&plan())
             .map_err(|error| AppError::Serialization(error.to_string()))?;
         save(
@@ -645,7 +645,7 @@ mod tests {
             .bind(interview)
             .bind(&first.cards[0].id)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let ids = |deck: &StudyDeckDto| {
             deck.cards
                 .iter()

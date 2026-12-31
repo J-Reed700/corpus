@@ -4,8 +4,8 @@
 
 use crate::repository::{ledger_apply, proposal_store, pull_sync_memory, pull_sync_store};
 use chrono::Utc;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     AcceptedChange, ClientId, FactKind, FactScope, HubError, InstanceId, OperationId, Proposal,
     ProposalId, ProposalPayload, ProposalState, Provenance, Trust, Validity, VaultId,

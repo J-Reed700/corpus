@@ -9,7 +9,7 @@ pub use super::pull_sync_memory::{
 use super::spoke_store::{self, MemoryForwarding};
 use crate::scope::{now_utc_millis, sensitivity_rank};
 use crate::spoke_client::is_same_hub;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_hub::domain::{HubError, HubResult, Sensitivity, Trust};
 use sqlx::Row;
 use std::str::FromStr;

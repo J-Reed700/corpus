@@ -7,7 +7,7 @@
 //! data modules, so what the binding and the turn read lives here.
 
 use sourcework_core::domain::git_review::ReviewId;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 
 fn db_error<E: std::fmt::Display>(action: &'static str) -> impl Fn(E) -> AppError {

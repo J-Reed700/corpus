@@ -14,7 +14,7 @@
 use sourcework_core::application::ports::llm_port::estimate_tokens;
 use sourcework_core::domain::conversation::memory::{compute_digest, MEMORY_SCHEMA_VERSION};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::Row;
 use std::collections::BTreeSet;
 use uuid::Uuid;

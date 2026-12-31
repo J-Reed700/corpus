@@ -10,7 +10,7 @@ use crate::assessment_engine::{LearningBlueprintRequirement, LearningItemFormat}
 use crate::dto::{LearningQuizScopeDto, LearningQuizScopeKind, LearningQuizSettingsDto};
 use crate::persistence::{decode, encode, now};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::SqliteConnection;
 use std::collections::{BTreeSet, HashSet};
 

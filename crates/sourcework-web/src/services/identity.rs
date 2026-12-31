@@ -293,7 +293,7 @@ pub fn declared_client_headers(contact: Option<&str>, accept: &'static str) -> H
 /// Does **not** set `User-Agent`: each request carries its identity's headers
 /// ([`browser_headers`], [`search_headers`] or [`declared_client_headers`]).
 pub fn client_builder() -> reqwest::ClientBuilder {
-    sourcework_core::shared::http::reqwest_client_builder().cookie_store(false)
+    sourcework_http::reqwest_client_builder().cookie_store(false)
 }
 
 #[cfg(test)]

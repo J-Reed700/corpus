@@ -6,7 +6,7 @@ use crate::repository::staging_store;
 use async_trait::async_trait;
 use chrono::Utc;
 use sha2::{Digest, Sha256};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     BlobPresence, ClientId, ContentDigest, HubError, HubResult, StagedBlob, DEFAULT_MAX_BLOB_BYTES,
     DEFAULT_STAGING_QUOTA_BYTES,
@@ -560,7 +560,7 @@ mod sweep_lock_tests {
 
     #[tokio::test]
     async fn sweep_respects_commit_lock_and_preserves_concurrently_re_staged_blob() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool);

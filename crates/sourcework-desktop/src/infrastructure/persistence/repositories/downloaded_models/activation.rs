@@ -6,8 +6,8 @@ use tracing::{error, info, warn};
 use sourcework_core::domain::models::downloaded::DownloadedModel;
 use sourcework_core::domain::value_objects::ArtifactIdentity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::PersistenceError;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::PersistenceError;
+use sourcework_runtime::persistence::WriteTx;
 
 use super::rows::{build_model_select_query, DownloadedModelRecord};
 use super::{is_downloaded_in, model_by_model_id, DownloadedModelRepository};

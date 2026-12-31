@@ -5,7 +5,7 @@ use crate::{
     dto::AcceptLearningProgramRequestDto,
     plan_dto::{LearningGenerationJobActionRequestDto, StartLearningGenerationJobRequestDto},
 };
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStore, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobRuntime, JobStore, RecoveryPolicy};
 
 /// Model use is the inference scheduler's to limit; the course's setup lock
 /// keeps the lessons of one course off the same sources and snapshot.

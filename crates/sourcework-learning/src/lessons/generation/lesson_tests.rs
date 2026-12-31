@@ -759,8 +759,8 @@ async fn prompt_snapshot_lesson_writer() -> Result<()> {
     };
     use crate::plan_dto::StartLearningGenerationJobRequestDto;
     use crate::repository::LearningRepository;
-    use sourcework_core::shared::persistence::Database;
-    use sourcework_core::shared::runtime::jobs::{JobContext, JobStore};
+    use sourcework_runtime::persistence::Database;
+    use sourcework_runtime::jobs::{JobContext, JobStore};
     let pool = crate::tests::pool().await?;
     let db = Database::new(pool.clone());
     let repo = LearningRepository::new(db.clone());

@@ -8,7 +8,7 @@ use crate::repository::{staging_store, waiting_documents};
 use async_trait::async_trait;
 use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, Denied, DocumentRef, HubError, HubResult, ImportReceipt, ImportRequest, InstanceId,
     Trust, VaultId,

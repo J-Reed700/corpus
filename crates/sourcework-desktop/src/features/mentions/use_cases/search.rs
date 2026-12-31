@@ -14,7 +14,7 @@ use crate::features::mentions::dto::SearchMentionsResultDto;
 use crate::features::mentions::mapper::MentionMapper;
 use sourcework_core::application::ports::MentionSearchPort;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 use std::sync::Arc;
 
 pub struct SearchMentionsUseCase {

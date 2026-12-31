@@ -1,7 +1,7 @@
 //! Each folder change lands as one unit of work, and what it checks is
 //! checked once the write lock is the writer's own.
 use crate::{folders, repository};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::time::Duration;
@@ -11,12 +11,12 @@ const ROOT: &str = "/w/a";
 async fn database() -> (SqlitePool, Database, tempfile::TempDir) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("explorer.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(
             &path,
         ))
         .await

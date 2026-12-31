@@ -9,8 +9,8 @@ use crate::features::search::trait_def::HybridSearchUseCaseFactory;
 use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_index::passage_index::testing::FakeEmbedder;
 use sourcework_index::passage_index::EmbedderSource;
 use std::path::{Path, PathBuf};
@@ -60,7 +60,7 @@ async fn removing_a_folder_keeps_its_threads_unless_asked() {
     let home = canonical.join("home").join("me");
     std::fs::create_dir_all(&home).unwrap();
 
-    let jobs_pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let jobs_pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let jobs = JobRuntime::with_poll_interval(Database::new(jobs_pool), Duration::from_millis(50));

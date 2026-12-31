@@ -5,7 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 
 pub mod document_scope;
 pub mod file_library;

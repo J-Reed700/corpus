@@ -4,7 +4,7 @@ use sourcework_core::application::ports::file_library::FileLibraryPort;
 use sourcework_core::application::ports::SettingsRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::resolved_or_ancestor;
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 use std::path::{Path, MAIN_SEPARATOR};
 use std::sync::Arc;
 
@@ -93,7 +93,7 @@ impl FileLibraryPort for SqliteFileLibrary {
         let rows = sqlx::query_as::<_, FolderRow>(FOLDERS)
             .bind(folders)
             .fetch_all(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -120,7 +120,7 @@ impl FileLibraryPort for SqliteFileLibrary {
         .bind(scope.start)
         .bind(scope.end)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(documents)
     }
@@ -128,7 +128,7 @@ impl FileLibraryPort for SqliteFileLibrary {
     async fn indexing_activities(&self, limit: usize) -> Result<Vec<IndexingActivity>> {
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query_as::<_, ActivityRow>("SELECT d.id, d.file_path as file_path, d.status, d.indexed_at as timestamp FROM documents d ORDER BY d.indexed_at DESC LIMIT ?")
-            .bind(Page::first(limit)?.sql_limit()).fetch_all(&mut *read).await?;
+            .bind(Page::first(limit)?.sql_limit()).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
             .into_iter()
@@ -155,7 +155,7 @@ mod tests {
 
     /// A library whose watched folders are `folders`, with three documents.
     async fn library(folders: &[String]) -> (SqlitePool, SqliteFileLibrary) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         // Bound rather than inlined: a Windows path is full of backslashes,

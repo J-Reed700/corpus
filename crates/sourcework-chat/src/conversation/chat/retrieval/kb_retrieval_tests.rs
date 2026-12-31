@@ -6,7 +6,7 @@ use sourcework_core::application::contracts::search::{
 };
 use sourcework_core::application::ports::hybrid_search::HybridSearchTrait;
 use sourcework_core::domain::qa::hyde::HyDEInterpretation;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 /// Finds the same passages for every query and reranks by reversing the

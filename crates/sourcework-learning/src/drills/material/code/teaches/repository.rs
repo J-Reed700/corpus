@@ -2,7 +2,7 @@
 
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// A verdict to store for a lesson.
 pub(super) struct Verdict<'a> {
@@ -30,7 +30,7 @@ pub(super) async fn teaches_on(
     .bind(lesson_id)
     .bind(basis)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(teaches.map(|teaches| teaches != 0))
 }
@@ -52,5 +52,5 @@ pub(super) async fn record(database: &Database, verdict: &Verdict<'_>) -> Result
     .execute(&mut *tx)
     .await
     .map(drop)?;
-    tx.commit().await.map_err(AppError::from)
+    tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
 }

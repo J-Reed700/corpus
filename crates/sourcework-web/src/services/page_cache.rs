@@ -506,7 +506,7 @@ fn lookup_key(url: &Url, as_of: Option<NaiveDate>) -> String {
 }
 
 fn normalize(url: &str) -> String {
-    sourcework_core::shared::http::url_identity::identity(url)
+    sourcework_http::url_identity::identity(url)
 }
 
 #[cfg(test)]

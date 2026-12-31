@@ -7,7 +7,7 @@ use super::support::{
 use crate::drills::lesson::LessonContext;
 use crate::tests::pool;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 async fn a_lesson_is_read_with_its_course_its_module_and_its_own_details() -> Result<()> {

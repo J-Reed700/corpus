@@ -6,7 +6,7 @@ use crate::curriculum::LearningGenerationJob;
 use crate::persistence::hash;
 use crate::plan_dto::LearningGenerationJobActionRequestDto;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::{JobStatus, JobStore};
+use sourcework_runtime::jobs::{JobStatus, JobStore};
 
 impl LearningCurriculumRepository {
     /// Moves a queued pending lesson-preparation job to the front of its course
@@ -83,5 +83,5 @@ pub(crate) async fn lesson_rank_in(
     .bind(lesson_id)
     .fetch_optional(connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }

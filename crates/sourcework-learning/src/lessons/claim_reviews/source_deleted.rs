@@ -10,7 +10,7 @@ use sourcework_core::domain::learning::claim_review::{
     LessonReview, LessonReviewState, NewInformation, ReopenCause, SourceChange,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 use super::repository::{append_in, bump_revision, check_revision, load_in, reviews};
 use super::trust_changed::machine;

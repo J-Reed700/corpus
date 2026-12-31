@@ -11,7 +11,7 @@ use std::path::{Path, MAIN_SEPARATOR};
 
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::roots::former::{self, FolderMove};
-use sourcework_core::shared::persistence::{open_to_change, Database};
+use sourcework_runtime::persistence::{open_to_change, Database};
 use sqlx::{AssertSqlSafe, SqliteConnection};
 
 /// Columns that hold prose, never a path.
@@ -92,7 +92,7 @@ async fn text_columns(tx: &mut SqliteConnection) -> Result<Vec<(String, String)>
     )
     .bind(PROSE_COLUMN)
     .fetch_all(tx)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// One pass over a column that most often holds no such path, in place of
@@ -115,7 +115,7 @@ async fn mentions_any(
     for name in names {
         query = query.bind(name);
     }
-    Ok(query.fetch_one(tx).await?)
+    Ok(query.fetch_one(tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn update_column(
@@ -134,7 +134,7 @@ async fn update_column(
     .bind(to)
     .bind(MAIN_SEPARATOR.to_string())
     .execute(&mut *tx)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .rows_affected();
     for end in [MAIN_SEPARATOR, '"'] {
         changed += sqlx::query(AssertSqlSafe(format!(
@@ -144,7 +144,7 @@ async fn update_column(
         .bind(json_start(from, end)?)
         .bind(json_start(to, end)?)
         .execute(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .rows_affected();
     }
     Ok(changed)
@@ -312,7 +312,7 @@ mod tests {
     /// Triggers and checks in the real schema must let the update through.
     #[tokio::test]
     async fn the_real_schema_accepts_the_update() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let moves = [home_move()];

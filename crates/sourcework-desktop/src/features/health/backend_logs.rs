@@ -19,7 +19,7 @@ use std::path::Path;
 use crate::features::health::plugin::types::{BackendLogEntry, BackendLogLevel};
 use crate::infrastructure::observability::tracing::{daily_log_files, log_directory};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 
 /// Bytes read from the end of each file, so a large log costs a bounded read.
 const TAIL_BYTES: u64 = 512 * 1024;

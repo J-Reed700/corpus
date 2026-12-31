@@ -13,7 +13,7 @@
 
 use super::scope_sql::push_document_scope;
 use crate::scope::parse_trust;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{EvidenceRef, HubError, HubResult, Sensitivity, Trust};
 use sourcework_hub::policy::EffectiveScope;
 use sqlx::{QueryBuilder, Row, Sqlite};

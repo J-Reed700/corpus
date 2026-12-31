@@ -31,7 +31,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::IngestedDocumentStorePort;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -195,7 +195,7 @@ impl IndexStorageTrait for IndexStorage {
         )
         .bind(document_id)
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(ids)
     }

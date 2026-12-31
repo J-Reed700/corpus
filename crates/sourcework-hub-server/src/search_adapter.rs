@@ -27,7 +27,7 @@ use sourcework_core::shared::constants::{
     DEFAULT_KEYWORD_FUSION_WEIGHT, DEFAULT_VECTOR_FUSION_WEIGHT,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Degradation, GrantableSensitivity, HubError, HubResult, InstanceId, Passage, PassageQuery,
     SearchPage, Sensitivity, VaultId, VaultSelector,

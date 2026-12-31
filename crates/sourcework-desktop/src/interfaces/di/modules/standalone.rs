@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 
 use crate::features::embedding::llama_cpp::{
     EmbeddingHeader, EmbeddingLaunch, EmbeddingServerStarter, LlamaEmbeddingService,
@@ -112,7 +112,7 @@ impl StandaloneServers {
         let child = Arc::new(parking_lot::Mutex::new(child));
         self.children.lock().push(Arc::clone(&child));
         let endpoint = format!("http://127.0.0.1:{port}");
-        let http = sourcework_core::shared::http::loopback_client_builder()
+        let http = sourcework_http::loopback_client_builder()
             .build()
             .map_err(|e| {
                 AppError::ModelLoadFailed(format!("No HTTP client: {}", WithCauses(&e)))

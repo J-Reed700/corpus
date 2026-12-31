@@ -118,9 +118,9 @@ async fn fetch_models(
                 "{label} {reason} (HTTP {status})"
             )));
         }
-        let value = sourcework_core::shared::http::read_json_bounded::<serde_json::Value>(
+        let value = sourcework_http::read_json_bounded::<serde_json::Value>(
             response,
-            sourcework_core::shared::http::MAX_METADATA_BODY_BYTES,
+            sourcework_http::MAX_METADATA_BODY_BYTES,
         )
         .await
         .map_err(|_| AppError::Network(format!("{label} returned an invalid model list")))?;

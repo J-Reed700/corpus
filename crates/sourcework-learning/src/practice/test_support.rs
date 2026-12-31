@@ -5,7 +5,7 @@
 use crate::dto::AcceptLearningProgramRequestDto;
 use crate::repository::LearningRepository;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 pub fn id() -> String {
@@ -38,7 +38,7 @@ pub async fn fixture_on_pool(
         .bind("Use the module idea in a practical setting.")
         .bind(chrono::Utc::now().timestamp_millis())
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok((pool, program_id, lesson_id, outcome_id))
 }
 

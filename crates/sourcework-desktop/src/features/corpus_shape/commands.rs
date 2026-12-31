@@ -20,7 +20,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_index::corpus_shape::entity::{Cluster, ClusterRun};
 use sourcework_index::corpus_shape::labeling::RepresentativeDoc;
 use sourcework_index::corpus_shape::repository::SqliteClusterRepository;

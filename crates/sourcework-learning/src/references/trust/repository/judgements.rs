@@ -1,5 +1,5 @@
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 /// What a claim's re-profile reads: its statement and where it sits.
@@ -23,7 +23,7 @@ pub(in crate::references::trust) async fn active_version_id(
     .bind(program_id)
     .bind(source_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(version.flatten())
 }
@@ -40,16 +40,16 @@ pub(in crate::references::trust) async fn claim_context(
     .bind(claim_id)
     .bind(program_id)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     let Some(row) = row else {
         return Ok(None);
     };
     Ok(Some(ClaimContext {
-        statement: row.try_get("statement")?,
-        unit_index: row.try_get("unit_index")?,
-        sections: row.try_get("sections")?,
-        lesson_title: row.try_get("lesson_title")?,
-        goal: row.try_get("goal")?,
+        statement: row.try_get("statement").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        unit_index: row.try_get("unit_index").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        sections: row.try_get("sections").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        lesson_title: row.try_get("lesson_title").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+        goal: row.try_get("goal").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     }))
 }

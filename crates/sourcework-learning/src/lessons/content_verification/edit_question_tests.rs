@@ -29,7 +29,7 @@ use sourcework_core::domain::learning::claim_review::{
     Actor, CheckResult, ClaimEvent, ClaimId, ClaimLedgerEntry, ClaimLocation, ClaimState,
     EventProvenance, Ledger, UnitKind,
 };
-use sourcework_core::shared::edits::{
+use sourcework_runtime::edits::{
     ContentEditOutcome, ContentEditPreview, ContentEditRequest, EditOp, EditSource, EditableContent,
 };
 use sourcework_core::shared::error::{AppError, Result};
@@ -198,7 +198,7 @@ async fn published() -> Result<Course> {
     .bind("Read a header row")
     .bind("Read a header row with DictReader")
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut items: Vec<BankItem> = [spec0(), spec1(), spec2()]
         .iter()
         .map(|spec| bank_item(&outcome, spec))
@@ -259,7 +259,7 @@ async fn rows(course: &Course) -> Result<Vec<Row>> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn question_ids(course: &Course) -> Result<Vec<String>> {
@@ -268,7 +268,7 @@ async fn question_ids(course: &Course) -> Result<Vec<String>> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn stored_report(course: &Course) -> Result<(String, String)> {
@@ -278,7 +278,7 @@ async fn stored_report(course: &Course) -> Result<(String, String)> {
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 #[derive(Debug, PartialEq)]
@@ -786,7 +786,7 @@ async fn a_question_changed_since_it_was_opened_is_refused_and_nothing_is_writte
     .bind(&course.lesson_id)
     .bind(P0)
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let seen = snapshot(&course).await?;
 
     let result = course
@@ -878,7 +878,7 @@ async fn a_lesson_still_being_prepared_is_refused() -> Result<()> {
     let course = published().await?;
     let job: String = sqlx::query_scalar("SELECT id FROM jobs LIMIT 1")
         .fetch_one(&course.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "INSERT INTO learning_lesson_reviews (lesson_id, program_id, job_id, state, draft_sha256, checker_model, opened_at, updated_at) \
          VALUES (?, ?, ?, 'needs_review', 'sha', 'fixture', 1, 1) \
@@ -888,7 +888,7 @@ async fn a_lesson_still_being_prepared_is_refused() -> Result<()> {
     .bind(&course.program_id)
     .bind(&job)
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let seen = snapshot(&course).await?;
 
     let result = try_edit(&course, 0, vec![replace("/prompt", NEW_PROMPT)]).await;
@@ -1068,7 +1068,7 @@ async fn give_the_first_question_its_reasons(course: &Course) -> Result<()> {
     .bind(&course.lesson_id)
     .bind(P0)
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -1192,7 +1192,7 @@ async fn set_status(course: &Course, prompt: &str, status: &str) -> Result<()> {
     .bind(&course.lesson_id)
     .bind(prompt)
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -1202,7 +1202,7 @@ async fn statuses(course: &Course) -> Result<Vec<String>> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 #[tokio::test]
@@ -1251,7 +1251,7 @@ async fn held(course: &Course) -> Result<Vec<Held>> {
     )
     .bind(&course.lesson_id)
     .fetch_all(&course.pool)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 async fn add_question(course: &Course, spec: &QuestionSpec<'_>) -> Result<()> {
@@ -1261,7 +1261,7 @@ async fn add_question(course: &Course, spec: &QuestionSpec<'_>) -> Result<()> {
     .bind(&course.program_id)
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut entry = bank_item(&outcome, spec);
     entry.lesson_id = Some(course.lesson_id.clone());
     let mut tx = course.db.begin_write().await?;
@@ -1558,7 +1558,7 @@ async fn a_save_whose_example_cannot_be_recorded_writes_nothing() -> Result<()> 
         "CREATE TRIGGER refuse_for_test BEFORE INSERT ON learning_checker_examples BEGIN SELECT RAISE(ABORT, 'refused for the test'); END",
     )
     .execute(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let result = try_edit(&course, 0, vec![replace("/prompt", NEW_PROMPT)]).await;
 

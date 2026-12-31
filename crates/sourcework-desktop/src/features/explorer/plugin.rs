@@ -51,7 +51,7 @@ async fn open_safe_explorer_scope(
 }
 
 async fn is_known_explorer_root(
-    database: &sourcework_core::shared::persistence::Database,
+    database: &sourcework_runtime::persistence::Database,
     canonical_root: &str,
 ) -> Result<bool, ApiError> {
     folders::is_known(database, canonical_root)
@@ -78,7 +78,7 @@ async fn is_authorized_explorer_root(
 /// via the native OS picker).
 #[cfg(test)]
 async fn open_known_explorer_scope_for_db(
-    database: &sourcework_core::shared::persistence::Database,
+    database: &sourcework_runtime::persistence::Database,
     data_dir: std::path::PathBuf,
     root: String,
 ) -> Result<Scope, ApiError> {
@@ -519,12 +519,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sourcework_core::shared::ErrorCode;
 
     #[tokio::test]
     async fn explorer_known_scope_rejects_unopened_and_app_data_and_allows_known_folder() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool);

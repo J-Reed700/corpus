@@ -76,7 +76,7 @@ async fn ordinal_of(
     .bind(form_id)
     .bind(item_id)
     .fetch_optional(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| invalid("That question is not part of this quiz."))
 }
 
@@ -88,7 +88,7 @@ impl LearningAssessmentRepository {
         let rows = sqlx::query("SELECT * FROM learning_assessment_grade_contests WHERE form_id=?")
             .bind(form_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut contests = HashMap::new();
         for row in rows {
             let first: KeptGrade = decode(row.get("first_results_json")).unwrap_or_default();
@@ -150,7 +150,7 @@ impl LearningAssessmentRepository {
             .bind(ordinal)
             .bind(&req.program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| invalid("This answer has no grade to contest yet."))?;
         if !matches!(
             result.get::<String, _>("grade_status").as_str(),
@@ -164,7 +164,7 @@ impl LearningAssessmentRepository {
             .bind(&req.form_id)
             .bind(ordinal)
             .fetch_optional(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let rationale_json: String = result.get("rationale_json");
         let first = KeptGrade {
             rationale: decode(&rationale_json).ok(),
@@ -183,7 +183,7 @@ impl LearningAssessmentRepository {
                     .bind(json(&first)?)
                     .bind(now())
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 id
             }
             // A regrade that failed may be asked for again.
@@ -193,12 +193,12 @@ impl LearningAssessmentRepository {
                     .bind(&req.form_id)
                     .bind(ordinal)
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 sqlx::query_scalar("SELECT id FROM learning_assessment_grade_contests WHERE form_id=? AND item_ordinal=?")
                     .bind(&req.form_id)
                     .bind(ordinal)
                     .fetch_one(&mut *tx)
-                    .await?
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             }
             Some(_) => return Err(invalid("This grade was already contested.")),
         };
@@ -220,7 +220,7 @@ impl LearningAssessmentRepository {
         let row = sqlx::query("SELECT form_id,item_ordinal,note FROM learning_assessment_grade_contests WHERE id=? AND status='open'")
             .bind(contest_id)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(row.map(|r| ContestInput {
             form_id: r.get("form_id"),
@@ -241,7 +241,7 @@ impl LearningAssessmentRepository {
         let contest = sqlx::query("SELECT form_id,item_ordinal,first_score FROM learning_assessment_grade_contests WHERE id=? AND status='open'")
             .bind(contest_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Open contest not found".into()))?;
         let form_id: String = contest.get("form_id");
         let ordinal: i64 = contest.get("item_ordinal");
@@ -253,7 +253,7 @@ impl LearningAssessmentRepository {
                     .bind(now())
                     .bind(contest_id)
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
             Regrade::Graded {
                 fraction,
@@ -277,7 +277,7 @@ impl LearningAssessmentRepository {
                     .bind(now())
                     .bind(contest_id)
                     .execute(&mut *tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 if revised {
                     sqlx::query("UPDATE learning_assessment_item_results SET score=?,correct=?,grade_status=?,feedback=?,points_earned=?*points_possible,rationale_json=? WHERE form_id=? AND item_ordinal=?")
                         .bind(fraction)
@@ -289,12 +289,12 @@ impl LearningAssessmentRepository {
                         .bind(&form_id)
                         .bind(ordinal)
                         .execute(&mut *tx)
-                        .await?;
+                        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                     Self::finalize_in(&mut tx, &form_id).await?;
                 }
             }
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 
     /// Count an item as right after its regrade was upheld. Labelled, kept
@@ -328,7 +328,7 @@ impl LearningAssessmentRepository {
             .bind(ordinal)
             .bind(&req.program_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if changed.rows_affected() != 1 {
             return Err(invalid(
                 "An override is possible only after a regrade upheld the grade.",
@@ -338,7 +338,7 @@ impl LearningAssessmentRepository {
             .bind(&req.form_id)
             .bind(ordinal)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Self::record_override_evidence_in(&mut tx, &req.form_id, ordinal).await?;
         Self::finalize_in(&mut tx, &req.form_id).await?;
         operation.record(&mut tx, &()).await?;
@@ -383,7 +383,7 @@ impl LearningAssessmentRepository {
         .bind(&req.form_id)
         .bind(ordinal)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !parse_format(&format)?.is_keyed() {
             return Err(invalid(
                 "Written answers are contested, not reported: use “I think I was right”.",
@@ -397,7 +397,7 @@ impl LearningAssessmentRepository {
             .bind(req.note.trim())
             .bind(now())
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         super::bank::mark_candidate_reported_in(&mut tx, &req.item_id, &req.program_id).await?;
         operation.record(&mut tx, &()).await?;
         tx.commit().await?;

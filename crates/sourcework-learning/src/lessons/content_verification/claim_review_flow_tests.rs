@@ -30,7 +30,7 @@ use sourcework_core::application::ports::{
     ReferenceSnapshot, ReferenceSnapshotPort, WebServiceTrait,
 };
 use sourcework_core::domain::learning::claim_review::{ClaimId, ClaimState, LessonReviewState};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PAGE_URL: &str = "https://docs.example.org/csv/dictreader-buffering";

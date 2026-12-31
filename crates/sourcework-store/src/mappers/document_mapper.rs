@@ -17,7 +17,7 @@ use sourcework_core::domain::entities::document::{
     Category, Document as DomainDocument, DocumentStatus, Language, StoredDocument,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 use sourcework_core::shared::types::{DocumentId, ValidatedFilePath};
 use std::path::PathBuf;
 

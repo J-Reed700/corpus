@@ -8,7 +8,7 @@ use sourcework_core::domain::conversation::{
     MessageRole,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::timestamps::parse_db_timestamp;
+use sourcework_runtime::persistence::timestamps::parse_db_timestamp;
 use sourcework_core::shared::types::ConversationId;
 use std::str::FromStr;
 

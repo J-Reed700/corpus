@@ -8,7 +8,7 @@ use sourcework_core::application::ports::{
     EmbeddingModelLoadPort, EmbeddingPort, UnavailableEmbedding,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::{Arc, OnceLock};
 use tracing::warn;
 

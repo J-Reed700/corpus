@@ -18,8 +18,8 @@ pub use ai::{
     model_file_inspector, model_storage, ocr_port, transcription_port,
 };
 pub use chat::{
-    chat_images, conversation_context, conversation_copies, conversation_history_port,
-    conversation_memory, conversation_names, conversation_repository, turn_source,
+    chat_images, conversation_context, conversation_history_port, conversation_memory,
+    conversation_names, conversation_repository, turn_source,
 };
 pub use review::{forge, git_repository, review_document, text_diff};
 pub use search::{
@@ -56,7 +56,6 @@ pub use content_addressed_storage_port::{
     ContentAddressedStoragePort, ImportedBlob, NamedBlobAdoption, RetainReason,
 };
 pub use content_extraction_port::{ContentExtractionPort, ExtractedContentData};
-pub use conversation_copies::ConversationCopies;
 pub use conversation_history_port::ConversationHistoryPort;
 pub use conversation_memory::{
     CommittedMemorySnapshot, ConversationMemoryPort, ConversationMemoryReadPort,

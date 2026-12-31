@@ -33,7 +33,7 @@ pub use job::{PassRequest, KIND};
 
 use futures::future::BoxFuture;
 use sourcework_core::application::ports::llm_port::PinnedModel;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_core::shared::Result;
 use std::sync::{Arc, OnceLock};
 

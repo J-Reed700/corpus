@@ -9,7 +9,7 @@ use super::repository::SqliteSourceTrustStore;
 use crate::dto::{LearningSiteTrustOverrideDto, LearningTrackRecordDto};
 use sourcework_core::domain::provenance::TrustOverride;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 fn site_of(entry: &TrustOverride) -> Option<&str> {

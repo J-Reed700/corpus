@@ -6,7 +6,7 @@
 //! cross-feature dependencies or holding reference cycles back to `Container`.
 
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 pub(super) struct SwappableHubSpokeTrigger {

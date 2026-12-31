@@ -3,7 +3,7 @@
 
 use super::Container;
 use crate::infrastructure::security::{FileAccessConfig, SecurityContext};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -18,11 +18,11 @@ impl Container {
         self.system.settings_repo()
     }
 
-    pub fn jobs(&self) -> &Arc<sourcework_core::shared::runtime::jobs::JobRuntime> {
+    pub fn jobs(&self) -> &Arc<sourcework_runtime::jobs::JobRuntime> {
         &self.runtime().jobs
     }
 
-    pub fn content_edits(&self) -> &Arc<sourcework_core::shared::edits::ContentEdits> {
+    pub fn content_edits(&self) -> &Arc<sourcework_runtime::edits::ContentEdits> {
         &self.services().content_edits
     }
 

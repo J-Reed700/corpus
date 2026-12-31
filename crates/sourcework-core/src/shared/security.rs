@@ -60,7 +60,7 @@ pub fn is_cargo_test_program(exe: &Path) -> bool {
 /// of them: `target/<profile>/deps/<name>-<hash>`, or
 /// `target/<profile>/build/<package>/<hash>/out/<name>-<hash>` with a newer
 /// Cargo.
-pub(crate) fn cargo_test_programs_folder(exe: &Path) -> Option<&Path> {
+pub fn cargo_test_programs_folder(exe: &Path) -> Option<&Path> {
     if !has_cargo_hash_suffix(exe) {
         return None;
     }

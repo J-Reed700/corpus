@@ -1,7 +1,7 @@
 //! Atomic draft checkpoints, including raw citations and their review state.
 use crate::{dto::*, outline_draft::OutlineDraft};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 
 pub(crate) async fn insert(
     tx: &mut WriteTx,
@@ -15,7 +15,7 @@ pub(crate) async fn insert(
         .bind(&program.summary.id)
         .bind(&state)
         .execute(&mut **tx)
-        .await?;
-    sqlx::query("INSERT INTO learning_outline_checkpoints(program_id,revision,state_json,created_at) VALUES(?,?,?,?)").bind(&program.summary.id).bind(program.summary.revision).bind(&state).bind(draft.review.updated_at).execute(&mut **tx).await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query("INSERT INTO learning_outline_checkpoints(program_id,revision,state_json,created_at) VALUES(?,?,?,?)").bind(&program.summary.id).bind(program.summary.revision).bind(&state).bind(draft.review.updated_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

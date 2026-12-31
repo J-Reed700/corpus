@@ -173,7 +173,7 @@ impl DocumentRepositoryPort for MockDocumentRepository {
 
     async fn find_all_paginated(
         &self,
-        page: sourcework_core::shared::persistence::Page,
+        page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         let mut docs: Vec<_> = self.documents.read().values().cloned().collect();
         docs.sort_by(|a, b| a.file_path().cmp(b.file_path()));

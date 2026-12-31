@@ -646,7 +646,10 @@ pub fn file_findings(file: &SourceFile, modules: &HashSet<Vec<String>>) -> Vec<F
             location: format!("{} {named}", at(line)),
         });
     }
-    if !relative.starts_with(SUPERVISOR) {
+    let in_supervisor = relative.starts_with(SUPERVISOR)
+        || (file.prefix == "sourcework-runtime/"
+            && (relative.starts_with("runtime/") || relative.starts_with("jobs/")));
+    if !in_supervisor {
         for (target, line) in collector.spawns {
             found.push(Finding {
                 key: Key::new(RAW_SPAWN, &shown, target),
@@ -654,9 +657,11 @@ pub fn file_findings(file: &SourceFile, modules: &HashSet<Vec<String>>) -> Vec<F
             });
         }
     }
-    if !(*relative == format!("{PROCESS_BUILDER}.rs")
-        || relative.starts_with(&format!("{PROCESS_BUILDER}/")))
-    {
+    let in_process_builder = *relative == format!("{PROCESS_BUILDER}.rs")
+        || relative.starts_with(&format!("{PROCESS_BUILDER}/"))
+        || (file.prefix == "sourcework-runtime/"
+            && (relative == "process.rs" || relative.starts_with("process/")));
+    if !in_process_builder {
         for (target, line) in collector.processes {
             found.push(Finding {
                 key: Key::new(RAW_PROCESS, &shown, target),

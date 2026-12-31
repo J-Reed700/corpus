@@ -736,7 +736,7 @@ async fn read_folder_entry(
 /// Streams a binary file through SHA-256 in 64 KiB chunks without loading it
 /// whole into RAM, refusing symlinks and non-regular files via `O_NOFOLLOW`.
 fn hash_file_streaming(path: &Path) -> Result<BlobId> {
-    let mut file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(path)
+    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path)
         .map_err(|error| AppError::FileRead {
             path: path.display().to_string(),
             reason: error.to_string(),
@@ -764,7 +764,7 @@ fn hash_file_streaming(path: &Path) -> Result<BlobId> {
 /// capture while still detecting head/tail/size edits. Refuses symlinks and
 /// non-regular files via `O_NOFOLLOW`.
 fn hash_oversized_file(path: &Path, size: u64) -> Result<BlobId> {
-    let mut file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(path)
+    let mut file = sourcework_runtime::fs::open_regular_file_nofollow(path)
         .map_err(|error| AppError::FileRead {
             path: path.display().to_string(),
             reason: error.to_string(),

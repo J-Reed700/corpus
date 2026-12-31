@@ -7,7 +7,7 @@ use super::spec::DrillSpec;
 use crate::persistence::now;
 use sourcework_core::domain::learning::drills::Material;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod store;
 pub use store::queue_build_in;

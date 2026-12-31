@@ -34,9 +34,9 @@ use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::{
     HubSpokeTriggerPort, MemoryRevisionForwardKind, NamedBlobAdoption,
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus, NewJob};
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRuntime, JobStatus, NewJob};
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     Capability, CapabilitySet, ClientId, ContentDigest, EvidenceRef, FactKind, FactScope, Grant,
     GrantableSensitivity, HubResult, ImportFilename, ImportMeta, ImportRequest, InstanceId,

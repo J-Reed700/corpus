@@ -159,7 +159,7 @@ fn filename_key_extracts_basename() {
 
 #[tokio::test]
 async fn import_one_allows_rapid_consecutive_external_edits_without_echo_loop() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -207,7 +207,7 @@ async fn vault_watcher_handle_reconfigures_and_stops_cleanly() {
         }
     }
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool);
@@ -278,7 +278,7 @@ fn set_aside_conflict_file_detector_matches_only_replaced_stamp_markdown() {
 
 #[tokio::test]
 async fn import_one_and_find_renamed_note_ignore_set_aside_files() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -312,7 +312,7 @@ struct RescannedVault {
 
 impl RescannedVault {
     async fn new() -> Self {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -404,7 +404,7 @@ async fn rescan_deletes_only_an_older_note_whose_file_is_gone() {
         vault.write_file(&format!("{id}.md"), &note(id));
     }
     vault.add_note("gone", LONG_AGO).await;
-    let just_now = sourcework_core::shared::persistence::timestamps::now_db_timestamp();
+    let just_now = sourcework_runtime::persistence::timestamps::now_db_timestamp();
     vault.add_note("new", &just_now).await;
 
     let summary = vault.rescan().await;

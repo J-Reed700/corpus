@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use sourcework_core::domain::learning::practice::work::{Exercise, Form, KindId};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 #[cfg(test)]

@@ -8,7 +8,7 @@
 //! them, and put back once the pack's course is written.
 use super::{json_string, now};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 use std::collections::BTreeMap;
 
@@ -97,7 +97,7 @@ pub(super) async fn outline(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// The text a teaching finding can be about, under `<lesson>:<site>:<index>`
@@ -112,7 +112,7 @@ async fn part_texts(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let mut texts: BTreeMap<String, String> = BTreeMap::new();
     for (lesson, site, index, text) in parts {
         texts
@@ -133,20 +133,20 @@ pub(super) async fn snapshot(
     )
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .flatten();
     let deck_target = sqlx::query_scalar::<_, i64>(
         "SELECT t.target_at FROM study_deck_targets t JOIN learning_memory m ON m.deck_id=t.deck_id WHERE m.program_id=?",
     )
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let notes = sqlx::query(
         "SELECT lesson_id,note_id,created_at FROM learning_lesson_note_links WHERE program_id=? ORDER BY rowid",
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .into_iter()
     .map(|row| (row.get("lesson_id"), row.get("note_id"), row.get("created_at")))
     .collect();
@@ -155,51 +155,51 @@ pub(super) async fn snapshot(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let tutor_chats = sqlx::query_as("SELECT id,lesson_id FROM conversations WHERE program_id=?")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let verifier = sqlx::query_as(
         "SELECT verifier_audit,verifier_web_search,verifier_consent_at,verifier_consent_provider FROM learning_programs WHERE id=?",
     )
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let practice_profile = sqlx::query_as(
         "SELECT details,language,interview_at,company,role,revision,updated_at FROM learning_practice_profiles WHERE program_id=?",
     )
     .bind(program_id)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let lesson_schedules = sqlx::query_as(
         "SELECT lesson_id,stability,difficulty,last_reviewed_at,due_at,interval_days,review_count,lapses FROM learning_drill_lesson_schedules WHERE program_id=?",
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let drills = sqlx::query_as("SELECT id,lesson_id FROM learning_drills WHERE program_id=?")
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let lab_drafts = sqlx::query_as(
         "SELECT activity_id,activity_revision,draft_revision,files_json,updated_at FROM learning_practical_drafts WHERE program_id=?",
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let source_overrides = sqlx::query_as(
         "SELECT source_id,level,note,set_at FROM source_trust_overrides WHERE scope='source' AND program_id=?",
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let teaching_findings = sqlx::query_scalar(
         "SELECT json_group_array(json_object('lesson_id',f.lesson_id,'finding_key',f.finding_key,'identity',f.identity,'kind',f.kind,'site',f.site,'unit_index',f.unit_index,'unit_title',f.unit_title,'unit_sha256',f.unit_sha256,'note',f.note,'summary',f.summary,'passage',f.passage,'sentence',f.sentence,'repairs',f.repairs,'state',f.state,'job_id',f.job_id,'found_at',f.found_at,'kept_at',f.kept_at,'resolution',f.resolution,'resolved_at',f.resolved_at,'part_changed_at',f.part_changed_at)) FROM learning_lesson_teaching_findings f JOIN learning_lessons l ON l.id=f.lesson_id WHERE l.program_id=?",
     )
     .bind(program_id)
     .fetch_one(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let part_texts = part_texts(connection, program_id).await?;
     let plan = SavedPlan {
         outline: outline(connection, program_id).await?,
@@ -208,13 +208,13 @@ pub(super) async fn snapshot(
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?,
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         history: sqlx::query_as(
             "SELECT h.lesson_id,h.entry_revision,h.entry_json,h.replaced_at FROM learning_course_plan_entry_history h JOIN learning_programs p ON p.id=h.program_id AND p.content_revision=h.outline_revision WHERE h.program_id=?",
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?,
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?,
     };
     Ok(LocalLinks {
         journal_id,
@@ -245,7 +245,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(program_id)
             .bind(now())
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     if let Some(journal_id) = &saved.journal_id {
         sqlx::query("UPDATE learning_memory SET journal_id=? WHERE program_id=? AND journal_id IS NULL AND EXISTS(SELECT 1 FROM journals WHERE id=?)")
@@ -253,7 +253,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(program_id)
             .bind(journal_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     if let Some(target_at) = saved.deck_target {
         sqlx::query(
@@ -262,7 +262,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
         .bind(target_at)
         .bind(program_id)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (lesson_id, note_id, created_at) in saved.notes {
         sqlx::query("INSERT OR IGNORE INTO learning_lesson_note_links(program_id,lesson_id,note_id,created_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM learning_lessons WHERE program_id=? AND id=?) AND EXISTS(SELECT 1 FROM daily_notes_workspace WHERE id=?)")
@@ -274,7 +274,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(&lesson_id)
             .bind(&note_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     // The lesson's module comes from the imported course, where it may have moved.
     for (
@@ -298,7 +298,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(&lesson_id)
             .bind(&conversation_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (conversation_id, lesson_id) in saved.tutor_chats {
         sqlx::query("UPDATE conversations SET program_id=?,lesson_id=(SELECT id FROM learning_lessons WHERE program_id=? AND id=?) WHERE id=?")
@@ -307,7 +307,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(&lesson_id)
             .bind(&conversation_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     if let Some((audit, web_search, consent_at, provider)) = saved.verifier {
         sqlx::query("UPDATE learning_programs SET verifier_audit=?,verifier_web_search=?,verifier_consent_at=?,verifier_consent_provider=? WHERE id=?")
@@ -317,7 +317,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(provider)
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     if let Some((details, language, interview_at, company, role, revision, updated_at)) =
         saved.practice_profile
@@ -332,7 +332,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(revision)
             .bind(updated_at)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (
         lesson_id,
@@ -358,7 +358,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(program_id)
             .bind(&lesson_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (drill_id, lesson_id) in saved.drills {
         sqlx::query("UPDATE learning_drills SET program_id=?,lesson_id=(SELECT id FROM learning_lessons WHERE program_id=? AND id=?) WHERE id=?")
@@ -367,7 +367,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(&lesson_id)
             .bind(&drill_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (activity_id, activity_revision, draft_revision, files_json, updated_at) in saved.lab_drafts
     {
@@ -382,7 +382,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(&activity_id)
             .bind(activity_revision)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (source_id, level, note, set_at) in saved.source_overrides {
         sqlx::query("INSERT OR REPLACE INTO source_trust_overrides(scope,program_id,source_id,level,note,set_at) SELECT 'source',?,?,?,?,? WHERE EXISTS(SELECT 1 FROM learning_source_library WHERE program_id=? AND id=?)")
@@ -394,7 +394,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
             .bind(program_id)
             .bind(&source_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let imported = part_texts(tx, program_id).await?;
     let unchanged: Vec<&String> = saved
@@ -409,7 +409,7 @@ pub(super) async fn restore(tx: &mut WriteTx, program_id: &str, saved: LocalLink
     .bind(&saved.teaching_findings)
     .bind(json_string(&unchanged)?)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     restore_plan(tx, program_id, saved.plan).await
 }
 
@@ -426,7 +426,7 @@ async fn restore_plan(tx: &mut WriteTx, program_id: &str, plan: SavedPlan) -> Re
             .bind(created_at)
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     for (lesson_id, entry_revision, entry_json, replaced_at) in plan.history {
         sqlx::query("INSERT INTO learning_course_plan_entry_history(program_id,outline_revision,lesson_id,entry_revision,entry_json,replaced_at) SELECT id,content_revision,?,?,?,? FROM learning_programs WHERE id=?")
@@ -436,7 +436,7 @@ async fn restore_plan(tx: &mut WriteTx, program_id: &str, plan: SavedPlan) -> Re
             .bind(replaced_at)
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

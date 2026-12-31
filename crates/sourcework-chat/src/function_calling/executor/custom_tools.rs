@@ -83,9 +83,9 @@ impl ExecutorBackend {
                 });
             }
 
-            let payload: serde_json::Value = sourcework_core::shared::http::read_json_bounded(
+            let payload: serde_json::Value = sourcework_http::read_json_bounded(
                 response,
-                sourcework_core::shared::http::MAX_UNTRUSTED_BODY_BYTES,
+                sourcework_http::MAX_UNTRUSTED_BODY_BYTES,
             )
             .await
             .map_err(|e| {

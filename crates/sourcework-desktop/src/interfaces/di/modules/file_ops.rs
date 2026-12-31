@@ -3,7 +3,7 @@
 use super::CoreModule;
 use crate::infrastructure::persistence::repositories::file_library::SqliteFileLibrary;
 use crate::infrastructure::security::FileAccessConfig;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // Application Use Cases - File Operations

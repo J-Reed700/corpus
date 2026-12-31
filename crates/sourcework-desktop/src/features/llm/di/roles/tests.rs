@@ -6,14 +6,14 @@ use sourcework_core::application::contracts::settings::{LlamaCppSettingsDto, Set
 use sourcework_core::application::ports::MockSettingsRepository;
 use sourcework_core::domain::models::downloaded::ModelLocation;
 use sourcework_core::domain::DownloadedModel;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 /// Role models over a migrated in-memory database and `settings`, with the
 /// row `utility` active for the utility role when given.
 async fn role_models(settings: LLMSettingsDto, utility: Option<DownloadedModel>) -> RoleModels {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let models = Arc::new(DownloadedModelRepository::new(Database::new(pool)));

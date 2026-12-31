@@ -1,6 +1,6 @@
 //! Batched SQLite writer for metadata-only `hub_audit` records.
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{AuditEntry, AuditOutcome, DeniedReason};
 
 /// Persists a batch of audit entries inside one SQLite write transaction.

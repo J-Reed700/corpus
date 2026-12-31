@@ -201,7 +201,7 @@ impl sourcework_core::application::ports::mention_repository_port::MentionSearch
     async fn search_mentions(
         &self,
         query: &str,
-        page: sourcework_core::shared::persistence::Page,
+        page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<sourcework_core::application::ports::mention_repository_port::MentionData>>
     {
         let query_lower = query.to_lowercase();

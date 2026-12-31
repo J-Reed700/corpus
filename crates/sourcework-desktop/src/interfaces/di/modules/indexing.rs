@@ -1,7 +1,7 @@
 //! The indexing module: indexing files and web pages, transcription and OCR.
 
 use super::CoreModule;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // Application Use Cases - Indexing

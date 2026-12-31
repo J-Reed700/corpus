@@ -8,7 +8,7 @@ use crate::activity::course_titles;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivityResource, ActivityState, ActivityTarget,
 };
-use sourcework_core::shared::runtime::jobs::JobStatus;
+use sourcework_runtime::jobs::JobStatus;
 use sourcework_core::shared::Result;
 
 impl CourseIndexes {

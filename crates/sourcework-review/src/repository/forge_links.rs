@@ -20,7 +20,7 @@ use super::{db_error, optional_text, text};
 use crate::errors::unreadable;
 use sourcework_core::application::ports::forge::ChangeRequest;
 use sourcework_core::domain::git_review::{ChangeRequestRef, FileChange, ReviewId};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
 
 /// Where a round's files were read from (`git_review_snapshots.source`).

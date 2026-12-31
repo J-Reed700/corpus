@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use sourcework_core::domain::learning::claim_review::TrustCause;
 use sourcework_core::domain::provenance::OverrideScope;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::count;
 use super::trust_changed::{override_changed, Redecidable, Redecided};

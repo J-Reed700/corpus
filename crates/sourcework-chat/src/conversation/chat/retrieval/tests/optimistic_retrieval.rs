@@ -18,7 +18,7 @@ use sourcework_core::application::ports::repository_port::RepositoryPort;
 use sourcework_core::application::ports::{DocumentRepository, LLMPort};
 use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::value_objects::checksum::Checksum;
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 
 fn sufficient_passages() -> Vec<SearchResultDto> {
     (0..3)

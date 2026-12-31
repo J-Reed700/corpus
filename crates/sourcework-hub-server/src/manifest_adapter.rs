@@ -2,7 +2,7 @@
 
 use crate::repository::manifest_repo;
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     HubResult, InstanceId, ListPage, ManifestEntry, ManifestQuery, Sensitivity,
 };

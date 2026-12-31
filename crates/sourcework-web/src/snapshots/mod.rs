@@ -35,10 +35,10 @@ use crate::traits::page_snapshot::PageCapturePort;
 use repository::{SnapshotRepository, SnapshotRow};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::http::normalize_web_source_url;
-use sourcework_core::shared::persistence::Database;
+use sourcework_http::normalize_web_source_url;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::{JobKindRegistration, JobRuntime, JobStore, NewJob};
+use sourcework_runtime::jobs::{JobKindRegistration, JobRuntime, JobStore, NewJob};
 use store::SnapshotStore;
 
 /// Delivers the feature's events to the main window.

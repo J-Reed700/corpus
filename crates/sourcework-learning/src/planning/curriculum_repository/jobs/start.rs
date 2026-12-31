@@ -20,8 +20,8 @@ use crate::plan_dto::{
 };
 use crate::planning::preparation_request::PreparationRequest;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
-use sourcework_core::shared::runtime::jobs::{JobStore, NewJob};
+use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::jobs::{JobStore, NewJob};
 use std::collections::HashSet;
 
 /// What a new job is checked against. Read once for all the jobs of a request.
@@ -136,7 +136,7 @@ impl LearningCurriculumRepository {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_programs WHERE id=?)")
                 .bind(&request.program_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !exists {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -146,7 +146,7 @@ impl LearningCurriculumRepository {
         .bind(&request.program_id)
         .bind(&lesson_json)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if owned_count as usize != deduped.len() {
             return Err(AppError::InvalidInput(
                 "Selected lessons must belong to this course.".into(),
@@ -158,7 +158,7 @@ impl LearningCurriculumRepository {
         .bind(&request.program_id)
         .bind(&lesson_json)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if lessons.is_empty() {
             check_program_open(&mut tx, &request.program_id, request.expected_revision).await?;
             tx.commit().await?;
@@ -210,7 +210,7 @@ impl LearningCurriculumRepository {
         let revision: i64 = sqlx::query_scalar("SELECT revision FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *tx)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         let content_revision = check_program_open(&mut tx, program_id, revision).await?;
         let module_ordinal: i64 = sqlx::query_scalar(
@@ -219,7 +219,7 @@ impl LearningCurriculumRepository {
         .bind(lesson_id)
         .bind(program_id)
         .fetch_optional(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::InvalidInput("That lesson is not in this course.".into()))?;
         let next_ordinal: Option<i64> = sqlx::query_scalar(
             "SELECT MIN(m.ordinal) FROM learning_modules m WHERE m.program_id=? AND m.ordinal>?",
@@ -227,7 +227,7 @@ impl LearningCurriculumRepository {
         .bind(program_id)
         .bind(module_ordinal)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let candidates: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT l.id FROM learning_lessons l JOIN learning_modules m ON m.id=l.module_id WHERE l.program_id=? AND m.ordinal IN (?,?) AND {PREPARABLE_LESSON} AND {NOT_HELD_FOR_REVIEW} ORDER BY m.ordinal,l.ordinal"
         )))
@@ -235,7 +235,7 @@ impl LearningCurriculumRepository {
         .bind(module_ordinal)
         .bind(next_ordinal)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let scopes = job_scopes(&mut tx, program_id).await?;
         let covered =
             JobStore::list_summaries_for_subject_in(&mut tx, LESSON_PREPARATION, program_id)
@@ -282,7 +282,7 @@ impl LearningCurriculumRepository {
         .bind(program_id)
         .bind(module_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if lessons.is_empty() {
             check_program_open(&mut tx, program_id, expected_revision).await?;
         }
@@ -489,7 +489,7 @@ impl LearningCurriculumRepository {
         if admitted.created {
             sqlx::query("INSERT INTO learning_jobs(job_id,program_id,base_revision_number,content_revision) VALUES(?,?,?,?)")
                 .bind(&admitted.id).bind(&request.program_id).bind(request.expected_revision).bind(course.content_revision)
-                .execute(&mut **tx).await?;
+                .execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             course.active.push((admitted.id.clone(), parsed));
         }
         operation.record(tx, &admitted.id).await?;

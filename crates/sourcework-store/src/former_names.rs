@@ -15,7 +15,7 @@ use sourcework_core::shared::fs::roots::{
     self,
     former::{self, FolderMove},
 };
-use sourcework_core::shared::persistence::open_to_change;
+use sourcework_runtime::persistence::open_to_change;
 use tokio::io::AsyncWriteExt;
 
 const FORMER_DATABASE_FILE: &str = "lattice.db";

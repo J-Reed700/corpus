@@ -29,9 +29,9 @@ use sourcework_core::application::ports::{
     HubSpokeTriggerPort, MemoryRevisionForwardKind, NamedBlobAdoption,
 };
 use sourcework_core::shared::fs::PortableFileName;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobRuntime;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     Capability, CapabilitySet, ContentDigest, Grant, GrantableSensitivity, HubResult,
     ImportFilename, InstanceId, Passage, PassageQuery, SearchPage, Sensitivity, VaultId,

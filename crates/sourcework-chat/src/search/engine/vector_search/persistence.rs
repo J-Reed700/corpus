@@ -18,7 +18,7 @@ use super::repository::read_source_stamp;
 use sourcework_core::application::ports::VectorSearchPort;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_index::vector_index::USearchVectorIndex;
 
 /// Backoff after a failed background flush so an I/O error never busy-spins.
@@ -295,14 +295,14 @@ async fn hydrate_content(
                 .bind(dimension as i64)
                 .bind(HYDRATE_PAGE)
                 .fetch_all(&mut *read)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let Some(last) = rows.last() else {
             break;
         };
         cursor = last.clone();
         filled +=
             index.hydrate_content(rows.into_iter().map(|id| {
-                sourcework_core::shared::persistence::embedding_encoding::vector_key(&id)
+                sourcework_runtime::persistence::embedding_encoding::vector_key(&id)
             }));
     }
     read.commit().await?;

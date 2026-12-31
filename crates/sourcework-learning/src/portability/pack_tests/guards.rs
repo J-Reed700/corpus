@@ -13,7 +13,7 @@ use crate::{
     tests::{fixture, pool},
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 
 #[track_caller]
@@ -35,7 +35,7 @@ fn assert_not_found<T: std::fmt::Debug>(result: Result<T>) {
 async fn programs(pool: &SqlitePool) -> Result<i64> {
     Ok(sqlx::query_scalar("SELECT COUNT(*) FROM learning_programs")
         .fetch_one(pool)
-        .await?)
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Creates a program, exports it and returns the pack path.
@@ -166,7 +166,7 @@ async fn only_a_pending_preview_can_be_cancelled_or_applied() -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_pack_import_previews WHERE id=?")
             .bind(&pending.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(status, "applied");
     assert_invalid(packs.apply(&apply_request(&pending)).await);
     assert_eq!(programs(&pool).await?, before + 1);
@@ -195,7 +195,7 @@ async fn a_pack_rewritten_after_preview_is_not_applied() -> Result<()> {
         sqlx::query_scalar("SELECT status FROM learning_pack_import_previews WHERE id=?")
             .bind(&previewed.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         status, "pending",
         "a refused apply leaves the preview pending"
@@ -218,14 +218,14 @@ async fn a_previous_versions_pack_imports_without_the_private_content_of_its_sna
         .bind(&program.summary.id)
         .bind(&program.modules[0].lessons[0].id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_practical_runs(id,program_id,activity_id,activity_revision,activity_snapshot_json,operation_id,payload_hash,status,learner_files_json,created_at,completed_at) VALUES(?,?,?,1,'{}',?,'hash','passed','[]',2,3)")
         .bind(id())
         .bind(&program.summary.id)
         .bind(&activity_id)
         .bind(id())
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let exported = packs
         .export(&super::move_request(&program.summary.id))
         .await?;
@@ -263,13 +263,13 @@ async fn a_previous_versions_pack_imports_without_the_private_content_of_its_sna
         "SELECT COUNT(*) FROM learning_practical_runs WHERE instr(activity_snapshot_json,'def solve')>0",
     )
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(runs, 1, "the imported run keeps its public files");
     let leaked: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM learning_practical_runs WHERE instr(activity_snapshot_json,'HIDDEN_CHECK_SUITE')>0 OR instr(activity_snapshot_json,'owner-token-from-elsewhere')>0",
     )
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(leaked, 0);
     Ok(())
 }

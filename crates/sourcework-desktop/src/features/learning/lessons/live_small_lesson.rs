@@ -7,7 +7,7 @@ use crate::features::learning::{
     dto::*,
     plan_dto::{LearningGenerationJobActionRequestDto, StartLearningGenerationJobRequestDto},
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[tokio::test]
 #[ignore = "real-model controls for requirements versus empirical claims; does not publish content"]
@@ -359,7 +359,7 @@ pub(super) async fn run_and_confirm(
     let web_dir = tempfile::tempdir()?;
     let web: Arc<dyn sourcework_core::application::ports::WebServiceTrait> =
         Arc::new(crate::features::web::di::build_web_service(web_dir.path())?);
-    let runtime = sourcework_core::shared::runtime::jobs::JobRuntime::new(db.clone());
+    let runtime = sourcework_runtime::jobs::JobRuntime::new(db.clone());
     let worker = worker(&db, model, web, None);
     let result = run_job(runtime, worker, job_id, directory, &|_| Ok(())).await?;
     let job = &result;
@@ -437,7 +437,7 @@ pub(super) fn worker(
 /// until it settles, showing `observe` the job at every poll; then close the
 /// runtime and write the job's final record to `result.json` in `directory`.
 pub(super) async fn run_job(
-    runtime: Arc<sourcework_core::shared::runtime::jobs::JobRuntime>,
+    runtime: Arc<sourcework_runtime::jobs::JobRuntime>,
     worker: LessonGenerationWorker,
     job_id: &str,
     directory: &std::path::Path,
@@ -541,10 +541,10 @@ async fn live_small_lesson_resumes_to_ready() -> Result<()> {
         .map_or(0, |n| n + 1);
     let model = Arc::new(ObservedModel::new(&config, directory.clone(), next_call).await?);
     // Exercise the same recovery the job runtime runs at native startup.
-    sourcework_core::shared::runtime::jobs::JobStore::new(db.clone())
+    sourcework_runtime::jobs::JobStore::new(db.clone())
         .recover(
             crate::features::learning::curriculum_repository::LESSON_PREPARATION,
-            sourcework_core::shared::runtime::jobs::RecoveryPolicy::Requeue,
+            sourcework_runtime::jobs::RecoveryPolicy::Requeue,
         )
         .await?;
     assert_eq!(

@@ -6,7 +6,7 @@ use super::{
 use crate::interfaces::di::states::LearningState;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::runtime::jobs::JobKindRegistration;
+use sourcework_runtime::jobs::JobKindRegistration;
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Manager, Runtime, State,

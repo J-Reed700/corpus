@@ -1,5 +1,5 @@
 use super::*;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 /// A user's home and data directory as Lattice left them.
@@ -112,7 +112,7 @@ impl Lattice {
             if !database.exists() {
                 continue;
             }
-            let db = sourcework_core::shared::persistence::open_to_change(&database)
+            let db = sourcework_runtime::persistence::open_to_change(&database)
                 .await
                 .unwrap();
             let mut tx = db.begin_write().await.unwrap();
@@ -130,7 +130,7 @@ impl Lattice {
     /// Every path the library has saved, from the home folder.
     async fn saved_paths(&self) -> Vec<String> {
         let database: Database =
-            sourcework_core::shared::persistence::open_to_read(&self.data().join("sourcework.db"))
+            sourcework_runtime::persistence::open_to_read(&self.data().join("sourcework.db"))
                 .await
                 .unwrap();
         let mut tx = database.begin_read().await.unwrap();

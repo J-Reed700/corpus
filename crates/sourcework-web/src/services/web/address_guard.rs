@@ -8,7 +8,7 @@
 //! second lookup cannot rebind to a private one.
 use super::parse_fetchable_url;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::public_only::{is_blocked_ip, resolve_public};
+use sourcework_http::public_only::{is_blocked_ip, resolve_public};
 use std::net::IpAddr;
 use tracing::{debug, warn};
 use url::{Host, Url};

@@ -11,7 +11,7 @@ use sourcework_core::domain::git_review::{
     CommitId, ComparisonSpec, FileChange, GeneratedReason, RepoPath, ReviewId, ReviewState,
     SnapshotId,
 };
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashMap;
 
@@ -200,7 +200,7 @@ pub(in crate::repository) async fn insert_files_in(
     }
     // 17 bind parameters per row -> batch at SQLite's bind-parameter ceiling
     // instead of executing one statement per file while holding the write lock.
-    let chunk_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(17, 0);
+    let chunk_size = sourcework_runtime::persistence::bind_limit::rows_per_statement(17, 0);
     for (chunk_idx, chunk) in files.chunks(chunk_size).enumerate() {
         let base_position = chunk_idx * chunk_size;
         let mut builder: sqlx::QueryBuilder<sqlx::Sqlite> = sqlx::QueryBuilder::new(

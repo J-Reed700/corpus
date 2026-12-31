@@ -495,7 +495,7 @@ async fn write_json(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::sqlite::SqlitePoolOptions;
     use sqlx::SqlitePool;
     use tempfile::tempdir;

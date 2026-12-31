@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::indexing::content_extraction_adapter::ContentExtractionAdapter;
 use crate::features::indexing::engine::extraction::{ContentExtractor, ExtractionWorkers};

@@ -10,7 +10,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::entities::{Document, Embedding};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::path::Path;
 use std::sync::Arc;
@@ -318,7 +318,7 @@ impl DocumentRepositoryPort for MockDocumentRepo {
 
     async fn find_all_paginated(
         &self,
-        _page: sourcework_core::shared::persistence::Page,
+        _page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         Ok(vec![])
     }
@@ -360,7 +360,7 @@ impl sourcework_core::application::ports::RepositoryPort<Document> for MockDocum
 }
 
 pub(super) async fn test_pool() -> SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }

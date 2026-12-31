@@ -18,7 +18,7 @@ use sourcework_core::application::ports::turn_source::{
 use sourcework_core::application::ports::ToolDefinition;
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
 use tracing::warn;

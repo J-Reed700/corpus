@@ -3,7 +3,7 @@ use super::generation::{chunk_page_after, prepared_hashes, store_prepared_batch,
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const EMBED_BATCH_SIZE: usize = 32;
 

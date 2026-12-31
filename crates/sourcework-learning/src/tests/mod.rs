@@ -8,7 +8,7 @@ use super::{dto::*, repository::LearningRepository};
 use crate::test_support::id;
 pub(crate) use crate::test_support::{fixture, pool};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::{sqlite::SqlitePoolOptions, Row};
 pub(crate) fn prepared(lesson_id: &str) -> PreparedLearningLesson {
     let mut questions = Vec::new();
@@ -109,7 +109,7 @@ pub(super) async fn ready_program(repo: &LearningRepository) -> Result<LearningP
 async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> Result<()> {
     let pool = pool().await?;
     let db = Database::new(pool.clone());
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await?;
+    sqlx::query("PRAGMA foreign_keys=ON").execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let repo = LearningRepository::new(db.clone());
     let program = ready_program(&repo).await?;
     let lesson = &program.modules[0].lessons[0];
@@ -122,7 +122,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
         )
         .bind(&lesson.id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let (_, created) = repo
         .ensure_lesson_note(
             &program.summary.id,
@@ -140,7 +140,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
         sqlx::query_scalar("SELECT count(*) FROM daily_notes_workspace WHERE id=?")
             .bind(&note_id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(note_count, 1);
 
     let generated = super::generation::GeneratedLearningCardDraft {
@@ -156,7 +156,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
     )
     .bind(&program.summary.id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let cleared = SaveLearningCardDraftRequestDto {
         draft_id: Some(generated_id.clone()),
         program_id: program.summary.id.clone(),
@@ -170,7 +170,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
     let other_source = id();
     sqlx::query("INSERT INTO learning_sources(id,program_id,title,url,excerpt,acquired_at) VALUES(?,?,?,NULL,?,1)")
         .bind(&other_source).bind(&program.summary.id).bind("Different source").bind("Not referenced by this lesson")
-        .execute(&pool).await?;
+        .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let swapped = SaveLearningCardDraftRequestDto {
         source_ids: vec![other_source],
         ..cleared
@@ -238,7 +238,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
     sqlx::query("DELETE FROM journals WHERE id=?")
         .bind(&original_journal_id)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let detached = repo.memory_state(&program.summary.id).await?;
     assert!(detached.journal_id.is_none());
     assert!(detached.lesson_notes.is_empty());
@@ -276,7 +276,7 @@ async fn memory_links_are_canonical_isolated_and_survive_program_deletion() -> R
     let journal_count: i64 = sqlx::query_scalar("SELECT count(*) FROM journals WHERE id=?")
         .bind(journal_id)
         .fetch_one(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(journal_count, 1);
     Ok(())
 }
@@ -286,12 +286,12 @@ async fn notebook_and_lesson_links_survive_database_pool_restart() -> Result<()>
     let dir = tempfile::tempdir()
         .map_err(|e| sourcework_core::shared::error::AppError::Database(e.to_string()))?;
     let path = dir.path().join("learning-memory.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let first = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let first_db = Database::new(first.clone());
     let repo = LearningRepository::new(first_db.clone());
     let mut program = fixture();
@@ -312,7 +312,7 @@ async fn notebook_and_lesson_links_survive_database_pool_restart() -> Result<()>
     let second = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let second_db = Database::new(second.clone());
     let restarted = LearningRepository::new(second_db.clone())
         .memory_state(&program.summary.id)
@@ -357,7 +357,7 @@ async fn memory_resources_and_lesson_ids_are_isolated_between_programs() -> Resu
         sqlx::query_scalar("SELECT count(*) FROM learning_card_drafts WHERE program_id=?")
             .bind(&first.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(drafts, 0);
     Ok(())
 }
@@ -365,12 +365,12 @@ async fn memory_resources_and_lesson_ids_are_isolated_between_programs() -> Resu
 #[tokio::test]
 async fn normalized_course_survives_pool_restart_and_hides_answer_keys() -> Result<()> {
     let path = std::env::temp_dir().join(format!("learning-{}.db", id()));
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(&path);
     let first = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let first_db = Database::new(first.clone());
     let repo = LearningRepository::new(first_db.clone());
     let p = ready_program(&repo).await?;
@@ -378,7 +378,7 @@ async fn normalized_course_survives_pool_restart_and_hides_answer_keys() -> Resu
     let second = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let second_db = Database::new(second.clone());
     let saved = LearningRepository::new(second_db.clone())
         .get(&p.summary.id)
@@ -914,12 +914,12 @@ async fn source_versions_survive_pool_restart_are_program_isolated_and_cascade_o
     let directory = tempfile::tempdir()
         .map_err(|e| sourcework_core::shared::error::AppError::Database(e.to_string()))?;
     let path = directory.path().join("learning-sources.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(&path);
     let pool1 = SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db1 = Database::new(pool1.clone());
     let repo1 = LearningRepository::new(db1.clone());
     let program1 = ready_program(&repo1).await?;
@@ -952,7 +952,7 @@ async fn source_versions_survive_pool_restart_are_program_isolated_and_cascade_o
     let pool2 = SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db2 = Database::new(pool2.clone());
     let library2 = super::source_library::LearningSourceLibraryRepository::new(db2.clone());
     let reopened = library2
@@ -985,12 +985,12 @@ async fn source_versions_survive_pool_restart_are_program_isolated_and_cascade_o
         sqlx::query_scalar("SELECT count(*) FROM learning_source_library WHERE program_id=?")
             .bind(&program1.summary.id)
             .fetch_one(&pool2)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let versions: i64 =
         sqlx::query_scalar("SELECT count(*) FROM learning_source_versions WHERE program_id=?")
             .bind(&program1.summary.id)
             .fetch_one(&pool2)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(logical, 0);
     assert_eq!(versions, 0);
     pool2.close().await;
@@ -1009,13 +1009,13 @@ async fn legacy_migration_metadata_is_backfilled_from_the_captured_text() -> Res
     for program_id in [&program.summary.id, &program2.summary.id] {
         sqlx::query("INSERT INTO learning_sources(id,program_id,title,url,excerpt,acquired_at) VALUES(?,?,?,NULL,?,7)")
             .bind(&legacy_source).bind(program_id).bind("Legacy excerpt").bind("migration text has four words")
-            .execute(&pool).await?;
+            .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("INSERT INTO learning_source_library(id,program_id,kind,origin,requested_url,freshness_policy,active_version_id,pending_version_id,revision,created_at,updated_at) VALUES(?,?, 'document',?,NULL,'fixed',?,NULL,0,7,7)")
             .bind(&legacy_source).bind(program_id).bind(&legacy_source).bind(&legacy_source)
-            .execute(&pool).await?;
+            .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,publisher,requested_url,resolved_url,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at) VALUES(?,?,?,1,'Legacy excerpt',NULL,NULL,NULL,'migration text has four words','migration text has four words','',0,1,'legacy_bounded_extraction_v1',7)")
             .bind(&legacy_source).bind(program_id).bind(&legacy_source)
-            .execute(&pool).await?;
+            .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let library = super::source_library::LearningSourceLibraryRepository::new(db.clone());
     let workspace = library.workspace(&program.summary.id).await?;
@@ -1202,7 +1202,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
     )
     .bind(&l1_id)
     .execute(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     // Test 1: Validation error on empty selection
     let empty_req = CreateLearningTangentRequestDto {
@@ -1253,7 +1253,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
         sqlx::query_scalar("SELECT model_choice FROM conversations WHERE id = ?")
             .bind(&tangent1.conversation_id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(model_choice, None);
 
     // Verify Course Space creation
@@ -1261,7 +1261,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
         sqlx::query("SELECT id, name, icon, space_prompt FROM conversation_spaces WHERE id = ?")
             .bind(&tangent1.space_id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let space_icon: String = space_row.get("icon");
     let space_name: String = space_row.get("name");
     let space_prompt: Option<String> = space_row.get("space_prompt");
@@ -1278,7 +1278,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
     )
     .bind(&tangent1.space_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(member_role, "owner");
 
     // Verify Conversation row
@@ -1287,7 +1287,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
     )
     .bind(&tangent1.conversation_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let conv_space: String = conv_row.get("space_id");
     let conv_prompt: Option<String> = conv_row.get("system_prompt");
     let conv_sel: String = conv_row.get("tangent_selection");
@@ -1323,7 +1323,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
     )
     .bind(&tangent1.conversation_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let msg_role: String = msg_row.get("role");
     let msg_content: String = msg_row.get("content");
     assert_eq!(msg_role, "assistant");
@@ -1338,7 +1338,7 @@ async fn test_learning_tangents_lifecycle() -> Result<()> {
     .bind(&tangent1.conversation_id)
     .bind(&p1_id)
     .fetch_one(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(lt_count, 1);
 
     // 2. Setup program 2 with a tangent to test list filtering. A tangent
@@ -1432,7 +1432,7 @@ async fn a_copy_of_a_tangent_stays_registered_with_its_own_context() -> Result<(
             .bind(copy_id)
             .bind(copy_id)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let copies = LearningRepository::tangent_copies();
     let mut tx = db.begin_write().await?;
@@ -1451,7 +1451,7 @@ async fn a_copy_of_a_tangent_stays_registered_with_its_own_context() -> Result<(
     )
     .bind(&tangent.conversation_id)
     .fetch_all(&pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         registered,
         vec![
@@ -1484,7 +1484,7 @@ async fn a_copy_registered_twice_is_an_error() -> Result<()> {
         .await?;
     sqlx::query("INSERT INTO conversations (id, title) VALUES ('copy', 'copy')")
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let copies = LearningRepository::tangent_copies();
     let mut tx = db.begin_write().await?;
     copies

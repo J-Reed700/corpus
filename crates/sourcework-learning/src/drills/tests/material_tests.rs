@@ -16,7 +16,7 @@ use crate::tests::pool;
 use serde_json::json;
 use sourcework_core::domain::learning::drills::{Material, Pattern, LANGUAGES};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const CLEAN_SYSTEM: &str = include_str!("golden/clean_system.txt");
 const CLEAN_RUNNER: &str = include_str!("golden/clean_runner.txt");

@@ -7,7 +7,7 @@
 use async_trait::async_trait;
 use sourcework_core::application::ports::{ReferenceSnapshot, ReferenceSnapshotPort};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::http::normalize_web_source_url;
+use sourcework_http::normalize_web_source_url;
 
 use super::repository::SnapshotRow;
 use super::{WebPageSnapshotService, WebPageSnapshotStatus};

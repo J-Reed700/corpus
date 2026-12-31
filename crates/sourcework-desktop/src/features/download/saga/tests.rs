@@ -4,7 +4,7 @@ use sourcework_core::domain::entities::model_file::ModelFile;
 use sourcework_core::domain::models::downloaded::ModelLocation;
 use sourcework_core::domain::value_objects::model_status::FileStatus;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 
 fn make_file(file_name: &str, file_path: &str) -> ModelFile {
@@ -103,7 +103,7 @@ async fn complete_gguf_embedding_download(
     use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
     use std::sync::Arc;
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("create in-memory pool");
     let db = Database::new(pool.clone());
@@ -224,7 +224,7 @@ async fn saga_with_one_file(
     use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
     use std::sync::Arc;
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("create in-memory pool");
     let db = Database::new(pool.clone());
@@ -336,7 +336,7 @@ async fn complete_chat_download(
     use sourcework_core::application::ports::{MockSettingsRepository, SettingsRepositoryPort};
     use std::sync::Arc;
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("create in-memory pool");
     let db = Database::new(pool.clone());

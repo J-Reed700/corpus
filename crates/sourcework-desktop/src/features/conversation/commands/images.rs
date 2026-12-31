@@ -171,9 +171,8 @@ fn read_picture_sync(
     name: &str,
     app_data_dir: Option<&Path>,
 ) -> Result<(String, Vec<u8>)> {
-    use sourcework_core::shared::fs::confinement::{
-        open_regular_file_nofollow, reject_sensitive_path,
-    };
+    use sourcework_core::shared::fs::confinement::reject_sensitive_path;
+    use sourcework_runtime::fs::open_regular_file_nofollow;
     use std::io::Read;
 
     reject_sensitive_path(path, app_data_dir)?;

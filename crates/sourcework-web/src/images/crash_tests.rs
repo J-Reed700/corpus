@@ -1,6 +1,6 @@
 //! A picture's row and its file are written in an order a failure between
 //! them leaves clean: the row first, taken back when the file cannot follow.
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -41,7 +41,7 @@ pub(super) fn png() -> Vec<u8> {
 }
 
 async fn fixture() -> (SqlitePool, Arc<ChatImageService>, tempfile::TempDir) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     for conversation in ["conv-crash", "conv-copy"] {

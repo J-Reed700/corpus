@@ -16,7 +16,7 @@ use crate::features::backup::use_cases::{
 use sourcework_core::application::ports::{
     BackupPort, BackupSchedulerPort, SettingsRepositoryPort,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct BackupDi {

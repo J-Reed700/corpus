@@ -150,11 +150,11 @@ async fn to_dto(
 mod tests {
     use super::*;
     use crate::conversation::repository::ConversationRepository;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::SqlitePool;
 
     async fn database() -> (SqlitePool, Database) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")

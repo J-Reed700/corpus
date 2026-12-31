@@ -247,7 +247,7 @@ async fn own_write_fixture() -> (
     super::super::watcher::WriteSuppressionRegistry,
     Arc<std::sync::RwLock<Option<tauri::AppHandle>>>,
 ) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());
@@ -381,7 +381,7 @@ async fn a_write_whose_baseline_did_not_commit_is_still_sourceworks_own() {
 
 #[tokio::test]
 async fn mirror_preserves_existing_frontmatter_tags_and_skips_clobbering_external_edits() {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let db = Database::new(pool.clone());

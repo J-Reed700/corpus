@@ -15,7 +15,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -705,7 +705,7 @@ mod tests {
             .bind(&program.sources[0].excerpt)
             .bind(&program.sources[0].id)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let evidence = get(&db, &program.summary.id).await?.unwrap();
         assert_eq!(evidence.citations.len(), 1);

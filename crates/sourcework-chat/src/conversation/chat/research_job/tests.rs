@@ -10,8 +10,8 @@ use sourcework_core::application::ports::llm_port::{
 };
 use sourcework_core::domain::conversation::{ChatModelChoice, MessageRole};
 use sourcework_core::domain::models::model_ref::ModelRef;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobRuntime;
 use std::time::Duration;
 use tokio::sync::Notify;
 
@@ -19,7 +19,7 @@ const WAIT: Duration = Duration::from_secs(10);
 const QUESTION: &str = "How are lithium batteries recycled?";
 
 async fn pool() -> sqlx::SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }
@@ -41,7 +41,7 @@ async fn until(mut done: impl FnMut() -> bool) {
 async fn finished(
     jobs: &JobRuntime,
     id: &str,
-) -> sourcework_core::shared::runtime::jobs::JobRecord {
+) -> sourcework_runtime::jobs::JobRecord {
     tokio::time::timeout(WAIT, async {
         loop {
             let job = jobs.store().get(id).await.unwrap();
@@ -757,7 +757,7 @@ async fn reopened(
     runtime: &FakeRuntime,
     jobs: &Arc<JobRuntime>,
     job_id: &str,
-) -> sourcework_core::shared::runtime::jobs::JobRecord {
+) -> sourcework_runtime::jobs::JobRecord {
     jobs.register(
         DEEP_RESEARCH,
         Arc::new(DeepResearchJob::new(runtime.share(), silent())),

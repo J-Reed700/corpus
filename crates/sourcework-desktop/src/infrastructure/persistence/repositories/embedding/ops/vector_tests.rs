@@ -3,8 +3,8 @@ use crate::features::embedding::repository::EmbeddingRepository;
 use crate::tests::common::query_counts::count_reads;
 use sourcework_core::application::ports::EmbeddingRepositoryPort;
 use sourcework_core::domain::entities::Embedding;
-use sourcework_core::shared::persistence::embedding_encoding::encode_embedding;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::embedding_encoding::encode_embedding;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::types::ChunkId;
 
 #[tokio::test]

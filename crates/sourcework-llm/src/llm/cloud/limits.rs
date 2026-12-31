@@ -89,9 +89,9 @@ async fn report_from(
     if !status.is_success() {
         return Err(super::refusal(protocol, response).await);
     }
-    let reply: serde_json::Value = sourcework_core::shared::http::read_json_bounded(
+    let reply: serde_json::Value = sourcework_http::read_json_bounded(
         response,
-        sourcework_core::shared::http::MAX_METADATA_BODY_BYTES,
+        sourcework_http::MAX_METADATA_BODY_BYTES,
     )
     .await
     .map_err(|_| failed())?;

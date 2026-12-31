@@ -26,7 +26,7 @@ impl LearningPracticalRepository {
         let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists.is_none() {
             return Err(AppError::NotFound("Learning program not found".into()));
         }
@@ -36,7 +36,7 @@ impl LearningPracticalRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut files_by_activity: HashMap<String, Vec<sqlx::sqlite::SqliteRow>> = HashMap::new();
         if !activity_rows.is_empty() {
             let file_rows = sqlx::query(
@@ -44,7 +44,7 @@ impl LearningPracticalRepository {
             )
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             for file in file_rows {
                 let activity_id: String = file.get("activity_id");
                 files_by_activity.entry(activity_id).or_default().push(file);
@@ -63,7 +63,7 @@ impl LearningPracticalRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut checks_by_run: HashMap<String, Vec<sqlx::sqlite::SqliteRow>> = HashMap::new();
         if !run_rows.is_empty() {
             let check_rows = sqlx::query(
@@ -71,7 +71,7 @@ impl LearningPracticalRepository {
             )
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             for check in check_rows {
                 let run_id: String = check.get("run_id");
                 checks_by_run.entry(run_id).or_default().push(check);
@@ -88,7 +88,7 @@ impl LearningPracticalRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut turns_by_session: HashMap<String, Vec<sqlx::sqlite::SqliteRow>> = HashMap::new();
         if !simulation_rows.is_empty() {
             let turn_rows = sqlx::query(
@@ -96,7 +96,7 @@ impl LearningPracticalRepository {
             )
             .bind(program_id)
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             for turn in turn_rows {
                 let session_id: String = turn.get("session_id");
                 turns_by_session.entry(session_id).or_default().push(turn);
@@ -141,7 +141,7 @@ impl LearningPracticalRepository {
     ) -> Result<Vec<LearningRuntimeProfileDto>> {
         let rows = sqlx::query("SELECT * FROM learning_runtime_profiles ORDER BY name,id")
             .fetch_all(&mut *connection)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         rows.into_iter()
             .map(|row| {
                 Ok(LearningRuntimeProfileDto {
@@ -280,7 +280,7 @@ impl LearningPracticalRepository {
         )
         .bind(&id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         Self::parse_run_rows(row, check_rows)
     }
 
@@ -356,7 +356,7 @@ impl LearningPracticalRepository {
         )
         .bind(session_id)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if turn_rows.is_empty() {
             return Ok(Vec::new());
         }
@@ -448,7 +448,7 @@ impl LearningPracticalRepository {
         let row = sqlx::query("SELECT * FROM learning_practical_runs WHERE id=?")
             .bind(run_id)
             .fetch_optional(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Practical run not found".into()))?;
         let result = Self::parse_run(connection, row).await?;
         tx.commit().await?;
@@ -462,7 +462,7 @@ impl LearningPracticalRepository {
         let row = sqlx::query("SELECT * FROM learning_simulation_sessions WHERE id=?")
             .bind(session_id)
             .fetch_optional(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
             .ok_or_else(|| AppError::NotFound("Simulation not found".into()))?;
         let result = Self::parse_simulation(connection, row).await?;
         tx.commit().await?;

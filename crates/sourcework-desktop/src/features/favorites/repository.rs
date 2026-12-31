@@ -12,7 +12,7 @@ use chrono::Utc;
 use sourcework_core::application::contracts::favorites::FavoriteRecord as FavoriteDto;
 use sourcework_core::application::ports::FavoritesRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -46,7 +46,7 @@ impl FavoritesRepositoryPort for FavoritesRepository {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE id = ?)")
                 .bind(document_id)
                 .fetch_one(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !exists {
             return Err(AppError::NotFound("Document not found".into()));
         }
@@ -61,7 +61,7 @@ impl FavoritesRepositoryPort for FavoritesRepository {
             added_at
         )
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         // Retrieve favorite with document details
         let result = sqlx::query(
@@ -80,15 +80,15 @@ impl FavoritesRepositoryPort for FavoritesRepository {
         )
         .bind(document_id)
         .fetch_one(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let favorite = FavoriteDto {
-            id: result.try_get("favorite_id")?,
-            document_id: result.try_get("document_id")?,
-            document_name: result.try_get("file_name")?,
-            document_path: result.try_get("file_path")?,
-            file_type: result.try_get("file_type")?,
-            added_at: result.try_get("added_at")?,
+            id: result.try_get("favorite_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            document_id: result.try_get("document_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            document_name: result.try_get("file_name").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            document_path: result.try_get("file_path").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            file_type: result.try_get("file_type").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+            added_at: result.try_get("added_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
         };
         tx.commit().await?;
         Ok(favorite)
@@ -135,19 +135,19 @@ impl FavoritesRepositoryPort for FavoritesRepository {
             "#,
         )
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
 
         results
             .into_iter()
             .map(|row| {
                 Ok(FavoriteDto {
-                    id: row.try_get("favorite_id")?,
-                    document_id: row.try_get("document_id")?,
-                    document_name: row.try_get("file_name")?,
-                    document_path: row.try_get("file_path")?,
-                    file_type: row.try_get("file_type")?,
-                    added_at: row.try_get("added_at")?,
+                    id: row.try_get("favorite_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    document_id: row.try_get("document_id").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    document_name: row.try_get("file_name").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    document_path: row.try_get("file_path").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    file_type: row.try_get("file_type").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
+                    added_at: row.try_get("added_at").map_err(sourcework_runtime::persistence::PersistenceError::from)?,
                 })
             })
             .collect()
@@ -160,7 +160,7 @@ impl FavoritesRepositoryPort for FavoritesRepository {
         )
         .bind(document_id)
         .fetch_one(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(favorite)
     }
@@ -172,7 +172,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     async fn create_test_pool() -> SqlitePool {
-        sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap()
     }

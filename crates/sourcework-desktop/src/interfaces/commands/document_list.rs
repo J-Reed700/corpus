@@ -7,7 +7,7 @@ use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::shared::error::{AppError, Result, ResultExt};
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 use tauri::State;
 
 /// Document metadata DTO for display in UI

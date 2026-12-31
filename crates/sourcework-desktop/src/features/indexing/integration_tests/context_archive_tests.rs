@@ -2,7 +2,7 @@
 
 use crate::features::indexing::engine::storage::context::*;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::Path;
 
 #[cfg(test)]
@@ -13,7 +13,7 @@ mod tests {
     use std::path::PathBuf;
 
     async fn setup_pool() -> SqlitePool {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("open in-memory db");
 
@@ -158,7 +158,7 @@ mod tests {
             .expect("read embedding");
 
         let decoded =
-            sourcework_core::shared::persistence::embedding_encoding::decode_embedding(&blob)
+            sourcework_runtime::persistence::embedding_encoding::decode_embedding(&blob)
                 .expect("embedding must decode");
         assert_eq!(decoded, vec![0.5, 0.6, 0.7, 0.8]);
     }

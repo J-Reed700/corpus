@@ -11,7 +11,7 @@ use super::GOOD;
 use crate::edits::{keys, BEING_PREPARED};
 use crate::generation::CHECK_REVEAL;
 use serde_json::json;
-use sourcework_core::shared::edits::{
+use sourcework_runtime::edits::{
     ContentEditRequest, EditOp, EditSource, Editability, FieldSpec, TextFormat,
 };
 use sourcework_core::shared::error::{AppError, Result};
@@ -35,7 +35,7 @@ fn replace(path: &str, value: &str) -> EditOp {
 }
 
 fn edit_request(
-    content: sourcework_core::shared::edits::ContentRef,
+    content: sourcework_runtime::edits::ContentRef,
     expected_revision: String,
     ops: Vec<EditOp>,
 ) -> ContentEditRequest {
@@ -101,12 +101,12 @@ async fn a_section_edit_writes_the_block_and_nothing_else_of_it() -> Result<()> 
     )
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let other_before: (String, String) =
         sqlx::query_as("SELECT title, body FROM learning_blocks WHERE lesson_id=? AND ordinal=1")
             .bind(&course.lesson_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let outcome = course
         .edits()
@@ -128,7 +128,7 @@ async fn a_section_edit_writes_the_block_and_nothing_else_of_it() -> Result<()> 
     )
     .bind(&course.lesson_id)
     .fetch_one(&course.pool)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(
         after_row,
         (
@@ -142,7 +142,7 @@ async fn a_section_edit_writes_the_block_and_nothing_else_of_it() -> Result<()> 
         sqlx::query_as("SELECT title, body FROM learning_blocks WHERE lesson_id=? AND ordinal=1")
             .bind(&course.lesson_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(other_after, other_before);
     Ok(())
 }
@@ -156,7 +156,7 @@ async fn a_check_keeps_its_one_heading_line() -> Result<()> {
         .bind(&check_body)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let content = keys::section_ref(&course.lesson_id, 0);
     let opened = course.edits().open(&content).await;
@@ -181,7 +181,7 @@ async fn a_check_keeps_its_one_heading_line() -> Result<()> {
         sqlx::query_scalar("SELECT body FROM learning_blocks WHERE lesson_id=? AND ordinal=0")
             .bind(&course.lesson_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(kept, check_body);
     Ok(())
 }
@@ -194,7 +194,7 @@ async fn a_check_with_a_damaged_heading_can_be_repaired() -> Result<()> {
         .bind(damaged)
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let content = keys::section_ref(&course.lesson_id, 0);
     let opened = course.edits().open(&content).await;
@@ -216,7 +216,7 @@ async fn a_check_with_a_damaged_heading_can_be_repaired() -> Result<()> {
         sqlx::query_scalar("SELECT body FROM learning_blocks WHERE lesson_id=? AND ordinal=0")
             .bind(&course.lesson_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored, repaired);
     Ok(())
 }
@@ -227,7 +227,7 @@ async fn a_lesson_still_being_prepared_is_not_editable() -> Result<()> {
     sqlx::query("UPDATE learning_lesson_reviews SET state='verifying' WHERE lesson_id=?")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let content = keys::section_ref(&course.lesson_id, 0);
     let opened = course.edits().open(&content).await;
@@ -258,7 +258,7 @@ async fn a_lesson_without_a_review_is_editable() -> Result<()> {
     sqlx::query("DELETE FROM learning_lesson_reviews WHERE lesson_id=?")
         .bind(&course.lesson_id)
         .execute(&course.pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let content = keys::section_ref(&course.lesson_id, 0);
     let opened = course.edits().open(&content).await;
@@ -280,7 +280,7 @@ async fn a_lesson_without_a_review_is_editable() -> Result<()> {
         sqlx::query_scalar("SELECT title FROM learning_blocks WHERE lesson_id=? AND ordinal=0")
             .bind(&course.lesson_id)
             .fetch_one(&course.pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(stored, "Edited without review");
     Ok(())
 }

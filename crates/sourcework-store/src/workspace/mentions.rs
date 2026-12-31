@@ -15,7 +15,7 @@ use sourcework_core::application::ports::mention_repository_port::{
     MentionExtractor, MentionSearchPort, MentionTypeReader, MentionUpdater, MentionWithContextData,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, Page, WriteTx};
+use sourcework_runtime::persistence::{Database, Page, WriteTx};
 use sqlx::Row;
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -185,7 +185,7 @@ impl MentionRepository {
         // SQLite's SQLITE_MAX_VARIABLE_NUMBER caps bound parameters per
         // statement (5 bound columns per `mentions` row).
         const MENTION_BATCH_ROWS: usize =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(5, 0);
+            sourcework_runtime::persistence::bind_limit::rows_per_statement(5, 0);
 
         for batch in unique_mentions.chunks(MENTION_BATCH_ROWS) {
             let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
@@ -258,7 +258,7 @@ impl MentionRepository {
         // SQLite's SQLITE_MAX_VARIABLE_NUMBER caps bound parameters per
         // statement (6 bound columns per `document_mentions` link row).
         const LINK_BATCH_ROWS: usize =
-            sourcework_core::shared::persistence::bind_limit::rows_per_statement(6, 0);
+            sourcework_runtime::persistence::bind_limit::rows_per_statement(6, 0);
 
         for batch in results.chunks(LINK_BATCH_ROWS) {
             let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
@@ -389,7 +389,7 @@ impl MentionBacklinkReader for MentionRepository {
 impl MentionSearchPort for MentionRepository {
     async fn search_mentions(&self, query: &str, page: Page) -> Result<Vec<MentionData>, AppError> {
         let search_pattern =
-            sourcework_core::shared::persistence::sql_like::contains_pattern(query);
+            sourcework_runtime::persistence::sql_like::contains_pattern(query);
 
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query(

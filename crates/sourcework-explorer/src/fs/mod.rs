@@ -15,7 +15,8 @@ use sha2::{Digest, Sha256};
 use sourcework_core::domain::file_edit::{self, split_bom, DiskText, Fingerprint};
 use sourcework_core::shared::fs::language::language_for;
 use sourcework_core::shared::fs::scope::{Scope, ScopedPath};
-use sourcework_core::shared::memory_admission::{
+use sourcework_runtime::fs::ScopedPathOpenExt;
+use sourcework_runtime::memory_admission::{
     check_read_bytes_admission, MemoryOperation, MemoryProbe, SysinfoMemoryProbe,
 };
 use sourcework_core::shared::path_safety::reject_parent_components;

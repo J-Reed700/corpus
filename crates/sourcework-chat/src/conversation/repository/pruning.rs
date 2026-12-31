@@ -3,7 +3,7 @@
 use super::ConversationRepository;
 use chrono::Utc;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sourcework_store::file_intents::{record_releases_sql, run_id, FileStore};
 
 impl ConversationRepository {

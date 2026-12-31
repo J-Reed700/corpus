@@ -333,7 +333,7 @@ impl DocumentRepositoryPort for SingleDocRepo {
     }
     async fn find_all_paginated(
         &self,
-        _page: sourcework_core::shared::persistence::Page,
+        _page: sourcework_runtime::persistence::Page,
     ) -> Result<Vec<Document>> {
         Ok(vec![self.0.clone()])
     }

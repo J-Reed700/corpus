@@ -1,7 +1,7 @@
 use super::*;
 use crate::conversation::repository::ConversationRepository;
 use sourcework_core::application::services::context_assembler::EvidenceBudget;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// One chunk of a fixture library: id, document, chunk index, section, text.
 type Chunk = (

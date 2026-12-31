@@ -84,8 +84,8 @@ use sourcework_core::application::ports::conversation_memory::{
 use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::domain::conversation::memory::compute_digest;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_core::shared::persistence::embedding_encoding::encode_embedding;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::embedding_encoding::encode_embedding;
+use sourcework_runtime::persistence::Database;
 
 // ---------------------------------------------------------------------------
 // The labelled set
@@ -482,7 +482,7 @@ struct Scorer {
 
 impl Scorer {
     async fn open(service: Arc<LlamaEmbeddingService>) -> Self {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("a migrated in-memory database");
         sqlx::query("PRAGMA foreign_keys = ON")

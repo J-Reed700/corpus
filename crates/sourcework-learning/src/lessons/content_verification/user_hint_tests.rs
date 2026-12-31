@@ -19,7 +19,7 @@ use sourcework_core::domain::learning::claim_review::{
     CheckResult, ClaimEvent, ClaimLedgerEntry, ClaimState, ReopenCause, UnverifiedReason,
     VerdictKind,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The draft's input hash in these fixtures, as `prepare` resumes it.
 const INPUT: &str = "ledger-fixture";

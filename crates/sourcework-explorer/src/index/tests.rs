@@ -18,8 +18,8 @@ use sourcework_core::application::ports::EmbeddingPort;
 use sourcework_core::application::ports::TextSearchPort;
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobRuntime, JobStatus};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use sourcework_core::shared::Result;
 use sourcework_index::passage_index::chunking::lines::{
     self as chunker, chunk_text, Chunk, MAX_CHUNK_CHARS, MAX_CHUNK_LINES,
@@ -429,7 +429,7 @@ impl Rig {
 
 /// The app database's job tables, in memory and kept for the test's length.
 async fn jobs_database() -> Database {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     Database::new(pool)
@@ -1755,7 +1755,7 @@ mod builds {
     /// Fails a build of `root` for stopping the app, in `db`'s jobs, with
     /// no runtime registered to run it. Returns its id.
     async fn stopped_build_on(db: &Database, root: &Path) -> String {
-        use sourcework_core::shared::runtime::jobs::{JobStore, NewJob, RecoveryPolicy};
+        use sourcework_runtime::jobs::{JobStore, NewJob, RecoveryPolicy};
         let store = JobStore::new(db.clone());
         let id = store
             .submit(&NewJob {

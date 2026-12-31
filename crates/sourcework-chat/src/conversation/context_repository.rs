@@ -4,7 +4,7 @@ use sourcework_core::application::ports::conversation_context::{
     ConversationContextPort, LinkedConversationSource,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub struct SqliteConversationContext {
     db: Database,

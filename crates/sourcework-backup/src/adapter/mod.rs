@@ -20,7 +20,7 @@ use sourcework_core::application::ports::backup_port::{BackupInfoData, BackupPor
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::held_files::{remove_closed_file, rename_closed_file};
 use sourcework_core::shared::path_safety::{single_file_name, PathUnsafe};
-use sourcework_core::shared::persistence::{open_to_read, Database};
+use sourcework_runtime::persistence::{open_to_read, Database};
 #[cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};

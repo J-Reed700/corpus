@@ -2,7 +2,7 @@ use sqlx::Row;
 
 use super::cache_adapter::ModelCatalogStats;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub async fn initialize_cache_schema(db: &Database) -> Result<(), AppError> {
     // Fast read-only check so steady-state startups skip opening a write

@@ -4,12 +4,10 @@
 use super::items::{BatchItem, ItemState};
 use super::repository::BatchItems;
 use async_trait::async_trait;
-use sourcework_core::shared::{
-    error::Result,
-    runtime::jobs::{
-        JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, JobStatus,
-        RecoveryPolicy,
-    },
+use sourcework_core::shared::error::Result;
+use sourcework_runtime::jobs::{
+    JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, JobStatus,
+    RecoveryPolicy,
 };
 use std::sync::Arc;
 

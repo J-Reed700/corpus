@@ -13,7 +13,7 @@ use sourcework_core::application::contracts::tools::{
 use sourcework_core::application::ports::hybrid_search::HybridSearchTrait;
 use sourcework_core::application::ports::llm_port::CompletionResponse;
 use sourcework_core::application::ports::LLMPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 
 pub(super) const CONVERSATION: &str = "lazy-loading-chat";

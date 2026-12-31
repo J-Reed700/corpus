@@ -1,5 +1,5 @@
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub async fn has_schema_version_table(db: &Database) -> Result<bool> {
     let mut read = db.begin_read().await?;

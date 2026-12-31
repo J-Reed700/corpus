@@ -8,7 +8,7 @@ pub mod vaults;
 use crate::dto::{HubBulkAcceptProposalsDto, HubProposalDecisionDto, HubProposalPageDto};
 use crate::repository::{control_store, proposal_store};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::HubError;
 
 fn is_busy_database_message(msg: &str) -> bool {

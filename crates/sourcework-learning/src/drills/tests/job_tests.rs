@@ -18,8 +18,8 @@ use sourcework_core::application::ports::llm_port::{CompletionRequest, Completio
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::learning::drills::Proof;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{
     Backoff, JobRuntime, JobStatus, JobStore, NewJob, RecoveryPolicy,
 };
 use sqlx::SqlitePool;
@@ -45,7 +45,7 @@ async fn drills(pool: &SqlitePool) -> Result<i64> {
     sqlx::query_scalar("SELECT count(*) FROM learning_drills")
         .fetch_one(pool)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 #[test]

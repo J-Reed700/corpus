@@ -3,7 +3,7 @@
 use super::imports::{FILE_IMPORT, URL_IMPORT};
 use async_trait::async_trait;
 use sourcework_core::application::ports::{ActivityItem, ActivityProgress, ActivitySource};
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobRuntime};
+use sourcework_runtime::jobs::{JobRecord, JobRuntime};
 use sourcework_core::shared::Result;
 use std::sync::Arc;
 

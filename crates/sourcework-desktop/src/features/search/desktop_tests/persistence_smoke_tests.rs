@@ -12,8 +12,8 @@ use sourcework_core::application::ports::{EmbeddingPort, VectorSearchPort};
 use sourcework_core::domain::entities::document::Document;
 use sourcework_core::domain::value_objects::{ChunkingStrategy, FileMetadata};
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::embedding_encoding;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::embedding_encoding;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::types::ValidatedFilePath;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::path::Path;
@@ -29,7 +29,7 @@ async fn real_model_import_search_and_disk_restart_preserve_results() {
     let identity = model.model_identity();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("library.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let options = SqliteConnectOptions::new()

@@ -174,7 +174,7 @@ pub async fn sweep_stale_model_part_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     fn open_gate() -> SweepGate {
         let gate = SweepGate::default();
@@ -184,7 +184,7 @@ mod tests {
 
     #[tokio::test]
     async fn orphan_cleanup_keeps_every_directory_no_record_names() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -242,7 +242,7 @@ mod tests {
 
     #[tokio::test]
     async fn orphan_cleanup_keeps_every_model_while_the_gate_is_shut() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let dir = tempfile::tempdir().unwrap();

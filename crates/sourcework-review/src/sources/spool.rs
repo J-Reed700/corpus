@@ -13,7 +13,7 @@ use crate::kept::{KeptBlob, KeptTexts};
 use crate::repository;
 use crate::service::blocking;
 use sourcework_core::domain::git_review::{BlobId, ReviewId};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};

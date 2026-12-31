@@ -14,7 +14,7 @@ use sourcework_core::application::ports::{
     DenyFilteredVectorSearch, EmbeddingPort, VectorSearchPort,
 };
 use sourcework_core::shared::error::{is_about_the_file, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub_server::blob_reader::AllowedPathPolicy;
 use sourcework_hub_server::reindex_queue::ReindexRunner;
 use sourcework_hub_server::repository::waiting_documents;

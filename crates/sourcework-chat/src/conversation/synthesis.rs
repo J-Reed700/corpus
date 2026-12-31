@@ -14,8 +14,8 @@ use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::shared::encoding::{from_json_value as decode, to_json_value as encode};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::Page;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::persistence::Page;
+use sourcework_runtime::jobs::{
     JobContext, JobDto, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobRuntime, JobStatus,
     NewJob, RecoveryPolicy, StagedResult,
 };

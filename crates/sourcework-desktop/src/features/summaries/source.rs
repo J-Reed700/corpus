@@ -11,7 +11,7 @@
 use crate::features::summaries::repository;
 use async_trait::async_trait;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// One top-level section's text.
 #[derive(Debug, Clone, PartialEq, Eq)]

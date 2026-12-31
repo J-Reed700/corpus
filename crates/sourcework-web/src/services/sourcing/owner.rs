@@ -10,7 +10,7 @@ use sourcework_core::application::services::sourcing::cache_policy;
 use sourcework_core::domain::sourcing::{
     Identifier, Origin, OwnerResolution, OwnerSource, SourcingPolicy, SubjectHint,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::owner_cache_repository;
 use super::runner::Clock;

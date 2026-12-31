@@ -11,8 +11,8 @@ use repository::lesson_titles;
 use sourcework_core::application::ports::{
     ActivityItem, ActivityProgress, ActivityResource, ActivitySource, ActivityState, ActivityTarget,
 };
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobRuntime, JobStatus};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRecord, JobRuntime, JobStatus};
 use sourcework_core::shared::Result;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -278,7 +278,7 @@ mod tests {
             progress_total: 1,
             progress_message: String::new(),
             activity: serde_json::to_value(activity).ok(),
-            staged_result: sourcework_core::shared::runtime::jobs::StagedResult::None,
+            staged_result: sourcework_runtime::jobs::StagedResult::None,
             result_ref: None,
             error_code: None,
             cause_code: None,

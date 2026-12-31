@@ -10,7 +10,7 @@ use crate::features::mentions::use_cases::{
 use crate::infrastructure::persistence::repositories::mentions::MentionRepository;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::MentionRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct MentionsDi {

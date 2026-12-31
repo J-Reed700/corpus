@@ -8,7 +8,7 @@ use crate::index::run::{Indexer, Limits, Outcome, StatusCell};
 use crate::index::search::FolderSearch;
 use crate::index::store;
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
+use sourcework_runtime::fs_watch::{self, Change, ChangeReceiver, FsWatcher};
 use sourcework_core::shared::Result;
 use sourcework_index::passage_index::{EmbedTurns, LiveIndex, PassageTextSearch, Priority};
 use std::collections::HashSet;

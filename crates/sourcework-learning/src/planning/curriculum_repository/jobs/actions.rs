@@ -7,8 +7,8 @@ use crate::persistence::hash;
 use crate::plan_dto::LearningGenerationJobActionRequestDto;
 use crate::planning::preparation_request::PreparationRequest;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobStatus, JobStore};
+use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::jobs::{JobRecord, JobStatus, JobStore};
 use sqlx::Row;
 
 /// Result of read-only cancellation preflight before tripping worker tokens.
@@ -134,7 +134,7 @@ impl LearningCurriculumRepository {
             sqlx::query("SELECT revision,content_revision FROM learning_programs WHERE id=?")
                 .bind(&request.program_id)
                 .fetch_optional(&mut *connection)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .ok_or_else(|| AppError::NotFound("Learning program not found".into()))?;
         if program.get::<i64, _>("revision") != request.expected_revision {
             return Err(AppError::Conflict(
@@ -218,7 +218,7 @@ impl LearningCurriculumRepository {
                 };
                 if admitted.created {
                     sqlx::query("INSERT INTO learning_jobs(job_id,program_id,base_revision_number,content_revision) SELECT ?,program_id,base_revision_number,content_revision FROM learning_jobs WHERE job_id=?")
-                        .bind(&admitted.id).bind(&request.job_id).execute(&mut **tx).await?;
+                        .bind(&admitted.id).bind(&request.job_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
                 }
                 admitted.id
             }

@@ -4,7 +4,7 @@ use super::checksum::calculate_checksum;
 use super::types::DocumentRecord;
 use crate::engine::error::Result;
 use sourcework_core::shared::error::ResultExt;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 use std::path::Path;
 
@@ -22,7 +22,7 @@ pub async fn document_exists(db: &Database, path: &Path) -> Result<bool> {
     )
     .bind(file_path)
     .fetch_one(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     Ok(count > 0)
@@ -46,7 +46,7 @@ pub async fn get_document_by_path(db: &Database, path: &Path) -> Result<Option<D
     )
     .bind(file_path)
     .fetch_optional(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
 
     Ok(result.map(|row| {
@@ -102,7 +102,7 @@ pub async fn mark_document_status(db: &Database, path: &Path, status: &str) -> R
         file_path
     )
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     Ok(())
@@ -122,7 +122,7 @@ pub async fn remove_document(db: &Database, path: &Path) -> Result<()> {
         file_path
     )
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     Ok(())

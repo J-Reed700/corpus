@@ -4,7 +4,7 @@ use super::*;
 use crate::conversation::context_repository::SqliteConversationContext;
 use crate::conversation::repository::ConversationRepository;
 use sourcework_core::application::ports::conversation_context::ConversationContextPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The citation archive outlives the page cache and the page itself: the text
 /// a conversation read is stored beside the citation, the first text read is

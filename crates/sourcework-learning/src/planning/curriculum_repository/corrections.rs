@@ -37,7 +37,7 @@ pub(crate) async fn lesson_row(
     )
     .bind(lesson_id)
     .fetch_optional(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(None);
     };
@@ -79,7 +79,7 @@ pub(crate) async fn module_row(
     )
     .bind(module_id)
     .fetch_optional(&mut *connection)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(None);
     };
@@ -133,7 +133,7 @@ pub(crate) async fn correct_lesson(
     .bind(correction.lesson_id)
     .bind(program_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     bump_program_revision(tx, program_id).await
 }
 
@@ -168,7 +168,7 @@ pub(crate) async fn correct_module(
         .bind(correction.module_id)
         .bind(program_id)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     bump_program_revision(tx, program_id).await
 }
 
@@ -176,7 +176,7 @@ async fn bump_program_revision(tx: &mut WriteTx, program_id: &str) -> Result<()>
     sqlx::query("UPDATE learning_programs SET revision=revision+1 WHERE id=?")
         .bind(program_id)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -195,7 +195,7 @@ async fn record_correction_revision(
     )
     .bind(program_id)
     .fetch_optional(&mut **tx)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
 
     let earlier_id: String = accepted_row.get("id");
@@ -224,7 +224,7 @@ async fn record_correction_revision(
     )
     .bind(program_id)
     .fetch_optional(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if let Some(draft_row) = draft_row {
         let draft_id: String = draft_row.get("id");
         let mut draft_snapshot: LearningCurriculumRevision =
@@ -240,7 +240,7 @@ async fn record_correction_revision(
             .bind(draft_sha256)
             .bind(draft_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     Ok(())
@@ -255,7 +255,7 @@ pub(crate) async fn lessons_being_prepared(
         sqlx::query_scalar::<_, i64>("SELECT content_revision FROM learning_programs WHERE id=?")
             .bind(program_id)
             .fetch_optional(&mut *connection)
-            .await?
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     else {
         return Ok(0);
     };

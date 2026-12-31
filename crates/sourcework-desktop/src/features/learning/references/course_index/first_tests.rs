@@ -8,7 +8,7 @@ use super::*;
 use crate::features::learning::tests;
 use crate::infrastructure::passage_index::build::BATCH_SIZE;
 use crate::infrastructure::passage_index::testing::{BatchGate, FakeEmbedder, FixedEmbedders};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::Result;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
@@ -21,12 +21,12 @@ use std::time::Duration;
 /// running build's progress write wait on the build's own read.
 pub(super) async fn pool(dir: &Path) -> Result<SqlitePool> {
     let path = dir.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
-    let options = sourcework_core::shared::testing::sqlite::file_options(&path);
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
+    let options = sourcework_runtime::testing::sqlite::file_options(&path);
     let pool = SqlitePoolOptions::new()
         .max_connections(4)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 

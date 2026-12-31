@@ -4,7 +4,7 @@ use crate::interfaces::di::states::DailyNotesState;
 use sourcework_core::application::contracts::notes::WorkspaceNoteRecord;
 use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::timestamps::now_db_timestamp;
+use sourcework_runtime::persistence::timestamps::now_db_timestamp;
 use uuid::Uuid;
 
 pub(super) use super::dto::row_to_dto;

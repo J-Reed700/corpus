@@ -4,7 +4,7 @@ use super::blocks::parse_review_state;
 use crate::assessment_repository::CandidateReviewStatus;
 use sourcework_core::domain::learning::claim_review::LessonReviewState;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 
 /// Where a candidate question lives and its current review / report state.
@@ -29,7 +29,7 @@ pub(crate) async fn question_home(
     )
     .bind(candidate_id)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     row.map(|row| {
         Ok(QuestionHome {
             program_id: row.get("program_id"),
@@ -68,7 +68,7 @@ pub(crate) async fn place_of(
     .bind(candidate_id)
     .bind(candidate_id)
     .fetch_one(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(QuestionPlace {
         on_a_submitted_quiz: row.get::<i64, _>("on_submitted") != 0,
         in_open_quiz: row.get::<i64, _>("in_open") != 0,
@@ -91,7 +91,7 @@ pub(crate) async fn lesson_questions(
     )
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(ids.into_iter().map(|id| LessonQuestion { id }).collect())
 }
 
@@ -108,7 +108,7 @@ pub(crate) async fn token_taken_by_another(
     .bind(token)
     .bind(candidate_id)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(other.is_some())
 }
 
@@ -129,7 +129,7 @@ pub(crate) async fn write_question(
     .bind(token)
     .bind(candidate_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -149,6 +149,6 @@ pub(crate) async fn write_answer_key(
     .bind(rationales_json)
     .bind(candidate_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }

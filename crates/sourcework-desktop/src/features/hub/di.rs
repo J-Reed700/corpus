@@ -373,7 +373,7 @@ mod tests {
     use super::*;
     use crate::tests::common::migrated_database;
     use sourcework_core::application::ports::EmbeddingPort;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use std::path::Path;
     use std::time::Duration;
 

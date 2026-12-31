@@ -26,7 +26,7 @@ use sourcework_core::application::ports::{
     BackupSchedulerPort, CredentialsPort, SettingsRepositoryPort, SettingsSideEffectsPort,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// Committed settings update event dispatched to each matching [`SettingsObserver`]
 /// while [`ContainerSettingsSideEffects::apply_lock`] is held.

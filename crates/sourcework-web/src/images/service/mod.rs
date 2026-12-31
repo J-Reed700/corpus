@@ -21,7 +21,7 @@ use sourcework_core::application::ports::chat_images::{
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::SweepGate;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 
 use super::commons::{page_candidate, page_title, parse_search, search_url, Candidate};

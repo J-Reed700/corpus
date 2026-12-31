@@ -6,7 +6,7 @@ use sourcework_core::shared::constants::{
     DEFAULT_KEYWORD_FUSION_WEIGHT, DEFAULT_RRF_K, DEFAULT_VECTOR_FUSION_WEIGHT,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::embedding_encoding::decode_embedding_into;
+use sourcework_runtime::persistence::embedding_encoding::decode_embedding_into;
 use sourcework_core::shared::vector_ops::cosine_similarity_simd;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};

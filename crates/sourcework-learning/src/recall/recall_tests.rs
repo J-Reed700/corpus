@@ -9,7 +9,7 @@ use crate::{
     tests,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 
 fn id() -> String {
@@ -22,7 +22,7 @@ async fn file_pool(path: &std::path::Path) -> Result<sqlx::SqlitePool> {
         .max_connections(1)
         .connect_with(options)
         .await
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }
 
 async fn active_program(db: &Database) -> Result<crate::dto::LearningProgramDto> {
@@ -321,15 +321,15 @@ async fn source_tombstone_reimport_selector_search_and_recall_history_persist() 
     let edits = crate::edits::content_edits(&db)?;
     let opened = edits.open(&crate::edits::keys::card_ref(&card_id)).await?;
     edits
-        .apply(&sourcework_core::shared::edits::ContentEditRequest {
+        .apply(&sourcework_runtime::edits::ContentEditRequest {
             edit_id: id(),
             content: crate::edits::keys::card_ref(&card_id),
             expected_revision: opened.revision,
-            ops: vec![sourcework_core::shared::edits::EditOp::Replace {
+            ops: vec![sourcework_runtime::edits::EditOp::Replace {
                 path: "/answer".into(),
                 value: serde_json::json!("A changed answer."),
             }],
-            source: sourcework_core::shared::edits::EditSource::Learner,
+            source: sourcework_runtime::edits::EditSource::Learner,
             target: None,
         })
         .await?;
@@ -402,19 +402,19 @@ async fn deck_cards_without_a_recall_profile_join_recall_with_their_schedule() -
         sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let card_id = id();
     sqlx::query("INSERT INTO study_cards(id,deck_id,question,answer,options_json,correct_index,explanation,source_json,topic,due_at,review_count,format) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)")
         .bind(&card_id).bind(&deck_id).bind("Accepted question").bind("Yes")
         .bind("[\"No\",\"Yes\"]").bind(1_i64).bind("Old note")
         .bind("{}").bind("accepted").bind(chrono::Utc::now().timestamp_millis())
         .bind("multiple_choice")
-        .execute(&pool).await?;
+        .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let review_id = id();
     sqlx::query("INSERT INTO study_reviews(id,card_id,reviewed_at,rating,mode,correct,selected_option) VALUES(?,?,?,?,?,?,?)")
         .bind(&review_id).bind(&card_id).bind(100_i64).bind("good").bind("quiz")
         .bind(1_i64).bind(1_i64)
-        .execute(&pool).await?;
+        .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let workspace = LearningRecallRepository::new(db.clone())
         .workspace(&program.summary.id)
@@ -425,7 +425,7 @@ async fn deck_cards_without_a_recall_profile_join_recall_with_their_schedule() -
     let preserved: i64 = sqlx::query_scalar("SELECT count(*) FROM study_reviews WHERE id=?")
         .bind(review_id)
         .fetch_one(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     assert_eq!(preserved, 1);
     Ok(())
 }
@@ -435,7 +435,7 @@ async fn recall_card_and_immutable_version_survive_database_reopen() -> Result<(
     let directory = tempfile::tempdir()
         .map_err(|error| sourcework_core::shared::error::AppError::Database(error.to_string()))?;
     let path = directory.path().join("learning-recall.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let pool = file_pool(&path).await?;
     let db = Database::new(pool.clone());
     let program = active_program(&db).await?;
@@ -749,7 +749,7 @@ async fn an_accepted_deck_card_with_a_long_option_joins_recall() -> Result<()> {
         sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
             .bind(&program.summary.id)
             .fetch_one(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let wrong = "An option that restates the condition in full. "
         .repeat(15)
         .trim()
@@ -761,7 +761,7 @@ async fn an_accepted_deck_card_with_a_long_option_joins_recall() -> Result<()> {
         .bind(&options).bind(1_i64).bind("Old note")
         .bind("{}").bind("accepted").bind(chrono::Utc::now().timestamp_millis())
         .bind("multiple_choice")
-        .execute(&pool).await?;
+        .execute(&pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let workspace = LearningRecallRepository::new(db.clone())
         .workspace(&program.summary.id)
@@ -849,7 +849,7 @@ async fn recall_supports_more_than_eight_options_and_prioritizes_pending_duplica
             .bind(1_000 + index)
             .bind(2_000 + index)
             .execute(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let pending_id = id();
     sqlx::query("INSERT INTO learning_recall_duplicate_suggestions(id,program_id,card_id,possible_duplicate_card_id,reason,similarity,status,created_at) VALUES(?,?,?,?,?,0.95,'pending',?)")
@@ -860,7 +860,7 @@ async fn recall_supports_more_than_eight_options_and_prioritizes_pending_duplica
         .bind("active-pending")
         .bind(99_999_i64)
         .execute(&pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let workspace = recall.workspace(&pid).await?;
     let saved_mc = workspace.cards.iter().find(|c| c.id == card_a).unwrap();

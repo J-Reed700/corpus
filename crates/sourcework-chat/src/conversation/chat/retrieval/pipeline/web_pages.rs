@@ -56,7 +56,7 @@ impl ExternalLookup<'_> {
             TurnStepKind::ReadPage,
             format!(
                 "Reading {}",
-                sourcework_core::shared::http::host_of(&url)
+                sourcework_http::host_of(&url)
                     .unwrap_or_else(|| "a web page".to_string())
             ),
             Some(url.clone()),

@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use sourcework_core::application::contracts::web::{FetchUrlContentOutput, ReferencePage};
 use sourcework_core::domain::provenance::{Origin, ProvenanceSignals, PAGE_SIGNALS_VERSION};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use std::time::Duration;
@@ -49,7 +49,7 @@ pub(super) async fn course() -> Result<Course> {
 pub(super) async fn course_on_file() -> Result<(Course, tempfile::TempDir)> {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let path = directory.path().join("course.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path).busy_timeout(Duration::from_secs(30));
     let pool = SqlitePoolOptions::new()
         .max_connections(3)

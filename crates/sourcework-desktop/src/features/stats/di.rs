@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::stats::corpus_shape_repository::{
     CorpusShapeRepositoryPort, SqliteCorpusShapeRepository,

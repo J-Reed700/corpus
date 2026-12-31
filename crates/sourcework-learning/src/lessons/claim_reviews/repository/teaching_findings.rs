@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
 
@@ -81,7 +81,7 @@ pub(in crate::lessons::claim_reviews) async fn held_rows(
     )
     .bind(lesson_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows.iter().map(held_row).collect())
 }
@@ -105,7 +105,7 @@ pub(in crate::lessons::claim_reviews) async fn waiting_parts(
     )
     .bind(lesson_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .iter()
@@ -128,7 +128,7 @@ pub(in crate::lessons::claim_reviews) async fn place_rows(
     )
     .bind(lesson_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows.iter().map(held_row).collect())
 }
 
@@ -144,7 +144,7 @@ pub(in crate::lessons::claim_reviews) async fn delete_not_raised(
     .bind(lesson_id)
     .bind(keys_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -160,7 +160,7 @@ pub(in crate::lessons::claim_reviews) async fn delete_keys(
     .bind(lesson_id)
     .bind(keys_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -198,7 +198,7 @@ pub(in crate::lessons::claim_reviews) async fn upsert(
     .bind(finding.job_id)
     .bind(finding.found_at)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -216,7 +216,7 @@ pub(in crate::lessons::claim_reviews) async fn stored_findings(
     )
     .bind(lesson_id)
     .fetch_all(&mut *read)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(rows
         .iter()
@@ -272,7 +272,7 @@ pub(in crate::lessons::claim_reviews) async fn settle(
     .bind(lesson_id)
     .bind(program_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(changed.rows_affected())
 }
 
@@ -293,7 +293,7 @@ pub(in crate::lessons::claim_reviews) async fn mark_part_changed(
     .bind(site)
     .bind(i64::try_from(unit_index).unwrap_or(i64::MAX))
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -307,7 +307,7 @@ pub(in crate::lessons::claim_reviews) async fn waiting_questions(
     )
     .bind(program_id)
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .filter_map(|(lesson, index)| Some((lesson, usize::try_from(index).ok()?)))

@@ -14,7 +14,7 @@ use sourcework_core::domain::models::downloaded::{DownloadedModel, ModelLocation
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::domain::value_objects::model_status::FileStatus;
 use sourcework_core::domain::value_objects::ArtifactIdentity;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -19,12 +19,12 @@ use chrono::Utc;
 use sourcework_core::application::ports::active_models::ActiveModels;
 use sourcework_core::domain::sourcing::policy::OWNER_TTL;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::maintenance::{
+use sourcework_runtime::persistence::maintenance::{
     run_incremental_vacuum_slices, shrink_memory,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 use tokio::sync::Mutex;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
@@ -389,8 +389,8 @@ pub fn spawn_idle_maintenance(ctx: IdleMaintenanceContext, background: &Backgrou
 mod tests {
     use super::*;
     use crate::infrastructure::vector_index::{USearchVectorIndex, VectorIndexCompression};
-    use sourcework_core::shared::persistence::embedding_encoding::encode_embedding;
-    use sourcework_core::shared::runtime::jobs::NewJob;
+    use sourcework_runtime::persistence::embedding_encoding::encode_embedding;
+    use sourcework_runtime::jobs::NewJob;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     struct Saved(&'static str);

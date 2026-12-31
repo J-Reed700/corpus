@@ -17,7 +17,7 @@ use chrono::Utc;
 use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind, KnowledgeScope};
 use sourcework_core::shared::constants::MAX_CHAT_MESSAGE_CHARS;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_hub::domain::{
     ClientId, Denied, FactKind, FactScope, HubError, HubResult, InstanceId, MemoryFact, MemoryId,
     OperationId, Provenance, Trust, Validity, VaultId,

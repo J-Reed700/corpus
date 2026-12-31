@@ -22,7 +22,7 @@ use sourcework_core::application::services::completion_input::strip_images;
 use sourcework_core::shared::encoding::{from_json_value as decode, to_json_value as encode};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::jobs::{
     JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobStatus, JobStore, NewJob,
     RecoveryPolicy,
 };

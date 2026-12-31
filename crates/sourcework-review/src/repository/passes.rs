@@ -6,8 +6,8 @@
 
 use super::db_error;
 use sourcework_core::domain::git_review::ReviewId;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{Admitted, JobStore, NewJob};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{Admitted, JobStore, NewJob};
 use sourcework_core::shared::Result;
 
 /// Saves `job`, a pass over `review`, unless the review already has one queued

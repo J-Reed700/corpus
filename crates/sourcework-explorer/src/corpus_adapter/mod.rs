@@ -28,6 +28,7 @@ use sourcework_core::application::contracts::corpus::{
     CorpusEntryContentDto, CorpusEntryDto, CorpusEntryPageDto, CorpusIndexSummaryDto,
     CorpusListRequestDto, CorpusSourceDto,
 };
+use sourcework_runtime::fs::ScopedPathOpenExt;
 use sourcework_core::application::ports::corpus::{
     CorpusActionPort, CorpusBrowserPort, CorpusCatalogPort,
 };
@@ -38,11 +39,11 @@ use sourcework_core::domain::corpus::{
 use sourcework_core::domain::value_objects::file_type::FileFormat;
 use sourcework_core::shared::fs::language::language_for;
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::memory_admission::{
+use sourcework_runtime::memory_admission::{
     check_read_bytes_admission, MemoryOperation, MemoryProbe, SysinfoMemoryProbe,
 };
 use sourcework_core::shared::path_safety::reject_parent_components;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use sourcework_index::passage_index::registry::{self, IndexedDocumentRow};
 use std::io::Read;

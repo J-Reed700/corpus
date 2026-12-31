@@ -4,7 +4,7 @@ use crate::conversation::{
 };
 use sourcework_core::application::contracts::replies::ReplyPieceDto;
 use sourcework_core::domain::conversation::MessageRole;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 async fn service_with_pending_question() -> (
     Arc<dyn ConversationServiceTrait>,
@@ -12,7 +12,7 @@ async fn service_with_pending_question() -> (
     String,
     String,
 ) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let service: Arc<dyn ConversationServiceTrait> = Arc::new(ConversationService::new(Arc::new(

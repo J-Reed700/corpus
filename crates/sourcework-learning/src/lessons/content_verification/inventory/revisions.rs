@@ -10,7 +10,7 @@ use super::*;
 use sourcework_core::protocol;
 use sourcework_core::shared::hash::sha256_hex;
 #[cfg(any(test, feature = "test-support"))]
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::protocol::Protocol;
 
 mod locations;

@@ -11,7 +11,7 @@ use sourcework_core::domain::provenance::{
     SubjectClass, TrustLevel, TrustOverride,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::sqlite::SqliteRow;
 use sqlx::Row;
 
@@ -70,7 +70,7 @@ pub(in crate::references::trust) async fn write_provenance(
     .bind(&record.extraction_version)
     .bind(record.extracted_at)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -119,7 +119,7 @@ pub(in crate::references::trust) async fn write_relations(
         .bind(to_json(&relation.evidence)?)
         .bind(detected_at)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }
@@ -178,7 +178,7 @@ pub(in crate::references::trust) async fn delete_override(
     for bind in &binds {
         query = query.bind(bind);
     }
-    let done = query.execute(&mut **tx).await?;
+    let done = query.execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(done.rows_affected() > 0)
 }
 
@@ -241,7 +241,7 @@ pub(in crate::references::trust) async fn write_override(
             .bind(note)
             .bind(set_at),
     };
-    query.execute(&mut **tx).await?;
+    query.execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 

@@ -13,7 +13,7 @@ use crate::scope::{
     decode_sync_seq_cursor, encode_sync_seq_cursor, parse_sensitivity, required_timestamp,
     sound_row,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ContentDigest, GrantableSensitivity, HubError, HubResult, ImportFilename, InstanceId, ListPage,
     ManifestEntry, ManifestQuery, Sensitivity, VaultId, VaultSelector, VaultSummary,

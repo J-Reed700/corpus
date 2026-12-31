@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use sourcework_core::domain::learning::claim_review::{
     span_of, Actor, ClaimLedgerEntry, ClaimState, Ledger,
 };
-use sourcework_core::shared::edits::NewestEdit;
+use sourcework_runtime::edits::NewestEdit;
 use sourcework_core::shared::error::Result;
 
 use super::actions::in_section_body;
@@ -128,7 +128,7 @@ mod tests {
     use sourcework_core::domain::learning::claim_review::{
         ClaimEvent, ClaimId, ClaimLocation, EventProvenance, Revision, UnitKind, UserAction,
     };
-    use sourcework_core::shared::edits::{EditActionName, EditOrigin};
+    use sourcework_runtime::edits::{EditActionName, EditOrigin};
 
     const SENTENCE: &str = "The reader keeps every field name exactly as written.";
     const NEIGHBOUR: &str = "A second sentence stays in the section.";

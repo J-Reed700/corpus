@@ -6,7 +6,7 @@ use sourcework_core::domain::learning::claim_review::{
     Actor, ClaimEvent, ClaimId, ClaimLocation, Class, ClassifiedBy, EventProvenance, LessonReview,
     LessonReviewState, UnitKind,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 
 use super::repository::ClaimReviewRepository;

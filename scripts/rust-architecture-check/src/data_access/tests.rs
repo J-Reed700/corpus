@@ -2,7 +2,7 @@ use super::*;
 
 const SERVICE: &str = "crates/sourcework-learning/src/lessons/service.rs";
 const REPOSITORY: &str = "crates/sourcework-learning/src/lessons/repository.rs";
-const TRANSACTIONS: &str = "crates/sourcework-core/src/shared/persistence/transactions.rs";
+const TRANSACTIONS: &str = "crates/sourcework-runtime/src/persistence/transactions.rs";
 const DEFERRED: &str = "begins a deferred transaction; use begin_write() or begin_read()";
 const BEGIN_WITH: &str = "begins with begin_with(); use begin_write() or begin_read()";
 

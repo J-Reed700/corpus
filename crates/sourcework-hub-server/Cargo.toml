@@ -22,6 +22,8 @@ path = "src/bin/sourcework-hub.rs"
 
 [dependencies]
 sourcework-core = { path = "../sourcework-core" }
+sourcework-http = { path = "../sourcework-http" }
+sourcework-runtime = { path = "../sourcework-runtime" }
 sourcework-hub = { path = "../sourcework-hub" }
 sourcework-mcp = { path = "../sourcework-mcp" }
 sourcework-store = { path = "../sourcework-store" }
@@ -52,5 +54,6 @@ zeroize = "1.9"
 
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+sourcework-runtime = { path = "../sourcework-runtime", features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 wiremock = "0.6"

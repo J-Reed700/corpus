@@ -8,7 +8,7 @@ use sourcework_core::domain::provenance::{
     StaticBars, POLICY,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::SqliteSourceTrustStore;
 

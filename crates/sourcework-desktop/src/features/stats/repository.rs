@@ -1,5 +1,5 @@
 use sourcework_core::shared::error::{Result, ResultExt};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub async fn database_size_bytes(db: &Database) -> Result<i64> {
     let mut read = db.begin_read().await?;

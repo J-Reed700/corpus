@@ -163,7 +163,7 @@ pub(super) async fn query_documents_page_with_batch_size(
         .bind(cursor)
         .bind(limit)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let mut items: Vec<IndexedDocumentRow> = rows.into_iter().map(document_row).collect();
         let next_cursor = if items.len() > page_size {
@@ -208,7 +208,7 @@ pub(super) async fn query_documents_page_with_batch_size(
         .bind(batch_cursor.as_deref())
         .bind(batch_limit)
         .fetch_all(&mut *connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
         let fetched = rows.len();
         if fetched == 0 {
@@ -300,7 +300,7 @@ async fn query_immediate_files(
     .bind(file_cursor)
     .bind(i64::try_from(limit).unwrap_or(i64::MAX))
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     Ok(rows.into_iter().map(document_row).collect())
 }
@@ -439,7 +439,7 @@ pub(super) async fn query_passages_fts(
     .bind(limit)
     .bind(i64::from(offset))
     .fetch_all(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut hits: Vec<FtsPassageHit> = rows
         .into_iter()

@@ -12,10 +12,10 @@ use super::dto::CreatePassageReferenceRequestDto;
 use super::repository::PassageReferenceRepository;
 use sourcework_core::application::contracts::references::PassageReferenceRecord;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::{Database, Page};
+use sourcework_runtime::persistence::{Database, Page};
 
 async fn fresh_repository() -> PassageReferenceRepository {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     PassageReferenceRepository::new(Database::new(pool))

@@ -2,7 +2,7 @@ use super::*;
 use crate::conversation::repository::ConversationRepository;
 use crate::conversation::space_dto::ListConversationsExplorerQueryDto;
 use crate::conversation::tangent_dto::CreateTangentRequestDto;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn request(conversation_id: &str, message_id: &str) -> CreateTangentRequestDto {
     CreateTangentRequestDto {

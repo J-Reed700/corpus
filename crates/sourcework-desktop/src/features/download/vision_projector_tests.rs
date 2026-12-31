@@ -11,7 +11,7 @@ use sourcework_core::domain::download::{DownloadError, DownloadSession};
 use sourcework_core::domain::models::downloaded::ModelLocation;
 use sourcework_core::domain::DownloadedModel;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex, RwLock};
@@ -92,7 +92,7 @@ impl DownloadManager for Recorder {
 
 /// A migrated in-memory repository holding one local model at `path`.
 async fn repository_with(path: PathBuf) -> SqliteModels {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let repository = SqliteModels::new(Database::new(pool));

@@ -178,7 +178,7 @@ impl FinderHttp {
 /// default and no ceiling: the breaker holds the finder for exactly what the
 /// host asked, and the caller's deadline decides whether to wait for it.
 pub(crate) fn retry_after(headers: &HeaderMap, now: DateTime<Utc>) -> Option<Duration> {
-    sourcework_core::shared::http::parse_retry_after(headers, now)
+    sourcework_http::parse_retry_after(headers, now)
 }
 
 /// The wait a host's spent allowance names: `X-RateLimit-Reset` seconds when

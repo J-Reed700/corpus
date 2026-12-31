@@ -51,7 +51,7 @@ use sourcework_core::domain::git_review::{
     ReviewState,
 };
 use sourcework_core::shared::fs::CanonicalRoot;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::num::NonZeroUsize;

@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::{ChunkRepositoryPort, RepositoryPort};
 use sourcework_core::domain::entities::chunk::Chunk as ChunkEntity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 use super::ops;

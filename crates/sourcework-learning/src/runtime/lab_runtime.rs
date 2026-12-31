@@ -9,7 +9,7 @@
 use crate::field_checks::require_uuid as uuid;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};

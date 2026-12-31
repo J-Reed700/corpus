@@ -14,7 +14,7 @@ use sourcework_core::domain::learning::claim_review::{
 };
 use sourcework_core::domain::provenance::{ClaimKind, EffectiveBars};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::repository::{hold_in, load_in, reviews, ClaimReviewRepository};
 use crate::content_verification::{gate_reason, relevel};

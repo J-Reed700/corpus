@@ -3,7 +3,7 @@
 //! page an outline saved from the web stays under the admission sweep, as
 //! every outline source was, and a document is left alone.
 use crate::source_library::LearningSourceLibraryRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::migrate::{Migrate, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;

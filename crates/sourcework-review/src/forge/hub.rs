@@ -15,7 +15,7 @@ use sourcework_core::application::ports::forge::{
     ForgeHostSettings, ForgePort, ForgeRegistryFactory, ForgeRegistryPort,
 };
 use sourcework_core::domain::git_review::ForgeHost;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::Result;
 use std::sync::Arc;
 use tokio::sync::Mutex;

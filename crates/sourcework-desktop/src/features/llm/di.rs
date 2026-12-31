@@ -28,7 +28,7 @@ use sourcework_core::domain::conversation::ChatModelChoice;
 use sourcework_core::domain::ports::file_access::{ChecksumService, FileSystemAccess};
 use sourcework_core::domain::repositories::downloaded_model_repository::DownloadedModelRepository as DownloadedModelRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::until_cancelled;
 
 mod roles;

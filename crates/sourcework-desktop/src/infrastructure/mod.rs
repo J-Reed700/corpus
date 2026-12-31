@@ -23,7 +23,7 @@ pub mod crash;
 pub mod events;
 pub mod extraction;
 pub mod file_system;
-pub use sourcework_core::shared::fs_watch;
+pub use sourcework_runtime::fs_watch;
 pub use sourcework_llm::llama_server;
 pub mod ml;
 pub mod observability;

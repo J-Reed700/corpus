@@ -23,14 +23,14 @@
 //! - Performance benchmarks
 use chrono::Utc;
 use sourcework::features::search::enrichment_service::{DocumentMetadata, SearchEnrichmentService};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::time::Instant;
 use uuid::Uuid;
 
 /// Helper to create test database pool and the database over it
 async fn create_test_db() -> (SqlitePool, Database) {
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .expect("Failed to create in-memory database");
 

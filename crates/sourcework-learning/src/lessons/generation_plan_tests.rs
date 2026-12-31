@@ -258,7 +258,7 @@ fn worker_on(db: &Database, llm: Arc<dyn LLMPort>) -> LessonGenerationWorker {
 /// and verified. Returns the job's id, its course and the lesson.
 async fn stopped_job(db: &Database, verified: bool) -> (String, String, String) {
     let (_, job) = repository_tests::queued_job(db).await;
-    let store = sourcework_core::shared::runtime::jobs::JobStore::new(db.clone());
+    let store = sourcework_runtime::jobs::JobStore::new(db.clone());
     assert!(store.claim(&job.id).await.unwrap().is_some());
     let planner = PlansThenStops {
         tasks: Mutex::new(Vec::new()),

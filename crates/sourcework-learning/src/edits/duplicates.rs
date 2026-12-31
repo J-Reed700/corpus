@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::Value;
-use sourcework_core::shared::edits::{Change, Consequence, EditReactor, EditRegistry, Reaction};
+use sourcework_runtime::edits::{Change, Consequence, EditReactor, EditRegistry, Reaction};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::{Reading, WriteTx};
+use sourcework_runtime::persistence::{Reading, WriteTx};
 
 use super::keys;
 use crate::recall::recall_repository::{card_text, suggest_duplicates_in};

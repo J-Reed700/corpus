@@ -12,7 +12,7 @@ use std::sync::Arc;
 use tracing::{debug, info, warn};
 
 use sourcework_core::application::ports::SettingsRepositoryPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use super::config::ArchiveConfig;
 use super::crypto::{self, MasterKey};

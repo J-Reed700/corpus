@@ -15,12 +15,12 @@ mod tests {
     use sourcework_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
     use sourcework_core::domain::repositories::downloaded_model_repository::DownloadedModelRepository;
     use sourcework_core::shared::error::AppError;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use std::path::PathBuf;
     use std::sync::Arc;
 
     async fn setup_repo() -> ConcreteRepo {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .expect("run migrations");
         ConcreteRepo::new(Database::new(pool))

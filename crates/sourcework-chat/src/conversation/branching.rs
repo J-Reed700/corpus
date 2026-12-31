@@ -560,11 +560,11 @@ async fn insert_failed_question(
 mod tests {
     use super::*;
     use crate::conversation::repository::{BranchRepository, ConversationRepository};
-    use sourcework_core::application::ports::conversation_copies::NothingKept;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::conversation_copies::NothingKept;
+    use sourcework_runtime::persistence::Database;
 
     async fn thread() -> (BranchRepository, String) {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let db = Database::new(pool.clone());

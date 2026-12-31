@@ -25,8 +25,8 @@ use sourcework_core::application::services::live_index::{
 use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::entities::Embedding;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::memory_admission::{MemoryProbe, SysinfoMemoryProbe};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::memory_admission::{MemoryProbe, SysinfoMemoryProbe};
+use sourcework_runtime::persistence::Database;
 use sourcework_store::{document, embedding};
 use tracing::instrument;
 
@@ -454,7 +454,7 @@ impl IndexFileUseCase {
         if let Some(search) = self.vector_search.clone() {
             let stale_keys: Vec<_> = stale_chunk_ids
                 .iter()
-                .map(|id| sourcework_core::shared::persistence::embedding_encoding::vector_key(id))
+                .map(|id| sourcework_runtime::persistence::embedding_encoding::vector_key(id))
                 .collect();
             tokio::task::spawn_blocking(move || search.remove_embeddings(&stale_keys))
                 .await

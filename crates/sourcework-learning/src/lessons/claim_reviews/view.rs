@@ -20,7 +20,7 @@ use sourcework_core::domain::learning::claim_review::{
     ClaimId, ClaimLedgerEntry, ClaimLocation, ClaimState, EvidenceSeen, Ledger, LessonReview,
     LessonReviewState, TrustAssessment, UnitKind,
 };
-use sourcework_core::shared::edits::{ContentAddress, NewestEdit};
+use sourcework_runtime::edits::{ContentAddress, NewestEdit};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::http::host_of;
 use sourcework_core::shared::text::plain_text;

@@ -129,7 +129,7 @@ async fn live_outline_generation_and_save() -> Result<()> {
             })
             .transpose()?,
     };
-    let repo = LearningRepository::new(sourcework_core::shared::persistence::Database::new(
+    let repo = LearningRepository::new(sourcework_runtime::persistence::Database::new(
         pool().await?,
     ));
     let start = std::time::Instant::now();

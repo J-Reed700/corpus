@@ -49,7 +49,7 @@ impl HuggingFaceHeaderSource {
         base_url: impl Into<String>,
         limit_bytes: u64,
     ) -> Result<Self, AppError> {
-        let client = sourcework_core::shared::http::reqwest_client_builder()
+        let client = sourcework_http::reqwest_client_builder()
             .user_agent(HUB_USER_AGENT)
             .connect_timeout(HEADER_CONNECT_TIMEOUT)
             .timeout(HEADER_REQUEST_TIMEOUT)

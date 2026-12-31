@@ -12,7 +12,7 @@ use crate::repository::control_store::{
     MAX_AUDIT_PAGE_SIZE,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::AuditOutcomeClass;
 use std::path::Path;
 use std::str::FromStr;

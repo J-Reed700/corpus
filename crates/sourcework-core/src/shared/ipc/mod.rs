@@ -302,7 +302,7 @@ impl std::fmt::Display for ErrorCode {
 /// - Connection strings
 /// - Table/column names that might reveal schema
 /// - Specific error codes that could aid attackers
-pub(crate) fn sanitize_database_error(msg: &str) -> String {
+pub fn sanitize_database_error(msg: &str) -> String {
     // Remove SQL queries (anything between quotes or after "SQL:")
     let msg = msg.split("SQL:").next().unwrap_or(msg);
     let msg = msg.split("Query:").next().unwrap_or(msg);

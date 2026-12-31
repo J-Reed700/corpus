@@ -15,7 +15,7 @@ use crate::{
     tests::{fixture, pool, prepared},
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const BILL: &str = "A bill passes both chambers and then takes the executive's signature.";
 const VETO: &str = "A veto can be overridden by a two-thirds vote of both chambers.";
@@ -103,18 +103,18 @@ async fn leave_unverified(
         .bind(requested.to_string())
         .bind(format!("needs_review:{lesson_id}"))
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_jobs(job_id,program_id,base_revision_number,content_revision) VALUES(?,?,1,7)")
         .bind(&job_id)
         .bind(program_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query("INSERT INTO learning_lesson_reviews(lesson_id,program_id,job_id,state,revision,draft_sha256,checker_model,opened_at,updated_at) VALUES(?,?,?,'ready',2,'draft-sha','checker',1,2)")
         .bind(lesson_id)
         .bind(program_id)
         .bind(&job_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let claim = ClaimId(uuid::Uuid::new_v4().to_string());
     let provenance = EventProvenance {
         actor: Actor::Machine,

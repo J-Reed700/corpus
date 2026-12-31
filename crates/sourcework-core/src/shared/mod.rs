@@ -6,23 +6,19 @@
 
 pub mod citation_markers;
 pub mod constants;
-pub mod edits;
 pub mod encoding;
 pub mod environment;
 pub mod error;
 pub mod extraction;
 pub mod fs;
-pub mod fs_watch;
 pub mod hash;
 pub mod http;
 pub mod ipc;
 pub mod json_fields;
 pub mod markdown_math;
 pub mod markdown_media;
-pub mod memory_admission;
 pub mod path_safety;
 pub mod persistence;
-pub mod process;
 pub mod protocol;
 pub mod resilience;
 pub mod runtime;

@@ -24,7 +24,7 @@ use crate::{
 use serde::Serialize;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use std::collections::{HashMap, HashSet};
 
 fn enum_label<T: Serialize>(value: &T) -> Result<String> {
@@ -48,7 +48,7 @@ macro_rules! batch_insert {
             for chunk in rows.chunks(batch_size) {
                 let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new($prefix);
                 query.push_values(chunk, |mut $b, $row| $body);
-                query.build().execute(&mut **$tx).await?;
+                query.build().execute(&mut **$tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             }
         }
     }};
@@ -77,7 +77,7 @@ pub(super) async fn insert_program(
         LearningProgramStatus::Active => "active",
     };
     sqlx::query("INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,course_depth,model_name,current_lesson_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(&summary.id).bind(&summary.title).bind(&summary.goal).bind(status).bind(summary.revision).bind(&program.prior_knowledge).bind(program.minutes_per_session).bind(program.course_depth.map(crate::dto::LearningCourseDepth::as_str)).bind(&program.model_name).bind(&summary.current_lesson_id).bind(summary.created_at).execute(&mut **tx).await?;
+        .bind(&summary.id).bind(&summary.title).bind(&summary.goal).bind(status).bind(summary.revision).bind(&program.prior_knowledge).bind(program.minutes_per_session).bind(program.course_depth.map(crate::dto::LearningCourseDepth::as_str)).bind(&program.model_name).bind(&summary.current_lesson_id).bind(summary.created_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     let mut module_rows = Vec::with_capacity(program.modules.len());
     let mut lesson_rows = Vec::new();
@@ -207,7 +207,7 @@ pub(super) async fn insert_lesson_states(
                 return Err(invalid("Pack lesson curriculum state is invalid."));
             }
             sqlx::query("UPDATE learning_lessons SET curriculum_state=?,replacement_lesson_id=? WHERE program_id=? AND id=?")
-                .bind(status).bind(state.get("replacementLessonId").filter(|v|!v.is_null()).and_then(serde_json::Value::as_str)).bind(program_id).bind(lesson).execute(&mut **tx).await?;
+                .bind(status).bind(state.get("replacementLessonId").filter(|v|!v.is_null()).and_then(serde_json::Value::as_str)).bind(program_id).bind(lesson).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     Ok(())
@@ -529,7 +529,7 @@ pub(super) async fn insert_source_workspace(
             .found_by_search
             .unwrap_or(added_by == outline && kind == "web");
         sqlx::query("INSERT INTO learning_source_library(id,program_id,kind,origin,requested_url,freshness_policy,active_version_id,pending_version_id,revision,deleted_at,deletion_reason,created_at,updated_at,added_by,found_by_search) VALUES(?,?,?,?,?,?,NULL,NULL,?,?,?,?,?,?,?)")
-            .bind(&source_id).bind(program_id).bind(kind).bind(&source.origin).bind(&source.requested_url).bind(policy).bind(source.revision).bind(source.deleted_at).bind(&source.deletion_reason).bind(source.created_at).bind(source.updated_at).bind(added_by).bind(found).execute(&mut **tx).await?;
+            .bind(&source_id).bind(program_id).bind(kind).bind(&source.origin).bind(&source.requested_url).bind(policy).bind(source.revision).bind(source.deleted_at).bind(&source.deletion_reason).bind(source.created_at).bind(source.updated_at).bind(added_by).bind(found).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         let mut restored_digests = HashSet::new();
         for version in &source.versions {
             validate_source_id(&version.id)?;
@@ -562,7 +562,7 @@ pub(super) async fn insert_source_workspace(
             // so elsewhere the source is captured again rather than shown as
             // frozen with nothing behind it.
             sqlx::query("INSERT INTO learning_source_versions(id,program_id,source_id,version_number,title,publisher,requested_url,resolved_url,full_text,excerpt,content_sha256,word_count,truncated,extraction_version,acquired_at,snapshot_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT sha256 FROM web_page_snapshots WHERE status='ready' AND sha256=? LIMIT 1))")
-                .bind(&version_id).bind(program_id).bind(&source_id).bind(version.version_number).bind(&version.title).bind(&version.publisher).bind(&source.requested_url).bind(&version.resolved_url).bind(&full_text).bind(&version.excerpt).bind(if body.is_some(){version.content_sha256.clone()}else{content_digest}).bind(restored_word_count).bind(truncated as i64).bind(extraction).bind(version.acquired_at).bind(&version.snapshot_hash).execute(&mut **tx).await?;
+                .bind(&version_id).bind(program_id).bind(&source_id).bind(version.version_number).bind(&version.title).bind(&version.publisher).bind(&source.requested_url).bind(&version.resolved_url).bind(&full_text).bind(&version.excerpt).bind(if body.is_some(){version.content_sha256.clone()}else{content_digest}).bind(restored_word_count).bind(truncated as i64).bind(extraction).bind(version.acquired_at).bind(&version.snapshot_hash).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
         let active = source.active_version_id.as_deref().map(|id| remap(map, id));
         let pending = source
@@ -570,7 +570,7 @@ pub(super) async fn insert_source_workspace(
             .as_deref()
             .map(|id| remap(map, id));
         sqlx::query("UPDATE learning_source_library SET active_version_id=?,pending_version_id=? WHERE id=? AND program_id=?")
-            .bind(active).bind(pending).bind(&source_id).bind(program_id).execute(&mut **tx).await?;
+            .bind(active).bind(pending).bind(&source_id).bind(program_id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     Ok(())
 }

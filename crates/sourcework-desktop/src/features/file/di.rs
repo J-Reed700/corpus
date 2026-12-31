@@ -20,7 +20,7 @@ use sourcework_core::application::ports::{
     FileStoragePort, FileSystemPort,
 };
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 #[derive(Clone)]
 pub struct FileDi {

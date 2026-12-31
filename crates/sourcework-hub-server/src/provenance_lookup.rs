@@ -2,7 +2,7 @@
 
 use crate::repository::provenance_repo;
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{EvidenceRef, HubResult, Sensitivity, Trust};
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::ProvenanceLookup;

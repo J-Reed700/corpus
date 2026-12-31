@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 
 /// The most a perfectly fresh document can gain, at the highest recency
@@ -95,7 +95,7 @@ impl RecencyScorer {
 
         let mut timestamps = HashMap::new();
         for (id, updated_at) in rows {
-            match sourcework_core::shared::persistence::timestamps::parse_db_timestamp(&updated_at)
+            match sourcework_runtime::persistence::timestamps::parse_db_timestamp(&updated_at)
             {
                 Ok(datetime) => {
                     timestamps.insert(id, datetime);
@@ -215,15 +215,15 @@ mod tests {
     fn test_parse_sqlite_datetime() {
         let datetime_str = "2024-01-15 10:30:45";
         let result =
-            sourcework_core::shared::persistence::timestamps::parse_db_timestamp(datetime_str);
+            sourcework_runtime::persistence::timestamps::parse_db_timestamp(datetime_str);
         assert!(result.is_ok());
 
         let datetime_str_iso = "2024-01-15T10:30:45";
         let result_iso =
-            sourcework_core::shared::persistence::timestamps::parse_db_timestamp(datetime_str_iso);
+            sourcework_runtime::persistence::timestamps::parse_db_timestamp(datetime_str_iso);
         assert!(result_iso.is_ok());
 
-        let result_offset = sourcework_core::shared::persistence::timestamps::parse_db_timestamp(
+        let result_offset = sourcework_runtime::persistence::timestamps::parse_db_timestamp(
             "2024-01-15T05:30:45-05:00",
         );
         assert!(result_offset.is_ok());

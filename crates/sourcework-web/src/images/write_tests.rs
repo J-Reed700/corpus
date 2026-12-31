@@ -2,7 +2,7 @@
 //! claimer's own.
 use super::repository::{ImageRepository, NewImageRow};
 use sourcework_core::application::contracts::images::ImageOrigin;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::time::Duration;
 
@@ -32,12 +32,12 @@ fn new_row(id: &str) -> NewImageRow {
 async fn a_picture_claimed_by_another_message_meanwhile_leaves_the_numbering_unbroken() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("images.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path)
+    sourcework_runtime::testing::sqlite::write_migrated(&path)
         .await
         .unwrap();
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect_with(sourcework_core::shared::testing::sqlite::file_options(
+        .connect_with(sourcework_runtime::testing::sqlite::file_options(
             &path,
         ))
         .await

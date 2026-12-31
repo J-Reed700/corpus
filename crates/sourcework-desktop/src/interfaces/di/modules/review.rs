@@ -20,7 +20,7 @@ use sourcework_core::application::ports::review_document::{
 use sourcework_core::application::ports::text_diff::TextDiffPort;
 use sourcework_core::domain::git_review::{DocumentSource, ForgeHost};
 use sourcework_core::domain::value_objects::FileFormat;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::path::Path;
 use std::sync::Arc;
@@ -195,7 +195,7 @@ impl ReviewDocumentPort for SourceworkReviewDocumentAdapter {
                     &canonical,
                     data_dir.as_deref(),
                 )?;
-                let file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(
+                let file = sourcework_runtime::fs::open_regular_file_nofollow(
                     &canonical,
                 )
                 .map_err(|error| {
@@ -257,7 +257,7 @@ impl ReviewDocumentPort for SourceworkReviewDocumentAdapter {
         let canonical_read = canonical.clone();
         let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>> {
             use std::io::Read;
-            let file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(
+            let file = sourcework_runtime::fs::open_regular_file_nofollow(
                 &canonical_read,
             )
             .map_err(|error| {

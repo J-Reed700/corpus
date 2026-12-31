@@ -10,8 +10,8 @@ use crate::persistence::{hash, now};
 use serde_json::json;
 use sourcework_core::domain::learning::drills::{next_lessons, targets};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
-use sourcework_core::shared::runtime::jobs::{JobStatus, JobStore, NewJob};
+use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::jobs::{JobStatus, JobStore, NewJob};
 use sqlx::SqliteConnection;
 
 /// Queues the drill build inside the caller's transaction; `queue_build` is the unit of work of its own.

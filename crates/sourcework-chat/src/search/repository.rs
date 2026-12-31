@@ -1,5 +1,5 @@
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::Row;
 
 pub(super) struct ChunkMetadataRow {

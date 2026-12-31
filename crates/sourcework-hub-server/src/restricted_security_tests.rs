@@ -9,8 +9,8 @@ use chrono::Utc;
 use sha2::{Digest, Sha256};
 use sourcework_core::domain::knowledge_command::KnowledgeCommand;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     AcceptedChange, Capability, CapabilitySet, ClientId, Denied, FactKind, FactScope, Grant,
     HubError, InstanceId, OperationId, Principal, Proposal, ProposalId, ProposalPayload,

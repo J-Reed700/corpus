@@ -17,7 +17,7 @@ use sourcework_core::application::services::model_contract::shape::{
 use sourcework_core::application::services::model_contract::shown::{Scope, Showing};
 use sourcework_core::application::services::model_contract::{Contract, ContractId, PromptInput};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod repository;
 

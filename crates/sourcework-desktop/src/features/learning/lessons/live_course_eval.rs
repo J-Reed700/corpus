@@ -24,7 +24,7 @@ use sourcework_core::application::contracts::settings::{
 use sourcework_core::application::ports::llm_port::RemoteHeader;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::runtime::jobs::JobStatus;
+use sourcework_runtime::jobs::JobStatus;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -498,12 +498,12 @@ async fn probe(
     let base = connection.validated_base_url()?;
     let headers = match header {
         Some(header) => {
-            sourcework_core::shared::http::auth_header_map(&header.name, &header.value)?
+            sourcework_http::auth_header_map(&header.name, &header.value)?
         }
         None => reqwest::header::HeaderMap::new(),
     };
     let network = |e: reqwest::Error| AppError::Network(e.to_string());
-    let client = sourcework_core::shared::http::reqwest_client_builder()
+    let client = sourcework_http::reqwest_client_builder()
         .default_headers(headers)
         .build()
         .map_err(network)?;

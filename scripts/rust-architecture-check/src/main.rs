@@ -592,7 +592,30 @@ fn check_app(
 }
 
 /// Rules for the core layers: `domain`, `application` and `shared`.
+///
+/// `sourcework-core` is strictly infrastructure-free: concrete database, HTTP,
+/// filesystem watcher, system-info, and OS runtime crates belong in
+/// `sourcework-runtime` or `sourcework-http`, never in `sourcework-core`.
 fn check_core(root: &Path, failures: &mut usize) -> Result<(), Box<dyn std::error::Error>> {
+    scan_with_drivers(
+        root,
+        &[],
+        &[
+            "sqlx",
+            "reqwest",
+            "rustls",
+            "rustls_native_certs",
+            "axum",
+            "tauri",
+            "notify_debouncer_full",
+            "sysinfo",
+            "objc2",
+            "windows",
+            "libc",
+        ],
+        &mut HashSet::new(),
+        failures,
+    )?;
     scan_with_drivers(
         &root.join("shared/error"),
         &[
@@ -602,7 +625,7 @@ fn check_core(root: &Path, failures: &mut usize) -> Result<(), Box<dyn std::erro
             "infrastructure",
             "interfaces",
         ],
-        &["sqlx", "keyring", "ndarray", "tauri"],
+        &["keyring", "ndarray"],
         &mut HashSet::new(),
         failures,
     )?;
@@ -871,6 +894,36 @@ mod tests {
         result.unwrap();
         assert_eq!(failures, 3);
         assert!(app.is_err(), "the app's rules need a tests directory");
+    }
+
+    #[test]
+    fn check_core_forbids_infra_drivers_across_shared_modules() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let core = std::env::temp_dir()
+            .join(format!(
+                "sourcework-architecture-core-infra-{}-{unique}",
+                std::process::id()
+            ))
+            .join("src");
+        for directory in ["domain", "application", "shared/error", "shared/helper"] {
+            fs::create_dir_all(core.join(directory)).unwrap();
+        }
+        fs::write(core.join("domain/mod.rs"), "").unwrap();
+        fs::write(core.join("application/mod.rs"), "").unwrap();
+        fs::write(core.join("shared/error/mod.rs"), "").unwrap();
+        fs::write(
+            core.join("shared/helper/mod.rs"),
+            "use sqlx::SqlitePool;\nuse reqwest::Client;\nuse axum::Router;\nuse tauri::Manager;\n",
+        )
+        .unwrap();
+        let mut failures = 0;
+        let result = check_core(&core, &mut failures);
+        fs::remove_dir_all(core.parent().unwrap()).unwrap();
+        result.unwrap();
+        assert_eq!(failures, 4);
     }
 
     #[test]

@@ -14,12 +14,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sqlx_migrations  # noqa: E402
-# The app, the core crate (the job store's SQL) and the crates split out of the app.
+# The app, the runtime crate (job store & edits SQL) and the crates split out of the app.
 SOURCE_ROOTS = (
     'crates/sourcework-desktop/src',
     'crates/sourcework-backup/src',
     'crates/sourcework-chat/src',
-    'crates/sourcework-core/src',
     'crates/sourcework-explorer/src',
     'crates/sourcework-hub-server/src',
     'crates/sourcework-index/src',
@@ -27,6 +26,7 @@ SOURCE_ROOTS = (
     'crates/sourcework-learning/src',
     'crates/sourcework-llm/src',
     'crates/sourcework-review/src',
+    'crates/sourcework-runtime/src',
     'crates/sourcework-store/src',
     'crates/sourcework-web/src',
 )

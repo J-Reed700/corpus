@@ -15,11 +15,11 @@ use sourcework_core::domain::learning::claim_review::{
     LessonReviewState, PutPlace, UnitKind, UserAction,
 };
 use sourcework_core::domain::provenance::ClaimKind;
-use sourcework_core::shared::edits::{
+use sourcework_runtime::edits::{
     Change, Consequence, EditActionName, EditOrigin, EditReactor, EditRegistry, Reaction,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, Reading, WriteTx};
+use sourcework_runtime::persistence::{Database, Reading, WriteTx};
 use sourcework_core::shared::text::selector::TextSelector;
 
 use self::section_edit::{endings, record_edit, EditRecord, Ending};

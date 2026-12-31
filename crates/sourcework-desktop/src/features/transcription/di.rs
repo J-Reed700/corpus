@@ -9,7 +9,7 @@ use crate::features::transcription::engine::WhisperTranscriptionService;
 use crate::infrastructure::persistence::repositories::downloaded_models::DownloadedModelRepository;
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::TranscriptionPort;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 
 /// Transcription wiring: one shared port.

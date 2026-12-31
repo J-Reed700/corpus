@@ -63,7 +63,7 @@ impl CourseIndexes {
     }
 
     /// Whether `job` builds a course someone waits on, which keeps its turn.
-    fn is_awaited_job(&self, job: &sourcework_core::shared::runtime::jobs::JobRecord) -> bool {
+    fn is_awaited_job(&self, job: &sourcework_runtime::jobs::JobRecord) -> bool {
         job.subject_id
             .as_deref()
             .is_some_and(|program| self.is_awaited(program))

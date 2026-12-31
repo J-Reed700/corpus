@@ -31,7 +31,7 @@ use sourcework_core::domain::knowledge_command::{KnowledgeCommand, KnowledgeKind
 use sourcework_core::domain::memory_catalog::MemoryBulkAction;
 use sourcework_core::shared::constants::MAX_CHAT_MESSAGE_CHARS;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 
 /// Seeded default space used to anchor `Personal` memories written on the
 /// Memory page.
@@ -236,7 +236,7 @@ async fn used_by_no_chat_tx(tx: &mut WriteTx, memory_id: &str) -> Result<bool> {
     )
     .bind(memory_id)
     .fetch_one(&mut **tx)
-    .await?)
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 /// Returns the id that now carries the memory: the replacement after a
@@ -356,7 +356,7 @@ async fn active_owner_tx(tx: &mut WriteTx, memory_id: &str) -> Result<String> {
     )
     .bind(memory_id)
     .fetch_optional(&mut **tx)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| AppError::NotFound("This memory is no longer active".into()))
 }
 
@@ -401,7 +401,7 @@ async fn correction_home_tx(tx: &mut WriteTx, memory_id: &str) -> Result<Option<
     )))
     .bind(memory_id)
     .fetch_optional(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(home)
 }
 
@@ -431,7 +431,7 @@ async fn suppress_corrected_text_tx(tx: &mut WriteTx, memory_id: &str) -> Result
     )
     .bind(memory_id)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -463,7 +463,7 @@ async fn stored_scope_tx(
                 sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM learning_programs WHERE id = ?)")
                     .bind(id)
                     .fetch_one(&mut **tx)
-                    .await?;
+                    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             if !exists {
                 return Err(AppError::InvalidInput(
                     "That course no longer exists".into(),
@@ -482,7 +482,7 @@ async fn ensure_space_exists_tx(tx: &mut WriteTx, space_id: &str) -> Result<()> 
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM conversation_spaces WHERE id = ?)")
             .bind(space_id)
             .fetch_one(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if exists {
         Ok(())
     } else {
@@ -504,6 +504,6 @@ async fn ensure_manual_anchor_tx(tx: &mut WriteTx, space_id: &str, now: &str) ->
     .bind(now)
     .bind(now)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(conv_id)
 }

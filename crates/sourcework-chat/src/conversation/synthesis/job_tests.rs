@@ -2,7 +2,7 @@
 //! and its staged result saved to the Journal once.
 use super::notes::{synthesis_overhead, Section};
 use super::*;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -10,7 +10,7 @@ use tokio::sync::Notify;
 const WAIT: Duration = Duration::from_secs(10);
 
 pub(super) async fn pool() -> sqlx::SqlitePool {
-    sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap()
 }

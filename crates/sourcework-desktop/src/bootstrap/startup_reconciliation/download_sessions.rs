@@ -174,7 +174,7 @@ mod tests {
     use super::*;
     use crate::features::download::download_repository::mock::MockDownloadRepository;
     use sourcework_core::domain::download::DownloadSession;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     fn downloading(id: &str) -> DownloadSession {
         let mut session = DownloadSession::new(
@@ -231,7 +231,7 @@ mod tests {
     /// garbage.
     #[tokio::test]
     async fn completed_downloads_keep_their_files_when_no_model_row_names_them() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let dir = tempfile::tempdir().unwrap();

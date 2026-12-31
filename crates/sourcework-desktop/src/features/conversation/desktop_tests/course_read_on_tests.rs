@@ -20,7 +20,7 @@ use sourcework_core::application::services::tool_handles::{
     CallView, Resume, SourceResult, ToolHandles,
 };
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::sync::Arc;
 

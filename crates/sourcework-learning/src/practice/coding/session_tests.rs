@@ -36,7 +36,7 @@ use sourcework_core::domain::learning::practice::work::{
 };
 use sourcework_core::domain::learning::practice::{ScoreStatus, PROBLEM_PATTERNS};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sqlx::SqlitePool;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};

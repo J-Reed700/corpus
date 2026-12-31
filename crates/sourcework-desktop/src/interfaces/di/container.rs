@@ -29,7 +29,7 @@ use crate::interfaces::settings_side_effects::{
 };
 use sourcework_core::application::ports::SettingsSideEffectsPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod accessors;
 mod activity;
@@ -290,7 +290,7 @@ impl Container {
                 })),
         );
 
-        let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(
+        let jobs = sourcework_runtime::jobs::JobRuntime::new(
             modules.core.database().clone(),
         );
         let content_edits = sourcework_learning::edits::content_edits(modules.core.database())?;

@@ -205,7 +205,7 @@ impl DocumentRepositoryPort for PathLookupRepo {
     }
     async fn find_all_paginated(
         &self,
-        _: sourcework_core::shared::persistence::Page,
+        _: sourcework_runtime::persistence::Page,
     ) -> AppResult<Vec<Document>> {
         Ok(vec![])
     }
@@ -479,7 +479,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
         VectorSearchPort,
     };
     use sourcework_core::domain::ports::article_archive::{ArticleArchive, SavedArticle};
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use std::collections::HashSet;
     use std::path::Path;
 
@@ -494,7 +494,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             )
             .bind(note_id)
             .fetch_optional(&mut *read)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             read.commit().await?;
             Ok(id)
         }
@@ -508,7 +508,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             .bind(note_id)
             .bind(document_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await?;
             Ok(())
         }
@@ -518,7 +518,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
             sqlx::query("DELETE FROM vault_note_documents WHERE note_id = ?")
                 .bind(note_id)
                 .execute(&mut *tx)
-                .await?;
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             tx.commit().await?;
             Ok(())
         }
@@ -607,7 +607,7 @@ async fn reindexing_note_supersedes_previous_draft_and_remove_deletes_it_from_re
     std::fs::create_dir_all(&notes_dir).unwrap();
     std::fs::create_dir_all(&library_root).unwrap();
 
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     let database = Database::new(pool.clone());

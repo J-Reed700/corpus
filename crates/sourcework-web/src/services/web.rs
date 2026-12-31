@@ -20,7 +20,7 @@ use sourcework_core::application::ports::{SourceFinding, WebServiceTrait};
 use sourcework_core::domain::sourcing::KeyService;
 use sourcework_core::shared::constants::WEB_REQUEST_TIMEOUT;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::public_only::NoMetadataResolver;
+use sourcework_http::public_only::NoMetadataResolver;
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::Path;
@@ -52,7 +52,7 @@ pub(crate) use pacing::{SitePacer, MIN_SITE_REQUEST_INTERVAL};
 pub use page::read_chat_html;
 use page::{parse_fetchable_url, Want};
 use sourcework_core::shared::error::WithCauses;
-use sourcework_core::shared::http::public_only::{refuse_blocked_addresses, PublicOnlyResolver};
+use sourcework_http::public_only::{refuse_blocked_addresses, PublicOnlyResolver};
 
 /// Extracted text shorter than this is a shell — a title, a menu, a cookie
 /// notice — and the page is worth reading in the browser. Matches the chat

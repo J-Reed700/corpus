@@ -7,7 +7,7 @@ use crate::{
     dto::LearningSourceDto,
     pack::{decode_learning_pack, sections::SOURCE_LIBRARY_ENTRY},
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// A saved page or document, short enough for the admission gate to refuse.
 fn source(title: &str, url: Option<&str>) -> LearningSourceDto {
@@ -33,7 +33,7 @@ async fn marks(pool: &sqlx::SqlitePool, program_id: &str) -> Result<Vec<(String,
     Ok(sqlx::query_as("SELECT v.title,s.found_by_search FROM learning_source_library s JOIN learning_source_versions v ON v.program_id=s.program_id AND v.id=s.active_version_id WHERE s.program_id=? ORDER BY v.title")
         .bind(program_id)
         .fetch_all(pool)
-        .await?)
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?)
 }
 
 fn mark(title: &str, found: i64) -> (String, i64) {
@@ -63,7 +63,7 @@ async fn a_pack_carries_which_outline_pages_research_found() -> Result<()> {
     sqlx::query("UPDATE learning_source_library SET found_by_search=1 WHERE program_id=? AND origin='https://example.org/found'")
         .bind(&course)
         .execute(&home)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let kept = [
         mark("Chosen address", 0),
         mark("Chosen document", 0),
@@ -119,7 +119,7 @@ async fn a_pack_written_before_the_mark_imports_by_the_migrations_rule() -> Resu
         .bind(&course)
         .bind(origin)
         .execute(&home)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     let home_dir = tempfile::tempdir()?;
     let path = exported(&packs(&home_db, home_dir.path()), &course).await?;

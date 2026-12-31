@@ -226,7 +226,7 @@ pub async fn start_practice_build(
         "{:x}",
         sha2::Sha256::digest(requested.to_string().as_bytes())
     );
-    let new_job = sourcework_core::shared::runtime::jobs::NewJob {
+    let new_job = sourcework_runtime::jobs::NewJob {
         kind: PRACTICE_BUILD.into(),
         subject_id: Some(format!("{}:coding", request.program_id)),
         operation_id: request.operation_id.clone(),

@@ -6,7 +6,7 @@ use tokio::sync::Mutex;
 use tokio::time::{timeout, Duration};
 
 use sourcework_core::application::ports::{DocumentLockGuard, TagServiceTrait};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 const DOCUMENT_LOCK_STRIPES: usize = 64;
 

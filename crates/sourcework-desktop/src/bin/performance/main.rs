@@ -41,7 +41,7 @@ use sourcework_core::application::ports::SettingsRepositoryPort;
 use sourcework_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
 use sourcework_core::shared::fs::roots::SOURCEWORK_HOME_ENV;
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 
 use gauge::{clock_ms, file_mib, processor_ms, spread, Memory, Report, Stopwatch, Took};
 

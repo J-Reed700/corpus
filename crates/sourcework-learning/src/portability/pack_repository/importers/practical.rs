@@ -9,7 +9,7 @@ use super::super::{
 use super::enum_label;
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::hash::sha256_hex;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use std::collections::{HashMap, HashSet};
 
 pub(in super::super) async fn insert_practical_snapshot(
@@ -26,7 +26,7 @@ pub(in super::super) async fn insert_practical_snapshot(
             sqlx::query_scalar::<_, i64>("SELECT 1 FROM learning_runtime_profiles WHERE id=?")
                 .bind(profile)
                 .fetch_optional(&mut **tx)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .is_some()
         } else {
             false
@@ -80,7 +80,7 @@ pub(in super::super) async fn insert_practical_snapshot(
             None
         };
         sqlx::query("INSERT INTO learning_practical_activities(id,program_id,lesson_id,predecessor_id,kind,title,brief,status,practice_mode,allowed_aids_json,outcome_ids_json,source_version_ids_json,rubric_json,runtime_kind,runtime_profile_id,runtime_engine,runtime_image_id,runtime_command_json,runtime_limits_json,generator_model,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(&activity.id).bind(program_id).bind(&activity.lesson_id).bind(Option::<&str>::None).bind(kind).bind(&activity.title).bind(&activity.brief).bind(status).bind(mode).bind(json_string(&activity.allowed_aids)?).bind(json_string(&activity.outcome_ids)?).bind(json_string(&activity.source_version_ids)?).bind(json_string(&activity.rubric)?).bind(runtime_name).bind(runtime_profile).bind(engine).bind(image).bind(command).bind(limits).bind(&activity.generator_model).bind(activity.revision).bind(activity.created_at).bind(activity.updated_at).execute(&mut **tx).await?;
+            .bind(&activity.id).bind(program_id).bind(&activity.lesson_id).bind(Option::<&str>::None).bind(kind).bind(&activity.title).bind(&activity.brief).bind(status).bind(mode).bind(json_string(&activity.allowed_aids)?).bind(json_string(&activity.outcome_ids)?).bind(json_string(&activity.source_version_ids)?).bind(json_string(&activity.rubric)?).bind(runtime_name).bind(runtime_profile).bind(engine).bind(image).bind(command).bind(limits).bind(&activity.generator_model).bind(activity.revision).bind(activity.created_at).bind(activity.updated_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, file) in activity.files.iter().enumerate() {
             if !matches!(
                 file.role,
@@ -138,7 +138,7 @@ pub(in super::super) async fn insert_practical_snapshot(
     for activity in &snapshot.activities {
         if let Some(predecessor) = &activity.predecessor_id {
             sqlx::query("UPDATE learning_practical_activities SET predecessor_id=? WHERE program_id=? AND id=?")
-                .bind(predecessor).bind(program_id).bind(&activity.id).execute(&mut **tx).await?;
+                .bind(predecessor).bind(program_id).bind(&activity.id).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         }
     }
     let activity_ids: HashSet<&str> = snapshot.activities.iter().map(|a| a.id.as_str()).collect();
@@ -177,7 +177,7 @@ pub(in super::super) async fn insert_practical_snapshot(
             }
         }
         sqlx::query("INSERT INTO learning_practical_runs(id,program_id,activity_id,activity_revision,activity_snapshot_json,practice_session_id,exercise_session_id,scope,operation_id,payload_hash,engine,image_id,status,learner_files_json,stdout,stderr,output_truncated,exit_code,duration_ms,check_results_json,created_at,completed_at) VALUES(?,?,?,?,?,?,(SELECT id FROM learning_exercise_sessions WHERE id=?),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(&run.id).bind(program_id).bind(&run.activity_id).bind(run.activity_revision).bind(snapshot_json).bind(&run.practice_session_id).bind(&exercise_session_id).bind(&scope).bind(operation_id).bind(payload_hash).bind(engine).bind(&run.image_id).bind(status).bind(files).bind(&run.stdout).bind(&run.stderr).bind(run.output_truncated as i64).bind(run.exit_code).bind(run.duration_ms).bind(checks).bind(run.created_at).bind(run.completed_at).execute(&mut **tx).await?;
+            .bind(&run.id).bind(program_id).bind(&run.activity_id).bind(run.activity_revision).bind(snapshot_json).bind(&run.practice_session_id).bind(&exercise_session_id).bind(&scope).bind(operation_id).bind(payload_hash).bind(engine).bind(&run.image_id).bind(status).bind(files).bind(&run.stdout).bind(&run.stderr).bind(run.output_truncated as i64).bind(run.exit_code).bind(run.duration_ms).bind(checks).bind(run.created_at).bind(run.completed_at).execute(&mut **tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         for (ordinal, check) in run.checks.iter().enumerate() {
             let status = enum_label(&check.status)?;
             let detail_json = check

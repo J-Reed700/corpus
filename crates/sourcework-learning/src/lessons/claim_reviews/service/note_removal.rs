@@ -5,7 +5,7 @@ use sourcework_core::domain::learning::claim_review::{
     ClaimId, Ledger, LessonReview, LessonReviewState, Revision, UserAction,
 };
 use sourcework_core::domain::provenance::ClaimKind;
-use sourcework_core::shared::edits::{ContentEdits, Uncommitted};
+use sourcework_runtime::edits::{ContentEdits, Uncommitted};
 use sourcework_core::shared::error::{AppError, Result};
 
 use super::super::checker_examples::LabelSource;

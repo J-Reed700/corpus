@@ -1,11 +1,11 @@
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::Result;
 
 pub(super) async fn program_ids(database: &Database) -> Result<Vec<String>> {
     let mut read = database.begin_read().await?;
     let ids = sqlx::query_scalar("SELECT id FROM learning_programs")
         .fetch_all(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(ids)
 }
@@ -15,7 +15,7 @@ pub(super) async fn program_exists(database: &Database, program: &str) -> Result
     let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM learning_programs WHERE id=?")
         .bind(program)
         .fetch_one(&mut *read)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
     Ok(count > 0)
 }

@@ -20,7 +20,7 @@ use sourcework_core::domain::git_review::{
     FileMode, HeadState, LineChange, LineMap, LineSpan, ObjectFormat, RefName, RepoPath, RevSpec,
     ReviewId, SnapshotId, TextDiff, TreeId, Whitespace,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use sqlx::SqlitePool;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -810,7 +810,7 @@ impl Harness {
         let folder = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(folder.path()).unwrap();
         let repo = FakeRepo::new(root.clone());
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let database = Database::new(pool.clone());

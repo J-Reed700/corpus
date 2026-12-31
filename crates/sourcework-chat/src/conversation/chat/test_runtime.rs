@@ -36,7 +36,7 @@ use sourcework_core::application::services::model_contract::kept::{
 };
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::jobs::JobRuntime;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

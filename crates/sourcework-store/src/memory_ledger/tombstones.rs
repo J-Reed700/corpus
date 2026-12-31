@@ -6,7 +6,7 @@ use sourcework_core::domain::conversation::memory::{
     effective_shareable_scope, ShareableMemoryScope,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::Row;
 
 pub(super) struct MemoryScopeMeta {

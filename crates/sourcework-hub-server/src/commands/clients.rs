@@ -8,7 +8,7 @@ use crate::dto::{
 };
 use crate::repository::{control_store, grant_store};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Capability, CapabilitySet, Grant, GrantableSensitivity, VaultId, VaultSelector,
 };

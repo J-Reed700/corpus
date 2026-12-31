@@ -29,10 +29,10 @@ shared/error/
 - **`ErrorCode::from(&app_error)`** (`ipc/conversions.rs`): the one code of an
   error, for the frontend, the logs and the audit records.
 
-`From` conversions exist for `io::Error`, `serde_json::Error`, `sqlx::Error`,
+`From` conversions exist for `io::Error`, `serde_json::Error`,
 `anyhow::Error`, `String`/`&str`, `DomainTypeError`, `LLMError`,
-`DownloadError`, `DomainError` and `ApplicationError`, so `?` works across layers. The `sqlx::Error` conversion
-lives in `shared/persistence/driver_error.rs`; keyring and ndarray errors are
+`DownloadError`, `DomainError` and `ApplicationError`, so `?` works across layers. Database errors convert via
+`sourcework_runtime::persistence::PersistenceError` (and `db_err`); keyring and ndarray errors are
 mapped explicitly where they occur; LLM and download conversions live beside
 those types. The shared contracts do not import infrastructure or features.
 

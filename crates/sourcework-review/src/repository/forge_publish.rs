@@ -11,7 +11,7 @@ use super::db_error;
 use super::discussions::{edit_in, Editing, Select};
 use super::forge_records::{pending_review_to_json, PendingReview};
 use sourcework_core::domain::git_review::{Discussion, ReviewId};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sourcework_core::shared::{AppError, Result};
 
 /// Remembers the unfinished submission of `review`.

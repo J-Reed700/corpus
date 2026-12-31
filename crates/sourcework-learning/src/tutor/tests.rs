@@ -31,7 +31,7 @@ use sourcework_core::application::services::tool_handles::{
     CallView, SourceBody, SourceResult, ToolHandles,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_store::workspace_notes::DailyNotesRepository;
 use sqlx::{Row, SqlitePool};
 use std::sync::atomic::{AtomicUsize, Ordering};

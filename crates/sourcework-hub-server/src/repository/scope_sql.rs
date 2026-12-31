@@ -13,7 +13,7 @@
 use crate::scope::{
     parse_sensitivity, parse_trust, required_timestamp, sensitivity_rank, vault_ids_json,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     ClientId, GrantableSensitivity, HubError, HubResult, InstanceId, Provenance, Sensitivity,
     Trust, VaultId, VaultSelector,

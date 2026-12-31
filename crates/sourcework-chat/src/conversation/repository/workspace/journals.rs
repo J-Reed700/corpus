@@ -298,7 +298,7 @@ impl ConversationRepository {
     )
     .bind(journal_space_id)
     .bind(conversation_id)
-    .bind(sourcework_core::shared::persistence::timestamps::now_db_timestamp())
+    .bind(sourcework_runtime::persistence::timestamps::now_db_timestamp())
     .execute(&mut *tx)
     .await
     .map_err(|e| {
@@ -391,7 +391,7 @@ impl ConversationRepository {
              WHERE journal_space_id = ? AND conversation_id = ?",
         )
         .bind(request.pinned)
-        .bind(sourcework_core::shared::persistence::timestamps::now_db_timestamp())
+        .bind(sourcework_runtime::persistence::timestamps::now_db_timestamp())
         .bind(journal_space_id)
         .bind(conversation_id)
         .execute(&mut *tx)

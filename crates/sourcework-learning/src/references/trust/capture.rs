@@ -26,7 +26,7 @@ use sourcework_core::domain::provenance::{
     RelationKind, RelationTarget, Sketch, SourceDates, SourceRelation, POLICY,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, ReadTx, WriteTx};
+use sourcework_runtime::persistence::{Database, ReadTx, WriteTx};
 use std::collections::BTreeSet;
 
 /// The extraction version of a library document's signals.

@@ -34,7 +34,7 @@ use sourcework_core::application::ports::{
     DocumentRepositoryPort, EmbeddingRepositoryPort, LLMPort,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Page;
+use sourcework_runtime::persistence::Page;
 
 /// Members marked as representative in the cluster map: the few nearest the
 /// centroid, for display. Labeling reads as many as its call has room for.

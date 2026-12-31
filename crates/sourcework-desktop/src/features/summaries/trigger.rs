@@ -4,7 +4,7 @@ use crate::features::summaries::use_cases::GenerateDocumentSummariesUseCase;
 use async_trait::async_trait;
 use parking_lot::Mutex as SyncMutex;
 use sourcework_core::application::ports::DocumentIndexObserver;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 use std::path::Path;
 use std::sync::Arc;
@@ -385,7 +385,7 @@ mod tests {
     }
 
     async fn test_db() -> Database {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")

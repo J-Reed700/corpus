@@ -7,7 +7,7 @@ use crate::{
     repository::LearningRepository,
 };
 use serde_json::json;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::{
     application::ports::llm_port::{CompletionRequest, CompletionResponse},
     shared::error::{AppError, Result},
@@ -19,7 +19,7 @@ fn id() -> String {
 }
 
 async fn setup(pool: &SqlitePool, database: &Database) -> Result<(LearningProgramDto, String)> {
-    sqlx::query("PRAGMA foreign_keys=ON").execute(pool).await?;
+    sqlx::query("PRAGMA foreign_keys=ON").execute(pool).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let repo = LearningRepository::new(database.clone());
     let p = crate::tests::fixture();
     repo.create(&p).await?;
@@ -32,7 +32,7 @@ async fn setup(pool: &SqlitePool, database: &Database) -> Result<(LearningProgra
     sqlx::query("UPDATE learning_lessons SET preparation='ready' WHERE program_id=?")
         .bind(&p.summary.id)
         .execute(pool)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let ready = repo.get(&p.summary.id).await?;
     let lesson = ready
         .modules
@@ -51,7 +51,7 @@ async fn file_pool(path: std::path::PathBuf) -> Result<SqlitePool> {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(pool)
 }
 
@@ -87,7 +87,7 @@ fn save_request(
 async fn attempt_session_and_artifact_survive_file_backed_reopen() -> Result<()> {
     let dir = tempfile::tempdir().map_err(|e| AppError::Database(e.to_string()))?;
     let path = dir.path().join("practice.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let pool = file_pool(path.clone()).await?;
     let db = Database::new(pool.clone());
     let (p, lesson) = setup(&pool, &db).await?;

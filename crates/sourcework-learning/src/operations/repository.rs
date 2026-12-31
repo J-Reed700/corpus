@@ -2,7 +2,7 @@ use super::Operation;
 use crate::persistence::{decode, encode, now};
 use serde::{de::DeserializeOwned, Serialize};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 
 impl Operation<'_> {
@@ -69,7 +69,7 @@ pub(super) async fn insert(
         .bind(result_json)
         .bind(now())
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -80,7 +80,7 @@ pub(super) async fn delete(tx: &mut WriteTx, operation: &Operation<'_>) -> Resul
         .bind(operation.kind)
         .bind(operation.payload_hash)
         .execute(&mut **tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -91,7 +91,7 @@ pub(super) async fn find(
     let row = sqlx::query("SELECT scope,kind,program_id,subject_id,payload_hash,result_json FROM learning_operations WHERE operation_id=?")
         .bind(operation_id)
         .fetch_optional(connection)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.map(|row| RecordedOperation {
         scope: row.get("scope"),
         kind: row.get("kind"),

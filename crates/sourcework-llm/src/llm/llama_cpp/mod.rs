@@ -23,7 +23,7 @@ use sourcework_core::application::{
 };
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::{
+use sourcework_http::{
     auth_header_map, loopback_client_builder, reqwest_client_builder,
 };
 use std::sync::Arc;
@@ -437,9 +437,9 @@ impl ModelBackend for LlamaCppLlm {
             .await
             .map_err(network_error)?;
         let response = check_status(response).await?;
-        let value: Value = sourcework_core::shared::http::read_json_bounded(
+        let value: Value = sourcework_http::read_json_bounded(
             response,
-            sourcework_core::shared::http::MAX_METADATA_BODY_BYTES,
+            sourcework_http::MAX_METADATA_BODY_BYTES,
         )
         .await?;
         Ok(value

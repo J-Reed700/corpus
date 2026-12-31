@@ -12,7 +12,7 @@
     clippy::unwrap_used
 )]
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::{
     fs::{create_dir_all, OpenOptions},
     io::Write,
@@ -370,7 +370,7 @@ async fn live_research_rejects_or_corrects_the_retained_rust_counterexample() ->
     };
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("references.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(

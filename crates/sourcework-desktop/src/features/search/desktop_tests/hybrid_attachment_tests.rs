@@ -159,7 +159,7 @@ async fn attachment_fixture() -> Arc<dyn sourcework_core::application::ports::Ch
     .unwrap();
     Arc::new(
         crate::infrastructure::persistence::repositories::ChunkRepository::new(
-            sourcework_core::shared::persistence::Database::new(pool),
+            sourcework_runtime::persistence::Database::new(pool),
         ),
     )
 }

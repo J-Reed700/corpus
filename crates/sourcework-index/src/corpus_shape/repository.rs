@@ -10,8 +10,8 @@ use std::collections::HashMap;
 
 use crate::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::bind_limit::rows_per_statement;
+use sourcework_runtime::persistence::Database;
 
 /// SQLite repository for persisting cluster runs, clusters, and members.
 pub struct SqliteClusterRepository {
@@ -211,7 +211,7 @@ impl SqliteClusterRepository {
         )
         .bind(run_id)
         .fetch_all(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         let mut members: HashMap<String, Vec<String>> = HashMap::new();
         for (cluster_id, document_id) in member_rows {
@@ -366,7 +366,7 @@ mod prune_tests {
 
     #[tokio::test]
     async fn prune_superseded_runs_keeps_latest_even_when_older_than_cutoff() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         sqlx::query("PRAGMA foreign_keys = ON")

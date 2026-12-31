@@ -14,7 +14,7 @@ use sourcework_core::domain::learning::drills::{
     Origin, Proof, Severity,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn span(line: u32) -> LineSpan {
     LineSpan {

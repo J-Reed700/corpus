@@ -364,7 +364,7 @@ mod di_integration_tests {
             .mentions()
             .search_mentions(
                 "Project",
-                sourcework_core::shared::persistence::Page::new(Some(10), None).unwrap(),
+                sourcework_runtime::persistence::Page::new(Some(10), None).unwrap(),
             )
             .await
             .unwrap();

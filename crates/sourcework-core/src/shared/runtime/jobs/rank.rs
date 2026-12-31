@@ -93,7 +93,7 @@ pub fn current_rank() -> Option<RankTicket> {
 }
 
 /// Runs `work` inside `scope`, when there is one.
-pub(super) async fn within<F: Future>(scope: Option<Arc<RankScope>>, work: F) -> F::Output {
+pub async fn within<F: Future>(scope: Option<Arc<RankScope>>, work: F) -> F::Output {
     match scope {
         Some(scope) => CURRENT.scope(scope, work).await,
         None => work.await,

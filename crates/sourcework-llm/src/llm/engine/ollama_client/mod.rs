@@ -43,7 +43,7 @@ use sourcework_core::application::ports::LLMPort;
 use sourcework_core::domain::models::vision::VisionGeometry;
 use sourcework_core::shared::error::WithCauses;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::{auth_header_map, reqwest_client_builder};
+use sourcework_http::{auth_header_map, reqwest_client_builder};
 
 use stream::call_id;
 #[cfg(test)]

@@ -2,7 +2,7 @@ use super::test_support::collection_fixture;
 pub(crate) use super::test_support::FakeLibrary;
 use super::*;
 use crate::tests;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashSet;
 
 #[test]

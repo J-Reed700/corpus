@@ -17,10 +17,10 @@ use sourcework_core::application::services::credentials::remote_auth::{self, Sto
 use sourcework_core::domain::models::model_ref::CloudProvider;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::WithCauses;
-use sourcework_core::shared::http::public_only::{
+use sourcework_http::public_only::{
     validate_instance_endpoint_url, NoMetadataResolver,
 };
-use sourcework_core::shared::http::{auth_header_map, reqwest_client_builder};
+use sourcework_http::{auth_header_map, reqwest_client_builder};
 use sourcework_core::shared::ipc::ApiError;
 use std::collections::HashMap;
 use std::str::FromStr;

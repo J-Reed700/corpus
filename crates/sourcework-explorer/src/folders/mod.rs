@@ -12,7 +12,7 @@ use super::index::manager::FolderIndexManager;
 use super::repository;
 use chrono::{DateTime, SecondsFormat, Utc};
 use sourcework_core::shared::fs::folder_name;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

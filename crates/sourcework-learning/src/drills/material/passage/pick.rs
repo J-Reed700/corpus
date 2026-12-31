@@ -18,7 +18,7 @@ use crate::reference_collection::{ReferenceCollection, ReferencePassage};
 use crate::source_library::LearningSourceLibraryRepository;
 use sourcework_core::application::ports::LLMPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::text::segmentation::{
     flowed_sentences, Boundaries, Break, Flowed, Span, Strength,
 };

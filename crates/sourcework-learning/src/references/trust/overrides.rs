@@ -9,7 +9,7 @@ use super::repository::overrides::covered_in;
 use super::repository::rows::{delete_override, write_override};
 use sourcework_core::domain::provenance::{OverrideScope, TrustOverride};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// One source version an override covers.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

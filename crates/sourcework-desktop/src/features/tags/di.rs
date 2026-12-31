@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use crate::features::tags::service::TagService;
 use crate::features::tags::tag_generation::TagGenerationService;
@@ -163,7 +163,7 @@ mod tests {
 
     #[tokio::test]
     async fn auto_tagging_applies_tags_only_when_the_document_lock_is_free() {
-        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+        let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
             .await
             .unwrap();
         let metadata = Document::new(

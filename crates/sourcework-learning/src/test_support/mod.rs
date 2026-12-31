@@ -3,7 +3,7 @@
 #![allow(clippy::indexing_slicing)]
 
 use crate::dto::*;
-pub use sourcework_core::shared::testing::sqlite::{file_options, migrated_in_memory as pool};
+pub use sourcework_runtime::testing::sqlite::{file_options, migrated_in_memory as pool};
 pub fn id() -> String {
     uuid::Uuid::new_v4().to_string()
 }

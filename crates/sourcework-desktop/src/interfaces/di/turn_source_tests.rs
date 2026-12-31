@@ -11,7 +11,7 @@ use sourcework_core::application::contracts::explorer::ExplorerFocusDto;
 use sourcework_core::application::contracts::tools::FunctionCall;
 use sourcework_core::application::contracts::turn_focus::TurnFocus;
 use sourcework_core::domain::git_review::{ComparisonSpec, ReviewId};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 /// A container over a migrated database, holding an accepted course, a plain
@@ -25,7 +25,7 @@ async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Contain
     sqlx::query("INSERT INTO learning_programs(id,title,goal,status,revision,prior_knowledge,minutes_per_session,model_name,created_at) VALUES(?,'Bound course','Learn it','active',1,'',30,'test',1)")
         .bind(&program)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     let folder = data.to_string_lossy().into_owned();
     let mut tx = db.begin_write().await?;
@@ -42,7 +42,7 @@ async fn container_with_chats(data: &std::path::Path) -> anyhow::Result<(Contain
         .bind(root)
         .bind(course)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     tx.commit().await?;
     Ok((container, db))
@@ -209,7 +209,7 @@ async fn a_course_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("DROP TABLE learning_tangents")
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container
@@ -228,7 +228,7 @@ async fn a_folder_binding_that_cannot_be_read_is_an_error_not_a_plain_chat() -> 
     let mut tx = db.begin_write().await?;
     sqlx::query("ALTER TABLE conversations RENAME COLUMN explorer_root TO moved_root")
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
 
     let turn = container
@@ -273,7 +273,7 @@ async fn review_thread(
     .bind(&root)
     .bind(&review.id)
     .execute(&mut *tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     tx.commit().await?;
     Ok(review.id)
 }

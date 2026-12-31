@@ -2,7 +2,7 @@
 
 use super::scope_sql::{load_document_provenance_on, load_document_spaces_on, push_document_scope};
 use crate::scope::{decode_read_cursor, encode_read_cursor};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{
     Cursor, DocumentRef, HubError, HubResult, InstanceId, ListPage, Locator, PassageId,
     Sensitivity, SourceRef, SourceText,

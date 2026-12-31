@@ -9,7 +9,7 @@
 
 use super::repository::spoke_store;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;

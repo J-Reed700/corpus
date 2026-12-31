@@ -16,7 +16,7 @@ use tokio::io::AsyncWriteExt;
 
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::fs::roots;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 mod repository;
 use repository::{holds_documents, recorded_owner};

@@ -11,7 +11,7 @@ use sourcework_core::domain::provenance::{
     Origin, RelationKind, RelationTarget, SiteStanding, TrustLevel, TrustOverride,
     PAGE_SIGNALS_VERSION,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn page(url: &str, text: &str) -> ReferencePage {
     let signals = serde_json::from_value(json!({

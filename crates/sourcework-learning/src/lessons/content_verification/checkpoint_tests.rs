@@ -9,18 +9,18 @@ use crate::{
     plan_dto::StartLearningGenerationJobRequestDto,
     repository::LearningRepository,
 };
-use sourcework_core::shared::runtime::jobs::{JobStore, RecoveryPolicy};
+use sourcework_runtime::jobs::{JobStore, RecoveryPolicy};
 
 #[tokio::test]
 async fn section_repairs_and_restart_retain_only_completed_unchanged_inventories() -> Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("sections.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let programs = LearningRepository::new(db.clone());
     let program = crate::tests::fixture();
@@ -90,7 +90,7 @@ async fn section_repairs_and_restart_retain_only_completed_unchanged_inventories
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())
@@ -220,12 +220,12 @@ async fn interrupted_coverage_retains_omissions_without_reusing_them_after_corre
 {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("coverage.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let programs = LearningRepository::new(db.clone());
     let program = crate::tests::fixture();
@@ -290,7 +290,7 @@ async fn interrupted_coverage_retains_omissions_without_reusing_them_after_corre
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())
@@ -345,12 +345,12 @@ async fn interrupted_verification_reuses_completed_checks_and_rechecks_changed_e
 ) -> Result<()> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("checkpoints.sqlite");
-    sourcework_core::shared::testing::sqlite::write_migrated(&path).await?;
+    sourcework_runtime::testing::sqlite::write_migrated(&path).await?;
     let options = crate::test_support::file_options(path);
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options.clone())
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let programs = LearningRepository::new(db.clone());
     let program = crate::tests::fixture();
@@ -444,7 +444,7 @@ async fn interrupted_verification_reuses_completed_checks_and_rechecks_changed_e
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(2)
         .connect_with(options)
-        .await?;
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     let db = Database::new(pool.clone());
     let repo = LearningCurriculumRepository::new(db.clone());
     JobStore::new(db.clone())

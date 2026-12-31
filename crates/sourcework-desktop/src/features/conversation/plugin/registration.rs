@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::features::conversation::{chat, synthesis};
-use sourcework_core::shared::runtime::jobs::JobKindRegistration;
+use sourcework_runtime::jobs::JobKindRegistration;
 use std::sync::Arc;
 use tauri::plugin::{Builder, TauriPlugin};
 

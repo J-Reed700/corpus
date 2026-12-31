@@ -1,7 +1,7 @@
 use super::*;
 use crate::conversation::knowledge_dto::KnowledgeRequestDto;
 use crate::conversation::repository::ConversationRepository;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 pub(super) async fn setup() -> (SqlitePool, ConversationRepository) {
     let pool = create_test_pool().await;
@@ -289,7 +289,7 @@ async fn semantic_recall_finds_paraphrases_but_never_foreign_or_incompatible_vec
         )
         .await;
         sqlx::query("INSERT INTO conversation_memory_vectors(id,conversation_id,message_id,role,content,embedding,dimension,embedding_model) VALUES (?,?,?,'user',?,?,2,?)")
-            .bind(id).bind(conversation).bind(id).bind(text).bind(sourcework_core::shared::persistence::embedding_encoding::encode_embedding(&[1.0,0.0])).bind(model).execute(&pool).await.unwrap();
+            .bind(id).bind(conversation).bind(id).bind(text).bind(sourcework_runtime::persistence::embedding_encoding::encode_embedding(&[1.0,0.0])).bind(model).execute(&pool).await.unwrap();
     }
     let repo = repo.with_memory_embedding(Some(std::sync::Arc::new(Embedder)));
     let found = repo

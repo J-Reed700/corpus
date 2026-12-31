@@ -6,7 +6,7 @@ use sourcework_core::application::services::model_contract::shape::Prose;
 use sourcework_core::application::services::model_contract::shown::{Scope, Showing};
 use sourcework_core::application::services::model_contract::{Contract, ContractId, PromptInput};
 use sourcework_core::domain::learning::acceptance::StandardPolicy;
-use sourcework_core::shared::runtime::jobs::{current_observer, QueueExit};
+use sourcework_runtime::jobs::{current_observer, QueueExit};
 
 struct Probe;
 

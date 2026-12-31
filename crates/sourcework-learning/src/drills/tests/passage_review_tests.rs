@@ -22,8 +22,8 @@ use sourcework_core::domain::learning::drills::{
     targets, Assessment, FindingOutcome, IssueOutcome, Material,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobContext, JobStore};
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobContext, JobStore};
 use tokio_util::sync::CancellationToken;
 
 /// A request for a drill on a passage of the course `program_id`, from any of its lessons.

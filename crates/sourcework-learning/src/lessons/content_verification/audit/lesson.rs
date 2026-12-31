@@ -10,7 +10,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 use sourcework_core::application::ports::llm_port::PinnedModel;
 use sourcework_core::domain::models::model_ref::ModelRef;

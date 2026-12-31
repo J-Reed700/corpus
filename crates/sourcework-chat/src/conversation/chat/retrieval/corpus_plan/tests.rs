@@ -4,7 +4,7 @@ use crate::search::use_cases::HybridSearchUseCase;
 use sourcework_core::application::ports::llm_port::{
     CompletionInput, CompletionRequest, CompletionResponse,
 };
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -214,7 +214,7 @@ async fn keyword_search_in_a_named_space_finds_the_chats_attachment() {
     use crate::search::engine::text_search::SqliteTextSearch;
     use sourcework_core::application::ports::UnavailableEmbedding;
     use sourcework_index::vector_index::USearchVectorIndex;
-    let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+    let pool = sourcework_runtime::testing::sqlite::migrated_in_memory()
         .await
         .unwrap();
     sqlx::raw_sql(

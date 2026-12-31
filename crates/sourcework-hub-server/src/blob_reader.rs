@@ -11,11 +11,10 @@ use crate::repository::manifest_repo;
 use async_trait::async_trait;
 use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::ContentAddressedStoragePort;
-use sourcework_core::shared::fs::confinement::{
-    open_regular_file_nofollow, reject_sensitive_path, reject_sensitive_root,
-};
+use sourcework_core::shared::fs::confinement::{reject_sensitive_path, reject_sensitive_root};
 use sourcework_core::shared::path_safety::reject_parent_components;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::fs::open_regular_file_nofollow;
+use sourcework_runtime::persistence::Database;
 use sourcework_hub::domain::{ContentDigest, HubError, HubResult, Sensitivity};
 use sourcework_hub::policy::EffectiveScope;
 use sourcework_hub::ports::{BlobDownload, BlobReader};
@@ -300,7 +299,7 @@ fn is_symlink_loop_error(err: &std::io::Error) -> bool {
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
-    use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+    use sourcework_runtime::testing::sqlite::migrated_in_memory;
     use sourcework_hub::domain::{
         Capability, CapabilitySet, ClientId, Grant, GrantableSensitivity, Principal, VaultSelector,
     };

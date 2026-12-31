@@ -23,7 +23,7 @@ use tracing::{debug, info, warn};
 use url::{Host, Url};
 
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::http::public_only::is_blocked_ip;
+use sourcework_http::public_only::is_blocked_ip;
 use std::net::IpAddr;
 
 /// Every webview in one WebView2 data folder must be given the same arguments.

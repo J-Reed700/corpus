@@ -6,7 +6,7 @@ use crate::features::llm::engine::sidecar_manager::SidecarRegistry;
 use crate::infrastructure::observability::tracing::shutdown_tracing;
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -4,7 +4,7 @@ use super::job::KIND;
 use super::WebPageSnapshotService;
 use async_trait::async_trait;
 use sourcework_core::application::ports::{ActivityItem, ActivitySource, ActivityTarget};
-use sourcework_core::shared::runtime::jobs::JobRecord;
+use sourcework_runtime::jobs::JobRecord;
 use sourcework_core::shared::Result;
 
 /// "Saving a copy of example.com", with the chat that cited it.

@@ -151,7 +151,7 @@ async fn restore_places_owner_restore_marker_beside_files_root() {
     use super::super::writer::ArchiveWriter;
     use sourcework_core::application::ports::settings_port::MockSettingsRepository;
     use sourcework_core::application::ports::SettingsRepositoryPort;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     let source = tempfile::tempdir().unwrap();
@@ -162,7 +162,7 @@ async fn restore_places_owner_restore_marker_beside_files_root() {
     std::fs::create_dir_all(&source_files_root).unwrap();
 
     let source_db_path = source_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
     let source_pool = SqlitePoolOptions::new()
@@ -215,7 +215,7 @@ async fn restore_places_owner_restore_marker_beside_files_root() {
     std::fs::create_dir_all(&target_files_root).unwrap();
 
     let target_db_path = target_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
     let target_pool = SqlitePoolOptions::new()
@@ -267,7 +267,7 @@ async fn cross_key_restore_keeps_this_devices_key_and_recovery_words() {
     use super::super::writer::ArchiveWriter;
     use sourcework_core::application::ports::settings_port::MockSettingsRepository;
     use sourcework_core::application::ports::SettingsRepositoryPort;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     // Source machine with key K2 creates an encrypted archive.
@@ -275,7 +275,7 @@ async fn cross_key_restore_keeps_this_devices_key_and_recovery_words() {
     let source_app_data = source.path().join("app-data");
     std::fs::create_dir_all(&source_app_data).unwrap();
     let source_db_path = source_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
     let source_pool = SqlitePoolOptions::new()
@@ -321,7 +321,7 @@ async fn cross_key_restore_keeps_this_devices_key_and_recovery_words() {
     let target_dest = target.path().join("my-backups");
     std::fs::create_dir_all(&target_app_data).unwrap();
     let target_db_path = target_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
     let target_pool = SqlitePoolOptions::new()
@@ -404,7 +404,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
     use sourcework_core::application::contracts::settings::SettingsDto;
     use sourcework_core::application::ports::settings_port::MockSettingsRepository;
     use sourcework_core::application::ports::SettingsRepositoryPort;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     let source = tempfile::tempdir().unwrap();
@@ -414,7 +414,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
     write(&source_vault.join("note.md"), "vault note");
 
     let source_db_path = source_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&source_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&source_db_path)
         .await
         .unwrap();
     let source_pool = SqlitePoolOptions::new()
@@ -462,7 +462,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
     let target_app_data = target.path().join("app-data");
     std::fs::create_dir_all(&target_app_data).unwrap();
     let target_db_path = target_app_data.join("sourcework.db");
-    sourcework_core::shared::testing::sqlite::write_migrated(&target_db_path)
+    sourcework_runtime::testing::sqlite::write_migrated(&target_db_path)
         .await
         .unwrap();
     let target_pool = SqlitePoolOptions::new()
@@ -526,7 +526,7 @@ async fn vault_restore_failure_does_not_skip_reembed_marker_or_key_adoption() {
 /// store take part.
 async fn adopting_restorer(app_data: &Path, key_store: &Arc<MasterKeyStore>) -> ArchiveRestorer {
     use sourcework_core::application::ports::settings_port::MockSettingsRepository;
-    use sourcework_core::shared::persistence::Database;
+    use sourcework_runtime::persistence::Database;
 
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .connect("sqlite::memory:")

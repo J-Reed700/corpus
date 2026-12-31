@@ -11,8 +11,8 @@ use crate::plan_dto::{
 use crate::planning::preparation_request::PreparationRequest;
 use crate::quiz_bank_jobs::QUIZ_BANK;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::WriteTx;
-use sourcework_core::shared::runtime::jobs::{JobRecord, JobStatus, JobStore};
+use sourcework_runtime::persistence::WriteTx;
+use sourcework_runtime::jobs::{JobRecord, JobStatus, JobStore};
 use sqlx::Row;
 use std::collections::HashSet;
 
@@ -112,7 +112,7 @@ async fn load_reset_target(
     .bind(program_id)
     .bind(&lesson_json)
     .fetch_all(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if lesson_rows.len() != deduped.len() {
         return Err(AppError::InvalidInput(
             "Selected lessons must belong to this course.".into(),
@@ -135,7 +135,7 @@ async fn load_reset_target(
     )
     .bind(program_id)
     .fetch_optional(&mut **tx)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .ok_or_else(|| AppError::NotFound("Accepted curriculum not found".into()))?;
     let snapshot: LearningCurriculumRevision = decode(accepted_row.get("snapshot_json"))?;
     let any_snapshot_non_outline = snapshot
@@ -287,7 +287,7 @@ async fn delete_lesson_preparation_artifacts(
     )
     .bind(lesson_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     for sql in [
         "DELETE FROM learning_lesson_claims WHERE lesson_id IN (SELECT value FROM json_each(?))",
         "DELETE FROM learning_lesson_audits WHERE lesson_id IN (SELECT value FROM json_each(?))",
@@ -299,7 +299,7 @@ async fn delete_lesson_preparation_artifacts(
         sqlx::query(sql)
             .bind(lesson_json)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     }
     sqlx::query(
         "DELETE FROM learning_checker_examples \
@@ -308,7 +308,7 @@ async fn delete_lesson_preparation_artifacts(
     .bind(program_id)
     .bind(lesson_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     sqlx::query(
         "DELETE FROM learning_assessment_candidates \
          WHERE program_id = ? \
@@ -321,7 +321,7 @@ async fn delete_lesson_preparation_artifacts(
     .bind(program_id)
     .bind(lesson_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -338,7 +338,7 @@ async fn revert_lessons_to_outline(
     .bind(program_id)
     .bind(lesson_json)
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(())
 }
 
@@ -372,7 +372,7 @@ async fn publish_reset_revision(
     .bind(expected_revision)
     .bind(LearningProgramStatus::Active.as_str())
     .execute(&mut **tx)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if changed.rows_affected() != 1 {
         return Err(AppError::Conflict(
             "Program changed before lesson preparation could reset.".into(),

@@ -14,7 +14,7 @@ use crate::{
     source_selector::{create_quote_selector, match_quote_selector, LearningQuoteMatch},
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_runtime::persistence::{Database, WriteTx};
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashSet;
 
@@ -82,7 +82,7 @@ impl LearningRecallRepository {
             sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
                 .bind(program_id)
                 .fetch_optional(&mut *tx)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .flatten();
         let Some(deck_id) = deck_id else {
             tx.commit().await?;
@@ -91,7 +91,7 @@ impl LearningRecallRepository {
         let rows = sqlx::query("SELECT c.* FROM study_cards c LEFT JOIN learning_recall_card_profiles p ON p.card_id=c.id WHERE c.deck_id=? AND p.card_id IS NULL ORDER BY c.id")
             .bind(&deck_id)
             .fetch_all(&mut *tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if rows.is_empty() {
             tx.commit().await?;
             return Ok(());
@@ -101,14 +101,14 @@ impl LearningRecallRepository {
         )
         .bind(program_id)
         .fetch_all(&mut *tx)
-        .await?
+        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .into_iter()
         .collect();
         let valid_versions: std::collections::HashSet<String> =
             sqlx::query_scalar("SELECT id FROM learning_source_versions WHERE program_id=?")
                 .bind(program_id)
                 .fetch_all(&mut *tx)
-                .await?
+                .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
                 .into_iter()
                 .collect();
         for row in rows {
@@ -165,7 +165,7 @@ impl LearningRecallRepository {
             .insert_in(&mut tx)
             .await?;
         }
-        tx.commit().await.map_err(AppError::from)
+        tx.commit().await.map_err(sourcework_runtime::persistence::db_err)
     }
 }
 
@@ -174,7 +174,7 @@ async fn lock_active_program(tx: &mut WriteTx, program_id: &str) -> Result<()> {
         sqlx::query("UPDATE learning_programs SET status=status WHERE id=? AND status='active'")
             .bind(program_id)
             .execute(&mut **tx)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     if result.rows_affected() != 1 {
         return Err(AppError::NotFound(
             "Active learning program not found.".into(),

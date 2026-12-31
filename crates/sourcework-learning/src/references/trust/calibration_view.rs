@@ -11,7 +11,7 @@ use super::dto_map;
 use crate::dto::{LearningSourceTrustCalibrationDto, LearningTrustPolicyParameterDto};
 use sourcework_core::domain::provenance::{Policy, POLICY};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// The parameters calibration and the copy rule compare against, each with
 /// the derivation `policy.rs` states for it.

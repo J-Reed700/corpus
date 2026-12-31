@@ -17,9 +17,9 @@ use crate::source_reader::HubSourceReader;
 use crate::spoke_client::SpokeHttpClient;
 use crate::uplink::SpokeTokenProvider;
 use async_trait::async_trait;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{JobRuntime, JobStatus};
-use sourcework_core::shared::testing::sqlite::migrated_in_memory;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{JobRuntime, JobStatus};
+use sourcework_runtime::testing::sqlite::migrated_in_memory;
 use sourcework_hub::domain::{
     Capability, CapabilitySet, ClientId, EvidenceRef, FactKind, FactScope, Grant,
     GrantableSensitivity, HubError, InstanceId, MemoryId, OperationId, PassageId, PassageQuery,

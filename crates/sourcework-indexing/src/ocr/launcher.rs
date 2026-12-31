@@ -19,7 +19,7 @@ use super::model::OcrModel;
 use super::server::{RunningServer, ServerLauncher, ServerProcess};
 use sourcework_core::application::ports::OcrError;
 use sourcework_core::shared::error::WithCauses;
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 use sourcework_core::shared::security::new_api_token;
 
 /// Context per request: the page image costs about 1,250 tokens at the
@@ -183,7 +183,7 @@ async fn wait_ready(
     endpoint: &str,
     api_key: &str,
 ) -> Result<(), String> {
-    let http = sourcework_core::shared::http::loopback_client_builder()
+    let http = sourcework_http::loopback_client_builder()
         .timeout(HEALTH_PROBE_TIMEOUT)
         .build()
         .map_err(|error| format!("no HTTP client: {}", WithCauses(&error)))?;

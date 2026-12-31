@@ -1,6 +1,6 @@
 use super::*;
 use crate::features::learning::patient_model::{patiently, PatientModel};
-use sourcework_core::shared::runtime::jobs::Backoff;
+use sourcework_runtime::jobs::Backoff;
 
 #[tauri::command]
 #[specta::specta]

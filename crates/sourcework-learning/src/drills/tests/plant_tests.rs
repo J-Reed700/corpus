@@ -10,7 +10,7 @@ use crate::tests::pool;
 use serde_json::{json, Value};
 use sourcework_core::domain::learning::drills::{patterns_for, DrillFile, Material};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// [`plant_answer`] with `change` made to its list of entries.
 fn answer_with(change: impl FnOnce(&mut Vec<Value>)) -> String {

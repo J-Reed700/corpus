@@ -5,7 +5,7 @@ use crate::features::tags::persistence_mapper::{TagMapper, TagModel};
 use sourcework_core::application::ports::RepositoryPort;
 use sourcework_core::domain::entities::Tag as TagEntity;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_core::shared::types::TagName;
 use sqlx::{Row, SqliteConnection};
 

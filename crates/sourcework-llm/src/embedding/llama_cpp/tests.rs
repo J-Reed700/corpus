@@ -799,7 +799,7 @@ async fn embedding_request_has_generous_bounded_timeout_and_aborts_wedged_server
         .mount(&server)
         .await;
 
-    let http = sourcework_core::shared::http::loopback_client_builder()
+    let http = sourcework_http::loopback_client_builder()
         .build()
         .unwrap();
     let running_server = running(&server.uri(), true);

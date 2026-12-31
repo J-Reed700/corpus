@@ -14,10 +14,8 @@ use super::run::{Indexer, Outcome, StatusCell};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::fs::scope::Scope;
-use sourcework_core::shared::{
-    runtime::jobs::{JobContext, JobHandler, JobOutcome, JobRecord},
-    AppError, Result,
-};
+use sourcework_core::shared::{AppError, Result};
+use sourcework_runtime::jobs::{JobContext, JobHandler, JobOutcome, JobRecord};
 use sourcework_index::passage_index::job::ProgressSaver;
 use sourcework_index::passage_index::{Counts, LiveIndex};
 use std::path::{Path, PathBuf};

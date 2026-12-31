@@ -52,7 +52,7 @@ use sourcework_core::application::services::harness::turn_work_summary::TurnWork
 use sourcework_core::application::services::model_contract::kept::TurnNames;
 use sourcework_core::application::services::tool_handles::{CallView, SourceResult, ToolHandles};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::http::url_identity::identity;
+use sourcework_http::url_identity::identity;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;

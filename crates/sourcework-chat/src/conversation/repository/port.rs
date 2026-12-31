@@ -13,7 +13,7 @@ impl sourcework_core::application::ports::conversation_repository::ConversationR
     async fn fail_pending_turn(&self, user_message_id: &str) -> Result<()> {
         let mut tx = self.db.begin_write().await?;
         sqlx::query("UPDATE conversation_messages SET status='failed' WHERE id=? AND role='user' AND status='pending'")
-            .bind(user_message_id).execute(&mut *tx).await?;
+            .bind(user_message_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         tx.commit().await?;
         Ok(())
     }
@@ -131,7 +131,7 @@ impl sourcework_core::application::ports::conversation_repository::ConversationR
             query = query.bind(format!("$.{key}")).bind(value.to_string());
         }
         let mut tx = self.db.begin_write().await?;
-        let result = query.bind(message_id).execute(&mut *tx).await?;
+        let result = query.bind(message_id).execute(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if result.rows_affected() == 0 {
             return Err(sourcework_core::shared::error::AppError::NotFound(format!(
                 "Message not found: {message_id}"

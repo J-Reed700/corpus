@@ -8,8 +8,8 @@ use crate::uplink::HubUplinkService;
 use async_trait::async_trait;
 use sourcework_core::application::ports::{HubSpokeTriggerPort, MemoryRevisionForwardKind};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_hub::domain::RevisionAction;
 use std::sync::Arc;
 

@@ -18,7 +18,7 @@ use sourcework_core::domain::provenance::{
     known_classes, AddedBy, Chosen, ContentEvidence, Judged, JudgementKey, ProvenanceRecord,
 };
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 fn stored<T>(key: JudgementKey, judged: Judged<T>) -> StoredJudgement<T> {
     StoredJudgement {

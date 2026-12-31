@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use sourcework_core::domain::models::fit::AcceleratorKind;
-use sourcework_core::shared::process::BoundCommand;
+use sourcework_runtime::process::BoundCommand;
 use sysinfo::{Components, CpuRefreshKind, System};
 
 /// GPU vendor/type.

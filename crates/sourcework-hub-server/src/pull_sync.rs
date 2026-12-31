@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sourcework_core::application::ports::NamedBlobAdoption;
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::{
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::{
     JobContext, JobHandler, JobKindConfig, JobKindRegistration, JobOutcome, RecoveryPolicy,
 };
 use sourcework_hub::domain::{

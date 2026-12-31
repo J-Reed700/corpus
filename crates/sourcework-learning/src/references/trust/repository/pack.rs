@@ -7,7 +7,7 @@ use crate::references::trust::pack::{
 };
 use sourcework_core::domain::provenance::{ProvenanceRecord, SourceRelation, TrustOverride};
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{Row, SqliteConnection};
 
 pub(in crate::references::trust) async fn provenance(
@@ -19,7 +19,7 @@ pub(in crate::references::trust) async fn provenance(
     )))
     .bind(program_id)
     .fetch_all(&mut *conn)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .iter()
     .map(provenance_from_row)
     .collect()
@@ -35,7 +35,7 @@ pub(in crate::references::trust) async fn relations(
     )))
     .bind(program_id)
     .fetch_all(&mut *conn)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .iter()
     .map(|row| Ok((relation_from_row(row)?, row.get("detected_at"))))
     .collect()
@@ -50,7 +50,7 @@ pub(in crate::references::trust) async fn source_overrides(
     )))
     .bind(program_id)
     .fetch_all(&mut *conn)
-    .await?
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
     .iter()
     .map(override_from_row)
     .collect()

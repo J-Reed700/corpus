@@ -3,7 +3,7 @@
 //! pass-through module wrapper.
 
 use super::CoreModule;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::sync::Arc;
 
 // The active embedding model, which names the index's vector space

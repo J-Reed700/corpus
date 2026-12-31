@@ -4,7 +4,7 @@
 use crate::recall::schedule::CardSchedule;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::WriteTx;
+use sourcework_runtime::persistence::WriteTx;
 use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 
 /// The columns of a schedule row, after its key.
@@ -67,7 +67,7 @@ pub(super) async fn schedule_in(
     .bind(key.0)
     .bind(key.1)
     .fetch_optional(&mut *connection)
-    .await?;
+    .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(row.as_ref().map(schedule_of))
 }
 
@@ -96,7 +96,7 @@ pub(super) async fn write_schedule_in(
     .execute(&mut **tx)
     .await
     .map(drop)
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The patterns of a material that have a schedule, as (pattern id, due at), by pattern id.
@@ -110,7 +110,7 @@ pub(super) async fn scheduled_patterns_in(
     .bind(material)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The patterns planted by a drill of the material that is ready and built from a lesson, or whose attempt is submitted
@@ -127,7 +127,7 @@ pub(super) async fn held_patterns_in(
     .bind(language)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The course's lessons other than replaced or skipped ones, in course order, as (lesson id, completed, current,
@@ -142,7 +142,7 @@ pub(super) async fn lesson_rows_in(
     .bind(program_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The lessons of the course a drill built from them is ready for, or whose attempt is submitted and not yet graded.
@@ -156,7 +156,7 @@ pub(super) async fn held_lessons_in(
     .bind(program_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the course drills the lesson: it is one of the course's, and not replaced or skipped.
@@ -172,7 +172,7 @@ pub(crate) async fn drills_lesson_in(
     .bind(lesson_id)
     .fetch_one(connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// What is recorded about whether the lesson fits the material, as (fits, basis).
@@ -190,7 +190,7 @@ pub(super) async fn recorded_fit_in(
     .bind(material)
     .fetch_optional(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The lesson's module title, lesson title and objective, when it is one of the course's.
@@ -206,7 +206,7 @@ pub(super) async fn lesson_facts_in(
     .bind(program_id)
     .fetch_optional(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Whether the code fit check turned the lesson down on `basis`.
@@ -224,7 +224,7 @@ pub(super) async fn code_turned_down_in(
     .bind(basis)
     .fetch_one(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The lesson's blocks as (ordinal, kind, title, body, source ids as stored), in order.
@@ -238,7 +238,7 @@ pub(super) async fn blocks_in(
     .bind(lesson_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// The active version of each of the course's sources that is a source, by version id.
@@ -252,7 +252,7 @@ pub(super) async fn active_source_versions_in(
     .bind(program_id)
     .fetch_all(&mut *connection)
     .await
-    .map_err(AppError::from)
+    .map_err(sourcework_runtime::persistence::db_err)
 }
 
 /// Records whether the lesson fits `material` (`code` or `passage`), and the basis the decision rests on, replacing an
@@ -276,5 +276,5 @@ pub(super) async fn record_fit_in(
         .execute(&mut **tx)
         .await
         .map(drop)
-        .map_err(AppError::from)
+        .map_err(sourcework_runtime::persistence::db_err)
 }

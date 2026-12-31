@@ -6,7 +6,7 @@ use crate::features::search::engine::vector_search::read_source_stamp;
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::VectorSearchPort;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use sourcework_index::vector_index::USearchVectorIndex;
 use sourcework_index::vector_index::{manifest_path_for, VectorIndexCompression};
 use sourcework_store::embedding::generation::RestorePage;
@@ -68,7 +68,7 @@ async fn restore(pool: &SqlitePool) -> Result<Vec<(String, Vec<f32>, String, Str
     let rows: Vec<(String, String)> =
         sqlx::query_as("SELECT tc.id, tc.content FROM text_chunks tc JOIN text_embeddings te ON te.chunk_id = tc.id ORDER BY tc.id")
             .fetch_all(pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     Ok(rows
         .into_iter()
         .enumerate()
@@ -142,7 +142,7 @@ async fn startup_rebuild_streams_bounded_pages_and_keeps_text_out_of_index() {
             )
             .bind(&cursor)
             .fetch_all(&pool)
-            .await?;
+            .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             let next = ids.last().cloned().unwrap_or_default();
             let entries = ids
                 .into_iter()
@@ -535,7 +535,7 @@ async fn a_leftover_temporary_is_ignored_and_cleaned_up() {
 #[tokio::test]
 #[ignore = "benchmark: builds a 20k-vector HNSW graph"]
 async fn cold_start_against_a_forced_rebuild() {
-    use sourcework_core::shared::persistence::embedding_encoding::encode_embedding;
+    use sourcework_runtime::persistence::embedding_encoding::encode_embedding;
 
     const VECTORS: usize = 20_000;
     const WIDE: usize = 1_024;

@@ -6,8 +6,8 @@ use crate::dto::{HubClientRefDto, HubSensitivityImpactDto, HubVaultDto, HubVault
 use crate::repository::sensitivity::{self, SensitivityChange, SensitivityChangeOutcome};
 use crate::repository::{control_store, spoke_store};
 use sourcework_core::shared::error::{AppError, Result};
-use sourcework_core::shared::persistence::Database;
-use sourcework_core::shared::runtime::jobs::JobRuntime;
+use sourcework_runtime::persistence::Database;
+use sourcework_runtime::jobs::JobRuntime;
 use sourcework_hub::domain::{ClientRef, Sensitivity, VaultId};
 use std::str::FromStr;
 

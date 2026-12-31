@@ -84,47 +84,6 @@ fn test_io_error_conversion() {
     assert_eq!(api_err.code, ErrorCode::FileNotFound);
 }
 
-fn api_error_of(error: sqlx::Error) -> ApiError {
-    crate::shared::persistence::PersistenceError::from(error).into()
-}
-
-#[test]
-fn test_persistence_error_conversion() {
-    let cases = [
-        (
-            sqlx::Error::RowNotFound,
-            ErrorCode::NotFound,
-            "Record not found",
-        ),
-        (
-            sqlx::Error::PoolTimedOut,
-            ErrorCode::DatabaseBusy,
-            "Database busy",
-        ),
-        (
-            sqlx::Error::PoolClosed,
-            ErrorCode::DatabaseConnectionError,
-            "Database connection error",
-        ),
-        (
-            sqlx::Error::Configuration("bad url".into()),
-            ErrorCode::InvalidConfig,
-            "Database configuration error",
-        ),
-        (
-            sqlx::Error::WorkerCrashed,
-            ErrorCode::DatabaseError,
-            "Database error",
-        ),
-    ];
-    for (error, code, message) in cases {
-        let api_err = api_error_of(error);
-        assert_eq!(api_err.code, code);
-        assert_eq!(api_err.message, message);
-        assert!(api_err.details.is_some());
-    }
-}
-
 #[test]
 fn test_sanitize_database_error() {
     let error = "error in SQL: SELECT * FROM users WHERE password = 'secret'";
@@ -326,7 +285,7 @@ fn a_web_status_converts_to_its_own_code_with_its_message_as_the_message() {
 fn a_busy_database_converts_to_its_own_code() {
     let code = |error: AppError| serde_json::to_value(ApiError::from(error).code).unwrap();
     assert_eq!(
-        code(AppError::from(sqlx::Error::PoolTimedOut)),
+        code(AppError::DatabaseBusy("pool timed out".into())),
         "DATABASE_BUSY"
     );
     assert_eq!(

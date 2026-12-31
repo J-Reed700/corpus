@@ -40,7 +40,7 @@ use super::session::ReviewSession;
 use sourcework_core::application::contracts::git_review::{ReviewChangedDto, StalenessDto};
 use sourcework_core::application::ports::git_repository::{FingerprintOptions, GitRepoIdentity};
 use sourcework_core::domain::git_review::{HeadKind, RepoPath, ReviewId, SnapshotId};
-use sourcework_core::shared::fs_watch::{self, Change, ChangeReceiver};
+use sourcework_runtime::fs_watch::{self, Change, ChangeReceiver};
 use sourcework_core::shared::Result;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;

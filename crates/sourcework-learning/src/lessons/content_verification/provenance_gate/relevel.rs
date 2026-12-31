@@ -7,7 +7,7 @@ use super::context::Judgements;
 use sourcework_core::domain::learning::claim_review::TrustAssessment;
 use sourcework_core::domain::provenance::Support;
 use sourcework_core::shared::error::Result;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 
 /// `trust`'s supports with each one's level for the claim's subject read
 /// again: the stored standing and ownership (judged by the model that

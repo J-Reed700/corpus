@@ -19,7 +19,7 @@ use sourcework_core::domain::models::validation::ModelFileValidator;
 use sourcework_core::domain::ports::file_access::{ChecksumService, FileSystemAccess};
 use sourcework_core::domain::value_objects::model_status::FileStatus;
 use sourcework_core::shared::error::AppError;
-use sourcework_core::shared::persistence::Database;
+use sourcework_runtime::persistence::Database;
 use std::path::Path;
 use std::sync::Arc;
 use tracing::{info, warn};
