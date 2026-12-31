@@ -225,7 +225,9 @@ async fn import_error_after(
             }
         }
     })?;
-    let changed = dir.path().join("changed.sourcework-learning");
+    // Outside the data folder, which imports refuse to read from.
+    let downloads = tempfile::tempdir().expect("temp dir");
+    let changed = downloads.path().join("changed.sourcework-learning");
     std::fs::write(&changed, bytes)?;
     let imported = home
         .preview(&preview_request(
@@ -324,7 +326,8 @@ async fn a_pack_without_its_deep_dives_entry_is_refused() -> Result<()> {
     let bytes = repack(&decoded, |input| {
         input.entries.retain(|entry| entry.path != DEEP_DIVES_ENTRY);
     })?;
-    let without = dir.path().join("without.sourcework-learning");
+    let downloads = tempfile::tempdir().expect("temp dir");
+    let without = downloads.path().join("without.sourcework-learning");
     std::fs::write(&without, bytes)?;
 
     let refused = home

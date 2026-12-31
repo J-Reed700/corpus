@@ -103,11 +103,13 @@ async fn a_missing_or_extra_evidence_table_is_rejected() -> Result<()> {
     let fresh_db = Database::new(fresh.clone());
     let fresh_dir = tempfile::tempdir()?;
     let fresh_packs = packs(&fresh_db, fresh_dir.path());
+    // Outside the data folder, which imports refuse to read from.
+    let downloads = tempfile::tempdir()?;
     for (name, bytes, reason) in [
         ("missing", missing, "missing study_reviews"),
         ("extra", extra, "unexpected table"),
     ] {
-        let file = fresh_dir.path().join(format!("{name}.sourcework-learning"));
+        let file = downloads.path().join(format!("{name}.sourcework-learning"));
         tokio::fs::write(&file, bytes).await?;
         let error = fresh_packs
             .preview(&preview_request(
