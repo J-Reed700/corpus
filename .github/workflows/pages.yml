@@ -23,7 +23,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release event runs on the release's tag, and the github-pages environment only
+  # accepts deployments from main. Start this workflow again on main, which also builds
+  # the site from the current docs instead of the ones at the tag.
+  redeploy-from-main:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the deployment on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
